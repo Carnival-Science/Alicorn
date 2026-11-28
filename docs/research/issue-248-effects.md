@@ -4,7 +4,7 @@ Research started November 27, 2026. The latest retained-paint integration is a r
 
 ## Current finding
 
-Alicorn already has useful surface ingredients, but they are separate typed features rather than an ordered stack on one surface. Directly composed surfaces remain the comparison baseline. A bounded issue-specific sidecar now stores inset fills and strokes on a retained owner, inserts the resulting commands into that owner's existing paint range, and resolves per-corner shape data by sparse synthetic paint-owner IDs. It does not add per-node payload or a renderer branch. The retained-paint architecture has a provisional GO for further validation; merge to `master` and a public effect-stack API remain on hold pending native output and broader consumer evidence.
+Alicorn already has useful surface ingredients, but they are separate typed features rather than an ordered stack on one surface. Directly composed surfaces remain the comparison baseline. A bounded issue-specific sidecar now stores inset fills and strokes on a retained owner, inserts the resulting commands into that owner's existing paint range, and resolves per-corner geometry from the real owner plus a compact layer tag. It does not add per-node payload or a renderer branch. The retained-paint architecture has a provisional GO for further validation; merge to `master` and a public effect-stack API remain on hold pending native output and broader consumer evidence.
 
 ## Existing paint and effect facilities
 
@@ -128,22 +128,22 @@ Validation on the development Mac: Alicorn runtime 532/532, UI 63/63, CPU render
 
 ## Retained-paint integration prototype (research branch)
 
-The next experiment moved the effect descriptor/cache into Alicorn's existing paint stage on `research/issue-248-retained-paint`. It remains issue-specific research code in `runtime/issue248_effects.odin`; no `ui` effect API or generalized effect framework was added. The setter only accepts an existing retained owner or one being described in the current frame. Effect state and the synthetic-command-owner map are created lazily when a consumer opts in. Ordinary flat scenes leave the sidecar nil. The retained `Node` remains 2,032 bytes and `Paint_Command` remains 128 bytes.
+The next experiment moved the effect descriptor/cache into Alicorn's existing paint stage on `research/issue-248-retained-paint`. It remains issue-specific research code in `runtime/issue248_effects.odin`; no `ui` effect API or generalized effect framework was added. The setter only accepts an existing retained owner or one being described in the current frame. Effect state is created lazily when a consumer opts in. Ordinary flat scenes leave the sidecar nil. The retained `Node` remains 2,032 bytes and `Paint_Command` remains 128 bytes.
 
-When an owner is painted, the runtime inserts its effect commands immediately after the first owned surface command and before the owner's later paint and descendants. The commands participate in the node's existing retained paint list, sparse display-range splice, clipping, opacity, presentation-output filtering, and shape resolution. Geometry is cached relative to the base surface size and shape; placement is read from the current command. Per-corner radii are retained in sparse metadata keyed by unique layer command owners. Removed owners stay mapped until their old display range is replaced, so count-changing layer removal cannot leave stale commands behind.
+When an owner is painted, the runtime inserts its effect commands immediately after the first owned surface command and before the owner's later paint and descendants. The commands participate in the node's existing retained paint list, sparse display-range splice, clipping, opacity, presentation-output filtering, and shape resolution. Geometry is cached relative to the base surface size and shape; placement is read from the current command. Per-corner radii are retained in sparse metadata keyed by the real owner and layer index. A shrinking descriptor remains pending until its old display range has been replaced, so count-changing layer removal cannot leave stale commands behind.
 
-One design concern remains: layer paint products currently receive synthetic `Node_ID` values and must be recognized specially in code that normally treats command owners as retained nodes. This prototype has explicit routing for the affected paint and presentation paths, but it has not established a general ownership contract for non-node paint products. Keep this boundary issue-specific; decide whether paint-product identity needs a distinct type before expanding the feature or publishing an API.
+The initial prototype assigned synthetic `Node_ID` values to layer commands. Commit `f9e8596` removes those IDs and the command-owner map. Each layer command now carries the retained surface's real `Node_ID` and an issue-specific `issue248_effect_layer_index` tag (zero for ordinary paint; 1–4 for effect layers). Renderer geometry resolution, prefix hashing, display-range matching, drag previews, and presentation-output routing use that explicit tag where needed. The tag occupies existing `Paint_Command` padding, and the 128-byte size tripwire remains green. This resolves synthetic identity for the bounded prototype; it is not a general identity contract for arbitrary non-node paint products and should not be generalized without a real consumer.
 
 The direct-child and integrated paths were compared at 1, 100, 1,000, and 3,000 surfaces. Each fixture includes two ordered decoration layers and unchanged text. The harness compares the complete ordered output, including surfaces, resolved per-corner shapes, clips, text runs, painter order, transforms, and opacity. All four sizes passed exact output parity. Both paths emit the same number of display commands; the integration reduces layout nodes and retained storage rather than GPU command count.
 
 | Surfaces | Direct nodes | Integrated nodes | Direct persistent bytes | Integrated persistent bytes |
 | ---: | ---: | ---: | ---: | ---: |
-| 1 | 5 | 3 | 459,458 B | 464,028 B |
-| 100 | 401 | 201 | 3,749,341 B | 2,619,261 B |
-| 1,000 | 4,001 | 2,001 | 30,606,401 B | 20,292,073 B |
-| 3,000 | 12,001 | 6,001 | 95,599,729 B | 57,888,185 B |
+| 1 | 5 | 3 | 459,458 B | 463,604 B |
+| 100 | 401 | 201 | 3,749,341 B | 2,602,709 B |
+| 1,000 | 4,001 | 2,001 | 30,606,401 B | 20,160,833 B |
+| 3,000 | 12,001 | 6,001 | 95,599,729 B | 57,625,873 B |
 
-At 3,000 surfaces, the integrated path used 37,711,544 fewer runtime-requested persistent bytes (39.4%) while keeping all 12,001 display commands and exact output parity. This is runtime allocator accounting, not whole-process RSS. One surface costs 4,570 more bytes because the sidecar has fixed/map overhead; the savings appear once enough owners share the mechanism.
+At 3,000 surfaces, the integrated path used 37,973,856 fewer runtime-requested persistent bytes (39.7%) while keeping all 12,001 display commands and exact output parity. This is runtime allocator accounting, not whole-process RSS. One surface costs 4,146 more bytes because the sidecar has fixed/map overhead; the savings appear once enough owners share the mechanism. The updated figures reflect removal of the synthetic command-owner map. See the [identity-refactor raw capture](issue-248-retained-effects-macos-2026-11-28.txt).
 
 Initial construction was also checked for accidental quadratic owner lookup. A new owner may declare its stack only immediately after its own description, while it is the last pending description; the lookup examines exactly one pending item per new owner. The 1/100/1,000/3,000-owner captures record 1/100/1,000/3,000 examined descriptions respectively. Existing retained owners may be updated at any point in the open frame. A late declaration for a new owner is rejected without creating sidecar state. The research hook is imperative: omitting a prior declaration does not remove it; passing a valid zero-layer stack does. This lifecycle is explicit for the prototype and must be reconsidered before any public API.
 
@@ -166,7 +166,7 @@ Validation on this research branch: `odin test runtime` passed 535/535, includin
 
 The WASM diagnostics were reproduced against an unchanged detached checkout of `origin/master` at `83e64c0819fa32bb1e8a37498ef00f54d864b302` with the same installed Odin compiler, so they are not evidence of a regression from this branch. The native build remains incomplete: `sh tools/test.sh` reached the native renderer build but Odin could not load its absent Homebrew `libwgpu_native.dylib`. Runtime tests and the CPU renderer tests pass locally; SDL_GPU/WebGPU execution, native readback and physical DPI validation remain open. The full `odin test runtime` run now passes 537/537, and `odin test renderer/cpu` passes 25/25. `odin check benchmarks/native_material -collection:alicorn=/private/tmp/alicorn-style-244-246` passes.
 
-The benchmark's `--issue248-retention-only` argument skips unrelated material benchmarks. Run `sh tools/bench_material.sh --issue248-retention-only`. The tracked [integration raw capture](issue-248-retained-effects-macos-2026-11-27-integration.txt) records the latest one-process run, including the pending-description lookup counter.
+The benchmark's `--issue248-retention-only` argument skips unrelated material benchmarks. Run `sh tools/bench_material.sh --issue248-retention-only`. The tracked [identity-refactor raw capture](issue-248-retained-effects-macos-2026-11-28.txt) records the one-process measurements and pending-description lookup counter.
 
 ### Flat, mixed, and fully decorated runtime overhead
 
@@ -189,11 +189,34 @@ To check whether the integration imposes measurable core-runtime work on non-con
 
 The observed timing ranges overlap and there is no clear material overhead signal in these CPU-only runs. The sample is small (five processes); it does not prove equivalence on native rendering workloads. Full captures and machine/compiler metadata are in [the paired raw record](issue-248-overhead-master-comparison-macos-2026-11-27.txt).
 
-The first integration run uncovered and fixed two correctness issues before this result was recorded: removed layer-owner metadata must survive until the old retained range is spliced, and the clipped-owner bounds guard must distinguish effect geometry from the owner's own bounds. Regression tests verify full display-command removal, color-only and inset-only paint locality, resize re-lowering, per-corner shape resolution, flat-path laziness, and owner retirement.
+The first integration run uncovered and fixed two correctness issues before this result was recorded: a shrinking effect stack must remain available until the owner's old paint range is spliced, and the clipped-owner bounds guard must distinguish effect geometry from the owner's own bounds. Regression tests verify full display-command removal, color-only and inset-only paint locality, resize re-lowering, per-corner shape resolution, flat-path laziness, and owner retirement.
+
+### Active-sidecar mixed-use workload
+
+The earlier flat/mixed/fully decorated comparison did not activate the sidecar. This follow-up compares direct positioned decoration children with the integrated sidecar under otherwise identical 3,000-surface workloads. Each decorated owner has the same two paint layers. Five fresh candidate processes ran 21 descriptions and 21 motion samples per workload; the table reports the median of the five process-level observations. Initial construction and the single local color edit are one observation per process. GPU submission, pixel readback, and process RSS are excluded; memory is runtime-requested persistent bytes. The complete raw output is in the [active-sidecar capture](issue-248-active-sidecar-mixed-use-macos-2026-11-28.txt).
+
+| Workload / metric | Direct positioned children | Integrated sidecar |
+| --- | ---: | ---: |
+| Mixed (150 of 3,000 decorated): initial construction | 14.295 ms | 11.183 ms |
+| Mixed: identical description p50 / p95 | 2.565 / 3.110 ms | 2.415 / 2.683 ms |
+| Mixed: one effect-color edit | 2.554 ms | 2.404 ms |
+| Mixed: motion p50 / p95 | 0.474 / 0.541 ms | 0.466 / 0.487 ms |
+| Mixed: retained nodes / display commands | 3,301 / 3,301 | 3,001 / 3,301 |
+| Mixed: persistent runtime bytes | 27,817,393 B | 22,176,863 B |
+| Fully decorated (3,000 of 3,000): identical description p50 / p95 | 9.357 / 9.779 ms | 3.044 / 3.348 ms |
+| Fully decorated: motion p50 / p95 | 2.046 / 2.229 ms | 1.002 / 1.073 ms |
+| Fully decorated: retained nodes / display commands | 9,001 / 9,001 | 3,001 / 9,001 |
+| Fully decorated: persistent runtime bytes | 76,971,889 B | 29,316,191 B |
+
+For the mixed case, the integrated path uses 20.3% fewer persistent bytes while preserving the same display-command count. In the fully decorated case, it uses 61.9% fewer bytes. Those CPU timings are promising for this synthetic workload, but are not native frame timings and do not establish GPU cost or product-level benefit. In all five runs, the flat scene kept the sidecar unallocated and at 3,001 nodes / 3,001 commands / 21,908,399 persistent bytes. All five workloads observed zero presentation requests and zero reconcile, measure, layout, paint, or finalization visits over 101 settled-idle opportunities. The mixed integrated case lowered 150 owner geometries and reported one cache hit after the local color edit; the fully decorated case lowered 3,000 geometries and likewise reused geometry for the color-only edit.
+
+The source integration no longer needs a general synthetic paint-owner identity rule. The bounded issue hook still has a private declaration-order constraint for owners created in the current frame: declare the stack immediately after describing the new owner, before its children. Existing retained owners can be updated later in the open frame. Omitting a prior declaration does not remove it; a valid zero-layer stack clears it. This is research-only imperative lifecycle behavior, not a proposed public API contract.
+
+Focused validation at `f9e8596`: `odin test runtime` passed 537/537; `odin test renderer/cpu` passed 25/25; `odin test native/sdl_gpu` passed 157/157; the optimized retained-effects and active-sidecar benchmark binaries built and ran. The SDL_GPU effects-validation executable also built, but could not start rendering: SDL reported `The video driver did not add any displays`. The repository `./tools/test.sh` stopped immediately because the checked-in `.deps/odin-accesskit` path resolves to a stale checkout without a Git repository; focused native tests used the temporary Odin binding and C library checkouts. Thus no native GPU pixels were read back. Keep physical rendering, DPI, and GPU cost validation open.
 
 ### Updated decision
 
-- **Retained-paint architecture:** Provisional GO for continued engineering and validation, not yet a merge-to-`master` decision. The sidecar pilot demonstrates fewer retained nodes and lower runtime-requested memory for a 3,000-surface synthetic workload, with equivalent expanded CPU paint data. The synthetic paint-owner identity boundary and native validation remain unresolved.
+- **Retained-paint architecture:** Provisional GO for continued engineering and validation, not yet a merge-to-`master` decision. The sidecar pilot demonstrates fewer retained nodes and lower runtime-requested memory for 3,000-surface synthetic workloads, with equivalent expanded CPU paint data. Synthetic `Node_ID` ownership has been removed in favor of the real surface owner plus a compact layer tag. Native output and GPU validation remain unresolved.
 - **Bounded inset-fill/layered-stroke research:** GO to visual and renderer validation.
 - **Public stack API:** NO-GO. Consumer dogfood uses ordinary positioned surfaces, the comparison sidecar is benchmark-only, and native pixels/GPU costs are still unverified.
 - **Flat fast path:** Preserve it. This experiment has no evidence that flat controls should pay effect-specific node, allocation, or pass costs.
@@ -203,7 +226,7 @@ The first integration run uncovered and fixed two correctness issues before this
 
 The independent CPU prototype splits a rectangular surface at each stop boundary and lowers each interval through Alicorn's existing two-stop CPU mesh path. It preserves that existing two-stop path unchanged. For 256 surfaces, CPU geometry grows from 1,536 vertices (55,296 B) at two stops to 10,752 vertices (387,072 B) at eight stops; the latest optimized 101-sample run measured p50 batch construction from 11 µs to 81 µs over those endpoints. The prototype verifies exact stop colors at each band boundary.
 
-The alternative is currently only a shader-evaluated topology/payload model: six vertices per surface remain constant (55,296 B for 256 surfaces), with 20 bytes per stop per surface in the modeled stop records. Its measured CPU number is only mesh-model construction; no fragment shader, backend upload, GPU execution, interpolation parity, or readback exists yet. These figures do not establish that shader evaluation is faster overall. The tracked [raw capture](issue-248-multistop-gradient-macos-2026-11-27.txt) records this boundary explicitly. Continue independently of the effect-stack API, and do not add a public gradient API until actual SDL_GPU and WebGPU implementations demonstrate visual and performance parity.
+The alternative is currently only a shader-evaluated topology/payload model: six vertices per surface remain constant (55,296 B for 256 surfaces), with 20 bytes per stop per surface in the modeled stop records. Its measured CPU number is only mesh-model construction; no fragment shader, backend upload, GPU execution, interpolation parity, or readback exists yet. These figures do not establish that shader evaluation is faster overall. The tracked [raw capture](issue-248-multistop-gradient-macos-2026-11-27.txt) records this boundary explicitly. The next gradient prototype must execute a real GPU path and compare its output with bounded CPU tessellation; do not add a public gradient API until SDL_GPU and WebGPU pixel/performance parity is validated.
 
 Start with effects that can remain in ordinary surface rendering. Measure multi-stop gradients, multiple fills, layered strokes, and inset/outset treatments separately. Add shadow or backdrop passes only if a consumer shows a visible benefit over analytic relief or positioned surfaces. Preserve the flat fast path, painter order, clipping, opacity, and existing material presets.
 
@@ -215,7 +238,7 @@ Start with effects that can remain in ordinary surface rendering. Measure multi-
 - Verify local effect edits preserve surface identity and avoid unrelated layout or text shaping. Static unchanged effects should reuse retained output; flat scenes must incur no effect pass or effect allocation.
 - Make separate GO/NO-GO calls for each effect and for a public composition API. Do not infer that one successful effect justifies the entire stack.
 
-The updated `benchmarks/native_material` executable and `benchmarks/issue248_overhead` comparison both build optimized. The multi-stop mode completed after adding checks that the generated CPU mesh contains each exact stop boundary. The native test script is blocked by the missing installed `libwgpu_native.dylib`; WASM checks fail identically on the unchanged `master` baseline. Consumer screenshots, native pixels, GPU execution, and integrated-GPU behavior remain unverified. The earlier [two-stop gradient study](issue-119-two-stop-gradients.md) and [retained-effects study](../validation/issue-111-retained-effects.md) remain the detailed records for their respective implementation constraints.
+At `f9e8596`, the optimized `benchmarks/native_material`, `benchmarks/issue248_overhead`, and SDL_GPU effects-validation executables build; `odin check renderer/webgpu` passes. Running the SDL_GPU validation executable is blocked in this environment because SDL reports that the video driver did not add any displays. The repository `./tools/test.sh` is also blocked at startup by the stale `.deps/odin-accesskit` checkout path. The previously observed WASM diagnostics reproduce on unchanged `master`. Consumer screenshots, native pixels, actual GPU gradient execution, and integrated-GPU behavior remain unverified. The next useful gradient step is a real GPU implementation, compared against the bounded CPU tessellation path; the existing shader topology model is not evidence of GPU behavior. The earlier [two-stop gradient study](issue-119-two-stop-gradients.md) and [retained-effects study](../validation/issue-111-retained-effects.md) remain the detailed records for their respective implementation constraints.
 
 ## Sources inspected
 
