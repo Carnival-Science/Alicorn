@@ -438,6 +438,221 @@ add_draw :: proc(start,end:int,x,y,w,h:u32) {
 	append(&state.draws,Draw_Command{u32(start),u32(end-start),[4]u32{x,y,min(w,state.width-x),min(h,state.height-y)}})
 }
 
+issue248_webgpu_parity_stack :: proc(negative_control := false) -> alicorn.Issue248_Surface_Effect_Stack {
+	stroke_fill := alicorn.Color{0.22, 0.34, 0.47, 1}
+	if negative_control { stroke_fill = alicorn.Color{0.86, 0.08, 0.64, 1} }
+	return alicorn.Issue248_Surface_Effect_Stack{count=2, layers=[4]alicorn.Issue248_Surface_Effect_Layer{
+		{kind=.Inset_Fill, inset=1.5, color=alicorn.Color{0.22, 0.34, 0.47, 1}},
+		{kind=.Stroke, inset=4, color=alicorn.Color{0.22, 0.34, 0.47, 1},
+			stroke_fill=stroke_fill,
+			stroke=alicorn.Paint_Stroke{color=alicorn.Color{0.92, 0.69, 0.38, 1}, width=1.5},
+			stroke_placement=.Inside},
+		{}, {},
+	}}
+}
+
+issue248_webgpu_parity_describe :: proc(
+	rt: ^alicorn.Runtime,
+	integrated: bool,
+	negative_control := false,
+) -> bool {
+	if rt == nil || !alicorn.text_engine_load_font_role(&rt.text_engine, .UI, FONT_DATA) { return false }
+	alicorn.invalidate_root(rt, "issue 248 WebGPU direct/effect pixel parity")
+	ui, should_build := alicorn.begin_frame(rt)
+	if !should_build { return false }
+	alicorn.container_begin(
+		&ui, .Root, key=alicorn.key_string("issue248-webgpu-parity-root"),
+		style=alicorn.layout_style(.Column, width=f32(READBACK_WIDTH), height=f32(READBACK_HEIGHT)),
+		color=alicorn.Color{0.035, 0.045, 0.065, 1},
+	)
+	panel := alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-webgpu-parity-panel"),
+		style=alicorn.layout_style(.Column, width=60, height=60, padding=5, clip=true),
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{12, 3, 8, 2}),
+		fill=alicorn.Color{0.065, 0.085, 0.115, 1},
+		label="rounded clipped parity panel",
+	)
+	owner_shape := alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{13, 4, 9, 2})
+	owner := alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-webgpu-parity-owner"),
+		style=alicorn.layout_style(.Column, width=46, height=44, clip=true),
+		shape=owner_shape,
+		fill=alicorn.Color{0.10, 0.13, 0.18, 1},
+		stroke=alicorn.Paint_Stroke{color=alicorn.Color{0.25, 0.31, 0.39, 1}, width=1},
+		stroke_placement=.Inside,
+		label="effect owner",
+	)
+	if panel == 0 || owner == 0 { return false }
+	stack := issue248_webgpu_parity_stack(negative_control)
+	if integrated {
+		if !alicorn.issue248_surface_effect_stack_set(rt, owner, stack) { return false }
+	} else {
+		for index in 0..<int(stack.count) {
+			layer := stack.layers[index]
+			layer_fill := layer.color
+			if layer.kind == .Stroke { layer_fill = layer.stroke_fill }
+			layer_shape := alicorn.issue248_surface_effect_layer_shape(owner_shape, layer.inset)
+			layer_id := alicorn.surface_begin(
+				&ui, alicorn.surface_core_color_role(.Surface),
+				key=alicorn.key_string(fmt.tprintf("issue248-webgpu-direct-layer-%d", index)),
+				style=alicorn.layout_style(.Column,
+					width=46-2*layer.inset, height=44-2*layer.inset, clip=true),
+				shape=layer_shape,
+				fill=layer_fill,
+				stroke=layer.stroke,
+				stroke_placement=layer.stroke_placement,
+				label="direct decorative layer",
+			)
+			if layer_id == 0 || !alicorn.position_child(&ui, layer_id,
+				alicorn.positioned(layer.inset, layer.inset, clip=true)) { return false }
+			alicorn.surface_end(&ui)
+		}
+	}
+	_ = alicorn.text(
+		&ui, "Gain -3.0 dB", key=alicorn.key_string("issue248-webgpu-parity-label"),
+		style=alicorn.layout_style(.Row, width=44, height=18),
+		text_style=alicorn.Text_Style{font_size=12, overflow=.Clip},
+		color=alicorn.Color{0.92, 0.92, 0.92, 1},
+	)
+	alicorn.surface_end(&ui)
+	overlay := alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-webgpu-parity-overlap"),
+		style=alicorn.layout_style(.Column, width=24, height=16, clip=true),
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{5, 5, 5, 5}),
+		fill=alicorn.Color{0.12, 0.70, 0.72, 0.48},
+		label="transparent overlapping surface",
+	)
+	if overlay == 0 || !alicorn.position_child(&ui, overlay, alicorn.positioned(18, 12, clip=true)) { return false }
+	alicorn.surface_end(&ui)
+	clip_witness := alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-webgpu-parity-clip-witness"),
+		style=alicorn.layout_style(.Column, width=22, height=18, clip=true),
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{4, 2, 3, 1}),
+		fill=alicorn.Color{0.72, 0.24, 0.16, 0.68},
+		label="nested clip witness",
+	)
+	if clip_witness == 0 || !alicorn.position_child(&ui, clip_witness, alicorn.positioned(46, 42, clip=true)) { return false }
+	alicorn.surface_end(&ui)
+	alicorn.surface_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	return true
+}
+
+issue248_webgpu_parity_init :: proc() {
+	state.issue248_direct_runtime = alicorn.new_runtime(alicorn.Rect{0, 0, f32(READBACK_WIDTH), f32(READBACK_HEIGHT)})
+	state.issue248_direct_runtime_ready = true
+	state.issue248_retained_runtime = alicorn.new_runtime(alicorn.Rect{0, 0, f32(READBACK_WIDTH), f32(READBACK_HEIGHT)})
+	state.issue248_retained_runtime_ready = true
+	if !issue248_webgpu_parity_describe(&state.issue248_direct_runtime, false) ||
+	   !issue248_webgpu_parity_describe(&state.issue248_retained_runtime, true) {
+		fmt.panicf("issue 248 WebGPU direct/effect parity scene description failed")
+	}
+	direct_compositor, direct_ok := webgpu_renderer.Compositor_Create(state.device, state.queue, .RGBA8Unorm)
+	if !direct_ok { fmt.panicf("issue 248 WebGPU direct parity compositor creation failed") }
+	state.issue248_direct_compositor = direct_compositor
+	retained_compositor, retained_ok := webgpu_renderer.Compositor_Create(state.device, state.queue, .RGBA8Unorm)
+	if !retained_ok { fmt.panicf("issue 248 WebGPU retained parity compositor creation failed") }
+	state.issue248_retained_compositor = retained_compositor
+	state.issue248_direct_texture = wgpu.DeviceCreateTexture(state.device, &wgpu.TextureDescriptor{
+		label="issue 248 direct-composition parity readback", usage={.RenderAttachment, .CopySrc}, dimension=._2D,
+		size={width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1},
+		format=.RGBA8Unorm, mipLevelCount=1, sampleCount=1,
+	})
+	state.issue248_direct_view = wgpu.TextureCreateView(state.issue248_direct_texture)
+	state.issue248_retained_texture = wgpu.DeviceCreateTexture(state.device, &wgpu.TextureDescriptor{
+		label="issue 248 retained-effects parity readback", usage={.RenderAttachment, .CopySrc}, dimension=._2D,
+		size={width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1},
+		format=.RGBA8Unorm, mipLevelCount=1, sampleCount=1,
+	})
+	state.issue248_retained_view = wgpu.TextureCreateView(state.issue248_retained_texture)
+	if state.issue248_direct_texture == nil || state.issue248_direct_view == nil ||
+	   state.issue248_retained_texture == nil || state.issue248_retained_view == nil {
+		fmt.panicf("issue 248 WebGPU parity texture creation failed")
+	}
+}
+
+issue248_webgpu_parity_encode :: proc(encoder: wgpu.CommandEncoder) {
+	direct_display, direct_display_ok := alicorn.paint_display_list(&state.issue248_direct_runtime)
+	retained_display, retained_display_ok := alicorn.paint_display_list(&state.issue248_retained_runtime)
+	if !direct_display_ok || !retained_display_ok { fmt.panicf("issue 248 WebGPU parity display list unavailable") }
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.issue248_direct_compositor, &state.issue248_direct_runtime, direct_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok { fmt.panicf("issue 248 WebGPU direct parity prepare failed: %v", result) }
+	if result := webgpu_renderer.Compositor_Encode(
+		&state.issue248_direct_compositor, &state.issue248_direct_runtime, direct_display,
+		state.issue248_direct_view, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+		encoder, true, wgpu.Color{0.035, 0.045, 0.065, 1},
+	); result != .Ok { fmt.panicf("issue 248 WebGPU direct parity encode failed: %v", result) }
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.issue248_retained_compositor, &state.issue248_retained_runtime, retained_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok { fmt.panicf("issue 248 WebGPU retained parity prepare failed: %v", result) }
+	if result := webgpu_renderer.Compositor_Encode(
+		&state.issue248_retained_compositor, &state.issue248_retained_runtime, retained_display,
+		state.issue248_retained_view, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+		encoder, true, wgpu.Color{0.035, 0.045, 0.065, 1},
+	); result != .Ok { fmt.panicf("issue 248 WebGPU retained parity encode failed: %v", result) }
+	layout := wgpu.TexelCopyBufferLayout{bytesPerRow=READBACK_BYTES_PER_ROW, rowsPerImage=READBACK_HEIGHT}
+	direct_layout := layout
+	direct_layout.offset = 17*READBACK_BUFFER_BYTES
+	direct_source := wgpu.TexelCopyTextureInfo{texture=state.issue248_direct_texture, aspect=.All}
+	direct_destination := wgpu.TexelCopyBufferInfo{layout=direct_layout, buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(encoder, &direct_source, &direct_destination,
+		&wgpu.Extent3D{width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1})
+	retained_layout := layout
+	retained_layout.offset = 18*READBACK_BUFFER_BYTES
+	retained_source := wgpu.TexelCopyTextureInfo{texture=state.issue248_retained_texture, aspect=.All}
+	retained_destination := wgpu.TexelCopyBufferInfo{layout=retained_layout, buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(encoder, &retained_source, &retained_destination,
+		&wgpu.Extent3D{width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1})
+}
+
+issue248_webgpu_compare_images :: proc(left, right: []u8) -> (equal: bool, different_pixels: int, max_channel_delta: int) {
+	if len(left) < READBACK_BUFFER_BYTES || len(right) < READBACK_BUFFER_BYTES { return false, 1, 255 }
+	equal = true
+	for y in 0..<READBACK_HEIGHT {
+		for x in 0..<READBACK_WIDTH {
+			pixel_delta := 0
+			for channel in 0..<4 {
+				index := int(y)*READBACK_BYTES_PER_ROW+int(x)*4+channel
+				delta := abs(int(left[index])-int(right[index]))
+				pixel_delta = max(pixel_delta, delta)
+				max_channel_delta = max(max_channel_delta, delta)
+			}
+			if pixel_delta > 1 { different_pixels += 1 }
+		}
+	}
+	equal = different_pixels == 0
+	return
+}
+
+issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
+	if len(pixels) < READBACK_TOTAL_BYTES { return false }
+	direct_start := 17*READBACK_BUFFER_BYTES
+	retained_start := 18*READBACK_BUFFER_BYTES
+	direct := pixels[direct_start:direct_start+READBACK_BUFFER_BYTES]
+	retained := pixels[retained_start:retained_start+READBACK_BUFFER_BYTES]
+	equal, different_pixels, max_delta := issue248_webgpu_compare_images(direct, retained)
+	negative := make([]u8, READBACK_BUFFER_BYTES, allocator=context.temp_allocator)
+	copy(negative, direct)
+	negative[0] = negative[0] ~ 255
+	negative_equal, negative_differences, _ := issue248_webgpu_compare_images(direct, negative)
+	negative_rejected := !negative_equal && negative_differences > 0
+	pass := equal && negative_rejected
+	fmt.println("[webgpu-feasibility] issue248_webgpu_composition_parity RESULT", "PASS" if pass else "FAIL",
+		"different_pixels_gt_1", different_pixels, "max_channel_delta", max_delta,
+		"negative_control_rejected", negative_rejected, "scenes", "direct-vs-retained",
+		"coverage", "full-frame rounded-clipping-alpha-overlap-text-painter-order")
+	state.issue248_webgpu_parity_passed = pass
+	return pass
+}
+
 start_offscreen_readback :: proc() {
 	state.offscreen_texture=wgpu.DeviceCreateTexture(state.device,&wgpu.TextureDescriptor{
 		label="offscreen readback target",usage={.RenderAttachment,.CopySrc},dimension=._2D,
@@ -752,6 +967,7 @@ start_offscreen_readback :: proc() {
 		composite_icon_uploads, composite_icon_atlas_uploads, state.compositor.icons.atlas_upload_bytes,
 		composite_image_meshes, composite_image_uploads, composite_image_texture_uploads, composite_image_texture_bytes,
 		composite_surface_meshes, composite_surface_uploads, surface_vertices, composite_surface_instance_uploads)
+	issue248_webgpu_parity_encode(encoder)
 	controlled_text_readback_encode(encoder)
 	// 63 RGBA8 texels use 252 bytes; the 256-byte row pitch exercises the
 	// required four-byte per-row padding in both native and browser readback.
@@ -784,6 +1000,15 @@ start_offscreen_readback :: proc() {
 	)
 	command:=wgpu.CommandEncoderFinish(encoder); wgpu.CommandEncoderRelease(encoder)
 	wgpu.QueueSubmit(state.queue,{command}); wgpu.CommandBufferRelease(command)
+	state.issue248_direct_submission_serial = webgpu_renderer.Compositor_Commit_Submission(
+		&state.issue248_direct_compositor, &state.issue248_direct_runtime,
+	)
+	state.issue248_retained_submission_serial = webgpu_renderer.Compositor_Commit_Submission(
+		&state.issue248_retained_compositor, &state.issue248_retained_runtime,
+	)
+	if state.issue248_direct_submission_serial == 0 || state.issue248_retained_submission_serial == 0 {
+		fmt.panicf("issue 248 WebGPU parity compositors did not commit their submitted frames")
+	}
 	when FEASIBILITY_TEST_WEBGPU_PRESENTER {
 		presenter_submission, presenter_submitted := webgpu_renderer.WebGPU_Presenter_Submission_Succeeded(&state.presenter)
 		if !presenter_submitted { fmt.panicf("host-owned WebGPU presenter submission commit failed") }
@@ -2132,6 +2357,7 @@ on_readback :: proc "c" (status:wgpu.MapAsyncStatus,message:string,userdata1,use
 	valid_range:=len(pixels)==READBACK_TOTAL_BYTES
 	ok:=valid_range
 	if valid_range {
+		if !issue248_webgpu_parity_readback(pixels) { ok = false }
 		clear_pixel:=offscreen_pixel(pixels,20,10)
 		solid_pixel:=offscreen_pixel(pixels,32,32)
 		checker_pixel:=offscreen_pixel(pixels,10,10)
@@ -2446,7 +2672,7 @@ on_readback :: proc "c" (status:wgpu.MapAsyncStatus,message:string,userdata1,use
 			backdrop_changed_clip_ok && backdrop_resized_pixel_ok && backdrop_fallback_matches_normal &&
 			state.multiple_backdrop_pixel_passed && custom_geometry_rectangle_ok && custom_geometry_segment_ok &&
 			custom_geometry_circle_ok && custom_geometry_marker_ok && custom_geometry_clip_ok && custom_waveform_ok &&
-			motion_geometry_ok && material_ok && issue248_effect_readback_ok
+			motion_geometry_ok && material_ok && issue248_effect_readback_ok && state.issue248_webgpu_parity_passed
 		ok=core_readback_ok && compositor_readback_ok && effects_readback_ok && controlled_text_readback_ok
 		fmt.printf("[webgpu-feasibility] async RGBA8 readback core %s texture=%dx%d row_pitch=%d padding_per_row=%d bytes=%d clear=%v solid=%v checker=%v partial_texture=%v partial_buffer=%v uniform=%v blend=%v glyph=%v clip=%v outside_clip=%v rounded=%v rounded_corner=%v last_row=%v\n",
 			"PASS" if core_readback_ok else "FAIL", READBACK_WIDTH, READBACK_HEIGHT, READBACK_BYTES_PER_ROW,
