@@ -285,9 +285,17 @@ effect_probe_geometry_surface :: proc(rt: ^alicorn.Runtime) -> (owner: alicorn.N
 
 effect_probe_device :: proc(driver: cstring) -> bool {
     device:=sdl3.CreateGPUDevice({.DXIL,.MSL,.SPIRV},true,driver)
-    if device==nil { return false }
+    if device==nil {
+        fmt.eprintln("effects_gpu_device_failed", "requested_driver", driver, "SDL_error", sdl3.GetError())
+        return false
+    }
     defer sdl3.DestroyGPUDevice(device)
-    fmt.println("effects_gpu_validation","driver",sdl3.GetGPUDeviceDriver(device),"sdl_version",sdl3.GetVersion(),
+    actual_driver := sdl3.GetGPUDeviceDriver(device)
+    if driver != nil && string(actual_driver) != string(driver) {
+        fmt.eprintln("effects_gpu_driver_mismatch", "requested_driver", driver, "actual_driver", actual_driver)
+        return false
+    }
+    fmt.println("effects_gpu_validation","driver",actual_driver,"sdl_version",sdl3.GetVersion(),
         "source_format","RGBA8_UNORM","filter_format","RGBA16_FLOAT","color_space","encoded SDR (not linear-light blur)")
     rt:=alicorn.new_runtime({0,0,384,256})
     defer alicorn.destroy_runtime(&rt)
@@ -505,6 +513,7 @@ effect_probe_device :: proc(driver: cstring) -> bool {
     if !effect_probe_lighting_validation(&native_renderers, &rt, device, target, scaled_target, download, scaled_download) {
         return false
     }
+    if !issue248_gpu_validation(device, &renderers, driver) { return false }
     return true
 }
 
@@ -1089,20 +1098,29 @@ invalidate_lighting_declaration_only :: proc(rt: ^alicorn.Runtime) {
 
 RunRetainedEffectsValidation :: proc() {
     driver:cstring=nil
-    when ODIN_OS==.Darwin { driver="metal" }
-    when ODIN_OS==.Windows { driver="direct3d12" }
-    when ODIN_OS==.Linux { driver="vulkan" }
+    cpu_only := false
     for arg in os.args[1:] {
         switch arg {
         case "--driver=metal": driver="metal"
         case "--driver=vulkan": driver="vulkan"
         case "--driver=direct3d12": driver="direct3d12"
+        case "--cpu-only": cpu_only=true
         case: fail("unknown effects-validation argument")
         }
     }
-    // SDL GPU requires the video subsystem. No window/swapchain is created,
-    // but initialization failure is reported rather than treated as a skip.
-    if !sdl3.Init(sdl3.INIT_VIDEO) { fail("effects SDL initialization failed") }
+    if !issue248_cpu_validation() { fail("issue 248 headless paint-stream validation failed") }
+    if cpu_only {
+        fmt.println("issue248_cpu_only", "RESULT", "PASS")
+        return
+    }
+    // SDL_GPU needs SDL's video subsystem to select a platform backend. This
+    // fixture creates no window or swapchain: it renders to owned textures
+    // and reads them back. Leave video-driver selection to SDL because its
+    // generic offscreen video driver may not expose the native GPU backend.
+    if !sdl3.Init(sdl3.INIT_VIDEO) {
+        fail("effects SDL video initialization failed")
+    }
     defer sdl3.Quit()
+    fmt.println("sdl_video_driver", sdl3.GetCurrentVideoDriver())
     if !effect_probe_device(driver) { fail("retained effects experiment failed") }
 }

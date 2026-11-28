@@ -95,6 +95,7 @@ backdrop_effect_hash_color :: proc(hash: u64, color: alicorn.Color) -> u64 {
 
 backdrop_effect_hash_command :: proc(hash: u64, draw: alicorn.Paint_Command, rt: ^alicorn.Runtime) -> u64 {
 	result := alicorn.hash_mix(hash, u64(draw.owner))
+	result = alicorn.hash_mix(result, u64(draw.issue248_effect_layer_index))
 	result = backdrop_effect_hash_rect(result, draw.bounds)
 	result = backdrop_effect_hash_rect(result, draw.clip)
 	result = alicorn.hash_mix(result, u64(draw.stroke_placement))
@@ -106,7 +107,7 @@ backdrop_effect_hash_command :: proc(hash: u64, draw: alicorn.Paint_Command, rt:
 		result = alicorn.hash_mix(result, 1)
 		result = alicorn.hash_mix(result, u64(payload.shape.kind))
 		result = backdrop_effect_hash_f32(result, payload.shape.corner_radius)
-		resolved_shape, shape_ok := alicorn.surface_paint_shape_resolve(rt, draw.owner, payload.shape)
+		resolved_shape, shape_ok := alicorn.paint_command_surface_shape_resolve(rt, draw)
 		result = alicorn.hash_mix(result, u64(shape_ok))
 		if shape_ok {
 			radii := alicorn.surface_shape_corner_radii(resolved_shape)

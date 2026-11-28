@@ -10,6 +10,7 @@ on:
     branches:
       - master
       - codex/webgpu-phase0-feasibility
+      - research/issue-248-retained-paint
     paths:
       - 'examples/15_webgpu_feasibility/**'
       - 'examples/16_native_webgpu_ui/**'
@@ -182,6 +183,7 @@ jobs:
           grep -Fq 'async RGBA8 readback core PASS' "$readback_log"
           grep -Fq 'async RGBA8 readback compositor PASS' "$readback_log"
           grep -Fq 'async RGBA8 readback effects PASS' "$readback_log"
+          grep -Fq 'retained issue248 effect readback PASS' "$readback_log"
           resize_log="$RUNNER_TEMP/webgpu-linux-resize.txt"
           xvfb-run -a -s '-screen 0 1280x800x24' ./examples/15_webgpu_feasibility/out/webgpu_feasibility_resize_smoke 2>&1 | tee "$resize_log"
           grep -Fq 'SurfacePresent submitted at 800x450' "$resize_log"
@@ -242,3 +244,122 @@ jobs:
             ${{ runner.temp }}/webgpu-linux-resize.txt
           if-no-files-found: warn
           retention-days: 7
+
+  issue248-effects-vulkan:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL3 and lavapipe runner dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            libsdl3-dev libvulkan-dev mesa-vulkan-drivers xvfb xauth pkg-config
+      - name: Cache pinned Odin SDK
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/alicorn-odin
+          key: alicorn-odin-linux-x64-dev-2026-11-wgpu-v29.0.1.1
+      - name: Cache AccessKit C release
+        uses: actions/cache@v4
+        with:
+          path: .deps/accesskit
+          key: accesskit-c-0.23.1-${{ runner.os }}-${{ runner.arch }}
+      - name: Install pinned Odin SDK
+        shell: bash
+        run: |
+          odin_root="$RUNNER_TEMP/alicorn-odin"
+          if [ ! -x "$odin_root/odin" ]; then
+            rm -rf "$odin_root"
+            sh tools/setup_linux_odin.sh "$odin_root"
+          fi
+          echo "$odin_root" >> "$GITHUB_PATH"
+          echo "ODIN_ROOT=$odin_root" >> "$GITHUB_ENV"
+          echo "ALICORN_ODIN=$odin_root/odin" >> "$GITHUB_ENV"
+          "$odin_root/odin" version
+      - name: Validate retained effects independently through Vulkan lavapipe readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          icd_file=$(find /usr/share/vulkan/icd.d -maxdepth 1 -type f -name 'lvp_icd*.json' -print -quit)
+          if [ -z "$icd_file" ]; then echo 'Mesa lavapipe ICD was not installed.' >&2; exit 1; fi
+          export VK_ICD_FILENAMES="$icd_file"
+          export SDL_VIDEO_DRIVER=x11
+          mkdir -p out
+          xvfb-run -a -s '-screen 0 1280x800x24' \
+            sh tools/validate_effects.sh --odin "$ALICORN_ODIN" --driver=vulkan 2>&1 | tee out/issue248-renderer-vulkan.txt
+          grep -Fq 'issue248_cpu_validation RESULT PASS' out/issue248-renderer-vulkan.txt
+          grep -Fq 'issue248_gpu_adapter' out/issue248-renderer-vulkan.txt
+          grep -Fq 'issue248_gpu_validation RESULT PASS' out/issue248-renderer-vulkan.txt
+          test "$(grep -Fc 'issue248_gpu_pixel_parity RESULT PASS' out/issue248-renderer-vulkan.txt)" -ge 72
+          test "$(grep -Fc 'issue248_gpu_pixel_parity RESULT NEGATIVE_CONTROL_REJECTED' out/issue248-renderer-vulkan.txt)" -ge 4
+      - name: Upload lavapipe retained-effects evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue248-effects-vulkan-lavapipe
+          path: |
+            out/issue248-gpu/**
+            out/issue248-renderer-vulkan.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  issue248-webgpu-native:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SDL3, lavapipe, and native WebGPU dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            libsdl3-dev libvulkan-dev mesa-vulkan-drivers xvfb xauth pkg-config
+      - name: Cache pinned Odin SDK and wgpu-native
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/alicorn-odin
+          key: alicorn-odin-linux-x64-dev-2026-11-wgpu-v29.0.1.1
+      - name: Cache AccessKit C release
+        uses: actions/cache@v4
+        with:
+          path: .deps/accesskit
+          key: accesskit-c-0.23.1-${{ runner.os }}-${{ runner.arch }}
+      - name: Install pinned Odin and WebGPU runtime
+        shell: bash
+        run: |
+          odin_root="$RUNNER_TEMP/alicorn-odin"
+          if [ ! -x "$odin_root/odin" ]; then
+            rm -rf "$odin_root"
+            sh tools/setup_linux_odin.sh "$odin_root"
+          fi
+          echo "$odin_root" >> "$GITHUB_PATH"
+          echo "ODIN_ROOT=$odin_root" >> "$GITHUB_ENV"
+          echo "ALICORN_ODIN=$odin_root/odin" >> "$GITHUB_ENV"
+          sh tools/setup_linux_wgpu_native.sh "$odin_root"
+      - name: Build and read back the Alicorn issue 248 scene through WebGPU
+        shell: bash
+        run: |
+          set -euo pipefail
+          icd_file=$(find /usr/share/vulkan/icd.d -maxdepth 1 -type f -name 'lvp_icd*.json' -print -quit)
+          if [ -z "$icd_file" ]; then echo 'Mesa lavapipe ICD was not installed.' >&2; exit 1; fi
+          export VK_ICD_FILENAMES="$icd_file"
+          export SDL_VIDEO_DRIVER=x11
+          mkdir -p out
+          REPO_ROOT=$PWD
+          . tools/common.sh
+          ACCESSKIT_LINK_FLAGS=$(alicorn_accesskit_linker_flags)
+          alicorn_odin_with_linker_flags "$ALICORN_ODIN" "$ACCESSKIT_LINK_FLAGS" \
+            build examples/15_webgpu_feasibility -collection:alicorn="$PWD" \
+            -define:FEASIBILITY_TEST_QUIT_AFTER_READBACK=true -out:out/issue248_webgpu_smoke
+          xvfb-run -a -s '-screen 0 1280x800x24' \
+            ./out/issue248_webgpu_smoke --backend=vulkan 2>&1 | tee out/issue248-webgpu-vulkan.txt
+          grep -Fq 'retained issue248 effect readback PASS' out/issue248-webgpu-vulkan.txt
+          grep -Fq 'issue248_webgpu_composition_parity RESULT PASS' out/issue248-webgpu-vulkan.txt
+          grep -Fq 'issue248 WebGPU compositor ownership/retirement PASS' out/issue248-webgpu-vulkan.txt
+          grep -Fq 'async RGBA8 readback effects PASS' out/issue248-webgpu-vulkan.txt
+      - name: Upload native WebGPU retained-effects evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue248-effects-webgpu-vulkan
+          path: out/issue248-webgpu-vulkan.txt
+          if-no-files-found: warn
+          retention-days: 14

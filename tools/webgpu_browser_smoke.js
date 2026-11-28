@@ -23,6 +23,8 @@ const markers = [
   ['readback-compositor', 'async RGBA8 readback compositor PASS'],
   ['readback-effects', 'async RGBA8 readback effects PASS'],
   ['readback-material', 'rounded accessibility-material readback PASS'],
+  ['readback-issue248', 'retained issue248 effect readback PASS'],
+  ['readback-issue248-parity', 'issue248_webgpu_composition_parity RESULT PASS'],
   ['controlled-text-readback', 'controlled text field GPU readback PASS'],
 ];
 

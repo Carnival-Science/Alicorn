@@ -91,19 +91,16 @@ Node tests `tools/test_web_scheduler.js` and `tools/test_webgpu_ui_host.js`.
 Example 17's `build.ps1`/`build.sh` stages a localhost page; WebGPU requires a
 secure context.
 
-Two harness caveats are recorded for this toolchain and host combination:
+The JS/WASM target excludes runtime test files that import `core:testing` with
+`#+build !js`. `core:testing` currently reaches native-only `core:os` code when
+included in a `js_wasm32` package. The Web UI package script also needs
+`wasm-ld` available on `PATH` to produce its final binary; on macOS, install it
+with `brew install lld` and add `$(brew --prefix lld)/bin` to `PATH`.
 
-- `tools/check.ps1` and `tools/test.ps1` run the AccessKit binding check, whose
-  `verify-uia.ps1` window-selection step is intermittently failing upstream in
-  [odin-accesskit#1](https://github.com/samanshaiza004/odin-accesskit/issues/1).
-  It selects the console or IME window instead of the fixture window under
-  Windows PowerShell 5.1; run the stages individually or use PowerShell 7 when
-  reproducing.
-- `tools/check_web_ui_package.ps1` currently fails to compile the
-  `tests/fixtures/web_ui_package` wasm target with `DevicePoll is not declared
-  by wgpu`. The failure is recorded in
-  [`webgpu-migration.md`](webgpu-migration.md) and is independent of the
-  renderer slices.
+On Windows, the AccessKit binding check's `verify-uia.ps1` window-selection
+step can intermittently select the console or IME window instead of the fixture
+window under Windows PowerShell 5.1; run the stages individually or use
+PowerShell 7 when reproducing. See [odin-accesskit#1](https://github.com/samanshaiza004/odin-accesskit/issues/1).
 
 ### Headless application interaction tests
 Import `alicorn:testui` to drive an application's normal render procedure and

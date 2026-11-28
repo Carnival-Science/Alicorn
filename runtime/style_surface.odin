@@ -79,6 +79,19 @@ surface_paint_shape_resolve :: proc(rt: ^Runtime, owner: Node_ID, shape: Surface
 	return
 }
 
+// paint_command_surface_shape_resolve resolves full geometry for a renderer
+// command. Ordinary commands inherit shape from their retained owner; issue
+// #248 layer products keep that same logical owner and use a compact layer tag
+// to select their sparse geometry entry.
+paint_command_surface_shape_resolve :: proc(rt: ^Runtime, command: Paint_Command) -> (resolved: Surface_Shape, ok: bool) {
+	surface, is_surface := command.payload.(Surface_Paint)
+	if !is_surface { return }
+	if command.issue248_effect_layer_index > 0 {
+		return issue248_surface_effect_command_shape(rt, command.owner, command.issue248_effect_layer_index, surface.shape)
+	}
+	return surface_paint_shape_resolve(rt, command.owner, surface.shape)
+}
+
 // Reads the already-resolved semantic-surface paint product for a retained
 // surface command. The native renderer uses this marker lookup without
 // repeating style resolution or growing every Paint_Command payload.
