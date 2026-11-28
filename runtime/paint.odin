@@ -343,14 +343,15 @@ compose_inherited_presentation :: proc(rt: ^Runtime, id: Node_ID) -> (result: Co
 // repaint, as a slider thumb or fill does.
 compose_presentation_fields_match :: proc(a, b: Paint_Command) -> bool {
 	return a.owner == b.owner && a.clip == b.clip &&
-		a.opacity == b.opacity && a.translation == b.translation
+		a.opacity == b.opacity && a.translation == b.translation &&
+		a.issue248_effect_layer_index == b.issue248_effect_layer_index
 }
 
 compose_owned_command_run :: proc(rt: ^Runtime, commands: []Paint_Command, start: int, owner: Node_ID) -> int {
 	count := 0
 	for index := start; index < len(commands); index += 1 {
 		command_owner := commands[index].owner
-		if command_owner != owner && !issue248_surface_effect_command_belongs_to(rt, command_owner, owner) { break }
+		if command_owner != owner { break }
 		count += 1
 	}
 	return count
@@ -529,8 +530,7 @@ paint_sparse_finalize_range :: proc(rt: ^Runtime, node: ^Node) -> bool {
 			composed := compose_paint_command_presentation(node.paint[offset], inherited.presentation,
 				inherited.clip_follow, inherited.stationary_clip, inherited.translated_clip)
 			existing := rt.display_target[start+offset]
-			effect_layer := rt.issue248_surface_effects != nil &&
-				issue248_surface_effect_command_parent(rt, composed.owner) != 0
+			effect_layer := composed.issue248_effect_layer_index > 0
 			if !compose_presentation_fields_match(composed, existing) ||
 				(node.style.clip && !effect_layer && composed.bounds != existing.bounds) {
 				return false

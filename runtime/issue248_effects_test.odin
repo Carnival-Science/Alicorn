@@ -54,7 +54,7 @@ issue248_effect_test_describe :: proc(
 issue248_effect_test_owned_commands :: proc(rt: ^Runtime, owner: Node_ID) -> int {
 	count := 0
 	for command in rt.display_target {
-		if issue248_surface_effect_command_belongs_to(rt, command.owner, owner) { count += 1 }
+		if command.owner == owner { count += 1 }
 	}
 	return count
 }
@@ -72,36 +72,36 @@ test_issue248_retained_effects_are_sparse_and_stay_in_owner_paint :: proc(t: ^te
 	}
 	state := issue248_surface_effect_state(&rt)
 	testing.expect(t, owner_found && owner_node != nil && text_node != nil &&
-		len(rt.nodes) == 3 && state != nil && len(state.command_owners) == 2,
+		len(rt.nodes) == 3 && state != nil,
 		"effect layers must be sparse paint products, not additional retained layout nodes")
 	testing.expect(t, issue248_effect_test_owned_commands(&rt, owner) == 3,
 		"the base and two effect layers should occupy one logical owner's retained display range")
 	if owner_found && owner_node != nil && state != nil {
-		effect_command_owner := Node_ID(0)
+		layer_count := 0
 		for command in owner_node.paint {
-			if command.owner != owner { effect_command_owner = command.owner; break }
+			if command.issue248_effect_layer_index == 0 { continue }
+			layer_count += 1
+			node, is_node := rt.nodes[command.owner]
+			testing.expect(t, command.owner == owner && is_node && node == owner_node,
+				"effect paint products should keep their actual retained surface owner")
 		}
-		testing.expect(t, effect_command_owner != 0 &&
-			presentation_output_node_in_root(&rt, effect_command_owner, owner_node.parent),
+		testing.expect(t, layer_count == 2 &&
+			presentation_output_node_in_root(&rt, owner, owner_node.parent),
 			"effect commands should route with their logical owner to an independently presented root")
-		testing.expect(t, effect_command_owner != 0 &&
-			drag_preview_owner_is_descendant(&rt, effect_command_owner, owner_node.parent),
+		testing.expect(t, drag_preview_owner_is_descendant(&rt, owner, owner_node.parent),
 			"effect commands should follow their owner when its subtree is captured for drag preview")
 	}
 	if state != nil && owner_found && owner_node != nil && len(owner_node.paint) >= 3 {
 		first_shape_ok := false
 		second_shape_ok := false
 		for command in owner_node.paint {
-			if command.owner == owner { continue }
-			surface, surface_ok := command.payload.(Surface_Paint)
-			if !surface_ok { continue }
-			shape, shape_ok := surface_paint_shape_resolve(&rt, command.owner, surface.shape)
+			if command.issue248_effect_layer_index == 0 { continue }
+			shape, shape_ok := paint_command_surface_shape_resolve(&rt, command)
 			if !shape_ok { continue }
-			metadata := state.command_owners[command.owner]
-			if metadata.layer_index == 0 {
+			if command.issue248_effect_layer_index == 1 {
 				first_shape_ok = shape.kind == .Rounded_Rectangle_Per_Corner &&
 					shape.corner_radii == Surface_Corner_Radii{6, 10, 4, 2}
-			} else if metadata.layer_index == 1 {
+			} else if command.issue248_effect_layer_index == 2 {
 				second_shape_ok = shape.kind == .Rounded_Rectangle_Per_Corner &&
 					shape.corner_radii == Surface_Corner_Radii{6, 10, 4, 2}
 			}
@@ -165,7 +165,6 @@ test_issue248_retained_effects_are_sparse_and_stay_in_owner_paint :: proc(t: ^te
 	removed_one := issue248_surface_effect_stack_set(&rt, owner, one_layer)
 	update_paint(&rt)
 	testing.expect(t, removed_one && issue248_effect_test_owned_commands(&rt, owner) == 2 &&
-		len(issue248_surface_effect_state(&rt).command_owners) == 1 &&
 		len(rt.display_target) == commands_before_remove_one-1,
 		"removing one layer should splice only that layer's retained command")
 
@@ -255,11 +254,11 @@ test_issue248_retiring_effect_owner_releases_sparse_descriptors :: proc(t: ^test
 	defer destroy_runtime(&rt)
 	owner := issue248_effect_test_describe(&rt, stack=issue248_effect_test_stack(), attach_effects=true)
 	state := issue248_surface_effect_state(&rt)
-	if owner == 0 || state == nil || len(state.command_owners) != 2 {
-		testing.expect(t, false, "effect fixture should retain both sparse layer descriptors")
+	if owner == 0 || state == nil || len(state.entries) != 1 {
+		testing.expect(t, false, "effect fixture should retain its sparse owner descriptor")
 		return
 	}
 	_ = issue248_effect_test_describe(&rt, include_surface=false)
-	testing.expect(t, len(state.entries) == 0 && len(state.command_owners) == 0,
-		"retiring the owner should release effect descriptors and synthetic paint-owner metadata")
+	testing.expect(t, len(state.entries) == 0,
+		"retiring the owner should release its sparse effect descriptor")
 }

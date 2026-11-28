@@ -94,40 +94,41 @@ effect_stack_lower :: proc(
 	for layer_index in 0..<int(stack.count) {
 		layer := stack.layers[layer_index]
 		if layer.kind != .Inset_Fill && layer.kind != .Stroke { return {}, 0, false }
+		if _, bounds_ok := effect_layer_bounds(base.bounds, layer.inset); !bounds_ok { return {}, 0, false }
+		if layer.kind == .Inset_Fill && !alicorn.semantic_surface_color_is_valid(layer.color) { return {}, 0, false }
+		if layer.kind == .Stroke && (
+			layer.stroke.width != layer.stroke.width || layer.stroke.width <= 0 || layer.stroke.width > 4096 ||
+			!alicorn.semantic_surface_color_is_valid(layer.stroke.color) ||
+			!alicorn.semantic_surface_color_is_valid(layer.stroke_fill) ||
+			layer.stroke_placement < .Centered || layer.stroke_placement >= .Count) {
+			return {}, 0, false
+		}
+	}
+	entry: alicorn.Issue248_Surface_Effect_Entry
+	if !alicorn.issue248_surface_effect_geometry_build(&entry, stack, base, base_shape) { return {}, 0, false }
+	state := alicorn.issue248_surface_effect_state(rt, true)
+	if state == nil { return {}, 0, false }
+	state.entries[base.owner] = entry
+	for layer_index in 0..<int(stack.count) {
+		layer := stack.layers[layer_index]
 		bounds, bounds_ok := effect_layer_bounds(base.bounds, layer.inset)
 		if !bounds_ok { return {}, 0, false }
 		shape := effect_layer_shape(base_shape, layer.inset)
-		// The renderer's public Paint_Command remains compact and resolves
-		// retained per-corner geometry by owner. The private prototype gives each
-		// lowered layer a deterministic paint owner and stores its full shape in
-		// the existing sparse semantic-surface sidecar.
-		layer_owner := alicorn.Node_ID((u64(base.owner)<<4) | (u64(layer_index)+1) | 0x8000_0000_0000_0000)
-		rt.semantic_surfaces[layer_owner] = alicorn.Semantic_Surface_Style{
-			defined=true,
-			role=alicorn.surface_core_color_role(.Surface),
-			shape=shape,
-		}
 		command: alicorn.Paint_Command
 		switch layer.kind {
 		case .Inset_Fill:
-			if !alicorn.semantic_surface_color_is_valid(layer.color) { return {}, 0, false }
 			command = alicorn.paint_surface_command(
-				layer_owner, bounds, owner_clip, layer.color,
+				base.owner, bounds, owner_clip, layer.color,
 				opacity=base.opacity, translation=base.translation, shape=shape,
 			)
 		case .Stroke:
-			if layer.stroke.width != layer.stroke.width || layer.stroke.width <= 0 || layer.stroke.width > 4096 ||
-			   !alicorn.semantic_surface_color_is_valid(layer.stroke.color) ||
-			   !alicorn.semantic_surface_color_is_valid(layer.stroke_fill) ||
-			   layer.stroke_placement < .Centered || layer.stroke_placement >= .Count {
-				return {}, 0, false
-			}
 			command = alicorn.paint_surface_command(
-				layer_owner, bounds, owner_clip, layer.stroke_fill,
+				base.owner, bounds, owner_clip, layer.stroke_fill,
 				opacity=base.opacity, translation=base.translation, shape=shape,
 				stroke=layer.stroke, stroke_placement=layer.stroke_placement,
 			)
 		}
+		command.issue248_effect_layer_index = u8(layer_index+1)
 		commands[count] = command
 		count += 1
 	}
@@ -157,7 +158,7 @@ effect_stack_prototype_contract_valid :: proc(rt: ^alicorn.Runtime, base: alicor
 	base_shape, base_shape_ok := alicorn.surface_paint_shape_resolve(rt, base.owner, base_surface.shape)
 	if !base_shape_ok { return false }
 	base_radii := base_shape.corner_radii
-	layer_shape, layer_shape_ok := alicorn.surface_paint_shape_resolve(rt, lowered[1].owner, layer_surface.shape)
+	layer_shape, layer_shape_ok := alicorn.paint_command_surface_shape_resolve(rt, lowered[1])
 	if !layer_shape_ok { return false }
 	expected := alicorn.Surface_Corner_Radii{
 		top_left=max(0, base_radii.top_left-stack.layers[0].inset),

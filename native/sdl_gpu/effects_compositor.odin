@@ -147,7 +147,7 @@ native_effects_prepare_display_prefix :: proc(
 // prototype's analytic slab; the compositor never sees the authored sidecar.
 @(private)
 native_lighting_group_surface_radius :: proc(rt: ^alicorn.Runtime, draw: alicorn.Paint_Command, surface: alicorn.Surface_Paint) -> f32 {
-	shape, ok := alicorn.surface_paint_shape_resolve(rt, draw.owner, surface.shape)
+	shape, ok := alicorn.paint_command_surface_shape_resolve(rt, draw)
 	if !ok { return surface.shape.corner_radius }
 	radii := alicorn.surface_shape_corner_radii(shape)
 	return max(max(radii.top_left, radii.top_right), max(radii.bottom_right, radii.bottom_left))

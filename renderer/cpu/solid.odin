@@ -126,7 +126,7 @@ Solid_Material_For_Command :: proc(rt: ^alicorn.Runtime, command: alicorn.Paint_
 ) {
 	surface, valid = command.payload.(alicorn.Surface_Paint)
 	if !valid { return }
-	shape, valid = alicorn.surface_paint_shape_resolve(rt, command.owner, surface.shape)
+	shape, valid = alicorn.paint_command_surface_shape_resolve(rt, command)
 	if !valid { return }
 	if command.semantic_surface_gradient {
 		gradient = alicorn.semantic_surface_gradient_for_paint_owner(rt, command.owner)

@@ -206,8 +206,8 @@ effect_retention_commands_equal :: proc(
 	case alicorn.Surface_Paint:
 		right_payload, ok := right.payload.(alicorn.Surface_Paint)
 		if !ok || left_payload != right_payload { return false }
-		left_shape, left_ok := alicorn.surface_paint_shape_resolve(left_rt, left.owner, left_payload.shape)
-		right_shape, right_ok := alicorn.surface_paint_shape_resolve(right_rt, right.owner, right_payload.shape)
+		left_shape, left_ok := alicorn.paint_command_surface_shape_resolve(left_rt, left)
+		right_shape, right_ok := alicorn.paint_command_surface_shape_resolve(right_rt, right)
 		return left_ok && right_ok && left_shape == right_shape
 	case alicorn.Text_Paint:
 		right_payload, ok := right.payload.(alicorn.Text_Paint)

@@ -39,7 +39,6 @@ Issue248_Surface_Effect_Geometry :: struct {
 
 Issue248_Surface_Effect_Entry :: struct {
 	stack: Issue248_Surface_Effect_Stack,
-	layer_owners: [ISSUE248_SURFACE_EFFECT_MAX_LAYERS]Node_ID,
 	layer_geometry: [ISSUE248_SURFACE_EFFECT_MAX_LAYERS]Issue248_Surface_Effect_Geometry,
 	geometry_valid: bool,
 	geometry_stack: Issue248_Surface_Effect_Stack,
@@ -49,16 +48,9 @@ Issue248_Surface_Effect_Entry :: struct {
 	cleanup_pending: bool,
 }
 
-Issue248_Surface_Effect_Command_Owner :: struct {
-	owner: Node_ID,
-	layer_index: u8,
-}
-
 Issue248_Surface_Effect_State :: struct {
 	entries: map[Node_ID]Issue248_Surface_Effect_Entry,
-	command_owners: map[Node_ID]Issue248_Surface_Effect_Command_Owner,
 	cleanup_owners: [dynamic]Node_ID,
-	next_command_owner: u64,
 	stats: Issue248_Surface_Effect_Stats,
 }
 
@@ -68,9 +60,7 @@ issue248_surface_effect_state :: proc(rt: ^Runtime, create: bool = false) -> ^Is
 	if !create { return nil }
 	state := new(Issue248_Surface_Effect_State, allocator=rt.persistent_allocator)
 	state.entries = make(map[Node_ID]Issue248_Surface_Effect_Entry, allocator=rt.persistent_allocator)
-	state.command_owners = make(map[Node_ID]Issue248_Surface_Effect_Command_Owner, allocator=rt.persistent_allocator)
 	state.cleanup_owners = make([dynamic]Node_ID, 0, allocator=rt.persistent_allocator)
-	state.next_command_owner = 0xFFFF_FFFF_FFFF_FFFD
 	rt.issue248_surface_effects = state
 	return state
 }
@@ -165,47 +155,16 @@ issue248_surface_effect_stats_reset :: proc(rt: ^Runtime) {
 	if state := issue248_surface_effect_state(rt); state != nil { state.stats = {} }
 }
 
-issue248_surface_effect_command_parent :: proc(rt: ^Runtime, command_owner: Node_ID) -> Node_ID {
-	if rt == nil || command_owner == 0 { return 0 }
-	state := issue248_surface_effect_state(rt)
-	if state == nil { return 0 }
-	if metadata, found := state.command_owners[command_owner]; found { return metadata.owner }
-	return 0
-}
-
-issue248_surface_effect_command_belongs_to :: proc(rt: ^Runtime, command_owner, node_owner: Node_ID) -> bool {
-	if command_owner == node_owner { return true }
-	return issue248_surface_effect_command_parent(rt, command_owner) == node_owner
-}
-
-issue248_surface_effect_command_shape :: proc(rt: ^Runtime, command_owner: Node_ID, compact: Surface_Paint_Shape) -> (shape: Surface_Shape, ok: bool) {
+issue248_surface_effect_command_shape :: proc(rt: ^Runtime, owner: Node_ID, layer_index: u8, compact: Surface_Paint_Shape) -> (shape: Surface_Shape, ok: bool) {
+	if layer_index == 0 || layer_index > ISSUE248_SURFACE_EFFECT_MAX_LAYERS { return }
 	state := issue248_surface_effect_state(rt)
 	if state == nil { return }
-	metadata, found := state.command_owners[command_owner]
-	if !found { return }
-	entry, entry_found := state.entries[metadata.owner]
-	if !entry_found || !entry.geometry_valid || metadata.layer_index >= entry.stack.count { return }
-	shape = entry.layer_geometry[metadata.layer_index].shape
+	entry, found := state.entries[owner]
+	index := int(layer_index)-1
+	if !found || !entry.geometry_valid || index >= int(entry.stack.count) { return }
+	shape = entry.layer_geometry[index].shape
 	if shape.kind != compact.kind { return {}, false }
 	return shape, true
-}
-
-issue248_surface_effect_command_owner_allocate :: proc(rt: ^Runtime, state: ^Issue248_Surface_Effect_State) -> (owner: Node_ID, ok: bool) {
-	if rt == nil || state == nil { return }
-	if state.next_command_owner == 0 { state.next_command_owner = 0xFFFF_FFFF_FFFF_FFFD }
-	// This allocator runs during paint, after reconciliation has moved pending
-	// descriptions into rt.nodes. Map probes avoid scanning the whole retained
-	// tree for every layer on a large initial construction.
-	limit := len(rt.nodes) + len(state.command_owners) + 2
-	for _ in 0..<limit {
-		candidate := Node_ID(state.next_command_owner)
-		state.next_command_owner -= 1
-		if candidate == 0 || candidate == LIGHTING_MARKER_OWNER { continue }
-		if _, found := rt.nodes[candidate]; found { continue }
-		if _, found := state.command_owners[candidate]; found { continue }
-		return candidate, true
-	}
-	return
 }
 
 issue248_surface_effect_layer_shape :: proc(shape: Surface_Shape, inset: f32) -> Surface_Shape {
@@ -283,11 +242,6 @@ issue248_surface_effect_geometry_build :: proc(
 issue248_surface_effect_forget_owner :: proc(rt: ^Runtime, owner: Node_ID) {
 	state := issue248_surface_effect_state(rt)
 	if state == nil { return }
-	entry, found := state.entries[owner]
-	if !found { return }
-	for index in 0..<ISSUE248_SURFACE_EFFECT_MAX_LAYERS {
-		if entry.layer_owners[index] != 0 { delete_key(&state.command_owners, entry.layer_owners[index]) }
-	}
 	delete_key(&state.entries, owner)
 }
 
@@ -295,7 +249,6 @@ issue248_surface_effects_destroy :: proc(rt: ^Runtime) {
 	if rt == nil || rt.issue248_surface_effects == nil { return }
 	state := rt.issue248_surface_effects
 	delete(state.entries)
-	delete(state.command_owners)
 	delete(state.cleanup_owners)
 	free(state, allocator=rt.persistent_allocator)
 	rt.issue248_surface_effects = nil
@@ -336,17 +289,6 @@ issue248_surface_effect_apply :: proc(rt: ^Runtime, node: ^Node) {
 	} else {
 		state.stats.geometry_cache_hits += 1
 	}
-	for index in 0..<int(entry.stack.count) {
-		if entry.layer_owners[index] == 0 {
-			owner, allocated := issue248_surface_effect_command_owner_allocate(rt, state)
-			if !allocated {
-				state.stats.unsupported_owners += 1
-				return
-			}
-			entry.layer_owners[index] = owner
-		}
-		state.command_owners[entry.layer_owners[index]] = Issue248_Surface_Effect_Command_Owner{node.id, u8(index)}
-	}
 	state.entries[node.id] = entry
 
 	layer_count := int(entry.stack.count)
@@ -369,24 +311,24 @@ issue248_surface_effect_apply :: proc(rt: ^Runtime, node: ^Node) {
 		switch layer.kind {
 		case .Inset_Fill:
 			command = paint_surface_command(
-				entry.layer_owners[index], bounds, clip, layer.color,
+				node.id, bounds, clip, layer.color,
 				opacity=base.opacity, translation=base.translation, shape=geometry.shape,
 			)
 		case .Stroke:
 			command = paint_surface_command(
-				entry.layer_owners[index], bounds, clip, layer.stroke_fill,
+				node.id, bounds, clip, layer.stroke_fill,
 				opacity=base.opacity, translation=base.translation, shape=geometry.shape,
 				stroke=layer.stroke, stroke_placement=layer.stroke_placement,
 			)
 		}
+		command.issue248_effect_layer_index = u8(index+1)
 		node.paint[base_index+1+index] = command
 	}
 	state.stats.paint_rebuilds += 1
 }
 
-// Removed layer owners remain mapped until the retained range has been
-// replaced. Otherwise a count-changing splice cannot recognize the old tail
-// command as part of the node's run and can leave stale paint behind.
+// The shrinking descriptor remains pending until the retained range has been
+// replaced, so its old layer commands can be removed from the owner's run.
 issue248_surface_effect_finalize_paint :: proc(rt: ^Runtime) {
 	state := issue248_surface_effect_state(rt)
 	if state == nil { return }
@@ -398,10 +340,7 @@ issue248_surface_effect_finalize_paint :: proc(rt: ^Runtime) {
 			continue
 		}
 		for index in int(entry.stack.count)..<ISSUE248_SURFACE_EFFECT_MAX_LAYERS {
-			if entry.layer_owners[index] != 0 {
-				delete_key(&state.command_owners, entry.layer_owners[index])
-				entry.layer_owners[index] = 0
-			}
+			entry.layer_geometry[index] = {}
 		}
 		entry.cleanup_pending = false
 		state.entries[owner] = entry

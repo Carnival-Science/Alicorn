@@ -65,11 +65,6 @@ Semantic_Surface_Resolved_Style :: struct {
 // the style sidecar associated with its owner. A per-corner payload without a
 // retained owner is invalid; renderers should skip it rather than guess.
 surface_paint_shape_resolve :: proc(rt: ^Runtime, owner: Node_ID, shape: Surface_Paint_Shape) -> (resolved: Surface_Shape, ok: bool) {
-	if rt != nil && rt.issue248_surface_effects != nil && owner != 0 {
-		if effect_shape, found := issue248_surface_effect_command_shape(rt, owner, shape); found {
-			return effect_shape, true
-		}
-	}
 	if !surface_shape_uses_retained_geometry(shape.kind) {
 		return Surface_Shape{kind=shape.kind, corner_radius=shape.corner_radius}, true
 	}
@@ -82,6 +77,19 @@ surface_paint_shape_resolve :: proc(rt: ^Runtime, owner: Node_ID, shape: Surface
 		if resolved.kind == shape.kind { return resolved, true }
 	}
 	return
+}
+
+// paint_command_surface_shape_resolve resolves full geometry for a renderer
+// command. Ordinary commands inherit shape from their retained owner; issue
+// #248 layer products keep that same logical owner and use a compact layer tag
+// to select their sparse geometry entry.
+paint_command_surface_shape_resolve :: proc(rt: ^Runtime, command: Paint_Command) -> (resolved: Surface_Shape, ok: bool) {
+	surface, is_surface := command.payload.(Surface_Paint)
+	if !is_surface { return }
+	if command.issue248_effect_layer_index > 0 {
+		return issue248_surface_effect_command_shape(rt, command.owner, command.issue248_effect_layer_index, surface.shape)
+	}
+	return surface_paint_shape_resolve(rt, command.owner, surface.shape)
 }
 
 // Reads the already-resolved semantic-surface paint product for a retained

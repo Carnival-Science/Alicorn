@@ -67,6 +67,10 @@ Paint_Command :: struct {
 	// Marks the fill command emitted by a semantic surface, allowing the
 	// retained motion compositor to replace only that typed paint property.
 	semantic_surface_fill: bool,
+	// Issue #248's sparse surface-layer product is still owned by the retained
+	// surface above it. Zero is an ordinary command; 1..4 identify a layer in
+	// the owner's effect sidecar without inventing a Node_ID for paint output.
+	issue248_effect_layer_index: u8,
 	payload:     Paint_Payload,
 }
 
