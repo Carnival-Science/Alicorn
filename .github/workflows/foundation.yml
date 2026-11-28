@@ -28,12 +28,6 @@ jobs:
       - name: Validate source-over blending through Direct3D 12 readback
         shell: pwsh
         run: ./tools/validate_blending.ps1 -Odin odin
-      - name: Validate bounded retained-effects experiment through Direct3D 12 readback
-        shell: pwsh
-        run: |
-          ./tools/validate_effects.ps1 -Odin odin | Tee-Object -FilePath out/retained-effects-d3d12.txt
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
       - name: Validate dense retained point markers through Direct3D 12 readback
         shell: pwsh
         run: |
@@ -62,15 +56,6 @@ jobs:
           path: out/presentation-validation-d3d12.txt
           retention-days: 7
 
-      - name: Upload retained-effects Direct3D 12 evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: retained-effects-d3d12
-          path: |
-            out/retained-effects/**
-            out/retained-effects-d3d12.txt
-          retention-days: 7
       - name: Compile every example
         shell: pwsh
         run: ./tools/build_examples.ps1 -Odin odin
@@ -92,3 +77,40 @@ jobs:
       - name: Measure flat material and bounded relief geometry
         shell: pwsh
         run: ./tools/bench_material.ps1 -Odin odin
+
+  issue248-effects-d3d12:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Odin
+        uses: laytan/setup-odin@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          release: dev-2026-11
+      - name: Cache AccessKit C release
+        uses: actions/cache@v4
+        with:
+          path: .deps/accesskit
+          key: accesskit-c-0.23.1-${{ runner.os }}-${{ runner.arch }}
+      - name: Validate retained effects independently through Direct3D 12 readback
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          ./tools/validate_effects.ps1 -Odin odin -Driver direct3d12 2>&1 | Tee-Object -FilePath out/issue248-renderer-d3d12.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $log = 'out/issue248-renderer-d3d12.txt'
+          if (-not (Select-String -Path $log -SimpleMatch 'issue248_cpu_validation RESULT PASS')) { throw 'CPU paint-stream preflight did not pass.' }
+          if (-not (Select-String -Path $log -SimpleMatch 'issue248_gpu_adapter')) { throw 'GPU adapter identity was not recorded.' }
+          if (-not (Select-String -Path $log -SimpleMatch 'issue248_gpu_validation RESULT PASS')) { throw 'GPU validation success marker was missing.' }
+          if (@(Select-String -Path $log -SimpleMatch 'issue248_gpu_pixel_parity RESULT PASS').Count -lt 72) { throw 'Expected 72 positive pixel-parity markers.' }
+          if (@(Select-String -Path $log -SimpleMatch 'issue248_gpu_pixel_parity RESULT NEGATIVE_CONTROL_REJECTED').Count -lt 4) { throw 'Expected four rejected negative-control readbacks.' }
+      - name: Upload Direct3D 12 retained-effects evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue248-effects-d3d12
+          path: |
+            out/issue248-gpu/**
+            out/issue248-renderer-d3d12.txt
+          if-no-files-found: warn
+          retention-days: 14

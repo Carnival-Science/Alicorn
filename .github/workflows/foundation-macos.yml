@@ -71,12 +71,6 @@ jobs:
         shell: sh
         run: sh tools/validate_wgpu_native_device_loss_macos.sh
 
-      - name: Validate bounded retained-effects experiment through Metal readback
-        shell: bash
-        run: |
-          set -o pipefail
-          sh tools/validate_effects.sh | tee out/retained-effects-metal.txt
-
       - name: Validate dense retained point markers through Metal readback
         shell: bash
         run: |
@@ -89,16 +83,6 @@ jobs:
         with:
           name: point-markers-metal
           path: out/point-markers-metal.txt
-          retention-days: 7
-
-      - name: Upload retained-effects Metal evidence
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: retained-effects-metal
-          path: |
-            out/retained-effects/**
-            out/retained-effects-metal.txt
           retention-days: 7
 
       - name: Smoke-test example runners
@@ -128,7 +112,58 @@ jobs:
           name: motion-validation-metal
           path: out/motion-validation-metal.txt
           if-no-files-found: warn
-          retention-days: 7
+
+  issue248-effects-metal:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install supported Odin SDK
+        shell: bash
+        run: |
+          odin_root="$RUNNER_TEMP/alicorn-odin"
+          sh tools/setup_macos_odin.sh "$odin_root"
+          echo "$odin_root" >> "$GITHUB_PATH"
+          echo "ODIN_ROOT=$odin_root" >> "$GITHUB_ENV"
+          echo "ALICORN_ODIN=$odin_root/odin" >> "$GITHUB_ENV"
+      - name: Cache AccessKit C release
+        uses: actions/cache@v4
+        with:
+          path: .deps/accesskit
+          key: accesskit-c-0.23.1-${{ runner.os }}-${{ runner.arch }}
+      - name: Install pinned WebGPU runtime and SDL build tools
+        shell: bash
+        run: |
+          sh tools/setup_macos_wgpu_native.sh "$ODIN_ROOT"
+          brew install cmake
+      - name: Build pinned SDL3 for native host validation
+        shell: bash
+        run: |
+          set -euo pipefail
+          source tools/macos_sdl.sh
+          alicorn_build_pinned_macos_sdl shared "$RUNNER_TEMP/alicorn-sdl"
+          echo "ALICORN_SDL_LINK_FLAGS=-L$ALICORN_MACOS_SDL_PREFIX/lib -Wl,-rpath,$ALICORN_MACOS_SDL_PREFIX/lib" >> "$GITHUB_ENV"
+          echo "DYLD_LIBRARY_PATH=$ALICORN_MACOS_SDL_PREFIX/lib" >> "$GITHUB_ENV"
+      - name: Validate retained effects independently through Metal readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          sh tools/validate_effects.sh --odin "$ALICORN_ODIN" --driver=metal 2>&1 | tee out/issue248-renderer-metal.txt
+          grep -Fq 'issue248_cpu_validation RESULT PASS' out/issue248-renderer-metal.txt
+          grep -Fq 'issue248_gpu_adapter' out/issue248-renderer-metal.txt
+          grep -Fq 'issue248_gpu_validation RESULT PASS' out/issue248-renderer-metal.txt
+          test "$(grep -Fc 'issue248_gpu_pixel_parity RESULT PASS' out/issue248-renderer-metal.txt)" -ge 72
+          test "$(grep -Fc 'issue248_gpu_pixel_parity RESULT NEGATIVE_CONTROL_REJECTED' out/issue248-renderer-metal.txt)" -ge 4
+      - name: Upload Metal retained-effects evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue248-effects-metal
+          path: |
+            out/issue248-gpu/**
+            out/issue248-renderer-metal.txt
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: Run secondary-window waker teardown under ThreadSanitizer
         shell: bash

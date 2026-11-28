@@ -1469,6 +1469,15 @@ build_text_runtime :: proc() {
 		material=probe_material, physical_height=1,
 		fill=alicorn.Color{0.4, 0.4, 0.4, 1},
 	)
+	issue248_stack := alicorn.Issue248_Surface_Effect_Stack{count=1, layers=[4]alicorn.Issue248_Surface_Effect_Layer{
+		{kind=.Stroke, inset=4, stroke_fill=alicorn.Color{0, 0, 0, 0},
+			stroke=alicorn.Paint_Stroke{color=alicorn.Color{0.95, 0.05, 0.85, 1}, width=1.5},
+			stroke_placement=.Inside},
+		{}, {}, {},
+	}}
+	if !alicorn.issue248_surface_effect_stack_set(&state.text_runtime, state.compositor_material_surface_ids[1], issue248_stack) {
+		fmt.panicf("issue 248 WebGPU retained effect declaration failed")
+	}
 	alicorn.surface_end(&ui)
 	state.compositor_material_surface_ids[2] = alicorn.surface_begin(
 		&ui, alicorn.surface_core_color_role(.Surface),
@@ -1551,6 +1560,15 @@ build_text_runtime :: proc() {
 	display, display_ok := alicorn.paint_display_list(&state.text_runtime)
 	if !display_ok || len(display.commands) == 0 {
 		fmt.panicf("Alicorn text fixture expected retained text paint commands")
+	}
+	issue248_commands := 0
+	for command in display.commands {
+		if command.owner == state.compositor_material_surface_ids[1] && command.issue248_effect_layer_index > 0 {
+			issue248_commands += 1
+		}
+	}
+	if issue248_commands != 1 {
+		fmt.panicf("issue 248 WebGPU fixture expected one retained effect paint product, got %d", issue248_commands)
 	}
 }
 
@@ -2406,6 +2424,16 @@ on_readback :: proc "c" (status:wgpu.MapAsyncStatus,message:string,userdata1,use
 		material_accessibility_shadow_suppressed := offscreen_pixel_near(material_accessibility_shadow_pixel, [4]u8{204, 26, 26, 255}, 1)
 		material_accessibility_ok := state.material_accessibility_variant_passed && material_accessibility_interior_ok &&
 			material_accessibility_bevel_ok && material_accessibility_corner_ok && material_accessibility_shadow_suppressed
+		issue248_visible_pixels := 0
+		issue248_x0, issue248_x1 := max(0, int(raised_bounds.x)), min(READBACK_WIDTH, int(raised_bounds.x+raised_bounds.w))
+		issue248_y0, issue248_y1 := max(0, int(raised_bounds.y+4)), min(READBACK_HEIGHT, int(raised_bounds.y+14))
+		for y in issue248_y0..<issue248_y1 {
+			for x in issue248_x0..<issue248_x1 {
+				pixel := offscreen_pixel(pixels, x, y, 3*READBACK_BUFFER_BYTES)
+				if pixel[0] >= 180 && pixel[2] >= 150 && pixel[1] <= 130 { issue248_visible_pixels += 1 }
+			}
+		}
+		issue248_effect_readback_ok := issue248_visible_pixels > 0
 		material_ok := material_gradient_left_ok && material_gradient_right_ok && material_raised_interior_ok &&
 			material_raised_top_ok && material_recessed_interior_ok && material_recessed_top_ok && material_accessibility_ok
 		core_readback_ok := clear_ok && solid_ok && checker_ok && patch_ok && partial_buffer_ok && uniform_ok && blend_ok &&
@@ -2418,7 +2446,7 @@ on_readback :: proc "c" (status:wgpu.MapAsyncStatus,message:string,userdata1,use
 			backdrop_changed_clip_ok && backdrop_resized_pixel_ok && backdrop_fallback_matches_normal &&
 			state.multiple_backdrop_pixel_passed && custom_geometry_rectangle_ok && custom_geometry_segment_ok &&
 			custom_geometry_circle_ok && custom_geometry_marker_ok && custom_geometry_clip_ok && custom_waveform_ok &&
-			motion_geometry_ok && material_ok
+			motion_geometry_ok && material_ok && issue248_effect_readback_ok
 		ok=core_readback_ok && compositor_readback_ok && effects_readback_ok && controlled_text_readback_ok
 		fmt.printf("[webgpu-feasibility] async RGBA8 readback core %s texture=%dx%d row_pitch=%d padding_per_row=%d bytes=%d clear=%v solid=%v checker=%v partial_texture=%v partial_buffer=%v uniform=%v blend=%v glyph=%v clip=%v outside_clip=%v rounded=%v rounded_corner=%v last_row=%v\n",
 			"PASS" if core_readback_ok else "FAIL", READBACK_WIDTH, READBACK_HEIGHT, READBACK_BYTES_PER_ROW,
@@ -2441,6 +2469,8 @@ on_readback :: proc "c" (status:wgpu.MapAsyncStatus,message:string,userdata1,use
 			"PASS" if material_accessibility_ok else "FAIL", state.material_accessibility_variant_passed,
 			material_accessibility_interior_ok, material_accessibility_bevel_ok,
 			material_accessibility_corner_ok, material_accessibility_shadow_suppressed)
+		fmt.printf("[webgpu-feasibility] retained issue248 effect readback %s visible_magenta_pixels=%d owner_bounds=%v inset=4 scale=1\n",
+			"PASS" if issue248_effect_readback_ok else "FAIL", issue248_visible_pixels, raised_bounds)
 		fmt.printf("[webgpu-feasibility] controlled text field GPU readback %s query=%s scale=1.25 visible_glyph_pixels=%d\n",
 			"PASS" if controlled_text_readback_ok else "FAIL",
 			state.controlled_text_readback.query.text, controlled_text_visible_pixels)

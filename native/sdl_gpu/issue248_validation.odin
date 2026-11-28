@@ -6,6 +6,9 @@ package alicorn_sdl_gpu
 
 import "core:fmt"
 import "core:math"
+import "core:os"
+import "core:strings"
+import "core:time"
 import alicorn "../../runtime"
 import "vendor:sdl3"
 
@@ -13,6 +16,15 @@ ISSUE248_GPU_LOGICAL_WIDTH :: 256
 ISSUE248_GPU_LOGICAL_HEIGHT :: 128
 ISSUE248_GPU_MAX_WIDTH :: ISSUE248_GPU_LOGICAL_WIDTH*2
 ISSUE248_GPU_MAX_HEIGHT :: ISSUE248_GPU_LOGICAL_HEIGHT*2
+ISSUE248_GPU_CASES :: [6]Issue248_GPU_Case{
+	{"initial", 12, 104, 2},
+	{"move-owner", 24, 104, 2},
+	{"resize-owner", 24, 112, 2},
+	{"remove-one-layer", 24, 112, 1},
+	{"remove-all-layers", 24, 112, 0},
+	{"reinsert-layers", 12, 104, 2},
+}
+ISSUE248_GPU_SCALES :: [4]f32{1, 1.25, 1.5, 2}
 
 Issue248_GPU_Case :: struct {
 	name: string,
@@ -21,7 +33,9 @@ Issue248_GPU_Case :: struct {
 	layer_count: u8,
 }
 
-issue248_gpu_stack :: proc(count: u8) -> alicorn.Issue248_Surface_Effect_Stack {
+issue248_gpu_stack :: proc(count: u8, negative_control := false) -> alicorn.Issue248_Surface_Effect_Stack {
+	stroke_fill := alicorn.Color{0.22, 0.34, 0.47, 1}
+	if negative_control { stroke_fill = alicorn.Color{0.86, 0.08, 0.64, 1} }
 	stack := alicorn.Issue248_Surface_Effect_Stack{count=count}
 	if count > 0 {
 		stack.layers[0] = alicorn.Issue248_Surface_Effect_Layer{
@@ -35,6 +49,7 @@ issue248_gpu_stack :: proc(count: u8) -> alicorn.Issue248_Surface_Effect_Stack {
 			kind=.Stroke,
 			inset=4,
 			color=alicorn.Color{0.22, 0.34, 0.47, 1},
+			stroke_fill=stroke_fill,
 			stroke=alicorn.Paint_Stroke{color=alicorn.Color{0.92, 0.69, 0.38, 1}, width=1.5},
 			stroke_placement=.Inside,
 		}
@@ -46,6 +61,7 @@ issue248_gpu_describe :: proc(
 	rt: ^alicorn.Runtime,
 	scenario: Issue248_GPU_Case,
 	integrated: bool,
+	negative_control := false,
 ) -> (owner: alicorn.Node_ID, ok: bool) {
 	if rt == nil { return }
 	alicorn.invalidate_root(rt, "issue 248 offscreen render fixture")
@@ -76,7 +92,7 @@ issue248_gpu_describe :: proc(
 		stroke_placement=.Inside,
 		label="retained effect owner",
 	)
-	stack := issue248_gpu_stack(scenario.layer_count)
+	stack := issue248_gpu_stack(scenario.layer_count, negative_control)
 	if integrated {
 		if !alicorn.issue248_surface_effect_stack_set(rt, owner, stack) {
 			rt.diagnostic = "issue 248 GPU fixture could not declare the owner effect stack"
@@ -85,6 +101,8 @@ issue248_gpu_describe :: proc(
 	} else {
 		for index in 0..<int(stack.count) {
 			layer := stack.layers[index]
+			fill := layer.color
+			if layer.kind == .Stroke { fill = layer.stroke_fill }
 			shape := alicorn.issue248_surface_effect_layer_shape(
 				alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{13, 4, 9, 2}),
 				layer.inset,
@@ -99,7 +117,7 @@ issue248_gpu_describe :: proc(
 					clip=true,
 				),
 				shape=shape,
-				fill=layer.color,
+				fill=fill,
 				stroke=layer.stroke,
 				stroke_placement=layer.stroke_placement,
 				label="directly composed decorative layer",
@@ -143,6 +161,171 @@ issue248_gpu_describe :: proc(
 	alicorn.container_end(&ui)
 	alicorn.end_frame(&ui)
 	return owner, true
+}
+
+// Compare the complete ordered surface paint stream before SDL initializes.
+// Owner IDs and the private layer-index tag are runtime-local implementation
+// details; resolved payload, placement, clip, opacity, and shape must agree.
+issue248_cpu_commands_equal :: proc(
+	left_rt, right_rt: ^alicorn.Runtime,
+	left, right: []alicorn.Paint_Command,
+	case_name: string,
+	expected_mismatch := false,
+) -> bool {
+	if len(left) != len(right) {
+		fmt.eprintln("issue248_cpu_command_count_mismatch", "case", case_name,
+			"direct", len(left), "retained", len(right))
+		return false
+	}
+	for command, index in left {
+		other := right[index]
+		if command.bounds != other.bounds || command.clip != other.clip || command.opacity != other.opacity ||
+		   command.translation != other.translation || command.stroke_placement != other.stroke_placement ||
+		   command.semantic_surface_gradient != other.semantic_surface_gradient {
+			fmt.println("issue248_cpu_stream_mismatch", "case", case_name,
+				"expected_negative_control", expected_mismatch, "command", index,
+				"direct", command, "retained", other)
+			return false
+		}
+		switch payload in command.payload {
+		case alicorn.Surface_Paint:
+			other_payload, valid := other.payload.(alicorn.Surface_Paint)
+			if !valid || payload != other_payload {
+				fmt.println("issue248_cpu_stream_mismatch", "case", case_name,
+					"expected_negative_control", expected_mismatch, "command", index,
+					"direct_payload", payload, "retained_payload", other.payload)
+				return false
+			}
+			shape, shape_ok := alicorn.paint_command_surface_shape_resolve(left_rt, command)
+			other_shape, other_shape_ok := alicorn.paint_command_surface_shape_resolve(right_rt, other)
+			if !shape_ok || !other_shape_ok || shape != other_shape {
+				fmt.println("issue248_cpu_stream_mismatch", "case", case_name,
+					"expected_negative_control", expected_mismatch, "command", index,
+					"direct", shape, shape_ok, "retained", other_shape, other_shape_ok)
+				return false
+			}
+		case alicorn.Backdrop_Effect_Paint, alicorn.Lighting_Group_Paint, alicorn.Icon_Paint,
+		     alicorn.Image_Paint, alicorn.Text_Paint, alicorn.Geometry_Paint:
+			fmt.println("issue248_cpu_stream_mismatch", "case", case_name,
+				"expected_negative_control", expected_mismatch, "unexpected_payload", index)
+			return false
+		}
+	}
+	return true
+}
+
+issue248_cpu_display_equal :: proc(
+	left_rt, right_rt: ^alicorn.Runtime,
+	case_name: string,
+	expected_mismatch := false,
+) -> bool {
+	left, left_ok := alicorn.paint_display_list(left_rt)
+	right, right_ok := alicorn.paint_display_list(right_rt)
+	return left_ok && right_ok && issue248_cpu_commands_equal(
+		left_rt, right_rt, left.commands, right.commands, case_name, expected_mismatch,
+	)
+}
+
+issue248_cpu_validation :: proc() -> bool {
+	direct := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_GPU_LOGICAL_WIDTH, ISSUE248_GPU_LOGICAL_HEIGHT})
+	defer alicorn.destroy_runtime(&direct)
+	integrated := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_GPU_LOGICAL_WIDTH, ISSUE248_GPU_LOGICAL_HEIGHT})
+	defer alicorn.destroy_runtime(&integrated)
+	previous_direct_owner, previous_integrated_owner := alicorn.Node_ID(0), alicorn.Node_ID(0)
+	for scenario in ISSUE248_GPU_CASES {
+		owner_direct, direct_ok := issue248_gpu_describe(&direct, scenario, false)
+		if !direct_ok { return false }
+		owner_integrated, integrated_ok := issue248_gpu_describe(&integrated, scenario, true)
+		if !integrated_ok { return false }
+		if previous_direct_owner != 0 && owner_direct != previous_direct_owner { return false }
+		if previous_integrated_owner != 0 && owner_integrated != previous_integrated_owner { return false }
+		previous_direct_owner, previous_integrated_owner = owner_direct, owner_integrated
+		if !issue248_cpu_display_equal(&direct, &integrated, scenario.name) { return false }
+
+		fresh := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_GPU_LOGICAL_WIDTH, ISSUE248_GPU_LOGICAL_HEIGHT})
+		fresh_owner, fresh_ok := issue248_gpu_describe(&fresh, scenario, true)
+		fresh_stream_ok := fresh_ok && fresh_owner != 0 &&
+			issue248_cpu_display_equal(&integrated, &fresh, fmt.tprintf("%s-fresh", scenario.name))
+		alicorn.destroy_runtime(&fresh)
+		if !fresh_stream_ok { return false }
+	}
+
+	// The changed stroke_fill is a deliberate negative control for the exact
+	// mismatch that could otherwise make direct and retained scenes differ.
+	scenario := ISSUE248_GPU_CASES[0]
+	if _, ok := issue248_gpu_describe(&direct, scenario, false); !ok { return false }
+	negative := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_GPU_LOGICAL_WIDTH, ISSUE248_GPU_LOGICAL_HEIGHT})
+	defer alicorn.destroy_runtime(&negative)
+	if _, ok := issue248_gpu_describe(&negative, scenario, true, true); !ok { return false }
+	direct_view, direct_view_ok := alicorn.paint_display_list(&direct)
+	negative_view, negative_view_ok := alicorn.paint_display_list(&negative)
+	if !direct_view_ok || !negative_view_ok { return false }
+	if issue248_cpu_commands_equal(
+		&direct, &negative, direct_view.commands, negative_view.commands,
+		"stroke-fill-negative-control", true,
+	) {
+		fmt.eprintln("issue248_cpu_negative_control_not_detected")
+		return false
+	}
+	fmt.println("issue248_cpu_validation", "RESULT", "PASS", "cases", len(ISSUE248_GPU_CASES),
+		"fresh_runtime_parity", true, "stroke_fill_negative_control_rejected", true)
+	return true
+}
+
+issue248_gpu_runtime_readback :: proc(
+	renderers: ^Blend_Validation_Renderers,
+	scenario: Issue248_GPU_Case,
+	target: ^sdl3.GPUTexture,
+	transfer: ^sdl3.GPUTransferBuffer,
+	width, height: u32,
+	scale: f32,
+	pixels: []u8,
+	negative_control := false,
+	elapsed_ns: ^i64 = nil,
+) -> bool {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_GPU_LOGICAL_WIDTH, ISSUE248_GPU_LOGICAL_HEIGHT})
+	defer alicorn.destroy_runtime(&rt)
+	if _, ok := issue248_gpu_describe(&rt, scenario, true, negative_control); !ok { return false }
+	view, view_ok := alicorn.paint_display_list(&rt)
+	if !view_ok { return false }
+	saved_text_runtime := renderers.text.runtime
+	saved_geometry_runtime := renderers.geometry.runtime
+	saved_solid_runtime := renderers.solid.runtime
+	defer {
+		renderers.text.runtime = saved_text_runtime
+		renderers.geometry.runtime = saved_geometry_runtime
+		renderers.solid.runtime = saved_solid_runtime
+	}
+	renderers.text.runtime = &rt
+	renderers.geometry.runtime = &rt
+	renderers.solid.runtime = &rt
+	started := time.now()
+	readback_ok := issue248_gpu_readback(renderers, &rt, view.commands, target, transfer, width, height, scale, pixels)
+	if elapsed_ns != nil { elapsed_ns^ = time.duration_nanoseconds(time.since(started)) }
+	return readback_ok
+}
+
+issue248_gpu_write_ppm :: proc(path: string, width, height: u32, pixels: []u8) -> bool {
+	if len(pixels) != int(width*height*4) { return false }
+	builder := strings.builder_make(allocator=context.temp_allocator)
+	fmt.sbprintf(&builder, "P6\n%d %d\n255\n", width, height)
+	for index in 0..<int(width*height) {
+		for channel in 0..<3 { strings.write_byte(&builder, pixels[index*4+channel]) }
+	}
+	return os.write_entire_file(path, strings.to_string(builder)) == nil
+}
+
+issue248_gpu_write_difference_ppm :: proc(path: string, width, height: u32, left, right: []u8) -> bool {
+	if len(left) != len(right) || len(left) != int(width*height*4) { return false }
+	builder := strings.builder_make(allocator=context.temp_allocator)
+	fmt.sbprintf(&builder, "P6\n%d %d\n255\n", width, height)
+	for pixel in 0..<int(width*height) {
+		for channel in 0..<3 {
+			delta := abs(int(left[pixel*4+channel])-int(right[pixel*4+channel]))
+			strings.write_byte(&builder, u8(min(255, delta*8)))
+		}
+	}
+	return os.write_entire_file(path, strings.to_string(builder)) == nil
 }
 
 issue248_gpu_readback :: proc(
@@ -198,7 +381,12 @@ issue248_gpu_readback :: proc(
 	return true
 }
 
-issue248_gpu_compare :: proc(name: string, scale: f32, direct, integrated: []u8) -> bool {
+issue248_gpu_compare :: proc(
+	name: string,
+	scale: f32,
+	direct, integrated: []u8,
+	expected_mismatch := false,
+) -> bool {
 	if len(direct) != len(integrated) { return false }
 	different_pixels := 0
 	max_channel_delta := 0
@@ -217,16 +405,48 @@ issue248_gpu_compare :: proc(name: string, scale: f32, direct, integrated: []u8)
 		if pixel_delta > 1 { different_pixels += 1 }
 	}
 	pass := different_pixels == 0 && visible_pixels > 100
-	fmt.println("issue248_gpu_pixel_parity", "case", name, "scale", scale,
+	result := "PASS" if pass else "FAIL"
+	if expected_mismatch {
+		pass = different_pixels > 0 && visible_pixels > 100
+		result = "NEGATIVE_CONTROL_REJECTED" if pass else "NEGATIVE_CONTROL_NOT_REJECTED"
+	}
+	fmt.println("issue248_gpu_pixel_parity", "RESULT", result, "case", name, "scale", scale,
 		"visible_pixels", visible_pixels, "different_pixels_gt_1", different_pixels, "max_channel_delta", max_channel_delta,
-		"result", "PASS" if pass else "FAIL")
+	)
 	return pass
+}
+
+issue248_gpu_write_device_metadata :: proc(path: string, device: ^sdl3.GPUDevice, requested_driver: cstring) -> bool {
+	properties := sdl3.GetGPUDeviceProperties(device)
+	if properties == 0 { return false }
+	name := sdl3.GetStringProperty(properties, sdl3.PROP_GPU_DEVICE_NAME_STRING, "unknown")
+	driver_name := sdl3.GetStringProperty(properties, sdl3.PROP_GPU_DEVICE_DRIVER_NAME_STRING, "unknown")
+	driver_version := sdl3.GetStringProperty(properties, sdl3.PROP_GPU_DEVICE_DRIVER_VERSION_STRING, "unknown")
+	driver_info := sdl3.GetStringProperty(properties, sdl3.PROP_GPU_DEVICE_DRIVER_INFO_STRING, "unknown")
+	metadata := strings.builder_make(allocator=context.temp_allocator)
+	fmt.sbprintf(&metadata, "requested_driver=%v\nactual_driver=%v\ndevice_name=%v\ndriver_name=%v\ndriver_version=%v\ndriver_info=%v\nsdl_version=%v\n",
+		requested_driver, sdl3.GetGPUDeviceDriver(device), name, driver_name, driver_version, driver_info, sdl3.GetVersion())
+	fmt.println("issue248_gpu_adapter", "requested_driver", requested_driver,
+		"actual_driver", sdl3.GetGPUDeviceDriver(device), "name", name, "driver_name", driver_name,
+		"driver_version", driver_version, "driver_info", driver_info, "sdl_version", sdl3.GetVersion())
+	return os.write_entire_file(path, strings.to_string(metadata)) == nil
 }
 
 issue248_gpu_validation :: proc(
 	device: ^sdl3.GPUDevice,
 	renderers: ^Blend_Validation_Renderers,
+	requested_driver: cstring,
 ) -> bool {
+	if err := os.make_directory_all("out/issue248-gpu"); err != nil && err != .Exist {
+		fmt.eprintln("issue248_gpu_artifact_directory_failed", err)
+		return false
+	}
+	if !issue248_gpu_write_device_metadata("out/issue248-gpu/adapter.txt", device, requested_driver) {
+		fmt.eprintln("issue248_gpu_adapter_metadata_write_failed")
+		return false
+	}
+	raw_timings := strings.builder_make(allocator=context.temp_allocator)
+	fmt.sbprintf(&raw_timings, "measurement=encode-submit-fence-wait-readback-ns\n")
 	integrated := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_GPU_LOGICAL_WIDTH, ISSUE248_GPU_LOGICAL_HEIGHT})
 	defer alicorn.destroy_runtime(&integrated)
 	direct := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_GPU_LOGICAL_WIDTH, ISSUE248_GPU_LOGICAL_HEIGHT})
@@ -237,15 +457,6 @@ issue248_gpu_validation :: proc(
 	if transfer == nil { fmt.println("issue248_gpu_transfer_create_failed", "SDL_error", sdl3.GetError()); return false }
 	defer sdl3.ReleaseGPUTransferBuffer(device, transfer)
 	previous_integrated_owner, previous_direct_owner := alicorn.Node_ID(0), alicorn.Node_ID(0)
-	cases := [6]Issue248_GPU_Case{
-		{"initial", 12, 104, 2},
-		{"move-owner", 24, 104, 2},
-		{"resize-owner", 24, 112, 2},
-		{"remove-one-layer", 24, 112, 1},
-		{"remove-all-layers", 24, 112, 0},
-		{"reinsert-layers", 12, 104, 2},
-	}
-	scales := [4]f32{1, 1.25, 1.5, 2}
 	saved_text_runtime := renderers.text.runtime
 	saved_geometry_runtime := renderers.geometry.runtime
 	saved_solid_runtime := renderers.solid.runtime
@@ -254,14 +465,14 @@ issue248_gpu_validation :: proc(
 		renderers.geometry.runtime = saved_geometry_runtime
 		renderers.solid.runtime = saved_solid_runtime
 	}
-	for scale in scales {
+	for scale, scale_index in ISSUE248_GPU_SCALES {
 		width := u32(math.round(f32(ISSUE248_GPU_LOGICAL_WIDTH)*scale))
 		height := u32(math.round(f32(ISSUE248_GPU_LOGICAL_HEIGHT)*scale))
 		target := sdl3.CreateGPUTexture(device, {type=.D2, format=.R8G8B8A8_UNORM,
 			usage={.COLOR_TARGET}, width=width, height=height,
 			layer_count_or_depth=1, num_levels=1, sample_count=._1})
 		if target == nil { fmt.println("issue248_gpu_target_create_failed", "scale", scale, "SDL_error", sdl3.GetError()); return false }
-		for scenario in cases {
+		for scenario, scenario_index in ISSUE248_GPU_CASES {
 			owner_direct, direct_ok := issue248_gpu_describe(&direct, scenario, false)
 			if !direct_ok { fmt.println("issue248_gpu_direct_description_failed", "case", scenario.name, "diagnostic", direct.diagnostic); return false }
 			owner_integrated, integrated_ok := issue248_gpu_describe(&integrated, scenario, true)
@@ -279,19 +490,107 @@ issue248_gpu_validation :: proc(
 			}
 			direct_pixels := make([]u8, int(width*height*4), context.temp_allocator)
 			integrated_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+			fresh_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+			direct_replay_pixels := make([]u8, int(width*height*4), context.temp_allocator)
 			renderers.text.runtime = &direct
 			renderers.geometry.runtime = &direct
 			renderers.solid.runtime = &direct
+			started := time.now()
 			if !issue248_gpu_readback(renderers, &direct, direct_view.commands, target, transfer, width, height, scale, direct_pixels) { return false }
+			direct_ns := time.duration_nanoseconds(time.since(started))
 			renderers.text.runtime = &integrated
 			renderers.geometry.runtime = &integrated
 			renderers.solid.runtime = &integrated
+			started = time.now()
 			if !issue248_gpu_readback(renderers, &integrated, integrated_view.commands, target, transfer, width, height, scale, integrated_pixels) { return false }
-			if !issue248_gpu_compare(scenario.name, scale, direct_pixels, integrated_pixels) { return false }
+			integrated_ns := time.duration_nanoseconds(time.since(started))
+			fresh_ns := i64(0)
+			if !issue248_gpu_runtime_readback(
+				renderers, scenario, target, transfer, width, height, scale, fresh_pixels,
+				elapsed_ns=&fresh_ns,
+			) { return false }
+			started = time.now()
+			renderers.text.runtime = &direct
+			renderers.geometry.runtime = &direct
+			renderers.solid.runtime = &direct
+			if !issue248_gpu_readback(
+				renderers, &direct, direct_view.commands, target, transfer, width, height, scale, direct_replay_pixels,
+			) { return false }
+			direct_replay_ns := time.duration_nanoseconds(time.since(started))
+
+			stem := fmt.tprintf("%02d-%s-scale-%d", scenario_index, scenario.name, scale_index)
+			direct_path := fmt.tprintf("out/issue248-gpu/%s-direct.ppm", stem)
+			integrated_path := fmt.tprintf("out/issue248-gpu/%s-retained.ppm", stem)
+			fresh_path := fmt.tprintf("out/issue248-gpu/%s-fresh.ppm", stem)
+			if !issue248_gpu_write_ppm(direct_path, width, height, direct_pixels) ||
+			   !issue248_gpu_write_ppm(integrated_path, width, height, integrated_pixels) ||
+			   !issue248_gpu_write_ppm(fresh_path, width, height, fresh_pixels) {
+				fmt.eprintln("issue248_gpu_readback_artifact_write_failed", "case", scenario.name, "scale", scale)
+				return false
+			}
+			if !issue248_gpu_compare(scenario.name, scale, direct_pixels, integrated_pixels) {
+				diff_path := fmt.tprintf("out/issue248-gpu/%s-mismatch.ppm", stem)
+				_ = issue248_gpu_write_difference_ppm(diff_path, width, height, direct_pixels, integrated_pixels)
+				fmt.eprintln("issue248_gpu_mismatch_artifacts", direct_path, integrated_path, diff_path)
+				return false
+			}
+			if !issue248_gpu_compare(fmt.tprintf("%s-fresh", scenario.name), scale, integrated_pixels, fresh_pixels) {
+				diff_path := fmt.tprintf("out/issue248-gpu/%s-fresh-mismatch.ppm", stem)
+				_ = issue248_gpu_write_difference_ppm(diff_path, width, height, integrated_pixels, fresh_pixels)
+				fmt.eprintln("issue248_gpu_fresh_mismatch_artifacts", integrated_path, fresh_path, diff_path)
+				return false
+			}
+			if !issue248_gpu_compare(fmt.tprintf("%s-cache-replay", scenario.name), scale,
+				direct_pixels, direct_replay_pixels) {
+				diff_path := fmt.tprintf("out/issue248-gpu/%s-cache-mismatch.ppm", stem)
+				_ = issue248_gpu_write_difference_ppm(diff_path, width, height, direct_pixels, direct_replay_pixels)
+				fmt.eprintln("issue248_gpu_cache_mismatch_artifacts", direct_path, diff_path)
+				return false
+			}
+			fmt.println("issue248_gpu_readback_timing", "case", scenario.name, "scale", scale,
+				"measurement", "encode-submit-fence-wait-readback-ns", "direct", direct_ns,
+				"retained", integrated_ns, "fresh", fresh_ns, "direct_cache_replay", direct_replay_ns)
+			fmt.sbprintf(&raw_timings,
+				"case=%v scale=%v width=%d height=%d direct=%d retained=%d fresh=%d direct_cache_replay=%d\n",
+				scenario.name, scale, width, height, direct_ns, integrated_ns, fresh_ns, direct_replay_ns)
+			if os.write_entire_file("out/issue248-gpu/readback-timings.txt", strings.to_string(raw_timings)) != nil {
+				fmt.eprintln("issue248_gpu_timing_artifact_write_failed", "case", scenario.name, "scale", scale)
+				return false
+			}
+
+			if scenario_index == 0 {
+				negative_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+				negative_ns := i64(0)
+				if !issue248_gpu_runtime_readback(
+					renderers, scenario, target, transfer, width, height, scale, negative_pixels, true,
+					&negative_ns,
+				) { return false }
+				negative_path := fmt.tprintf("out/issue248-gpu/%s-negative-control.ppm", stem)
+				diff_path := fmt.tprintf("out/issue248-gpu/%s-negative-control-diff.ppm", stem)
+				if !issue248_gpu_write_ppm(negative_path, width, height, negative_pixels) ||
+				   !issue248_gpu_write_difference_ppm(diff_path, width, height, direct_pixels, negative_pixels) {
+					return false
+				}
+				if !issue248_gpu_compare("stroke-fill-negative-control", scale,
+					direct_pixels, negative_pixels, true) { return false }
+				fmt.println("issue248_gpu_negative_control", "scale", scale, "changed_property", "stroke_fill",
+					"expected_pixels_rejected", true, "readback_ns", negative_ns, "image", negative_path, "diff", diff_path)
+				fmt.sbprintf(&raw_timings, "case=stroke-fill-negative-control scale=%v width=%d height=%d readback=%d\n",
+					scale, width, height, negative_ns)
+				if os.write_entire_file("out/issue248-gpu/readback-timings.txt", strings.to_string(raw_timings)) != nil {
+					fmt.eprintln("issue248_gpu_timing_artifact_write_failed", "case", "stroke-fill-negative-control", "scale", scale)
+					return false
+				}
+			}
 		}
 		sdl3.ReleaseGPUTexture(device, target)
 	}
-	fmt.println("issue248_gpu_validation", "renderer", "SDL_GPU", "cases", len(cases), "scales", scales,
-		"checks", "per-corner,nested-clip,transparent-overlap,painter-order,layer-add-remove,owner-move-resize")
+	if os.write_entire_file("out/issue248-gpu/readback-timings.txt", strings.to_string(raw_timings)) != nil {
+		fmt.eprintln("issue248_gpu_timing_artifact_write_failed")
+		return false
+	}
+	fmt.println("issue248_gpu_validation", "RESULT", "PASS", "renderer", "SDL_GPU",
+		"cases", len(ISSUE248_GPU_CASES), "scales", ISSUE248_GPU_SCALES,
+		"checks", "per-corner,nested-clip,transparent-overlap,painter-order,layer-add-remove,owner-move-resize,fresh-runtime,negative-control,cache-isolation")
 	return true
 }
