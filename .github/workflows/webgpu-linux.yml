@@ -343,7 +343,8 @@ jobs:
           export VK_ICD_FILENAMES="$icd_file"
           export SDL_VIDEO_DRIVER=x11
           mkdir -p out
-          REPO_ROOT=$PWD . tools/common.sh
+          REPO_ROOT=$PWD
+          . tools/common.sh
           ACCESSKIT_LINK_FLAGS=$(alicorn_accesskit_linker_flags)
           alicorn_odin_with_linker_flags "$ALICORN_ODIN" "$ACCESSKIT_LINK_FLAGS" \
             build examples/15_webgpu_feasibility -collection:alicorn="$PWD" \
