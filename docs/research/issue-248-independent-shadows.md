@@ -7,13 +7,14 @@ system.
 
 ## Decision so far
 
-**GO for a bounded analytic experiment. No production or public-API decision.**
-Runtime ownership, CPU mesh generation, accessibility fallback, fixtures, and
-the native readback oracle compile. Runtime, CPU-renderer, and native SDL_GPU
-package tests pass. Hosted D3D12 and Metal readbacks now pass the analytic
-oracle. Native pixel readback cannot run locally because SDL cannot initialize
-a video display in this environment. The current CPU-mesh lowering is not
-recommended for production; physical-GPU performance remains unmeasured.
+**GO for a bounded shader prototype. No production or public-API decision.**
+The initial CPU-mesh implementation passed its analytic oracle but was rejected
+for production cost. A separate fragment-shader implementation now exists for
+SDL_GPU/Metal and WebGPU, while the CPU mesh remains a reference path. Runtime,
+CPU-renderer, and native SDL_GPU package tests pass. The local machine cannot
+run native pixel readback because SDL cannot initialize a video display; the
+Metal compiler toolchain is also unavailable locally. Shader execution,
+cross-backend coverage, and physical-GPU performance remain unverified here.
 
 ## Prototype contract
 
@@ -33,14 +34,32 @@ surface owner and use the existing paint command tag and sidecar. Flat scenes
 allocate no additional shadow state, `Node` remains 2,032 bytes, and
 `Paint_Command` remains 128 bytes.
 
-The private renderer in [`renderer/cpu/issue248_shadow.odin`](../../renderer/cpu/issue248_shadow.odin)
+The private reference renderer in [`renderer/cpu/issue248_shadow.odin`](../../renderer/cpu/issue248_shadow.odin)
 evaluates a rounded-rectangle signed distance at device-pixel centers, applies
 a bounded Gaussian falloff, and emits pixel-aligned quads into the ordinary
-solid vertex stream. It adds no render pass or texture upload. This is CPU
-evaluation rendered by the GPU's existing solid pipeline, not a fragment-shader
-shadow implementation. Its pixel density and CPU/vertex-upload cost are the
-main risks to measure; the prototype may prove too expensive even if its pixels
-are correct.
+solid vertex stream. It adds no render pass or texture upload. This remains the
+CPU pixel reference and legacy comparison path; its measured cost makes it
+unsuitable as the intended production lowering.
+
+The shader prototype uses the same field and bounded three-softness support. It
+stores one compact 80-byte owner-relative record per shadow layer, draws one
+bounded six-vertex quad, and evaluates rounded-rectangle distance and Gaussian
+coverage per fragment. It requires no mask texture or added render pass. The
+record carries the owner opacity, including retained motion opacity inherited
+from parent nodes. Outer shadows are explicitly exterior-only: they are omitted
+inside the source face even when that face is translucent. Inner shadows remain
+inside the source. This preserves the established paint order and avoids
+showing an exterior shadow through a translucent owner.
+
+The WebGPU path loads [`issue248_shadow.wgsl`](../../renderer/webgpu/shaders/issue248_shadow.wgsl).
+The SDL_GPU shader source is currently Metal-only in
+[`issue248_shadow.frag.metal`](../../native/sdl_gpu/shadow_shaders/issue248_shadow.frag.metal);
+DXIL and SPIR-V artifacts are still outstanding. On a device without MSL, the
+validator deliberately selects the CPU reference and reports that no shader
+was exercised. This is comparison coverage, not cross-backend shader
+acceptance. The ordinary renderer's production behavior must not be considered
+accepted until supported SDL_GPU backends have shader artifacts or a separately
+approved capability policy.
 
 For both Increased Contrast and Reduce Transparency, the decorative translucent
 shadow is omitted. The surface, focus treatments, text, and semantics remain
@@ -50,7 +69,7 @@ is the only suitable accessibility design.
 ## Matched fixtures and oracle
 
 [`native/sdl_gpu/issue248_validation.odin`](../../native/sdl_gpu/issue248_validation.odin)
-defines three owner surfaces with internal details and paired captures using
+defines owner surfaces with internal details and paired captures using
 the same geometry and content:
 
 | Fixture | Independent treatment | Comparison |
@@ -58,8 +77,10 @@ the same geometry and content:
 | Floating menu | Offset outer shadow | Existing analytic relief |
 | Recessed meter | Offset inner shadow | Existing analytic relief |
 | Hardware control | Independent inner and outer shadows | Existing analytic relief |
+| Nested translucent control | Parent motion opacity plus translucent owner | Existing analytic relief |
 
-The harness captures at 1×, 1.5×, and 2×, writes candidate, relief, and
+The SDL_GPU harness captures at 1×, 1.25×, 1.5×, and 2×; a dedicated WebGPU
+fixture exercises 1.25×. The native harness writes candidate, relief, and
 difference PPMs, compares visible shadow pixels against a separate double-
 precision CPU point reference, and rejects a zero-strength negative control.
 The reference skips the surface's antialias edge and descendant surfaces that
@@ -68,12 +89,15 @@ descendant bounds; unrelated sibling surfaces do not mask the reference. It
 compares unoccluded pixels at every remaining device-pixel center. Existing
 #248 fixtures continue to cover transparent overlap and retained painter order.
 
-Each capture also reports per-layer active pixel samples, generated shadow
-vertices and their equivalent upload bytes, total solid-stream upload bytes,
-solid build and vertex-expansion time, draw batches/calls, and runtime-requested
-persistent bytes beside the relief baseline. End-to-end readback duration
-includes CPU preparation, submission, GPU completion, and readback; it is not
-an isolated GPU execution timer.
+Each capture also reports shader-quad and CPU-reference vertex counts, shader
+record capacity/upload bytes, CPU-reference active pixel samples, total solid-
+stream upload bytes, solid build and vertex-expansion time, draw batches/calls,
+and runtime-requested persistent bytes beside the relief baseline. Shader mode
+should use six vertices per layer (216 bytes at the current 36-byte vertex
+stride), excluding its 80-byte record and renderer-owned table capacity. The
+CPU reference still emits six vertices per active shadow pixel. End-to-end
+readback duration includes CPU preparation, submission, GPU completion, and
+readback; it is not an isolated GPU execution timer.
 
 The three workflow artifact uploads include `out/issue248-shadow-gpu/**` for
 Direct3D 12, Metal, and Vulkan/lavapipe runs, including captures produced by a
@@ -84,21 +108,26 @@ readback job that later fails its comparison.
 | Check | Result |
 | --- | --- |
 | `odin test runtime` | 553 passed; existing 215-byte invalidation-test leak warning remains |
-| `odin test renderer/cpu` | 32 passed |
+| `odin test renderer/cpu` | 33 passed |
 | `odin test native/sdl_gpu -collection:alicorn=.` with pinned AccessKit | 163 passed after master reconciliation |
 | `build native/effects_validation_entry` | Passed |
 | Validator CPU-only preflight | Six paint-stream cases passed; fresh-runtime parity passed and the stroke/fill negative control was rejected |
 | Runtime settled idle | 100 idle polls caused no description, measurement, layout, paint, finalization, or persistent-allocation work |
 | Local SDL_GPU readback | Blocked before device creation: `The video driver did not add any displays` |
-| D3D12 and Metal shadow readback | Passed all 9 fixture/scale captures per backend; max channel delta 1 |
-| Vulkan/lavapipe shadow readback | Not run by the current SDL_GPU workflow |
-| CPU mesh time and vertex uploads | Measured on hosted D3D12 software and Metal paravirtual adapters; not hardware performance evidence |
+| Local Metal shader compilation | Blocked: MetalToolchain component is not installed |
+| WebGPU shadow shader execution | Dedicated 1.25× fixture implemented; runtime readback pending |
+| SDL_GPU shadow shader execution | MSL path and 1×/1.25×/1.5×/2× fixtures implemented; runtime readback pending |
+| SDL_GPU DXIL/SPIR-V shadow shaders | Not implemented |
+| Shader-vs-reference parity | Pending actual readback |
+| CPU mesh time and vertex uploads | Earlier measurements were hosted D3D12 software and Metal paravirtual adapters; not hardware performance evidence |
 | Physical/integrated GPU cost and process RSS | Pending measurements |
 | Consumer visual review and production recommendation | Pending readback |
 
 The local executable passed CPU stream validation and then stopped during SDL
 video initialization. That is a host-display limitation; it provides no
-evidence for or against shadow rendering correctness.
+evidence for or against shader rendering correctness. The current branch adds
+the shader path, but local type checking and package tests do not compile MSL or
+WGSL or prove that either shader executed.
 
 The first hosted D3D12 readback attempt reached the analytic comparator but
 reported zero eligible samples for the floating-menu fixture. This was an
@@ -164,17 +193,19 @@ upload growth is intrinsic to this lowering. It also adds no render pass, but
 adds a draw call for each shadow layer. The 1× results are already large for a
 single simple panel and the 2× upload reaches 11.4 MB.
 
-**NO-GO for the current CPU-per-pixel quad path as a production implementation.**
-The analytic rounded-rectangle field and its visuals pass readback, so this is
-a cost failure rather than a visual limitation. A separate bounded fragment-
-shader prototype is the appropriate next experiment if independent shadows
-remain a product requirement. Cached masks and blur remain unjustified, and
-there is still no evidence for a public shadow/effect API.
+**NO-GO for the CPU-per-pixel quad path as a production implementation.** The
+analytic field itself passed the earlier reference readbacks; this was a cost
+failure rather than a visual limitation. The bounded fragment-shader prototype
+is the active experiment, but its renderer output and costs have not yet been
+measured. Cached masks and blur remain unjustified, and there is still no
+evidence for a public shadow/effect API.
 
 ## Gates before any GO beyond experimentation
 
-1. Hosted GPU readback passes the analytic oracle, fresh-runtime capture, and
-   zero-strength negative control on supported backends.
+1. Actual SDL_GPU and WebGPU shader readbacks pass the analytic oracle,
+   fresh-runtime capture, and zero-strength negative control on supported
+   backends; unsupported SDL_GPU backends are reported as unsupported rather
+   than counted as shader passes.
 2. Images show the requested menu, meter, and control treatments outperform
    the same-size analytic-relief baseline for a concrete use case.
 3. Resize, owner motion, fractional scale, ancestor clipping, painter order,
@@ -183,10 +214,10 @@ there is still no evidence for a public shadow/effect API.
    execution, passes, allocations, persistent memory, and settled idle against
    relief and flat controls. Include integrated/low-power GPU evidence before
    recommending a costly path.
-5. Reject or redesign the pixel-quad approach if its CPU or upload cost is
-   disproportionate. A fragment shader may be investigated as a separate
-   bounded implementation; masks and blur are not justified unless the analytic
-   result first demonstrates a specific visual limitation.
+5. The shader path reduces CPU preparation and uploads without unacceptable
+   fragment cost, overdraw, memory, or idle work. The CPU pixel-quad path stays
+   a reference only. Masks and blur are not justified unless the analytic
+   shader demonstrates a specific visual limitation.
 
 Public API extraction remains **NO-GO** until consumer authoring value and
 accessibility behavior are demonstrated independently.

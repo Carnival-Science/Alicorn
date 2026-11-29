@@ -162,6 +162,7 @@ Solid_Surface_Vertex_Count :: proc(
 	target_w, target_h: int,
 	unbounded := false,
 	shader_gradient_index: u32 = 0,
+	shader_shadow_index: u32 = 0,
 ) -> (count: int, visible: bool) {
 	if !alicorn.paint_command_is_surface(draw) { return }
 	material, surface, shape, _, valid := Solid_Material_For_Command(rt, draw)
@@ -174,6 +175,9 @@ Solid_Surface_Vertex_Count :: proc(
 				rt, draw.owner, draw.issue248_effect_layer_index,
 			)
 			if layer_ok && (layer.kind == .Outer_Shadow || layer.kind == .Inner_Shadow) {
+				if shader_shadow_index > 0 {
+					return Issue248_Shadow_GPU_Quad_Vertex_Count(rt, draw, scale_x, scale_y), true
+				}
 				return Issue248_Shadow_Vertex_Count(rt, draw, scale_x, scale_y), true
 			}
 		}
@@ -214,6 +218,7 @@ Append_Surface_Mesh :: proc(
 	target_w, target_h: int,
 	unbounded := false,
 	shader_gradient_index: u32 = 0,
+	shader_shadow_index: u32 = 0,
 ) -> (result: Solid_Draw) {
 	if !alicorn.paint_command_is_surface(draw) { return }
 	material, surface, shape, gradient, valid := Solid_Material_For_Command(rt, draw)
@@ -247,6 +252,12 @@ Append_Surface_Mesh :: proc(
 			rt, draw.owner, draw.issue248_effect_layer_index,
 		)
 		if layer_ok && (layer.kind == .Outer_Shadow || layer.kind == .Inner_Shadow) {
+			if shader_shadow_index > 0 {
+				count := Issue248_Shadow_GPU_Append_Quad(
+					vertices, rt, draw, scale_x, scale_y, shader_shadow_index,
+				)
+				return Solid_Draw{first, count, scissor, true}
+			}
 			count := Issue248_Shadow_Append_Mesh(vertices, rt, draw, scale_x, scale_y)
 			return Solid_Draw{first, count, scissor, true}
 		}

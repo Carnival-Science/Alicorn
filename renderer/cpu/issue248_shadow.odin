@@ -3,6 +3,59 @@ package cpu_renderer
 import "core:math"
 import alicorn "../../runtime"
 
+// Compact, renderer-private record shared by the SDL_GPU and WebGPU shadow
+// fragment experiments. Five float4 lanes keep the WGSL storage layout
+// explicit and avoid changing retained Node or Paint_Command records.
+Issue248_Shadow_GPU_Record :: struct {
+	source_bounds: [4]f32,
+	corner_radii: [4]f32,
+	effect: [4]f32, // logical offset.xy, softness, strength
+	color: [4]f32, // sRGB color; alpha includes owner opacity
+	scale_kind: [4]f32, // device scale.xy, 1=outer, 2=inner
+}
+
+ISSUE248_SHADOW_MAX_GPU_RECORDS :: 16384
+
+Issue248_Shadow_GPU_Record_Build :: proc(
+	rt: ^alicorn.Runtime,
+	draw: alicorn.Paint_Command,
+	scale_x, scale_y: f32,
+	include_translation := false,
+) -> (record: Issue248_Shadow_GPU_Record, ok: bool) {
+	if rt == nil || draw.issue248_effect_layer_index == 0 ||
+	   !alicorn.number_is_finite(scale_x) || !alicorn.number_is_finite(scale_y) ||
+	   scale_x <= 0 || scale_y <= 0 {
+		return
+	}
+	layer, geometry, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
+		rt, draw.owner, draw.issue248_effect_layer_index,
+	)
+	if !layer_ok || layer.strength <= 0 || layer.color.a <= 0 || draw.opacity <= 0 { return }
+	if layer.kind != .Outer_Shadow && layer.kind != .Inner_Shadow { return }
+	shape, shape_ok := alicorn.paint_command_surface_shape_resolve(rt, draw)
+	if !shape_ok { return }
+	width, height := geometry.source_bounds.w, geometry.source_bounds.h
+	if width <= 0 || height <= 0 { return }
+	radii := alicorn.surface_shape_normalized_corner_radii(shape, width, height)
+	sx, sy := f32(0), f32(0)
+	if include_translation { sx, sy = draw.translation[0], draw.translation[1] }
+	kind := f32(1)
+	if layer.kind == .Inner_Shadow { kind = 2 }
+	record = Issue248_Shadow_GPU_Record{
+		source_bounds={
+			draw.bounds.x+geometry.source_bounds.x+sx,
+			draw.bounds.y+geometry.source_bounds.y+sy,
+			geometry.source_bounds.w,
+			geometry.source_bounds.h,
+		},
+		corner_radii={radii.top_left, radii.top_right, radii.bottom_right, radii.bottom_left},
+		effect={layer.offset[0], layer.offset[1], layer.softness, layer.strength},
+		color={layer.color.r, layer.color.g, layer.color.b, layer.color.a*draw.opacity},
+		scale_kind={scale_x, scale_y, kind, 0},
+	}
+	return record, true
+}
+
 // Issue #248's first independent-shadow renderer experiment evaluates a
 // bounded rounded-rectangle distance field at device-pixel centers, then
 // emits pixel-aligned quads through the existing solid GPU pipeline. This is
@@ -106,6 +159,45 @@ Issue248_Shadow_Vertex_Count :: proc(
 		}
 	}
 	return count
+}
+
+Issue248_Shadow_GPU_Quad_Vertex_Count :: proc(
+	rt: ^alicorn.Runtime,
+	draw: alicorn.Paint_Command,
+	scale_x, scale_y: f32,
+) -> int {
+	_, valid := Issue248_Shadow_GPU_Record_Build(rt, draw, scale_x, scale_y)
+	if !valid { return 0 }
+	x0, y0, x1, y1 := issue248_shadow_pixel_range(draw, scale_x, scale_y)
+	if x1 <= x0 || y1 <= y0 { return 0 }
+	return 6
+}
+
+Issue248_Shadow_GPU_Append_Quad :: proc(
+	vertices: ^[dynamic]Vertex,
+	rt: ^alicorn.Runtime,
+	draw: alicorn.Paint_Command,
+	scale_x, scale_y: f32,
+	shadow_index: u32,
+	include_translation := false,
+) -> int {
+	if vertices == nil || shadow_index == 0 { return 0 }
+	_, valid := Issue248_Shadow_GPU_Record_Build(rt, draw, scale_x, scale_y, include_translation)
+	if !valid { return 0 }
+	x0, y0, x1, y1 := issue248_shadow_pixel_range(draw, scale_x, scale_y)
+	if x1 <= x0 || y1 <= y0 { return 0 }
+	first := len(vertices^)
+	color := [4]f32{1, 1, 1, 1}
+	index_uv := f32(shadow_index)
+	append(vertices,
+		Vertex{[3]f32{f32(x0), f32(y0), 0}, color, [2]f32{0, index_uv}},
+		Vertex{[3]f32{f32(x1), f32(y0), 0}, color, [2]f32{1, index_uv}},
+		Vertex{[3]f32{f32(x1), f32(y1), 0}, color, [2]f32{1, index_uv}},
+		Vertex{[3]f32{f32(x0), f32(y0), 0}, color, [2]f32{0, index_uv}},
+		Vertex{[3]f32{f32(x1), f32(y1), 0}, color, [2]f32{1, index_uv}},
+		Vertex{[3]f32{f32(x0), f32(y1), 0}, color, [2]f32{0, index_uv}},
+	)
+	return len(vertices^)-first
 }
 
 Issue248_Shadow_Append_Mesh :: proc(

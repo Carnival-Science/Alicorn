@@ -70,6 +70,7 @@ draw_display_list :: proc(
 	retained_effects: ^Native_Retained_Effects = nil,
 	validation_fail_after_background_clear := false,
 	enable_issue248_gradient_shader := true,
+	enable_issue248_shadow_shader := true,
 ) -> bool {
 	render_display := display
 	chrome: []alicorn.Paint_Command
@@ -113,8 +114,9 @@ draw_display_list :: proc(
 	if !native_image_build(&solid_renderer.images, render_display, logical_to_pixel_x, logical_to_pixel_y, swap_w, swap_h) { return false }
 	if !native_image_upload_vertices(&solid_renderer.images, command) { return false }
 	if !native_solid_build(solid_renderer, render_display, logical_to_pixel_x, logical_to_pixel_y,
-		swap_w, swap_h, enable_issue248_gradient_shader) { return false }
+		swap_w, swap_h, enable_issue248_gradient_shader, enable_issue248_shadow_shader) { return false }
 	if !native_solid_gradient_upload(solid_renderer, command) { return false }
+	if !native_solid_shadow_upload(solid_renderer, command) { return false }
 	debug_draw_start := len(solid_renderer.draws)
 	if debug_bounds {
 		native_solid_append_debug_bounds(solid_renderer, render_display, logical_to_pixel_x, logical_to_pixel_y, swap_w, swap_h)

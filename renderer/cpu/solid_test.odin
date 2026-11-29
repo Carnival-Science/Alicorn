@@ -21,6 +21,44 @@ issue248_shadow_cpu_fixture :: proc(rt: ^alicorn.Runtime, stack: alicorn.Issue24
 	return owner
 }
 
+issue248_shadow_gpu_opacity_fixture :: proc(rt: ^alicorn.Runtime) -> alicorn.Node_ID {
+	ui, build := alicorn.begin_frame(rt)
+	if !build { return 0 }
+	alicorn.container_begin(&ui, .Root, key=alicorn.key_string("issue248-shadow-opacity-root"),
+		style=alicorn.layout_style(.Column, width=100, height=80))
+	group := alicorn.container_begin(&ui, .Container,
+		key=alicorn.key_string("issue248-shadow-opacity-group"),
+		style=alicorn.layout_style(.Column, width=80, height=60))
+	owner := alicorn.surface_begin(&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-shadow-opacity-owner"),
+		style=alicorn.layout_style(.Column, width=40, height=32),
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{9, 4, 7, 2}),
+		fill=alicorn.Color{0.12, 0.18, 0.25, 0.72})
+	stack := alicorn.Issue248_Surface_Effect_Stack{count=1, layers=[4]alicorn.Issue248_Surface_Effect_Layer{
+		{kind=.Outer_Shadow, color={0.1, 0.72, 0.94, 0.82}, offset={2, 1}, softness=3, strength=0.78},
+		{}, {}, {},
+	}}
+	if group == 0 || owner == 0 || !alicorn.issue248_surface_effect_stack_set(rt, owner, stack) {
+		return 0
+	}
+	alicorn.surface_end(&ui)
+	if !alicorn.position_child(&ui, owner, alicorn.positioned(10, 8, opacity=0.65)) { return 0 }
+	alicorn.container_end(&ui)
+	if !alicorn.position_child(&ui, group, alicorn.positioned(8, 10)) { return 0 }
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	group_handle, group_status := alicorn.motion_owner_begin(rt, group)
+	config := alicorn.Motion_Config{omega=12, position_tolerance=0.001, velocity_tolerance=0.001}
+	if group_status != .Ok || alicorn.motion_clock_set_time(rt, alicorn.Motion_Time(0)) != .Ok ||
+	   alicorn.motion_target_opacity(rt, group_handle, 0.8, config, .Snap, alicorn.Motion_Time(0)) != .Ok {
+		return 0
+	}
+	presentation, ready := alicorn.begin_presentation_frame(rt)
+	if !ready { return 0 }
+	alicorn.end_presentation_frame(&presentation)
+	return owner
+}
+
 @(test)
 test_solid_surface_mesh_assembly_is_backend_neutral :: proc(t: ^testing.T) {
 	rt := alicorn.new_runtime({0, 0, 80, 60})
@@ -163,6 +201,35 @@ test_issue248_shadow_mesh_preflight_and_paint_cache_inputs :: proc(t: ^testing.T
 	}
 	testing.expect(t, color_has_alpha,
 		"the CPU mesh should carry the analytic shadow's bounded alpha into the existing GPU vertex stream")
+}
+
+@(test)
+test_issue248_shadow_gpu_quad_record_includes_nested_opacity :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime({0, 0, 100, 80})
+	defer alicorn.destroy_runtime(&rt)
+	owner := issue248_shadow_gpu_opacity_fixture(&rt)
+	view, view_ok := alicorn.paint_display_list(&rt)
+	command := alicorn.Paint_Command{}
+	found := false
+	for draw in view.commands {
+		if draw.owner == owner && draw.issue248_effect_layer_index == 1 {
+			command, found = draw, true
+			break
+		}
+	}
+	record, record_ok := Issue248_Shadow_GPU_Record_Build(&rt, command, 1, 1)
+	quad_count := Issue248_Shadow_GPU_Quad_Vertex_Count(&rt, command, 1, 1)
+	vertices := make([dynamic]Vertex, 0, 6, allocator=context.temp_allocator)
+	defer delete(vertices)
+	quad_emitted := Issue248_Shadow_GPU_Append_Quad(&vertices, &rt, command, 1, 1, 1)
+	expected_alpha := f32(0.82*0.65*0.8)
+	alpha_matches := record_ok && abs(record.color[3]-expected_alpha) < 0.001
+	testing.expectf(t, view_ok && owner != 0 && found && abs(command.opacity-0.52) < 0.001 && alpha_matches,
+		"nested opacity: view=%v owner=%v found=%v command_opacity=%.4f record_ok=%v record_alpha=%.4f expected=%.4f",
+		view_ok, owner != 0, found, command.opacity, record_ok, record.color[3], expected_alpha)
+	testing.expect(t, quad_count == 6 && quad_emitted == 6 && len(vertices) == 6 &&
+		vertices[0].uv[1] == 1 && vertices[5].uv[1] == 1,
+		"the shader shadow path should emit one bounded six-vertex quad with a stable one-based record index")
 }
 
 @(test)

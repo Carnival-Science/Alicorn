@@ -575,6 +575,56 @@ issue248_webgpu_parity_describe :: proc(
 	return true
 }
 
+// Dedicated cross-path shadow fixture. The owner is translucent and nested
+// beneath another opacity group; the clipped parent cuts off the shadow halo
+// beyond x=48. The same retained display list is rendered by the shader and
+// by the CPU per-pixel reference path.
+issue248_webgpu_shadow_describe :: proc(rt: ^alicorn.Runtime) -> bool {
+	if rt == nil { return false }
+	alicorn.invalidate_root(rt, "issue 248 WebGPU shadow shader/reference parity")
+	ui, should_build := alicorn.begin_frame(rt)
+	if !should_build { return false }
+	alicorn.container_begin(
+		&ui, .Root,
+		key=alicorn.key_string("issue248-webgpu-shadow-root"),
+		style=alicorn.layout_style(.Column, width=f32(READBACK_WIDTH), height=f32(READBACK_HEIGHT)),
+		color=alicorn.Color{0.035, 0.045, 0.065, 1},
+	)
+	group := alicorn.container_begin(
+		&ui, .Container,
+		key=alicorn.key_string("issue248-webgpu-shadow-opacity-clip"),
+		style=alicorn.layout_style(.Column, width=40, height=40, clip=true),
+	)
+	owner := alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-webgpu-shadow-owner"),
+		style=alicorn.layout_style(.Column, width=24, height=24),
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{8, 3, 7, 2}),
+		fill=alicorn.Color{0.12, 0.18, 0.25, 0.72},
+		label="translucent clipped shadow owner",
+	)
+	if group == 0 || owner == 0 { return false }
+	stack := alicorn.Issue248_Surface_Effect_Stack{
+		count=2,
+		layers=[4]alicorn.Issue248_Surface_Effect_Layer{
+			{kind=.Outer_Shadow, color={0.10, 0.72, 0.94, 0.82}, offset={2, 1}, softness=3, strength=0.78},
+			{kind=.Inner_Shadow, color={0.92, 0.78, 0.48, 0.62}, offset={-1, -1}, softness=2, strength=0.42},
+			{}, {},
+		},
+	}
+	if !alicorn.issue248_surface_effect_stack_set(rt, owner, stack) ||
+	   !alicorn.position_child(&ui, owner,
+		alicorn.positioned(10, 8, clip=true, opacity=0.65)) {
+		return false
+	}
+	alicorn.surface_end(&ui)
+	if !alicorn.position_child(&ui, group, alicorn.positioned(8, 10, opacity=0.8)) { return false }
+	alicorn.container_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	return true
+}
+
 // Keep the subpixel stop interval out of direct-vs-retained full-frame parity.
 // CPU tessellation cannot rasterize its 5e-7-wide band on a one-pixel surface;
 // this dedicated scene instead checks the WebGPU fragment shader's actual
@@ -660,12 +710,114 @@ issue248_webgpu_parity_init :: proc() {
 		format=.RGBA8Unorm, mipLevelCount=1, sampleCount=1,
 	})
 	state.issue248_coordinate_view = wgpu.TextureCreateView(state.issue248_coordinate_texture)
+	state.issue248_shadow_runtime = alicorn.new_runtime(alicorn.Rect{0, 0,
+		f32(READBACK_WIDTH), f32(READBACK_HEIGHT)})
+	state.issue248_shadow_runtime_ready = true
+	if !issue248_webgpu_shadow_describe(&state.issue248_shadow_runtime) {
+		fmt.panicf("issue 248 WebGPU shadow fixture description failed")
+	}
+	shadow_shader_compositor, shadow_shader_ok := webgpu_renderer.Compositor_Create(
+		state.device, state.queue, .RGBA8Unorm,
+	)
+	if !shadow_shader_ok { fmt.panicf("issue 248 WebGPU shadow shader compositor creation failed") }
+	state.issue248_shadow_shader_compositor = shadow_shader_compositor
+	shadow_cpu_compositor, shadow_cpu_ok := webgpu_renderer.Compositor_Create(
+		state.device, state.queue, .RGBA8Unorm,
+	)
+	if !shadow_cpu_ok { fmt.panicf("issue 248 WebGPU shadow CPU reference compositor creation failed") }
+	state.issue248_shadow_cpu_compositor = shadow_cpu_compositor
+	state.issue248_shadow_shader_texture = wgpu.DeviceCreateTexture(state.device, &wgpu.TextureDescriptor{
+		label="issue 248 WebGPU fragment shadow readback",
+		usage={.RenderAttachment, .CopySrc}, dimension=._2D,
+		size={width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1},
+		format=.RGBA8Unorm, mipLevelCount=1, sampleCount=1,
+	})
+	state.issue248_shadow_shader_view = wgpu.TextureCreateView(state.issue248_shadow_shader_texture)
+	state.issue248_shadow_cpu_texture = wgpu.DeviceCreateTexture(state.device, &wgpu.TextureDescriptor{
+		label="issue 248 WebGPU CPU-reference shadow readback",
+		usage={.RenderAttachment, .CopySrc}, dimension=._2D,
+		size={width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1},
+		format=.RGBA8Unorm, mipLevelCount=1, sampleCount=1,
+	})
+	state.issue248_shadow_cpu_view = wgpu.TextureCreateView(state.issue248_shadow_cpu_texture)
 	if state.issue248_direct_texture == nil || state.issue248_direct_view == nil ||
 	   state.issue248_retained_texture == nil || state.issue248_retained_view == nil ||
 	   state.issue248_narrow_texture == nil || state.issue248_narrow_view == nil ||
-	   state.issue248_coordinate_texture == nil || state.issue248_coordinate_view == nil {
+	   state.issue248_coordinate_texture == nil || state.issue248_coordinate_view == nil ||
+	   state.issue248_shadow_shader_texture == nil || state.issue248_shadow_shader_view == nil ||
+	   state.issue248_shadow_cpu_texture == nil || state.issue248_shadow_cpu_view == nil {
 		fmt.panicf("issue 248 WebGPU parity texture creation failed")
 	}
+}
+
+issue248_webgpu_shadow_encode :: proc(encoder: wgpu.CommandEncoder) {
+	SHADOW_SCALE :: f32(1.25)
+	display, display_ok := alicorn.paint_display_list(&state.issue248_shadow_runtime)
+	if !display_ok { fmt.panicf("issue 248 WebGPU shadow display list unavailable") }
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.issue248_shadow_shader_compositor, &state.issue248_shadow_runtime, display,
+		READBACK_WIDTH, READBACK_HEIGHT, SHADOW_SCALE, SHADOW_SCALE,
+		enable_issue248_shadow_shader=true,
+	); result != .Ok { fmt.panicf("issue 248 WebGPU shadow shader prepare failed: %v", result) }
+	state.issue248_webgpu_shadow_shader_used = false
+	shader_draws := 0
+	for draw in state.issue248_shadow_shader_compositor.solid.draws {
+		if draw.shadow_index > 0 { state.issue248_webgpu_shadow_shader_used = true; shader_draws += 1 }
+	}
+	if !state.issue248_webgpu_shadow_shader_used ||
+	   state.issue248_shadow_shader_compositor.solid.shadow_pipeline == nil ||
+	   state.issue248_shadow_shader_compositor.solid.shadow_bind_group == nil {
+		fmt.panicf("issue 248 WebGPU shadow fixture did not prepare a fragment-shader draw")
+	}
+	if result := webgpu_renderer.Compositor_Encode(
+		&state.issue248_shadow_shader_compositor, &state.issue248_shadow_runtime, display,
+		state.issue248_shadow_shader_view, READBACK_WIDTH, READBACK_HEIGHT, SHADOW_SCALE, SHADOW_SCALE,
+		encoder, true, wgpu.Color{0.035, 0.045, 0.065, 1},
+	); result != .Ok { fmt.panicf("issue 248 WebGPU shadow shader encode failed: %v", result) }
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.issue248_shadow_cpu_compositor, &state.issue248_shadow_runtime, display,
+		READBACK_WIDTH, READBACK_HEIGHT, SHADOW_SCALE, SHADOW_SCALE,
+		enable_issue248_shadow_shader=false,
+	); result != .Ok { fmt.panicf("issue 248 WebGPU shadow CPU reference prepare failed: %v", result) }
+	cpu_shadow_draws := 0
+	cpu_shadow_vertices := 0
+	for draw in state.issue248_shadow_cpu_compositor.solid.draws {
+		if draw.command_index < 0 || draw.command_index >= len(display.commands) { continue }
+		command := display.commands[draw.command_index]
+		if command.issue248_effect_layer_index == 0 { continue }
+		layer, _, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
+			&state.issue248_shadow_runtime, command.owner, command.issue248_effect_layer_index,
+		)
+		if !layer_ok || (layer.kind != .Outer_Shadow && layer.kind != .Inner_Shadow) { continue }
+		cpu_shadow_draws += 1
+		cpu_shadow_vertices += int(draw.vertex_count)
+	}
+	if cpu_shadow_draws == 0 || cpu_shadow_vertices <= 12 {
+		fmt.panicf("issue 248 WebGPU CPU shadow reference did not expand per-pixel geometry: draws=%d vertices=%d",
+			cpu_shadow_draws, cpu_shadow_vertices)
+	}
+	if result := webgpu_renderer.Compositor_Encode(
+		&state.issue248_shadow_cpu_compositor, &state.issue248_shadow_runtime, display,
+		state.issue248_shadow_cpu_view, READBACK_WIDTH, READBACK_HEIGHT, SHADOW_SCALE, SHADOW_SCALE,
+		encoder, true, wgpu.Color{0.035, 0.045, 0.065, 1},
+	); result != .Ok { fmt.panicf("issue 248 WebGPU shadow CPU reference encode failed: %v", result) }
+	layout := wgpu.TexelCopyBufferLayout{bytesPerRow=READBACK_BYTES_PER_ROW, rowsPerImage=READBACK_HEIGHT}
+	shader_layout := layout
+	shader_layout.offset = 21*READBACK_BUFFER_BYTES
+	shader_source := wgpu.TexelCopyTextureInfo{texture=state.issue248_shadow_shader_texture, aspect=.All}
+	shader_destination := wgpu.TexelCopyBufferInfo{layout=shader_layout, buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(encoder, &shader_source, &shader_destination,
+		&wgpu.Extent3D{width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1})
+	cpu_layout := layout
+	cpu_layout.offset = 22*READBACK_BUFFER_BYTES
+	cpu_source := wgpu.TexelCopyTextureInfo{texture=state.issue248_shadow_cpu_texture, aspect=.All}
+	cpu_destination := wgpu.TexelCopyBufferInfo{layout=cpu_layout, buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(encoder, &cpu_source, &cpu_destination,
+		&wgpu.Extent3D{width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1})
+	fmt.println("[webgpu-feasibility] issue248 shadow shader draw prepared",
+		"draws", shader_draws, "cpu_reference_vertices", cpu_shadow_vertices,
+		"scale", SHADOW_SCALE, "readback_slots", 21, 22,
+		"nested_owner_opacity", "0.52", "ancestor_clip_right_px", 60)
 }
 
 issue248_webgpu_parity_encode :: proc(encoder: wgpu.CommandEncoder) {
@@ -838,7 +990,35 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 		state.issue248_webgpu_coordinate_shader_used, coordinate_bits, narrow_coordinate,
 		shader_interpolation_amount, narrow_sample, narrow_expected_channel)
 	state.issue248_webgpu_parity_passed = pass
-	return pass
+	shadow_shader_start := 21*READBACK_BUFFER_BYTES
+	shadow_cpu_start := 22*READBACK_BUFFER_BYTES
+	shadow_shader := pixels[shadow_shader_start:shadow_shader_start+READBACK_BUFFER_BYTES]
+	shadow_cpu := pixels[shadow_cpu_start:shadow_cpu_start+READBACK_BUFFER_BYTES]
+	shadow_equal, shadow_different_pixels, shadow_max_delta := issue248_webgpu_compare_images(
+		shadow_shader, shadow_cpu,
+	)
+	shadow_visible_pixel := offscreen_pixel(pixels, 53, 38, shadow_shader_start)
+	shadow_clipped_pixel := offscreen_pixel(pixels, 61, 38, shadow_shader_start)
+	shadow_background := [4]u8{9, 11, 17, 255}
+	shadow_visible := false
+	shadow_clip_respected := true
+	for channel in 0..<4 {
+		if abs(int(shadow_visible_pixel[channel])-int(shadow_background[channel])) > 4 {
+			shadow_visible = true
+		}
+		if abs(int(shadow_clipped_pixel[channel])-int(shadow_background[channel])) > 1 {
+			shadow_clip_respected = false
+		}
+	}
+	shadow_pass := shadow_equal && shadow_different_pixels == 0 && shadow_visible && shadow_clip_respected &&
+		state.issue248_webgpu_shadow_shader_used
+	state.issue248_webgpu_shadow_parity_passed = shadow_pass
+	fmt.println("[webgpu-feasibility] issue248 independent shadow shader/reference pixel parity RESULT",
+		"PASS" if shadow_pass else "FAIL", "different_pixels_gt_1", shadow_different_pixels,
+		"max_channel_delta", shadow_max_delta, "shader_draw", state.issue248_webgpu_shadow_shader_used,
+		"visible_outer_shadow_pixel", shadow_visible_pixel, "ancestor_clipped_pixel", shadow_clipped_pixel,
+		"clip_respected", shadow_clip_respected, "semantics", "exterior-only-through-translucent-owner")
+	return pass && shadow_pass
 }
 
 start_offscreen_readback :: proc() {
@@ -1156,6 +1336,7 @@ start_offscreen_readback :: proc() {
 		composite_image_meshes, composite_image_uploads, composite_image_texture_uploads, composite_image_texture_bytes,
 		composite_surface_meshes, composite_surface_uploads, surface_vertices, composite_surface_instance_uploads)
 	issue248_webgpu_parity_encode(encoder)
+	issue248_webgpu_shadow_encode(encoder)
 	controlled_text_readback_encode(encoder)
 	// 63 RGBA8 texels use 252 bytes; the 256-byte row pitch exercises the
 	// required four-byte per-row padding in both native and browser readback.
@@ -1200,8 +1381,15 @@ start_offscreen_readback :: proc() {
 	state.issue248_coordinate_submission_serial = webgpu_renderer.Compositor_Commit_Submission(
 		&state.issue248_coordinate_compositor, &state.issue248_narrow_runtime,
 	)
+	state.issue248_shadow_shader_submission_serial = webgpu_renderer.Compositor_Commit_Submission(
+		&state.issue248_shadow_shader_compositor, &state.issue248_shadow_runtime,
+	)
+	state.issue248_shadow_cpu_submission_serial = webgpu_renderer.Compositor_Commit_Submission(
+		&state.issue248_shadow_cpu_compositor, &state.issue248_shadow_runtime,
+	)
 	if state.issue248_direct_submission_serial == 0 || state.issue248_retained_submission_serial == 0 ||
-	   state.issue248_narrow_submission_serial == 0 || state.issue248_coordinate_submission_serial == 0 {
+	   state.issue248_narrow_submission_serial == 0 || state.issue248_coordinate_submission_serial == 0 ||
+	   state.issue248_shadow_shader_submission_serial == 0 || state.issue248_shadow_cpu_submission_serial == 0 {
 		fmt.panicf("issue 248 WebGPU parity compositors did not commit their submitted frames")
 	}
 	when FEASIBILITY_TEST_WEBGPU_PRESENTER {
