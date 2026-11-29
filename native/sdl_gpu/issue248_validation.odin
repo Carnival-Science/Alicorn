@@ -10,6 +10,7 @@ import "core:os"
 import "core:strings"
 import "core:time"
 import alicorn "../../runtime"
+import cpu_renderer "../../renderer/cpu"
 import "vendor:sdl3"
 
 ISSUE248_GPU_LOGICAL_WIDTH :: 256
@@ -79,6 +80,10 @@ issue248_gradient_gpu_describe :: proc(
 	alicorn.invalidate_root(rt, "issue 248 multi-stop gradient GPU fixture")
 	ui, build := alicorn.begin_frame(rt)
 	if !build { return }
+	clip_shape := alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{13, 5, 10, 3})
+	if scenario.narrow_interval {
+		clip_shape = alicorn.Surface_Shape{kind=.Rectangle}
+	}
 	alicorn.container_begin(
 		&ui,
 		.Root,
@@ -93,9 +98,7 @@ issue248_gradient_gpu_describe :: proc(
 		alicorn.surface_core_color_role(.Surface),
 		key=alicorn.key_string("issue248-gradient-gpu-clip"),
 		style=alicorn.layout_style(.Column, width=184, height=84, clip=true, align=.Start),
-		shape=alicorn.surface_shape_rounded_corners(
-			alicorn.Surface_Corner_Radii{13, 5, 10, 3} if !scenario.narrow_interval else {},
-		),
+		shape=clip_shape,
 		fill=alicorn.Color{0.065, 0.08, 0.11, 1},
 		label="gradient clipping surface",
 	)
@@ -126,13 +129,20 @@ issue248_gradient_gpu_describe :: proc(
 		}
 		gradient.stops[index] = {position, color}
 	}
+	owner_shape := alicorn.surface_shape_rounded_corners(scenario.corners)
+	if alicorn.surface_corner_radii_is_zero(scenario.corners) {
+		// A zero-radius per-corner shape is semantically rectangular, but the
+		// SDL shader path intentionally accepts only Rectangle or genuinely
+		// rounded shapes. Use the canonical rectangle for this edge-case fixture.
+		owner_shape = alicorn.Surface_Shape{kind=.Rectangle}
+	}
 	owner = alicorn.surface_begin(
 		&ui,
 		alicorn.surface_core_color_role(.Surface),
 		key=alicorn.key_string("issue248-gradient-gpu-owner"),
 		style=alicorn.layout_style(.Column, width=1 if scenario.narrow_interval else 228,
 			height=68, clip=true, align=.Start),
-		shape=alicorn.surface_shape_rounded_corners(scenario.corners),
+		shape=owner_shape,
 		fill=gradient.stops[0].color,
 		label="uneven multi-stop gradient",
 	)
@@ -543,12 +553,23 @@ issue248_gpu_gradient_validation :: proc(
 					if draw.gradient_index > 0 { shader_used = true; break }
 				}
 			}
-			cpu_ok := shader_ok && issue248_gpu_readback(renderers, &rt, view.commands, target, transfer,
+			cpu_ok := shader_ok && shader_used && issue248_gpu_readback(renderers, &rt, view.commands, target, transfer,
 				width, height, scale, cpu_pixels, force_cpu_gradient_reference=true)
 			if target != nil { sdl3.ReleaseGPUTexture(device, target) }
 			if !shader_ok || !shader_used || !cpu_ok {
 				fmt.eprintln("issue248_gpu_gradient_shader_path_missing", "case", scenario.name, "scale", scale,
 					"shader_draw", shader_used, "SDL_error", sdl3.GetError())
+				for paint_command, command_index in view.commands {
+					if paint_command.owner != owner || !paint_command.semantic_surface_gradient { continue }
+					gradient, declared, enabled := alicorn.issue248_surface_gradient_resolve(&rt, owner)
+					_, _, shape, _, material_valid := cpu_renderer.Solid_Material_For_Command(&rt, paint_command)
+					draw: Native_Solid_Draw
+					if command_index < len(renderers.solid.draws) { draw = renderers.solid.draws[command_index] }
+					fmt.eprintln("issue248_gpu_gradient_shader_draw_detail", "command", command_index,
+						"bounds", paint_command.bounds, "shape", shape.kind, "material_valid", material_valid,
+						"declared", declared, "enabled", enabled, "stops", gradient.count,
+						"vertex_count", draw.vertex_count, "gradient_index", draw.gradient_index)
+				}
 				alicorn.destroy_runtime(&rt)
 				return false
 			}
