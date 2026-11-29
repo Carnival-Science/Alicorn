@@ -15,6 +15,7 @@ style_button_state_bits :: proc(state: Button_Visual_State) -> u8 {
 	if state.hovered { bits |= 1 << 1 }
 	if state.pressed { bits |= 1 << 2 }
 	if state.disabled { bits |= 1 << 3 }
+	if state.focused { bits |= 1 << 4 }
 	return bits
 }
 
@@ -24,6 +25,7 @@ style_button_state_from_bits :: proc(bits: u8) -> Button_Visual_State {
 		hovered=(bits & (1 << 1)) != 0,
 		pressed=(bits & (1 << 2)) != 0,
 		disabled=(bits & (1 << 3)) != 0,
+		focused=(bits & (1 << 4)) != 0,
 	}
 }
 

@@ -1,6 +1,7 @@
 package alicorn_sdl_gpu
 
 import "core:testing"
+import "core:time"
 import "vendor:sdl3"
 import alicorn "../../runtime"
 
@@ -167,6 +168,84 @@ test_native_motion_scheduler_arms_after_presentation_starts_hover_activity :: pr
 	should_sample = native_motion_scheduler_prepare(&state, 0, true, deadline+1_000_000_000)
 	testing.expect(t, !settled_deadline_found && !should_sample,
 		"a completed transition should leave the window with no timer or idle motion work")
+}
+
+@(test)
+test_native_motion_scheduler_presents_state_transition_then_returns_to_idle :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 240, 100})
+	defer alicorn.destroy_runtime(&rt)
+	now_ns := u64(4_000_000_000)
+	_ = alicorn.motion_clock_set_time(&rt, alicorn.Motion_Time(i64(now_ns)), .Native_Monotonic)
+	theme := alicorn.DEFAULT_STYLE_THEME
+	recipe := &theme.button_recipes.recipes[int(alicorn.Button_Variant.Default)]
+	recipe.hovered.surface_role = .Accent_Hover
+	recipe.hovered.surface_mix = 1
+	recipe.state_transitions.hovered.surface = alicorn.Style_Transition{
+		duration=180*time.Millisecond,
+		easing=.Ease,
+	}
+	theme_id := alicorn.style_theme_register(&rt, theme)
+	ui, ready := alicorn.begin_frame(&rt)
+	if !testing.expect(t, theme_id != 0 && ready, "the native scheduler fixture should begin one themed description") { return }
+	alicorn.container_begin(&ui, .Root, key=alicorn.key_string("native-style-transition-root"),
+		style=alicorn.layout_style(.Column, width=240, height=100))
+	scope := alicorn.style_environment_push(&ui, alicorn.Style_Environment{theme=theme_id})
+	owner, _ := alicorn.button_ex(&ui, "Animated", key="native-style-transition-button", explicit_key=true,
+		style=alicorn.layout_style(.Row, width=160, height=36))
+	alicorn.style_environment_pop(&ui, scope)
+	alicorn.end_frame(&ui)
+	if !testing.expect(t, owner != 0, "the fixture should retain its interactive button") { return }
+	initial_ui, initial_ready := alicorn.begin_presentation_frame(&rt)
+	if initial_ready { alicorn.end_presentation_frame(&initial_ui) }
+	bounds := rt.nodes[owner].bounds
+
+	// A native host checks the activity before input is flushed and again after
+	// the interaction-only presentation has created its first transition.
+	scheduler := Native_Motion_Scheduler_State{}
+	_ = native_motion_scheduler_prepare(&scheduler, 0, true, now_ns)
+	_ = alicorn.process_pointer(&rt, alicorn.Pointer_Event{
+		kind=.Move,
+		x=bounds.x+bounds.w/2,
+		y=bounds.y+bounds.h/2,
+	})
+	pointer_ui, pointer_ready := alicorn.begin_presentation_frame(&rt)
+	if pointer_ready { alicorn.end_presentation_frame(&pointer_ui) }
+	activity := alicorn.motion_activity(&rt)
+	if !testing.expect(t, pointer_ready && activity.active_owners == 1 && activity.active_properties == 1,
+		"hover paint should create one retained transition owner after the scheduler's initial idle check") { return }
+	if !testing.expect(t, !native_motion_scheduler_prepare(&scheduler, activity.active_owners, true, now_ns+1),
+		"new paint activity should arm a deadline instead of sampling synchronously") { return }
+	deadline, deadline_found := native_motion_scheduler_next_deadline(&scheduler)
+	if !testing.expect(t, deadline_found && deadline == now_ns+1+NATIVE_MOTION_SAMPLE_INTERVAL_NS,
+		"the native host should receive one bounded wake deadline for the new state transition") { return }
+
+	should_sample := native_motion_scheduler_prepare(&scheduler, activity.active_owners, true, deadline)
+	if !testing.expect(t, should_sample, "the host should sample the transition when its wake deadline arrives") { return }
+	_ = alicorn.motion_clock_set_time(&rt, alicorn.Motion_Time(i64(deadline)), .Native_Monotonic)
+	tick := alicorn.motion_tick(&rt, alicorn.Motion_Time(i64(deadline)))
+	if !testing.expect(t, tick.status == .Ok && alicorn.presentation_needs_frame(&rt),
+		"a due native sample should request presentation of the new interpolated appearance") { return }
+	due_ui, due_ready := alicorn.begin_presentation_frame(&rt)
+	if due_ready { alicorn.end_presentation_frame(&due_ui) }
+	activity = alicorn.motion_activity(&rt)
+	native_motion_scheduler_finish_sample(&scheduler, activity.active_owners, activity.unestablished_deadlines, deadline)
+	if !testing.expect(t, due_ready && activity.active_owners == 1,
+		"the due sample should present while retaining a future deadline for the remaining transition") { return }
+
+	settle_ns := now_ns+180_000_001
+	if !testing.expect(t, native_motion_scheduler_prepare(&scheduler, activity.active_owners, true, settle_ns),
+		"a later native wake should sample the exact transition deadline") { return }
+	_ = alicorn.motion_clock_set_time(&rt, alicorn.Motion_Time(i64(settle_ns)), .Native_Monotonic)
+	tick = alicorn.motion_tick(&rt, alicorn.Motion_Time(i64(settle_ns)))
+	settle_ui, settle_ready := alicorn.begin_presentation_frame(&rt)
+	if settle_ready { alicorn.end_presentation_frame(&settle_ui) }
+	activity = alicorn.motion_activity(&rt)
+	native_motion_scheduler_finish_sample(&scheduler, activity.active_owners, activity.unestablished_deadlines, settle_ns)
+	_, settled_deadline_found := native_motion_scheduler_next_deadline(&scheduler)
+	idle_sample := native_motion_scheduler_prepare(&scheduler, activity.active_owners, true, settle_ns+1_000_000_000)
+	if !testing.expect(t, tick.status == .Ok && settle_ready && activity.active_owners == 0 &&
+		!alicorn.presentation_needs_frame(&rt) && !settled_deadline_found && !idle_sample && !scheduler.active,
+		"after presenting the endpoint, the host should cancel the deadline and remain truly idle") { return }
 }
 
 @(test)

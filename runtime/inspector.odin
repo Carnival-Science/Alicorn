@@ -10,6 +10,7 @@ stage_word :: proc(value: bool) -> string {
 
 style_control_state_name :: proc(state: Style_Control_State) -> string {
 	switch state {
+	case .Focused: return "focused"
 	case .Selected: return "selected"
 	case .Hovered: return "hovered"
 	case .Pressed: return "pressed"

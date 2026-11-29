@@ -1098,7 +1098,6 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 	issue248_surface_effect_forget_owner(rt, id)
 	issue248_gradient_forget_owner(rt, id)
 	motion_retire_owner(rt, id)
-	if rt.style_transition_owners != nil { delete_key(&rt.style_transition_owners, id) }
 	restore_release_node(rt, id)
 	if rt.semantic_focus.owner == id {
 		_ = restore_cancel_pending(rt, .Semantic_Focus, id, .Target_Retired)
@@ -1635,8 +1634,14 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	host_text_runs_destroy(rt)
 	delete(rt.drag_preview_modes)
 	delete(rt.drag_tracking_options)
-	if rt.motion_owners != nil { delete(rt.motion_owners) }
-	if rt.style_transition_owners != nil { delete(rt.style_transition_owners) }
+	if rt.motion_owners != nil {
+		for _, owner in rt.motion_owners {
+			if owner.style_transition != nil {
+				free(owner.style_transition, allocator=rt.persistent_allocator)
+			}
+		}
+		delete(rt.motion_owners)
+	}
 	if rt.motion_diagnostics != nil { free(rt.motion_diagnostics, allocator=rt.persistent_allocator) }
 	for _, state in rt.controlled_text_fields {
 		if len(state.model_text) > 0 { delete(state.model_text, rt.persistent_allocator) }

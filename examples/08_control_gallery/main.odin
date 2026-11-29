@@ -348,7 +348,7 @@ gallery_adopt_candidate :: proc(app: ^App, rt: ^alicorn.Runtime, candidate: ^the
 	button_variants := [3]alicorn.Button_Variant{.Default, .Primary, .Toolbar}
 	for variant in 0..<len(durations) {
 		recipe := runtime_theme.button_recipes.recipes[int(button_variants[variant])]
-		recipe.hover_fill_transition = alicorn.Style_Transition{
+		recipe.state_transitions.hovered.surface = alicorn.Style_Transition{
 			duration=durations[variant],
 			easing=.Ease,
 		}
@@ -656,7 +656,7 @@ gallery_palette :: proc(hex_colors: [alicorn.STYLE_COLOR_ROLE_COUNT]u32) -> alic
 	for variant in variants {
 		recipe := &palette.button_recipes.recipes[int(variant)]
 		recipe.shape = alicorn.surface_shape_uniform_corner_radius(6)
-		recipe.hover_fill_transition = alicorn.Style_Transition{duration=120*time.Millisecond, easing=.Ease}
+		recipe.state_transitions.hovered.surface = alicorn.Style_Transition{duration=120*time.Millisecond, easing=.Ease}
 	}
 	return palette
 }

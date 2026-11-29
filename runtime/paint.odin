@@ -915,13 +915,24 @@ update_paint :: proc(rt: ^Runtime) {
 				} else {
 					hovered := visual_part_owner_hovered(rt, node.id)
 					resolved_style := style_button_resolve_retained(rt, node, Button_Visual_State{
+						focused=rt.focused == node.id,
 						selected=node.selected,
 						hovered=hovered,
 						pressed=node.pressed,
 						disabled=node.disabled,
 					}, node.drop_position == .On)
 					if !connected {
-						resolved_style.surface = style_transition_button_fill(rt, node, resolved_style, hovered)
+						resolved_style.surface = style_transition_button_update(
+							rt, node, resolved_style,
+							Button_Visual_State{
+								focused=rt.focused == node.id,
+								selected=node.selected,
+								hovered=hovered,
+								pressed=node.pressed,
+								disabled=node.disabled,
+							},
+							node.drop_position == .On,
+						)
 					}
 					text_color = resolved_style.text
 					if connected {
@@ -933,7 +944,16 @@ update_paint :: proc(rt: ^Runtime) {
 						decoration_bounds := connected_tab_visual_bounds(node.bounds, node.selected)
 						append(&node.paint, paint_surface_command(node.id, decoration_bounds, node.clip, connected_fill, shape=connected_style.shape))
 					} else if resolved_style.surface.a > 0 {
-						append(&node.paint, paint_surface_command(node.id, node.bounds, node.clip, resolved_style.surface, shape=resolved_style.shape, material=resolved_style.material, physical_height=resolved_style.physical_height))
+						button_surface := paint_surface_command(
+							node.id, node.bounds, node.clip, resolved_style.surface,
+							shape=resolved_style.shape, material=resolved_style.material,
+							physical_height=resolved_style.physical_height,
+						)
+						// Button recipe fills are semantic style colors. Marking the
+						// command lets a spring-backed state transition override the
+						// retained fill during ordinary paint composition.
+						button_surface.semantic_surface_fill = true
+						append(&node.paint, button_surface)
 					}
 					if resolved_style.selected_indicator == .Underline && !visual_part_owner_has_role(rt, node.id, .Selected_Indicator) {
 						indicator_height := minf(2, node.bounds.h)
