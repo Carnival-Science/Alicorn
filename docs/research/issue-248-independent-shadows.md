@@ -10,9 +10,10 @@ system.
 **GO for a bounded analytic experiment. No production or public-API decision.**
 Runtime ownership, CPU mesh generation, accessibility fallback, fixtures, and
 the native readback oracle compile. Runtime, CPU-renderer, and native SDL_GPU
-package tests pass. Native pixel readback has not run locally because SDL cannot
-initialize a video display in this environment. No GPU visual or performance
-result is claimed yet.
+package tests pass. Hosted D3D12 and Metal readbacks now pass the analytic
+oracle. Native pixel readback cannot run locally because SDL cannot initialize
+a video display in this environment. The current CPU-mesh lowering is not
+recommended for production; physical-GPU performance remains unmeasured.
 
 ## Prototype contract
 
@@ -91,7 +92,8 @@ readback job that later fails its comparison.
 | Local SDL_GPU readback | Blocked before device creation: `The video driver did not add any displays` |
 | D3D12 and Metal shadow readback | Passed all 9 fixture/scale captures per backend; max channel delta 1 |
 | Vulkan/lavapipe shadow readback | Not run by the current SDL_GPU workflow |
-| CPU/GPU time, vertex uploads, retained/peak memory, and integrated-GPU cost | Pending measurements |
+| CPU mesh time and vertex uploads | Measured on hosted D3D12 software and Metal paravirtual adapters; not hardware performance evidence |
+| Physical/integrated GPU cost and process RSS | Pending measurements |
 | Consumer visual review and production recommendation | Pending readback |
 
 The local executable passed CPU stream validation and then stopped during SDL
@@ -138,8 +140,36 @@ retained-effect benchmark build and failed because its older fill/stroke-only
 switch did not handle the newly added shadow enum cases. The benchmark lowerer
 now explicitly rejects shadow layers, which are outside that benchmark's
 scope. `tools/bench_material.sh --issue248-retention-only` compiled and ran
-locally after the correction; the hosted foundation rerun is pending. This
-compile integration issue did not block the dedicated GPU shadow readbacks.
+locally after the correction. The corrected Windows foundation and D3D12
+readback have passed; the latest macOS Metal readback has passed while its
+remaining foundation checks continue. This compile integration issue did not
+block the dedicated GPU shadow readbacks.
+
+## CPU-mesh cost decision
+
+The hosted D3D12 adapter identifies itself as Microsoft's Basic Render Driver;
+the hosted Metal adapter is Apple's Paravirtual device. Readback correctness
+is useful evidence, but these are not physical-GPU performance runs. The
+floating-menu measurements still expose the CPU tessellator's work growth:
+
+| Scale | Active shadow pixels | Shadow vertex bytes | CPU mesh build + expansion | Total solid upload | End-to-end candidate vs relief readback |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1× | 13,148 | 2.84 MB | 7.32 ms | 2.89 MB | 12.35 ms vs 1.32 ms |
+| 2× | 52,556 | 11.35 MB | 28.77 ms | 11.40 MB | 46.70 ms vs 3.02 ms |
+
+These are single hosted D3D12 software-adapter observations; end-to-end time
+includes command submission, completion, and pixel readback. The mesh builder
+emits six vertices for every active shadow pixel, so the per-pixel CPU and
+upload growth is intrinsic to this lowering. It also adds no render pass, but
+adds a draw call for each shadow layer. The 1× results are already large for a
+single simple panel and the 2× upload reaches 11.4 MB.
+
+**NO-GO for the current CPU-per-pixel quad path as a production implementation.**
+The analytic rounded-rectangle field and its visuals pass readback, so this is
+a cost failure rather than a visual limitation. A separate bounded fragment-
+shader prototype is the appropriate next experiment if independent shadows
+remain a product requirement. Cached masks and blur remain unjustified, and
+there is still no evidence for a public shadow/effect API.
 
 ## Gates before any GO beyond experimentation
 
