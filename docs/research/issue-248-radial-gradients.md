@@ -51,6 +51,13 @@ checks actual shader readback at the field center and an interior sample,
 evaluated at the same pixel-center coordinate. It includes a per-corner rounded
 owner and tests 1×, 1.25×, 1.5×, and 2× target scales.
 
+The first SDL_GPU Metal run exposed an oracle error: the radial stop colors have
+alpha 0.88, but the sample assertion compared the readback with the raw stop
+color instead of the framebuffer color composited over the opaque clipping
+surface. The logged pixels match the expected source-over result. The validator
+now composites its expected sample over that known backdrop and reports both
+expected and actual pixels; a Metal rerun is pending.
+
 The WebGPU feasibility fixture adds an off-center rounded radial surface to the
 offscreen narrow-stop probe. It requires a draw through the gradient shader
 and checks the sampled output against the shared field evaluator. This probe is
@@ -65,7 +72,7 @@ separate from direct-vs-retained linear composition parity.
 | WebGPU renderer unit tests | 10 passed |
 | Native SDL_GPU package semantic check | Passed with cached AccessKit binding |
 | WebGPU feasibility example semantic check | Passed with cached AccessKit binding |
-| SDL_GPU Metal radial readback | Added; not run in this environment |
+| SDL_GPU Metal radial readback | Validator corrected for source-over; rerun pending |
 | WebGPU radial readback | Added; not run in this environment |
 | Native/browser hosted execution after this change | Pending |
 

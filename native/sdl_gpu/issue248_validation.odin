@@ -617,6 +617,10 @@ issue248_gpu_gradient_validation :: proc(
 				}
 				samples_passed := true
 				sample_targets := [2]f32{0, 0.47}
+				// The radial surface is painted over the opaque clipping surface.
+				// Compare the resolved framebuffer pixel, not the uncomposited stop
+				// color returned by the fragment shader.
+				backdrop := alicorn.Color{0.065, 0.08, 0.11, 1}
 				for sample_t in sample_targets {
 					logical_x := resolved.center[0] + resolved.radii[0]*sample_t
 					px := int(math.floor((owner_bounds.x+owner_translation[0]+logical_x*owner_bounds.w)*scale))
@@ -631,16 +635,24 @@ issue248_gpu_gradient_validation :: proc(
 						owner_bounds.w*scale, owner_bounds.h*scale,
 					}
 					actual_t := alicorn.issue248_radial_gradient_coordinate(pixel_bounds, radial, sample_position)
-					expected := alicorn.issue248_gradient_stops_color_at(resolved.count, resolved.stops, actual_t)
+					source := alicorn.issue248_gradient_stops_color_at(resolved.count, resolved.stops, actual_t)
+					expected := alicorn.Color{
+						source.r*source.a + backdrop.r*(1-source.a),
+						source.g*source.a + backdrop.g*(1-source.a),
+						source.b*source.a + backdrop.b*(1-source.a),
+						1,
+					}
 					pixel_offset := (py*int(width)+px)*4
 					actual := shader_pixels[pixel_offset:pixel_offset+4]
 					expected_channels := [4]f32{expected.r, expected.g, expected.b, expected.a}
+					expected_pixel: [4]u8
 					for channel in 0..<4 {
 						expected_byte := int(math.round_f32(clamp(expected_channels[channel], 0, 1)*255))
+						expected_pixel[channel] = u8(expected_byte)
 						if abs(int(actual[channel])-expected_byte) > 2 { samples_passed = false }
 					}
 					fmt.println("issue248_gpu_radial_sample", "case", scenario.name, "scale", scale,
-						"requested_t", sample_t, "sample_t", actual_t, "pixel", actual)
+						"requested_t", sample_t, "sample_t", actual_t, "expected", expected_pixel, "pixel", actual)
 				}
 				if !samples_passed {
 					fmt.eprintln("issue248_gpu_radial_sample", "RESULT", "FAIL", "case", scenario.name, "scale", scale)
