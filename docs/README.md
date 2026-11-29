@@ -63,13 +63,13 @@ The same changelog contains the v0.1.0, v0.2.0, v0.2.1, and v0.2.2 history.
 
 ## Active research
 
-- [#247 compound-shape research](research/issue-247-compound-shapes.md) —
-  current primitives cover demonstrated consumers; defer a general compound
-  geometry API until real controls show a specific gap and measurable benefit.
 - [#244 and #246 styling foundation](research/issue-244-246-styling-foundation.md) —
   typed properties and named visual parts in AliKit Radio Group and Segmented Control.
 - [#248 ordered visual effects](research/issue-248-effects.md) —
   benchmark-only ordered fill/stroke prototype; no public effect API decision yet.
+- [#252 typed style reload and inspection](research/issue-252-typed-style-reload-inspection.md) —
+  bounded candidate adoption and read-only provenance; no general styling
+  language or mandatory watcher.
 - [#162 host-owned presentation](research/issue-162-host-owned-presentation.md) —
   the bounded SDL_GPU presenter boundary is complete; the WebGPU renderer
   consumes the same borrowed paint list and caller-owned submission rules.

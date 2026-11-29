@@ -1,0 +1,206 @@
+# Issue #252 — typed style reload and computed-style inspection
+
+November 29, 2026 · Source review and implementation proposal
+
+## Decision
+
+**GO for a bounded developer-tooling prototype; do not build a general style
+snapshot or styling language yet.** Alicorn already has the core transaction for
+replacing a runtime theme, a development-only candidate pipeline, retained
+appearance generations, and useful style diagnostics. Those pieces are enough
+to test last-good adoption and invalidation behavior.
+
+The current APIs do not represent one complete, replaceable style. Colors,
+recipes, control metrics, and typed tokens live in `Style_Theme`; typography
+(`Text_Style`) and layout (`Layout_Style`) are application-authored values; and
+materials are immutable per-Runtime registrations. The first experiment should
+make those ownership boundaries explicit instead of hiding them inside a new
+universal style object.
+
+The recommended first slice is a small Control Gallery developer fixture that
+edits a bounded set of existing typed properties, stages them as an owned
+candidate, shows resolved values and provenance, and adopts valid candidates at
+a UI-thread frame boundary. Use the existing theme replacement path for theme
+fields and an application-owned typed snapshot for description inputs such as
+font size and padding. Keep material/effect replacement out until #248 settles
+its rendering contract.
+
+## What the current code already provides
+
+| Existing facility | Useful guarantee | Boundary |
+| --- | --- | --- |
+| `style_theme_replace_prepare` / `commit` | Validate and allocate a replacement before mutation; commit installs without allocation and keeps the theme ID stable. Multiple runtimes can be prepared before commits. | Applies to one `Style_Theme` per Runtime. It does not atomically change application-owned description values or guarantee simultaneous native presentation across windows. |
+| Theme change-domain diff | Color/recipe/token changes dirty Paint; control metrics and length-token changes dirty Metrics. Theme replacement invalidates cached style and retained nodes that use the theme. | It does not classify app-owned text/layout properties, and metric changes intentionally request a description so application-resolved values can be recomputed. |
+| `Style_Appearance_Revision` | Keyed regions detect same-ID theme-content changes and re-describe only the affected region while preserving unrelated reuse. | Region identity and content revision remain application-owned. |
+| `examples/10_live_theme` | An opt-in worker compiles owned candidates, verifies the file did not change during compilation, and publishes through a wakeup. Invalid candidates retain the last-good theme. Ordinary applications start no watcher. | Its candidate contains only a compiled runtime theme/signature/diagnostic. It does not retain the full compiler debug metadata or validate at adoption that no newer edit was requested after publication. |
+| `inspect` and `Computed_Style` | The inspector reports retained nodes, component source sites, resolved control values, dependencies, generations, token/alias provenance, state and accessibility inputs. | It is textual diagnostics, not a structured property-inspection contract; compiler source spans are deliberately not retained by the runtime. |
+
+References: [`runtime/style.odin`](../../runtime/style.odin),
+[`runtime/runtime.odin`](../../runtime/runtime.odin),
+[`runtime/style_resolution.odin`](../../runtime/style_resolution.odin),
+[`runtime/inspector.odin`](../../runtime/inspector.odin),
+[`runtime/region_appearance_revision_test.odin`](../../runtime/region_appearance_revision_test.odin),
+[`docs/themes.md`](../themes.md), and
+[`examples/10_live_theme/main.odin`](../../examples/10_live_theme/main.odin).
+
+## Gaps the prototype must address
+
+### 1. `Style_Theme` is not a complete application-style snapshot
+
+`Style_Theme` contains the built-in color table, Button/Checkbox/Slider/Text
+Field/Scrollbar recipes, control metrics, motion policy, color/length tokens,
+role bindings, and limited provenance names. It does not contain `Text_Style`,
+`Layout_Style`, arbitrary component visual-part descriptions, or theme-owned
+typography presets. Those values are supplied by application descriptions.
+
+The JSON theme compiler currently emits colors, lengths, material definitions,
+and partial Button recipe overrides. Its preview compatibility helper is
+intentionally stricter than a full-style editor: it allows color-value edits
+while requiring lengths, recipes, materials, bindings, and token identity to
+stay fixed. Therefore the existing JSON preview is a useful last-good color
+reload example, but not evidence that arbitrary recipe or typography edits are
+already supported.
+
+### 2. Material replacement has no bounded ownership path
+
+Materials are append-only immutable registrations with `Material_ID`s. The
+theme compiler can describe material values, but `Style_Theme` stores only
+references from Button treatments, and the live-theme example currently
+validates then discards adapted material definitions. Registering a new
+material on every edit would grow the per-Runtime registry. Keep material
+parameter editing and visual-effect layers out of this prototype while #248 is
+active; do not simulate replacement by repeatedly appending IDs.
+
+### 3. Inspector reads currently mutate the computed-style cache
+
+`inspect` suppresses style statistics, and a regression checks that the
+resolution and cache-hit counters do not change. For a Button it also calls
+`style_button_resolve_retained`, which stores a resolved payload in
+`rt.computed_styles`. Suppressing counters is not the same as a read-only
+inspection. This can change whether the next application description observes
+a cache hit and is exactly the kind of hidden coupling that a live style
+inspector should avoid.
+
+The inspection path should either use a pure resolver that returns a temporary
+value without storing it, or explicitly report the last retained cached value
+and its validity. It must not write the computed-style cache, transition
+sidecars, focus, selection, generations, or dirty state. Compare presentation
+and cache state with and without inspector queries, including during an active
+transition.
+
+### 4. Runtime provenance is less detailed than compiler provenance
+
+`Theme_Debug_Metadata` keeps source spans for tokens, bindings, materials, and
+Button recipe overrides. The runtime adapter transfers authored token names,
+alias targets, and role names, but not source spans. Runtime `Style_Provenance`
+keeps semantic inputs (theme, accent, variant, state and accessibility bits),
+not the exact authored source location or every override layer.
+
+Keep detailed source mapping in an optional, immutable developer-tool sidecar
+owned with the accepted candidate. Key it by stable property/recipe identity,
+not array position or transient node ID. Swap its generation together with the
+accepted candidate; do not enlarge every production Runtime or Node merely to
+support development diagnostics.
+
+## Proposed bounded contract
+
+Use two explicit data planes:
+
+1. **Runtime theme values:** existing `Style_Theme` fields, adopted through
+   `style_theme_replace_prepare` and `style_theme_replace_commit`.
+2. **Application description values:** a small Gallery-owned typed struct for
+   values such as `Text_Style`, `Layout_Style`, and the visual-part options that
+   the fixture actually consumes. Changing these values requests a description;
+   ordinary Alicorn invalidation then measures, shapes, or lays out only what
+   those values affect.
+
+Do not expose a public `Style_Snapshot`, cascade, property registry, or generic
+visual editor as part of this experiment. A small fixture can show a Button's
+fill, radius, font size, padding, and transition duration while preserving
+explicit ownership: fill/radius/transition can come from a recipe; font size
+and padding can come from application-owned typed values. The inspector should
+show both resolved value and source category, rather than pretending they share
+one cascade.
+
+The candidate/adoption protocol should be:
+
+1. Give each requested edit a monotonically increasing generation. Build and
+   validate the owned candidate away from Runtime mutation. If a newer request
+   exists at adoption time, discard the stale candidate.
+2. Check the candidate's structural signature separately from editable values.
+   Stable token/role/recipe identities may be held fixed for v1; source order and
+   JSON formatting must not define identity. Reject unsupported structural
+   changes with a diagnostic and retain the last-good generation.
+3. Validate all application-owned typed values and prepare the theme snapshot
+   for every target Runtime. If any preparation fails, abort all prepared
+   snapshots and leave both Runtime themes and application style values
+   untouched.
+4. At a UI-thread frame boundary, commit the prepared Runtime themes and swap
+   the already-owned application values and provenance sidecar. Paint-only
+   theme edits retain the existing narrow invalidation behavior. App-owned
+   metrics or typography request a description so Alicorn can apply its normal
+   Metrics/Typography/Layout dependencies.
+5. Retire the old candidate and debug sidecar after the current UI-thread
+   adoption/inspection has finished using them. Keep last-good data on parse,
+   validation, compatibility, or preparation failure.
+
+The existing multi-Runtime prepare/commit API is failure-safe staging, not a
+promise that two native windows display the new appearance on the same
+physical refresh. Keep that limitation explicit.
+
+## Validation gates
+
+Keep the prototype deterministic and opt-in. A manual Reload action or injected
+candidate is sufficient; do not add a permanent watcher to the runtime or
+require a file watcher to prove the protocol.
+
+| Case | Acceptance |
+| --- | --- |
+| Paint edit (fill/radius/recipe value) | Existing window repaints; focus, selection, node IDs, and unrelated sibling generations remain unchanged. |
+| Metric edit (control metric/length) | Description and only expected measure/layout work occur; active identity and editor state survive. |
+| Typography edit (`Text_Style`) | Changed text reshapes and measures through the normal dependency path; unrelated text and paint-only siblings remain cached. |
+| Same-value candidate | Report unchanged; no generation advance or retained work. |
+| Invalid or incompatible candidate | Last-good values, source map, theme generation, focus, selection, and motion remain intact; diagnostics identify the candidate failure. |
+| Rapid edits | Older candidate cannot publish after a newer requested generation; only the newest valid generation is eligible. |
+| Multiple windows/scopes | Prepare every target first; reject all on any prepare failure; preserve local scope and region reuse. Document sequential presentation. |
+| Inspector parity | Queries do not mutate computed caches, transition state, counters, focus, dirty stages, or paint output. Compare query/no-query trajectories. |
+| Active animation | Interaction-driven retarget remains continuous; a genuine incompatible theme replacement follows the existing snap/re-resolution policy rather than inheriting stale targets. |
+| Idle | After application, no repeated polling, descriptions, frames, submissions, or candidate allocations occur until another edit/input. |
+| Bounded memory and latency | Repeated accepted/rejected candidates release compiler/debug buffers; report adoption p50/p95 and candidate-owned bytes separately from compilation time. |
+
+Do not make animated gradients/shadows, general source hot reload, or application
+code reload gates for this slice. Validate pixels and animation feel in the
+Control Gallery on Metal and D3D12 after the deterministic protocol is sound.
+
+## Implementation order
+
+1. **Fix the inspector seam first.** Add or use a pure structured style
+   inspection snapshot; prove it leaves cache and transition state untouched.
+   Retain the current text report as a formatting layer if useful.
+2. **Add a Gallery-only typed candidate fixture.** Exercise one paint field, one
+   metric, one typography field, stable identity, no-op, rejection, rollback,
+   and active transition behavior without defining a new public style format.
+3. **Connect all-runtime preparation and newest-generation adoption.** Reuse
+   the existing prepared theme replacement and region appearance revision;
+   keep candidate data/provenance ownership outside Runtime.
+4. **Measure native behavior.** Capture Metal and D3D12 pixels, stage counters,
+   inspector parity, settle-to-idle, bounded memory, and adoption p95.
+5. **Revisit input format only after the fixture proves the contract.** If
+   developers need file editing, extend the existing typed theme schema with
+   narrowly typed values and explicit structure/version compatibility. Do not
+   add selectors, arbitrary expressions, or a CSS-like cascade.
+
+## Recommendation for #252
+
+Keep #252 open as a P2 research/implementation issue. Its current wording should
+be narrowed so “full style” means the existing typed properties the candidate
+actually owns, not an implied unified style language. The first milestone is a
+safe candidate protocol plus genuinely read-only computed-style inspection.
+Promote broader typography/layout source editing only after the Gallery fixture
+demonstrates correct dependency propagation. Defer mutable material/effect
+layers until #248 establishes their stable ownership and renderer contract.
+
+The useful outcome is not a visual editor. It is a developer workflow that can
+explain what value Alicorn resolved, where that value came from, which retained
+work a change requires, and why a rejected candidate left the last good UI
+running.
