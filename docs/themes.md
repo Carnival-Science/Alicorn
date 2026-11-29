@@ -108,17 +108,22 @@ and removes analytic materials' translucent outer shadows. Preference-adapted
 materials are immutable, cached variants in the Runtime material registry, so
 re-describing a surface does not append an unbounded series of duplicates.
 
-The runtime supports an opt-in timed transition for ordinary Button hover
-fills through `Button_Recipe.hover_fill_transition`. It is limited to flat,
-opaque fills with unchanged foreground and geometry. Entry and exit use the
-retained motion clock; the default zero duration keeps existing immediate
-behavior. Reduced Motion, Increased Contrast, non-color differentiation,
-pressed/selected/disabled states, and incompatible style changes snap to the
-resolved target. This does not animate general style properties or materials.
+Ordinary Button recipes can opt focused, selected, hovered, pressed, and
+disabled states into independent transitions for the compatible surface fill,
+opacity, and decorative translation through `Button_Recipe.state_transitions`
+and `state_visuals`. Timed properties use `.Linear` or `.Ease`; spring
+properties reuse Alicorn's retained `Motion_Config` response. The default
+zero-duration policy keeps immediate behavior. Fill interpolation is limited
+to compatible flat, opaque fills with unchanged text and geometry, and
+accessibility contrast preferences can force an immediate result. Decorative
+translation changes paint only, not layout, hit testing, or accessibility
+bounds. These tracks share the ordinary retained motion owner, clock and host
+scheduler; gradients, shadows and scale are not animated by this API. The
+legacy `hover_fill_transition` remains supported for existing recipes.
 `reduce_motion` is retained and inspectable, and changing it advances the
-Material dependency; it does not flatten static relief. Applications can also
-pass normalized values through `Style_Environment` for a manual scoped
-override.
+Material dependency used by the affected control and snaps its active
+transitions; it does not flatten static relief. Applications can also pass
+normalized values through `Style_Environment` for a manual scoped override.
 The native SDL host imports the normalized appearance preferences exposed by
 Windows and macOS and listens for platform change notifications. Windows
 provides increased contrast, reduced motion, reduced transparency, and the

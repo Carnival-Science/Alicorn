@@ -20,9 +20,9 @@ style_environment_changed_domains :: proc(previous, next: Style_Environment) -> 
 		changed += {.Paint, .Material}
 	}
 	if previous.accessibility.reduce_motion != next.accessibility.reduce_motion {
-		// The runtime currently has no animated style transition to shorten.
-		// Keep the material dependency explicit so future animated materials
-		// cannot silently ignore a changed motion preference.
+		// The material dependency keeps appearance caches coherent. Opted-in
+		// Button state transitions also use this generation change to establish
+		// an immediate target when Reduced Motion changes during a track.
 		changed += {.Material}
 	}
 	return changed
@@ -271,10 +271,13 @@ style_button_recipe_is_valid :: proc(recipe: Button_Recipe) -> bool {
 	       style_color_role_is_valid(recipe.semantic_active_role) &&
 	       (recipe.selected_indicator == .None || recipe.selected_indicator == .Underline) &&
 	       (recipe.focus_indicator_mode == .Always || recipe.focus_indicator_mode == .Keyboard_Only) &&
+	       style_transform_is_valid(recipe.focused) &&
 	       style_transform_is_valid(recipe.selected) &&
 	       style_transform_is_valid(recipe.hovered) &&
 	       style_transform_is_valid(recipe.pressed) &&
 	       style_transform_is_valid(recipe.disabled) &&
+	       style_transition_state_visuals_are_valid(recipe.state_visuals) &&
+	       style_transition_state_policies_are_valid(recipe.state_transitions) &&
 	       style_transition_is_valid(recipe.hover_fill_transition)
 }
 
@@ -881,8 +884,8 @@ style_button_apply_transform :: proc(style: ^Button_Resolved_Style, transform: S
 }
 
 // style_button_resolve applies the recipe's independent transforms in this
-// fixed order: selected, hovered, pressed, disabled. Focus and semantic-active
-// are returned as separate overlays and never replace a state fill.
+// fixed order: focused, selected, hovered, pressed, disabled. Focus indicators
+// and semantic-active paint remain separate from these resolved state colors.
 style_button_resolve :: proc(
 	rt: ^Runtime,
 	environment: Style_Environment,
@@ -907,6 +910,10 @@ style_button_resolve :: proc(
 	if treatment.defined {
 		style.material = style_material_accessibility_variant(rt, environment, treatment.material)
 		style.physical_height = treatment.physical_height
+	}
+	if state.focused {
+		style.applied_transforms += {.Focused}
+		style_button_apply_transform(&style, recipe.focused, rt, environment)
 	}
 	if state.selected {
 		style.applied_transforms += {.Selected}
