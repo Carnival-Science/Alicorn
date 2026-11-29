@@ -597,16 +597,17 @@ issue248_gpu_gradient_validation :: proc(
 			}
 			if scenario.radial {
 				resolved, declared, enabled := alicorn.issue248_surface_gradient_resolve(&rt, owner)
-				owner_bounds := alicorn.Rect{}
-				owner_translation := [2]f32{}
+				owner_command := alicorn.Paint_Command{}
+				owner_found := false
 				for command in view.commands {
 					if command.owner == owner && command.semantic_surface_gradient {
-						owner_bounds = command.bounds
-						owner_translation = command.translation
+						owner_command = command
+						owner_found = true
 						break
 					}
 				}
-				if !declared || !enabled || resolved.kind != .Radial || owner_bounds.w <= 0 || owner_bounds.h <= 0 {
+				if !declared || !enabled || resolved.kind != .Radial || !owner_found ||
+				   owner_command.bounds.w <= 0 || owner_command.bounds.h <= 0 {
 					fmt.eprintln("issue248_gpu_radial_field_unavailable", "case", scenario.name)
 					alicorn.destroy_runtime(&rt)
 					return false
@@ -615,6 +616,9 @@ issue248_gpu_gradient_validation :: proc(
 					center=resolved.center, radii=resolved.radii,
 					count=resolved.count, stops=resolved.stops,
 				}
+				// The shader mesh uses bounds rounded to physical pixel edges.
+				// Sample and evaluate against those same bounds at each scale.
+				pixel_bounds := cpu_renderer.Solid_Unclipped_Pixel_Bounds(owner_command, scale, scale)
 				samples_passed := true
 				sample_targets := [2]f32{0, 0.47}
 				// The radial surface is painted over the opaque clipping surface.
@@ -622,18 +626,12 @@ issue248_gpu_gradient_validation :: proc(
 				// color returned by the fragment shader.
 				backdrop := alicorn.Color{0.065, 0.08, 0.11, 1}
 				for sample_t in sample_targets {
-					logical_x := resolved.center[0] + resolved.radii[0]*sample_t
-					px := int(math.floor((owner_bounds.x+owner_translation[0]+logical_x*owner_bounds.w)*scale))
-					py := int(math.floor((owner_bounds.y+owner_translation[1]+resolved.center[1]*owner_bounds.h)*scale))
+					field_x := resolved.center[0] + resolved.radii[0]*sample_t
+					px := int(math.floor(pixel_bounds.x+field_x*pixel_bounds.w))
+					py := int(math.floor(pixel_bounds.y+resolved.center[1]*pixel_bounds.h))
 					px = clamp(px, 0, int(width)-1)
 					py = clamp(py, 0, int(height)-1)
 					sample_position := [2]f32{f32(px)+0.5, f32(py)+0.5}
-					sample_position[0] -= owner_translation[0]*scale
-					sample_position[1] -= owner_translation[1]*scale
-					pixel_bounds := alicorn.Rect{
-						owner_bounds.x*scale, owner_bounds.y*scale,
-						owner_bounds.w*scale, owner_bounds.h*scale,
-					}
 					actual_t := alicorn.issue248_radial_gradient_coordinate(pixel_bounds, radial, sample_position)
 					source := alicorn.issue248_gradient_stops_color_at(resolved.count, resolved.stops, actual_t)
 					expected := alicorn.Color{

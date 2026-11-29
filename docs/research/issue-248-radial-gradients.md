@@ -51,12 +51,15 @@ checks actual shader readback at the field center and an interior sample,
 evaluated at the same pixel-center coordinate. It includes a per-corner rounded
 owner and tests 1×, 1.25×, 1.5×, and 2× target scales.
 
-The first SDL_GPU Metal run exposed an oracle error: the radial stop colors have
-alpha 0.88, but the sample assertion compared the readback with the raw stop
-color instead of the framebuffer color composited over the opaque clipping
-surface. The logged pixels match the expected source-over result. The validator
-now composites its expected sample over that known backdrop and reports both
-expected and actual pixels; a Metal rerun is pending.
+The SDL_GPU Metal runs exposed two oracle mismatches. First, the radial stop
+colors have alpha 0.88, but the assertion compared the readback with the raw
+stop color instead of the framebuffer color composited over the opaque clipping
+surface. The logged pixels match the expected source-over result. Then the 1.25×
+sample showed that the validator used scaled logical bounds while the renderer
+builds its mesh from bounds rounded to physical pixel edges. The validator now
+uses the same pixel bounds both to place and evaluate samples, composites the
+expected source over the known backdrop, and reports expected and actual pixels.
+A Metal rerun is pending.
 
 The WebGPU feasibility fixture adds an off-center rounded radial surface to the
 offscreen narrow-stop probe. It requires a draw through the gradient shader
