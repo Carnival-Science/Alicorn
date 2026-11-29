@@ -407,7 +407,7 @@ test_retained_motion_composes_parent_and_child_without_description_or_layout :: 
 }
 
 @(test)
-test_retained_motion_sidecar_enforces_global_owner_bound :: proc(t: ^testing.T) {
+test_retained_motion_sidecar_enforces_global_owner_bound_for_styled_owners :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 320, 220})
 	defer destroy_runtime(&rt)
 	ui, ready := begin_frame(&rt)
@@ -431,13 +431,23 @@ test_retained_motion_sidecar_enforces_global_owner_bound :: proc(t: ^testing.T) 
 		handle, status := motion_owner_begin(&rt, owners[index])
 		if index == 0 { first_handle = handle }
 		if index == MOTION_RETAINED_MAX_OWNERS { last_status = status }
-		else { testing.expect(t, status == .Ok, "every owner below the explicit global bound should be accepted") }
+		else {
+			testing.expect(t, status == .Ok, "every owner below the explicit global bound should be accepted")
+			state := rt.motion_owners[owners[index]]
+			style := style_transition_owner_ensure(&rt, &state)
+			if style != nil { style.initialized = true }
+			rt.motion_owners[owners[index]] = state
+		}
 	}
-	testing.expect(t, last_status == .Owner_Limit && len(rt.motion_owners) == MOTION_RETAINED_MAX_OWNERS,
-		"the sparse sidecar should reject excess retained owners without growing unboundedly")
+	style_owners := 0
+	for _, state in rt.motion_owners { if state.style_transition != nil { style_owners += 1 } }
+	testing.expect(t, last_status == .Owner_Limit && len(rt.motion_owners) == MOTION_RETAINED_MAX_OWNERS &&
+		style_owners == MOTION_RETAINED_MAX_OWNERS,
+		"1,024 style sidecars should share the retained-owner cap and reject a 1,025th owner")
 	testing.expect(t, motion_owner_release(&rt, first_handle) == .Ok && rt.nodes[owners[0]].active &&
-		len(rt.motion_owners) == MOTION_RETAINED_MAX_OWNERS-1,
-		"releasing an owner should free its sidecar slot without retiring the retained node")
+		len(rt.motion_owners) == MOTION_RETAINED_MAX_OWNERS-1 &&
+		rt.motion_owners[owners[1]].style_transition != nil,
+		"releasing a styled owner should free its shared slot and sidecar without retiring the retained node")
 	_, replacement_status := motion_owner_begin(&rt, owners[MOTION_RETAINED_MAX_OWNERS])
 	testing.expect(t, replacement_status == .Ok && len(rt.motion_owners) == MOTION_RETAINED_MAX_OWNERS &&
 		motion_presentation(&rt, first_handle).status == .Stale_Owner,

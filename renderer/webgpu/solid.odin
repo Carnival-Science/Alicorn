@@ -14,6 +14,7 @@ ISSUE248_GRADIENT_MAX_GPU_RECORDS :: alicorn.ISSUE248_GRADIENT_MAX_GPU_RECORDS
 
 SOLID_WGSL :: #load("shaders/solid.wgsl", string)
 ISSUE248_GRADIENT_WGSL :: #load("shaders/issue248_gradient.wgsl", string)
+ISSUE248_COORDINATE_DIAGNOSTIC_WGSL :: #load("shaders/issue248_gradient_coordinate_diagnostic.wgsl", string)
 
 Solid_Result :: enum {
 	Ok,
@@ -36,6 +37,7 @@ Solid_Renderer :: struct {
 	format: wgpu.TextureFormat,
 	shader: wgpu.ShaderModule,
 	gradient_shader: wgpu.ShaderModule,
+	gradient_coordinate_diagnostic: bool,
 	bind_group_layout: wgpu.BindGroupLayout,
 	pipeline_layout: wgpu.PipelineLayout,
 	pipeline: wgpu.RenderPipeline,
@@ -201,9 +203,11 @@ solid_gradient_pipeline_ensure :: proc(renderer: ^Solid_Renderer) -> bool {
 		if renderer.gradient_bind_group_layout == nil { return false }
 	}
 	if renderer.gradient_shader == nil {
+		shader_source := ISSUE248_GRADIENT_WGSL
+		if renderer.gradient_coordinate_diagnostic { shader_source = ISSUE248_COORDINATE_DIAGNOSTIC_WGSL }
 		renderer.gradient_shader = wgpu.DeviceCreateShaderModule(renderer.device, &wgpu.ShaderModuleDescriptor{
-			label="Alicorn WebGPU issue 248 multi-stop gradient WGSL",
-			nextInChain=&wgpu.ShaderSourceWGSL{sType=.ShaderSourceWGSL, code=ISSUE248_GRADIENT_WGSL},
+			label="Alicorn WebGPU issue 248 multi-stop gradient WGSL" if !renderer.gradient_coordinate_diagnostic else "Alicorn WebGPU coordinate diagnostic WGSL",
+			nextInChain=&wgpu.ShaderSourceWGSL{sType=.ShaderSourceWGSL, code=shader_source},
 		})
 		if renderer.gradient_shader == nil { return false }
 	}

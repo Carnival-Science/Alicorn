@@ -852,12 +852,15 @@ signals. Reduced transparency makes semantic theme surfaces opaque and
 suppresses translucent analytic outer shadows. Non-color differentiation adds
 selected-button underlines; Checkbox checkmarks and Slider thumb outlines use
 geometric state markers. `reduce_motion` is available to material/style
-producers. Ordinary Buttons can opt into a bounded hover-fill transition;
-accessibility preferences and pressed, selected, or disabled states remain
-immediate. This is separate from the explicit critically damped `ui.motion`
-system below. The scope container must keep parent-assigned bounds stable while
-its contents reflow. Theme IDs are immutable and local to a runtime; do not
-reuse IDs across runtimes.
+producers. Ordinary Buttons can opt focused, selected, hovered, pressed, and
+disabled states into bounded fill, opacity, and decorative-translation
+transitions; Reduced Motion snaps active tracks, while contrast-sensitive fill
+changes remain immediate. They are declared on Button recipes instead of
+through `ui.motion`, while sharing the retained owner, clock, and scheduler.
+Timed opacity and translation compose with explicit motion; spring-backed style
+responses share its property response slot. The scope container must keep
+parent-assigned bounds stable while its contents reflow. Theme IDs are immutable
+and local to a runtime; do not reuse IDs across runtimes.
 
 `style_appearance_revision(rt)` returns a Runtime-local equality snapshot of
 the resolved theme ID and content generation, density, text scale, accent, and
@@ -948,13 +951,13 @@ alicorn.button(&ui, "Files", state=alicorn.Button_State{selected=true}, variant=
 ```
 
 Each `Button_Recipe` names semantic surface/text roles and defines transforms
-for selection, hover, press, and disabled state. Transforms blend semantic
-roles in a fixed order: selected, hovered, pressed, then disabled. Later states
-therefore take precedence while still composing with the earlier result.
-Focus and semantic-active outlines are independent overlays and remain visible
-alongside those fills. A recipe may show its focus indicator always or only
-under keyboard focus modality. The inspector reports the selected variant,
-base recipe, active state transforms, focus policy, and overlay roles.
+for focus, selection, hover, press, and disabled state. Transforms blend
+semantic roles in this order: focused, selected, hovered, pressed, then
+disabled. Later states therefore take precedence while composing with earlier
+ones. Focus and semantic-active indicators remain independent overlays. A
+recipe may show its focus indicator always or only under keyboard focus
+modality. The inspector reports the selected variant, base recipe, active
+state transforms, focus policy, and overlay roles.
 
 An immutable `Style_Theme` may override any variant in its
 `button_recipes.recipes` array; an undefined variant uses Alicorn's built-in
@@ -986,24 +989,59 @@ theme.button_recipes.recipes[int(alicorn.Button_Variant.Toolbar)] = toolbar
 theme_id := alicorn.style_theme_register(&rt, theme)
 ```
 
-An ordinary Button recipe may also opt its flat opaque hover fill into a timed
-transition. The same policy applies on entry and exit, and the default zero
-duration preserves immediate hover painting:
+An ordinary Button recipe can opt individual state properties into retained
+transitions. State visuals and transition policies are independent per
+property; omitted visuals remain at their ordinary target. Omitted or
+zero-duration Timed policies are unspecified during precedence lookup; an
+explicit `.Immediate` policy snaps and masks lower-precedence policies:
 
 ```odin
+import "core:time"
+
 recipe := theme.button_recipes.recipes[int(alicorn.Button_Variant.Default)]
-recipe.hover_fill_transition = alicorn.Style_Transition{
-    duration = 180 * time.Millisecond,
-    easing   = .Ease,
+recipe.state_visuals.hovered = alicorn.Button_State_Visual{
+    opacity=0.96,
+    translation=alicorn.Motion_Vector2{0, -2},
+    has_opacity=true,
+    has_translation=true,
+}
+recipe.state_transitions.hovered = alicorn.Button_Property_Transitions{
+    surface=alicorn.Style_Transition{duration=180 * time.Millisecond, easing=.Ease},
+    opacity=alicorn.Style_Transition{duration=120 * time.Millisecond, easing=.Linear},
+    translation=alicorn.Style_Transition{
+        response=.Spring,
+        spring=alicorn.Motion_Config{omega=18, position_tolerance=0.001, velocity_tolerance=0.001},
+    },
 }
 theme.button_recipes.recipes[int(alicorn.Button_Variant.Default)] = recipe
 ```
 
-The runtime retains the intermediate fill and uses the shared motion clock and
-window scheduler. Press, selection, disable, Reduced Motion, Increased
-Contrast, non-color differentiation, and incompatible style changes snap to
-the resolved fill. This initial property does not animate text, geometry,
-translucent fills, or materials.
+The policy for a state applies both when entering and leaving that state.
+When multiple states change in one description, each property uses the
+highest-precedence changed state that declares a policy for that property:
+disabled, pressed, hovered, selected, then focused. The default zero-duration
+Timed policy continues lookup; `.Immediate` stops lookup and snaps. This lets a
+simultaneous hover fill change and selection translation change use their own
+state policies. Timed responses accept `.Linear` and `.Ease`; a spring response
+uses Alicorn's existing critically damped `Motion_Config`. Each property has
+its own policy and shares the retained motion owner, clock, and native window
+scheduler.
+
+The initial animated properties are the resolved surface fill, opacity, and
+decorative translation. Fill interpolation runs only for compatible flat,
+opaque surfaces with unchanged text and geometry, and snaps when accessibility
+preferences require an immediate/high-contrast result. Timed style opacity
+multiplies explicit opacity motion, and timed style translation adds to explicit
+translation motion. A style spring uses that property's retained response
+slot: explicit motion retargeting an active style spring takes over from its
+current sample without a jump; a new style spring snaps while explicit motion
+already owns the property. Translation affects paint only; hit testing, layout
+and accessibility bounds remain logical. Theme or recipe replacement
+establishes a fresh target baseline. Reduced Motion enabled during an active
+transition snaps to the newly resolved target.
+Gradients, shadows, scale and animated layout remain outside this contract.
+The legacy `hover_fill_transition` field remains source-compatible; prefer the
+per-state `state_transitions` table for new recipes.
 
 ### Checkbox and Slider recipes
 

@@ -4,6 +4,27 @@ All notable Alicorn releases are recorded here. The project release notes are
 consolidated in this file; vendored components retain their own upstream
 changelogs.
 
+## [Unreleased]
+
+- Added opt-in animated Button styling for focused, selected, hovered, pressed,
+  and disabled states. Recipes can independently transition compatible surface
+  fills, opacity, and decorative translation with a timed easing or the
+  existing retained spring response. Tracks share the retained motion owner,
+  scheduler, and paint-only update path; incompatible fills and accessibility
+  overrides snap to the resolved style. Gradients, shadows, and scale remain
+  outside this feature.
+- Added deterministic Runtime regressions for independent property responses,
+  continuous interruption and reversal, state precedence, Reduced Motion,
+  owner retirement, paint-only stage work, and settled idle, plus TestUI and
+  native SDL scheduler coverage.
+- Kept style-transition state sparse: ordinary motion owners gain an 8-byte
+  pointer instead of carrying the 584-byte optional transition payload. Added
+  defined handoff when explicit motion retargets an active style spring, and
+  resolve simultaneous state changes independently for each property.
+- Added an explicit `.Immediate` state-transition policy that masks lower-
+  precedence animation, plus regressions for its interaction with legacy hover
+  fill policy and the shared 1,024 retained-motion-owner limit.
+
 ## [0.2.3] - 2026-11-22
 
 Alicorn is an experimental native GUI runtime for Odin. This release collects

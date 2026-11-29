@@ -153,7 +153,7 @@ jobs:
           grep -Fq 'async RGBA8 readback effects PASS' "$readback_log"
           grep -Fq 'rounded accessibility-material readback PASS' "$readback_log"
           grep -Fq 'issue248_webgpu_composition_parity RESULT PASS' "$readback_log"
-          grep -Fq 'issue248 close-stop midpoint RESULT PASS' "$readback_log"
+          grep -Fq 'issue248 close-stop sample-coordinate RESULT PASS' "$readback_log"
           grep -Fq 'issue248 WebGPU compositor ownership/retirement PASS' "$readback_log"
           resize_log="$RUNNER_TEMP/webgpu-macos-resize.txt"
           ./examples/15_webgpu_feasibility/out/webgpu_feasibility_resize_smoke 2>&1 | tee "$resize_log"

@@ -48,6 +48,12 @@ Motion_Tick_Result :: alicorn.Motion_Tick_Result
 Motion_Vector2 :: alicorn.Motion_Vector2
 Style_Transition :: alicorn.Style_Transition
 Style_Transition_Easing :: alicorn.Style_Transition_Easing
+Style_Transition_Response :: alicorn.Style_Transition_Response
+Style_Transition_Property :: alicorn.Style_Transition_Property
+Button_State_Visual :: alicorn.Button_State_Visual
+Button_State_Visuals :: alicorn.Button_State_Visuals
+Button_Property_Transitions :: alicorn.Button_Property_Transitions
+Button_State_Transitions :: alicorn.Button_State_Transitions
 Positioned_Horizontal :: alicorn.Positioned_Horizontal
 Positioned_Vertical :: alicorn.Positioned_Vertical
 Positioned_Width_Mode :: alicorn.Positioned_Width_Mode

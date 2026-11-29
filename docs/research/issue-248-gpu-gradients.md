@@ -242,31 +242,59 @@ independently rerun in this worktree.
 
 The WebGPU close-stop fixture had the same oracle-boundary bug: it read the
 midpoint from the CPU-reference texture and included the subpixel case in the
-full-frame comparison. The validator now renders the narrow gradient in a
-separate retained runtime/compositor/texture, reads the shader-rendered pixel
-from its own staging slot, and checks that a gradient draw used the shader.
-Ordinary direct-vs-shader full-frame parity remains strict and unchanged. A
-successful native or browser WebGPU execution of this corrected fixture is
-still required before accepting WebGPU.
+full-frame comparison. A separate retained runtime/compositor/texture now
+reads the shader-rendered pixel and verifies that a gradient draw used the
+shader. Ordinary direct-vs-shader full-frame parity remains strict and
+unchanged.
+
+Hosted WebGPU Vulkan readback then established that the ordinary complete
+gradient scene compares exactly (`different_pixels_gt_1=0`,
+`max_channel_delta=0`) while the isolated close-stop sample is
+`[159,159,159,255]` instead of the test's assumed exact-midpoint value
+`[128,128,128,255]`. The effects summary failure is downstream: its aggregate
+predicate includes the issue-248 gradient result, and its other reported effect
+checks passed. The pixel therefore does not establish a stop-lookup defect. One
+plausible cause is that raster interpolation produces the next representable
+`f32` above 0.5; that remains a hypothesis until the sample coordinate is read
+back.
+
+The validator now includes a separate diagnostic pipeline, selected only by
+its isolated compositor, that writes the sample coordinate's low 24 `f32` bits
+to an RGBA8 target. The normal gradient shader has no coordinate-diagnostic
+branch. The validator decodes the coordinate and compares the ordinary
+close-stop shader pixel with the CPU interpolation evaluated at that captured
+coordinate. This separates stop interpolation from raster-coordinate
+precision without relaxing the ordinary full-frame parity threshold. The
+hosted Linux probe is the first target to confirm or reject the one-ULP
+hypothesis.
+
+The associated browser run had two independent classes of failure. Lavapipe
+and Chromium SwiftShader Vulkan lost the device before readback. ANGLE
+SwiftShader reached settled idle and produced the close-stop success marker,
+but its complete issue-248 parity/effects result did not pass. The prior browser
+smoke output only summarized missing markers; it now prints the retained
+issue-248/readback diagnostics and logs the `GPUDevice.lost` reason/message so
+the next run can identify the failing stage. Those browser failures are not yet
+diagnosed and are not attributed to the narrow-stop arithmetic.
 
 The local regression checks from the preceding phase passed: `odin test
 runtime` (541/541), `odin test renderer/cpu` (30/30), `odin test
 native/sdl_gpu` (159/159), and `odin test renderer/webgpu` (10/10). For this
-follow-up, `odin test renderer/webgpu` again passed 10/10; native and
-`js_wasm32` `odin check examples/15_webgpu_feasibility` passed; and `node
---check tools/webgpu_browser_smoke.js` passed. The updated native
-readback executable built with the cached native libraries. It could not run in
-this isolated process because SDL's Cocoa driver reports that no displays were
-added. The documented native build helper also stops before compilation because
-this worktree's `.deps/odin-accesskit` checkout has invalid Git metadata. The
-browser build is blocked because `wasm-ld` is not installed. WebGPU native and
-browser pixel validation therefore remain outstanding until the corrected
-executable is run. DXIL and SPIR-V shader artifacts are still absent, so
-D3D12/Vulkan SDL_GPU shader execution remains unverified. The documented
-`tools/test.sh` also stops at the AccessKit checkout preflight because this
-worktree's `.deps/odin-accesskit` symlink points to a directory whose Git
-metadata is invalid; the focused tests above were run directly with the
-available cached AccessKit library. These changes do not complete Phase A.
+follow-up, `odin test renderer/webgpu` again passed 10/10; native
+`odin check examples/15_webgpu_feasibility`, the native feasibility build, and
+`node --check tools/webgpu_browser_smoke.js` passed with the available cached
+AccessKit collections. The browser build is blocked because `wasm-ld` is not
+installed. The native readback executable built, but cannot run here: SDL's
+offscreen driver cannot initialize its OpenGL/GLES window path, and no Cocoa
+display is available in this isolated process. The documented build helper also
+stops at dependency preflight because this worktree's `.deps/odin-accesskit`
+symlink points to a directory with invalid Git metadata; the focused checks were
+run directly using the cached AccessKit binding and library paths.
+
+The new coordinate diagnostic and browser logging changes have not yet run in
+hosted CI, so WebGPU native/browser pixel validation remains outstanding.
+DXIL and SPIR-V shader artifacts are still absent, so D3D12/Vulkan SDL_GPU
+shader execution remains unverified. These results do not complete Phase A.
 
 Required fixtures for the bounded linear phase:
 

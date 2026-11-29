@@ -821,8 +821,8 @@ BUTTON_VARIANT_COUNT :: int(Button_Variant.Count)
 
 // Style_Transform blends semantic surface/text roles into the current recipe
 // result. A zero mix leaves that channel unchanged; one replaces it. State
-// transforms compose in the documented selected → hovered → pressed →
-// disabled order.
+// transforms compose in the documented focused → selected → hovered →
+// pressed → disabled order.
 Style_Transform :: struct {
 	surface_role: Style_Color_Role,
 	surface_mix:  f32,
@@ -856,8 +856,12 @@ Button_Recipe :: struct {
 	semantic_active_role:   Style_Color_Role,
 	rest_surface:           Button_Surface_Treatment,
 	pressed_surface:        Button_Surface_Treatment,
-	// An opt-in duration policy for the flat Button fill's rest/hover pair.
-	hover_fill_transition:   Style_Transition,
+	// Source-compatible hover-only policy. New code should configure the
+	// per-state, per-property state_transitions table instead.
+	hover_fill_transition:  Style_Transition,
+	focused:                Style_Transform,
+	state_visuals:          Button_State_Visuals,
+	state_transitions:      Button_State_Transitions,
 }
 
 Button_Recipe_Set :: struct {
@@ -868,7 +872,9 @@ Button_Indicator :: enum { None, Underline }
 Focus_Indicator_Mode :: enum { Always, Keyboard_Only }
 Button_Focus_Indicator_Mode :: Focus_Indicator_Mode
 
-Style_Control_State :: enum { Selected, Hovered, Pressed, Disabled }
+// Preserve the pre-existing ordinal values; focus is appended to the public
+// state set rather than shifting the established control-state discriminants.
+Style_Control_State :: enum { Selected, Hovered, Pressed, Disabled, Focused }
 Style_Control_States :: distinct bit_set[Style_Control_State; u8]
 
 // Button aliases preserve the original public names while keeping the shared
@@ -881,6 +887,43 @@ Button_Visual_State :: struct {
 	hovered:  bool,
 	pressed:  bool,
 	disabled: bool,
+	focused:  bool,
+}
+
+// Button_State_Visual supplies optional decorative targets for one interaction
+// state. Translation affects paint presentation only; layout, hit testing, and
+// accessibility geometry remain tied to the logical Button bounds.
+Button_State_Visual :: struct {
+	opacity: f64,
+	translation: Motion_Vector2,
+	has_opacity: bool,
+	has_translation: bool,
+}
+
+Button_State_Visuals :: struct {
+	focused: Button_State_Visual,
+	selected: Button_State_Visual,
+	hovered: Button_State_Visual,
+	pressed: Button_State_Visual,
+	disabled: Button_State_Visual,
+}
+
+// Responses are configured independently for fill, opacity, and translation.
+Button_Property_Transitions :: struct {
+	surface: Style_Transition,
+	opacity: Style_Transition,
+	translation: Style_Transition,
+}
+
+// Each entry applies when that state changes. Disabled state can opt into
+// motion; omitted/default zero-duration policies are unspecified, while an
+// explicit `.Immediate` policy snaps and masks lower-precedence state policies.
+Button_State_Transitions :: struct {
+	focused: Button_Property_Transitions,
+	selected: Button_Property_Transitions,
+	hovered: Button_Property_Transitions,
+	pressed: Button_Property_Transitions,
+	disabled: Button_Property_Transitions,
 }
 
 // Resolved outputs are small renderer-facing values, not widget state.
@@ -2149,9 +2192,6 @@ Runtime :: struct {
 	// runtime-local, while handles also carry a process-unique runtime lifetime
 	// identity to prevent cross-runtime aliasing. Records leave with their owner.
 	motion_owners: map[Node_ID]Motion_Retained_Owner,
-	// Timed visual-state transitions are a separate sparse sidecar. They do not
-	// borrow or depend on explicit translation/opacity motion-owner lifetime.
-	style_transition_owners: map[Node_ID]Style_Transition_Owner,
 	// Motion diagnostics are allocated only for motion-enabled runtimes. Their
 	// fixed-capacity event ring records transitions, never sampled frames.
 	motion_diagnostics: ^Motion_Diagnostics,
