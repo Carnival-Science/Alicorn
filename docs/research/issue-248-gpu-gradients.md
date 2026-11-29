@@ -257,9 +257,9 @@ gradient scene compares exactly (`different_pixels_gt_1=0`,
 `[128,128,128,255]`. The effects summary failure is downstream: its aggregate
 predicate includes the issue-248 gradient result, and its other reported effect
 checks passed. The pixel therefore does not establish a stop-lookup defect. One
-plausible cause is that raster interpolation produces the next representable
-`f32` above 0.5; that remains a hypothesis until the sample coordinate is read
-back.
+possible explanation was that raster interpolation produces the next
+representable `f32` above 0.5. The coordinate diagnostic described below
+subsequently confirmed that explanation on native Vulkan.
 
 The validator now includes a separate diagnostic pipeline, selected only by
 its isolated compositor, that writes the sample coordinate's low 24 `f32` bits
@@ -268,17 +268,22 @@ branch. The validator decodes the coordinate and compares the ordinary
 close-stop shader pixel with the CPU interpolation evaluated at that captured
 coordinate. This separates stop interpolation from raster-coordinate
 precision without relaxing the ordinary full-frame parity threshold. The
-hosted Linux probe is the first target to confirm or reject the one-ULP
-hypothesis.
+hosted native Vulkan probe confirmed the one-ULP explanation in [run
+46231572380](https://github.com/Carnival-Science/Alicorn/actions/runs/46231572380):
+the coordinate was `0x3f000001` (`t=0.500000060`), the shader produced channel
+159, and CPU interpolation at that captured coordinate also predicted 159.
+Ordinary full-frame gradient parity remained exact (`max_channel_delta=0`).
+This retires the native Vulkan close-stop discrepancy as an unexplained shader
+failure; it does not resolve the separate browser composition and device-loss
+failures.
 
 The associated browser run had two independent classes of failure. Lavapipe
 and Chromium SwiftShader Vulkan lost the device before readback. ANGLE
-SwiftShader reached settled idle and produced the close-stop success marker,
-but its complete issue-248 parity/effects result did not pass. The prior browser
-smoke output only summarized missing markers; it now prints the retained
-issue-248/readback diagnostics and logs the `GPUDevice.lost` reason/message so
-the next run can identify the failing stage. Those browser failures are not yet
-diagnosed and are not attributed to the narrow-stop arithmetic.
+SwiftShader produced the close-stop sample at `t=0.5` with output channel 128,
+but its complete issue-248 composition/effects result did not pass. The browser
+smoke logs mismatch coordinates and the `GPUDevice.lost` reason/message. These
+composition and device-loss failures remain unresolved and are separate from
+the confirmed native Vulkan coordinate precision behavior.
 
 The local regression checks from the preceding phase passed: `odin test
 runtime` (541/541), `odin test renderer/cpu` (30/30), `odin test
@@ -295,14 +300,15 @@ symlink points to a directory with invalid Git metadata; the focused checks were
 run directly using the cached AccessKit binding and library paths.
 
 The browser WebGPU run on `d256557` passed the close-stop coordinate and shader
-sample probes on ANGLE SwiftShader, but full composition parity still found 64
-pixels with a maximum channel delta of 4. The updated fixture logs mismatch
-coordinates and separates the known gradient rectangle from other pixels.
-Lavapipe/SwiftShader browser profiles lost their device before readback. No
-browser run on the pre-gradient `b17e25c` baseline is available, so this does
-not establish whether device loss predates the gradient pipeline. A local
-baseline run is blocked by the missing wasm linker and browser test
-dependencies. Do not raise the parity tolerance to mask the discrepancy.
+sample probes on ANGLE SwiftShader (`t=0.5`, pixel channel 128), but full
+composition parity still found 64 pixels with a maximum channel delta of 4.
+The updated fixture logs mismatch coordinates and separates the known gradient
+rectangle from other pixels. Lavapipe and Chromium SwiftShader browser profiles
+lost their devices before readback. No browser run on the pre-gradient
+`b17e25c` baseline is available, so this does not establish whether device loss
+predates the gradient pipeline. A local baseline run is blocked by the missing
+wasm linker and browser test dependencies. Do not raise the parity tolerance to
+mask the discrepancy.
 
 DXIL and SPIR-V shader artifacts are still absent, so D3D12/Vulkan SDL_GPU
 shader execution remains unverified. These results do not complete Phase A.

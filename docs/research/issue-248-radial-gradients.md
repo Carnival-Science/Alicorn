@@ -54,18 +54,30 @@ owner and tests 1×, 1.25×, 1.5×, and 2× target scales.
 The SDL_GPU Metal runs exposed two oracle mismatches. First, the radial stop
 colors have alpha 0.88, but the assertion compared the readback with the raw
 stop color instead of the framebuffer color composited over the opaque clipping
-surface. The logged pixels match the expected source-over result. The validator
-now uses the same pixel-rounded bounds as the renderer to place and evaluate
-samples, composites the expected source over the known backdrop, and reports
-expected and actual pixels. The first radial stop interval is now constant so a
-pixel-nearest-center sample remains stable at fractional scales; the separate
-`t=0.47` sample verifies a changing radial interval. The unchanged strict
-per-channel tolerance is retained, and a Metal rerun is pending.
+surface. The logged pixels matched the expected source-over result. The
+validator now uses the same pixel-rounded bounds as the renderer to place and
+evaluate samples, composites the expected source over the known backdrop, and
+reports expected and actual pixels. The first radial stop interval is constant
+so a pixel-nearest-center sample remains stable at fractional scales; the
+separate `t=0.47` sample verifies a changing radial interval. The unchanged
+strict per-channel tolerance is retained. Hosted SDL_GPU Metal readback passed
+at 1×, 1.25×, 1.5×, and 2× in [run 46238782143](https://github.com/Carnival-Science/Alicorn/actions/runs/46238782143).
 
 The WebGPU feasibility fixture adds an off-center rounded radial surface to the
 offscreen narrow-stop probe. It requires a draw through the gradient shader
 and checks the sampled output against the shared field evaluator. This probe is
 separate from direct-vs-retained linear composition parity.
+
+Hosted native WebGPU Vulkan readback passed the radial field sample and the
+linear composition parity check in [run 46238782270](https://github.com/Carnival-Science/Alicorn/actions/runs/46238782270).
+The browser run [46238782079](https://github.com/Carnival-Science/Alicorn/actions/runs/46238782079)
+also passed its radial sample, but its ANGLE profile still reports 64 composition
+pixels differing by more than one channel value (maximum delta 4); Lavapipe and
+SwiftShader profiles lose their WebGPU devices before completing readback. These
+browser failures are separate from the radial field sample and remain unresolved.
+The macOS WebGPU Metal readback and surface-resize smoke passed in
+[run 46238782142](https://github.com/Carnival-Science/Alicorn/actions/runs/46238782142),
+but that smoke is not radial-gradient parity coverage.
 
 ## Current validation
 
@@ -76,9 +88,10 @@ separate from direct-vs-retained linear composition parity.
 | WebGPU renderer unit tests | 10 passed |
 | Native SDL_GPU package semantic check | Passed with cached AccessKit binding |
 | WebGPU feasibility example semantic check | Passed with cached AccessKit binding |
-| SDL_GPU Metal radial readback | Validator corrected for source-over; rerun pending |
-| WebGPU radial readback | Added; not run in this environment |
-| Native/browser hosted execution after this change | Pending |
+| SDL_GPU Metal radial readback | Passed at 1×, 1.25×, 1.5×, and 2× |
+| Native WebGPU Vulkan radial sample | Passed; linear composition parity also passed |
+| Browser WebGPU radial sample | Passed under ANGLE; broader composition/device-loss checks remain failing |
+| WebGPU macOS Metal smoke | Readback and surface-resize smoke passed; no radial parity claim |
 
 The existing runtime leak warning remains: 215 bytes in
 `test_invalidation_frontier_captures_region_and_changed_outputs`. It predates
@@ -90,7 +103,8 @@ this radial work.
 The changes add geometry to cached meshes when a radial field changes, but do
 not trigger layout or text shaping. Owner-relative geometry remains separate
 from shared colors and is covered by runtime identity tests. Actual Metal and
-WebGPU GPU readbacks, browser execution, native DPI capture, and CPU-versus-GPU
+WebGPU radial samples now have hosted readback evidence, while browser
+composition/device-loss failures, native DPI capture, and CPU-versus-GPU
 performance remain acceptance gates. The CPU fallback is approximate and its
 cost is not yet benchmarked.
 
