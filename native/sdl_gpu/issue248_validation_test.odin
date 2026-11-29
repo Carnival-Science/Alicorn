@@ -29,6 +29,25 @@ test_issue248_shadow_fixture_root_matches_reference_background :: proc(t: ^testi
 }
 
 @(test)
+test_issue248_nested_translucent_opacity_group_contains_positioned_owner :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_SHADOW_WIDTH, ISSUE248_SHADOW_HEIGHT})
+	defer alicorn.destroy_runtime(&rt)
+	owner, described := issue248_shadow_gpu_describe(&rt, .Nested_Translucent_Hardware_Control)
+	owner_node, owner_found := rt.nodes[owner]
+	group_found := false
+	group_fills_fixture := false
+	if owner_found && owner_node != nil {
+		if group_node, found := rt.nodes[owner_node.parent]; found && group_node != nil {
+			group_found = true
+			group_fills_fixture = group_node.bounds.w >= f32(ISSUE248_SHADOW_WIDTH) &&
+				group_node.bounds.h >= f32(ISSUE248_SHADOW_HEIGHT)
+		}
+	}
+	testing.expect(t, described && owner_found && group_found && group_fills_fixture,
+		"the nested opacity group must contain the fixture-global positioned owner instead of clipping it at the origin")
+}
+
+@(test)
 test_issue248_shadow_reference_masks_descendants_but_not_sibling_surfaces :: proc(t: ^testing.T) {
 	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 160, 100})
 	defer alicorn.destroy_runtime(&rt)

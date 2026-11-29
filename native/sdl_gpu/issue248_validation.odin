@@ -365,7 +365,10 @@ issue248_shadow_gpu_describe :: proc(
 			&ui, .Container,
 			label="issue248-shadow-opacity-group",
 			key=alicorn.key_string("issue248-shadow-opacity-group"),
-			style=alicorn.layout_style(.Column, width=width, height=height),
+			// The nested control keeps its fixture-global position. Give the
+			// opacity group the full fixture viewport so it does not clip that
+			// owner to a surface-sized box at the origin.
+			style=alicorn.layout_style(.Column, width=ISSUE248_SHADOW_WIDTH, height=ISSUE248_SHADOW_HEIGHT),
 		)
 		if group == 0 { return 0, false }
 	}
