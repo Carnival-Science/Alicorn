@@ -1,5 +1,7 @@
 package alicorn
 
+import "core:math"
+
 // Issue #248's multi-stop gradient is a research-only paint capability. Its
 // immutable stop definitions are interned in a sparse Runtime sidecar; flat
 // surfaces do not carry stop payloads in Node, Pending_Item, or Paint_Command.
@@ -19,6 +21,18 @@ Issue248_Linear_Gradient :: struct {
 }
 
 ISSUE248_GRADIENT_DISABLED :: Issue248_Linear_Gradient{}
+
+// issue248_radial_gradient is the private Phase B geometry prototype. Center
+// and radii are fractions of the owner's un-clipped local bounds; radial and
+// linear fields deliberately share the same bounded stop representation.
+issue248_radial_gradient :: struct {
+	center: [2]f32,
+	radii: [2]f32,
+	count: u8,
+	stops: [ISSUE248_GRADIENT_MAX_STOPS]Issue248_Gradient_Stop,
+}
+
+issue248_radial_gradient_disabled :: issue248_radial_gradient{}
 
 // The GPU record is deliberately built from 16-byte lanes so its layout is
 // identical in Odin, WGSL storage buffers, std430, and the SDL shader inputs.
@@ -48,23 +62,39 @@ issue248_gradient_state :: proc(rt: ^Runtime, create := false) -> ^Issue248_Grad
 	return state
 }
 
-issue248_gradient_is_valid :: proc(gradient: Issue248_Linear_Gradient) -> bool {
-	if gradient.count == 0 { return gradient.axis == .None }
-	if gradient.count < 2 || gradient.count > ISSUE248_GRADIENT_MAX_STOPS ||
-	   (gradient.axis != .Horizontal && gradient.axis != .Vertical) {
-		return false
-	}
-	if gradient.stops[0].position != 0 || gradient.stops[int(gradient.count)-1].position != 1 {
-		return false
-	}
-	alpha := gradient.stops[0].color.a
-	for index in 0..<int(gradient.count) {
-		stop := gradient.stops[index]
+issue248_gradient_stops_are_valid :: proc(
+	count: u8,
+	stops: [ISSUE248_GRADIENT_MAX_STOPS]Issue248_Gradient_Stop,
+) -> bool {
+	if count < 2 || count > ISSUE248_GRADIENT_MAX_STOPS { return false }
+	if stops[0].position != 0 || stops[int(count)-1].position != 1 { return false }
+	alpha := stops[0].color.a
+	for index in 0..<int(count) {
+		stop := stops[index]
 		if !number_is_finite(stop.position) || stop.position < 0 || stop.position > 1 ||
 		   !semantic_surface_color_is_valid(stop.color) || stop.color.a != alpha {
 			return false
 		}
-		if index > 0 && stop.position <= gradient.stops[index-1].position { return false }
+		if index > 0 && stop.position <= stops[index-1].position { return false }
+	}
+	return true
+}
+
+issue248_gradient_is_valid :: proc(gradient: Issue248_Linear_Gradient) -> bool {
+	if gradient.count == 0 { return gradient.axis == .None }
+	if gradient.axis != .Horizontal && gradient.axis != .Vertical { return false }
+	return issue248_gradient_stops_are_valid(gradient.count, gradient.stops)
+}
+
+issue248_radial_gradient_is_valid :: proc(gradient: issue248_radial_gradient) -> bool {
+	if gradient.count == 0 { return gradient == issue248_radial_gradient_disabled }
+	if !issue248_gradient_stops_are_valid(gradient.count, gradient.stops) { return false }
+	for axis in 0..<2 {
+		if !number_is_finite(gradient.center[axis]) || gradient.center[axis] < 0 ||
+		   gradient.center[axis] > 1 || !number_is_finite(gradient.radii[axis]) ||
+		   gradient.radii[axis] <= 0 {
+			return false
+		}
 	}
 	return true
 }
@@ -228,11 +258,15 @@ issue248_gradient_gpu_record :: proc(gradient: Issue248_Linear_Gradient) -> Issu
 	return record
 }
 
-issue248_gradient_color_at :: proc(gradient: Issue248_Linear_Gradient, position: f32) -> Color {
-	if gradient.count == 0 { return {} }
+issue248_gradient_stops_color_at :: proc(
+	count: u8,
+	stops: [ISSUE248_GRADIENT_MAX_STOPS]Issue248_Gradient_Stop,
+	position: f32,
+) -> Color {
+	if count == 0 || count > ISSUE248_GRADIENT_MAX_STOPS { return {} }
 	t := clamp(position, 0, 1)
-	for index in 0..<int(gradient.count)-1 {
-		left, right := gradient.stops[index], gradient.stops[index+1]
+	for index in 0..<int(count)-1 {
+		left, right := stops[index], stops[index+1]
 		if t <= right.position {
 			amount := clamp((t-left.position)/(right.position-left.position), 0, 1)
 			return Color{
@@ -243,5 +277,31 @@ issue248_gradient_color_at :: proc(gradient: Issue248_Linear_Gradient, position:
 			}
 		}
 	}
-	return gradient.stops[int(gradient.count)-1].color
+	return stops[int(count)-1].color
+}
+
+issue248_gradient_color_at :: proc(gradient: Issue248_Linear_Gradient, position: f32) -> Color {
+	return issue248_gradient_stops_color_at(gradient.count, gradient.stops, position)
+}
+
+issue248_radial_gradient_coordinate :: proc(
+	bounds: Rect,
+	gradient: issue248_radial_gradient,
+	point: [2]f32,
+) -> f32 {
+	if !number_is_finite(bounds.w) || !number_is_finite(bounds.h) || bounds.w <= 0 || bounds.h <= 0 ||
+	   !number_is_finite(gradient.radii[0]) || !number_is_finite(gradient.radii[1]) ||
+	   gradient.radii[0] <= 0 || gradient.radii[1] <= 0 {
+		return 0
+	}
+	x := ((point[0]-bounds.x)/bounds.w-gradient.center[0])/gradient.radii[0]
+	y := ((point[1]-bounds.y)/bounds.h-gradient.center[1])/gradient.radii[1]
+	return math.sqrt(x*x+y*y)
+}
+
+issue248_radial_gradient_color_at :: proc(
+	gradient: issue248_radial_gradient,
+	position: f32,
+) -> Color {
+	return issue248_gradient_stops_color_at(gradient.count, gradient.stops, position)
 }

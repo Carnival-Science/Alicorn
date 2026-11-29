@@ -189,3 +189,67 @@ test_issue248_flat_surface_allocates_no_gradient_sidecar :: proc(t: ^testing.T) 
 	testing.expect(t, rt.issue248_gradients == nil,
 		"ordinary flat surfaces should not allocate optional gradient storage")
 }
+
+@(test)
+test_issue248_radial_gradient_field_uses_owner_relative_elliptical_coordinates :: proc(t: ^testing.T) {
+	gradient := issue248_radial_gradient{center={0.35, 0.3}, radii={0.6, 0.5}, count=3}
+	gradient.stops[0] = {0, Color{0, 0, 0, 1}}
+	gradient.stops[1] = {0.5, Color{0.8, 0.6, 0.3, 1}}
+	gradient.stops[2] = {1, Color{1, 1, 1, 1}}
+	bounds := Rect{10, 20, 200, 100}
+	center := [2]f32{bounds.x+bounds.w*gradient.center[0], bounds.y+bounds.h*gradient.center[1]}
+	half_radius_x := [2]f32{center[0]+bounds.w*gradient.radii[0]*0.5, center[1]}
+	radius_x := [2]f32{center[0]+bounds.w*gradient.radii[0], center[1]}
+	radius_y := [2]f32{center[0], center[1]+bounds.h*gradient.radii[1]}
+	center_color := issue248_radial_gradient_color_at(
+		gradient, issue248_radial_gradient_coordinate(bounds, gradient, center),
+	)
+	half_radius_color := issue248_radial_gradient_color_at(
+		gradient, issue248_radial_gradient_coordinate(bounds, gradient, half_radius_x),
+	)
+	x_edge := issue248_radial_gradient_coordinate(bounds, gradient, radius_x)
+	y_edge := issue248_radial_gradient_coordinate(bounds, gradient, radius_y)
+	testing.expect(t, issue248_radial_gradient_is_valid(gradient) && center_color == gradient.stops[0].color &&
+		abs(half_radius_color.r-gradient.stops[1].color.r) < 0.00001 &&
+		abs(half_radius_color.g-gradient.stops[1].color.g) < 0.00001 &&
+		abs(half_radius_color.b-gradient.stops[1].color.b) < 0.00001 &&
+		abs(x_edge-1) < 0.00001 &&
+		abs(y_edge-1) < 0.00001,
+		"an off-center radial field should reach the shared stop evaluator at its elliptical owner-relative radii")
+	testing.expect(t, issue248_radial_gradient_coordinate(Rect{0, 0, 0, 100}, gradient, center) == 0,
+		"degenerate owner bounds should resolve to the first stop without division by zero")
+	bad_radii := gradient
+	bad_radii.radii[0] = 0
+	testing.expect(t, issue248_radial_gradient_coordinate(bounds, bad_radii, center) == 0,
+		"invalid elliptical radii should not propagate NaN into the field evaluator")
+}
+
+@(test)
+test_issue248_radial_gradient_validation_is_bounded_and_reuses_stop_contract :: proc(t: ^testing.T) {
+	gradient := issue248_radial_gradient{center={0.25, 0.6}, radii={0.4, 0.7}, count=2}
+	gradient.stops[0] = {0, Color{0.1, 0.2, 0.3, 0.75}}
+	gradient.stops[1] = {1, Color{0.9, 0.8, 0.7, 0.75}}
+	linear := Issue248_Linear_Gradient{axis=.Horizontal, count=gradient.count, stops=gradient.stops}
+	shared_midpoint := issue248_gradient_color_at(linear, 0.5)
+	radial_midpoint := issue248_radial_gradient_color_at(gradient, 0.5)
+	testing.expect(t, issue248_radial_gradient_is_valid(gradient) &&
+		shared_midpoint == radial_midpoint && abs(shared_midpoint.r-0.5) < 0.00001 &&
+		abs(shared_midpoint.g-0.5) < 0.00001 && abs(shared_midpoint.b-0.5) < 0.00001 &&
+		shared_midpoint.a == 0.75,
+		"radial evaluation should use the same bounded, equal-alpha stop interpolation as linear gradients")
+
+	bad := gradient
+	bad.center[0] = 1.01
+	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "owner-relative centers outside the normalized bounds should be rejected")
+	bad = gradient
+	bad.radii[1] = 0
+	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "elliptical radii must be finite and strictly positive")
+	bad = gradient
+	bad.count = ISSUE248_GRADIENT_MAX_STOPS+1
+	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "radial gradients must keep the shared stop-count bound")
+	bad = gradient
+	bad.stops[1].color.a = 0.5
+	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "radial gradients must preserve the current equal-alpha stop contract")
+	testing.expect(t, issue248_radial_gradient_is_valid(issue248_radial_gradient_disabled),
+		"the zero-value radial descriptor should represent the disabled state")
+}

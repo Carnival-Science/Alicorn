@@ -4,6 +4,10 @@ Research note for Phase A: an actual shader-evaluated, bounded linear gradient
 on Alicorn's SDL_GPU and WebGPU renderers. This records current API and backend
 constraints; it does not approve a public gradient or effect-stack API.
 
+The separate Phase B radial-field preparation is recorded in
+[`issue-248-radial-gradients.md`](issue-248-radial-gradients.md); it is a CPU
+math model only and does not change the Phase A renderer status.
+
 ## Existing contract and starting point
 
 The checked-in [`multistop_gradient.odin`](../../benchmarks/native_material/multistop_gradient.odin)
