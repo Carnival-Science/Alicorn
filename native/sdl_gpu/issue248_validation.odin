@@ -1237,8 +1237,27 @@ issue248_gpu_shadow_validation :: proc(
 				cpu_reference_uploads = renderers.solid.vertices_uploaded-cpu_reference_uploads_before
 				cpu_reference_shadow_draw_calls = renderers.solid.shadow_draw_calls-cpu_reference_shadow_draws_before
 				cpu_reference_solid_draw_calls = renderers.solid.draw_calls-cpu_reference_draws_before
-				if !cpu_reference_readback || !issue248_gpu_compare("shadow-shader-vs-cpu-reference", scale,
-					candidate_pixels, cpu_reference_pixels) || !issue248_shadow_reference_compare(
+				if !cpu_reference_readback {
+					sdl3.ReleaseGPUTexture(device, target)
+					alicorn.destroy_runtime(&candidate)
+					return false
+				}
+				if !issue248_gpu_compare("shadow-shader-vs-cpu-reference", scale,
+					candidate_pixels, cpu_reference_pixels, width=width) {
+					shader_path := fmt.tprintf("out/issue248-shadow-gpu/%s-scale-%d-fragment-shader.ppm", name, scale_index)
+					cpu_path := fmt.tprintf("out/issue248-shadow-gpu/%s-scale-%d-cpu-reference.ppm", name, scale_index)
+					diff_path := fmt.tprintf("out/issue248-shadow-gpu/%s-scale-%d-shader-vs-cpu-diff.ppm", name, scale_index)
+					images_written := issue248_gpu_write_ppm(shader_path, width, height, candidate_pixels) &&
+						issue248_gpu_write_ppm(cpu_path, width, height, cpu_reference_pixels) &&
+						issue248_gpu_write_difference_ppm(diff_path, width, height, candidate_pixels, cpu_reference_pixels)
+					fmt.eprintln("issue248_shadow_shader_parity_failure_artifacts", "fixture", name,
+						"scale", scale, "written", images_written, "shader", shader_path,
+						"cpu_reference", cpu_path, "difference", diff_path)
+					sdl3.ReleaseGPUTexture(device, target)
+					alicorn.destroy_runtime(&candidate)
+					return false
+				}
+				if !issue248_shadow_reference_compare(
 					&candidate, candidate_owner, candidate_view.commands, cpu_reference_pixels,
 					int(width), int(height), scale, fmt.tprintf("%s-cpu-reference", name),
 				) {
@@ -1411,10 +1430,15 @@ issue248_gpu_compare :: proc(
 	scale: f32,
 	direct, integrated: []u8,
 	expected_mismatch := false,
+	width: u32 = 0,
 ) -> bool {
 	if len(direct) != len(integrated) { return false }
 	different_pixels := 0
 	max_channel_delta := 0
+	worst_pixel_index := -1
+	worst_direct := [4]u8{}
+	worst_integrated := [4]u8{}
+	first_mismatch_count := 0
 	visible_pixels := 0
 	background_bytes := [4]int{9, 11, 17, 255}
 	for index := 0; index < len(direct); index += 4 {
@@ -1427,7 +1451,24 @@ issue248_gpu_compare :: proc(
 			background_delta += abs(int(direct[index+channel])-background_bytes[channel])
 		}
 		if background_delta > 16 { visible_pixels += 1 }
-		if pixel_delta > 1 { different_pixels += 1 }
+		if pixel_delta > 1 {
+			different_pixels += 1
+			if first_mismatch_count < 12 && width > 0 {
+				pixel_x := u32(index/4)%width
+				pixel_y := u32(index/4)/width
+				fmt.eprintln("issue248_gpu_pixel_mismatch_sample", "case", name, "scale", scale,
+					"x", pixel_x, "y", pixel_y, "direct", direct[index:index+4],
+					"integrated", integrated[index:index+4], "delta", pixel_delta)
+				first_mismatch_count += 1
+			}
+			if pixel_delta >= max_channel_delta {
+				worst_pixel_index = index/4
+				for channel in 0..<4 {
+					worst_direct[channel] = direct[index+channel]
+					worst_integrated[channel] = integrated[index+channel]
+				}
+			}
+		}
 	}
 	pass := different_pixels == 0 && visible_pixels > 100
 	result := "PASS" if pass else "FAIL"
@@ -1438,6 +1479,11 @@ issue248_gpu_compare :: proc(
 	fmt.println("issue248_gpu_pixel_parity", "RESULT", result, "case", name, "scale", scale,
 		"visible_pixels", visible_pixels, "different_pixels_gt_1", different_pixels, "max_channel_delta", max_channel_delta,
 	)
+	if different_pixels > 0 && width > 0 && worst_pixel_index >= 0 {
+		fmt.eprintln("issue248_gpu_pixel_mismatch_worst", "case", name, "scale", scale,
+			"x", worst_pixel_index%int(width), "y", worst_pixel_index/int(width),
+			"direct", worst_direct, "integrated", worst_integrated, "max_channel_delta", max_channel_delta)
+	}
 	return pass
 }
 
