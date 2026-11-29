@@ -802,9 +802,9 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	narrow_sample := offscreen_pixel(pixels, 0, 0, narrow_start)
 	coordinate_start := 20*READBACK_BUFFER_BYTES
 	coordinate_bytes := offscreen_pixel(pixels, 0, 0, coordinate_start)
-	coordinate_bits := 0x3F000000 | u32(coordinate_bytes[0]) |
-		u32(coordinate_bytes[1]) << 8 | u32(coordinate_bytes[2]) << 16
+	coordinate_bits := 0x3F000000 | u32(coordinate_bytes[0]) | u32(coordinate_bytes[1]) << 8
 	narrow_coordinate := transmute(f32)coordinate_bits
+	shader_interpolation_amount := coordinate_bytes[2]
 	gradient_visible := false
 	for channel in 0..<3 {
 		if abs(int(gradient_left[channel])-int(gradient_right[channel])) > 40 { gradient_visible = true }
@@ -818,11 +818,13 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 		alicorn.number_is_finite(narrow_coordinate) && narrow_coordinate >= 0.49999 && narrow_coordinate <= 0.50001
 	narrow_reference := alicorn.issue248_gradient_color_at(issue248_webgpu_narrow_gradient(), narrow_coordinate)
 	narrow_expected_channel := u8(math.floor(clamp(narrow_reference.r, 0, 1)*255+0.5))
+	shader_interpolation_matches_reference := abs(int(shader_interpolation_amount)-int(narrow_expected_channel)) <= 1
 	narrow_sample_matches_coordinate := narrow_coordinate_ok &&
 		offscreen_pixel_near(narrow_sample,
 			[4]u8{narrow_expected_channel, narrow_expected_channel, narrow_expected_channel, 255}, 1)
 	composition_pass := equal && negative_rejected && state.issue248_webgpu_gradient_shader_used && gradient_visible
-	close_stop_pass := state.issue248_webgpu_narrow_shader_used && narrow_sample_matches_coordinate
+	close_stop_pass := state.issue248_webgpu_narrow_shader_used && narrow_coordinate_ok &&
+		shader_interpolation_matches_reference && narrow_sample_matches_coordinate
 	pass := composition_pass && close_stop_pass
 	fmt.println("[webgpu-feasibility] issue248_webgpu_composition_parity RESULT", "PASS" if composition_pass else "FAIL",
 		"different_pixels_gt_1", different_pixels, "max_channel_delta", max_delta,
@@ -831,10 +833,10 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	fmt.println("[webgpu-feasibility] issue248 WebGPU gradient pixel parity RESULT", "PASS" if composition_pass else "FAIL",
 		"shader_draw", state.issue248_webgpu_gradient_shader_used, "cpu_tessellation_reference", true,
 		"gradient_visible", gradient_visible, "left", gradient_left, "right", gradient_right)
-	fmt.printf("[webgpu-feasibility] issue248 close-stop sample-coordinate RESULT %s shader_draw=%v coordinate_shader_draw=%v coordinate_bits=0x%08x sample_t=%.9f pixel=%v cpu_expected_channel=%d\n",
+	fmt.printf("[webgpu-feasibility] issue248 close-stop sample-coordinate RESULT %s shader_draw=%v coordinate_shader_draw=%v coordinate_bits=0x%08x sample_t=%.9f shader_amount_byte=%d pixel=%v cpu_expected_channel=%d\n",
 		"PASS" if close_stop_pass else "FAIL", state.issue248_webgpu_narrow_shader_used,
-		state.issue248_webgpu_coordinate_shader_used, coordinate_bits, narrow_coordinate, narrow_sample,
-		narrow_expected_channel)
+		state.issue248_webgpu_coordinate_shader_used, coordinate_bits, narrow_coordinate,
+		shader_interpolation_amount, narrow_sample, narrow_expected_channel)
 	state.issue248_webgpu_parity_passed = pass
 	return pass
 }
