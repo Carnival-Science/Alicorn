@@ -684,6 +684,29 @@ issue248_shadow_reference_compare :: proc(
 	fmt.println("issue248_shadow_analytic_readback", "RESULT", result, "fixture", fixture_name,
 		"samples", sampled, "different_channels_gt_1", differing, "max_channel_delta", maximum_delta,
 		"worst_pixel", worst_x, worst_y, "actual_rgb", worst_actual, "expected_rgb", worst_expected)
+	if !pass && worst_x >= 0 {
+		point := [2]f64{(f64(worst_x)+0.5)/f64(scale), (f64(worst_y)+0.5)/f64(scale)}
+		base_bounds := base.bounds
+		base_bounds.x += base.translation[0]
+		base_bounds.y += base.translation[1]
+		fmt.println("issue248_shadow_analytic_diagnostic", "fixture", fixture_name,
+			"owner", owner, "pixel", worst_x, worst_y, "scale", scale, "point", point,
+			"base_bounds", base_bounds, "base_distance", issue248_shadow_reference_distance(point, base_bounds, shape),
+			"base_fill", base_surface.fill, "base_opacity", base.opacity)
+		for command, index in display {
+			if _, is_surface := command.payload.(alicorn.Surface_Paint); !is_surface { continue }
+			child_bounds := command.bounds
+			child_bounds.x += command.translation[0]
+			child_bounds.y += command.translation[1]
+			child, _ := command.payload.(alicorn.Surface_Paint)
+			fmt.println("issue248_shadow_analytic_surface", "index", index, "owner", command.owner,
+				"effect_layer", command.issue248_effect_layer_index,
+				"descendant", issue248_shadow_reference_is_descendant_surface(rt, command, owner),
+				"bounds", child_bounds,
+				"contains_worst_pixel", issue248_shadow_reference_descendant_footprint_contains(child_bounds, point, scale),
+				"fill", child.fill, "opacity", command.opacity)
+		}
+	}
 	return pass
 }
 
