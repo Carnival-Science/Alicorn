@@ -83,3 +83,20 @@ test_issue248_shadow_reference_masks_descendants_but_not_sibling_surfaces :: pro
 		"the owner itself and non-surface paint must not count as descendant occlusion")
 }
 
+@(test)
+test_issue248_shadow_reference_masks_rounded_descendant_antialias_fringe :: proc(t: ^testing.T) {
+	row_bounds := alicorn.Rect{78, 62, 172, 9}
+	testing.expect(t,
+		issue248_shadow_reference_descendant_footprint_contains(row_bounds, {82.5, 61.5}, 1),
+		"a rounded row's 0.75-device-pixel top fringe must be excluded from the unoccluded shadow reference")
+	testing.expect(t,
+		!issue248_shadow_reference_descendant_footprint_contains(row_bounds, {82.5, 60.5}, 1),
+		"pixels beyond the rounded surface fringe must remain eligible for shadow comparison")
+	testing.expect(t,
+		issue248_shadow_reference_descendant_footprint_contains(row_bounds, {82.25, 61.75}, 2),
+		"the descendant fringe must shrink in logical units at higher render scale")
+	testing.expect(t,
+		!issue248_shadow_reference_descendant_footprint_contains(row_bounds, {82.25, 61.5}, 2),
+		"the descendant fringe must follow device-pixel scale instead of using a fixed logical outset")
+}
+

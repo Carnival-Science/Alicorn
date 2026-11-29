@@ -523,6 +523,19 @@ issue248_shadow_reference_is_descendant_surface :: proc(
 	return is_surface
 }
 
+issue248_shadow_reference_descendant_footprint_contains :: proc(
+	bounds: alicorn.Rect,
+	point: [2]f64,
+	scale: f32,
+) -> bool {
+	// The solid renderer emits rounded-surface antialias geometry 0.75 device
+	// pixels beyond command bounds. Those pixels belong to the descendant and
+	// must not be compared as if they showed the unoccluded shadow beneath it.
+	fringe := f64(cpu_renderer.ROUNDED_ANTIALIAS_FRINGE)/f64(max(scale, 0.001))
+	return point[0] >= f64(bounds.x)-fringe && point[0] < f64(bounds.x+bounds.w)+fringe &&
+	       point[1] >= f64(bounds.y)-fringe && point[1] < f64(bounds.y+bounds.h)+fringe
+}
+
 issue248_shadow_reference_compare :: proc(
 	rt: ^alicorn.Runtime,
 	owner: alicorn.Node_ID,
@@ -563,8 +576,7 @@ issue248_shadow_reference_compare :: proc(
 				child_bounds := child.bounds
 				child_bounds.x += child.translation[0]
 				child_bounds.y += child.translation[1]
-				if point[0] >= f64(child_bounds.x) && point[0] < f64(child_bounds.x+child_bounds.w) &&
-				   point[1] >= f64(child_bounds.y) && point[1] < f64(child_bounds.y+child_bounds.h) {
+				if issue248_shadow_reference_descendant_footprint_contains(child_bounds, point, scale) {
 					covered_by_child = true
 					break
 				}
