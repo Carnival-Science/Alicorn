@@ -552,6 +552,8 @@ issue248_shadow_reference_compare :: proc(
 		f64(ISSUE248_VALIDATION_BACKGROUND.b),
 	}
 	sampled, differing, maximum_delta := 0, 0, 0
+	worst_x, worst_y := -1, -1
+	worst_actual, worst_expected := [3]int{}, [3]int{}
 	for y in 0..<height {
 		for x in 0..<width {
 			point := [2]f64{(f64(x)+0.5)/f64(scale), (f64(y)+0.5)/f64(scale)}
@@ -606,11 +608,20 @@ issue248_shadow_reference_compare :: proc(
 				}
 			}
 			pixel := (y*width+x)*4
+			pixel_delta := 0
+			pixel_actual, pixel_expected := [3]int{}, [3]int{}
 			for channel in 0..<3 {
 				expected := int(color[channel]*255+0.5)
-				delta := abs(int(pixels[pixel+channel])-expected)
-				maximum_delta = max(maximum_delta, delta)
+				actual := int(pixels[pixel+channel])
+				delta := abs(actual-expected)
+				pixel_delta = max(pixel_delta, delta)
+				pixel_actual[channel], pixel_expected[channel] = actual, expected
 				if delta > 1 { differing += 1 }
+			}
+			if pixel_delta > maximum_delta {
+				maximum_delta = pixel_delta
+				worst_x, worst_y = x, y
+				worst_actual, worst_expected = pixel_actual, pixel_expected
 			}
 			sampled += 1
 		}
@@ -618,7 +629,8 @@ issue248_shadow_reference_compare :: proc(
 	pass := sampled > 1000 && differing == 0
 	result := "PASS" if pass else "FAIL"
 	fmt.println("issue248_shadow_analytic_readback", "RESULT", result, "fixture", fixture_name,
-		"samples", sampled, "different_channels_gt_1", differing, "max_channel_delta", maximum_delta)
+		"samples", sampled, "different_channels_gt_1", differing, "max_channel_delta", maximum_delta,
+		"worst_pixel", worst_x, worst_y, "actual_rgb", worst_actual, "expected_rgb", worst_expected)
 	return pass
 }
 
