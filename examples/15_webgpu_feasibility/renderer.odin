@@ -460,6 +460,15 @@ issue248_webgpu_gradient :: proc() -> alicorn.Issue248_Linear_Gradient {
 	return gradient
 }
 
+issue248_webgpu_narrow_gradient :: proc() -> alicorn.Issue248_Linear_Gradient {
+	gradient := alicorn.Issue248_Linear_Gradient{axis=.Horizontal, count=4}
+	gradient.stops[0] = {0, {0, 0, 0, 1}}
+	gradient.stops[1] = {0.49999975, {0, 0, 0, 1}}
+	gradient.stops[2] = {0.50000025, {1, 1, 1, 1}}
+	gradient.stops[3] = {1, {1, 1, 1, 1}}
+	return gradient
+}
+
 issue248_webgpu_parity_describe :: proc(
 	rt: ^alicorn.Runtime,
 	integrated: bool,
@@ -558,6 +567,22 @@ issue248_webgpu_parity_describe :: proc(
 	)
 	if gradient_owner == 0 || !alicorn.issue248_surface_gradient_set(rt, gradient_owner, gradient) ||
 	   !alicorn.position_child(&ui, gradient_owner, alicorn.positioned(3, 48, clip=true)) {
+		return false
+	}
+	alicorn.surface_end(&ui)
+	// A one-pixel root sibling samples t=0.5 exactly. The two middle stops are
+	// valid but less than 1e-6 apart, catching shader denominator clamps that
+	// disagree with CPU tessellation.
+	narrow_gradient := issue248_webgpu_narrow_gradient()
+	narrow_owner := alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-webgpu-narrow-gradient"),
+		style=alicorn.layout_style(.Column, width=1, height=1, clip=true),
+		fill=narrow_gradient.stops[0].color,
+		label="closely spaced gradient stops",
+	)
+	if narrow_owner == 0 || !alicorn.issue248_surface_gradient_set(rt, narrow_owner, narrow_gradient) ||
+	   !alicorn.position_child(&ui, narrow_owner, alicorn.positioned(0, 0, clip=true)) {
 		return false
 	}
 	alicorn.surface_end(&ui)
@@ -679,6 +704,7 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	equal, different_pixels, max_delta := issue248_webgpu_compare_images(direct, retained)
 	gradient_left := offscreen_pixel(pixels, 10, 54, direct_start)
 	gradient_right := offscreen_pixel(pixels, 53, 54, direct_start)
+	narrow_midpoint := offscreen_pixel(pixels, 0, 0, direct_start)
 	gradient_visible := false
 	for channel in 0..<3 {
 		if abs(int(gradient_left[channel])-int(gradient_right[channel])) > 40 { gradient_visible = true }
@@ -688,7 +714,9 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	negative[0] = negative[0] ~ 255
 	negative_equal, negative_differences, _ := issue248_webgpu_compare_images(direct, negative)
 	negative_rejected := !negative_equal && negative_differences > 0
-	pass := equal && negative_rejected && state.issue248_webgpu_gradient_shader_used && gradient_visible
+	narrow_midpoint_ok := offscreen_pixel_near(narrow_midpoint, [4]u8{128, 128, 128, 255}, 2)
+	pass := equal && negative_rejected && state.issue248_webgpu_gradient_shader_used &&
+		gradient_visible && narrow_midpoint_ok
 	fmt.println("[webgpu-feasibility] issue248_webgpu_composition_parity RESULT", "PASS" if pass else "FAIL",
 		"different_pixels_gt_1", different_pixels, "max_channel_delta", max_delta,
 		"negative_control_rejected", negative_rejected, "scenes", "direct-vs-retained",
@@ -696,6 +724,8 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	fmt.println("[webgpu-feasibility] issue248 WebGPU gradient pixel parity RESULT", "PASS" if pass else "FAIL",
 		"shader_draw", state.issue248_webgpu_gradient_shader_used, "cpu_tessellation_reference", true,
 		"gradient_visible", gradient_visible, "left", gradient_left, "right", gradient_right)
+	fmt.println("[webgpu-feasibility] issue248 close-stop midpoint RESULT", "PASS" if narrow_midpoint_ok else "FAIL",
+		"pixel", narrow_midpoint, "expected", [4]u8{128, 128, 128, 255})
 	state.issue248_webgpu_parity_passed = pass
 	return pass
 }

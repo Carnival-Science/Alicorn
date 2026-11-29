@@ -178,9 +178,9 @@ reports channel differences when it can run.
 | Check | Result |
 | --- | --- |
 | `odin test runtime` | 541 passed. An existing 215-byte leak warning remains in `test_invalidation_frontier_captures_region_and_changed_outputs`. |
-| `odin test renderer/cpu` | 29 passed, including stop-boundary and exact mesh-preflight checks. |
-| `odin test renderer/webgpu` | 9 passed. These are renderer unit tests; they do not execute the new shader on a GPU. |
-| `odin test native/sdl_gpu` | 157 passed, with existing large-stack warnings. These tests do not execute the new gradient shader. |
+| `odin test renderer/cpu` | 30 passed, including stop-boundary and exact mesh-preflight checks. |
+| `odin test renderer/webgpu` | 10 passed after the capacity-boundary regression was added. These are renderer unit tests; they do not execute the new shader on a GPU. |
+| `odin test native/sdl_gpu` | 159 passed after the capacity-boundary regression was added, with existing large-stack warnings. These tests do not execute the new gradient shader. |
 | `odin test testui` | 57 passed after correcting the three existing failures in the History and roving-grid fixtures to use retained interaction scopes. |
 | Native validation executable build | Passed with the local Odin compiler and existing package/link configuration. |
 | Native and `js_wasm32` example `odin check` | Passed. The `js_wasm32` check is compile/type validation only. |
@@ -207,9 +207,39 @@ showcase window. WebGPU GPU execution/browser parity remain unverified. Do not
 treat the passing unit suites as renderer acceptance. Cross-backend SDL shader
 artifacts are still required before claiming shader execution on D3D12 and
 Vulkan.
-Do not treat the passing unit suites as renderer acceptance. Cross-backend
-SDL shader artifacts are still required before claiming shader execution on
-D3D12 and Vulkan.
+
+### Follow-up edge-case corrections — 2026-11-28
+
+Three issues found in source review now have focused regressions and
+corrections. The capacity-boundary and combined-accessibility tests failed
+before their fixes; the close-stop pixel fixture compiles but could not yet run
+on a GPU in this environment:
+
+* CPU, MSL and WGSL now divide by the validated positive stop interval without
+  imposing a `1e-6` minimum. Runtime and GPU readback fixtures include two
+  valid stops less than `1e-6` apart and sample their midpoint.
+* SDL_GPU and WebGPU gradient tables search for an interned definition before
+  checking whether a new record can be appended. Capacity-boundary tests prove
+  that a matching record remains usable at 16,384 entries while a new
+  definition falls back without growing the table.
+* Reduce Transparency is applied before the Increased Contrast fallback is
+  returned. A combined-preferences regression checks that the solid first-stop
+  fallback is opaque.
+
+The local regression checks pass: `odin test runtime` (541/541),
+`odin test renderer/cpu` (30/30), `odin test native/sdl_gpu` (159/159), and
+`odin test renderer/webgpu` (10/10).
+Native host and WebGPU feasibility example type checks pass, and the native
+validation executable builds. Its SDL_GPU readback could not run in this
+isolated process because SDL's Cocoa driver reports that no displays were
+added. The new narrow-stop native and WebGPU pixel checks therefore still need
+execution on a Metal-capable host and a WebGPU native/browser host. DXIL and
+SPIR-V shader artifacts are still absent, so D3D12/Vulkan shader execution
+remains unverified. The documented `tools/test.sh` also stops at the AccessKit
+checkout preflight because this worktree's `.deps/odin-accesskit` symlink
+points to a directory whose Git metadata is invalid; the focused tests above
+were run directly with the available cached AccessKit library. These changes
+do not complete Phase A.
 
 Required fixtures for the bounded linear phase:
 

@@ -80,6 +80,16 @@ test_issue248_multistop_gradient_contract_and_gpu_record :: proc(t: ^testing.T) 
 		boundary == gradient.stops[1].color,
 		"the reference evaluator should interpolate linear-sRGB channels and hit uneven stop boundaries")
 
+	close_stops := Issue248_Linear_Gradient{axis=.Horizontal, count=4}
+	close_stops.stops[0] = {0, Color{0, 0, 0, 1}}
+	close_stops.stops[1] = {0.49999975, Color{0, 0, 0, 1}}
+	close_stops.stops[2] = {0.50000025, Color{1, 1, 1, 1}}
+	close_stops.stops[3] = {1, Color{1, 1, 1, 1}}
+	close_stop_midpoint := issue248_gradient_color_at(close_stops, 0.5)
+	testing.expect(t, issue248_gradient_is_valid(close_stops) &&
+		close_stop_midpoint == Color{0.5, 0.5, 0.5, 1},
+		"a valid sub-micro-unit stop interval should interpolate across its full interval")
+
 	record := issue248_gradient_gpu_record(valid_max)
 	testing.expect(t, record.metadata[0] == 8 && record.positions[0][0] == 0 &&
 		record.positions[0][1] == 0.15 && record.positions[0][2] == 0.3 &&
@@ -158,11 +168,17 @@ test_issue248_multistop_gradient_respects_accessibility_appearance :: proc(t: ^t
 	testing.expect(t, declared && enabled && all_opaque,
 		"Reduce Transparency should preserve the gradient while making all stops opaque")
 
+	node.style_environment.accessibility.reduce_transparency = false
 	node.style_environment.accessibility.increased_contrast = true
 	gradient, declared, enabled = issue248_surface_gradient_resolve(&rt, owner)
 	testing.expect(t, declared && !enabled && gradient.count == 3 &&
 		gradient.stops[0].color == issue248_gradient_test_value().stops[0].color,
 		"Increase Contrast should disable decorative interpolation for the renderer's solid first-stop fallback")
+
+	node.style_environment.accessibility.reduce_transparency = true
+	gradient, declared, enabled = issue248_surface_gradient_resolve(&rt, owner)
+	testing.expect(t, declared && !enabled && gradient.stops[0].color.a == 1,
+		"combined Increase Contrast and Reduce Transparency should keep the solid fallback opaque")
 }
 
 @(test)

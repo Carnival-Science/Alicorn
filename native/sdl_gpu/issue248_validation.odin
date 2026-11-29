@@ -25,9 +25,10 @@ ISSUE248_GPU_CASES :: [6]Issue248_GPU_Case{
 	{"reinsert-layers", 12, 104, 2},
 }
 ISSUE248_GPU_SCALES :: [4]f32{1, 1.25, 1.5, 2}
-ISSUE248_GRADIENT_GPU_CASES :: [2]Issue248_Gradient_GPU_Case{
-	{"horizontal-3-stop-rectangle", .Horizontal, 3, {7, 7, 7, 7}},
-	{"vertical-8-stop-per-corner", .Vertical, 8, {15, 4, 11, 2}},
+ISSUE248_GRADIENT_GPU_CASES :: [3]Issue248_Gradient_GPU_Case{
+	{"horizontal-3-stop-rectangle", .Horizontal, 3, {7, 7, 7, 7}, false},
+	{"vertical-8-stop-per-corner", .Vertical, 8, {15, 4, 11, 2}, false},
+	{"narrow-stop-interval", .Horizontal, 4, {}, true},
 }
 
 Issue248_Gradient_GPU_Case :: struct {
@@ -35,6 +36,7 @@ Issue248_Gradient_GPU_Case :: struct {
 	axis: alicorn.Surface_Gradient_Axis,
 	stop_count: u8,
 	corners: alicorn.Surface_Corner_Radii,
+	narrow_interval: bool,
 }
 
 Issue248_GPU_Case :: struct {
@@ -91,13 +93,22 @@ issue248_gradient_gpu_describe :: proc(
 		alicorn.surface_core_color_role(.Surface),
 		key=alicorn.key_string("issue248-gradient-gpu-clip"),
 		style=alicorn.layout_style(.Column, width=184, height=84, clip=true, align=.Start),
-		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{13, 5, 10, 3}),
+		shape=alicorn.surface_shape_rounded_corners(
+			alicorn.Surface_Corner_Radii{13, 5, 10, 3} if !scenario.narrow_interval else {},
+		),
 		fill=alicorn.Color{0.065, 0.08, 0.11, 1},
 		label="gradient clipping surface",
 	)
 	if clip == 0 { return }
 	gradient := alicorn.Issue248_Linear_Gradient{axis=scenario.axis, count=scenario.stop_count}
 	for index in 0..<int(scenario.stop_count) {
+		if scenario.narrow_interval {
+			positions := [4]f32{0, 0.49999975, 0.50000025, 1}
+			color := alicorn.Color{0, 0, 0, 1}
+			if index >= 2 { color = {1, 1, 1, 1} }
+			gradient.stops[index] = {positions[index], color}
+			continue
+		}
 		position := f32(index)/f32(scenario.stop_count-1)
 		if index > 0 && index < int(scenario.stop_count)-1 {
 			if index == 1 { position = 0.13 }
@@ -119,12 +130,16 @@ issue248_gradient_gpu_describe :: proc(
 		&ui,
 		alicorn.surface_core_color_role(.Surface),
 		key=alicorn.key_string("issue248-gradient-gpu-owner"),
-		style=alicorn.layout_style(.Column, width=228, height=68, clip=true, align=.Start),
+		style=alicorn.layout_style(.Column, width=1 if scenario.narrow_interval else 228,
+			height=68, clip=true, align=.Start),
 		shape=alicorn.surface_shape_rounded_corners(scenario.corners),
 		fill=gradient.stops[0].color,
 		label="uneven multi-stop gradient",
 	)
 	if owner == 0 || !alicorn.issue248_surface_gradient_set(rt, owner, gradient) { return owner, false }
+	if scenario.narrow_interval && !alicorn.position_child(&ui, owner, alicorn.positioned(0, 0, clip=true)) {
+		return owner, false
+	}
 	alicorn.surface_end(&ui)
 	overlay := alicorn.surface_begin(
 		&ui,
@@ -536,6 +551,15 @@ issue248_gpu_gradient_validation :: proc(
 					"shader_draw", shader_used, "SDL_error", sdl3.GetError())
 				alicorn.destroy_runtime(&rt)
 				return false
+			}
+			if scenario.narrow_interval && scale == 1 {
+				midpoint := shader_pixels[0:4]
+				if abs(int(midpoint[0])-128) > 2 || abs(int(midpoint[1])-128) > 2 ||
+				   abs(int(midpoint[2])-128) > 2 || midpoint[3] != 255 {
+					fmt.eprintln("issue248_gpu_gradient_narrow_interval_sample_failed", "pixel", midpoint)
+					alicorn.destroy_runtime(&rt)
+					return false
+				}
 			}
 			shader_path := fmt.tprintf("out/issue248-gradient-gpu/%02d-%s-scale-%d-shader.ppm", scenario_index, scenario.name, scale_index)
 			cpu_path := fmt.tprintf("out/issue248-gradient-gpu/%02d-%s-scale-%d-cpu-reference.ppm", scenario_index, scenario.name, scale_index)

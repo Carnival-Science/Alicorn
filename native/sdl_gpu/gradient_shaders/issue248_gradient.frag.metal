@@ -40,7 +40,10 @@ fragment float4 PSMain(
     uint left_index = right_index - 1u;
     float left_position = stop_position(record, left_index);
     float right_position = stop_position(record, right_index);
-    float amount = clamp((t-left_position)/max(right_position-left_position, 0.000001), 0.0, 1.0);
+    // Runtime validation requires strictly increasing stop positions, so the
+    // positive interval is safe to divide directly. Keep this identical to
+    // the CPU reference even for very closely spaced valid stops.
+    float amount = clamp((t-left_position)/(right_position-left_position), 0.0, 1.0);
     float4 color = mix(record.colors[left_index], record.colors[right_index], amount);
     return float4(color.rgb, color.a*input.color.a);
 }

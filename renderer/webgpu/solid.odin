@@ -269,7 +269,7 @@ solid_gradient_pipeline_ensure :: proc(renderer: ^Solid_Renderer) -> bool {
 
 @(private)
 solid_gradient_index :: proc(renderer: ^Solid_Renderer, gradient: alicorn.Issue248_Linear_Gradient) -> u32 {
-	if renderer == nil || renderer.gradient_pipeline == nil || len(renderer.gradient_records) >= ISSUE248_GRADIENT_MAX_GPU_RECORDS {
+	if renderer == nil || renderer.gradient_pipeline == nil {
 		return 0
 	}
 	if renderer.gradient_keys == nil {
@@ -286,6 +286,9 @@ solid_gradient_index :: proc(renderer: ^Solid_Renderer, gradient: alicorn.Issue2
 			}
 			key = alicorn.hash_mix(base_key, salt+1)
 			continue
+		}
+		if len(renderer.gradient_records) >= ISSUE248_GRADIENT_MAX_GPU_RECORDS {
+			return 0
 		}
 		append(&renderer.gradient_records, record)
 		index := u32(len(renderer.gradient_records))

@@ -187,11 +187,11 @@ issue248_surface_gradient_resolve :: proc(
 	declared = true
 	node, node_found := rt.nodes[owner]
 	if node_found && node != nil {
-		if node.style_environment.accessibility.increased_contrast {
-			return gradient, true, false
-		}
 		if node.style_environment.accessibility.reduce_transparency {
 			for index in 0..<int(gradient.count) { gradient.stops[index].color.a = 1 }
+		}
+		if node.style_environment.accessibility.increased_contrast {
+			return gradient, true, false
 		}
 	}
 	enabled = true

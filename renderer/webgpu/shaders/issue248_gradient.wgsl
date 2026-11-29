@@ -59,7 +59,9 @@ fn stop_position(record: Gradient_Record, index: u32) -> f32 {
 	let left_index = right_index-1u;
 	let left_position = stop_position(record, left_index);
 	let right_position = stop_position(record, right_index);
-	let amount = clamp((t-left_position)/max(right_position-left_position, 0.000001), 0.0, 1.0);
+	// Runtime validation requires strictly increasing stop positions, so the
+	// positive interval is safe to divide directly, matching the CPU reference.
+	let amount = clamp((t-left_position)/(right_position-left_position), 0.0, 1.0);
 	let color = mix(record.colors[left_index], record.colors[right_index], amount);
 	return vec4<f32>(color.rgb, color.a*input.color.a);
 }
