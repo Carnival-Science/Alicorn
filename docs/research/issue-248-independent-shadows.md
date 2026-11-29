@@ -61,7 +61,8 @@ the same geometry and content:
 The harness captures at 1×, 1.5×, and 2×, writes candidate, relief, and
 difference PPMs, compares visible shadow pixels against a separate double-
 precision CPU point reference, and rejects a zero-strength negative control.
-The reference skips the surface's antialias edge and child-painted pixels; it
+The reference skips the surface's antialias edge and descendant surfaces that
+paint over it; unrelated sibling surfaces do not mask the reference. It
 compares unoccluded pixels at every remaining device-pixel center. Existing
 #248 fixtures continue to cover transparent overlap and retained painter order.
 
@@ -82,7 +83,7 @@ outputs; no archived capture exists until a GPU job completes successfully.
 | --- | --- |
 | `odin test runtime` | 553 passed; existing 215-byte invalidation-test leak warning remains |
 | `odin test renderer/cpu` | 32 passed |
-| `odin test native/sdl_gpu -collection:alicorn=.` with pinned AccessKit | 160 passed after master reconciliation |
+| `odin test native/sdl_gpu -collection:alicorn=.` with pinned AccessKit | 161 passed after master reconciliation |
 | `build native/effects_validation_entry` | Passed |
 | Validator CPU-only preflight | Six paint-stream cases passed; fresh-runtime parity passed and the stroke/fill negative control was rejected |
 | Runtime settled idle | 100 idle polls caused no description, measurement, layout, paint, finalization, or persistent-allocation work |
@@ -94,6 +95,14 @@ outputs; no archived capture exists until a GPU job completes successfully.
 The local executable passed CPU stream validation and then stopped during SDL
 video initialization. That is a host-display limitation; it provides no
 evidence for or against shadow rendering correctness.
+
+The first hosted D3D12 readback attempt reached the analytic comparator but
+reported zero eligible samples for the floating-menu fixture. This was an
+oracle classification defect: it treated unrelated sibling surfaces as
+occluders even though only surfaces descended from the shadow owner can cover
+its reference pixels. A native regression test was observed failing with that
+old predicate and passing after the descendant check was restored. The hosted
+D3D12 readback must be rerun before its renderer result can be assessed.
 
 ## Gates before any GO beyond experimentation
 

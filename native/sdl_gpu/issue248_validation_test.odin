@@ -1,0 +1,60 @@
+package alicorn_sdl_gpu
+
+import "core:testing"
+import alicorn "../../runtime"
+
+@(test)
+test_issue248_shadow_reference_masks_descendants_but_not_sibling_surfaces :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 160, 100})
+	defer alicorn.destroy_runtime(&rt)
+	ui, build := alicorn.begin_frame(&rt)
+	if !build {
+		testing.expect(t, false, "shadow oracle hierarchy fixture should build")
+		return
+	}
+	alicorn.container_begin(&ui, .Root, label="shadow-oracle-root",
+		key=alicorn.key_string("shadow-oracle-root"),
+		style=alicorn.layout_style(.Column, width=160, height=100))
+	owner := alicorn.surface_begin(&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("shadow-oracle-owner"),
+		style=alicorn.layout_style(.Column, width=80, height=60),
+		label="shadow oracle owner")
+	descendant := alicorn.surface_begin(&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("shadow-oracle-descendant"),
+		style=alicorn.layout_style(.Column, width=20, height=12),
+		label="descendant surface")
+	alicorn.surface_end(&ui)
+	alicorn.surface_end(&ui)
+	sibling := alicorn.surface_begin(&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("shadow-oracle-sibling"),
+		style=alicorn.layout_style(.Column, width=20, height=12),
+		label="unrelated sibling surface")
+	alicorn.surface_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+
+	descendant_command := alicorn.paint_surface_command(
+		descendant, alicorn.Rect{0, 0, 20, 12}, alicorn.Rect{0, 0, 160, 100},
+		alicorn.Color{0.2, 0.3, 0.4, 1},
+	)
+	sibling_command := alicorn.paint_surface_command(
+		sibling, alicorn.Rect{0, 0, 20, 12}, alicorn.Rect{0, 0, 160, 100},
+		alicorn.Color{0.2, 0.3, 0.4, 1},
+	)
+	owner_command := alicorn.paint_surface_command(
+		owner, alicorn.Rect{0, 0, 80, 60}, alicorn.Rect{0, 0, 160, 100},
+		alicorn.Color{0.2, 0.3, 0.4, 1},
+	)
+	text_command := alicorn.paint_text_command(
+		sibling, alicorn.Rect{0, 0, 20, 12}, alicorn.Rect{0, 0, 160, 100},
+		alicorn.Text_Run_Handle{}, alicorn.Color{1, 1, 1, 1},
+	)
+	testing.expect(t, issue248_shadow_reference_is_descendant_surface(&rt, descendant_command, owner),
+		"descendant surfaces should be omitted from the unoccluded owner-shadow reference")
+	testing.expect(t, !issue248_shadow_reference_is_descendant_surface(&rt, sibling_command, owner),
+		"unrelated sibling surfaces must not mask owner-shadow reference pixels")
+	testing.expect(t, !issue248_shadow_reference_is_descendant_surface(&rt, owner_command, owner) &&
+		!issue248_shadow_reference_is_descendant_surface(&rt, text_command, owner),
+		"the owner itself and non-surface paint must not count as descendant occlusion")
+}
+

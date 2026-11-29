@@ -508,6 +508,19 @@ issue248_shadow_reference_alpha :: proc(
 	return f64(layer.strength)*math.exp(-0.5*unit*unit)
 }
 
+issue248_shadow_reference_is_descendant_surface :: proc(
+	rt: ^alicorn.Runtime,
+	command: alicorn.Paint_Command,
+	owner: alicorn.Node_ID,
+) -> bool {
+	if rt == nil || command.owner == 0 || command.owner == owner ||
+	   !alicorn.drag_preview_owner_is_descendant(rt, command.owner, owner) {
+		return false
+	}
+	_, is_surface := command.payload.(alicorn.Surface_Paint)
+	return is_surface
+}
+
 issue248_shadow_reference_compare :: proc(
 	rt: ^alicorn.Runtime,
 	owner: alicorn.Node_ID,
@@ -538,8 +551,7 @@ issue248_shadow_reference_compare :: proc(
 			point := [2]f64{(f64(x)+0.5)/f64(scale), (f64(y)+0.5)/f64(scale)}
 			covered_by_child := false
 			for child in display {
-				if child.owner == owner { continue }
-				if _, child_surface := child.payload.(alicorn.Surface_Paint); !child_surface { continue }
+				if !issue248_shadow_reference_is_descendant_surface(rt, child, owner) { continue }
 				child_bounds := child.bounds
 				child_bounds.x += child.translation[0]
 				child_bounds.y += child.translation[1]
