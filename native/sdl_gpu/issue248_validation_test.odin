@@ -4,6 +4,31 @@ import "core:testing"
 import alicorn "../../runtime"
 
 @(test)
+test_issue248_shadow_fixture_root_matches_reference_background :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_SHADOW_WIDTH, ISSUE248_SHADOW_HEIGHT})
+	defer alicorn.destroy_runtime(&rt)
+	owner, described := issue248_shadow_gpu_describe(&rt, .Floating_Menu)
+	view, view_ok := alicorn.paint_display_list(&rt)
+	root := alicorn.Node_ID(0)
+	for id, node in rt.nodes {
+		if node != nil && node.kind == .Root { root = id; break }
+	}
+	root_fill_found := false
+	root_fill := alicorn.Color{}
+	for command in view.commands {
+		if command.owner != root { continue }
+		if surface, is_surface := command.payload.(alicorn.Surface_Paint); is_surface {
+			root_fill = surface.fill
+			root_fill_found = true
+			break
+		}
+	}
+	expected := ISSUE248_VALIDATION_BACKGROUND
+	testing.expect(t, described && owner != 0 && view_ok && root != 0 && root_fill_found && root_fill == expected,
+		"the shadow fixture must paint the same dark root color used by the pixel reference instead of Root's default fill")
+}
+
+@(test)
 test_issue248_shadow_reference_masks_descendants_but_not_sibling_surfaces :: proc(t: ^testing.T) {
 	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 160, 100})
 	defer alicorn.destroy_runtime(&rt)

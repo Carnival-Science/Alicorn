@@ -34,6 +34,7 @@ ISSUE248_GRADIENT_GPU_CASES :: [3]Issue248_Gradient_GPU_Case{
 ISSUE248_SHADOW_WIDTH :: 320
 ISSUE248_SHADOW_HEIGHT :: 224
 ISSUE248_SHADOW_SCALES :: [3]f32{1, 1.5, 2}
+ISSUE248_VALIDATION_BACKGROUND :: alicorn.Color{0.035, 0.045, 0.065, 1}
 
 Issue248_Shadow_GPU_Fixture :: enum u8 {
 	Floating_Menu,
@@ -245,7 +246,7 @@ issue248_gpu_describe :: proc(
 		label="issue248-gpu-root",
 		key=alicorn.key_string("issue248-gpu-root"),
 		style=alicorn.layout_style(.Column, width=ISSUE248_GPU_LOGICAL_WIDTH, height=ISSUE248_GPU_LOGICAL_HEIGHT),
-		color=alicorn.Color{0.035, 0.045, 0.065, 1},
+		color=ISSUE248_VALIDATION_BACKGROUND,
 	)
 	panel := alicorn.surface_begin(
 		&ui, alicorn.surface_core_color_role(.Surface),
@@ -350,7 +351,8 @@ issue248_shadow_gpu_describe :: proc(
 		&ui, .Root,
 		label="issue248-shadow-root",
 		key=alicorn.key_string("issue248-shadow-root"),
-	style=alicorn.layout_style(.Column, width=ISSUE248_SHADOW_WIDTH, height=ISSUE248_SHADOW_HEIGHT, clip=true),
+		style=alicorn.layout_style(.Column, width=ISSUE248_SHADOW_WIDTH, height=ISSUE248_SHADOW_HEIGHT, clip=true),
+		color=ISSUE248_VALIDATION_BACKGROUND,
 	)
 	width, height, shape, fill, stack := issue248_shadow_fixture_geometry(fixture)
 	if zero_shadow {
@@ -544,7 +546,11 @@ issue248_shadow_reference_compare :: proc(
 	base_surface, surface_ok := base.payload.(alicorn.Surface_Paint)
 	shape, shape_ok := alicorn.paint_command_surface_shape_resolve(rt, base)
 	if !surface_ok || !shape_ok { return false }
-	background := [3]f64{9.0/255, 11.0/255, 17.0/255}
+	background := [3]f64{
+		f64(ISSUE248_VALIDATION_BACKGROUND.r),
+		f64(ISSUE248_VALIDATION_BACKGROUND.g),
+		f64(ISSUE248_VALIDATION_BACKGROUND.b),
+	}
 	sampled, differing, maximum_delta := 0, 0, 0
 	for y in 0..<height {
 		for x in 0..<width {
@@ -797,7 +803,12 @@ issue248_gpu_readback :: proc(
 	if command == nil { fmt.println("issue248_gpu_acquire_failed", "SDL_error", sdl3.GetError()); return false }
 	submitted := false
 	defer if !submitted { _ = sdl3.CancelGPUCommandBuffer(command) }
-	clear_info := make_color_target(target, sdl3.FColor{0.035, 0.045, 0.065, 1}, false)
+	clear_info := make_color_target(target, sdl3.FColor{
+		ISSUE248_VALIDATION_BACKGROUND.r,
+		ISSUE248_VALIDATION_BACKGROUND.g,
+		ISSUE248_VALIDATION_BACKGROUND.b,
+		ISSUE248_VALIDATION_BACKGROUND.a,
+	}, false)
 	clear_pass := sdl3.BeginGPURenderPass(command, &clear_info, 1, nil)
 	if clear_pass == nil { fmt.println("issue248_gpu_clear_failed", "SDL_error", sdl3.GetError()); return false }
 	sdl3.EndGPURenderPass(clear_pass)

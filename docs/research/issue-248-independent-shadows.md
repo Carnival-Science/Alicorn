@@ -83,7 +83,7 @@ outputs; no archived capture exists until a GPU job completes successfully.
 | --- | --- |
 | `odin test runtime` | 553 passed; existing 215-byte invalidation-test leak warning remains |
 | `odin test renderer/cpu` | 32 passed |
-| `odin test native/sdl_gpu -collection:alicorn=.` with pinned AccessKit | 161 passed after master reconciliation |
+| `odin test native/sdl_gpu -collection:alicorn=.` with pinned AccessKit | 162 passed after master reconciliation |
 | `build native/effects_validation_entry` | Passed |
 | Validator CPU-only preflight | Six paint-stream cases passed; fresh-runtime parity passed and the stroke/fill negative control was rejected |
 | Runtime settled idle | 100 idle polls caused no description, measurement, layout, paint, finalization, or persistent-allocation work |
@@ -103,6 +103,15 @@ occluders even though only surfaces descended from the shadow owner can cover
 its reference pixels. A native regression test was observed failing with that
 old predicate and passing after the descendant check was restored. The hosted
 D3D12 readback must be rerun before its renderer result can be assessed.
+
+That rerun produced 65,884 eligible samples but failed with a maximum channel
+delta of 213. Inspection of its archived candidate PPM showed that the fixture
+Root was painting Alicorn's default `#c7d1e6` background over the dark GPU clear,
+while the analytic reference assumed the dark clear color. The shadow fixture
+now uses the same explicit background constant for its Root, render-target
+clear, and reference, with a regression test that checks this contract. The
+hosted renderer result remains pending until this correction completes GPU
+readback.
 
 ## Gates before any GO beyond experimentation
 
