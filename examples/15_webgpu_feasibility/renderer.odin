@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 43708)
-Total output lines: 3191
-
 package webgpu_feasibility
 
 import "core:fmt"
@@ -1110,7 +1107,938 @@ start_offscreen_readback :: proc() {
 		&wgpu.Extent3D{width=CAPTURE_WIDTH,height=CAPTURE_HEIGHT,depthOrArrayLayers=1})
 	composite_solid_meshes := state.compositor.solid.mesh_rebuild_count
 	composite_solid_uploads := state.compositor.solid.vertex_upload_count
-	composite_text_meshes := state.compositor.text.mesh_rebuild_coun…13708 tokens truncated…untime.nodes[updated_field]
+	composite_text_meshes := state.compositor.text.mesh_rebuild_count
+	composite_text_uploads := state.compositor.text.vertex_upload_count
+	composite_atlas_uploads := state.compositor.text.atlas_upload_count
+	composite_text_translation_uploads := state.compositor.text.translation_upload_count
+	composite_icon_meshes := state.compositor.icons.mesh_rebuild_count
+	composite_icon_uploads := state.compositor.icons.vertex_upload_count
+	composite_icon_atlas_uploads := state.compositor.icons.atlas_page_upload_count
+	composite_icon_cache_hits := state.compositor.icons.mesh_cache_hits
+	composite_image_meshes := state.compositor.images.mesh_rebuild_count
+	composite_image_uploads := state.compositor.images.vertex_upload_count
+	composite_image_texture_uploads := state.compositor.images.texture_upload_count
+	composite_image_texture_bytes := state.compositor.images.texture_upload_bytes
+	composite_surface_meshes := state.compositor.surfaces.mesh_rebuild_count
+	composite_surface_uploads := state.compositor.surfaces.vertex_upload_count
+	composite_surface_cache_hits := state.compositor.surfaces.mesh_cache_hits
+	composite_surface_instance_uploads := state.compositor.surfaces.instance_upload_count
+	surface_vertices := 0
+	for draw in state.compositor.surfaces.draws { surface_vertices += int(draw.vertex_count) }
+	// The mixed scene uses icons from every compiled atlas page, so one initial
+	// upload of each page must total the generated atlas size. Derive it instead
+	// of pinning a byte count: adding a built-in icon can grow the last page.
+	expected_icon_atlas_bytes := u64(0)
+	for page in alicorn.ICON_ATLAS_PAGES { expected_icon_atlas_bytes += u64(len(page.pixels)) }
+	if composite_solid_meshes != 1 || composite_solid_uploads != 1 ||
+	   composite_text_meshes != 1 || composite_text_uploads != 1 || composite_atlas_uploads == 0 ||
+	   composite_icon_meshes != 1 || composite_icon_uploads != 1 || composite_icon_atlas_uploads != 2 ||
+	   state.compositor.icons.atlas_upload_bytes != expected_icon_atlas_bytes ||
+	   composite_image_meshes != 1 || composite_image_uploads != 1 || composite_image_texture_uploads != 2 ||
+	   composite_image_texture_bytes != 2*4*4*4 || state.compositor.images.resident_bytes != 2*4*4*4 ||
+	   composite_surface_meshes != 2 || composite_surface_uploads != 2 || surface_vertices != 72 ||
+	   composite_surface_instance_uploads != 1 || len(state.compositor.surfaces.draws) != 2 {
+		fmt.panicf("initial mixed composition expected retained solid/text/icon/image/custom-surface meshes and uploads: solid=%d/%d text=%d/%d atlas=%d icon=%d/%d ia=%d iab=%d image=%d/%d it=%d itb=%d rb=%d surf=%d/%d sv=%d si=%d draws=%d",
+			composite_solid_meshes, composite_solid_uploads,
+			composite_text_meshes, composite_text_uploads, composite_atlas_uploads,
+			composite_icon_meshes, composite_icon_uploads, composite_icon_atlas_uploads,
+			state.compositor.icons.atlas_upload_bytes,
+			composite_image_meshes, composite_image_uploads, composite_image_texture_uploads,
+			composite_image_texture_bytes, state.compositor.images.resident_bytes,
+			composite_surface_meshes, composite_surface_uploads, surface_vertices,
+			composite_surface_instance_uploads, len(state.compositor.surfaces.draws))
+	}
+	fmt.printf("[webgpu-feasibility] mixed paint-order compositor PASS commands=%d solid_meshes=%d text_meshes=%d icon_meshes=%d icon_vertex_uploads=%d icon_atlas_pages=%d icon_atlas_bytes=%d image_meshes=%d image_vertex_uploads=%d image_texture_uploads=%d image_texture_bytes=%d custom_surface_meshes=%d custom_surface_vertex_uploads=%d custom_surface_vertices=%d instance_uploads=%d\n",
+		len(mixed_display.commands), composite_solid_meshes, composite_text_meshes, composite_icon_meshes,
+		composite_icon_uploads, composite_icon_atlas_uploads, state.compositor.icons.atlas_upload_bytes,
+		composite_image_meshes, composite_image_uploads, composite_image_texture_uploads, composite_image_texture_bytes,
+		composite_surface_meshes, composite_surface_uploads, surface_vertices, composite_surface_instance_uploads)
+	issue248_webgpu_parity_encode(encoder)
+	controlled_text_readback_encode(encoder)
+	// 63 RGBA8 texels use 252 bytes; the 256-byte row pitch exercises the
+	// required four-byte per-row padding in both native and browser readback.
+	layout:=wgpu.TexelCopyBufferLayout{bytesPerRow=READBACK_BYTES_PER_ROW,rowsPerImage=READBACK_HEIGHT}
+	source:=wgpu.TexelCopyTextureInfo{texture=state.offscreen_texture,aspect=.All}
+	destination:=wgpu.TexelCopyBufferInfo{layout=layout,buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(encoder,&source,&destination,&wgpu.Extent3D{width=READBACK_WIDTH,height=READBACK_HEIGHT,depthOrArrayLayers=1})
+	solid_layout := layout
+	solid_layout.offset = READBACK_BUFFER_BYTES
+	solid_source := wgpu.TexelCopyTextureInfo{texture=state.solid_offscreen_texture,aspect=.All}
+	solid_destination := wgpu.TexelCopyBufferInfo{layout=solid_layout,buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(encoder,&solid_source,&solid_destination,&wgpu.Extent3D{width=READBACK_WIDTH,height=READBACK_HEIGHT,depthOrArrayLayers=1})
+	text_layout := layout
+	text_layout.offset = 2*READBACK_BUFFER_BYTES
+	text_source := wgpu.TexelCopyTextureInfo{texture=state.text_offscreen_texture,aspect=.All}
+	text_destination := wgpu.TexelCopyBufferInfo{layout=text_layout,buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(encoder,&text_source,&text_destination,&wgpu.Extent3D{width=READBACK_WIDTH,height=READBACK_HEIGHT,depthOrArrayLayers=1})
+	composite_layout := layout
+	composite_layout.offset = 3*READBACK_BUFFER_BYTES
+	composite_source := wgpu.TexelCopyTextureInfo{texture=state.composite_offscreen_texture,aspect=.All}
+	composite_destination := wgpu.TexelCopyBufferInfo{layout=composite_layout,buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(encoder,&composite_source,&composite_destination,&wgpu.Extent3D{width=READBACK_WIDTH,height=READBACK_HEIGHT,depthOrArrayLayers=1})
+	controlled_text_layout := layout
+	controlled_text_layout.offset = 16*READBACK_BUFFER_BYTES
+	controlled_text_source := wgpu.TexelCopyTextureInfo{texture=state.controlled_text_readback.texture,aspect=.All}
+	controlled_text_destination := wgpu.TexelCopyBufferInfo{layout=controlled_text_layout,buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(
+		encoder, &controlled_text_source, &controlled_text_destination,
+		&wgpu.Extent3D{width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1},
+	)
+	command:=wgpu.CommandEncoderFinish(encoder); wgpu.CommandEncoderRelease(encoder)
+	wgpu.QueueSubmit(state.queue,{command}); wgpu.CommandBufferRelease(command)
+	state.issue248_direct_submission_serial = webgpu_renderer.Compositor_Commit_Submission(
+		&state.issue248_direct_compositor, &state.issue248_direct_runtime,
+	)
+	state.issue248_retained_submission_serial = webgpu_renderer.Compositor_Commit_Submission(
+		&state.issue248_retained_compositor, &state.issue248_retained_runtime,
+	)
+	state.issue248_narrow_submission_serial = webgpu_renderer.Compositor_Commit_Submission(
+		&state.issue248_narrow_compositor, &state.issue248_narrow_runtime,
+	)
+	state.issue248_coordinate_submission_serial = webgpu_renderer.Compositor_Commit_Submission(
+		&state.issue248_coordinate_compositor, &state.issue248_narrow_runtime,
+	)
+	if state.issue248_direct_submission_serial == 0 || state.issue248_retained_submission_serial == 0 ||
+	   state.issue248_narrow_submission_serial == 0 || state.issue248_coordinate_submission_serial == 0 {
+		fmt.panicf("issue 248 WebGPU parity compositors did not commit their submitted frames")
+	}
+	when FEASIBILITY_TEST_WEBGPU_PRESENTER {
+		presenter_submission, presenter_submitted := webgpu_renderer.WebGPU_Presenter_Submission_Succeeded(&state.presenter)
+		if !presenter_submitted { fmt.panicf("host-owned WebGPU presenter submission commit failed") }
+		state.presenter_submission = presenter_submission
+		fmt.printf("[webgpu-feasibility] host-owned presenter frame submitted serial=%d revision=%d readback_slot=14\n",
+			state.presenter_submission.serial, state.presenter_submission.display_revision)
+	}
+	webgpu_renderer.Text_Commit_Submission(&state.text_renderer, &state.text_runtime)
+	webgpu_renderer.Text_Commit_Submission(
+		&state.controlled_text_readback.renderer, &state.controlled_text_readback.runtime,
+	)
+	state.compositor_completion_serial = webgpu_renderer.Compositor_Commit_Submission(&state.compositor, &state.text_runtime)
+	if state.compositor_completion_serial == 0 { fmt.panicf("mixed compositor submission did not receive a completion serial") }
+	if result := webgpu_renderer.Solid_Prepare(
+		&state.solid_renderer, &state.solid_runtime, display, READBACK_WIDTH-1, READBACK_HEIGHT-1, 1, 1,
+	); result != .Ok {
+		fmt.panicf("resized solid renderer preparation failed: %v", result)
+	}
+	if result := webgpu_renderer.Solid_Prepare(
+		&state.solid_renderer, &state.solid_runtime, display, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("restored solid renderer preparation failed: %v", result)
+	}
+	if state.solid_renderer.mesh_rebuild_count != mesh_rebuilds ||
+		state.solid_renderer.vertex_upload_count != vertex_uploads ||
+		state.solid_renderer.translation_upload_count != translation_uploads ||
+		state.solid_renderer.viewport_upload_count != viewport_uploads+2 {
+		fmt.panicf("target resizing should update only the viewport while retaining solid geometry")
+	}
+	fmt.println("[webgpu-feasibility] solid target resize cache PASS mesh_rebuilds=0 vertex_uploads=0 transform_uploads=0 viewport_uploads=2")
+	solid_motion_commands := make([]alicorn.Paint_Command, len(display.commands), allocator=context.temp_allocator)
+	copy(solid_motion_commands, display.commands)
+	solid_motion_found := false
+	for &command in solid_motion_commands {
+		surface, is_surface := command.payload.(alicorn.Surface_Paint)
+		if !is_surface || surface.fill.b < 0.9 || surface.fill.r > 0.1 { continue }
+		command.translation = {5, 5}
+		command.clip = {5, 5, 20, 20}
+		solid_motion_found = true
+		break
+	}
+	if !solid_motion_found { fmt.panicf("solid motion fixture did not find its clipped blue surface") }
+	solid_motion_display := display
+	solid_motion_display.commands = solid_motion_commands
+	solid_motion_display.revision += 1
+	if result := webgpu_renderer.Solid_Prepare(
+		&state.solid_renderer, &state.solid_runtime, solid_motion_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("translated solid surface preparation failed: %v", result)
+	}
+	if state.solid_renderer.mesh_rebuild_count != mesh_rebuilds ||
+		state.solid_renderer.vertex_upload_count != vertex_uploads ||
+		state.solid_renderer.translation_upload_count != translation_uploads+1 {
+		fmt.panicf("surface translation and clip changes should update only the solid transform buffer")
+	}
+	fmt.printf("[webgpu-feasibility] solid translation cache PASS mesh_rebuilds=0 vertex_uploads=0 transform_uploads=1 transform_bytes=%d\n",
+		len(state.solid_renderer.translations)*size_of([2]f32))
+	solid_motion_encoder := wgpu.DeviceCreateCommandEncoder(state.device)
+	if solid_motion_encoder == nil { fmt.panicf("solid motion command encoder creation failed") }
+	if result := webgpu_renderer.Solid_Encode(
+		&state.solid_renderer, &state.solid_runtime, solid_motion_display, state.solid_offscreen_view,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1, solid_motion_encoder, true, wgpu.Color{0.04, 0.08, 0.12, 1},
+	); result != .Ok {
+		fmt.panicf("translated solid surface encoding failed: %v", result)
+	}
+	solid_motion_layout := wgpu.TexelCopyBufferLayout{
+		bytesPerRow=READBACK_BYTES_PER_ROW, rowsPerImage=READBACK_HEIGHT,
+		offset=15*READBACK_BUFFER_BYTES,
+	}
+	solid_motion_source := wgpu.TexelCopyTextureInfo{texture=state.solid_offscreen_texture, aspect=.All}
+	solid_motion_destination := wgpu.TexelCopyBufferInfo{layout=solid_motion_layout, buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(solid_motion_encoder, &solid_motion_source, &solid_motion_destination,
+		&wgpu.Extent3D{width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1})
+	solid_motion_command := wgpu.CommandEncoderFinish(solid_motion_encoder)
+	wgpu.CommandEncoderRelease(solid_motion_encoder)
+	wgpu.QueueSubmit(state.queue, {solid_motion_command})
+	wgpu.CommandBufferRelease(solid_motion_command)
+	fmt.println("[webgpu-feasibility] solid instance transform submitted PASS translation=5,5 clip=5,5,20,20 readback_slot=15")
+	run_backdrop_effect_probe()
+	if result := webgpu_renderer.Text_Prepare(
+		&state.text_renderer, &state.text_runtime, text_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("unchanged Alicorn text prepare failed: %v", result)
+	}
+	if state.text_renderer.mesh_rebuild_count != text_mesh_rebuilds ||
+		state.text_renderer.vertex_upload_count != text_vertex_uploads ||
+		state.text_renderer.atlas_upload_count != text_atlas_uploads ||
+		state.text_renderer.translation_upload_count != text_translation_uploads ||
+		state.text_renderer.viewport_upload_count != text_viewport_uploads ||
+		state.text_renderer.atlas_page_create_count != text_atlas_page_creates ||
+		state.text_renderer.prepare_buffer_create_count != text_prepare_buffer_creates {
+		fmt.panicf("unchanged Alicorn text rebuilt or uploaded retained products")
+	}
+	motion_commands := make([]alicorn.Paint_Command, len(text_display.commands), allocator=context.temp_allocator)
+	copy(motion_commands, text_display.commands)
+	text_command_found := false
+	for &command, command_index in motion_commands {
+		_, is_text := command.payload.(alicorn.Text_Paint)
+		if !is_text { continue }
+		command.translation = [2]f32{3, 2}
+		text_command_found = true
+		break
+	}
+	if !text_command_found { fmt.panicf("Alicorn text fixture did not contain a text paint command") }
+	motion_display := text_display
+	motion_display.commands = motion_commands
+	if result := webgpu_renderer.Text_Prepare(
+		&state.text_renderer, &state.text_runtime, motion_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("translated Alicorn text prepare failed: %v", result)
+	}
+	if state.text_renderer.mesh_rebuild_count != text_mesh_rebuilds ||
+		state.text_renderer.vertex_upload_count != text_vertex_uploads ||
+		state.text_renderer.atlas_upload_count != text_atlas_uploads ||
+		state.text_renderer.atlas_page_create_count != text_atlas_page_creates ||
+		state.text_renderer.translation_upload_count != text_translation_uploads+1 ||
+		state.text_renderer.viewport_upload_count != text_viewport_uploads ||
+		state.text_renderer.prepare_buffer_create_count != text_prepare_buffer_creates {
+		fmt.panicf("text-only motion rebuilt glyph geometry or atlas resources")
+	}
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.compositor, &state.text_runtime, mixed_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("unchanged mixed compositor preparation failed: %v", result)
+	}
+	if state.compositor.solid.mesh_rebuild_count != composite_solid_meshes ||
+	   state.compositor.solid.vertex_upload_count != composite_solid_uploads ||
+	   state.compositor.text.mesh_rebuild_count != composite_text_meshes ||
+	   state.compositor.text.vertex_upload_count != composite_text_uploads ||
+	   state.compositor.text.atlas_upload_count != composite_atlas_uploads ||
+	   state.compositor.icons.mesh_rebuild_count != composite_icon_meshes ||
+	   state.compositor.icons.vertex_upload_count != composite_icon_uploads ||
+	   state.compositor.icons.atlas_page_upload_count != composite_icon_atlas_uploads ||
+	   state.compositor.icons.mesh_cache_hits != composite_icon_cache_hits+1 ||
+	   state.compositor.images.mesh_rebuild_count != composite_image_meshes ||
+	   state.compositor.images.vertex_upload_count != composite_image_uploads ||
+	   state.compositor.images.texture_upload_count != composite_image_texture_uploads ||
+	   state.compositor.images.texture_upload_bytes != composite_image_texture_bytes ||
+	   state.compositor.images.mesh_cache_hits != 1 ||
+	   state.compositor.surfaces.mesh_rebuild_count != composite_surface_meshes ||
+	   state.compositor.surfaces.vertex_upload_count != composite_surface_uploads ||
+	   state.compositor.surfaces.mesh_cache_hits != composite_surface_cache_hits+2 ||
+	   state.compositor.surfaces.instance_upload_count != composite_surface_instance_uploads ||
+	   state.compositor.surfaces.instance_cache_hits != 1 {
+		fmt.panicf("unchanged mixed paint rebuilt or uploaded retained renderer products")
+	}
+	text_revision_commands := make(
+		[dynamic]alicorn.Paint_Command,
+		len(mixed_display.commands),
+		allocator=context.temp_allocator,
+	)
+	copy(text_revision_commands[:], mixed_display.commands)
+	text_revision_found := false
+	for &command in text_revision_commands {
+		text, is_text := command.payload.(alicorn.Text_Paint)
+		if !is_text { continue }
+		command.translation[0] += 2
+		command.payload = text
+		text_revision_found = true
+		break
+	}
+	if !text_revision_found { fmt.panicf("mixed compositor fixture did not contain text for revision-only update") }
+	text_revision_display := mixed_display
+	text_revision_display.commands = text_revision_commands[:]
+	text_revision_display.revision += 1
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.compositor, &state.text_runtime, text_revision_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("text-only revision compositor preparation failed: %v", result)
+	}
+	if state.compositor.solid.mesh_rebuild_count != composite_solid_meshes ||
+		state.compositor.solid.vertex_upload_count != composite_solid_uploads ||
+		state.compositor.text.mesh_rebuild_count != composite_text_meshes ||
+		state.compositor.text.vertex_upload_count != composite_text_uploads ||
+		state.compositor.text.atlas_upload_count != composite_atlas_uploads ||
+		state.compositor.text.translation_upload_count != composite_text_translation_uploads+1 {
+		fmt.panicf("text-only paint revision should retain solid and glyph geometry and update only text translation")
+	}
+	fmt.println("[webgpu-feasibility] text-only revision retained solid geometry PASS")
+	geometry_motion_commands := make([dynamic]alicorn.Paint_Command, len(mixed_display.commands), allocator=context.temp_allocator)
+	copy(geometry_motion_commands[:], mixed_display.commands)
+	geometry_motion_found := false
+	for &command in geometry_motion_commands {
+		if !alicorn.paint_command_is_geometry(command) { continue }
+		command.translation[0] += 3
+		command.opacity = 0.5
+		geometry_motion_found = true
+		break
+	}
+	if !geometry_motion_found { fmt.panicf("custom geometry motion fixture did not contain a geometry command") }
+	geometry_motion_display := mixed_display
+	geometry_motion_display.commands = geometry_motion_commands[:]
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.compositor, &state.text_runtime, geometry_motion_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("moved custom geometry preparation failed: %v", result)
+	}
+	if state.compositor.surfaces.mesh_rebuild_count != composite_surface_meshes ||
+		state.compositor.surfaces.vertex_upload_count != composite_surface_uploads ||
+		state.compositor.surfaces.mesh_cache_hits != composite_surface_cache_hits+6 ||
+		state.compositor.surfaces.instance_upload_count != composite_surface_instance_uploads+1 {
+		fmt.panicf("geometry movement and opacity changes should update instances without rebuilding meshes")
+	}
+	motion_encoder := wgpu.DeviceCreateCommandEncoder(state.device)
+	if motion_encoder == nil { fmt.panicf("custom geometry motion encoder creation failed") }
+	if result := webgpu_renderer.Compositor_Encode(
+		&state.compositor, &state.text_runtime, geometry_motion_display, state.composite_offscreen_view,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1, motion_encoder, true, wgpu.Color{0.04, 0.08, 0.12, 1},
+	); result != .Ok {
+		fmt.panicf("moved custom geometry encoding failed: %v", result)
+	}
+	motion_layout := wgpu.TexelCopyBufferLayout{bytesPerRow=READBACK_BYTES_PER_ROW, rowsPerImage=READBACK_HEIGHT, offset=4*READBACK_BUFFER_BYTES}
+	motion_source := wgpu.TexelCopyTextureInfo{texture=state.composite_offscreen_texture, aspect=.All}
+	motion_destination := wgpu.TexelCopyBufferInfo{layout=motion_layout, buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(motion_encoder, &motion_source, &motion_destination,
+		&wgpu.Extent3D{width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1})
+	motion_command := wgpu.CommandEncoderFinish(motion_encoder)
+	wgpu.CommandEncoderRelease(motion_encoder)
+	wgpu.QueueSubmit(state.queue, {motion_command})
+	wgpu.CommandBufferRelease(motion_command)
+	state.compositor_completion_serial = webgpu_renderer.Compositor_Commit_Submission(&state.compositor, &state.text_runtime)
+	if state.compositor_completion_serial != 2 { fmt.panicf("custom geometry motion frame did not receive shared submission serial 2") }
+	fmt.println("[webgpu-feasibility] custom geometry motion readback submitted instance_translation=true opacity=0.5 readback_slot=4")
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.compositor, &state.text_runtime, mixed_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("restored custom geometry preparation failed: %v", result)
+	}
+	if state.compositor.surfaces.mesh_rebuild_count != composite_surface_meshes ||
+		state.compositor.surfaces.vertex_upload_count != composite_surface_uploads ||
+		state.compositor.surfaces.instance_upload_count != composite_surface_instance_uploads+2 {
+		fmt.panicf("restoring custom geometry placement should reuse meshes and restore only instance data")
+	}
+	fmt.println("[webgpu-feasibility] custom geometry instance cache PASS translation_and_opacity_changes=1 mesh_rebuilds=0 vertex_uploads=0")
+	surface_meshes_before_growth := state.compositor.surfaces.mesh_rebuild_count
+	surface_uploads_before_growth := state.compositor.surfaces.vertex_upload_count
+	surface_cache_hits_before_growth := state.compositor.surfaces.mesh_cache_hits
+	surface_instance_uploads_before_growth := state.compositor.surfaces.instance_upload_count
+
+	// Grow the live waveform payload after serial 1 was submitted. The retained
+	// geometry cache replaces only that resource's buffer and holds its old
+	// buffer until the submitted frame's queue-completion notification arrives.
+	waveform_growth := [20]f32{0, 0.2, 0.4, 0.6, 0.8, 1, 0.8, 0.6, 0.4, 0.2,
+		0, 0.2, 0.4, 0.6, 0.8, 1, 0.8, 0.6, 0.4, 0.2}
+	if !alicorn.gpu_surface_update(&state.text_runtime, state.compositor_custom_surface_ids[1], waveform_growth[:]) {
+		fmt.panicf("Alicorn waveform growth update was rejected")
+	}
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.compositor, &state.text_runtime, mixed_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("grown waveform compositor preparation failed: %v", result)
+	}
+	if state.compositor.surfaces.mesh_rebuild_count != surface_meshes_before_growth+1 ||
+		state.compositor.surfaces.vertex_upload_count != surface_uploads_before_growth+1 ||
+		state.compositor.surfaces.mesh_cache_hits != surface_cache_hits_before_growth+1 ||
+		state.compositor.surfaces.instance_upload_count != surface_instance_uploads_before_growth ||
+		len(state.compositor.surfaces.retired) != 1 ||
+		state.compositor.surfaces.retired[0].retire_after_serial != state.compositor_completion_serial ||
+		state.compositor.surfaces.resource_retirement_count != 1 {
+		fmt.panicf("waveform update should rebuild only its resource and retire the in-flight buffer by serial")
+	}
+	fmt.printf("[webgpu-feasibility] per-resource geometry cache PASS static_mesh_reused=true waveform_rebuilt=true instance_uploads_unchanged=true old_buffer_retired_after=%d\n",
+		state.compositor.surfaces.retired[0].retire_after_serial)
+	moved_image_commands := make([dynamic]alicorn.Paint_Command, len(mixed_display.commands), allocator=context.temp_allocator)
+	copy(moved_image_commands[:], mixed_display.commands)
+	for &command in moved_image_commands {
+		if paint, is_image := command.payload.(alicorn.Image_Paint); is_image && paint.image == state.compositor_image_a {
+			command.bounds.x += 1
+			break
+		}
+	}
+	moved_image_display := mixed_display
+	moved_image_display.commands = moved_image_commands[:]
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.compositor, &state.text_runtime, moved_image_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("moved image preparation failed: %v", result)
+	}
+	if state.compositor.images.mesh_rebuild_count != composite_image_meshes+1 ||
+		state.compositor.images.vertex_upload_count != composite_image_uploads+1 ||
+		state.compositor.images.texture_upload_count != composite_image_texture_uploads {
+		fmt.panicf("image geometry change should upload its mesh without re-uploading unchanged image pixels")
+	}
+fmt.printf("[webgpu-feasibility] retained text cache PASS mesh_rebuilds=%d vertex_uploads=%d atlas_uploads=%d atlas_bytes=%d atlas_page_creates=%d prepare_buffer_creates=%d translation_uploads=%d viewport_uploads=%d unchanged_repeat=true\n",
+		state.text_renderer.mesh_rebuild_count, state.text_renderer.vertex_upload_count,
+		state.text_renderer.atlas_upload_count, state.text_renderer.atlas_upload_bytes,
+		state.text_renderer.atlas_page_create_count, state.text_renderer.prepare_buffer_create_count,
+		state.text_renderer.translation_upload_count,
+		state.text_renderer.viewport_upload_count)
+	fmt.println("[webgpu-feasibility] text motion cache PASS translated_command_only=true glyph_mesh_uploads=0 atlas_uploads=0 atlas_page_creates=0")
+	if !alicorn.image_release(&state.text_runtime, state.compositor_image_b) {
+		fmt.panicf("blue compositor image did not release from its Runtime")
+	}
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.compositor, &state.text_runtime, mixed_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("stale image compositor preparation failed: %v", result)
+	}
+	if len(state.compositor.images.retired) != 1 || state.compositor.images.resident_bytes != 2*4*4*4 ||
+		state.compositor.images.texture_upload_count != composite_image_texture_uploads ||
+		state.compositor.images.mesh_rebuild_count != composite_image_meshes+2 {
+		fmt.panicf("released in-flight image should remain retired until completion while its new mesh omits it")
+	}
+	if webgpu_renderer.Compositor_Complete_Submission(
+		&state.compositor, state.compositor_completion_serial+1,
+	) || state.compositor.images.completed_serial != 0 || len(state.compositor.images.retired) != 1 ||
+		state.compositor.surfaces.completed_serial != 0 || len(state.compositor.surfaces.retired) != 1 {
+		fmt.panicf("completion beyond the last submitted serial must not retire GPU resources")
+	}
+	fmt.println("[webgpu-feasibility] image retained cache PASS unchanged_texture_uploads=0 geometry_edit_reuses_pixels=true released_inflight=true stale_draw_removed=true retirement_waits_for_queue=true")
+	state.queue_work_done_pending = true
+	wgpu.QueueOnSubmittedWorkDone(state.queue,{mode=.AllowProcessEvents,callback=on_queue_work_done})
+	state.readback_pending=true
+	wgpu.BufferMapAsync(state.readback_buffer,{.Read},0,READBACK_TOTAL_BYTES,{mode=.AllowProcessEvents,callback=on_readback})
+}
+
+backdrop_probe_entry :: proc(owner: alicorn.Node_ID = alicorn.Node_ID(2)) -> ^webgpu_renderer.Backdrop_Effect_Entry {
+	for &entry in state.backdrop_compositor.backdrops {
+		if entry.runtime == &state.text_runtime && entry.owner == owner { return &entry }
+	}
+	return nil
+}
+
+run_backdrop_effect_probe :: proc() {
+	viewport := alicorn.Rect{0, 0, f32(READBACK_WIDTH), f32(READBACK_HEIGHT)}
+	region := alicorn.Rect{20, 20, 24, 24}
+	clip := alicorn.Rect{24, 20, 16, 24}
+	commands := make([dynamic]alicorn.Paint_Command, 0, 5, allocator=context.temp_allocator)
+	append(&commands,
+		alicorn.paint_surface_command(1, viewport, viewport, alicorn.Color{0.04, 0.06, 0.08, 1}),
+		alicorn.paint_surface_command(1, {16, 12, 12, 40}, viewport, alicorn.Color{1, 0, 0, 1}),
+		alicorn.paint_surface_command(1, {32, 12, 12, 40}, viewport, alicorn.Color{0, 0, 1, 1}),
+		alicorn.paint_backdrop_effect_command(alicorn.Node_ID(2), region, clip, alicorn.backdrop_blur(2)),
+		alicorn.paint_surface_command(2, region, clip, alicorn.Color{1, 1, 1, 0.12}),
+	)
+	display := alicorn.Paint_Display_List_View{commands=commands[:], revision=1}
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.backdrop_compositor, &state.text_runtime, display, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("Alicorn backdrop effect compositor preparation failed: %v", result)
+	}
+	backdrop_entry := backdrop_probe_entry()
+	if backdrop_entry == nil || !backdrop_entry.ready || backdrop_entry.plan.width != 36 ||
+	   backdrop_entry.plan.height != 36 {
+		fmt.panicf("Alicorn backdrop effect plan did not include the expected six-pixel Gaussian halo")
+	}
+	encoder := wgpu.DeviceCreateCommandEncoder(state.device)
+	if encoder == nil { fmt.panicf("Alicorn backdrop effect command encoder creation failed") }
+	if result := webgpu_renderer.Compositor_Encode(
+		&state.backdrop_compositor, &state.text_runtime, display, state.backdrop_offscreen_view,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1, encoder, true, wgpu.Color{0.04, 0.06, 0.08, 1},
+	); result != .Ok {
+		fmt.panicf("Alicorn backdrop effect compositor encoding failed: %v", result)
+	}
+	layout := wgpu.TexelCopyBufferLayout{
+		bytesPerRow=READBACK_BYTES_PER_ROW,
+		rowsPerImage=READBACK_HEIGHT,
+		offset=7*READBACK_BUFFER_BYTES,
+	}
+	source := wgpu.TexelCopyTextureInfo{texture=state.backdrop_offscreen_texture, aspect=.All}
+	destination := wgpu.TexelCopyBufferInfo{layout=layout, buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(encoder, &source, &destination,
+		&wgpu.Extent3D{width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1})
+	command := wgpu.CommandEncoderFinish(encoder)
+	wgpu.CommandEncoderRelease(encoder)
+	if command == nil { webgpu_renderer.Compositor_Abort_Submission(&state.backdrop_compositor); fmt.panicf("Alicorn backdrop effect command finish failed") }
+	wgpu.QueueSubmit(state.queue, {command})
+	wgpu.CommandBufferRelease(command)
+	state.backdrop_completion_serial = webgpu_renderer.Compositor_Commit_Submission(&state.backdrop_compositor, &state.text_runtime)
+	if state.backdrop_completion_serial == 0 { fmt.panicf("backdrop effect frame did not receive a completion serial") }
+	fmt.printf("[webgpu-feasibility] backdrop initial frame capture=%d filters=%d/%d composite=%d texture_bytes=%d cache_budget=%d\n",
+		backdrop_entry.renderer.capture_count,
+		backdrop_entry.renderer.horizontal_pass_count,
+		backdrop_entry.renderer.vertical_pass_count,
+		backdrop_entry.renderer.composite_count,
+		backdrop_entry.renderer.resident_bytes,
+		webgpu_renderer.WEBGPU_BACKDROP_EFFECT_RESIDENT_BUDGET_BYTES)
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.backdrop_compositor, &state.text_runtime, display, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("unchanged backdrop prefix preparation failed: %v", result)
+	}
+	backdrop_entry = backdrop_probe_entry()
+	if backdrop_entry == nil || backdrop_entry.renderer.cache_hits != 1 || backdrop_entry.renderer.capture_count != 1 ||
+	   backdrop_entry.renderer.horizontal_pass_count != 1 || backdrop_entry.renderer.vertical_pass_count != 1 {
+		fmt.panicf("unchanged backdrop prefix did not reuse its completed output")
+	}
+	backdrop_probe_submit(display, 7)
+	initial_prefix_generation := backdrop_entry.plan.source_generation
+	commands[2] = alicorn.paint_surface_command(1, {32, 12, 12, 40}, viewport, alicorn.Color{0, 1, 0, 1})
+	display.revision += 1
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.backdrop_compositor, &state.text_runtime, display, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("changed backdrop prefix preparation failed: %v", result)
+	}
+	backdrop_entry = backdrop_probe_entry()
+	if backdrop_entry == nil || backdrop_entry.renderer.cache_hits != 1 ||
+	   backdrop_entry.plan.source_generation == initial_prefix_generation ||
+	   backdrop_entry.renderer.mesh_rebuild_count != 1 {
+		fmt.panicf("changed backdrop prefix counters differ: cache=%d capture=%d horizontal=%d vertical=%d mesh=%d",
+			backdrop_entry.renderer.cache_hits,
+			backdrop_entry.renderer.capture_count,
+			backdrop_entry.renderer.horizontal_pass_count,
+			backdrop_entry.renderer.vertical_pass_count,
+			backdrop_entry.renderer.mesh_rebuild_count)
+	}
+	backdrop_probe_submit(display, 8)
+	backdrop_entry = backdrop_probe_entry()
+	if backdrop_entry.renderer.capture_count != 2 ||
+	   backdrop_entry.renderer.horizontal_pass_count != 2 || backdrop_entry.renderer.vertical_pass_count != 2 ||
+	   backdrop_entry.renderer.composite_count != 3 {
+		fmt.panicf("changed backdrop prefix did not encode a new capture/filter result")
+	}
+	retirement_serial := state.backdrop_completion_serial
+	old_width, old_height := backdrop_entry.renderer.set.width, backdrop_entry.renderer.set.height
+	if backdrop_entry.renderer.completed_serial >= retirement_serial {
+		fmt.panicf("backdrop resize fixture must keep the prior texture set in flight")
+	}
+	resized_region := alicorn.Rect{18, 18, 28, 28}
+	commands[3] = alicorn.paint_backdrop_effect_command(alicorn.Node_ID(2), resized_region, clip, alicorn.backdrop_blur(2))
+	commands[4] = alicorn.paint_surface_command(2, resized_region, clip, alicorn.Color{1, 1, 1, 0.12})
+	display.revision += 1
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.backdrop_compositor, &state.text_runtime, display, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("resized backdrop preparation failed: %v", result)
+	}
+	backdrop_entry = backdrop_probe_entry()
+	backdrop := &backdrop_entry.renderer
+	if !backdrop_entry.ready || backdrop.set.width == old_width && backdrop.set.height == old_height ||
+	   len(backdrop.retired) != 1 || backdrop.retired[0].retire_after_serial != retirement_serial ||
+	   backdrop.resident_bytes <= backdrop.set.bytes {
+		fmt.panicf("resized backdrop textures were not retained behind the prior completion serial")
+	}
+	retired_bytes := backdrop.retired[0].set.bytes
+	backdrop_probe_submit(display, 9)
+	fmt.printf("[webgpu-feasibility] backdrop resize retirement queued old=%dx%d old_bytes=%d new=%dx%d retired=%d retire_after=%d\n",
+		old_width, old_height, retired_bytes, backdrop.set.width, backdrop.set.height,
+		len(backdrop.retired), backdrop.retired[0].retire_after_serial)
+
+	// The second marker's captured prefix must contain the first marker's
+	// composite. Compare against the same paint list with only the first marker
+	// removed; pixels inside the second effect's clip should then differ.
+	multi_commands := make([dynamic]alicorn.Paint_Command, len(commands)+2, allocator=context.temp_allocator)
+	copy(multi_commands[:], commands[:])
+	second_region := alicorn.Rect{28, 20, 24, 24}
+	append(&multi_commands,
+		alicorn.paint_backdrop_effect_command(alicorn.Node_ID(3), second_region, second_region, alicorn.backdrop_blur(2)),
+		alicorn.paint_surface_command(3, second_region, second_region, alicorn.Color{1, 1, 1, 0.12}),
+	)
+	multi_display := alicorn.Paint_Display_List_View{commands=multi_commands[:], revision=display.revision+1}
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.backdrop_compositor, &state.text_runtime, multi_display, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("two-marker backdrop preparation failed: %v", result)
+	}
+	first_entry := backdrop_probe_entry(alicorn.Node_ID(2))
+	second_entry := backdrop_probe_entry(alicorn.Node_ID(3))
+	if first_entry == nil || second_entry == nil || !first_entry.ready || !second_entry.ready ||
+	   len(state.backdrop_compositor.backdrops) != 2 ||
+	   first_entry.renderer.resident_bytes+second_entry.renderer.resident_bytes > webgpu_renderer.WEBGPU_BACKDROP_EFFECT_RESIDENT_BUDGET_BYTES {
+		fmt.panicf("two-marker backdrop cache did not stay ready within its aggregate byte budget")
+	}
+	first_composites_before := first_entry.renderer.composite_count
+	second_composites_before := second_entry.renderer.composite_count
+	backdrop_probe_submit(multi_display, 12)
+	first_entry = backdrop_probe_entry(alicorn.Node_ID(2))
+	second_entry = backdrop_probe_entry(alicorn.Node_ID(3))
+	if first_entry.renderer.composite_count != first_composites_before+2 ||
+	   second_entry.renderer.composite_count != second_composites_before+1 {
+		fmt.panicf("two-marker backdrop prefix did not composite each earlier effect in retained order")
+	}
+	without_first_marker := make([dynamic]alicorn.Paint_Command, 0, len(multi_commands)-1, allocator=context.temp_allocator)
+	for command, index in multi_commands {
+		if index != 3 { append(&without_first_marker, command) }
+	}
+	without_first_display := alicorn.Paint_Display_List_View{
+		commands=without_first_marker[:], revision=multi_display.revision+1,
+	}
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.backdrop_compositor, &state.text_runtime, without_first_display, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("two-marker no-first-effect comparison preparation failed: %v", result)
+	}
+	second_entry = backdrop_probe_entry(alicorn.Node_ID(3))
+	if second_entry == nil || !second_entry.ready { fmt.panicf("later backdrop effect should remain enabled without an earlier effect") }
+	backdrop_probe_submit(without_first_display, 13)
+	fmt.println("[webgpu-feasibility] multiple backdrop markers encoded in retained paint order; pixel comparison queued")
+
+	// A valid plan whose three textures exceed the renderer budget must skip
+	// only the effect marker; ordinary paint after it must match paint with no
+	// marker exactly. The source and target here remain within GPU dimensions.
+	huge_region := alicorn.Rect{0, 0, 1600, 1600}
+	fallback_generation := cpu_renderer.Backdrop_Effect_Prefix_Generation_For_Runtime(
+		&state.text_runtime, commands[:3], huge_region, viewport, 1, 1, 2,
+	)
+	fallback_plan, fallback_plan_ok := cpu_renderer.Backdrop_Effect_Plan_Make(cpu_renderer.Backdrop_Effect_Request{
+		enabled=true, key=u64(alicorn.Node_ID(2)), source_generation=fallback_generation,
+		region=huge_region, clip=viewport, scale=1, sigma=2, depth=1,
+	})
+	fallback_bytes := u64(fallback_plan.width)*u64(fallback_plan.height)*20 + webgpu_renderer.WEBGPU_BACKDROP_EFFECT_VERTEX_BYTES
+	if !fallback_plan_ok || !fallback_plan.active || fallback_bytes <= webgpu_renderer.WEBGPU_BACKDROP_EFFECT_RESIDENT_BUDGET_BYTES {
+		fmt.panicf("budget fallback fixture must produce a valid plan above the renderer's bounded texture budget")
+	}
+	commands[3] = alicorn.paint_backdrop_effect_command(alicorn.Node_ID(2), huge_region, viewport, alicorn.backdrop_blur(2))
+	commands[4] = alicorn.paint_surface_command(2, huge_region, viewport, alicorn.Color{1, 1, 1, 0.12})
+	display.revision += 1
+	resident_before_fallback := backdrop.resident_bytes
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.backdrop_compositor, &state.text_runtime, display, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("over-budget backdrop fallback preparation failed: %v", result)
+	}
+	backdrop_entry = backdrop_probe_entry()
+	if backdrop_entry.ready || backdrop.resident_bytes != resident_before_fallback ||
+	   len(backdrop.retired) != 1 {
+		fmt.panicf("over-budget backdrop should preserve existing resources and skip only the effect marker")
+	}
+	backdrop_probe_submit(display, 10)
+	fallback_commands := make([dynamic]alicorn.Paint_Command, 0, 4, allocator=context.temp_allocator)
+	for command, index in commands {
+		if index != 3 { append(&fallback_commands, command) }
+	}
+	// The display sequence changed when the marker was omitted, so give the
+	// renderer a distinct revision and rebuild command-indexed draw records.
+	fallback_display := alicorn.Paint_Display_List_View{commands=fallback_commands[:], revision=display.revision+1}
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.backdrop_compositor, &state.text_runtime, fallback_display, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok {
+		fmt.panicf("ordinary backdrop fallback comparison preparation failed: %v", result)
+	}
+	backdrop_probe_submit(fallback_display, 11)
+	fmt.printf("[webgpu-feasibility] backdrop WebGPU prefix cache PASS capture=%d filters=%d/%d composite=%d cache_hits=%d mesh_rebuilds=%d texture_bytes=%d cache_budget=%d resize_retired=%d budget_fallback_bytes=%d\n",
+		backdrop_entry.renderer.capture_count,
+		backdrop_entry.renderer.horizontal_pass_count,
+		backdrop_entry.renderer.vertical_pass_count,
+		backdrop_entry.renderer.composite_count,
+		backdrop_entry.renderer.cache_hits,
+		backdrop_entry.renderer.mesh_rebuild_count,
+		backdrop_entry.renderer.resident_bytes,
+		webgpu_renderer.WEBGPU_BACKDROP_EFFECT_RESIDENT_BUDGET_BYTES,
+		len(backdrop_entry.renderer.retired), fallback_bytes)
+}
+
+backdrop_probe_submit :: proc(display: alicorn.Paint_Display_List_View, readback_slot: int) {
+	if readback_slot < 0 || readback_slot >= READBACK_TARGET_COUNT { fmt.panicf("backdrop probe readback slot is out of range") }
+	encoder := wgpu.DeviceCreateCommandEncoder(state.device)
+	if encoder == nil { fmt.panicf("Alicorn backdrop effect command encoder creation failed") }
+	if result := webgpu_renderer.Compositor_Encode(
+		&state.backdrop_compositor, &state.text_runtime, display, state.backdrop_offscreen_view,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1, encoder, true, wgpu.Color{0.04, 0.06, 0.08, 1},
+	); result != .Ok {
+		wgpu.CommandEncoderRelease(encoder)
+		webgpu_renderer.Compositor_Abort_Submission(&state.backdrop_compositor)
+		fmt.panicf("Alicorn backdrop effect compositor encoding failed: %v", result)
+	}
+	layout := wgpu.TexelCopyBufferLayout{
+		bytesPerRow=READBACK_BYTES_PER_ROW,
+		rowsPerImage=READBACK_HEIGHT,
+		offset=u64(readback_slot)*READBACK_BUFFER_BYTES,
+	}
+	source := wgpu.TexelCopyTextureInfo{texture=state.backdrop_offscreen_texture, aspect=.All}
+	destination := wgpu.TexelCopyBufferInfo{layout=layout, buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(encoder, &source, &destination,
+		&wgpu.Extent3D{width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1})
+	command := wgpu.CommandEncoderFinish(encoder)
+	wgpu.CommandEncoderRelease(encoder)
+	if command == nil {
+		webgpu_renderer.Compositor_Abort_Submission(&state.backdrop_compositor)
+		fmt.panicf("backdrop effect command finish failed")
+	}
+	wgpu.QueueSubmit(state.queue, {command})
+	wgpu.CommandBufferRelease(command)
+	serial := webgpu_renderer.Compositor_Commit_Submission(&state.backdrop_compositor, &state.text_runtime)
+	if serial == 0 { fmt.panicf("backdrop effect frame did not receive a completion serial") }
+	state.backdrop_completion_serial = serial
+}
+
+// Build a real retained paint list for the first production WebGPU slice. The
+// nested blue surface intentionally exceeds its clipped red parent, so pixels
+// outside that parent verify that shared CPU geometry and GPU scissor agree.
+build_solid_runtime :: proc() {
+	state.solid_runtime = alicorn.new_runtime(alicorn.Rect{0, 0, f32(READBACK_WIDTH), f32(READBACK_HEIGHT)})
+	state.solid_runtime_ready = true
+	alicorn.invalidate_root(&state.solid_runtime, "WebGPU solid renderer feasibility fixture")
+	ui, should_build := alicorn.begin_frame(&state.solid_runtime)
+	if !should_build { fmt.panicf("Alicorn solid fixture runtime did not accept its initial description") }
+	alicorn.container_begin(
+		&ui, .Root, label="webgpu-solid-root",
+		style=alicorn.layout_style(.Column, width=f32(READBACK_WIDTH), height=f32(READBACK_HEIGHT)),
+		color=alicorn.Color{0.04, 0.08, 0.12, 1},
+	)
+	alicorn.container_begin(
+		&ui, .Container, label="webgpu-solid-clipped-parent",
+		style=alicorn.layout_style(width=36, height=36, clip=true),
+		color=alicorn.Color{1, 0, 0, 0.5},
+	)
+	alicorn.container_begin(
+		&ui, .Container, label="webgpu-solid-overlapping-child",
+		style=alicorn.layout_style(width=48, height=48),
+		color=alicorn.Color{0, 0, 1, 0.5},
+	)
+	alicorn.container_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	view, view_ok := alicorn.paint_display_list(&state.solid_runtime)
+	if !view_ok || len(view.commands) != 3 {
+		fmt.panicf("Alicorn solid fixture expected three retained surface commands, got %d", len(view.commands))
+	}
+}
+
+// A real runtime Text_Paint command exercises Alicorn's shaped glyphs, Runa
+// atlas residency, shared CPU glyph geometry, WebGPU WGSL sampling, and retained
+// cache. It intentionally has a separate readback target while the composed
+// renderer API is being assembled; no app-owned text geometry is used here.
+build_text_runtime :: proc() {
+	state.text_runtime = alicorn.new_runtime(alicorn.Rect{0, 0, f32(READBACK_WIDTH), f32(READBACK_HEIGHT)})
+	state.text_runtime_ready = true
+	if !alicorn.text_engine_load_font_role(&state.text_runtime.text_engine, .UI, FONT_DATA) {
+		fmt.panicf("Alicorn text fixture could not load the bundled UI font")
+	}
+	alicorn.invalidate_root(&state.text_runtime, "WebGPU text renderer feasibility fixture")
+	ui, should_build := alicorn.begin_frame(&state.text_runtime)
+	if !should_build { fmt.panicf("Alicorn text fixture runtime did not accept its initial description") }
+	alicorn.container_begin(
+		&ui, .Root, label="webgpu-text-root",
+		style=alicorn.layout_style(.Column, width=f32(READBACK_WIDTH), height=f32(READBACK_HEIGHT), clip=true),
+	)
+	alicorn.text(
+		&ui, "WebGPU text", key=alicorn.key_string("webgpu-text-sample"),
+		style=alicorn.layout_style(width=f32(READBACK_WIDTH-2), height=24),
+		text_style=alicorn.Text_Style{font_size=18, overflow=.Clip},
+		color=alicorn.Color{0.95, 0.88, 0.70, 1},
+	)
+	// These surfaces exercise the existing CPU material tessellator through
+	// the shared solid WGSL path, including semantic gradient resolution.
+	probe_material := alicorn.style_material_register(&state.text_runtime, alicorn.Style_Material{
+		kind=.Analytic_Relief,
+		bevel_width=2,
+		bevel_strength=0.8,
+		inner_shadow_strength=0.5,
+	})
+	if probe_material == alicorn.MATERIAL_FLAT { fmt.panicf("Alicorn material fixture could not register analytic relief") }
+	accessibility_probe_material := alicorn.style_material_register(&state.text_runtime, alicorn.Style_Material{
+		kind=.Analytic_Relief,
+		bevel_width=0.5,
+		bevel_strength=0.2,
+		inner_shadow_strength=0.2,
+		outer_shadow_strength=0.4,
+		outer_shadow_radius=2,
+	})
+	if accessibility_probe_material == alicorn.MATERIAL_FLAT {
+		fmt.panicf("Alicorn material fixture could not register the accessibility variant source")
+	}
+	alicorn.container_begin(
+		&ui, .Container, label="webgpu-material-probes",
+		style=alicorn.layout_style(.Row, width=f32(READBACK_WIDTH), height=18, gap=1),
+	)
+	state.compositor_material_surface_ids[0] = alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("webgpu-material-gradient"), label="webgpu-material-gradient",
+		style=alicorn.layout_style(width=20, height=18),
+		fill=alicorn.Color{0.9, 0.1, 0.1, 1},
+		gradient=alicorn.surface_gradient_to(alicorn.surface_core_color_role(.Accent), .Horizontal),
+	)
+	alicorn.surface_end(&ui)
+	state.compositor_material_surface_ids[1] = alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("webgpu-material-raised"), label="webgpu-material-raised",
+		style=alicorn.layout_style(width=14, height=18),
+		material=probe_material, physical_height=1,
+		fill=alicorn.Color{0.4, 0.4, 0.4, 1},
+	)
+	issue248_stack := alicorn.Issue248_Surface_Effect_Stack{count=1, layers=[4]alicorn.Issue248_Surface_Effect_Layer{
+		{kind=.Stroke, inset=4, stroke_fill=alicorn.Color{0, 0, 0, 0},
+			stroke=alicorn.Paint_Stroke{color=alicorn.Color{0.95, 0.05, 0.85, 1}, width=1.5},
+			stroke_placement=.Inside},
+		{}, {}, {},
+	}}
+	if !alicorn.issue248_surface_effect_stack_set(&state.text_runtime, state.compositor_material_surface_ids[1], issue248_stack) {
+		fmt.panicf("issue 248 WebGPU retained effect declaration failed")
+	}
+	alicorn.surface_end(&ui)
+	state.compositor_material_surface_ids[2] = alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("webgpu-material-recessed"), label="webgpu-material-recessed",
+		style=alicorn.layout_style(width=13, height=18),
+		material=probe_material, physical_height=-1,
+		fill=alicorn.Color{0.4, 0.4, 0.4, 1},
+	)
+	alicorn.surface_end(&ui)
+	accessibility_scope := alicorn.style_environment_push(&ui, alicorn.Style_Environment{
+		accessibility=alicorn.Accessibility_Appearance_Preferences{
+			increased_contrast=true,
+			reduce_transparency=true,
+		},
+		accessibility_set=true,
+	})
+	state.compositor_material_surface_ids[3] = alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("webgpu-material-accessibility-rounded"), label="webgpu-material-accessibility-rounded",
+		style=alicorn.layout_style(width=13, height=18),
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{5, 1, 5, 1}),
+		material=accessibility_probe_material, physical_height=1,
+		fill=alicorn.Color{0.4, 0.4, 0.4, 1},
+	)
+	alicorn.surface_end(&ui)
+	alicorn.style_environment_pop(&ui, accessibility_scope)
+	alicorn.container_end(&ui)
+	alicorn.container_begin(
+		&ui, .Container, label="webgpu-custom-surface-probes",
+		style=alicorn.layout_style(.Row, width=f32(READBACK_WIDTH), height=18, gap=1),
+	)
+	state.compositor_custom_surface_ids[0] = alicorn.gpu_geometry_surface(
+		&ui, "webgpu-custom-geometry", alicorn.layout_style(width=20, height=18),
+	)
+	state.compositor_custom_surface_ids[1] = alicorn.gpu_surface(
+		&ui, "webgpu-custom-waveform", alicorn.Rect{0, 0, 18, 18}, 18, 18, 1,
+	)
+	alicorn.container_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	for index in 0..<len(state.compositor_material_surface_ids) {
+		surface_id := state.compositor_material_surface_ids[index]
+		node, found := state.text_runtime.nodes[surface_id]
+		if !found || node == nil || surface_id == 0 {
+			fmt.panicf("Alicorn material fixture surface %d was not retained", index)
+		}
+		state.compositor_material_surface_bounds[index] = node.bounds
+	}
+	accessibility_surface := state.text_runtime.semantic_surfaces[state.compositor_material_surface_ids[3]]
+	resolved_accessibility_material, accessibility_material_ok := alicorn.style_material_resolve(
+		&state.text_runtime, accessibility_surface.material,
+	)
+	state.material_accessibility_variant_passed = accessibility_material_ok &&
+		resolved_accessibility_material.bevel_width >= 1.5 &&
+		resolved_accessibility_material.bevel_strength >= 0.75 &&
+		resolved_accessibility_material.outer_shadow_strength == 0
+	if !state.material_accessibility_variant_passed {
+		fmt.panicf("increased contrast/reduced transparency did not resolve the expected rounded material variant: %v", resolved_accessibility_material)
+	}
+	geometry_rectangles := [1]alicorn.GPU_Surface_Filled_Rectangle{{
+		bounds={9, 10, 4, 5}, color={1, 0.1, 0.05, 1},
+	}}
+	geometry_segments := [1]alicorn.GPU_Surface_Line_Segment{{
+		start={8, 3}, end={14, 3}, thickness=2, color={0.1, 0.9, 0.2, 1},
+	}}
+	geometry_circles := [1]alicorn.GPU_Surface_Filled_Circle{{
+		center={15, 5}, radius=3, color={0.1, 0.2, 0.95, 1},
+	}}
+	geometry_markers := [1]alicorn.GPU_Surface_Point_Marker{{
+		center={19, 13}, diameter=6, color={0.95, 0.65, 0.1, 1},
+	}}
+	if !alicorn.gpu_surface_update_geometry_with_rectangles_and_markers(
+		&state.text_runtime, state.compositor_custom_surface_ids[0],
+		geometry_rectangles[:], geometry_segments[:], geometry_circles[:], geometry_markers[:],
+	) { fmt.panicf("Alicorn custom geometry fixture payload was rejected") }
+	waveform_samples := [2]f32{0, 1}
+	if !alicorn.gpu_surface_update(&state.text_runtime, state.compositor_custom_surface_ids[1], waveform_samples[:]) {
+		fmt.panicf("Alicorn waveform fixture payload was rejected")
+	}
+	display, display_ok := alicorn.paint_display_list(&state.text_runtime)
+	if !display_ok || len(display.commands) == 0 {
+		fmt.panicf("Alicorn text fixture expected retained text paint commands")
+	}
+	issue248_commands := 0
+	for command in display.commands {
+		if command.owner == state.compositor_material_surface_ids[1] && command.issue248_effect_layer_index > 0 {
+			issue248_commands += 1
+		}
+	}
+	if issue248_commands != 1 {
+		fmt.panicf("issue 248 WebGPU fixture expected one retained effect paint product, got %d", issue248_commands)
+	}
+}
+
+controlled_text_readback_describe :: proc() -> alicorn.Node_ID {
+	fixture := &state.controlled_text_readback
+	ui, should_build := alicorn.begin_frame(&fixture.runtime)
+	if !should_build { fmt.panicf("controlled WebGPU text fixture did not accept its description") }
+	alicorn.container_begin(
+		&ui, .Root, label="controlled-webgpu-text-root",
+		key=alicorn.key_string("controlled-webgpu-text-root"),
+		style=alicorn.layout_style(.Column, width=50, height=48, clip=true),
+	)
+	field := alicorn.text_field_controlled(
+		&ui, &fixture.query,
+		key=alicorn.key_string("controlled-webgpu-text-field"),
+		style=alicorn.layout_style(.Row, width=50, height=32),
+		text_style=alicorn.Text_Style{font_size=14, overflow=.Clip},
+	)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	return field.node
+}
+
+// This is an end-to-end regression for the retained controlled-field path:
+// start empty, commit text through Runtime input, let the public controlled
+// API adopt it on the next description, then render its real text paint to
+// WebGPU at 1.25x for asynchronous pixel readback.
+build_controlled_text_readback :: proc() {
+	fixture := &state.controlled_text_readback
+	fixture.runtime = alicorn.new_runtime(alicorn.Rect{0, 0, 50, 48})
+	fixture.runtime_ready = true
+	if !alicorn.text_engine_load_font_role(&fixture.runtime.text_engine, .UI, FONT_DATA) {
+		fmt.panicf("controlled WebGPU text fixture could not load the bundled UI font")
+	}
+	query, query_ok := alicorn.text_field_buffer_init("", context.allocator)
+	if !query_ok { fmt.panicf("controlled WebGPU text fixture could not initialize its query buffer") }
+	fixture.query = query
+	renderer, renderer_ok := webgpu_renderer.Text_Create(state.device, state.queue, .RGBA8Unorm)
+	if !renderer_ok { fmt.panicf("controlled WebGPU text renderer initialization failed") }
+	fixture.renderer = renderer
+	alicorn.invalidate_root(&fixture.runtime, "controlled WebGPU query field initial description")
+	fixture.field = controlled_text_readback_describe()
+	if fixture.field == 0 { fmt.panicf("controlled WebGPU text fixture did not retain its field") }
+	if !alicorn.focus(&fixture.runtime, fixture.field) {
+		fmt.panicf("controlled WebGPU text fixture could not focus its field")
+	}
+	change := alicorn.process_text_input(&fixture.runtime, fixture.field, "browse")
+	alicorn.text_change_destroy(&fixture.runtime, &change)
+	alicorn.invalidate_root(&fixture.runtime, "controlled WebGPU query committed input")
+	updated_field := controlled_text_readback_describe()
+	value, value_ok := alicorn.text_field_value(&fixture.runtime, updated_field)
+	retained, retained_ok := fixture.runtime.nodes[updated_field]
 	if updated_field != fixture.field || !value_ok || value != "browse" || fixture.query.text != value ||
 	   !retained_ok || !retained.text_run_valid || retained.text_run.value != value {
 		fmt.panicf("controlled WebGPU committed text did not reach a current retained glyph run")
