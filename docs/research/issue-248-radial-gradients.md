@@ -124,8 +124,8 @@ performance remain outstanding.
 | Native SDL_GPU entry semantic check | Passed with the pinned AccessKit cache |
 | WebGPU feasibility example semantic check | Passed with the pinned AccessKit cache |
 | Native SDL_GPU test suite | 160 passed after reconciling with current master |
-| SDL_GPU full-interior analytic radial oracle | Added; GPU readback blocked here because SDL reports no displays |
-| WebGPU full-interior analytic radial oracle | Added; semantic check passed, native/browser execution pending |
+| SDL_GPU full-interior analytic radial oracle | Hosted Metal readback passed; local GPU execution is blocked because SDL reports no displays |
+| WebGPU full-interior analytic radial oracle | Semantic check passed; hosted Metal and ANGLE radial readbacks passed; broader ANGLE composition and Lavapipe/SwiftShader device-loss issues remain |
 | SDL_GPU Metal radial readback | 28/28 analytic and 4/4 shape comparisons passed at 1×, 1.25×, 1.5×, and 2×; maximum delta 1/255 |
 | WebGPU Metal radial readback | Passed |
 | Native WebGPU Vulkan radial sample | Passed; infrastructure rerun passed after package-install errors |
