@@ -19,6 +19,17 @@ stop evaluator clamps samples outside the ellipse. Invalid bounds, radii, or
 sample coordinates return finite fallback coordinates. Finite extreme
 coordinates saturate instead of overflowing the renderer input.
 
+The finite GPU-coordinate contract is explicit: both radii must be at least
+`1e-18` of the owner dimension. Because centers are constrained to `[0, 1]`,
+this bounds in-owner field components to `1e18`, whose squared pair remains
+finite in f32. Vertex coordinates stay signed and affine through rasterizer
+interpolation; the shader clamps radial distance only after interpolation.
+For an extreme finite point outside this supported range, each field component
+saturates independently to signed `1e18`. Invalid or nonfinite inputs resolve
+to finite fallback values. This avoids collapsing all four rectangular
+corners to the same radial coordinate before the fragment shader can evaluate
+the field.
+
 Gradient identity is split in two. The sparse Runtime sidecar interns only the
 immutable stop definition; each owner stores its field kind and linear axis or
 radial center/radii. Linear and radial fields with identical stops therefore
@@ -46,10 +57,7 @@ uses a 16-step mesh for rectangular triangles and eight radial bands per rounded
 fan wedge, plus its existing antialias fringe. It samples the same field at
 each vertex while keeping rounded fallback geometry below 3,000 vertices per
 surface. It is a visual fallback and is not used as the exact pixel oracle for
-radial shader execution. The native validator instead
-checks actual shader readback at the field center and an interior sample,
-evaluated at the same pixel-center coordinate. It includes a per-corner rounded
-owner and tests 1×, 1.25×, 1.5×, and 2× target scales.
+radial shader execution.
 
 The SDL_GPU Metal runs exposed two oracle mismatches. First, the radial stop
 colors have alpha 0.88, but the assertion compared the readback with the raw
@@ -63,10 +71,17 @@ separate `t=0.47` sample verifies a changing radial interval. The unchanged
 strict per-channel tolerance is retained. Hosted SDL_GPU Metal readback passed
 at 1×, 1.25×, 1.5×, and 2× in [run 46238782143](https://github.com/Carnival-Science/Alicorn/actions/runs/46238782143).
 
-The WebGPU feasibility fixture adds an off-center rounded radial surface to the
-offscreen narrow-stop probe. It requires a draw through the gradient shader
-and checks the sampled output against the shared field evaluator. This probe is
-separate from direct-vs-retained linear composition parity.
+The radial GPU coordinate regression adds a six-vertex rectangle whose
+centered ellipse is fully contained by the owner, four additional rectangular
+cases with the highlight near each corner, and a rounded surface sharing the
+same field as a rectangle. SDL_GPU compares every interior readback pixel at
+1×, 1.25×, 1.5× and 2× against the analytic point evaluator; it also compares
+the common interior of the same-field rectangle and rounded surface. The
+WebGPU fixture adds the contained-ellipse rectangle and same-field rounded
+surface to its offscreen narrow-stop probe and uses the full-interior analytic
+oracle. Both fixtures require shader-backed draws, so CPU fallback output
+cannot mask a vertex-coordinate regression. These probes are separate from
+direct-vs-retained linear composition parity.
 
 Hosted native WebGPU Vulkan readback passed the radial field sample and the
 linear composition parity check in [run 46238782270](https://github.com/Carnival-Science/Alicorn/actions/runs/46238782270).
@@ -83,11 +98,14 @@ but that smoke is not radial-gradient parity coverage.
 
 | Check | Result in this worktree |
 | --- | --- |
-| Runtime sidecar and field tests | 544 passed |
+| Runtime sidecar and field tests | 545 passed |
 | CPU renderer tests, including fallback highlight, cache invalidation, and shared identity | 32 passed |
 | WebGPU renderer unit tests | 10 passed |
-| Native SDL_GPU package semantic check | Passed with cached AccessKit binding |
-| WebGPU feasibility example semantic check | Passed with cached AccessKit binding |
+| Native SDL_GPU entry semantic check | Passed with the pinned AccessKit cache |
+| WebGPU feasibility example semantic check | Passed with the pinned AccessKit cache |
+| Native SDL_GPU test suite | 159 passed |
+| SDL_GPU full-interior analytic radial oracle | Added; GPU readback blocked here because SDL reports no displays |
+| WebGPU full-interior analytic radial oracle | Added; semantic check passed, native/browser execution pending |
 | SDL_GPU Metal radial readback | Passed at 1×, 1.25×, 1.5×, and 2× |
 | Native WebGPU Vulkan radial sample | Passed; linear composition parity also passed |
 | Browser WebGPU radial sample | Passed under ANGLE; broader composition/device-loss checks remain failing |

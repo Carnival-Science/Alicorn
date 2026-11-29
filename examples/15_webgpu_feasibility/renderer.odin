@@ -477,6 +477,14 @@ issue248_webgpu_radial_gradient :: proc() -> alicorn.issue248_radial_gradient {
 	}
 }
 
+issue248_webgpu_radial_oracle_gradient :: proc() -> alicorn.issue248_radial_gradient {
+	linear := issue248_webgpu_gradient()
+	return alicorn.issue248_radial_gradient{
+		center={0.5, 0.5}, radii={0.22, 0.28},
+		count=linear.count, stops=linear.stops,
+	}
+}
+
 issue248_webgpu_parity_describe :: proc(
 	rt: ^alicorn.Runtime,
 	integrated: bool,
@@ -628,6 +636,38 @@ issue248_webgpu_narrow_gradient_describe :: proc(rt: ^alicorn.Runtime) -> bool {
 	}
 	state.issue248_narrow_radial_owner = radial_owner
 	alicorn.surface_end(&ui)
+	oracle_gradient := issue248_webgpu_radial_oracle_gradient()
+	oracle_shape := alicorn.Surface_Shape{kind=.Rectangle}
+	oracle_rectangle := alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-webgpu-radial-oracle-rectangle"),
+		style=alicorn.layout_style(.Column, width=26, height=26, clip=true),
+		shape=oracle_shape,
+		fill=oracle_gradient.stops[0].color,
+		label="centered contained radial rectangle oracle",
+	)
+	if oracle_rectangle == 0 || !alicorn.issue248_surface_radial_gradient_set(
+		&state.issue248_narrow_runtime, oracle_rectangle, oracle_gradient,
+	) || !alicorn.position_child(&ui, oracle_rectangle, alicorn.positioned(3, 34, clip=true)) {
+		return false
+	}
+	state.issue248_narrow_radial_rectangle_owner = oracle_rectangle
+	alicorn.surface_end(&ui)
+	oracle_rounded := alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-webgpu-radial-oracle-rounded"),
+		style=alicorn.layout_style(.Column, width=26, height=26, clip=true),
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{7, 2, 6, 3}),
+		fill=oracle_gradient.stops[0].color,
+		label="matching radial rounded rectangle oracle",
+	)
+	if oracle_rounded == 0 || !alicorn.issue248_surface_radial_gradient_set(
+		&state.issue248_narrow_runtime, oracle_rounded, oracle_gradient,
+	) || !alicorn.position_child(&ui, oracle_rounded, alicorn.positioned(34, 34, clip=true)) {
+		return false
+	}
+	state.issue248_narrow_radial_rounded_owner = oracle_rounded
+	alicorn.surface_end(&ui)
 	alicorn.container_end(&ui)
 	alicorn.end_frame(&ui)
 	return true
@@ -742,15 +782,20 @@ issue248_webgpu_parity_encode :: proc(encoder: wgpu.CommandEncoder) {
 	if !state.issue248_webgpu_narrow_shader_used {
 		fmt.panicf("issue 248 WebGPU close-stop probe did not use the gradient shader")
 	}
-	state.issue248_webgpu_radial_shader_used = false
+	radial_top_shader_used, radial_rectangle_shader_used, radial_rounded_shader_used := false, false, false
 	for draw in state.issue248_narrow_compositor.solid.draws {
-		if draw.command_index >= 0 && draw.command_index < len(narrow_display.commands) &&
-		   narrow_display.commands[draw.command_index].owner == state.issue248_narrow_radial_owner && draw.gradient_index > 0 {
-			state.issue248_webgpu_radial_shader_used = true
+		if draw.command_index < 0 || draw.command_index >= len(narrow_display.commands) || draw.gradient_index == 0 {
+			continue
 		}
+		draw_owner := narrow_display.commands[draw.command_index].owner
+		if draw_owner == state.issue248_narrow_radial_owner { radial_top_shader_used = true }
+		if draw_owner == state.issue248_narrow_radial_rectangle_owner { radial_rectangle_shader_used = true }
+		if draw_owner == state.issue248_narrow_radial_rounded_owner { radial_rounded_shader_used = true }
 	}
+	state.issue248_webgpu_radial_shader_used = radial_top_shader_used &&
+		radial_rectangle_shader_used && radial_rounded_shader_used
 	if !state.issue248_webgpu_radial_shader_used {
-		fmt.panicf("issue 248 WebGPU radial fixture did not execute the gradient shader")
+		fmt.panicf("issue 248 WebGPU radial fixture did not execute every rectangle and rounded gradient shader draw")
 	}
 	state.issue248_coordinate_compositor.solid.gradient_coordinate_diagnostic = true
 	if result := webgpu_renderer.Compositor_Prepare(
@@ -852,6 +897,97 @@ issue248_webgpu_report_mismatch_coordinates :: proc(left, right: []u8) {
 		"other_mismatches", other_region)
 }
 
+issue248_webgpu_radial_analytic_compare :: proc(
+	pixels: []u8,
+	base_offset: int,
+	owner: alicorn.Node_ID,
+	gradient: alicorn.issue248_radial_gradient,
+	margin: int,
+) -> (bounds: alicorn.Rect, passed: bool) {
+	display, display_ok := alicorn.paint_display_list(&state.issue248_narrow_runtime)
+	if !display_ok { return }
+	owner_found := false
+	for command in display.commands {
+		if command.owner == owner && command.semantic_surface_gradient {
+			bounds = cpu_renderer.Solid_Unclipped_Pixel_Bounds(command, 1, 1)
+			owner_found = true
+			break
+		}
+	}
+	if !owner_found || len(pixels) < base_offset+READBACK_BUFFER_BYTES { return }
+	x0 := max(0, int(bounds.x)+margin)
+	y0 := max(0, int(bounds.y)+margin)
+	x1 := min(READBACK_WIDTH, int(bounds.x+bounds.w)-margin)
+	y1 := min(READBACK_HEIGHT, int(bounds.y+bounds.h)-margin)
+	if x1 <= x0 || y1 <= y0 { return }
+	different_pixels, max_delta := 0, 0
+	first_mismatch := false
+	for y in y0..<y1 {
+		for x in x0..<x1 {
+			t := alicorn.issue248_radial_gradient_coordinate(
+				bounds, gradient, [2]f32{f32(x)+0.5, f32(y)+0.5},
+			)
+			color := alicorn.issue248_radial_gradient_color_at(gradient, t)
+		expected := [4]u8{
+			u8(math.floor(clamp(color.r, 0, 1)*255+0.5)),
+			u8(math.floor(clamp(color.g, 0, 1)*255+0.5)),
+			u8(math.floor(clamp(color.b, 0, 1)*255+0.5)),
+			u8(math.floor(clamp(color.a, 0, 1)*255+0.5)),
+		}
+		actual := offscreen_pixel(pixels, x, y, base_offset)
+		pixel_delta := 0
+		for channel in 0..<4 {
+			pixel_delta = max(pixel_delta, abs(int(actual[channel])-int(expected[channel])))
+		}
+		max_delta = max(max_delta, pixel_delta)
+		if pixel_delta > 1 {
+			different_pixels += 1
+			if !first_mismatch {
+				fmt.eprintln("[webgpu-feasibility] issue248 radial analytic mismatch",
+					"owner", owner, "x", x, "y", y, "t", t, "expected", expected, "actual", actual)
+				first_mismatch = true
+			}
+		}
+		}
+	}
+	passed = different_pixels == 0
+	fmt.println("[webgpu-feasibility] issue248 radial full-interior analytic", "PASS" if passed else "FAIL",
+		"owner", owner, "samples", (x1-x0)*(y1-y0), "different_pixels_gt_1", different_pixels,
+		"max_channel_delta", max_delta)
+	return
+}
+
+issue248_webgpu_radial_shape_pair_compare :: proc(
+	pixels: []u8,
+	base_offset: int,
+	rectangle_bounds, rounded_bounds: alicorn.Rect,
+	margin: int,
+) -> bool {
+	if rectangle_bounds.w != rounded_bounds.w || rectangle_bounds.h != rounded_bounds.h { return false }
+	width, height := int(rectangle_bounds.w), int(rectangle_bounds.h)
+	if width <= margin*2 || height <= margin*2 { return false }
+	different_pixels, max_delta := 0, 0
+	for local_y in margin..<height-margin {
+		for local_x in margin..<width-margin {
+		rectangle_pixel := offscreen_pixel(pixels,
+				int(rectangle_bounds.x)+local_x, int(rectangle_bounds.y)+local_y, base_offset)
+		rounded_pixel := offscreen_pixel(pixels,
+				int(rounded_bounds.x)+local_x, int(rounded_bounds.y)+local_y, base_offset)
+		pixel_delta := 0
+		for channel in 0..<4 {
+			pixel_delta = max(pixel_delta, abs(int(rectangle_pixel[channel])-int(rounded_pixel[channel])))
+		}
+		max_delta = max(max_delta, pixel_delta)
+		if pixel_delta > 1 { different_pixels += 1 }
+		}
+	}
+	passed := different_pixels == 0
+	fmt.println("[webgpu-feasibility] issue248 radial shape-pair interior", "PASS" if passed else "FAIL",
+		"samples", (width-margin*2)*(height-margin*2), "different_pixels_gt_1", different_pixels,
+		"max_channel_delta", max_delta)
+	return passed
+}
+
 issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	if len(pixels) < READBACK_TOTAL_BYTES { return false }
 	direct_start := 17*READBACK_BUFFER_BYTES
@@ -905,10 +1041,27 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	fmt.println("[webgpu-feasibility] issue248 WebGPU radial field sample RESULT",
 		"PASS" if state.issue248_webgpu_radial_sample_passed else "FAIL",
 		"sample_t", radial_t, "pixel", radial_sample, "expected", radial_expected_pixel)
+	oracle_gradient := issue248_webgpu_radial_oracle_gradient()
+	rectangle_bounds, rectangle_analytic_passed := issue248_webgpu_radial_analytic_compare(
+		pixels, narrow_start, state.issue248_narrow_radial_rectangle_owner, oracle_gradient, 1,
+	)
+	rounded_bounds, rounded_analytic_passed := issue248_webgpu_radial_analytic_compare(
+		pixels, narrow_start, state.issue248_narrow_radial_rounded_owner, oracle_gradient, 9,
+	)
+	shape_pair_passed := rectangle_analytic_passed && rounded_analytic_passed &&
+		issue248_webgpu_radial_shape_pair_compare(pixels, narrow_start,
+			rectangle_bounds, rounded_bounds, 9)
+	state.issue248_webgpu_radial_oracle_passed = state.issue248_webgpu_radial_shader_used &&
+		rectangle_analytic_passed && rounded_analytic_passed && shape_pair_passed
+	fmt.println("[webgpu-feasibility] issue248 radial full oracle RESULT",
+		"PASS" if state.issue248_webgpu_radial_oracle_passed else "FAIL",
+		"rectangular", rectangle_analytic_passed, "rounded", rounded_analytic_passed,
+		"interior_shape_parity", shape_pair_passed)
 	composition_pass := equal && negative_rejected && state.issue248_webgpu_gradient_shader_used && gradient_visible
 	close_stop_pass := state.issue248_webgpu_narrow_shader_used && narrow_coordinate_ok &&
 		shader_interpolation_matches_reference && narrow_sample_matches_coordinate
-	pass := composition_pass && close_stop_pass && state.issue248_webgpu_radial_sample_passed
+	pass := composition_pass && close_stop_pass && state.issue248_webgpu_radial_sample_passed &&
+		state.issue248_webgpu_radial_oracle_passed
 	fmt.println("[webgpu-feasibility] issue248_webgpu_composition_parity RESULT", "PASS" if composition_pass else "FAIL",
 		"different_pixels_gt_1", different_pixels, "max_channel_delta", max_delta,
 		"negative_control_rejected", negative_rejected, "scenes", "direct-vs-retained",

@@ -32,6 +32,15 @@ ISSUE248_GRADIENT_GPU_CASES :: [4]Issue248_Gradient_GPU_Case{
 	{"narrow-stop-interval", .Horizontal, 4, {}, true, false},
 	{"radial-off-center-4-stop-per-corner", .None, 4, {13, 4, 9, 2}, false, true},
 }
+ISSUE248_RADIAL_GPU_CASES :: [7]Issue248_Radial_GPU_Case{
+	{"centered-contained-ellipse-rectangle", {0.5, 0.5}, {0.2, 0.25}, false},
+	{"highlight-near-top-left", {0.14, 0.18}, {0.12, 0.15}, false},
+	{"highlight-near-top-right", {0.86, 0.18}, {0.12, 0.15}, false},
+	{"highlight-near-bottom-left", {0.14, 0.82}, {0.12, 0.15}, false},
+	{"highlight-near-bottom-right", {0.86, 0.82}, {0.12, 0.15}, false},
+	{"same-field-rectangle", {0.5, 0.5}, {0.22, 0.28}, false},
+	{"same-field-rounded", {0.5, 0.5}, {0.22, 0.28}, true},
+}
 
 Issue248_Gradient_GPU_Case :: struct {
 	name: string,
@@ -40,6 +49,13 @@ Issue248_Gradient_GPU_Case :: struct {
 	corners: alicorn.Surface_Corner_Radii,
 	narrow_interval: bool,
 	radial: bool,
+}
+
+Issue248_Radial_GPU_Case :: struct {
+	name: string,
+	center: [2]f32,
+	radii: [2]f32,
+	rounded: bool,
 }
 
 Issue248_GPU_Case :: struct {
@@ -752,6 +768,236 @@ issue248_gpu_gradient_validation :: proc(
 	return true
 }
 
+issue248_gpu_radial_oracle_gradient :: proc(scenario: Issue248_Radial_GPU_Case) -> alicorn.issue248_radial_gradient {
+	gradient := alicorn.issue248_radial_gradient{
+		center=scenario.center, radii=scenario.radii, count=4,
+	}
+	gradient.stops[0] = {0, alicorn.Color{0.08, 0.18, 0.78, 1}}
+	gradient.stops[1] = {0.23, alicorn.Color{0.92, 0.25, 0.12, 1}}
+	gradient.stops[2] = {0.71, alicorn.Color{0.16, 0.82, 0.42, 1}}
+	gradient.stops[3] = {1, alicorn.Color{0.94, 0.78, 0.18, 1}}
+	return gradient
+}
+
+issue248_gpu_radial_oracle_describe :: proc(
+	rt: ^alicorn.Runtime,
+	scenario: Issue248_Radial_GPU_Case,
+) -> (owner: alicorn.Node_ID, ok: bool) {
+	if rt == nil { return }
+	alicorn.invalidate_root(rt, "issue 248 full-interior radial GPU oracle")
+	ui, build := alicorn.begin_frame(rt)
+	if !build { return }
+	alicorn.container_begin(
+		&ui, .Root,
+		key=alicorn.key_string("issue248-radial-oracle-root"),
+		style=alicorn.layout_style(.Column, width=ISSUE248_GPU_LOGICAL_WIDTH,
+			height=ISSUE248_GPU_LOGICAL_HEIGHT, padding=8, align=.Start),
+		color=alicorn.Color{0.035, 0.045, 0.065, 1},
+	)
+	shape := alicorn.Surface_Shape{kind=.Rectangle}
+	if scenario.rounded {
+		shape = alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{13, 5, 10, 3})
+	}
+	gradient := issue248_gpu_radial_oracle_gradient(scenario)
+	owner = alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-radial-oracle-owner"),
+		style=alicorn.layout_style(.Column, width=228, height=68),
+		shape=shape, fill=gradient.stops[0].color,
+		label="analytic radial oracle surface",
+	)
+	ok = owner != 0 && alicorn.issue248_surface_radial_gradient_set(rt, owner, gradient)
+	alicorn.surface_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	return
+}
+
+issue248_gpu_radial_analytic_compare :: proc(
+	name: string,
+	scale: f32,
+	width, height: u32,
+	pixels: []u8,
+	pixel_bounds: alicorn.Rect,
+	gradient: alicorn.issue248_radial_gradient,
+	margin: int,
+) -> bool {
+	x0 := max(0, int(pixel_bounds.x)+margin)
+	y0 := max(0, int(pixel_bounds.y)+margin)
+	x1 := min(int(width), int(pixel_bounds.x+pixel_bounds.w)-margin)
+	y1 := min(int(height), int(pixel_bounds.y+pixel_bounds.h)-margin)
+	if x1 <= x0 || y1 <= y0 || len(pixels) < int(width*height*4) { return false }
+	different_pixels := 0
+	max_channel_delta := 0
+	first_mismatch := false
+	for y in y0..<y1 {
+		for x in x0..<x1 {
+			position := [2]f32{f32(x)+0.5, f32(y)+0.5}
+			t := alicorn.issue248_radial_gradient_coordinate(pixel_bounds, gradient, position)
+			color := alicorn.issue248_radial_gradient_color_at(gradient, t)
+			expected_f32 := [4]f32{color.r, color.g, color.b, color.a}
+			expected: [4]u8
+			pixel_bad := false
+			actual_offset := (y*int(width)+x)*4
+			for channel in 0..<4 {
+				expected[channel] = u8(int(math.round_f32(clamp(expected_f32[channel], 0, 1)*255)))
+				delta := abs(int(pixels[actual_offset+channel])-int(expected[channel]))
+				max_channel_delta = max(max_channel_delta, delta)
+				if delta > 1 { pixel_bad = true }
+			}
+			if pixel_bad {
+				different_pixels += 1
+				if !first_mismatch {
+					fmt.eprintln("issue248_gpu_radial_analytic_mismatch", "case", name, "scale", scale,
+						"x", x, "y", y, "t", t, "expected", expected,
+						"actual", pixels[actual_offset:actual_offset+4])
+					first_mismatch = true
+				}
+			}
+		}
+	}
+	pass := different_pixels == 0
+	fmt.println("issue248_gpu_radial_analytic", "RESULT", "PASS" if pass else "FAIL",
+		"case", name, "scale", scale, "samples", (x1-x0)*(y1-y0),
+		"different_pixels_gt_1", different_pixels, "max_channel_delta", max_channel_delta)
+	return pass
+}
+
+issue248_gpu_radial_shape_pair_compare :: proc(
+	width, height: u32,
+	rectangle_pixels, rounded_pixels: []u8,
+	pixel_bounds: alicorn.Rect,
+	margin: int,
+) -> bool {
+	x0 := max(0, int(pixel_bounds.x)+margin)
+	y0 := max(0, int(pixel_bounds.y)+margin)
+	x1 := min(int(width), int(pixel_bounds.x+pixel_bounds.w)-margin)
+	y1 := min(int(height), int(pixel_bounds.y+pixel_bounds.h)-margin)
+	if x1 <= x0 || y1 <= y0 { return false }
+	different_pixels := 0
+	max_channel_delta := 0
+	for y in y0..<y1 {
+		for x in x0..<x1 {
+			pixel_offset := (y*int(width)+x)*4
+			pixel_bad := false
+			for channel in 0..<4 {
+				delta := abs(int(rectangle_pixels[pixel_offset+channel])-int(rounded_pixels[pixel_offset+channel]))
+				max_channel_delta = max(max_channel_delta, delta)
+				if delta > 1 { pixel_bad = true }
+			}
+			if pixel_bad { different_pixels += 1 }
+		}
+	}
+	pass := different_pixels == 0
+	fmt.println("issue248_gpu_radial_geometry_parity", "RESULT", "PASS" if pass else "FAIL",
+		"interior_pixels", (x1-x0)*(y1-y0), "different_pixels_gt_1", different_pixels,
+		"max_channel_delta", max_channel_delta)
+	return pass
+}
+
+issue248_gpu_radial_analytic_validation :: proc(
+	device: ^sdl3.GPUDevice,
+	renderers: ^Blend_Validation_Renderers,
+) -> bool {
+	if device == nil || renderers == nil { return false }
+	if !native_shader_supported(sdl3.GetGPUShaderFormats(device), {.MSL}) {
+		fmt.println("issue248_gpu_radial_analytic", "RESULT", "UNAVAILABLE", "reason", "SDL_GPU MSL artifact unavailable")
+		return true
+	}
+	max_width, max_height := u32(ISSUE248_GPU_MAX_WIDTH), u32(ISSUE248_GPU_MAX_HEIGHT)
+	transfer := sdl3.CreateGPUTransferBuffer(device, {usage=.DOWNLOAD, size=max_width*max_height*4})
+	if transfer == nil { fmt.eprintln("issue248_gpu_radial_transfer_create_failed", sdl3.GetError()); return false }
+	defer sdl3.ReleaseGPUTransferBuffer(device, transfer)
+	saved_text_runtime := renderers.text.runtime
+	saved_geometry_runtime := renderers.geometry.runtime
+	saved_solid_runtime := renderers.solid.runtime
+	defer {
+		renderers.text.runtime = saved_text_runtime
+		renderers.geometry.runtime = saved_geometry_runtime
+		renderers.solid.runtime = saved_solid_runtime
+	}
+	rectangle_reference: [4][]u8
+	rectangle_bounds: [4]alicorn.Rect
+	all_passed := true
+	for scenario in ISSUE248_RADIAL_GPU_CASES {
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_GPU_LOGICAL_WIDTH, ISSUE248_GPU_LOGICAL_HEIGHT})
+		owner, described := issue248_gpu_radial_oracle_describe(&rt, scenario)
+		if !described || owner == 0 {
+			fmt.eprintln("issue248_gpu_radial_oracle_description_failed", "case", scenario.name,
+				"diagnostic", rt.diagnostic)
+			alicorn.destroy_runtime(&rt)
+			return false
+		}
+		view, view_ok := alicorn.paint_display_list(&rt)
+		if !view_ok { alicorn.destroy_runtime(&rt); return false }
+		renderers.text.runtime = &rt
+		renderers.geometry.runtime = &rt
+		renderers.solid.runtime = &rt
+		gradient := issue248_gpu_radial_oracle_gradient(scenario)
+		for scale, scale_index in ISSUE248_GPU_SCALES {
+			width := u32(math.round_f32(f32(ISSUE248_GPU_LOGICAL_WIDTH)*scale))
+			height := u32(math.round_f32(f32(ISSUE248_GPU_LOGICAL_HEIGHT)*scale))
+			target := sdl3.CreateGPUTexture(device, {type=.D2, format=.R8G8B8A8_UNORM,
+				usage={.COLOR_TARGET}, width=width, height=height,
+				layer_count_or_depth=1, num_levels=1, sample_count=._1})
+			if target == nil { alicorn.destroy_runtime(&rt); return false }
+			pixels := make([]u8, int(width*height*4), context.temp_allocator)
+			shader_ok := issue248_gpu_readback(renderers, &rt, view.commands, target, transfer,
+				width, height, scale, pixels)
+			shader_used := false
+			for draw in renderers.solid.draws {
+				if draw.gradient_index > 0 { shader_used = true; break }
+			}
+			sdl3.ReleaseGPUTexture(device, target)
+			if !shader_ok || !shader_used {
+				fmt.eprintln("issue248_gpu_radial_oracle_shader_missing", "case", scenario.name,
+					"scale", scale, "shader_draw", shader_used, "SDL_error", sdl3.GetError())
+				alicorn.destroy_runtime(&rt)
+				return false
+			}
+			owner_command := alicorn.Paint_Command{}
+			owner_found := false
+			for command in view.commands {
+				if command.owner == owner && command.semantic_surface_gradient {
+					owner_command = command
+					owner_found = true
+					break
+				}
+			}
+			if !owner_found {
+				fmt.eprintln("issue248_gpu_radial_oracle_owner_missing", "case", scenario.name)
+				alicorn.destroy_runtime(&rt)
+				return false
+			}
+			pixel_bounds := cpu_renderer.Solid_Unclipped_Pixel_Bounds(owner_command, scale, scale)
+			margin := 1
+			if scenario.rounded { margin = int(math.ceil(16*scale)) }
+			case_passed := issue248_gpu_radial_analytic_compare(scenario.name, scale,
+				width, height, pixels, pixel_bounds, gradient, margin)
+			all_passed = all_passed && case_passed
+			if scenario.name == "same-field-rectangle" {
+				reference := make([]u8, len(pixels), context.temp_allocator)
+				copy(reference, pixels)
+				rectangle_reference[scale_index] = reference
+				rectangle_bounds[scale_index] = pixel_bounds
+			}
+			if scenario.name == "same-field-rounded" {
+				reference := rectangle_reference[scale_index]
+				pair_passed := len(reference) == len(pixels) &&
+					rectangle_bounds[scale_index] == pixel_bounds &&
+					issue248_gpu_radial_shape_pair_compare(width, height, reference, pixels, pixel_bounds,
+						int(math.ceil(16*scale)))
+				all_passed = all_passed && pair_passed
+			}
+		}
+		alicorn.destroy_runtime(&rt)
+	}
+	fmt.println("issue248_gpu_radial_analytic_validation", "RESULT", "PASS" if all_passed else "FAIL",
+		"cases", len(ISSUE248_RADIAL_GPU_CASES), "scales", ISSUE248_GPU_SCALES,
+		"oracle", "full-interior-analytic", "shape_pair", "rectangle-vs-rounded")
+	return all_passed
+}
+
 issue248_gpu_compare :: proc(
 	name: string,
 	scale: f32,
@@ -963,5 +1209,6 @@ issue248_gpu_validation :: proc(
 	fmt.println("issue248_gpu_validation", "RESULT", "PASS", "renderer", "SDL_GPU",
 		"cases", len(ISSUE248_GPU_CASES), "scales", ISSUE248_GPU_SCALES,
 		"checks", "per-corner,nested-clip,transparent-overlap,painter-order,layer-add-remove,owner-move-resize,fresh-runtime,negative-control,cache-isolation")
-	return issue248_gpu_gradient_validation(device, renderers)
+	if !issue248_gpu_gradient_validation(device, renderers) { return false }
+	return issue248_gpu_radial_analytic_validation(device, renderers)
 }

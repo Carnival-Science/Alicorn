@@ -302,14 +302,20 @@ test_issue248_radial_shader_mesh_keeps_field_geometry_out_of_shared_stop_record 
 			abs(vertex.uv[0]-expected_field[0]) < 0.00001 && abs(vertex.uv[1]-expected_field[1]) < 0.00001
 	}
 	tiny_field := resolved
-	tiny_field.radii = {1e-30, 1e-30}
+	tiny_field.radii = {alicorn.ISSUE248_RADIAL_MIN_RADIUS, alicorn.ISSUE248_RADIAL_MIN_RADIUS}
 	tiny_vertices := make([dynamic]Vertex, 0, 6, allocator=context.temp_allocator)
 	defer delete(tiny_vertices)
 	Append_Issue248_Gradient_Quad(&tiny_vertices, {10, 20, 100, 80}, tiny_field, 1, 9)
 	tiny_field_finite := len(tiny_vertices) == 6
-	for vertex in tiny_vertices {
+	tiny_field_has_direction := false
+	first_tiny_field := [2]f32{}
+	for vertex, index in tiny_vertices {
 		tiny_field_finite = tiny_field_finite && alicorn.number_is_finite(vertex.uv[0]) &&
-			alicorn.number_is_finite(vertex.uv[1]) && vertex.uv == [2]f32{1, 0}
+			alicorn.number_is_finite(vertex.uv[1]) &&
+			abs(vertex.uv[0]) <= alicorn.ISSUE248_RADIAL_FIELD_COMPONENT_LIMIT &&
+			abs(vertex.uv[1]) <= alicorn.ISSUE248_RADIAL_FIELD_COMPONENT_LIMIT
+		if index == 0 { first_tiny_field = vertex.uv }
+		if vertex.uv != first_tiny_field { tiny_field_has_direction = true }
 	}
 	cpu_vertices := make([dynamic]Vertex, 0, 6, allocator=context.temp_allocator)
 	defer delete(cpu_vertices)
@@ -335,7 +341,7 @@ test_issue248_radial_shader_mesh_keeps_field_geometry_out_of_shared_stop_record 
 	linear := alicorn.Issue248_Linear_Gradient{axis=.Horizontal, count=2, stops=gradient.stops}
 	linear_record := alicorn.issue248_gradient_gpu_record(linear)
 	linear_key := alicorn.issue248_gradient_hash(linear)
-	testing.expect(t, encoded_field && tiny_field_finite && len(cpu_vertices) == ISSUE248_CPU_RADIAL_GRADIENT_SUBDIVISIONS*
+	testing.expect(t, encoded_field && tiny_field_finite && tiny_field_has_direction && len(cpu_vertices) == ISSUE248_CPU_RADIAL_GRADIENT_SUBDIVISIONS*
 		ISSUE248_CPU_RADIAL_GRADIENT_SUBDIVISIONS*6 && cpu_highlight_sampled &&
 		record == linear_record && key == linear_key && len(rounded_vertices) == rounded_count &&
 		rounded_count < 3000 && rounded_highlight_sampled,

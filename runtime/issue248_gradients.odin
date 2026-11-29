@@ -8,6 +8,10 @@ import "core:math"
 ISSUE248_GRADIENT_MAX_STOPS :: 8
 ISSUE248_GRADIENT_MAX_GPU_RECORDS :: 16384
 ISSUE248_GRADIENT_GPU_RECORD_BYTES :: 176
+// The reciprocal of this radius bounds in-owner field components to 1e18;
+// squaring two components remains finite in f32 through the shader's length().
+ISSUE248_RADIAL_MIN_RADIUS :: 1e-18
+ISSUE248_RADIAL_FIELD_COMPONENT_LIMIT :: 1e18
 
 Issue248_Gradient_Stop :: struct {
 	position: f32,
@@ -116,7 +120,7 @@ issue248_radial_gradient_is_valid :: proc(gradient: issue248_radial_gradient) ->
 	for axis in 0..<2 {
 		if !number_is_finite(gradient.center[axis]) || gradient.center[axis] < 0 ||
 		   gradient.center[axis] > 1 || !number_is_finite(gradient.radii[axis]) ||
-		   gradient.radii[axis] <= 0 {
+		   gradient.radii[axis] < ISSUE248_RADIAL_MIN_RADIUS {
 			return false
 		}
 	}
@@ -352,10 +356,24 @@ issue248_gradient_color_at :: proc(gradient: Issue248_Linear_Gradient, position:
 	return issue248_gradient_stops_color_at(gradient.count, gradient.stops, position)
 }
 
+issue248_radial_field_component :: proc(point, origin, extent, center, radius: f32) -> f32 {
+	limit := f32(ISSUE248_RADIAL_FIELD_COMPONENT_LIMIT)
+	delta := point-origin
+	if !number_is_finite(delta) { return -limit if point < origin else limit }
+	normalized := delta/extent
+	if !number_is_finite(normalized) { return -limit if delta < 0 else limit }
+	offset := normalized-center
+	if !number_is_finite(offset) { return -limit if normalized < center else limit }
+	component := offset/radius
+	if !number_is_finite(component) { return -limit if offset < 0 else limit }
+	return clamp(component, -limit, limit)
+}
 
-// GPU radial UVs only need to preserve the field inside the unit ellipse;
-// outside it, stop evaluation clamps to the final color. Saturating outlying
-// vectors here keeps even tiny valid radii from putting infinities in a mesh.
+// GPU radial UVs preserve the signed affine field coordinates at each vertex.
+// The fragment shader interpolates those coordinates, computes radial distance,
+// and clamps only that distance to the stop range. Radius validation ensures
+// in-owner components are bounded to 1e18; wider out-of-owner samples saturate
+// per component to keep the mesh finite without collapsing their signs.
 issue248_radial_gradient_field_vector :: proc(
 	bounds: Rect,
 	gradient: issue248_radial_gradient,
@@ -366,15 +384,14 @@ issue248_radial_gradient_field_vector :: proc(
 	   !number_is_finite(point[0]) || !number_is_finite(point[1]) ||
 	   !number_is_finite(gradient.center[0]) || !number_is_finite(gradient.center[1]) ||
 	   !number_is_finite(gradient.radii[0]) || !number_is_finite(gradient.radii[1]) ||
-	   gradient.radii[0] <= 0 || gradient.radii[1] <= 0 {
+	   gradient.radii[0] < ISSUE248_RADIAL_MIN_RADIUS ||
+	   gradient.radii[1] < ISSUE248_RADIAL_MIN_RADIUS {
 		return {}
 	}
-	x := ((point[0]-bounds.x)/bounds.w-gradient.center[0])/gradient.radii[0]
-	y := ((point[1]-bounds.y)/bounds.h-gradient.center[1])/gradient.radii[1]
-	if !number_is_finite(x) || !number_is_finite(y) || abs(x) >= 1 || abs(y) >= 1 {
-		return {1, 0}
+	return {
+		issue248_radial_field_component(point[0], bounds.x, bounds.w, gradient.center[0], gradient.radii[0]),
+		issue248_radial_field_component(point[1], bounds.y, bounds.h, gradient.center[1], gradient.radii[1]),
 	}
-	return {x, y}
 }
 
 issue248_radial_gradient_coordinate :: proc(

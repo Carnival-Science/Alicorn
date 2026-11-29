@@ -224,19 +224,33 @@ test_issue248_radial_gradient_field_uses_owner_relative_elliptical_coordinates :
 		"invalid elliptical radii should not propagate NaN into the field evaluator")
 
 	tiny_radii := gradient
-	tiny_radii.radii = {1e-30, 1e-30}
+	tiny_radii.radii = {ISSUE248_RADIAL_MIN_RADIUS, ISSUE248_RADIAL_MIN_RADIUS}
 	far_point := [2]f32{1e20, -1e20}
 	far_coordinate := issue248_radial_gradient_coordinate(bounds, tiny_radii, far_point)
 	far_field := issue248_radial_gradient_field_vector(bounds, tiny_radii, far_point)
 	testing.expect(t, number_is_finite(far_coordinate) && far_coordinate == 1 &&
-		far_field == [2]f32{1, 0},
-		"extreme finite coordinates and tiny positive radii should saturate outside the field without producing infinity")
+		far_field == [2]f32{ISSUE248_RADIAL_FIELD_COMPONENT_LIMIT, -ISSUE248_RADIAL_FIELD_COMPONENT_LIMIT},
+		"extreme finite coordinates should preserve direction while saturating to finite field components")
 	invalid_point := [2]f32{transmute(f32)u32(0x7fc00000), 0}
 	invalid_coordinate := issue248_radial_gradient_coordinate(bounds, gradient, invalid_point)
 	invalid_field := issue248_radial_gradient_field_vector(bounds, gradient, invalid_point)
 	testing.expect(t, number_is_finite(invalid_coordinate) && invalid_coordinate == 0 &&
 		invalid_field == [2]f32{},
 		"nonfinite sample coordinates should resolve to finite CPU and shader inputs")
+}
+
+@(test)
+test_issue248_radial_gpu_field_preserves_rectangular_corner_coordinates :: proc(t: ^testing.T) {
+	gradient := issue248_radial_gradient{center={0.5, 0.5}, radii={0.25, 0.25}, count=2}
+	bounds := Rect{0, 0, 100, 100}
+	corners := [4][2]f32{{0, 0}, {100, 0}, {100, 100}, {0, 100}}
+	expected := [4][2]f32{{-2, -2}, {2, -2}, {2, 2}, {-2, 2}}
+	valid := true
+	for index in 0..<len(corners) {
+		valid = valid && issue248_radial_gradient_field_vector(bounds, gradient, corners[index]) == expected[index]
+	}
+	testing.expect(t, valid,
+		"GPU radial coordinates must preserve signed affine values at rectangular corners until fragment evaluation")
 }
 
 @(test)
@@ -258,7 +272,13 @@ test_issue248_radial_gradient_validation_is_bounded_and_reuses_stop_contract :: 
 	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "owner-relative centers outside the normalized bounds should be rejected")
 	bad = gradient
 	bad.radii[1] = 0
-	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "elliptical radii must be finite and strictly positive")
+	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "elliptical radii must be finite and above the minimum supported radius")
+	bad = gradient
+	bad.radii[1] = ISSUE248_RADIAL_MIN_RADIUS*0.5
+	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "radii below the finite shader-coordinate bound must be rejected")
+	bad = gradient
+	bad.radii = {ISSUE248_RADIAL_MIN_RADIUS, ISSUE248_RADIAL_MIN_RADIUS}
+	testing.expect(t, issue248_radial_gradient_is_valid(bad), "the documented minimum radial radius should remain supported")
 	bad = gradient
 	bad.count = ISSUE248_GRADIENT_MAX_STOPS+1
 	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "radial gradients must keep the shared stop-count bound")
