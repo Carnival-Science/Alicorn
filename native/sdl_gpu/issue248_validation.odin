@@ -126,8 +126,14 @@ issue248_gradient_gpu_describe :: proc(
 			0.88,
 		}
 		if index == 1 {
-			color = {0.95, 0.32, 0.12, 0.88}
-			if negative_control { color = {0.18, 0.92, 0.96, 0.88} }
+			if scenario.radial {
+				// Keep the pixel-nearest-center probe stable at fractional scales;
+				// the separate t=0.47 sample checks a changing radial interval.
+				color = gradient.stops[0].color
+			} else {
+				color = {0.95, 0.32, 0.12, 0.88}
+				if negative_control { color = {0.18, 0.92, 0.96, 0.88} }
+			}
 		}
 		gradient.stops[index] = {position, color}
 	}
