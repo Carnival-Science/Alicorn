@@ -73,6 +73,10 @@ thread. It starts from `alicorn.base` and currently overrides the accent token.
 The live-editing contract is intentionally narrow: token names, bindings,
 lengths, recipes, and materials must stay fixed. See
 [Typed themes](../../docs/themes.md#experimental-live-color-editing).
+The Gallery locates this source file from the current directory or by walking
+up from the executable's build directory, so the raw build-tree executable can
+be launched without first changing to the repository root. A standalone copy
+without the source tree does not include `theme.json`.
 
 The **Typed style candidate** panel is a separate #252 prototype. It uses
 existing Odin values rather than editing a style file: Runtime-owned theme

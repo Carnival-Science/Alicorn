@@ -13,13 +13,14 @@ package main
 //
 // Run `tools/run_example.ps1 -Example 08_control_gallery` (or the .sh runner).
 // Pass `--smoke` to describe every section plus the modal once, print
-// `gallery_smoke`, and exit. The live theme reload still reads theme.json from
-// the repository root.
+// `gallery_smoke`, and exit. The live theme reload resolves theme.json from
+// the current directory or the executable's source-tree ancestors.
 
 import "core:fmt"
 import "core:math"
 import "core:mem"
 import "core:os"
+import "core:path/filepath"
 import "core:strconv"
 import "core:strings"
 import "core:sync"
@@ -259,6 +260,7 @@ App :: struct {
 
 	// Worker-owned theme compilation. The result bytes are published under a
 	// mutex; the borrowed waker only requests an application-thread callback.
+	theme_path:       string,
 	waker:            ui.Application_Waker,
 	worker:           ^thread.Thread,
 	completion_mutex: sync.Mutex,
@@ -293,6 +295,54 @@ gallery_theme_status_set :: proc(app: ^App, message: string) {
 gallery_theme_status_text :: proc(app: ^App) -> string {
 	if app == nil { return "" }
 	return string(app.theme_status[:app.theme_status_len])
+}
+
+gallery_theme_path_from_directory :: proc(start_directory: string, allocator: mem.Allocator) -> string {
+	if start_directory == "" { return "" }
+	directory, clone_error := strings.clone(start_directory, allocator)
+	if clone_error != nil { return "" }
+	for _ in 0..<16 {
+		candidate, join_error := filepath.join({directory, GALLERY_THEME_PATH}, allocator)
+		if join_error == nil {
+			if os.is_file(candidate) {
+				delete(directory, allocator)
+				return candidate
+			}
+			delete(candidate, allocator)
+		}
+		parent, parent_error := filepath.join({directory, ".."}, allocator)
+		if parent_error != nil || parent == directory {
+			if parent_error == nil { delete(parent, allocator) }
+			break
+		}
+		delete(directory, allocator)
+		directory = parent
+	}
+	delete(directory, allocator)
+	return ""
+}
+
+gallery_theme_path_resolve_from_dirs :: proc(
+	working_directory, executable_directory: string,
+	allocator: mem.Allocator,
+) -> string {
+	if path := gallery_theme_path_from_directory(working_directory, allocator); path != "" {
+		return path
+	}
+	return gallery_theme_path_from_directory(executable_directory, allocator)
+}
+
+gallery_theme_path_resolve :: proc(allocator: mem.Allocator) -> string {
+	working_directory, working_error := os.get_working_directory(allocator)
+	executable_directory, executable_error := os.get_executable_directory(allocator)
+	path := gallery_theme_path_resolve_from_dirs(
+		working_directory if working_error == nil else "",
+		executable_directory if executable_error == nil else "",
+		allocator,
+	)
+	if working_error == nil { delete(working_directory, allocator) }
+	if executable_error == nil { delete(executable_directory, allocator) }
+	return path
 }
 
 gallery_command_status_set :: proc(app: ^App, message: string) {
@@ -507,11 +557,11 @@ gallery_compile_theme_worker :: proc(data: rawptr) {
 	allocator := app.allocator
 	output := theme.Theme_JSON_Compile_Output{}
 	read_failed := false
-	bytes, err := os.read_entire_file(GALLERY_THEME_PATH, allocator)
+	bytes, err := os.read_entire_file(app.theme_path, allocator)
 	if err != nil {
 		read_failed = true
 	} else {
-		output = theme.theme_compile_json(string(bytes), GALLERY_THEME_PATH, allocator)
+		output = theme.theme_compile_json(string(bytes), app.theme_path, allocator)
 		delete(bytes, allocator)
 	}
 	sync.mutex_lock(&app.completion_mutex)
@@ -525,6 +575,11 @@ gallery_compile_theme_worker :: proc(data: rawptr) {
 
 gallery_start_compile :: proc(app: ^App) {
 	if app == nil || app.worker != nil { return }
+	if app.theme_path == "" {
+		gallery_theme_status_set(app,
+			"theme.json not found. Launch from the repository or keep the executable in its build tree.")
+		return
+	}
 	generation := gallery_next_request_generation(app)
 	if generation == 0 {
 		gallery_theme_status_set(app, "Could not start reload: candidate generation counter is exhausted.")
@@ -1045,6 +1100,7 @@ gallery_palette :: proc(hex_colors: [alicorn.STYLE_COLOR_ROLE_COUNT]u32) -> alic
 gallery_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	if app == nil || rt == nil { return }
 	app.allocator = context.allocator
+	app.theme_path = gallery_theme_path_resolve(app.allocator)
 	if !app.record_ids_initialized {
 		for record_id in 0..<GALLERY_RECORD_COUNT { app.record_ids[record_id] = record_id }
 		app.record_ids_initialized = true
@@ -1088,7 +1144,12 @@ gallery_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	}
 	app.surface_theme = alicorn.style_theme_register(rt, surface_theme)
 
-	gallery_theme_status_set(app, "Preparing the custom theme from theme.json…")
+	if app.theme_path != "" {
+		gallery_theme_status_set(app, "Preparing the custom theme from theme.json…")
+	} else {
+		gallery_theme_status_set(app,
+			"theme.json not found. Launch from the repository or keep the executable in its build tree.")
+	}
 }
 
 gallery_start :: proc(app: ^App, waker: ui.Application_Waker) {
@@ -1115,7 +1176,7 @@ gallery_wake :: proc(app: ^App, ctx: ui.Application_Context) {
 	}
 	app.compiling = false
 	if read_failed {
-		gallery_theme_status_set(app, "Could not read examples/08_control_gallery/theme.json from the repository root.")
+		gallery_theme_status_set(app, "Could not read the resolved theme.json file; check that it exists and is readable.")
 	} else if !candidate.ok {
 		gallery_theme_status_set(app, gallery_compile_error_text(&candidate))
 	} else if candidate_generation != app.latest_request_generation {
@@ -1145,6 +1206,7 @@ gallery_stop :: proc(app: ^App) {
 	theme.theme_json_compile_output_destroy(&app.candidate, app.allocator)
 	theme.theme_json_compile_output_destroy(&app.active_output, app.allocator)
 	theme.theme_json_compile_output_destroy(&app.pending_theme_output, app.allocator)
+	if app.theme_path != "" { delete(app.theme_path, app.allocator) }
 	app.typed_style_candidate = {}
 	app.typed_style_candidate_pending = false
 }
