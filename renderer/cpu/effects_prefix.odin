@@ -122,7 +122,13 @@ backdrop_effect_hash_command :: proc(hash: u64, draw: alicorn.Paint_Command, rt:
 			multi_gradient, declared, enabled := alicorn.issue248_surface_gradient_resolve(rt, draw.owner)
 			if declared {
 				result = alicorn.hash_mix(result, 0x248)
+				result = alicorn.hash_mix(result, u64(multi_gradient.kind))
 				result = alicorn.hash_mix(result, u64(multi_gradient.axis))
+				result = backdrop_effect_hash_f32(result, multi_gradient.center[0])
+				result = backdrop_effect_hash_f32(result, multi_gradient.center[1])
+				result = backdrop_effect_hash_f32(result, multi_gradient.radii[0])
+				result = backdrop_effect_hash_f32(result, multi_gradient.radii[1])
+				result = alicorn.hash_mix(result, multi_gradient.definition_id)
 				result = alicorn.hash_mix(result, u64(multi_gradient.count))
 				result = alicorn.hash_mix(result, u64(enabled))
 				for stop_index in 0..<int(multi_gradient.count) {

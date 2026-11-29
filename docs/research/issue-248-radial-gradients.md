@@ -1,58 +1,88 @@
-# Issue #248 — Radial gradient preparation
+# Issue #248 — Radial gradient renderer experiment
 
-This note records the first bounded Phase B experiment. It adds a private CPU
-field model and tests only; it does not add a renderer path or a public API.
+Phase B reuses the bounded multi-stop gradient representation from Phase A.
+This remains a private research capability; it does not add a public styling
+API.
 
-## Field contract under test
+## Field contract
 
-The prototype represents the radial field with an owner-relative center and
-elliptical radii. For point `p` inside owner bounds `b`, normalized coordinates
-are `u = (p - b.origin) / b.size`; the gradient coordinate is:
+For sample point `p` inside an owner with un-clipped bounds `b`, normalized
+coordinates are `u = (p - b.origin) / b.size`; the field coordinate is:
 
 ```text
 t = length((u - center) / radii)
 ```
 
-The center and radii are fractions of the un-clipped owner bounds. A point at
-the center has `t = 0`; points on either ellipse radius have `t = 1`. Values
-outside the ellipse are clamped by the shared multi-stop evaluator. Degenerate
-owner bounds resolve to the first stop without dividing by zero.
+The center and elliptical radii are fractions of the owner bounds. The center
+has `t = 0`; a point on either ellipse radius has `t = 1`. The existing shared
+stop evaluator clamps samples outside the ellipse. Invalid bounds, radii, or
+sample coordinates return finite fallback coordinates. Finite extreme
+coordinates saturate instead of overflowing the renderer input.
 
-The radial descriptor reuses the existing two-to-eight ordered stop type,
-linear-sRGB RGB interpolation, and equal-alpha restriction. The implementation
-factors the stop validation and interpolation functions so linear and radial
-math use the same rules. The radial type and helpers are package-private. No
-runtime owner state, `Node` payload, `Paint_Command` payload, or public API is
-added in this preparation step.
+Gradient identity is split in two. The sparse Runtime sidecar interns only the
+immutable stop definition; each owner stores its field kind and linear axis or
+radial center/radii. Linear and radial fields with identical stops therefore
+share one definition. Renderer stop-table records contain no field geometry.
+No per-node `Node` or `Paint_Command` payload was added; the record size gates
+remain unchanged.
 
-## Evidence so far
+Both fields use two-to-eight strictly ordered stops, linear-sRGB RGB
+interpolation, and the existing equal-alpha restriction. Reduce Transparency
+makes the stops opaque. Increased Contrast uses the established solid
+first-stop fallback; the combined preferences keep that fallback opaque.
 
-The runtime tests exercise an off-center elliptical highlight, the horizontal
-and vertical ellipse radii, a degenerate owner bound, shared stop interpolation,
-the disabled value, and invalid center, radius, stop-count, and alpha inputs.
+## Renderer integration
 
-These tests establish only the scalar field contract. They do not establish GPU
-shader execution, rendered pixels, clipping, fractional scale, accessibility
-appearance policy, retained identity, cache locality, or consumer value.
+The shared CPU mesh path resolves the owner-relative field to texture
+coordinates. With the shader path enabled, each draw carries the field vector
+and a flat radial/linear marker while the shared fragment table continues to
+carry only stop positions and colors. The SDL_GPU Metal fragment shader and
+WebGPU WGSL fragment shader evaluate the same `t` and use the same stop
+interpolation. Linear UVs remain scalar coordinates; radial UVs are normalized
+elliptical coordinates. Moving the owner does not change its local field.
 
-## Renderer experiment to follow
+For SDL_GPU backends without the current Metal shader artifact, the CPU fallback
+uses a 16-step mesh for rectangular triangles and eight radial bands per rounded
+fan wedge, plus its existing antialias fringe. It samples the same field at
+each vertex while keeping rounded fallback geometry below 3,000 vertices per
+surface. It is a visual fallback and is not used as the exact pixel oracle for
+radial shader execution. The native validator instead
+checks actual shader readback at the field center and an interior sample,
+evaluated at the same pixel-center coordinate. It includes a per-corner rounded
+owner and tests 1×, 1.25×, 1.5×, and 2× target scales.
 
-The next prototype should evaluate `t` per fragment and reuse the current
-gradient stop table and interpolation code. Keep center/radii owner-relative
-and outside the shared immutable stop record so different knobs can share the
-same stop definition. Preserve the solid and linear paths for non-radial
-surfaces. Do not grow `Node` or `Paint_Command` for this geometry.
+The WebGPU feasibility fixture adds an off-center rounded radial surface to the
+offscreen narrow-stop probe. It requires a draw through the gradient shader
+and checks the sampled output against the shared field evaluator. This probe is
+separate from direct-vs-retained linear composition parity.
 
-The first visual case should be an off-center highlight on an audio knob, then
-the same stops on an elliptical indicator. Compare the shader against this CPU
-field reference at the same sample locations. Test asymmetric corner geometry,
-owner clipping, transparent overlap, painter order, resize, fractional scales,
-and high-contrast/reduced-transparency fallback before drawing a capability
-conclusion. SDL_GPU and WebGPU execution, actual readback, uploads, pass count,
-retained memory, and idle behavior remain acceptance gates.
+## Current validation
 
-## Decision
+| Check | Result in this worktree |
+| --- | --- |
+| Runtime sidecar and field tests | 544 passed |
+| CPU renderer tests, including fallback highlight, cache invalidation, and shared identity | 32 passed |
+| WebGPU renderer unit tests | 10 passed |
+| Native SDL_GPU package semantic check | Passed with cached AccessKit binding |
+| WebGPU feasibility example semantic check | Passed with cached AccessKit binding |
+| SDL_GPU Metal radial readback | Added; not run in this environment |
+| WebGPU radial readback | Added; not run in this environment |
+| Native/browser hosted execution after this change | Pending |
 
-**GO** for the private field-model preparation. **No decision** on renderer
-integration, production support, or public API extraction until GPU readback
-and consumer evidence exist.
+The existing runtime leak warning remains: 215 bytes in
+`test_invalidation_frontier_captures_region_and_changed_outputs`. It predates
+this radial work.
+
+## Limitations and decision
+
+**GO for the bounded renderer experiment; no production-support decision yet.**
+The changes add geometry to cached meshes when a radial field changes, but do
+not trigger layout or text shaping. Owner-relative geometry remains separate
+from shared colors and is covered by runtime identity tests. Actual Metal and
+WebGPU GPU readbacks, browser execution, native DPI capture, and CPU-versus-GPU
+performance remain acceptance gates. The CPU fallback is approximate and its
+cost is not yet benchmarked.
+
+There is no consumer adoption study yet. An off-center audio-control highlight
+is the next visual dogfood target. Public API extraction still requires
+consumer value, accessibility appearance, and cross-backend evidence.

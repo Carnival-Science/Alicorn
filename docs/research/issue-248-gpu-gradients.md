@@ -4,9 +4,9 @@ Research note for Phase A: an actual shader-evaluated, bounded linear gradient
 on Alicorn's SDL_GPU and WebGPU renderers. This records current API and backend
 constraints; it does not approve a public gradient or effect-stack API.
 
-The separate Phase B radial-field preparation is recorded in
-[`issue-248-radial-gradients.md`](issue-248-radial-gradients.md); it is a CPU
-math model only and does not change the Phase A renderer status.
+Phase B radial renderer work reuses the stop table and adds owner-relative
+center/radii parameters. Its current implementation and limitations are
+tracked separately in [`issue-248-radial-gradients.md`](issue-248-radial-gradients.md).
 
 ## Existing contract and starting point
 
@@ -143,9 +143,8 @@ separate acceptance evidence.
 
 ## Phase A prototype status — 2026-11-28
 
-The private multi-stop linear-gradient prototype is implemented, but Phase A
-is **not accepted** and is not ready to merge. No public gradient API has been
-introduced.
+The private multi-stop gradient prototype is implemented, but Phase A remains
+**not accepted**. No public gradient API has been introduced.
 
 The runtime stores immutable definitions in an opt-in sparse sidecar and maps
 retained surface owners to shared definitions. A definition has two through
@@ -164,11 +163,11 @@ paint order. Existing solid and two-stop paths remain separate. Shader geometry
 uses one bounded mesh plus a 1-based definition index; shader stop records are
 176 bytes and definitions are deduplicated in the renderer table.
 
-The WebGPU renderer has a separate WGSL pipeline with a fragment read-only
-storage table. The SDL_GPU renderer currently has only an MSL shader source;
-DXIL and SPIR-V artifacts are not present, so those SDL_GPU backends use the CPU
-reference path. This is a known coverage gap, not evidence that GPU evaluation
-works on D3D12 or Vulkan.
+The WebGPU renderer has a WGSL pipeline with a fragment read-only storage
+table. The SDL_GPU renderer currently has only an MSL shader source; DXIL and
+SPIR-V artifacts are not present, so those SDL_GPU backends use the CPU
+reference path. This remains a known shader-coverage gap, not evidence that GPU
+evaluation works on D3D12 or Vulkan.
 
 The offscreen pixel fixture now covers horizontal three-stop and vertical
 eight-stop gradients with unequal stop positions, asymmetric corner radii,
@@ -295,8 +294,16 @@ stops at dependency preflight because this worktree's `.deps/odin-accesskit`
 symlink points to a directory with invalid Git metadata; the focused checks were
 run directly using the cached AccessKit binding and library paths.
 
-The new coordinate diagnostic and browser logging changes have not yet run in
-hosted CI, so WebGPU native/browser pixel validation remains outstanding.
+The browser WebGPU run on `d256557` passed the close-stop coordinate and shader
+sample probes on ANGLE SwiftShader, but full composition parity still found 64
+pixels with a maximum channel delta of 4. The updated fixture logs mismatch
+coordinates and separates the known gradient rectangle from other pixels.
+Lavapipe/SwiftShader browser profiles lost their device before readback. No
+browser run on the pre-gradient `b17e25c` baseline is available, so this does
+not establish whether device loss predates the gradient pipeline. A local
+baseline run is blocked by the missing wasm linker and browser test
+dependencies. Do not raise the parity tolerance to mask the discrepancy.
+
 DXIL and SPIR-V shader artifacts are still absent, so D3D12/Vulkan SDL_GPU
 shader execution remains unverified. These results do not complete Phase A.
 
@@ -349,5 +356,5 @@ no recurring work when settled. If the shader path needs excessive binding
 churn, breaks default WebGPU limits, or cannot match the established color
 contract, keep CPU tessellation or mark the specific GPU route NO-GO. Public
 API extraction remains a separate consumer-authoring and accessibility
-decision. Radial gradients and independent shadows have not started; keep their
-decisions separate from this phase.
+decision. Radial gradients are a separate renderer experiment and do not hold
+or expand the Phase A decision.

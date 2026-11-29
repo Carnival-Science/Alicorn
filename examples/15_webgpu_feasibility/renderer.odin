@@ -469,6 +469,14 @@ issue248_webgpu_narrow_gradient :: proc() -> alicorn.Issue248_Linear_Gradient {
 	return gradient
 }
 
+issue248_webgpu_radial_gradient :: proc() -> alicorn.issue248_radial_gradient {
+	linear := issue248_webgpu_gradient()
+	return alicorn.issue248_radial_gradient{
+		center={0.35, 0.4}, radii={0.62, 0.72},
+		count=linear.count, stops=linear.stops,
+	}
+}
+
 issue248_webgpu_parity_describe :: proc(
 	rt: ^alicorn.Runtime,
 	integrated: bool,
@@ -604,6 +612,22 @@ issue248_webgpu_narrow_gradient_describe :: proc(rt: ^alicorn.Runtime) -> bool {
 		return false
 	}
 	alicorn.surface_end(&ui)
+	radial_gradient := issue248_webgpu_radial_gradient()
+	radial_owner := alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-webgpu-radial-gradient"),
+		style=alicorn.layout_style(.Column, width=28, height=28, clip=true),
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{7, 2, 6, 3}),
+		fill=radial_gradient.stops[0].color,
+		label="off-center elliptical radial gradient",
+	)
+	if radial_owner == 0 || !alicorn.issue248_surface_radial_gradient_set(&state.issue248_narrow_runtime,
+		radial_owner, radial_gradient) ||
+	   !alicorn.position_child(&ui, radial_owner, alicorn.positioned(4, 4, clip=true)) {
+		return false
+	}
+	state.issue248_narrow_radial_owner = radial_owner
+	alicorn.surface_end(&ui)
 	alicorn.container_end(&ui)
 	alicorn.end_frame(&ui)
 	return true
@@ -718,6 +742,16 @@ issue248_webgpu_parity_encode :: proc(encoder: wgpu.CommandEncoder) {
 	if !state.issue248_webgpu_narrow_shader_used {
 		fmt.panicf("issue 248 WebGPU close-stop probe did not use the gradient shader")
 	}
+	state.issue248_webgpu_radial_shader_used = false
+	for draw in state.issue248_narrow_compositor.solid.draws {
+		if draw.command_index >= 0 && draw.command_index < len(narrow_display.commands) &&
+		   narrow_display.commands[draw.command_index].owner == state.issue248_narrow_radial_owner && draw.gradient_index > 0 {
+			state.issue248_webgpu_radial_shader_used = true
+		}
+	}
+	if !state.issue248_webgpu_radial_shader_used {
+		fmt.panicf("issue 248 WebGPU radial fixture did not execute the gradient shader")
+	}
 	state.issue248_coordinate_compositor.solid.gradient_coordinate_diagnostic = true
 	if result := webgpu_renderer.Compositor_Prepare(
 		&state.issue248_coordinate_compositor, &state.issue248_narrow_runtime, narrow_display,
@@ -789,6 +823,35 @@ issue248_webgpu_compare_images :: proc(left, right: []u8) -> (equal: bool, diffe
 	return
 }
 
+issue248_webgpu_report_mismatch_coordinates :: proc(left, right: []u8) {
+	if len(left) < READBACK_BUFFER_BYTES || len(right) < READBACK_BUFFER_BYTES { return }
+	min_x, min_y := int(READBACK_WIDTH), int(READBACK_HEIGHT)
+	max_x, max_y := -1, -1
+	gradient_region, other_region := 0, 0
+	reported := 0
+	for y in 0..<READBACK_HEIGHT {
+		for x in 0..<READBACK_WIDTH {
+			offset := int(y)*READBACK_BYTES_PER_ROW+int(x)*4
+			delta := 0
+			for channel in 0..<4 {
+				delta = max(delta, abs(int(left[offset+channel])-int(right[offset+channel])))
+			}
+			if delta <= 1 { continue }
+			min_x, min_y = min(min_x, int(x)), min(min_y, int(y))
+			max_x, max_y = max(max_x, int(x)), max(max_y, int(y))
+			if x >= 3 && x < 60 && y >= 48 && y < 62 { gradient_region += 1 } else { other_region += 1 }
+			if reported < 24 {
+				fmt.println("[webgpu-feasibility] issue248 mismatch pixel", "x", x, "y", y,
+					"direct", left[offset:offset+4], "retained", right[offset:offset+4], "max_channel_delta", delta)
+				reported += 1
+			}
+		}
+	}
+	fmt.println("[webgpu-feasibility] issue248 mismatch bounds", "min_x", min_x, "min_y", min_y,
+		"max_x", max_x, "max_y", max_y, "gradient_rect_mismatches", gradient_region,
+		"other_mismatches", other_region)
+}
+
 issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	if len(pixels) < READBACK_TOTAL_BYTES { return false }
 	direct_start := 17*READBACK_BUFFER_BYTES
@@ -797,6 +860,7 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	direct := pixels[direct_start:direct_start+READBACK_BUFFER_BYTES]
 	retained := pixels[retained_start:retained_start+READBACK_BUFFER_BYTES]
 	equal, different_pixels, max_delta := issue248_webgpu_compare_images(direct, retained)
+	if different_pixels > 0 { issue248_webgpu_report_mismatch_coordinates(direct, retained) }
 	gradient_left := offscreen_pixel(pixels, 10, 54, direct_start)
 	gradient_right := offscreen_pixel(pixels, 53, 54, direct_start)
 	narrow_sample := offscreen_pixel(pixels, 0, 0, narrow_start)
@@ -822,10 +886,29 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	narrow_sample_matches_coordinate := narrow_coordinate_ok &&
 		offscreen_pixel_near(narrow_sample,
 			[4]u8{narrow_expected_channel, narrow_expected_channel, narrow_expected_channel, 255}, 1)
+	radial_descriptor := issue248_webgpu_radial_gradient()
+	radial_bounds := alicorn.Rect{4, 4, 28, 28}
+	radial_x := int(math.floor(radial_bounds.x+radial_descriptor.center[0]*radial_bounds.w))
+	radial_y := int(math.floor(radial_bounds.y+radial_descriptor.center[1]*radial_bounds.h))
+	radial_sample := offscreen_pixel(pixels, radial_x, radial_y, narrow_start)
+	radial_t := alicorn.issue248_radial_gradient_coordinate(radial_bounds, radial_descriptor,
+		[2]f32{f32(radial_x)+0.5, f32(radial_y)+0.5})
+	radial_expected := alicorn.issue248_radial_gradient_color_at(radial_descriptor, radial_t)
+	radial_expected_pixel := [4]u8{
+		u8(math.floor(clamp(radial_expected.r, 0, 1)*255+0.5)),
+		u8(math.floor(clamp(radial_expected.g, 0, 1)*255+0.5)),
+		u8(math.floor(clamp(radial_expected.b, 0, 1)*255+0.5)),
+		u8(math.floor(clamp(radial_expected.a, 0, 1)*255+0.5)),
+	}
+	state.issue248_webgpu_radial_sample_passed = state.issue248_webgpu_radial_shader_used &&
+		offscreen_pixel_near(radial_sample, radial_expected_pixel, 1)
+	fmt.println("[webgpu-feasibility] issue248 WebGPU radial field sample RESULT",
+		"PASS" if state.issue248_webgpu_radial_sample_passed else "FAIL",
+		"sample_t", radial_t, "pixel", radial_sample, "expected", radial_expected_pixel)
 	composition_pass := equal && negative_rejected && state.issue248_webgpu_gradient_shader_used && gradient_visible
 	close_stop_pass := state.issue248_webgpu_narrow_shader_used && narrow_coordinate_ok &&
 		shader_interpolation_matches_reference && narrow_sample_matches_coordinate
-	pass := composition_pass && close_stop_pass
+	pass := composition_pass && close_stop_pass && state.issue248_webgpu_radial_sample_passed
 	fmt.println("[webgpu-feasibility] issue248_webgpu_composition_parity RESULT", "PASS" if composition_pass else "FAIL",
 		"different_pixels_gt_1", different_pixels, "max_channel_delta", max_delta,
 		"negative_control_rejected", negative_rejected, "scenes", "direct-vs-retained",

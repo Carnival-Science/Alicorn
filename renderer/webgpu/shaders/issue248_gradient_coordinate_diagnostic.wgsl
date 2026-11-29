@@ -30,7 +30,7 @@ struct Vertex_Output {
 	let top_left_ndc = local_position / view.physical_size * 2.0 - vec2<f32>(1.0, 1.0);
 	output.position = vec4<f32>(top_left_ndc.x, -top_left_ndc.y, input.position.z, 1.0);
 	output.t = input.uv.x;
-	output.gradient_index = u32(input.uv.y);
+	output.gradient_index = select(0u, u32(input.color.r)-1u, input.color.r > 1.5);
 	return output;
 }
 

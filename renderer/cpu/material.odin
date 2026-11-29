@@ -17,6 +17,8 @@ CONNECTED_TAB_VERTICES :: CONNECTED_TAB_STEPS*18+6
 VECTOR_CURVE_MIN_SEGMENTS :: 16
 VECTOR_CURVE_MAX_SEGMENTS :: 96
 VECTOR_ANTIALIAS_FRINGE :: 0.75
+ISSUE248_CPU_RADIAL_GRADIENT_SUBDIVISIONS :: 16
+ISSUE248_CPU_RADIAL_ROUNDED_SUBDIVISIONS :: 8
 
 // Material effects are expanded into ordinary surface vertices. The
 // flat path remains one quad per Surface_Paint and needs no material geometry.
@@ -496,6 +498,15 @@ issue248_gradient_coordinate :: proc(
 	bounds: alicorn.Rect,
 	point: [2]f32,
 ) -> f32 {
+	if gradient.kind == .Radial {
+		field := alicorn.issue248_radial_gradient{
+			center=gradient.center,
+			radii=gradient.radii,
+			count=gradient.count,
+			stops=gradient.stops,
+		}
+		return alicorn.issue248_radial_gradient_coordinate(bounds, field, point)
+	}
 	if gradient.axis == .Horizontal {
 		if bounds.w <= 0 { return 0 }
 		return clamp((point[0]-bounds.x)/bounds.w, 0, 1)
@@ -515,12 +526,25 @@ issue248_gradient_vertex :: proc(
 	if shader_gradient_index > 0 {
 		// RGB and alpha are supplied by the shader stop table; the input alpha
 		// carries only the rounded-edge coverage and owner opacity.
+		field := [2]f32{t, 0}
+		is_radial := f32(0)
+		if gradient.kind == .Radial {
+			radial := alicorn.issue248_radial_gradient{
+				center=gradient.center,
+				radii=gradient.radii,
+				count=gradient.count,
+				stops=gradient.stops,
+			}
+			field = alicorn.issue248_radial_gradient_field_vector(bounds, radial, point.position)
+			is_radial = 1
+		}
 		return Vertex{
 			position=[3]f32{point.position[0], point.position[1], 0},
-			color=[4]f32{1, 1, 1, point.coverage*opacity},
-			// Carry the table index in a scalar varying. Position.z is reserved
-			// for clip depth and must remain zero in both backends.
-			uv=[2]f32{t, f32(shader_gradient_index)},
+			// A value above one is a 1-based table ID; ordinary surface colors
+			// stay in [0,1] and therefore retain the shader's no-gradient path.
+			color=[4]f32{f32(shader_gradient_index+1), is_radial, 0, point.coverage*opacity},
+			// UV carries normalized linear t or the elliptical radial field vector.
+			uv=field,
 		}
 	}
 	color := alicorn.issue248_gradient_color_at(gradient, t)
@@ -569,7 +593,7 @@ issue248_gradient_clip_half_plane :: proc(
 	return
 }
 
-issue248_gradient_tessellate_triangle :: proc(
+issue248_gradient_emit_triangle :: proc(
 	vertices: ^[dynamic]Vertex,
 	bounds: alicorn.Rect,
 	gradient: alicorn.Issue248_Linear_Gradient,
@@ -582,6 +606,18 @@ issue248_gradient_tessellate_triangle :: proc(
 			issue248_gradient_vertex(a, bounds, gradient, opacity, shader_gradient_index),
 			issue248_gradient_vertex(b, bounds, gradient, opacity, shader_gradient_index),
 			issue248_gradient_vertex(c, bounds, gradient, opacity, shader_gradient_index),
+		)
+		return
+	}
+	if gradient.kind == .Radial {
+		// This path is the bounded CPU fallback for SDL GPU drivers without the
+		// Metal shader and for callers that explicitly request CPU references.
+		// The wrapper subdivides before sampling, so fragment interpolation stays
+		// locally smooth without adding radial data to retained records.
+		append(vertices,
+			issue248_gradient_vertex(a, bounds, gradient, opacity, 0),
+			issue248_gradient_vertex(b, bounds, gradient, opacity, 0),
+			issue248_gradient_vertex(c, bounds, gradient, opacity, 0),
 		)
 		return
 	}
@@ -620,12 +656,56 @@ issue248_gradient_tessellate_triangle :: proc(
 	}
 }
 
+issue248_gradient_barycentric_point :: proc(
+	a, b, c: Issue248_Gradient_Mesh_Point,
+	i, j, divisions: int,
+) -> Issue248_Gradient_Mesh_Point {
+	u, v := f32(i)/f32(divisions), f32(j)/f32(divisions)
+	return Issue248_Gradient_Mesh_Point{
+		position={
+			a.position[0]+(b.position[0]-a.position[0])*u+(c.position[0]-a.position[0])*v,
+			a.position[1]+(b.position[1]-a.position[1])*u+(c.position[1]-a.position[1])*v,
+		},
+		coverage=a.coverage+(b.coverage-a.coverage)*u+(c.coverage-a.coverage)*v,
+	}
+}
+
+issue248_gradient_tessellate_triangle :: proc(
+	vertices: ^[dynamic]Vertex,
+	bounds: alicorn.Rect,
+	gradient: alicorn.Issue248_Linear_Gradient,
+	opacity: f32,
+	shader_gradient_index: u32,
+	a, b, c: Issue248_Gradient_Mesh_Point,
+) {
+	if gradient.kind != .Radial || shader_gradient_index > 0 {
+		issue248_gradient_emit_triangle(vertices, bounds, gradient, opacity, shader_gradient_index, a, b, c)
+		return
+	}
+	N :: ISSUE248_CPU_RADIAL_GRADIENT_SUBDIVISIONS
+	for row in 0..<N {
+		for column in 0..<N-row {
+			p00 := issue248_gradient_barycentric_point(a, b, c, column, row, N)
+			p10 := issue248_gradient_barycentric_point(a, b, c, column+1, row, N)
+			p01 := issue248_gradient_barycentric_point(a, b, c, column, row+1, N)
+			issue248_gradient_emit_triangle(vertices, bounds, gradient, opacity, 0, p00, p10, p01)
+			if column+row < N-1 {
+				p11 := issue248_gradient_barycentric_point(a, b, c, column+1, row+1, N)
+				issue248_gradient_emit_triangle(vertices, bounds, gradient, opacity, 0, p10, p11, p01)
+			}
+		}
+	}
+}
+
 Issue248_Gradient_Triangle_Vertex_Count :: proc(
 	bounds: alicorn.Rect,
 	gradient: alicorn.Issue248_Linear_Gradient,
 	a, b, c: Issue248_Gradient_Mesh_Point,
 ) -> int {
 	if bounds.w <= 0 || bounds.h <= 0 || gradient.count < 2 { return 0 }
+	if gradient.kind == .Radial {
+		return ISSUE248_CPU_RADIAL_GRADIENT_SUBDIVISIONS*ISSUE248_CPU_RADIAL_GRADIENT_SUBDIVISIONS*3
+	}
 	axis := 0
 	start, extent := bounds.x, bounds.w
 	if gradient.axis == .Vertical { axis, start, extent = 1, bounds.y, bounds.h }
@@ -673,6 +753,11 @@ Issue248_Rounded_Gradient_Vertex_Count :: proc(
 	gradient: alicorn.Issue248_Linear_Gradient,
 ) -> int {
 	if bounds.w <= 0 || bounds.h <= 0 || gradient.count < 2 { return 0 }
+	if gradient.kind == .Radial {
+		// Each rounded fan wedge gets a bounded radial strip mesh, plus its
+	// original two-triangle antialias fringe.
+		return ROUNDED_CONTOUR_POINTS*(ISSUE248_CPU_RADIAL_ROUNDED_SUBDIVISIONS*2+2)*3
+	}
 	contour_radii := alicorn.surface_corner_radii_normalize(radii, bounds.w, bounds.h)
 	center := [2]f32{bounds.x+bounds.w*0.5, bounds.y+bounds.h*0.5}
 	vertex_count := 0
@@ -744,6 +829,46 @@ Append_Issue248_Rounded_Gradient_Fill :: proc(
 	if bounds.w <= 0 || bounds.h <= 0 || gradient.count < 2 || opacity <= 0 { return }
 	contour_radii := alicorn.surface_corner_radii_normalize(radii, bounds.w, bounds.h)
 	center := [2]f32{bounds.x+bounds.w*0.5, bounds.y+bounds.h*0.5}
+	if gradient.kind == .Radial && shader_gradient_index == 0 {
+		for index in 0..<ROUNDED_CONTOUR_POINTS {
+			next := (index+1) % ROUNDED_CONTOUR_POINTS
+			a, _ := rounded_contour_point(bounds, contour_radii, 0, index)
+			b, _ := rounded_contour_point(bounds, contour_radii, 0, next)
+			for step in 0..<ISSUE248_CPU_RADIAL_ROUNDED_SUBDIVISIONS {
+				inner_t := f32(step)/ISSUE248_CPU_RADIAL_ROUNDED_SUBDIVISIONS
+				outer_t := f32(step+1)/ISSUE248_CPU_RADIAL_ROUNDED_SUBDIVISIONS
+				inner_a := [2]f32{center[0]+(a[0]-center[0])*inner_t, center[1]+(a[1]-center[1])*inner_t}
+				inner_b := [2]f32{center[0]+(b[0]-center[0])*inner_t, center[1]+(b[1]-center[1])*inner_t}
+				outer_a := [2]f32{center[0]+(a[0]-center[0])*outer_t, center[1]+(a[1]-center[1])*outer_t}
+				outer_b := [2]f32{center[0]+(b[0]-center[0])*outer_t, center[1]+(b[1]-center[1])*outer_t}
+				issue248_gradient_emit_triangle(vertices, bounds, gradient, opacity, 0,
+					Issue248_Gradient_Mesh_Point{inner_a, 1},
+					Issue248_Gradient_Mesh_Point{outer_a, 1},
+					Issue248_Gradient_Mesh_Point{outer_b, 1})
+				issue248_gradient_emit_triangle(vertices, bounds, gradient, opacity, 0,
+					Issue248_Gradient_Mesh_Point{inner_a, 1},
+					Issue248_Gradient_Mesh_Point{outer_b, 1},
+					Issue248_Gradient_Mesh_Point{inner_b, 1})
+			}
+		}
+		outer_radii := rounded_contour_radii(bounds, contour_radii, -ROUNDED_ANTIALIAS_FRINGE)
+		for index in 0..<ROUNDED_CONTOUR_POINTS {
+			next := (index+1) % ROUNDED_CONTOUR_POINTS
+			outer_a, _ := rounded_contour_point(bounds, outer_radii, -ROUNDED_ANTIALIAS_FRINGE, index)
+			outer_b, _ := rounded_contour_point(bounds, outer_radii, -ROUNDED_ANTIALIAS_FRINGE, next)
+			inner_a, _ := rounded_contour_point(bounds, contour_radii, 0, index)
+			inner_b, _ := rounded_contour_point(bounds, contour_radii, 0, next)
+			issue248_gradient_emit_triangle(vertices, bounds, gradient, opacity, 0,
+				Issue248_Gradient_Mesh_Point{outer_a, 0},
+				Issue248_Gradient_Mesh_Point{outer_b, 0},
+				Issue248_Gradient_Mesh_Point{inner_b, 1})
+			issue248_gradient_emit_triangle(vertices, bounds, gradient, opacity, 0,
+				Issue248_Gradient_Mesh_Point{outer_a, 0},
+				Issue248_Gradient_Mesh_Point{inner_b, 1},
+				Issue248_Gradient_Mesh_Point{inner_a, 1})
+		}
+		return
+	}
 	for index in 0..<ROUNDED_CONTOUR_POINTS {
 		next := (index+1) % ROUNDED_CONTOUR_POINTS
 		a, _ := rounded_contour_point(bounds, contour_radii, 0, index)

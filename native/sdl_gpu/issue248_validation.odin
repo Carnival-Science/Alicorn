@@ -26,10 +26,11 @@ ISSUE248_GPU_CASES :: [6]Issue248_GPU_Case{
 	{"reinsert-layers", 12, 104, 2},
 }
 ISSUE248_GPU_SCALES :: [4]f32{1, 1.25, 1.5, 2}
-ISSUE248_GRADIENT_GPU_CASES :: [3]Issue248_Gradient_GPU_Case{
-	{"horizontal-3-stop-rectangle", .Horizontal, 3, {7, 7, 7, 7}, false},
-	{"vertical-8-stop-per-corner", .Vertical, 8, {15, 4, 11, 2}, false},
-	{"narrow-stop-interval", .Horizontal, 4, {}, true},
+ISSUE248_GRADIENT_GPU_CASES :: [4]Issue248_Gradient_GPU_Case{
+	{"horizontal-3-stop-rectangle", .Horizontal, 3, {7, 7, 7, 7}, false, false},
+	{"vertical-8-stop-per-corner", .Vertical, 8, {15, 4, 11, 2}, false, false},
+	{"narrow-stop-interval", .Horizontal, 4, {}, true, false},
+	{"radial-off-center-4-stop-per-corner", .None, 4, {13, 4, 9, 2}, false, true},
 }
 
 Issue248_Gradient_GPU_Case :: struct {
@@ -38,6 +39,7 @@ Issue248_Gradient_GPU_Case :: struct {
 	stop_count: u8,
 	corners: alicorn.Surface_Corner_Radii,
 	narrow_interval: bool,
+	radial: bool,
 }
 
 Issue248_GPU_Case :: struct {
@@ -146,7 +148,17 @@ issue248_gradient_gpu_describe :: proc(
 		fill=gradient.stops[0].color,
 		label="uneven multi-stop gradient",
 	)
-	if owner == 0 || !alicorn.issue248_surface_gradient_set(rt, owner, gradient) { return owner, false }
+	gradient_declared := false
+	if scenario.radial {
+		radial := alicorn.issue248_radial_gradient{
+			center={0.31, 0.28}, radii={0.66, 0.82},
+			count=gradient.count, stops=gradient.stops,
+		}
+		gradient_declared = alicorn.issue248_surface_radial_gradient_set(rt, owner, radial)
+	} else {
+		gradient_declared = alicorn.issue248_surface_gradient_set(rt, owner, gradient)
+	}
+	if owner == 0 || !gradient_declared { return owner, false }
 	if scenario.narrow_interval && !alicorn.position_child(&ui, owner, alicorn.positioned(0, 0, clip=true)) {
 		return owner, false
 	}
@@ -583,6 +595,60 @@ issue248_gpu_gradient_validation :: proc(
 				}
 				fmt.println("issue248_gpu_gradient_narrow_interval_sample", "RESULT", "PASS", "pixel", midpoint)
 			}
+			if scenario.radial {
+				resolved, declared, enabled := alicorn.issue248_surface_gradient_resolve(&rt, owner)
+				owner_bounds := alicorn.Rect{}
+				owner_translation := [2]f32{}
+				for command in view.commands {
+					if command.owner == owner && command.semantic_surface_gradient {
+						owner_bounds = command.bounds
+						owner_translation = command.translation
+						break
+					}
+				}
+				if !declared || !enabled || resolved.kind != .Radial || owner_bounds.w <= 0 || owner_bounds.h <= 0 {
+					fmt.eprintln("issue248_gpu_radial_field_unavailable", "case", scenario.name)
+					alicorn.destroy_runtime(&rt)
+					return false
+				}
+				radial := alicorn.issue248_radial_gradient{
+					center=resolved.center, radii=resolved.radii,
+					count=resolved.count, stops=resolved.stops,
+				}
+				samples_passed := true
+				sample_targets := [2]f32{0, 0.47}
+				for sample_t in sample_targets {
+					logical_x := resolved.center[0] + resolved.radii[0]*sample_t
+					px := int(math.floor((owner_bounds.x+owner_translation[0]+logical_x*owner_bounds.w)*scale))
+					py := int(math.floor((owner_bounds.y+owner_translation[1]+resolved.center[1]*owner_bounds.h)*scale))
+					px = clamp(px, 0, int(width)-1)
+					py = clamp(py, 0, int(height)-1)
+					sample_position := [2]f32{f32(px)+0.5, f32(py)+0.5}
+					sample_position[0] -= owner_translation[0]*scale
+					sample_position[1] -= owner_translation[1]*scale
+					pixel_bounds := alicorn.Rect{
+						owner_bounds.x*scale, owner_bounds.y*scale,
+						owner_bounds.w*scale, owner_bounds.h*scale,
+					}
+					actual_t := alicorn.issue248_radial_gradient_coordinate(pixel_bounds, radial, sample_position)
+					expected := alicorn.issue248_gradient_stops_color_at(resolved.count, resolved.stops, actual_t)
+					pixel_offset := (py*int(width)+px)*4
+					actual := shader_pixels[pixel_offset:pixel_offset+4]
+					expected_channels := [4]f32{expected.r, expected.g, expected.b, expected.a}
+					for channel in 0..<4 {
+						expected_byte := int(math.round_f32(clamp(expected_channels[channel], 0, 1)*255))
+						if abs(int(actual[channel])-expected_byte) > 2 { samples_passed = false }
+					}
+					fmt.println("issue248_gpu_radial_sample", "case", scenario.name, "scale", scale,
+						"requested_t", sample_t, "sample_t", actual_t, "pixel", actual)
+				}
+				if !samples_passed {
+					fmt.eprintln("issue248_gpu_radial_sample", "RESULT", "FAIL", "case", scenario.name, "scale", scale)
+					alicorn.destroy_runtime(&rt)
+					return false
+				}
+				fmt.println("issue248_gpu_radial_sample", "RESULT", "PASS", "case", scenario.name, "scale", scale)
+			}
 			shader_path := fmt.tprintf("out/issue248-gradient-gpu/%02d-%s-scale-%d-shader.ppm", scenario_index, scenario.name, scale_index)
 			cpu_suffix := "cpu-reference"
 			if scenario.narrow_interval { cpu_suffix = "cpu-tessellation-diagnostic" }
@@ -608,6 +674,13 @@ issue248_gpu_gradient_validation :: proc(
 				// not a meaningful pixel-parity comparison.
 				fmt.println("issue248_gpu_gradient_pixel_parity", "RESULT", "SKIP", "case", scenario.name,
 					"scale", scale, "reason", "subpixel stop band is below CPU tessellation raster resolution")
+				continue
+			}
+			if scenario.radial {
+				// The CPU path currently provides a tessellated visual fallback; the
+				// shader acceptance samples the exact shared field at GPU pixel centers.
+				fmt.println("issue248_gpu_gradient_pixel_parity", "RESULT", "SKIP", "case", scenario.name,
+					"scale", scale, "reason", "radial CPU fallback is a tessellated approximation; exact field samples are checked above")
 				continue
 			}
 			if !issue248_gpu_compare(fmt.tprintf("gradient-%s", scenario.name), scale, shader_pixels, cpu_pixels) {
