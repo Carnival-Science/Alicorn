@@ -118,8 +118,10 @@ to compatible flat, opaque fills with unchanged text and geometry, and
 accessibility contrast preferences can force an immediate result. Decorative
 translation changes paint only, not layout, hit testing, or accessibility
 bounds. These tracks share the ordinary retained motion owner, clock and host
-scheduler; gradients, shadows and scale are not animated by this API. The
-legacy `hover_fill_transition` remains supported for existing recipes.
+scheduler. Timed opacity and translation compose with explicit `ui.motion`;
+spring style responses use the same property response slot and yield it when
+explicit motion retargets. Gradients, shadows and scale are not animated by this
+API. The legacy `hover_fill_transition` remains supported for existing recipes.
 `reduce_motion` is retained and inspectable, and changing it advances the
 Material dependency used by the affected control and snaps its active
 transitions; it does not flatten static relief. Applications can also pass

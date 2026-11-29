@@ -68,9 +68,10 @@ Style_Transition_Vector_Track :: struct {
 	active: bool,
 }
 
-// This state is embedded in Motion_Retained_Owner. It stores only resolved
-// state targets and timed presentation values; scheduling, lifecycle, and
-// activity are owned by the ordinary retained motion map.
+// This optional sidecar is allocated only for retained Button owners whose
+// recipes opt into state transitions. It stores resolved state targets and
+// timed presentation values; scheduling, lifecycle, and activity are owned
+// by the ordinary retained motion map.
 Style_Transition_Owner :: struct {
 	initialized: bool,
 	environment: Style_Environment,
@@ -89,6 +90,64 @@ Style_Transition_Owner :: struct {
 	surface: Style_Transition_Color_Track,
 	opacity: Style_Transition_Scalar_Track,
 	translation: Style_Transition_Vector_Track,
+}
+
+style_transition_owner_value :: proc(owner: Motion_Retained_Owner) -> Style_Transition_Owner {
+	if owner.style_transition == nil { return {} }
+	return owner.style_transition^
+}
+
+style_transition_owner_ensure :: proc(rt: ^Runtime, owner: ^Motion_Retained_Owner) -> ^Style_Transition_Owner {
+	if rt == nil || owner == nil { return nil }
+	if owner.style_transition == nil {
+		owner.style_transition = new(Style_Transition_Owner, allocator=rt.persistent_allocator)
+	}
+	return owner.style_transition
+}
+
+style_transition_owner_storage_release :: proc(rt: ^Runtime, owner: Node_ID) {
+	if rt == nil || rt.motion_owners == nil { return }
+	state, found := rt.motion_owners[owner]
+	if !found || state.style_transition == nil { return }
+	free(state.style_transition, allocator=rt.persistent_allocator)
+	state.style_transition = nil
+	rt.motion_owners[owner] = state
+}
+
+// Explicit motion and spring-backed styling share one retained response slot
+// for a property. When an application retargets that slot, the style stops
+// claiming ownership and adopts the neutral style multiplier/offset. The
+// explicit response continues from the sampled value without a presentation
+// discontinuity; future style changes follow the documented explicit-motion
+// precedence rules.
+style_transition_explicit_motion_relinquish :: proc(rt: ^Runtime, owner: Node_ID, property: Style_Transition_Property) {
+	if rt == nil || rt.motion_owners == nil { return }
+	state, found := rt.motion_owners[owner]
+	if !found || state.style_transition == nil { return }
+	style := state.style_transition^
+	switch property {
+	case .Surface:
+		if style.surface_mode == .Motion && style.surface_motion_owned {
+			style.surface = {}
+			style.surface_mode = .None
+			style.surface_motion_owned = false
+		}
+	case .Opacity:
+		if style.opacity_mode == .Motion && style.opacity_motion_owned {
+			style_transition_scalar_track_snap(&style.opacity, 1)
+			style.opacity_mode = .Immediate
+			style.opacity_motion_owned = false
+		}
+	case .Translation:
+		if style.translation_mode == .Motion && style.translation_motion_owned {
+			style_transition_vector_track_snap(&style.translation, {})
+			style.translation_mode = .Immediate
+			style.translation_motion_owned = false
+		}
+	case .None, .Multiple:
+		return
+	}
+	state.style_transition^ = style
 }
 
 style_transition_state_visual_is_valid :: proc(visual: Button_State_Visual) -> bool {
@@ -499,6 +558,21 @@ style_transition_state_change :: proc(previous, next: Button_Visual_State) -> Bu
 	return .None
 }
 
+style_transition_state_was_changed :: proc(
+	previous, next: Button_Visual_State,
+	change: Button_Visual_State_Change,
+) -> bool {
+	switch change {
+	case .Disabled: return previous.disabled != next.disabled
+	case .Pressed: return previous.pressed != next.pressed
+	case .Hovered: return previous.hovered != next.hovered
+	case .Selected: return previous.selected != next.selected
+	case .Focused: return previous.focused != next.focused
+	case .None: return false
+	}
+	return false
+}
+
 style_transition_policies_for_change :: proc(
 	recipe: Button_Recipe,
 	change: Button_Visual_State_Change,
@@ -515,6 +589,31 @@ style_transition_policies_for_change :: proc(
 	case .Pressed: return recipe.state_transitions.pressed
 	case .Disabled: return recipe.state_transitions.disabled
 	case .None: return {}
+	}
+	return {}
+}
+
+style_transition_policy_for_property :: proc(
+	recipe: Button_Recipe,
+	previous, next: Button_Visual_State,
+	property: Style_Transition_Property,
+) -> Style_Transition {
+	// When several states change together, each property takes the highest-
+	// precedence changed state that actually declares a transition for it.
+	// Unconfigured properties remain immediate and don't mask a lower changed
+	// state's explicit property policy.
+	precedence := [5]Button_Visual_State_Change{.Disabled, .Pressed, .Hovered, .Selected, .Focused}
+	for change in precedence {
+		if !style_transition_state_was_changed(previous, next, change) { continue }
+		policies := style_transition_policies_for_change(recipe, change)
+		policy: Style_Transition
+		switch property {
+		case .Surface: policy = policies.surface
+		case .Opacity: policy = policies.opacity
+		case .Translation: policy = policies.translation
+		case .None, .Multiple: continue
+		}
+		if style_transition_has_effect(policy) { return policy }
 	}
 	return {}
 }
@@ -773,12 +872,17 @@ style_transition_button_update :: proc(
 	state, status := motion_owner_begin(rt, node.id)
 	if status != .Ok { return resolved.surface }
 	owner := rt.motion_owners[node.id]
-	style := owner.style_transition
+	style_storage := style_transition_owner_ensure(rt, &owner)
+	if style_storage == nil { return resolved.surface }
+	style := style_storage^
 	opacity_target, translation_target, has_opacity, has_translation := style_transition_visual_targets(recipe, visual_state)
 	key_changed := !style.initialized || style.environment != node.style_environment ||
 		style.generations != node.style_generations || style.variant != node.button_variant
 	state_change := .None if key_changed else style_transition_state_change(style.visual_state, visual_state)
-	policies := style_transition_policies_for_change(recipe, state_change)
+	previous_state := style.visual_state
+	surface_policy := style_transition_policy_for_property(recipe, previous_state, visual_state, .Surface)
+	opacity_policy := style_transition_policy_for_property(recipe, previous_state, visual_state, .Opacity)
+	translation_policy := style_transition_policy_for_property(recipe, previous_state, visual_state, .Translation)
 	if state_change == .None && !key_changed && style.resolved_style != resolved {
 		// Appearance changed without an interaction-state change. Theme/recipe
 		// replacement is a new baseline and must not inherit the old trajectory.
@@ -825,7 +929,7 @@ style_transition_button_update :: proc(
 			style_transition_vector_track_snap(&style.translation, translation_target)
 			style.translation_mode = .Immediate
 		}
-		owner.style_transition = style
+		style_storage^ = style
 		rt.motion_owners[node.id] = owner
 		if was_active && node.style_environment.accessibility.reduce_motion {
 			style_transition_diagnostic_record(
@@ -840,11 +944,7 @@ style_transition_button_update :: proc(
 		force_snap := !allow_motion
 		if style_transition_surface_requested(recipe) &&
 			(!style.surface.initialized || resolved.surface != style.surface.adopted_target) {
-			policy := policies.surface
-			if !style_transition_has_effect(policy) && state_change == .Hovered &&
-				style_transition_has_effect(recipe.hover_fill_transition) {
-				policy = recipe.hover_fill_transition
-			}
+			policy := surface_policy
 			changed := style_transition_surface_apply(
 				&owner, &style, resolved.surface, style.resolved_style, resolved, policy,
 				allow_motion && !force_snap &&
@@ -875,7 +975,7 @@ style_transition_button_update :: proc(
 		}
 		if has_opacity {
 			if !style.opacity.initialized || opacity_target != style.opacity.adopted_target {
-				changed := style_transition_opacity_apply(&owner, &style, opacity_target, policies.opacity,
+				changed := style_transition_opacity_apply(&owner, &style, opacity_target, opacity_policy,
 					allow_motion && !force_snap, rt.motion_time)
 				if changed && (style.opacity_mode == .Timed && style.opacity.active ||
 					style.opacity_mode == .Motion && style.opacity_motion_owned && owner.opacity_active) {
@@ -883,7 +983,7 @@ style_transition_button_update :: proc(
 					duration_ns := style.opacity.segment.duration_ns if style.opacity_mode == .Timed else 0
 					style_transition_diagnostic_record(rt, node.id, .Style_Transition_Retarget,
 						.Style_Transition_Interaction_State, mix, visual_state, .Opacity,
-						policies.opacity.response, duration_ns)
+						opacity_policy.response, duration_ns)
 				}
 			}
 		} else if style.opacity_mode != .None {
@@ -892,7 +992,7 @@ style_transition_button_update :: proc(
 		}
 		if has_translation {
 			if !style.translation.initialized || translation_target != style.translation.adopted_target {
-				changed := style_transition_translation_apply(&owner, &style, translation_target, policies.translation,
+				changed := style_transition_translation_apply(&owner, &style, translation_target, translation_policy,
 					allow_motion && !force_snap, rt.motion_time)
 				if changed && (style.translation_mode == .Timed && style.translation.active ||
 					style.translation_mode == .Motion && style.translation_motion_owned && owner.translation_active) {
@@ -900,7 +1000,7 @@ style_transition_button_update :: proc(
 					duration_ns := style.translation.segment.duration_ns if style.translation_mode == .Timed else 0
 					style_transition_diagnostic_record(rt, node.id, .Style_Transition_Retarget,
 						.Style_Transition_Interaction_State, mix, visual_state, .Translation,
-						policies.translation.response, duration_ns)
+						translation_policy.response, duration_ns)
 				}
 			}
 		} else if style.translation_mode != .None {
@@ -921,7 +1021,7 @@ style_transition_button_update :: proc(
 	style.resolved_style = resolved
 	style.opacity_target, style.translation_target = opacity_target, translation_target
 	style.initialized = true
-	owner.style_transition = style
+	style_storage^ = style
 	rt.motion_owners[node.id] = owner
 	if style.surface_mode == .Timed && style.surface.initialized { return style.surface.presented }
 	return resolved.surface
@@ -972,14 +1072,14 @@ style_transition_diagnostic_record :: proc(
 style_transition_owner_cancel :: proc(rt: ^Runtime, owner: Node_ID) {
 	if rt == nil || rt.motion_owners == nil { return }
 	state, found := rt.motion_owners[owner]
-	if !found { return }
-	style := state.style_transition
+	if !found || state.style_transition == nil { return }
+	style := state.style_transition^
 	visible_change := style_transition_visible_change(style)
 	if style.surface_motion_owned { state.has_surface_color = false; state.surface_color_active = false }
 	if style.opacity_motion_owned { state.has_opacity = false; state.opacity_active = false; state.presented_opacity = 1 }
 	if style.translation_motion_owned { state.has_translation = false; state.translation_active = false; state.presented_translation = [2]f32{} }
-	state.style_transition = {}
 	rt.motion_owners[owner] = state
+	style_transition_owner_storage_release(rt, owner)
 	if visible_change { motion_request_presentation(rt, "button style transition owner cancelled") }
 }
 

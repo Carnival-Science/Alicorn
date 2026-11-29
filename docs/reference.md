@@ -855,11 +855,12 @@ geometric state markers. `reduce_motion` is available to material/style
 producers. Ordinary Buttons can opt focused, selected, hovered, pressed, and
 disabled states into bounded fill, opacity, and decorative-translation
 transitions; Reduced Motion snaps active tracks, while contrast-sensitive fill
-changes remain immediate. These state transitions share the retained clock and
-scheduler but are separate from explicit `ui.motion` declarations below. The
-scope container must keep parent-assigned bounds stable while its contents
-reflow. Theme IDs are immutable and local to a runtime; do not reuse IDs across
-runtimes.
+changes remain immediate. They are declared on Button recipes instead of
+through `ui.motion`, while sharing the retained owner, clock, and scheduler.
+Timed opacity and translation compose with explicit motion; spring-backed style
+responses share its property response slot. The scope container must keep
+parent-assigned bounds stable while its contents reflow. Theme IDs are immutable
+and local to a runtime; do not reuse IDs across runtimes.
 
 `style_appearance_revision(rt)` returns a Runtime-local equality snapshot of
 the resolved theme ID and content generation, density, text scale, accent, and
@@ -1015,9 +1016,11 @@ theme.button_recipes.recipes[int(alicorn.Button_Variant.Default)] = recipe
 ```
 
 The policy for a state applies both when entering and leaving that state.
-When multiple states change in one description, the highest-precedence changed
-state supplies the transition policy: disabled, pressed, hovered, selected,
-then focused. Timed responses accept `.Linear` and `.Ease`; a spring response
+When multiple states change in one description, each property uses the
+highest-precedence changed state that has an effective policy for that
+property: disabled, pressed, hovered, selected, then focused. This lets a
+simultaneous hover fill change and selection translation change use their own
+state policies. Timed responses accept `.Linear` and `.Ease`; a spring response
 uses Alicorn's existing critically damped `Motion_Config`. Each property has
 its own policy and shares the retained motion owner, clock, and native window
 scheduler.
@@ -1025,10 +1028,15 @@ scheduler.
 The initial animated properties are the resolved surface fill, opacity, and
 decorative translation. Fill interpolation runs only for compatible flat,
 opaque surfaces with unchanged text and geometry, and snaps when accessibility
-preferences require an immediate/high-contrast result. Translation affects
-paint only; hit testing, layout and accessibility bounds remain logical. Theme
-or recipe replacement establishes a fresh target baseline. Reduced Motion
-enabled during an active transition snaps to the newly resolved target.
+preferences require an immediate/high-contrast result. Timed style opacity
+multiplies explicit opacity motion, and timed style translation adds to explicit
+translation motion. A style spring uses that property's retained response
+slot: explicit motion retargeting an active style spring takes over from its
+current sample without a jump; a new style spring snaps while explicit motion
+already owns the property. Translation affects paint only; hit testing, layout
+and accessibility bounds remain logical. Theme or recipe replacement
+establishes a fresh target baseline. Reduced Motion enabled during an active
+transition snaps to the newly resolved target.
 Gradients, shadows, scale and animated layout remain outside this contract.
 The legacy `hover_fill_transition` field remains source-compatible; prefer the
 per-state `state_transitions` table for new recipes.

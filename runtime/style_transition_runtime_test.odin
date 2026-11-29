@@ -121,6 +121,31 @@ style_transition_runtime_test_display_fill :: proc(rt: ^Runtime, owner: Node_ID)
 }
 
 @(test)
+test_explicit_motion_owner_allocates_no_button_style_transition_payload :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 100})
+	defer destroy_runtime(&rt)
+	ui, ready := begin_frame(&rt)
+	if !ready { testing.expect(t, false, "the explicit-motion fixture should describe"); return }
+	container_begin(&ui, .Root, key=key_string("sparse-motion-root"),
+		style=layout_style(.Column, width=320, height=100))
+	button(&ui, "Plain", key=key_string("plain-motion-button"),
+		style=layout_style(width=180, height=40))
+	container_end(&ui)
+	end_frame(&ui)
+	owner: Node_ID
+	for id in rt.order {
+		if node, found := rt.nodes[id]; found && node != nil && node.kind == .Button { owner = id; break }
+	}
+	handle, status := motion_owner_begin(&rt, owner)
+	if !testing.expect(t, owner != 0 && status == .Ok && rt.motion_owners[owner].style_transition == nil,
+		"an ordinary motion owner should not allocate optional Button transition state") { return }
+	config := Motion_Config{omega=18, position_tolerance=0.001, velocity_tolerance=0.001}
+	status = motion_target_opacity(&rt, handle, 0.5, config, .Settle, Motion_Time(1))
+	testing.expect(t, status == .Ok && rt.motion_owners[owner].style_transition == nil,
+		"explicit opacity motion should keep the Button style sidecar unallocated")
+}
+
+@(test)
 test_button_visual_state_transitions_share_motion_owner_and_retarget_without_layout :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 320, 100})
 	defer destroy_runtime(&rt)
@@ -315,6 +340,57 @@ test_button_state_transition_spring_uses_shared_retained_motion_response :: proc
 }
 
 @(test)
+test_explicit_motion_retargets_active_style_springs_without_losing_owner :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 100})
+	defer destroy_runtime(&rt)
+	start := Motion_Time(1_000_000_000)
+	_ = motion_clock_set_time(&rt, start)
+	theme := style_transition_runtime_test_theme(&rt)
+	spring := Style_Transition{
+		response=.Spring,
+		spring=Motion_Config{omega=18, position_tolerance=0.001, velocity_tolerance=0.001},
+	}
+	recipe := &rt.style_themes[u64(u32(theme))-1].button_recipes.recipes[int(Button_Variant.Default)]
+	recipe.state_transitions.hovered.opacity = spring
+	recipe.state_transitions.hovered.translation = spring
+	owner := style_transition_runtime_test_describe(&rt, theme)
+	_ = style_transition_runtime_test_present(&rt)
+	if !testing.expect(t, owner != 0, "the themed Button should be retained") { return }
+	bounds := rt.nodes[owner].bounds
+	_ = process_pointer(&rt, Pointer_Event{kind=.Move, x=bounds.x+bounds.w/2, y=bounds.y+bounds.h/2})
+	_ = style_transition_runtime_test_present(&rt)
+	if !testing.expect(t, motion_tick(&rt, start+Motion_Time(50_000_000)).status == .Ok &&
+		style_transition_runtime_test_present(&rt), "the style springs should reach an intermediate sample") { return }
+	before := motion_composition_values(&rt, owner)
+	handle, handle_status := motion_owner_begin(&rt, owner)
+	config := Motion_Config{omega=12, position_tolerance=0.001, velocity_tolerance=0.001}
+	opacity_status := motion_target_opacity(&rt, handle, 0.35, config, .Settle, rt.motion_time)
+	translation_status := motion_target_translation(&rt, handle, Motion_Vector2{12, 3}, config, .Settle, rt.motion_time)
+	after := motion_composition_values(&rt, owner)
+	retained := rt.motion_owners[owner]
+	style := retained.style_transition^
+	if !testing.expect(t, handle_status == .Ok && opacity_status == .Ok && translation_status == .Ok &&
+		before.opacity == after.opacity && before.translation == after.translation &&
+		style.opacity_mode == .Immediate && !style.opacity_motion_owned && style.opacity.presented == 1 &&
+		style.translation_mode == .Immediate && !style.translation_motion_owned &&
+		style.translation.presented == Motion_Vector2{} && retained.opacity_active && retained.translation_active,
+		"explicit motion should take over active style springs from their sampled output without a visual jump") { return }
+	_ = process_pointer(&rt, Pointer_Event{kind=.Move, x=310, y=90})
+	if !testing.expect(t, style_transition_runtime_test_present(&rt),
+		"hover exit should reconcile while explicit motion remains active") { return }
+	retained = rt.motion_owners[owner]
+	style = retained.style_transition^
+	if !testing.expect(t, retained.opacity_active && retained.opacity.target == 0.35 &&
+		retained.translation_active && retained.translation.x.target == 12 && retained.translation.y.target == 3 &&
+		!style.opacity_motion_owned && !style.translation_motion_owned,
+		"a later state change must not cancel or steal the explicit motion target") { return }
+	_ = motion_tick(&rt, start+Motion_Time(5_000_000_000))
+	_ = style_transition_runtime_test_present(&rt)
+	testing.expect(t, motion_activity(&rt).active_owners == 0 && !presentation_needs_frame(&rt),
+		"the explicit response and its style sidecar should settle back to idle")
+}
+
+@(test)
 test_button_visual_transition_focus_reduced_motion_and_owner_retirement :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 320, 100})
 	defer destroy_runtime(&rt)
@@ -333,14 +409,14 @@ test_button_visual_transition_focus_reduced_motion_and_owner_retirement :: proc(
 
 	_ = motion_tick(&rt, Motion_Time(40_000_000))
 	_ = style_transition_runtime_test_present(&rt)
-	if !testing.expect(t, style_transition_activity(rt.motion_owners[owner].style_transition) > 0,
+	if !testing.expect(t, style_transition_activity(rt.motion_owners[owner].style_transition^) > 0,
 		"focus tracks should remain active until their independent deadlines") { return }
 	if !testing.expect(t, style_root_accessibility_set(&rt, Accessibility_Appearance_Preferences{reduce_motion=true}),
 		"Reduced Motion should update the root appearance snapshot") { return }
 	owner = style_transition_runtime_test_describe(&rt, theme)
 	_ = style_transition_runtime_test_present(&rt)
 	style = rt.motion_owners[owner].style_transition
-	if !testing.expect(t, style_transition_activity(style) == 0,
+	if !testing.expect(t, style_transition_activity(style^) == 0,
 		"Reduced Motion enabled mid-transition should retire the active tracks") { return }
 	if !testing.expect(t, !style.opacity.active && !style.translation.active && !style.surface.active &&
 		motion_activity(&rt).active_owners == 0,
@@ -353,7 +429,7 @@ test_button_visual_transition_focus_reduced_motion_and_owner_retirement :: proc(
 		x=rt.nodes[owner].bounds.x+rt.nodes[owner].bounds.w/2,
 		y=rt.nodes[owner].bounds.y+rt.nodes[owner].bounds.h/2})
 	_ = style_transition_runtime_test_present(&rt)
-	if !testing.expect(t, style_transition_activity(rt.motion_owners[owner].style_transition) > 0,
+	if !testing.expect(t, style_transition_activity(rt.motion_owners[owner].style_transition^) > 0,
 		"hover should start a fresh transition after Reduced Motion is disabled") { return }
 	_ = style_transition_runtime_test_describe(&rt, theme, include_button=false)
 	_, remains := rt.motion_owners[owner]
@@ -372,4 +448,30 @@ test_button_simultaneous_state_transition_uses_resolved_visual_precedence :: pro
 	next = Button_Visual_State{focused=true, selected=true, hovered=true, pressed=true, disabled=true}
 	testing.expect(t, style_transition_state_change(previous, next) == .Disabled,
 		"disabled appearance should retain the highest precedence when several states change together")
+}
+
+@(test)
+test_button_simultaneous_state_changes_choose_transition_policy_per_property :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 100})
+	defer destroy_runtime(&rt)
+	_ = motion_clock_set_time(&rt, Motion_Time(0))
+	theme := style_transition_runtime_test_theme(&rt)
+	recipe := &rt.style_themes[u64(u32(theme))-1].button_recipes.recipes[int(Button_Variant.Default)]
+	// Hover changes the fill while selection changes the translation. The
+	// hovered state intentionally has no translation policy or target.
+	recipe.state_visuals.hovered.has_translation = false
+	recipe.state_transitions.hovered.translation = {}
+	owner := style_transition_runtime_test_describe(&rt, theme)
+	_ = style_transition_runtime_test_present(&rt)
+	if !testing.expect(t, owner != 0, "the styled Button should be retained") { return }
+	bounds := rt.nodes[owner].bounds
+	_ = process_pointer(&rt, Pointer_Event{kind=.Move, x=bounds.x+bounds.w/2, y=bounds.y+bounds.h/2})
+	owner = style_transition_runtime_test_describe(&rt, theme, selected=true)
+	_ = style_transition_runtime_test_present(&rt)
+	style := rt.motion_owners[owner].style_transition^
+	testing.expect(t, style.visual_state.hovered && style.visual_state.selected &&
+		style.surface.active && style.surface.segment.duration_ns == 300_000_000 &&
+		style.translation.active && style.translation.to == Motion_Vector2{6, 0} &&
+		style.translation.segment.duration_ns == 210_000_000,
+		"hover fill should use the hover policy while selected translation uses the selection policy")
 }

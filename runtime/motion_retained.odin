@@ -247,10 +247,11 @@ Motion_Retained_Owner :: struct {
 	surface_color_sampled_at: Motion_Time,
 	surface_color_active: bool,
 	surface_color_deadline_established: bool,
-	// State-driven styling lives on the same retained owner as explicit motion.
-	// Timed style tracks and spring properties share this owner's retirement,
-	// activity accounting, scheduler, and paint invalidation.
-	style_transition: Style_Transition_Owner,
+	// Optional Button styling state is allocated only for owners whose recipes
+	// opt into state transitions. It shares this owner's retirement, activity
+	// accounting, scheduler, and paint invalidation without charging every
+	// explicit-motion owner for the full transition payload.
+	style_transition: ^Style_Transition_Owner,
 }
 
 // Motion_Intent_Request keeps the ordinary UI wrapper declarative: a request
@@ -391,7 +392,8 @@ motion_owner_snap_reparented :: proc(rt: ^Runtime, owner: Node_ID) {
 	if !found { return }
 	visible_change := state.presented_translation != [2]f32{} ||
 		(state.has_opacity && state.presented_opacity != 1) || state.has_surface_color ||
-		style_transition_visible_change(state.style_transition)
+		style_transition_visible_change(style_transition_owner_value(state))
+	style_transition_owner_storage_release(rt, owner)
 	delete_key(&rt.motion_owners, owner)
 	if visible_change { motion_request_presentation(rt, "retained motion owner reparented") }
 }
@@ -909,7 +911,7 @@ motion_composition_values :: proc(rt: ^Runtime, owner: Node_ID) -> Motion_Compos
 		result.surface_color = state.presented_surface_color
 		result.has_surface_color = true
 	}
-	style := state.style_transition
+	style := style_transition_owner_value(state)
 	if style.opacity_mode == .Immediate || style.opacity_mode == .Timed {
 		result.opacity *= f32(clamp(style.opacity.presented, f64(0), f64(1)))
 	}
@@ -930,7 +932,7 @@ motion_presentation :: proc(rt: ^Runtime, handle: Motion_Owner_Handle) -> Motion
 	if !motion_owner_is_current(rt, handle) { return Motion_Presentation{status=.Stale_Owner} }
 	state := rt.motion_owners[handle.node]
 	active := state.translation_active || state.opacity_active || state.surface_color_active ||
-		style_transition_activity(state.style_transition) > 0
+		style_transition_activity(style_transition_owner_value(state)) > 0
 	deadline_established := (!state.translation_active || state.translation_deadline_established) &&
 		(!state.opacity_active || state.opacity_deadline_established) &&
 		(!state.surface_color_active || state.surface_color_deadline_established)
@@ -1116,6 +1118,7 @@ motion_target_opacity :: proc(
 		state.cause = cause
 	}
 	rt.motion_owners[handle.node] = state
+	style_transition_explicit_motion_relinquish(rt, handle.node, .Opacity)
 	motion_request_presentation(rt, "retained motion opacity target changed")
 	if record_diagnostics {
 		kind: Motion_Diagnostic_Kind = .Target_Declared
@@ -1215,6 +1218,7 @@ motion_target_surface_color :: proc(
 		state.cause = cause
 	}
 	rt.motion_owners[handle.node] = state
+	style_transition_explicit_motion_relinquish(rt, handle.node, .Surface)
 	motion_request_presentation(rt, "retained semantic surface color target changed")
 	if record_diagnostics {
 		kind: Motion_Diagnostic_Kind = .Target_Declared
@@ -1306,6 +1310,7 @@ motion_target_translation :: proc(
 		state.cause = cause
 	}
 	rt.motion_owners[handle.node] = state
+	style_transition_explicit_motion_relinquish(rt, handle.node, .Translation)
 	motion_request_presentation(rt, "retained motion translation target changed")
 	if record_diagnostics {
 		kind: Motion_Diagnostic_Kind = .Target_Declared
@@ -1539,7 +1544,9 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 				if state.has_translation { rt.motion_diagnostics.stats.property_samples += 1 }
 				if state.has_opacity { rt.motion_diagnostics.stats.property_samples += 1 }
 				if state.has_surface_color { rt.motion_diagnostics.stats.property_samples += 1 }
-				rt.motion_diagnostics.stats.property_samples += u64(style_transition_activity(state.style_transition))
+				rt.motion_diagnostics.stats.property_samples += u64(
+					style_transition_activity(style_transition_owner_value(state)),
+				)
 			}
 		}
 	}
@@ -1550,7 +1557,7 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 				motion_diagnostic_record(rt, .Failure, owner, status, coalesce=true)
 				return Motion_Tick_Result{status=status}
 			}
-			if status := style_transition_validate_sample(state.style_transition, at); status != .Ok {
+			if status := style_transition_validate_sample(style_transition_owner_value(state), at); status != .Ok {
 				motion_diagnostic_record(rt, .Failure, owner, status, coalesce=true)
 				return Motion_Tick_Result{status=status}
 			}
@@ -1617,14 +1624,22 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 				if !sample.deadline_established { result.unestablished_deadlines += 1 }
 			}
 		}
-		style_surface_before := state.style_transition.surface.presented
-		style_surface_timed := state.style_transition.surface_mode == .Timed &&
-			state.style_transition.surface.active
-		style_changed, style_active, style_settled, settled_property, style_mix :=
-			style_transition_sample(&state.style_transition, at)
-		if style_changed { changed = true }
-		if style_surface_timed && state.style_transition.surface.presented != style_surface_before {
-			style_transition_request_owner_paint(rt, owner)
+		style_active := 0
+		style_settled := false
+		settled_property := Style_Transition_Property.None
+		style_mix := f64(1)
+		if state.style_transition != nil {
+			style_surface_before := state.style_transition.surface.presented
+			style_surface_timed := state.style_transition.surface_mode == .Timed &&
+				state.style_transition.surface.active
+			style_changed, sampled_active, sampled_settled, sampled_property, sampled_mix :=
+				style_transition_sample(state.style_transition, at)
+			style_active, style_settled = sampled_active, sampled_settled
+			settled_property, style_mix = sampled_property, sampled_mix
+			if style_changed { changed = true }
+			if style_surface_timed && state.style_transition.surface.presented != style_surface_before {
+				style_transition_request_owner_paint(rt, owner)
+			}
 		}
 		if style_active > 0 {
 			owner_active = true
@@ -1655,7 +1670,7 @@ motion_retained_owner_is_active :: proc(rt: ^Runtime, owner: Node_ID) -> bool {
 	if rt == nil || rt.motion_owners == nil { return false }
 	state, found := rt.motion_owners[owner]
 	return found && (state.opacity_active || state.translation_active || state.surface_color_active ||
-		style_transition_activity(state.style_transition) > 0)
+		style_transition_activity(style_transition_owner_value(state)) > 0)
 }
 
 motion_activity :: proc(rt: ^Runtime) -> Motion_Activity {
@@ -1679,7 +1694,7 @@ motion_activity :: proc(rt: ^Runtime) -> Motion_Activity {
 			owner_active = true
 			if !state.surface_color_deadline_established { result.unestablished_deadlines += 1 }
 		}
-		style_properties := style_transition_activity(state.style_transition)
+		style_properties := style_transition_activity(style_transition_owner_value(state))
 		result.active_properties += style_properties
 		if style_properties > 0 { owner_active = true }
 		if owner_active { result.active_owners += 1 }
@@ -1797,6 +1812,7 @@ motion_retire_owner :: proc(rt: ^Runtime, owner: Node_ID) {
 		motion_diagnostic_record(rt, .Owner_Retired, owner, source=source, cause=trace_current_cause(rt))
 		_ = state
 	}
+	style_transition_owner_storage_release(rt, owner)
 	delete_key(&rt.motion_owners, owner)
 }
 
@@ -1815,7 +1831,8 @@ motion_owner_release :: proc(rt: ^Runtime, handle: Motion_Owner_Handle, loc := #
 	state := rt.motion_owners[handle.node]
 	visible_change := state.presented_translation != [2]f32{} || state.has_surface_color ||
 		(state.has_opacity && state.presented_opacity != 1) ||
-		style_transition_visible_change(state.style_transition)
+		style_transition_visible_change(style_transition_owner_value(state))
+	style_transition_owner_storage_release(rt, handle.node)
 	motion_diagnostic_record(rt, .Release, handle.node, source=source, cause=trace_current_cause(rt))
 	delete_key(&rt.motion_owners, handle.node)
 	if visible_change { motion_request_presentation(rt, "retained motion owner released") }

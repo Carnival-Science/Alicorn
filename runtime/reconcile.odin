@@ -1634,7 +1634,14 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	host_text_runs_destroy(rt)
 	delete(rt.drag_preview_modes)
 	delete(rt.drag_tracking_options)
-	if rt.motion_owners != nil { delete(rt.motion_owners) }
+	if rt.motion_owners != nil {
+		for _, owner in rt.motion_owners {
+			if owner.style_transition != nil {
+				free(owner.style_transition, allocator=rt.persistent_allocator)
+			}
+		}
+		delete(rt.motion_owners)
+	}
 	if rt.motion_diagnostics != nil { free(rt.motion_diagnostics, allocator=rt.persistent_allocator) }
 	for _, state in rt.controlled_text_fields {
 		if len(state.model_text) > 0 { delete(state.model_text, rt.persistent_allocator) }
