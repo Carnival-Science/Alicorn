@@ -409,6 +409,8 @@ test_inspector_reports_retained_control_recipe_provenance :: proc(t: ^testing.T)
 	scroll_node.hovered = true
 	rt.nodes[scroll.id] = scroll_node
 	rt.scrollbar_drag_node = scroll.id
+	field_style_before, field_cached_before := rt.computed_styles[field]
+	scroll_style_before, scroll_cached_before := rt.computed_styles[scroll.id]
 
 	inspection := inspect(&rt)
 	defer delete(inspection)
@@ -416,22 +418,24 @@ test_inspector_reports_retained_control_recipe_provenance :: proc(t: ^testing.T)
 		strings.contains(inspection, "active-update="),
 		"the inspector should expose the current semantic working set, delta, request queue, and focus-scan costs")
 	testing.expect(t, strings.contains(inspection,
-		"text field style: recipe=text_field.default resolution=retained-cache state=(hovered=true focused=true) dependencies=paint generations=(paint=") &&
+		"text field style: recipe=text_field.default resolution=read-only-target(cache=") &&
+		strings.contains(inspection, "state=(hovered=true focused=true) dependencies=paint generations=(paint=") &&
 		strings.contains(inspection, "token provenance: text_field.default") &&
 		strings.contains(inspection, "surface.base=Editor_Background") &&
 		strings.contains(inspection, "surface.hovered=Accent"),
 		"inspector should explain the retained text-field result, state, and semantic roles")
 	testing.expect(t, strings.contains(inspection,
-		"scrollbar style: recipe=scrollbar.default resolution=retained-cache state=(hovered=true pressed=true) dependencies=paint generations=(paint=") &&
+		"scrollbar style: recipe=scrollbar.default resolution=read-only-target(cache=") &&
+		strings.contains(inspection, "state=(hovered=true pressed=true) dependencies=paint generations=(paint=") &&
 		strings.contains(inspection, "token provenance: scrollbar.default") &&
 		strings.contains(inspection, "thumb.hovered=Accent_Hover") &&
 		strings.contains(inspection, "thumb.pressed=Accent_Pressed"),
 		"inspector should explain scrollbar interaction state and applied thumb roles")
 	field_style, field_cached := rt.computed_styles[field]
 	scroll_style, scroll_cached := rt.computed_styles[scroll.id]
-	testing.expect(t, field_cached && field_style.valid && field_style.family == .Text_Field &&
-		scroll_cached && scroll_style.valid && scroll_style.family == .Scrollbar,
-		"the inspector should populate the corresponding retained Computed_Style sidecar entries")
+	testing.expect(t, field_cached == field_cached_before && field_style == field_style_before &&
+		scroll_cached == scroll_cached_before && scroll_style == scroll_style_before,
+		"the inspector should preserve existing retained Computed_Style entries and never populate or rewrite them")
 }
 
 inspector_test_lines_build :: proc(panel: ^Runtime,lines: []string) {

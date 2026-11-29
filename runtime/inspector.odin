@@ -136,11 +136,11 @@ style_inspector_text_field_provenance :: proc(sb: ^strings.Builder, rt: ^Runtime
 	environment := node.style_environment
 	recipe := style_text_field_recipe(rt, environment)
 	state := Text_Field_Visual_State{hovered=node.hovered, focused=rt.focused == node.id}
-	_ = style_text_field_resolve_retained(rt, node, state)
-	computed, cached := rt.computed_styles[node.id]
-	if !cached { return }
-	fmt.sbprintf(sb, "  text field style: recipe=text_field.default resolution=retained-cache state=(hovered=%t focused=%t) dependencies=paint generations=(paint=%d)\n",
-		state.hovered, state.focused, computed.generations.paint)
+	inspection := Style_Node_Inspect(rt, node.id)
+	if !inspection.has_style { return }
+	computed := inspection.target
+	fmt.sbprintf(sb, "  text field style: recipe=text_field.default resolution=read-only-target(cache=%s) state=(hovered=%t focused=%t) dependencies=paint generations=(paint=%d)\n",
+		style_inspector_cache_state_name(inspection.cache_state), state.hovered, state.focused, computed.generations.paint)
 	fmt.sbprintf(sb, "  token provenance: text_field.default")
 	style_inspector_token_role(sb, rt, environment.theme, "surface", "base", recipe.surface_role, environment.accent)
 	style_inspector_token_role(sb, rt, environment.theme, "text", "base", recipe.text_role, environment.accent)
@@ -158,11 +158,11 @@ style_inspector_scrollbar_provenance :: proc(sb: ^strings.Builder, rt: ^Runtime,
 	environment := node.style_environment
 	recipe := style_scrollbar_recipe(rt, environment)
 	state := Scrollbar_Visual_State{hovered=node.hovered, pressed=rt.scrollbar_drag_node == node.id}
-	_ = style_scrollbar_resolve_retained(rt, node, state)
-	computed, cached := rt.computed_styles[node.id]
-	if !cached { return }
-	fmt.sbprintf(sb, "  scrollbar style: recipe=scrollbar.default resolution=retained-cache state=(hovered=%t pressed=%t) dependencies=paint generations=(paint=%d)\n",
-		state.hovered, state.pressed, computed.generations.paint)
+	inspection := Style_Node_Inspect(rt, node.id)
+	if !inspection.has_style { return }
+	computed := inspection.target
+	fmt.sbprintf(sb, "  scrollbar style: recipe=scrollbar.default resolution=read-only-target(cache=%s) state=(hovered=%t pressed=%t) dependencies=paint generations=(paint=%d)\n",
+		style_inspector_cache_state_name(inspection.cache_state), state.hovered, state.pressed, computed.generations.paint)
 	fmt.sbprintf(sb, "  token provenance: scrollbar.default")
 	style_inspector_token_role(sb, rt, environment.theme, "track", "base", recipe.track_role, environment.accent)
 	style_inspector_token_role(sb, rt, environment.theme, "thumb", "base", recipe.thumb_role, environment.accent)
@@ -202,11 +202,12 @@ style_inspector_checkbox_provenance :: proc(sb: ^strings.Builder, rt: ^Runtime, 
 		focused=rt.focused == node.id,
 	}
 	recipe := style_checkbox_recipe(rt, environment)
-	resolved := style_checkbox_resolve_retained(rt, node, state)
-	computed, cached := rt.computed_styles[node.id]
-	if !cached { return }
-	fmt.sbprintf(sb, "  checkbox style: recipe=checkbox.default resolution=retained-cache state=(checked=%t hovered=%t pressed=%t disabled=%t focused=%t) applied=",
-		state.checked, state.hovered, state.pressed, state.disabled, state.focused)
+	inspection := Style_Node_Inspect(rt, node.id)
+	if !inspection.has_style { return }
+	computed := inspection.target
+	resolved := computed.payload.(Checkbox_Resolved_Style)
+	fmt.sbprintf(sb, "  checkbox style: recipe=checkbox.default resolution=read-only-target(cache=%s) state=(checked=%t hovered=%t pressed=%t disabled=%t focused=%t) applied=",
+		style_inspector_cache_state_name(inspection.cache_state), state.checked, state.hovered, state.pressed, state.disabled, state.focused)
 	first := true
 	for transform in Style_Control_State {
 		if transform not_in resolved.applied_transforms { continue }
@@ -235,11 +236,12 @@ style_inspector_slider_provenance :: proc(sb: ^strings.Builder, rt: ^Runtime, no
 		disabled=node.disabled,
 		focused=rt.focused == node.id,
 	}
-	resolved := style_slider_resolve_retained(rt, node, state)
-	computed, cached := rt.computed_styles[node.id]
-	if !cached { return }
-	fmt.sbprintf(sb, "  slider style: recipe=slider.default resolution=retained-cache state=(hovered=%t pressed=%t disabled=%t focused=%t) applied=",
-		state.hovered, state.pressed, state.disabled, state.focused)
+	inspection := Style_Node_Inspect(rt, node.id)
+	if !inspection.has_style { return }
+	computed := inspection.target
+	resolved := computed.payload.(Slider_Resolved_Style)
+	fmt.sbprintf(sb, "  slider style: recipe=slider.default resolution=read-only-target(cache=%s) state=(hovered=%t pressed=%t disabled=%t focused=%t) applied=",
+		style_inspector_cache_state_name(inspection.cache_state), state.hovered, state.pressed, state.disabled, state.focused)
 	first := true
 	for transform in Style_Control_State {
 		if transform not_in resolved.applied_transforms { continue }
@@ -261,9 +263,16 @@ style_inspector_slider_provenance :: proc(sb: ^strings.Builder, rt: ^Runtime, no
 
 style_inspector_semantic_surface :: proc(sb: ^strings.Builder, rt: ^Runtime, node: ^Node, style: Semantic_Surface_Style) {
 	if rt == nil || node == nil || !style.defined { return }
-	resolved := style_semantic_surface_resolve_retained(rt, node, style)
-	computed, cached := rt.computed_styles[node.id]
-	if !cached { return }
+	inspection := Style_Node_Inspect(rt, node.id)
+	computed := inspection.target
+	cache_state := inspection.cache_state
+	if inspection.has_semantic_surface {
+		computed = inspection.semantic_surface_target
+		cache_state = inspection.semantic_surface_cache_state
+	} else if !inspection.has_style || computed.family != .Semantic_Surface {
+		return
+	}
+	resolved := computed.payload.(Semantic_Surface_Resolved_Style)
 	fmt.sbprintf(sb, "  semantic surface: ")
 	if style.fill_override_set { fmt.sbprintf(sb, "direct fill") }
 	else { style_inspector_surface_role(sb, rt, node.style_environment.theme, style.role) }
@@ -271,7 +280,7 @@ style_inspector_semantic_surface :: proc(sb: ^strings.Builder, rt: ^Runtime, nod
 	material_kind := "unavailable"
 	if material_found { material_kind = style_inspector_material_kind_name(material.kind) }
 	radii := surface_shape_corner_radii(style.shape)
-	fmt.sbprintf(sb, " shape=%s radius=%.2f corner-radii=(%.2f %.2f %.2f %.2f) arc=(center=%.3f,%.3f radius=%.3f start=%.3f sweep=%.3f) bezier=%v material=%d(%s) height=%.2f group=%d fill=(%.3f,%.3f,%.3f,%.3f) gradient=%v end=(%.3f,%.3f,%.3f,%.3f) stroke=(%.3f,%.3f,%.3f,%.3f;%.2f;%v) resolution=retained-cache dependencies=paint,material generations=(paint=%d material=%d)\n",
+	fmt.sbprintf(sb, " shape=%s radius=%.2f corner-radii=(%.2f %.2f %.2f %.2f) arc=(center=%.3f,%.3f radius=%.3f start=%.3f sweep=%.3f) bezier=%v material=%d(%s) height=%.2f group=%d fill=(%.3f,%.3f,%.3f,%.3f) gradient=%v end=(%.3f,%.3f,%.3f,%.3f) stroke=(%.3f,%.3f,%.3f,%.3f;%.2f;%v) resolution=read-only-target(cache=%s) dependencies=paint,material generations=(paint=%d material=%d)\n",
 		style_inspector_surface_shape_name(style.shape.kind), style.shape.corner_radius,
 		radii.top_left, radii.top_right, radii.bottom_right, radii.bottom_left,
 		style.shape.arc.center[0], style.shape.arc.center[1], style.shape.arc.radius,
@@ -280,7 +289,123 @@ style_inspector_semantic_surface :: proc(sb: ^strings.Builder, rt: ^Runtime, nod
 		resolved.fill.r, resolved.fill.g, resolved.fill.b, resolved.fill.a,
 		resolved.gradient.axis, resolved.gradient.end.r, resolved.gradient.end.g, resolved.gradient.end.b, resolved.gradient.end.a,
 		resolved.stroke.color.r, resolved.stroke.color.g, resolved.stroke.color.b, resolved.stroke.color.a, resolved.stroke.width, resolved.stroke_placement,
+		style_inspector_cache_state_name(cache_state),
 		computed.generations.paint, computed.generations.material)
+}
+
+style_inspector_cache_state_name :: proc(state: Style_Inspection_Cache_State) -> string {
+	switch state {
+	case .Not_Applicable: return "n/a"
+	case .Missing: return "missing"
+	case .Current: return "current"
+	case .Stale: return "stale"
+	}
+	return "unknown"
+}
+
+style_inspector_fill :: proc(snapshot: Style_Node_Inspection) -> (color: Color, found: bool) {
+	if !snapshot.has_style { return }
+	#partial switch snapshot.family {
+	case .Button:
+		resolved, ok := snapshot.target.payload.(Button_Resolved_Style)
+		if ok { return resolved.surface, true }
+	case .Checkbox:
+		resolved, ok := snapshot.target.payload.(Checkbox_Resolved_Style)
+		if ok { return resolved.box.surface, true }
+	case .Slider:
+		resolved, ok := snapshot.target.payload.(Slider_Resolved_Style)
+		if ok { return resolved.fill.surface, true }
+	case .Text_Field:
+		resolved, ok := snapshot.target.payload.(Text_Field_Resolved_Style)
+		if ok { return resolved.surface, true }
+	case .Scrollbar:
+		resolved, ok := snapshot.target.payload.(Scrollbar_Resolved_Style)
+		if ok { return resolved.thumb, true }
+	case .Semantic_Surface:
+		resolved, ok := snapshot.target.payload.(Semantic_Surface_Resolved_Style)
+		if ok { return resolved.fill, true }
+	}
+	return
+}
+
+style_inspector_presented_fill :: proc(snapshot: Style_Node_Inspection) -> (color: Color, found: bool) {
+	switch snapshot.family {
+	case .Button, .Text_Field:
+		if snapshot.presented.has_surface_fill { return snapshot.presented.surface_fill, true }
+	case .Checkbox:
+		if snapshot.presented.has_surface_fill { return snapshot.presented.surface_fill, true }
+	case .Slider:
+		if snapshot.presented.has_fill_color { return snapshot.presented.fill_color, true }
+	case .Scrollbar:
+		if snapshot.presented.has_thumb_fill { return snapshot.presented.thumb_fill, true }
+	case .Semantic_Surface:
+		if snapshot.presented.has_semantic_surface_fill { return snapshot.presented.semantic_surface_fill, true }
+	}
+	return
+}
+
+style_inspector_text :: proc(snapshot: Style_Node_Inspection) -> (color: Color, found: bool) {
+	if !snapshot.has_style { return }
+	#partial switch snapshot.family {
+	case .Button:
+		resolved, ok := snapshot.target.payload.(Button_Resolved_Style)
+		if ok { return resolved.text, true }
+	case .Checkbox:
+		resolved, ok := snapshot.target.payload.(Checkbox_Resolved_Style)
+		if ok { return resolved.label.text, true }
+	case .Slider:
+		resolved, ok := snapshot.target.payload.(Slider_Resolved_Style)
+		if ok { return resolved.label.text, true }
+	case .Text_Field:
+		resolved, ok := snapshot.target.payload.(Text_Field_Resolved_Style)
+		if ok { return resolved.text, true }
+	}
+	return
+}
+
+style_inspector_node_style_snapshot :: proc(sb: ^strings.Builder, snapshot: Style_Node_Inspection) {
+	if !snapshot.has_style { return }
+	target_fill, has_fill := style_inspector_fill(snapshot)
+	presented_fill, has_presented_fill := style_inspector_presented_fill(snapshot)
+	target_text, has_text := style_inspector_text(snapshot)
+	fmt.sbprintf(sb,
+		"  style inspection: family=%v cache=%s provenance=(theme=%d variant=%d states=0x%02x accessibility=0x%02x) dependencies=%v generations=(metrics=%d typography=%d paint=%d material=%d)",
+		snapshot.family, style_inspector_cache_state_name(snapshot.cache_state),
+		u32(snapshot.target.provenance.theme), snapshot.target.provenance.variant,
+		snapshot.target.provenance.state_bits, snapshot.target.provenance.accessibility_bits,
+		snapshot.target.dependencies, snapshot.target.generations.metrics,
+		snapshot.target.generations.typography, snapshot.target.generations.paint,
+		snapshot.target.generations.material)
+	if has_fill {
+		fmt.sbprintf(sb, " target.fill=(%.3f,%.3f,%.3f,%.3f)",
+			target_fill.r, target_fill.g, target_fill.b, target_fill.a)
+		if has_presented_fill {
+			fmt.sbprintf(sb, " presented.fill=(%.3f,%.3f,%.3f,%.3f)",
+				presented_fill.r, presented_fill.g, presented_fill.b, presented_fill.a)
+		} else {
+			fmt.sbprintf(sb, " presented.fill=unavailable")
+		}
+	}
+	if has_text {
+		fmt.sbprintf(sb, " target.text=(%.3f,%.3f,%.3f,%.3f)", target_text.r, target_text.g, target_text.b, target_text.a)
+		if snapshot.presented.has_text_color {
+			text := snapshot.presented.text_color
+			fmt.sbprintf(sb, " presented.text=(%.3f,%.3f,%.3f,%.3f)", text.r, text.g, text.b, text.a)
+		} else {
+			fmt.sbprintf(sb, " presented.text=unavailable")
+		}
+	}
+	if snapshot.family == .Button && snapshot.transition.valid {
+		transition := snapshot.transition
+		fmt.sbprintf(sb,
+			" transition=(surface:%v active=%t duration=%dns easing=%v opacity:%.3f→%.3f active=%t translation:(%.2f,%.2f)→(%.2f,%.2f) active=%t)",
+			transition.surface_response, transition.surface_active, transition.surface_duration_ns,
+			transition.surface_easing, transition.opacity_target, transition.opacity_presented,
+			transition.opacity_active, transition.translation_target.x, transition.translation_target.y,
+			transition.translation_presented.x, transition.translation_presented.y,
+			transition.translation_active)
+	}
+	fmt.sbprintln(sb)
 }
 
 // inspector_text_run_line records span provenance plus the registered faces and
@@ -484,14 +609,6 @@ inspector_append_frontiers :: proc(sb: ^strings.Builder, rt: ^Runtime) {
 }
 
 inspect :: proc(rt: ^Runtime) -> string {
-	previous_suppression := false
-	if rt != nil {
-		previous_suppression = rt.style_stats_suppressed
-		rt.style_stats_suppressed = true
-	}
-	defer {
-		if rt != nil { rt.style_stats_suppressed = previous_suppression }
-	}
 	sb := strings.builder_make()
 	fmt.sbprintln(&sb, "Alicorn inspector")
 	fmt.sbprintf(&sb, "keyboard focus: %d selected node: %d captured: %d\n", rt.focused, rt.selected, rt.captured_node)
@@ -556,6 +673,8 @@ inspect :: proc(rt: ^Runtime) -> string {
 	for id in rt.order {
 		node, ok := rt.nodes[id]
 		if !ok { continue }
+		style_inspection := Style_Node_Inspect(rt, id)
+		style_inspector_node_style_snapshot(&sb, style_inspection)
 		if node.identity_key_kind == 3 {
 			fmt.sbprintf(&sb, "Node: %d parent=%d kind=%v source=%s:%d:%d component=%s key=%q scope_pair=(%d,%d) bounds=(%.1f,%.1f %.1fx%.1f)\n", node.id, node.parent, node.kind, node.site.file, node.site.line, node.site.column, node.site.component, node.key, node.identity_key_pair.first, node.identity_key_pair.second, node.bounds.x, node.bounds.y, node.bounds.w, node.bounds.h)
 		} else if node.identity_key_numeric {
@@ -606,17 +725,12 @@ inspect :: proc(rt: ^Runtime) -> string {
 		}
 		if node.kind == .Button {
 			recipe := style_button_recipe(rt, node.style_environment, node.button_variant)
-			hovered := visual_part_owner_hovered(rt, node.id)
+			button_state := style_button_visual_state_resolve(rt, node)
 			fmt.sbprintf(&sb, "  button/tab state: presentation=%v selected=%t hovered=%t pressed=%t disabled=%t focused=%t keyboard-focus-visible=%t\n",
-				node.button_presentation, node.selected, hovered, node.pressed, node.disabled,
+				node.button_presentation, button_state.selected, button_state.hovered, button_state.pressed, button_state.disabled,
 				rt.focused == node.id, rt.focused == node.id && rt.focus_visible)
-			resolved := style_button_resolve_retained(rt, node, Button_Visual_State{
-				selected=node.selected,
-				hovered=hovered,
-				pressed=node.pressed,
-				disabled=node.disabled,
-			}, node.drop_position == .On)
-			computed_style := rt.computed_styles[node.id]
+			resolved := style_inspection.target.payload.(Button_Resolved_Style)
+			computed_style := style_inspection.target
 			if node.button_variant == .Tab {
 				fmt.sbprintf(&sb, "  tab identity: label=%q recipe=tab.document variant=button.tab\n", visual_part_owner_label(rt, node.id))
 			} else {
@@ -654,7 +768,8 @@ inspect :: proc(rt: ^Runtime) -> string {
 				case .Material: fmt.sbprintf(&sb, "material")
 				}
 			}
-			fmt.sbprintf(&sb, " resolution=retained-cache generations=(metrics=%d typography=%d paint=%d material=%d)\n",
+			fmt.sbprintf(&sb, " resolution=read-only-target(cache=%s) generations=(metrics=%d typography=%d paint=%d material=%d)\n",
+				style_inspector_cache_state_name(style_inspection.cache_state),
 				computed_style.generations.metrics, computed_style.generations.typography,
 				computed_style.generations.paint, computed_style.generations.material)
 			provenance := computed_style.provenance

@@ -88,6 +88,27 @@ style_button_provenance :: proc(
 	}
 }
 
+// style_button_visual_state_resolve is shared by painting, composed Button
+// parts, and diagnostics so focus and context-menu navigation cannot resolve
+// to different recipe states.
+style_button_visual_state_resolve :: proc(rt: ^Runtime, node: ^Node) -> Button_Visual_State {
+	if rt == nil || node == nil { return {} }
+	focused := rt.focused == node.id
+	parent_is_context_menu := false
+	if parent, found := rt.nodes[node.parent]; found {
+		parent_is_context_menu = parent.kind == .Context_Menu_Panel
+	}
+	hovered := visual_part_owner_hovered(rt, node.id)
+	if parent_is_context_menu { hovered = node.hovered || focused }
+	return Button_Visual_State{
+		focused=focused,
+		selected=node.selected,
+		hovered=hovered,
+		pressed=node.pressed,
+		disabled=node.disabled,
+	}
+}
+
 style_text_field_provenance :: proc(environment: Style_Environment, state: Text_Field_Visual_State) -> Style_Provenance {
 	return Style_Provenance{
 		theme=environment.theme,
@@ -323,27 +344,8 @@ style_semantic_surface_resolve_retained :: proc(
 		return computed.payload.(Semantic_Surface_Resolved_Style)
 	}
 	style_computed_cache_record_resolution(rt)
-	fill := style.fill_override
-	if !style.fill_override_set {
-		resolved_fill, fill_ok := semantic_surface_role_resolve(rt, node.style_environment, style.role)
-		if !fill_ok { return {} }
-		fill = resolved_fill
-	} else {
-		fill = style_accessibility_color(node.style_environment, fill)
-	}
-	gradient := SURFACE_GRADIENT_NONE
-	if style.gradient.axis != .None && !node.style_environment.accessibility.increased_contrast {
-		end, end_ok := semantic_surface_role_resolve(rt, node.style_environment, style.gradient.end_role)
-		if !end_ok { return {} }
-		candidate := Surface_Gradient{axis=style.gradient.axis, end=end}
-		if Surface_Gradient_Is_Valid(fill, candidate) { gradient = candidate }
-	}
-	resolved := Semantic_Surface_Resolved_Style{
-		fill=fill,
-		gradient=gradient,
-		stroke=style.stroke,
-		stroke_placement=style.stroke_placement,
-	}
+	resolved, ok := style_semantic_surface_resolve(rt, node.style_environment, style)
+	if !ok { return {} }
 	style_computed_cache_store(rt, node, Computed_Style{
 		family=.Semantic_Surface,
 		payload=resolved,
@@ -351,4 +353,35 @@ style_semantic_surface_resolve_retained :: proc(
 		provenance=provenance,
 	})
 	return resolved
+}
+
+// style_semantic_surface_resolve computes the paint target without touching
+// Runtime caches or counters. It is used by both retained painting and the
+// read-only inspector.
+style_semantic_surface_resolve :: proc(
+	rt: ^Runtime,
+	environment: Style_Environment,
+	style: Semantic_Surface_Style,
+) -> (resolved: Semantic_Surface_Resolved_Style, ok: bool) {
+	if rt == nil || !style.defined { return }
+	fill := style.fill_override
+	if !style.fill_override_set {
+		fill, ok = semantic_surface_role_resolve(rt, environment, style.role)
+		if !ok { return }
+	} else {
+		fill = style_accessibility_color(environment, fill)
+	}
+	gradient := SURFACE_GRADIENT_NONE
+	if style.gradient.axis != .None && !environment.accessibility.increased_contrast {
+		end, end_ok := semantic_surface_role_resolve(rt, environment, style.gradient.end_role)
+		if !end_ok { return {}, false }
+		candidate := Surface_Gradient{axis=style.gradient.axis, end=end}
+		if Surface_Gradient_Is_Valid(fill, candidate) { gradient = candidate }
+	}
+	return Semantic_Surface_Resolved_Style{
+		fill=fill,
+		gradient=gradient,
+		stroke=style.stroke,
+		stroke_placement=style.stroke_placement,
+	}, true
 }

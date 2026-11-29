@@ -888,6 +888,7 @@ update_paint :: proc(rt: ^Runtime) {
 				connected_style, connected := rt.semantic_surfaces[node.id]
 				connected = connected && connected_style.shape.kind == .Connected_Tab
 				selected_connected := connected && node.selected
+				button_state := style_button_visual_state_resolve(rt, node)
 				parent_is_context_menu := false
 				if parent, ok := rt.nodes[node.parent]; ok {
 					parent_is_context_menu = parent.kind == .Context_Menu_Panel
@@ -901,35 +902,18 @@ update_paint :: proc(rt: ^Runtime) {
 					// Menu navigation and pointer hover share the menu's active-row
 					// highlight. Ordinary buttons still receive their independent
 					// focus outline below.
-					resolved_style := style_button_resolve_retained(rt, node, Button_Visual_State{
-						selected=node.selected,
-						hovered=node.hovered || rt.focused == node.id,
-						pressed=node.pressed,
-						disabled=node.disabled,
-					})
+					resolved_style := style_button_resolve_retained(rt, node, button_state)
 					text_color = resolved_style.text
 					if resolved_style.surface.a > 0 {
 						append(&node.paint, paint_surface_command(node.id, node.bounds, node.clip, resolved_style.surface, shape=resolved_style.shape, material=resolved_style.material, physical_height=resolved_style.physical_height))
 					}
 				} else {
-					hovered := visual_part_owner_hovered(rt, node.id)
-					resolved_style := style_button_resolve_retained(rt, node, Button_Visual_State{
-						focused=rt.focused == node.id,
-						selected=node.selected,
-						hovered=hovered,
-						pressed=node.pressed,
-						disabled=node.disabled,
-					}, node.drop_position == .On)
+					hovered := button_state.hovered
+					resolved_style := style_button_resolve_retained(rt, node, button_state, node.drop_position == .On)
 					if !connected {
 						resolved_style.surface = style_transition_button_update(
 							rt, node, resolved_style,
-							Button_Visual_State{
-								focused=rt.focused == node.id,
-								selected=node.selected,
-								hovered=hovered,
-								pressed=node.pressed,
-								disabled=node.disabled,
-							},
+							button_state,
 							node.drop_position == .On,
 						)
 					}

@@ -296,6 +296,85 @@ test_button_visual_state_transitions_share_motion_owner_and_retarget_without_lay
 }
 
 @(test)
+test_style_inspection_is_passive_during_an_active_transition :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 100})
+	defer destroy_runtime(&rt)
+	_ = motion_clock_set_time(&rt, Motion_Time(0))
+	theme := style_transition_runtime_test_theme(&rt)
+	owner := style_transition_runtime_test_describe(&rt, theme)
+	if !testing.expect(t, theme != 0 && owner != 0, "the themed Button should be retained") { return }
+	_ = style_transition_runtime_test_present(&rt)
+	button_node := rt.nodes[owner]
+	bounds := button_node.bounds
+	_ = process_pointer(&rt, Pointer_Event{kind=.Move, x=bounds.x+bounds.w/2, y=bounds.y+bounds.h/2})
+	_ = style_transition_runtime_test_present(&rt)
+	_ = motion_tick(&rt, Motion_Time(90_000_000))
+	_ = style_transition_runtime_test_present(&rt)
+
+	before_owner := rt.motion_owners[owner]
+	before_transition := before_owner.style_transition^
+	before_cache := rt.computed_styles[owner]
+	before_stats := rt.stats
+	before_motion_stats := motion_diagnostics_stats(&rt)
+	before_motion := motion_diagnostics_owner_snapshot(&rt, owner)
+	before_activity := motion_activity(&rt)
+	before_time := rt.motion_time
+	before_dirty := button_node.dirty
+	before_presentation_pending := rt.presentation_pending
+
+	snapshot := Style_Node_Inspect(&rt, owner)
+	formatted := inspect(&rt)
+	delete(formatted)
+
+	after_owner := rt.motion_owners[owner]
+	after_transition := after_owner.style_transition^
+	after_cache := rt.computed_styles[owner]
+	after_motion := motion_diagnostics_owner_snapshot(&rt, owner)
+	after_activity := motion_activity(&rt)
+	target := snapshot.target.payload.(Button_Resolved_Style)
+
+	testing.expect(t, snapshot.has_style && snapshot.cache_state == .Current && snapshot.transition.valid &&
+		snapshot.transition.surface_active && snapshot.transition.surface_response == .Timed &&
+		snapshot.transition.surface_duration_ns == 300_000_000 && snapshot.transition.surface_easing == .Ease &&
+		snapshot.presented.has_surface_fill &&
+		snapshot.presented.surface_fill == before_transition.surface.presented &&
+		snapshot.transition.surface_presented == before_transition.surface.presented &&
+		target.surface == before_transition.resolved_style.surface &&
+		snapshot.transition.surface_presented != target.surface,
+		"the structured inspector should report the resolved fill target and the distinct active presentation sample")
+	testing.expect(t, snapshot.transition.opacity_active && snapshot.transition.opacity_target == 0.8 &&
+		abs(snapshot.transition.opacity_presented-0.9) < 0.0001 &&
+		snapshot.transition.translation_active &&
+		abs(snapshot.transition.translation_presented.x-3) < 0.0001 &&
+		abs(snapshot.transition.translation_presented.y+1.5) < 0.0001,
+		"the structured inspector should report in-flight opacity and translation samples without advancing time")
+	testing.expect(t, rt.stats == before_stats && rt.motion_time == before_time &&
+		rt.computed_styles[owner] == before_cache && after_cache == before_cache &&
+		after_transition.surface == before_transition.surface &&
+		after_transition.opacity == before_transition.opacity &&
+		after_transition.translation == before_transition.translation &&
+		after_motion.clock_time == before_motion.clock_time &&
+		after_motion.surface_color.presented == before_motion.surface_color.presented &&
+		after_activity == before_activity && motion_diagnostics_stats(&rt) == before_motion_stats &&
+		button_node.dirty == before_dirty && rt.presentation_pending == before_presentation_pending,
+		"structured and formatted inspection must not alter caches, counters, motion samples, dirty state, or scheduling")
+
+	_ = motion_tick(&rt, Motion_Time(1_000_000_000))
+	_ = style_transition_runtime_test_present(&rt)
+	settled := Style_Node_Inspect(&rt, owner)
+	settled_target := settled.target.payload.(Button_Resolved_Style)
+	settled_stats := rt.stats
+	settled_activity := motion_activity(&rt)
+	settled_report := inspect(&rt)
+	delete(settled_report)
+	testing.expect(t, settled.transition.valid && !settled.transition.surface_active &&
+		!settled.transition.opacity_active && !settled.transition.translation_active &&
+		settled.transition.surface_presented == settled_target.surface &&
+		settled_activity.active_owners == 0 && !rt.presentation_pending && rt.stats == settled_stats,
+		"settled inspection should show exact target values without waking or changing an idle Runtime")
+}
+
+@(test)
 test_button_state_transition_spring_uses_shared_retained_motion_response :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 320, 100})
 	defer destroy_runtime(&rt)

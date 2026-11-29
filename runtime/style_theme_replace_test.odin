@@ -23,6 +23,7 @@ test_live_theme_replace_keeps_stable_id_and_bounded_registry :: proc(t: ^testing
 	node := new(Node, allocator=rt.persistent_allocator)
 	node^ = Node{
 		id=41,
+		kind=.Button,
 		active=true,
 		present=true,
 		style_environment=Style_Environment{theme=id},
@@ -52,6 +53,18 @@ test_live_theme_replace_keeps_stable_id_and_bounded_registry :: proc(t: ^testing
 			"the style query API should expose the newest color value")
 		cached, cached_ok := rt.computed_styles[node.id]
 		testing.expect(t, cached_ok && !cached.valid, "replacement should invalidate the retained computed style")
+		stats_before_inspection := rt.stats
+		snapshot := Style_Node_Inspect(&rt, node.id)
+		cache_after_inspection := rt.computed_styles[node.id]
+		inspected_button := snapshot.target.payload.(Button_Resolved_Style)
+		expected_inspection := style_button_resolve(&rt, node.style_environment, node.button_variant,
+			style_button_visual_state_resolve(&rt, node), false)
+		testing.expect(t, snapshot.cache_state == .Stale,
+			"inspection after theme replacement should report the stale cache")
+		testing.expect(t, inspected_button == expected_inspection,
+			"inspection after theme replacement should resolve the new theme target")
+		testing.expect(t, cache_after_inspection == cached && rt.stats == stats_before_inspection,
+			"inspection after theme replacement should not repair the cache or change counters")
 		updated_style := style_button_resolve_retained(&rt, node, Button_Visual_State{})
 		fresh_style := style_button_resolve(&rt, node.style_environment, .Primary, Button_Visual_State{})
 		testing.expect(t, updated_style == fresh_style,

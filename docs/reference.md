@@ -2319,6 +2319,15 @@ system file drops or arbitrary MIME payloads.
   reason strings. Treat reasons as borrowed and clone them if they must outlive
   the corresponding trace entry; ring-backed reasons are valid only until that
   entry is overwritten or the runtime is destroyed.
+- `Style_Node_Inspect(runtime, node_id)` returns a fixed-size diagnostic value
+  for one retained node. It resolves the current target without writing the
+  computed-style cache, and reports cache validity, style provenance,
+  dependency generations, the last retained paint-list colors, and passive
+  Button transition samples. “Presented” means the Runtime's latest retained
+  presentation values; it does not imply that a GPU or display server showed
+  that sample. The source-site strings are borrowed while the node remains
+  retained. The formatted `inspect(runtime)` report uses this same read-only
+  path.
 - Debug builds capture a bounded invalidation frontier per cause
   (`ALICORN_INVALIDATION_FRONTIER`, default on in debug;
   `-define:ALICORN_INVALIDATION_FRONTIER=false` disables it).

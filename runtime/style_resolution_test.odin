@@ -119,6 +119,132 @@ test_computed_style_inspector_reports_dependency_and_token_provenance :: proc(t:
 }
 
 @(test)
+test_style_inspector_does_not_populate_a_cold_computed_style_cache :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 120, 80})
+	defer destroy_runtime(&rt)
+	node := new(Node, allocator=rt.persistent_allocator)
+	node^ = Node{
+		id=41,
+		kind=.Button,
+		active=true,
+		present=true,
+		style_environment=DEFAULT_STYLE_ENVIRONMENT,
+	}
+	rt.nodes[node.id] = node
+	append(&rt.order, node.id)
+
+	_, cached_before := rt.computed_styles[node.id]
+	stats_before := rt.stats
+	snapshot := Style_Node_Inspect(&rt, node.id)
+	_, cached_after_snapshot := rt.computed_styles[node.id]
+	inspection := inspect(&rt)
+	defer delete(inspection)
+	_, cached_after := rt.computed_styles[node.id]
+
+	testing.expect(t, !cached_before && !cached_after_snapshot && !cached_after &&
+		snapshot.valid && snapshot.has_style && snapshot.cache_state == .Missing &&
+		snapshot.target.family == .Button && snapshot.target.valid,
+		"structured and formatted diagnostic queries should resolve a target without populating a cold retained style cache")
+	testing.expect(t, rt.stats == stats_before,
+		"a diagnostic query should not change retained runtime counters")
+}
+
+@(test)
+test_style_inspection_reports_current_and_stale_cache_without_repairing_it :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 120, 80})
+	defer destroy_runtime(&rt)
+	node := new(Node, allocator=rt.persistent_allocator)
+	node^ = Node{id=42, kind=.Button, active=true, present=true, style_environment=DEFAULT_STYLE_ENVIRONMENT}
+	rt.nodes[node.id] = node
+	append(&rt.order, node.id)
+	_ = style_button_resolve_retained(&rt, node, {})
+	cache_before := rt.computed_styles[node.id]
+	current := Style_Node_Inspect(&rt, node.id)
+	stats_before := rt.stats
+	inspection := inspect(&rt)
+	delete(inspection)
+	cache_after := rt.computed_styles[node.id]
+	testing.expect(t, current.cache_state == .Current && current.has_cached_style &&
+		cache_after == cache_before && rt.stats == stats_before,
+		"a warm-cache inspection should report current state without replacing its payload or changing counters")
+
+	style_generations_advance(&node.style_generations, {.Paint})
+	cache_before = rt.computed_styles[node.id]
+	stale := Style_Node_Inspect(&rt, node.id)
+	inspection = inspect(&rt)
+	delete(inspection)
+	cache_after = rt.computed_styles[node.id]
+	testing.expect(t, stale.cache_state == .Stale && stale.target.generations.paint == node.style_generations.paint &&
+		cache_after == cache_before && cache_after.valid,
+		"an invalidated cache should remain stale after inspection while the target reflects current generations")
+}
+
+@(test)
+test_style_inspection_covers_all_control_families_without_cache_side_effects :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 180})
+	defer destroy_runtime(&rt)
+	kinds := [6]Node_Kind{.Button, .Checkbox, .Slider, .Text_Field, .Scroll_Region, .Container}
+	for kind, index in kinds {
+		id := Node_ID(100+index)
+		node := new(Node, allocator=rt.persistent_allocator)
+		node^ = Node{id=id, kind=kind, active=true, present=true, style_environment=DEFAULT_STYLE_ENVIRONMENT}
+		rt.nodes[id] = node
+		append(&rt.order, id)
+		if kind == .Scroll_Region || kind == .Container {
+			rt.semantic_surfaces[id] = Semantic_Surface_Style{
+				defined=true,
+				fill_override_set=true,
+				fill_override=Color{0.2, 0.3, 0.4, 1},
+			}
+		}
+	}
+	stats_before := rt.stats
+	for id in rt.order {
+		snapshot := Style_Node_Inspect(&rt, id)
+		if snapshot.kind == .Container {
+			testing.expect(t, snapshot.has_style && snapshot.family == .Semantic_Surface &&
+				snapshot.cache_state == .Missing,
+				"semantic-surface-only containers should expose their resolved target")
+		} else {
+			testing.expect(t, snapshot.has_style && snapshot.cache_state == .Missing,
+				"every retained control family should expose a cold resolved target")
+		}
+		if snapshot.kind == .Scroll_Region {
+			testing.expect(t, snapshot.family == .Scrollbar && snapshot.has_semantic_surface &&
+				snapshot.semantic_surface_cache_state == .Missing,
+				"a Scroll Region should report both its scrollbar and semantic-surface targets")
+		}
+	}
+	inspection := inspect(&rt)
+	delete(inspection)
+	testing.expect(t, len(rt.computed_styles) == 0 && rt.stats == stats_before,
+		"formatted inspection across control families should leave style cache and runtime counters unchanged")
+}
+
+@(test)
+test_button_inspection_uses_focused_visual_state_and_preserves_the_old_cache :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 120, 80})
+	defer destroy_runtime(&rt)
+	node := new(Node, allocator=rt.persistent_allocator)
+	node^ = Node{id=43, kind=.Button, active=true, present=true, style_environment=DEFAULT_STYLE_ENVIRONMENT}
+	rt.nodes[node.id] = node
+	append(&rt.order, node.id)
+	_ = style_button_resolve_retained(&rt, node, {})
+	cache_before := rt.computed_styles[node.id]
+	rt.focused = node.id
+	snapshot := Style_Node_Inspect(&rt, node.id)
+	inspection := inspect(&rt)
+	delete(inspection)
+	cache_after := rt.computed_styles[node.id]
+	target := snapshot.target.payload.(Button_Resolved_Style)
+	testing.expect(t, snapshot.target.provenance.state_bits == style_button_state_bits(Button_Visual_State{focused=true}) &&
+		target == style_button_resolve(&rt, node.style_environment, node.button_variant, Button_Visual_State{focused=true}, false),
+		"the inspector target should include the same focused state used by Button painting")
+	testing.expect(t, snapshot.cache_state == .Stale && cache_before == cache_after,
+		"a focused-state cache mismatch should be reported without overwriting the previous entry")
+}
+
+@(test)
 test_computed_style_inspector_explains_selected_tab_and_alias_chain :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 240, 80})
 	defer destroy_runtime(&rt)
@@ -172,8 +298,9 @@ test_computed_style_inspector_explains_selected_tab_and_alias_chain :: proc(t: ^
 	testing.expect(t, strings.contains(inspection, "focus-mode=keyboard-only"),
 		"the inspector should expose the recipe's focus-modality policy")
 	testing.expect(t, strings.contains(inspection, "computed style: dependencies=paint") &&
-		strings.contains(inspection, "resolution=retained-cache generations="),
-		"the inspector should report the retained dependency domain and generation snapshot")
+		strings.contains(inspection, "resolution=read-only-target(cache=") &&
+		strings.contains(inspection, "generations="),
+		"the inspector should report a pure target, cache validity, and dependency generation snapshot")
 	testing.expect(t, strings.contains(inspection, "provenance=[surface.active -> chrome.active]"),
 		"the inspector should explain the authored token and its resolved alias edge")
 	testing.expect(t, rt.stats.style_resolutions == resolutions_before && rt.stats.style_cache_hits == hits_before,

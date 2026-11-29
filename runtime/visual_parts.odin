@@ -258,15 +258,10 @@ visual_part_label_color :: proc(rt: ^Runtime, node_id: Node_ID) -> (color: Color
 	if !tagged || !part.defined || !visual_part_has_core_role(rt, node_id, part.owner, .Label) { return }
 	owner, exists := rt.nodes[part.owner]
 	if !exists || !owner.active || owner.kind != .Button { return }
-	hovered := visual_part_owner_hovered(rt, owner.id)
-	resolved := style_button_resolve_retained(rt, owner, Button_Visual_State{
-		selected=owner.selected,
-		hovered=hovered,
-		pressed=owner.pressed,
-		disabled=owner.disabled,
-	}, owner.drop_position == .On)
+	state := style_button_visual_state_resolve(rt, owner)
+	resolved := style_button_resolve_retained(rt, owner, state, owner.drop_position == .On)
 	if surface, connected := rt.semantic_surfaces[owner.id]; connected && surface.shape.kind == .Connected_Tab {
-		_, text := connected_tab_visual_colors(rt, owner, resolved, hovered, owner.pressed, owner.drop_position == .On)
+		_, text := connected_tab_visual_colors(rt, owner, resolved, state.hovered, owner.pressed, owner.drop_position == .On)
 		return text, true
 	}
 	return resolved.text, true
