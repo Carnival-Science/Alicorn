@@ -528,10 +528,10 @@ issue248_shadow_reference_descendant_footprint_contains :: proc(
 	point: [2]f64,
 	scale: f32,
 ) -> bool {
-	// The solid renderer emits rounded-surface antialias geometry 0.75 device
-	// pixels beyond command bounds. Those pixels belong to the descendant and
-	// must not be compared as if they showed the unoccluded shadow beneath it.
-	fringe := f64(cpu_renderer.ROUNDED_ANTIALIAS_FRINGE)/f64(max(scale, 0.001))
+	// Rounded descendants can affect neighboring pixel centers through their
+	// antialias coverage. Use the same conservative 1.25-device-pixel edge
+	// exclusion as the owner comparison, converted back to logical coordinates.
+	fringe := 1.25/f64(max(scale, 0.001))
 	return point[0] >= f64(bounds.x)-fringe && point[0] < f64(bounds.x+bounds.w)+fringe &&
 	       point[1] >= f64(bounds.y)-fringe && point[1] < f64(bounds.y+bounds.h)+fringe
 }

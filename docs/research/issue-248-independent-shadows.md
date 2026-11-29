@@ -62,7 +62,8 @@ The harness captures at 1×, 1.5×, and 2×, writes candidate, relief, and
 difference PPMs, compares visible shadow pixels against a separate double-
 precision CPU point reference, and rejects a zero-strength negative control.
 The reference skips the surface's antialias edge and descendant surfaces that
-paint over it; unrelated sibling surfaces do not mask the reference. It
+paint over it, including a conservative 1.25-device-pixel margin around
+descendant bounds; unrelated sibling surfaces do not mask the reference. It
 compares unoccluded pixels at every remaining device-pixel center. Existing
 #248 fixtures continue to cover transparent overlap and retained painter order.
 
@@ -73,9 +74,9 @@ persistent bytes beside the relief baseline. End-to-end readback duration
 includes CPU preparation, submission, GPU completion, and readback; it is not
 an isolated GPU execution timer.
 
-The three workflow artifact uploads now include `out/issue248-shadow-gpu/**`
-for Direct3D 12, Metal, and Vulkan/lavapipe runs. These are expected validation
-outputs; no archived capture exists until a GPU job completes successfully.
+The three workflow artifact uploads include `out/issue248-shadow-gpu/**` for
+Direct3D 12, Metal, and Vulkan/lavapipe runs, including captures produced by a
+readback job that later fails its comparison.
 
 ## Validation status
 
@@ -83,7 +84,7 @@ outputs; no archived capture exists until a GPU job completes successfully.
 | --- | --- |
 | `odin test runtime` | 553 passed; existing 215-byte invalidation-test leak warning remains |
 | `odin test renderer/cpu` | 32 passed |
-| `odin test native/sdl_gpu -collection:alicorn=.` with pinned AccessKit | 162 passed after master reconciliation |
+| `odin test native/sdl_gpu -collection:alicorn=.` with pinned AccessKit | 163 passed after master reconciliation |
 | `build native/effects_validation_entry` | Passed |
 | Validator CPU-only preflight | Six paint-stream cases passed; fresh-runtime parity passed and the stroke/fill negative control was rejected |
 | Runtime settled idle | 100 idle polls caused no description, measurement, layout, paint, finalization, or persistent-allocation work |
@@ -112,6 +113,17 @@ now uses the same explicit background constant for its Root, render-target
 clear, and reference, with a regression test that checks this contract. The
 hosted renderer result remains pending until this correction completes GPU
 readback.
+
+The next hosted D3D12 attempt passed scale 1× (64,786 samples, zero channel
+differences, maximum delta 1), then reported 750 differing channels at 1.5×.
+The worst pixel, `[123,107]`, matched the rounded menu row's antialiased paint
+fringe, which extended beyond the row's layout bounds. The oracle now excludes
+the same conservative 1.25-device-pixel edge margin around descendant surfaces
+that it uses around the owner. An offline comparison of the archived 1.5× PPM
+with this margin excluded all remaining differences. A scale-aware regression
+test covers the margin at 1× and 2×; the hosted readback with this latest oracle
+is pending. This is a pixel-reference correction and does not change renderer
+output or acceptance tolerance.
 
 ## Gates before any GO beyond experimentation
 
