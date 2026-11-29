@@ -571,6 +571,17 @@ issue248_shadow_reference_descendant_footprint_contains :: proc(
 	       point[1] >= f64(bounds.y)-fringe && point[1] < f64(bounds.y+bounds.h)+fringe
 }
 
+issue248_shadow_reference_raster_bounds :: proc(bounds: alicorn.Rect, scale: f32) -> alicorn.Rect {
+	if !alicorn.number_is_finite(scale) || scale <= 0 { return bounds }
+	x0, y0, x1, y1 := cpu_renderer.Logical_To_Pixel_Bounds(bounds, scale, scale)
+	return alicorn.Rect{
+		f32(x0)/scale,
+		f32(y0)/scale,
+		f32(x1-x0)/scale,
+		f32(y1-y0)/scale,
+	}
+}
+
 issue248_shadow_reference_compare :: proc(
 	rt: ^alicorn.Runtime,
 	owner: alicorn.Node_ID,
@@ -594,6 +605,10 @@ issue248_shadow_reference_compare :: proc(
 	base_surface, surface_ok := base.payload.(alicorn.Surface_Paint)
 	shape, shape_ok := alicorn.paint_command_surface_shape_resolve(rt, base)
 	if !surface_ok || !shape_ok { return false }
+	base_bounds := base.bounds
+	base_bounds.x += base.translation[0]
+	base_bounds.y += base.translation[1]
+	raster_base_bounds := issue248_shadow_reference_raster_bounds(base_bounds, scale)
 	background := [3]f64{
 		f64(ISSUE248_VALIDATION_BACKGROUND.r),
 		f64(ISSUE248_VALIDATION_BACKGROUND.g),
@@ -611,18 +626,17 @@ issue248_shadow_reference_compare :: proc(
 				child_bounds := child.bounds
 				child_bounds.x += child.translation[0]
 				child_bounds.y += child.translation[1]
+				child_bounds = issue248_shadow_reference_raster_bounds(child_bounds, scale)
 				if issue248_shadow_reference_descendant_footprint_contains(child_bounds, point, scale) {
 					covered_by_child = true
 					break
 				}
 			}
 			if covered_by_child { continue }
-			base_bounds := base.bounds
-			base_bounds.x += base.translation[0]
-			base_bounds.y += base.translation[1]
-			distance := issue248_shadow_reference_distance(point, base_bounds, shape)
-			// Exclude the surface's own one-pixel antialias fringe. Shadow
-			// values are still evaluated at every remaining device-pixel center.
+			distance := issue248_shadow_reference_distance(point, raster_base_bounds, shape)
+			// The renderer rounds shared logical edges to device pixels before
+			// building rounded geometry. Use those same bounds for edge exclusion,
+			// then leave a margin around the resulting antialias fringe.
 			if math.abs(distance)*f64(scale) < 1.25 { continue }
 			color := background
 			for command in display {
@@ -686,12 +700,10 @@ issue248_shadow_reference_compare :: proc(
 		"worst_pixel", worst_x, worst_y, "actual_rgb", worst_actual, "expected_rgb", worst_expected)
 	if !pass && worst_x >= 0 {
 		point := [2]f64{(f64(worst_x)+0.5)/f64(scale), (f64(worst_y)+0.5)/f64(scale)}
-		base_bounds := base.bounds
-		base_bounds.x += base.translation[0]
-		base_bounds.y += base.translation[1]
 		fmt.println("issue248_shadow_analytic_diagnostic", "fixture", fixture_name,
 			"owner", owner, "pixel", worst_x, worst_y, "scale", scale, "point", point,
-			"base_bounds", base_bounds, "base_distance", issue248_shadow_reference_distance(point, base_bounds, shape),
+			"base_bounds", base_bounds, "raster_base_bounds", raster_base_bounds,
+			"base_distance", issue248_shadow_reference_distance(point, raster_base_bounds, shape),
 			"base_fill", base_surface.fill, "base_opacity", base.opacity)
 		for command, index in display {
 			if _, is_surface := command.payload.(alicorn.Surface_Paint); !is_surface { continue }

@@ -100,3 +100,15 @@ test_issue248_shadow_reference_masks_rounded_descendant_antialias_fringe :: proc
 		"pixels beyond the high-scale antialias footprint must remain eligible for shadow comparison")
 }
 
+@(test)
+test_issue248_shadow_reference_uses_fractional_scale_raster_edges :: proc(t: ^testing.T) {
+	bounds := alicorn.Rect{62, 82, 204, 48}
+	shape := alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{9, 9, 9, 9})
+	point := [2]f64{265.2, 126.8}
+	unsnapped_distance := issue248_shadow_reference_distance(point, bounds, shape)
+	raster_bounds := issue248_shadow_reference_raster_bounds(bounds, 1.25)
+	raster_distance := issue248_shadow_reference_distance(point, raster_bounds, shape)
+	testing.expect(t, unsnapped_distance*1.25 >= 1.25 && raster_distance*1.25 < 1.25,
+		"at fractional DPI, reference edge exclusion must follow the same rounded device-pixel edges as the rendered surface")
+}
+
