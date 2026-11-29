@@ -51,6 +51,13 @@ inside the source face even when that face is translucent. Inner shadows remain
 inside the source. This preserves the established paint order and avoids
 showing an exterior shadow through a translucent owner.
 
+CPU, Metal, and WGSL classify signed distances within `0.0001` logical units
+of the source edge as the shared raster boundary. This subpixel epsilon
+prevents a few `f32` ULPs of CPU/fragment arithmetic drift at fractional-scale
+edges from switching a shadow discontinuously on or off; it does not relax the
+pixel-parity tolerance. A CPU regression covers the recessed-meter right-edge
+case seen at 1.25×.
+
 The WebGPU path loads [`issue248_shadow.wgsl`](../../renderer/webgpu/shaders/issue248_shadow.wgsl).
 The SDL_GPU shader source is currently Metal-only in
 [`issue248_shadow.frag.metal`](../../native/sdl_gpu/shadow_shaders/issue248_shadow.frag.metal);
@@ -60,6 +67,11 @@ was exercised. This is comparison coverage, not cross-backend shader
 acceptance. The ordinary renderer's production behavior must not be considered
 accepted until supported SDL_GPU backends have shader artifacts or a separately
 approved capability policy.
+
+WebGPU keeps the CPU-expanded shadow vertices when shader lowering is disabled
+or a particular shadow has no interned shader record. Shader draw metadata only
+replaces those vertices for a valid shader record; otherwise the CPU reference
+would be suppressed after mesh generation.
 
 For both Increased Contrast and Reduce Transparency, the decorative translucent
 shadow is omitted. The surface, focus treatments, text, and semantics remain

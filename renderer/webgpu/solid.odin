@@ -526,7 +526,10 @@ solid_shadow_draw_parameters_refresh :: proc(
 	renderer: ^Solid_Renderer,
 	commands: []alicorn.Paint_Command,
 ) {
-	if renderer == nil { return }
+	// Shader draws replace the CPU-expanded shadow mesh with one bounded quad.
+	// When the shader is disabled (or an individual shadow has no shader
+	// record), preserve the CPU reference geometry emitted during mesh build.
+	if renderer == nil || !renderer.mesh_shadow_shader_enabled { return }
 	for draw_index in 0..<len(renderer.draws) {
 		draw := renderer.draws[draw_index]
 		if draw.command_index >= len(commands) { continue }
@@ -540,12 +543,11 @@ solid_shadow_draw_parameters_refresh :: proc(
 		if draw.command_index < len(renderer.shadow_indices) {
 			index = renderer.shadow_indices[draw.command_index]
 		}
+		if index == 0 || index > u32(len(renderer.shadow_records)) { continue }
 		draw.shadow_index = index
 		draw.vertex_count = 0
-		if index > 0 && index <= u32(len(renderer.shadow_records)) {
-			record := renderer.shadow_records[index-1]
-			if record.effect[3] > 0 && record.color[3] > 0 { draw.vertex_count = 6 }
-		}
+		record := renderer.shadow_records[index-1]
+		if record.effect[3] > 0 && record.color[3] > 0 { draw.vertex_count = 6 }
 		renderer.draws[draw_index] = draw
 	}
 }
