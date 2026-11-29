@@ -1,6 +1,7 @@
 # Issue #248 — Radial gradient renderer experiment
 
 Phase B reuses the bounded multi-stop gradient representation from Phase A.
+The branch is reconciled with `master` at `767ede0` (merge commit `1d076e6`).
 This remains a private research capability; it does not add a public styling
 API.
 
@@ -94,21 +95,41 @@ The macOS WebGPU Metal readback and surface-resize smoke passed in
 [run 46238782142](https://github.com/Carnival-Science/Alicorn/actions/runs/46238782142),
 but that smoke is not radial-gradient parity coverage.
 
+### Reconciliation and full-interior reruns
+
+The package-install failures in the native WebGPU Vulkan and lavapipe host jobs
+were retried in [run 46243602112](https://github.com/Carnival-Science/Alicorn/actions/runs/46243602112).
+Both jobs passed on retry, including native WebGPU build/readback and the
+lavapipe retained-motion smoke. Their initial failures were Ubuntu package
+download 503/connection errors and did not reach radial renderer validation.
+
+| Backend | Full-interior result |
+| --- | --- |
+| SDL_GPU Metal, [run 46243602047](https://github.com/Carnival-Science/Alicorn/actions/runs/46243602047) | 28 analytic comparisons and 4 rectangle/rounded shape comparisons passed across 1×, 1.25×, 1.5×, and 2×; maximum channel error 1/255. |
+| WebGPU Metal, [run 46243602055](https://github.com/Carnival-Science/Alicorn/actions/runs/46243602055) | Radial readback passed. |
+| Browser ANGLE, [run 46243601939](https://github.com/Carnival-Science/Alicorn/actions/runs/46243601939) | Radial analytic oracle passed; 576 rectangular samples had zero differing pixels, 64 rounded samples had maximum delta 1, and the shared-shape interior had maximum delta 1. The separate full-composition check still reports 64 pixels over tolerance, maximum delta 4. |
+| Native WebGPU Vulkan, [run 46243602112](https://github.com/Carnival-Science/Alicorn/actions/runs/46243602112) | Infrastructure retry passed. The prior radial sample and linear composition parity had passed in run 46238782270. |
+
+The ANGLE composition mismatch is still a separate renderer issue; it does not
+invalidate the radial-field oracle. SDL_GPU DXIL/SPIR-V artifacts and physical
+performance remain outstanding.
+
 ## Current validation
 
 | Check | Result in this worktree |
 | --- | --- |
-| Runtime sidecar and field tests | 545 passed |
+| Runtime sidecar and field tests | 553 passed after merge with current master |
 | CPU renderer tests, including fallback highlight, cache invalidation, and shared identity | 32 passed |
 | WebGPU renderer unit tests | 10 passed |
 | Native SDL_GPU entry semantic check | Passed with the pinned AccessKit cache |
 | WebGPU feasibility example semantic check | Passed with the pinned AccessKit cache |
-| Native SDL_GPU test suite | 159 passed |
+| Native SDL_GPU test suite | 160 passed after reconciling with current master |
 | SDL_GPU full-interior analytic radial oracle | Added; GPU readback blocked here because SDL reports no displays |
 | WebGPU full-interior analytic radial oracle | Added; semantic check passed, native/browser execution pending |
-| SDL_GPU Metal radial readback | Passed at 1×, 1.25×, 1.5×, and 2× |
-| Native WebGPU Vulkan radial sample | Passed; linear composition parity also passed |
-| Browser WebGPU radial sample | Passed under ANGLE; broader composition/device-loss checks remain failing |
+| SDL_GPU Metal radial readback | 28/28 analytic and 4/4 shape comparisons passed at 1×, 1.25×, 1.5×, and 2×; maximum delta 1/255 |
+| WebGPU Metal radial readback | Passed |
+| Native WebGPU Vulkan radial sample | Passed; infrastructure rerun passed after package-install errors |
+| Browser WebGPU radial sample | Full-interior oracle passed under ANGLE; broader composition parity still has 64 pixels over tolerance, maximum delta 4; Lavapipe/SwiftShader device-loss checks remain failing |
 | WebGPU macOS Metal smoke | Readback and surface-resize smoke passed; no radial parity claim |
 
 The existing runtime leak warning remains: 215 bytes in
