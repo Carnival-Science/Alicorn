@@ -475,3 +475,54 @@ test_button_simultaneous_state_changes_choose_transition_policy_per_property :: 
 		style.translation.segment.duration_ns == 210_000_000,
 		"hover fill should use the hover policy while selected translation uses the selection policy")
 }
+
+@(test)
+test_button_explicit_immediate_policy_overrides_lower_precedence_transition :: proc(t: ^testing.T) {
+	testing.expect(t,
+		style_transition_is_valid(Style_Transition{response=.Immediate}) &&
+		!style_transition_is_valid(Style_Transition{duration=time.Millisecond, response=.Immediate}),
+		"an explicit immediate policy should be valid only without a timed duration")
+	rt := new_runtime(Rect{0, 0, 320, 100})
+	defer destroy_runtime(&rt)
+	_ = motion_clock_set_time(&rt, Motion_Time(1_000_000_000))
+	theme := style_transition_runtime_test_theme(&rt)
+	recipe := &rt.style_themes[u64(u32(theme))-1].button_recipes.recipes[int(Button_Variant.Default)]
+	recipe.state_visuals.selected = Button_State_Visual{
+		translation=Motion_Vector2{6, 0}, has_translation=true,
+	}
+	recipe.state_visuals.disabled = Button_State_Visual{
+		translation=Motion_Vector2{-2, 0}, has_translation=true,
+	}
+	recipe.state_transitions.selected.surface = {}
+	recipe.state_transitions.selected.opacity = {}
+	recipe.state_transitions.selected.translation = Style_Transition{duration=210*time.Millisecond}
+	recipe.state_transitions.disabled.surface = Style_Transition{response=.Immediate}
+	recipe.state_transitions.disabled.opacity = Style_Transition{response=.Immediate}
+	recipe.state_transitions.disabled.translation = Style_Transition{response=.Immediate}
+	owner := style_transition_runtime_test_describe(&rt, theme)
+	_ = style_transition_runtime_test_present(&rt)
+	if !testing.expect(t, owner != 0, "the styled Button should be retained") { return }
+	owner = style_transition_runtime_test_describe(&rt, theme, selected=true)
+	_ = style_transition_runtime_test_present(&rt)
+	if !testing.expect(t, rt.motion_owners[owner].style_transition.translation.active,
+		"the selected state should start its lower-precedence translation transition") { return }
+	_ = motion_tick(&rt, Motion_Time(1_050_000_000))
+	_ = style_transition_runtime_test_present(&rt)
+	owner = style_transition_runtime_test_describe(&rt, theme, selected=true, disabled=true)
+	_ = style_transition_runtime_test_present(&rt)
+	style := rt.motion_owners[owner].style_transition^
+	if !testing.expect(t, style.translation_mode == .Immediate && !style.translation.active &&
+		style.translation.presented == Motion_Vector2{-2, 0} &&
+		motion_activity(&rt).active_owners == 0,
+		"the explicit disabled immediate policy should snap and mask the selected animation") { return }
+
+	legacy_recipe := Button_Recipe{
+		hover_fill_transition=Style_Transition{duration=180*time.Millisecond},
+	}
+	legacy_recipe.state_transitions.hovered.surface = Style_Transition{response=.Immediate}
+	policy := style_transition_policy_for_property(
+		legacy_recipe, Button_Visual_State{}, Button_Visual_State{hovered=true}, .Surface,
+	)
+	testing.expect(t, policy.response == .Immediate,
+		"an explicit hover immediate policy should also mask the legacy hover-fill fallback")
+}

@@ -6,13 +6,17 @@ import "core:time"
 // Style_Transition_Response selects one of Alicorn's retained response forms.
 // Timed uses an exact duration and easing curve; Spring reuses the existing
 // critically damped motion response and Motion_Retained_Owner.
-Style_Transition_Response :: enum u8 { Timed, Spring }
+// Timed remains zero for source-compatible default literals. Immediate is an
+// explicit policy that masks lower-precedence state policies for a property;
+// the zero-value Timed policy remains unspecified when resolving precedence.
+Style_Transition_Response :: enum u8 { Timed, Spring, Immediate }
 Style_Transition_Property :: enum u8 { None, Surface, Opacity, Translation, Multiple }
 
 Style_Transition_Easing :: enum u8 { Linear, Ease }
 
-// A zero duration is immediate. The default response remains Timed so existing
-// Style_Transition{duration=..., easing=...} literals stay source compatible.
+// A zero-duration Timed policy snaps when applied, but is unspecified during
+// multi-state precedence lookup. Use Immediate to make that snap an explicit
+// policy. The default response stays Timed for source-compatible literals.
 Style_Transition :: struct {
 	duration: time.Duration,
 	easing: Style_Transition_Easing,
@@ -180,6 +184,7 @@ style_transition_state_policies_are_valid :: proc(policies: Button_State_Transit
 }
 
 style_transition_is_valid :: proc(transition: Style_Transition) -> bool {
+	if transition.response == .Immediate { return transition.duration == 0 }
 	if transition.response == .Spring { return motion_config_valid(transition.spring) }
 	if transition.response != .Timed { return false }
 	duration_ns := i64(transition.duration)
@@ -189,7 +194,8 @@ style_transition_is_valid :: proc(transition: Style_Transition) -> bool {
 
 style_transition_has_effect :: proc(transition: Style_Transition) -> bool {
 	if !style_transition_is_valid(transition) { return false }
-	return transition.response == .Spring || transition.duration > 0
+	return transition.response == .Spring ||
+		transition.response == .Timed && transition.duration > 0
 }
 
 // style_transition_ease_sample evaluates output y for normalized input x.
@@ -582,7 +588,9 @@ style_transition_policies_for_change :: proc(
 	case .Selected: return recipe.state_transitions.selected
 	case .Hovered:
 		policies := recipe.state_transitions.hovered
-		if !style_transition_has_effect(policies.surface) && style_transition_has_effect(recipe.hover_fill_transition) {
+		if policies.surface.response != .Immediate &&
+			!style_transition_has_effect(policies.surface) &&
+			style_transition_has_effect(recipe.hover_fill_transition) {
 			policies.surface = recipe.hover_fill_transition
 		}
 		return policies
@@ -599,9 +607,9 @@ style_transition_policy_for_property :: proc(
 	property: Style_Transition_Property,
 ) -> Style_Transition {
 	// When several states change together, each property takes the highest-
-	// precedence changed state that actually declares a transition for it.
-	// Unconfigured properties remain immediate and don't mask a lower changed
-	// state's explicit property policy.
+	// precedence changed state with an effective animation or an explicit
+	// Immediate policy. The zero-value Timed policy is unspecified, so ordinary
+	// unconfigured properties do not mask a lower changed state's policy.
 	precedence := [5]Button_Visual_State_Change{.Disabled, .Pressed, .Hovered, .Selected, .Focused}
 	for change in precedence {
 		if !style_transition_state_was_changed(previous, next, change) { continue }
@@ -613,7 +621,7 @@ style_transition_policy_for_property :: proc(
 		case .Translation: policy = policies.translation
 		case .None, .Multiple: continue
 		}
-		if style_transition_has_effect(policy) { return policy }
+		if policy.response == .Immediate || style_transition_has_effect(policy) { return policy }
 	}
 	return {}
 }

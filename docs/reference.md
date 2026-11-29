@@ -991,8 +991,9 @@ theme_id := alicorn.style_theme_register(&rt, theme)
 
 An ordinary Button recipe can opt individual state properties into retained
 transitions. State visuals and transition policies are independent per
-property; omitted visuals remain at their ordinary target, and zero-duration
-policies keep the current immediate behavior:
+property; omitted visuals remain at their ordinary target. Omitted or
+zero-duration Timed policies are unspecified during precedence lookup; an
+explicit `.Immediate` policy snaps and masks lower-precedence policies:
 
 ```odin
 import "core:time"
@@ -1017,8 +1018,9 @@ theme.button_recipes.recipes[int(alicorn.Button_Variant.Default)] = recipe
 
 The policy for a state applies both when entering and leaving that state.
 When multiple states change in one description, each property uses the
-highest-precedence changed state that has an effective policy for that
-property: disabled, pressed, hovered, selected, then focused. This lets a
+highest-precedence changed state that declares a policy for that property:
+disabled, pressed, hovered, selected, then focused. The default zero-duration
+Timed policy continues lookup; `.Immediate` stops lookup and snaps. This lets a
 simultaneous hover fill change and selection translation change use their own
 state policies. Timed responses accept `.Linear` and `.Ease`; a spring response
 uses Alicorn's existing critically damped `Motion_Config`. Each property has

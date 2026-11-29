@@ -113,9 +113,11 @@ disabled states into independent transitions for the compatible surface fill,
 opacity, and decorative translation through `Button_Recipe.state_transitions`
 and `state_visuals`. Timed properties use `.Linear` or `.Ease`; spring
 properties reuse Alicorn's retained `Motion_Config` response. The default
-zero-duration policy keeps immediate behavior. Fill interpolation is limited
-to compatible flat, opaque fills with unchanged text and geometry, and
-accessibility contrast preferences can force an immediate result. Decorative
+zero-duration Timed policy is unspecified during precedence lookup; use
+`.Immediate` to snap and mask lower-precedence state policies. Fill
+interpolation is limited to compatible flat, opaque fills with unchanged text
+and geometry; accessibility contrast preferences can force an immediate
+result. Decorative
 translation changes paint only, not layout, hit testing, or accessibility
 bounds. These tracks share the ordinary retained motion owner, clock and host
 scheduler. Timed opacity and translation compose with explicit `ui.motion`;

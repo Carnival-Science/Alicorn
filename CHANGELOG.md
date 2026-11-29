@@ -21,6 +21,9 @@ changelogs.
   pointer instead of carrying the 584-byte optional transition payload. Added
   defined handoff when explicit motion retargets an active style spring, and
   resolve simultaneous state changes independently for each property.
+- Added an explicit `.Immediate` state-transition policy that masks lower-
+  precedence animation, plus regressions for its interaction with legacy hover
+  fill policy and the shared 1,024 retained-motion-owner limit.
 
 ## [0.2.3] - 2026-11-22
 

@@ -915,8 +915,9 @@ Button_Property_Transitions :: struct {
 	translation: Style_Transition,
 }
 
-// Each entry applies when that state becomes active. Disabled state can opt
-// into motion; absent or zero-duration policies still snap immediately.
+// Each entry applies when that state changes. Disabled state can opt into
+// motion; omitted/default zero-duration policies are unspecified, while an
+// explicit `.Immediate` policy snaps and masks lower-precedence state policies.
 Button_State_Transitions :: struct {
 	focused: Button_Property_Transitions,
 	selected: Button_Property_Transitions,
