@@ -115,6 +115,7 @@ state: struct {
 	issue248_direct_view, issue248_retained_view: wgpu.TextureView,
 	issue248_direct_submission_serial, issue248_retained_submission_serial: u64,
 	issue248_webgpu_parity_passed, issue248_webgpu_retirement_passed: bool,
+	issue248_webgpu_gradient_shader_used: bool,
 	presenter: webgpu_renderer.WebGPU_Presenter,
 	presenter_created, presenter_destroyed, presenter_completion_passed, presenter_pixel_parity_passed: bool,
 	presenter_submission: webgpu_renderer.WebGPU_Submission,

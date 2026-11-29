@@ -110,6 +110,175 @@ test_solid_surface_unbounded_mesh_keeps_full_local_geometry :: proc(t: ^testing.
 		"the retained local mesh should preserve full surface geometry independently of clip and target bounds")
 }
 
+@(test)
+test_issue248_multistop_cpu_reference_splits_at_uneven_stops :: proc(t: ^testing.T) {
+	gradient := alicorn.Issue248_Linear_Gradient{axis=.Horizontal, count=4}
+	gradient.stops[0] = {0, {0.02, 0.08, 0.18, 0.75}}
+	gradient.stops[1] = {0.2, {0.12, 0.56, 0.88, 0.75}}
+	gradient.stops[2] = {0.65, {0.82, 0.48, 0.16, 0.75}}
+	gradient.stops[3] = {1, {0.96, 0.88, 0.72, 0.75}}
+	bounds := alicorn.Rect{10, 12, 120, 40}
+	vertices := make([dynamic]Vertex, 0, 128, allocator=context.temp_allocator)
+	defer delete(vertices)
+	Append_Issue248_Gradient_Quad(&vertices, bounds, gradient, 0.8)
+
+	contains_stop_boundary := [2]bool{}
+	within_bounds := true
+	for vertex in vertices {
+		position := [2]f32{vertex.position[0], vertex.position[1]}
+		if position[0] < bounds.x-0.001 || position[0] > bounds.x+bounds.w+0.001 ||
+		   position[1] < bounds.y-0.001 || position[1] > bounds.y+bounds.h+0.001 {
+			within_bounds = false
+		}
+		for stop_index in 1..<3 {
+			boundary_x := bounds.x+bounds.w*gradient.stops[stop_index].position
+			if abs(position[0]-boundary_x) < 0.001 {
+				contains_stop_boundary[stop_index-1] = true
+				stop_color := gradient.stops[stop_index].color
+				if abs(vertex.color[0]-stop_color.r) > 0.00001 ||
+				   abs(vertex.color[1]-stop_color.g) > 0.00001 ||
+				   abs(vertex.color[2]-stop_color.b) > 0.00001 ||
+				   abs(vertex.color[3]-stop_color.a*0.8) > 0.00001 {
+					within_bounds = false
+				}
+			}
+		}
+	}
+	triangles_stay_inside_a_stop_band := len(vertices) > 6 && len(vertices)%3 == 0
+	for start := 0; start < len(vertices); start += 3 {
+		minimum_t, maximum_t := f32(1), f32(0)
+		for index in start..<start+3 {
+			t := (vertices[index].position[0]-bounds.x)/bounds.w
+			minimum_t = min(minimum_t, t)
+			maximum_t = max(maximum_t, t)
+		}
+		for stop_index in 1..<3 {
+			boundary := gradient.stops[stop_index].position
+			if minimum_t < boundary-0.0001 && maximum_t > boundary+0.0001 {
+				triangles_stay_inside_a_stop_band = false
+			}
+		}
+	}
+	testing.expect(t, len(vertices) > 6 && within_bounds && contains_stop_boundary == [2]bool{true, true} &&
+		triangles_stay_inside_a_stop_band,
+		"the CPU reference should split at uneven stop boundaries without crossing color bands or escaping the owner")
+	testing.expect(t, Issue248_Gradient_Quad_Vertex_Count(bounds, gradient) == len(vertices),
+		"the rectangular CPU mesh preflight should exactly count the emitted stop-split vertices")
+}
+
+@(test)
+test_issue248_multistop_rounded_preflight_matches_cpu_reference :: proc(t: ^testing.T) {
+	gradient := alicorn.Issue248_Linear_Gradient{axis=.Vertical, count=4}
+	gradient.stops[0] = {0, {0.04, 0.12, 0.24, 0.8}}
+	gradient.stops[1] = {0.15, {0.28, 0.62, 0.88, 0.8}}
+	gradient.stops[2] = {0.7, {0.74, 0.3, 0.18, 0.8}}
+	gradient.stops[3] = {1, {0.94, 0.74, 0.26, 0.8}}
+	bounds := alicorn.Rect{10, 20, 90, 48}
+	radii := alicorn.Surface_Corner_Radii{14, 6, 11, 3}
+	vertices := make([dynamic]Vertex, 0, ROUNDED_FILL_VERTICES, allocator=context.temp_allocator)
+	defer delete(vertices)
+	Append_Issue248_Rounded_Gradient_Fill(&vertices, bounds, radii, gradient, 1)
+	testing.expect(t, Issue248_Rounded_Gradient_Vertex_Count(bounds, radii, gradient) == len(vertices),
+		"the rounded CPU preflight should count stop-split fill and antialias geometry exactly")
+}
+
+@(test)
+test_issue248_rounded_gradient_keeps_endpoint_antialias_fringe :: proc(t: ^testing.T) {
+	gradient := alicorn.Issue248_Linear_Gradient{axis=.Vertical, count=2}
+	gradient.stops[0] = {0, {0.2, 0.3, 0.4, 0.8}}
+	gradient.stops[1] = {1, {0.8, 0.3, 0.2, 0.8}}
+	bounds := alicorn.Rect{10, 20, 90, 48}
+	radii := alicorn.Surface_Corner_Radii{14, 6, 11, 3}
+	vertices := make([dynamic]Vertex, 0, ROUNDED_FILL_VERTICES, allocator=context.temp_allocator)
+	defer delete(vertices)
+	Append_Issue248_Rounded_Gradient_Fill(&vertices, bounds, radii, gradient, 1)
+	outer_fringe_below_owner := false
+	for vertex in vertices {
+		if vertex.position[1] > bounds.y+bounds.h && vertex.color[3] == 0 {
+			outer_fringe_below_owner = true
+		}
+	}
+	testing.expect(t, outer_fringe_below_owner,
+		"endpoint stop bands must preserve rounded antialias geometry outside normalized gradient bounds")
+}
+
+@(test)
+test_issue248_surface_gradient_preflight_matches_shader_and_cpu_meshes :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime({0, 0, 120, 80})
+	defer alicorn.destroy_runtime(&rt)
+	ui, build := alicorn.begin_frame(&rt)
+	if !build { return }
+	alicorn.container_begin_ex(&ui, .Root,
+		alicorn.Source_Site{"renderer/cpu/solid_test.odin", 220, 1, "issue248_gradient_count_root"},
+		key="issue248-gradient-count-root", explicit_key=true,
+		style=alicorn.layout_style(.Column, width=120, height=80))
+	owner := alicorn.surface_begin(&ui, alicorn.surface_core_color_role(.Surface), key=alicorn.key_u64(91),
+		style=alicorn.layout_style(.Column, width=72, height=36),
+		fill={0.04, 0.12, 0.24, 0.8},
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{9, 3, 7, 2}))
+	gradient := alicorn.Issue248_Linear_Gradient{axis=.Horizontal, count=3}
+	gradient.stops[0] = {0, {0.04, 0.12, 0.24, 0.8}}
+	gradient.stops[1] = {0.3, {0.28, 0.62, 0.88, 0.8}}
+	gradient.stops[2] = {1, {0.94, 0.74, 0.26, 0.8}}
+	set_ok := alicorn.issue248_surface_gradient_set(&rt, owner, gradient)
+	alicorn.surface_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	if !set_ok { return }
+
+	draw := alicorn.paint_surface_command(owner, {10, 12, 72, 36}, {0, 0, 120, 80}, gradient.stops[0].color,
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{9, 3, 7, 2}))
+	draw.semantic_surface_gradient = true
+	vertices := make([dynamic]Vertex, 0, ROUNDED_FILL_VERTICES, allocator=context.temp_allocator)
+	defer delete(vertices)
+	cpu_count, cpu_visible := Solid_Surface_Vertex_Count(&rt, draw, 1, 1, 120, 80)
+	cpu_mesh := Append_Surface_Mesh(&vertices, &rt, draw, 1, 1, 120, 80)
+	cpu_exact := cpu_visible && cpu_count == cpu_mesh.vertex_count && cpu_count == len(vertices)
+	clear(&vertices)
+	shader_count, shader_visible := Solid_Surface_Vertex_Count(&rt, draw, 1, 1, 120, 80, shader_gradient_index=1)
+	shader_mesh := Append_Surface_Mesh(&vertices, &rt, draw, 1, 1, 120, 80, shader_gradient_index=1)
+	testing.expect(t, cpu_exact && shader_visible && shader_count == shader_mesh.vertex_count &&
+		shader_count == len(vertices) && shader_count == ROUNDED_FILL_VERTICES,
+		"preflight should reserve exact CPU fallback geometry and bounded shader geometry")
+}
+
+@(test)
+test_issue248_multistop_shader_mesh_preserves_rect_and_per_corner_geometry :: proc(t: ^testing.T) {
+	gradient := alicorn.Issue248_Linear_Gradient{axis=.Horizontal, count=3}
+	gradient.stops[0] = {0, {0.1, 0.2, 0.3, 1}}
+	gradient.stops[1] = {0.35, {0.7, 0.4, 0.2, 1}}
+	gradient.stops[2] = {1, {0.9, 0.8, 0.7, 1}}
+	rect_vertices := make([dynamic]Vertex, 0, 6, allocator=context.temp_allocator)
+	defer delete(rect_vertices)
+	Append_Issue248_Gradient_Quad(&rect_vertices, {4, 6, 80, 32}, gradient, 0.6, 11)
+	shader_quad_ok := len(rect_vertices) == 6
+	for vertex, index in rect_vertices {
+		shader_quad_ok = shader_quad_ok && vertex.position[2] == 0 && vertex.color == [4]f32{1, 1, 1, 0.6} &&
+			vertex.uv[1] == 11 && (vertex.uv[0] == 0 || vertex.uv[0] == 1)
+		if index == 0 { shader_quad_ok = shader_quad_ok && vertex.uv[0] == 0 }
+		if index == 1 || index == 2 || index == 4 { shader_quad_ok = shader_quad_ok && vertex.uv[0] == 1 }
+	}
+
+	rounded_vertices := make([dynamic]Vertex, 0, ROUNDED_FILL_VERTICES, allocator=context.temp_allocator)
+	defer delete(rounded_vertices)
+	Append_Issue248_Rounded_Gradient_Fill(
+		&rounded_vertices,
+		{10, 20, 90, 48},
+		alicorn.Surface_Corner_Radii{14, 6, 11, 3},
+		gradient,
+		1,
+		11,
+	)
+	rounded_shader_ok := len(rounded_vertices) == ROUNDED_FILL_VERTICES
+	fringe_vertex_found := false
+	for vertex in rounded_vertices {
+		rounded_shader_ok = rounded_shader_ok && vertex.position[2] == 0 && vertex.uv[1] == 11
+		if vertex.color[3] == 0 { fringe_vertex_found = true }
+	}
+	testing.expect(t, shader_quad_ok && rounded_shader_ok && fringe_vertex_found,
+		"shader geometry should carry a bounded table index in UVs and preserve rectangular and per-corner rounded coverage")
+}
+
 // Scratchpad's workbench paper opens its top optical edge at the surface's own
 // left coordinate. The shared preflight counts the split top edge as two quads;
 // the emitter correctly skips the zero-width left piece. GPU renderers must

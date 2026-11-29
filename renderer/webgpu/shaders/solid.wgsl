@@ -8,7 +8,8 @@ struct View_Uniform {
 struct Vertex_Input {
 	@location(0) position: vec3<f32>,
 	@location(1) color: vec4<f32>,
-	@location(2) translation: vec2<f32>,
+	@location(2) uv: vec2<f32>,
+	@location(3) translation: vec2<f32>,
 };
 struct Vertex_Output {
 	@builtin(position) position: vec4<f32>,

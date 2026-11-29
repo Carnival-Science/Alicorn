@@ -486,6 +486,291 @@ Append_Gradient_Quad :: proc(
 	)
 }
 
+Issue248_Gradient_Mesh_Point :: struct {
+	position: [2]f32,
+	coverage: f32,
+}
+
+issue248_gradient_coordinate :: proc(
+	gradient: alicorn.Issue248_Linear_Gradient,
+	bounds: alicorn.Rect,
+	point: [2]f32,
+) -> f32 {
+	if gradient.axis == .Horizontal {
+		if bounds.w <= 0 { return 0 }
+		return clamp((point[0]-bounds.x)/bounds.w, 0, 1)
+	}
+	if bounds.h <= 0 { return 0 }
+	return clamp((point[1]-bounds.y)/bounds.h, 0, 1)
+}
+
+issue248_gradient_vertex :: proc(
+	point: Issue248_Gradient_Mesh_Point,
+	bounds: alicorn.Rect,
+	gradient: alicorn.Issue248_Linear_Gradient,
+	opacity: f32,
+	shader_gradient_index: u32,
+) -> Vertex {
+	t := issue248_gradient_coordinate(gradient, bounds, point.position)
+	if shader_gradient_index > 0 {
+		// RGB and alpha are supplied by the shader stop table; the input alpha
+		// carries only the rounded-edge coverage and owner opacity.
+		return Vertex{
+			position=[3]f32{point.position[0], point.position[1], 0},
+			color=[4]f32{1, 1, 1, point.coverage*opacity},
+			// Carry the table index in a scalar varying. Position.z is reserved
+			// for clip depth and must remain zero in both backends.
+			uv=[2]f32{t, f32(shader_gradient_index)},
+		}
+	}
+	color := alicorn.issue248_gradient_color_at(gradient, t)
+	return Vertex{
+		position=[3]f32{point.position[0], point.position[1], 0},
+		color=[4]f32{color.r, color.g, color.b, color.a*point.coverage*opacity},
+		uv=[2]f32{t, 0.5},
+	}
+}
+
+issue248_gradient_clip_half_plane :: proc(
+	input: [8]Issue248_Gradient_Mesh_Point,
+	input_count: int,
+	axis: int,
+	threshold: f32,
+	keep_greater: bool,
+) -> (output: [8]Issue248_Gradient_Mesh_Point, output_count: int) {
+	if input_count <= 0 { return }
+	previous := input[input_count-1]
+	previous_delta := previous.position[axis]-threshold
+	previous_inside := previous_delta >= 0 if keep_greater else previous_delta <= 0
+	for current_index in 0..<input_count {
+		current := input[current_index]
+		current_delta := current.position[axis]-threshold
+		current_inside := current_delta >= 0 if keep_greater else current_delta <= 0
+		if current_inside != previous_inside {
+			denominator := current.position[axis]-previous.position[axis]
+			if abs(denominator) > 0.000001 && output_count < len(output) {
+				amount := clamp((threshold-previous.position[axis])/denominator, 0, 1)
+				output[output_count] = Issue248_Gradient_Mesh_Point{
+					position={
+						previous.position[0]+(current.position[0]-previous.position[0])*amount,
+						previous.position[1]+(current.position[1]-previous.position[1])*amount,
+					},
+					coverage=previous.coverage+(current.coverage-previous.coverage)*amount,
+				}
+				output_count += 1
+			}
+		}
+		if current_inside && output_count < len(output) {
+			output[output_count] = current
+			output_count += 1
+		}
+		previous, previous_inside = current, current_inside
+	}
+	return
+}
+
+issue248_gradient_tessellate_triangle :: proc(
+	vertices: ^[dynamic]Vertex,
+	bounds: alicorn.Rect,
+	gradient: alicorn.Issue248_Linear_Gradient,
+	opacity: f32,
+	shader_gradient_index: u32,
+	a, b, c: Issue248_Gradient_Mesh_Point,
+) {
+	if shader_gradient_index > 0 {
+		append(vertices,
+			issue248_gradient_vertex(a, bounds, gradient, opacity, shader_gradient_index),
+			issue248_gradient_vertex(b, bounds, gradient, opacity, shader_gradient_index),
+			issue248_gradient_vertex(c, bounds, gradient, opacity, shader_gradient_index),
+		)
+		return
+	}
+	axis := 0
+	start, extent := bounds.x, bounds.w
+	if gradient.axis == .Vertical { axis, start, extent = 1, bounds.y, bounds.h }
+	if extent <= 0 { return }
+	original: [8]Issue248_Gradient_Mesh_Point
+	original[0], original[1], original[2] = a, b, c
+	for stop_index in 0..<int(gradient.count)-1 {
+		// Gradient coordinates clamp outside [0, 1]. Keep the rounded
+		// antialias fringe beyond the first/last stop instead of cropping it
+		// to the owner bounds; the endpoint colors cover that fringe too.
+		lowered, lowered_count := original, 3
+		if stop_index > 0 {
+			lower := gradient.stops[stop_index].position
+			lowered, lowered_count = issue248_gradient_clip_half_plane(
+				original, 3, axis, start+extent*lower, true,
+			)
+		}
+		clipped, clipped_count := lowered, lowered_count
+		if stop_index < int(gradient.count)-2 {
+			upper := gradient.stops[stop_index+1].position
+			clipped, clipped_count = issue248_gradient_clip_half_plane(
+				lowered, lowered_count, axis, start+extent*upper, false,
+			)
+		}
+		if clipped_count < 3 { continue }
+		for point_index in 1..<clipped_count-1 {
+			append(vertices,
+				issue248_gradient_vertex(clipped[0], bounds, gradient, opacity, 0),
+				issue248_gradient_vertex(clipped[point_index], bounds, gradient, opacity, 0),
+				issue248_gradient_vertex(clipped[point_index+1], bounds, gradient, opacity, 0),
+			)
+		}
+	}
+}
+
+Issue248_Gradient_Triangle_Vertex_Count :: proc(
+	bounds: alicorn.Rect,
+	gradient: alicorn.Issue248_Linear_Gradient,
+	a, b, c: Issue248_Gradient_Mesh_Point,
+) -> int {
+	if bounds.w <= 0 || bounds.h <= 0 || gradient.count < 2 { return 0 }
+	axis := 0
+	start, extent := bounds.x, bounds.w
+	if gradient.axis == .Vertical { axis, start, extent = 1, bounds.y, bounds.h }
+	if extent <= 0 { return 0 }
+	original: [8]Issue248_Gradient_Mesh_Point
+	original[0], original[1], original[2] = a, b, c
+	vertex_count := 0
+	for stop_index in 0..<int(gradient.count)-1 {
+		lowered, lowered_count := original, 3
+		if stop_index > 0 {
+			lower := gradient.stops[stop_index].position
+			lowered, lowered_count = issue248_gradient_clip_half_plane(
+				original, 3, axis, start+extent*lower, true,
+			)
+		}
+		clipped, clipped_count := lowered, lowered_count
+		if stop_index < int(gradient.count)-2 {
+			upper := gradient.stops[stop_index+1].position
+			clipped, clipped_count = issue248_gradient_clip_half_plane(
+				lowered, lowered_count, axis, start+extent*upper, false,
+			)
+		}
+		if clipped_count >= 3 { vertex_count += (clipped_count-2)*3 }
+	}
+	return vertex_count
+}
+
+Issue248_Gradient_Quad_Vertex_Count :: proc(
+	bounds: alicorn.Rect,
+	gradient: alicorn.Issue248_Linear_Gradient,
+) -> int {
+	points := [4]Issue248_Gradient_Mesh_Point{
+		{{bounds.x, bounds.y}, 1},
+		{{bounds.x+bounds.w, bounds.y}, 1},
+		{{bounds.x+bounds.w, bounds.y+bounds.h}, 1},
+		{{bounds.x, bounds.y+bounds.h}, 1},
+	}
+	return Issue248_Gradient_Triangle_Vertex_Count(bounds, gradient, points[0], points[1], points[2]) +
+		Issue248_Gradient_Triangle_Vertex_Count(bounds, gradient, points[0], points[2], points[3])
+}
+
+Issue248_Rounded_Gradient_Vertex_Count :: proc(
+	bounds: alicorn.Rect,
+	radii: alicorn.Surface_Corner_Radii,
+	gradient: alicorn.Issue248_Linear_Gradient,
+) -> int {
+	if bounds.w <= 0 || bounds.h <= 0 || gradient.count < 2 { return 0 }
+	contour_radii := alicorn.surface_corner_radii_normalize(radii, bounds.w, bounds.h)
+	center := [2]f32{bounds.x+bounds.w*0.5, bounds.y+bounds.h*0.5}
+	vertex_count := 0
+	for index in 0..<ROUNDED_CONTOUR_POINTS {
+		next := (index+1) % ROUNDED_CONTOUR_POINTS
+		a, _ := rounded_contour_point(bounds, contour_radii, 0, index)
+		b, _ := rounded_contour_point(bounds, contour_radii, 0, next)
+		vertex_count += Issue248_Gradient_Triangle_Vertex_Count(bounds, gradient,
+			Issue248_Gradient_Mesh_Point{center, 1},
+			Issue248_Gradient_Mesh_Point{a, 1},
+			Issue248_Gradient_Mesh_Point{b, 1},
+		)
+	}
+	outer_radii := rounded_contour_radii(bounds, contour_radii, -ROUNDED_ANTIALIAS_FRINGE)
+	for index in 0..<ROUNDED_CONTOUR_POINTS {
+		next := (index+1) % ROUNDED_CONTOUR_POINTS
+		outer_a, _ := rounded_contour_point(bounds, outer_radii, -ROUNDED_ANTIALIAS_FRINGE, index)
+		outer_b, _ := rounded_contour_point(bounds, outer_radii, -ROUNDED_ANTIALIAS_FRINGE, next)
+		inner_a, _ := rounded_contour_point(bounds, contour_radii, 0, index)
+		inner_b, _ := rounded_contour_point(bounds, contour_radii, 0, next)
+		vertex_count += Issue248_Gradient_Triangle_Vertex_Count(bounds, gradient,
+			Issue248_Gradient_Mesh_Point{outer_a, 0},
+			Issue248_Gradient_Mesh_Point{outer_b, 0},
+			Issue248_Gradient_Mesh_Point{inner_b, 1},
+		)
+		vertex_count += Issue248_Gradient_Triangle_Vertex_Count(bounds, gradient,
+			Issue248_Gradient_Mesh_Point{outer_a, 0},
+			Issue248_Gradient_Mesh_Point{inner_b, 1},
+			Issue248_Gradient_Mesh_Point{inner_a, 1},
+		)
+	}
+	return vertex_count
+}
+
+// Append_Issue248_Gradient_Quad is the exact CPU-tessellated reference and the
+// GPU mesh builder for rectangular multi-stop fills. The GPU variant emits one
+// quad with shader coordinates; the CPU variant cuts at every stop boundary.
+Append_Issue248_Gradient_Quad :: proc(
+	vertices: ^[dynamic]Vertex,
+	bounds: alicorn.Rect,
+	gradient: alicorn.Issue248_Linear_Gradient,
+	opacity: f32,
+	shader_gradient_index: u32 = 0,
+) {
+	if bounds.w <= 0 || bounds.h <= 0 || gradient.count < 2 || opacity <= 0 { return }
+	points := [4]Issue248_Gradient_Mesh_Point{
+		{{bounds.x, bounds.y}, 1},
+		{{bounds.x+bounds.w, bounds.y}, 1},
+		{{bounds.x+bounds.w, bounds.y+bounds.h}, 1},
+		{{bounds.x, bounds.y+bounds.h}, 1},
+	}
+	issue248_gradient_tessellate_triangle(vertices, bounds, gradient, opacity, shader_gradient_index,
+		points[0], points[1], points[2])
+	issue248_gradient_tessellate_triangle(vertices, bounds, gradient, opacity, shader_gradient_index,
+		points[0], points[2], points[3])
+}
+
+// Rounded fills use the same bounded contour and antialias fringe as the
+// existing two-stop path. The CPU oracle clips each triangle at stop positions;
+// the GPU path keeps the geometry and evaluates the same normalized field.
+Append_Issue248_Rounded_Gradient_Fill :: proc(
+	vertices: ^[dynamic]Vertex,
+	bounds: alicorn.Rect,
+	radii: alicorn.Surface_Corner_Radii,
+	gradient: alicorn.Issue248_Linear_Gradient,
+	opacity: f32,
+	shader_gradient_index: u32 = 0,
+) {
+	if bounds.w <= 0 || bounds.h <= 0 || gradient.count < 2 || opacity <= 0 { return }
+	contour_radii := alicorn.surface_corner_radii_normalize(radii, bounds.w, bounds.h)
+	center := [2]f32{bounds.x+bounds.w*0.5, bounds.y+bounds.h*0.5}
+	for index in 0..<ROUNDED_CONTOUR_POINTS {
+		next := (index+1) % ROUNDED_CONTOUR_POINTS
+		a, _ := rounded_contour_point(bounds, contour_radii, 0, index)
+		b, _ := rounded_contour_point(bounds, contour_radii, 0, next)
+		issue248_gradient_tessellate_triangle(vertices, bounds, gradient, opacity, shader_gradient_index,
+			Issue248_Gradient_Mesh_Point{center, 1},
+			Issue248_Gradient_Mesh_Point{a, 1},
+			Issue248_Gradient_Mesh_Point{b, 1})
+	}
+	outer_radii := rounded_contour_radii(bounds, contour_radii, -ROUNDED_ANTIALIAS_FRINGE)
+	for index in 0..<ROUNDED_CONTOUR_POINTS {
+		next := (index+1) % ROUNDED_CONTOUR_POINTS
+		outer_a, _ := rounded_contour_point(bounds, outer_radii, -ROUNDED_ANTIALIAS_FRINGE, index)
+		outer_b, _ := rounded_contour_point(bounds, outer_radii, -ROUNDED_ANTIALIAS_FRINGE, next)
+		inner_a, _ := rounded_contour_point(bounds, contour_radii, 0, index)
+		inner_b, _ := rounded_contour_point(bounds, contour_radii, 0, next)
+		issue248_gradient_tessellate_triangle(vertices, bounds, gradient, opacity, shader_gradient_index,
+			Issue248_Gradient_Mesh_Point{outer_a, 0},
+			Issue248_Gradient_Mesh_Point{outer_b, 0},
+			Issue248_Gradient_Mesh_Point{inner_b, 1})
+		issue248_gradient_tessellate_triangle(vertices, bounds, gradient, opacity, shader_gradient_index,
+			Issue248_Gradient_Mesh_Point{outer_a, 0},
+			Issue248_Gradient_Mesh_Point{inner_b, 1},
+			Issue248_Gradient_Mesh_Point{inner_a, 1})
+	}
+}
+
 append_rounded_gradient_fill :: proc(
 	vertices: ^[dynamic]Vertex,
 	bounds: alicorn.Rect,
@@ -551,6 +836,8 @@ Append_Rounded_Material_Surface :: proc(
 	stroke := alicorn.Paint_Stroke{},
 	stroke_placement := alicorn.Paint_Stroke_Placement.Centered,
 	gradient := alicorn.SURFACE_GRADIENT_NONE,
+	multi_gradient := alicorn.ISSUE248_GRADIENT_DISABLED,
+	shader_gradient_index: u32 = 0,
 ) {
 	if base.w <= 0 || base.h <= 0 { return }
 	radii := alicorn.surface_corner_radii_normalize(alicorn.surface_shape_corner_radii(shape), base.w, base.h)
@@ -569,7 +856,11 @@ Append_Rounded_Material_Surface :: proc(
 		append_rounded_fill(vertices, mid, corner_radii_adjust(radii, expand*0.5), middle)
 	}
 
-	if gradient.axis == .None {
+	if multi_gradient.count > 0 {
+		Append_Issue248_Rounded_Gradient_Fill(
+			vertices, base, radii, multi_gradient, opacity, shader_gradient_index,
+		)
+	} else if gradient.axis == .None {
 		append_rounded_fill(vertices, base, radii, [4]f32{fill.r, fill.g, fill.b, fill.a*opacity})
 	} else {
 		append_rounded_gradient_fill(vertices, base, radii, fill, gradient, opacity)
@@ -687,12 +978,18 @@ Append_Material_Surface :: proc(
 	stroke_placement := alicorn.Paint_Stroke_Placement.Centered,
 	top_edge_gap := [2]f32{},
 	gradient := alicorn.SURFACE_GRADIENT_NONE,
+	multi_gradient := alicorn.ISSUE248_GRADIENT_DISABLED,
+	shader_gradient_index: u32 = 0,
 ) {
 	if base.w <= 0 || base.h <= 0 { return }
 	if material.kind != .Analytic_Relief || physical_height == 0 {
 		// Keep flat and zero-height surfaces exactly on the original one-quad
 		// path: no shadow/bevel geometry and no intermediate material work.
-		Append_Gradient_Quad(vertices, base, fill, gradient, opacity)
+		if multi_gradient.count > 0 {
+			Append_Issue248_Gradient_Quad(vertices, base, multi_gradient, opacity, shader_gradient_index)
+		} else {
+			Append_Gradient_Quad(vertices, base, fill, gradient, opacity)
+		}
 		Append_Rect_Stroke(vertices, base, stroke, opacity, stroke_placement, top_edge_gap)
 		return
 	}
@@ -712,7 +1009,11 @@ Append_Material_Surface :: proc(
 		append_material_edge(vertices, mid.x, mid.y, mid.x+mid.w, mid.y+mid.h, middle_color)
 	}
 
-	Append_Gradient_Quad(vertices, base, fill, gradient, opacity)
+	if multi_gradient.count > 0 {
+		Append_Issue248_Gradient_Quad(vertices, base, multi_gradient, opacity, shader_gradient_index)
+	} else {
+		Append_Gradient_Quad(vertices, base, fill, gradient, opacity)
+	}
 
 	bevel_width := min(material.bevel_width, min(base.w, base.h)*0.5)
 	if bevel_width > 0 && material.bevel_strength > 0 {

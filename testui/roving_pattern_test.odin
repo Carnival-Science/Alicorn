@@ -18,6 +18,9 @@ ROVING_FIXTURE_LABELS := [ROVING_FIXTURE_COUNT]string{
 ROVING_FIXTURE_DISABLED := [ROVING_FIXTURE_COUNT]bool{
 	false, false, true, false, false, false, false,
 }
+ROVING_FIXTURE_KEYS :: alicorn.Interaction_Key_Set{
+	.Left, .Right, .Up, .Down, .Page_Up, .Page_Down, .Home, .End, .Return, .Toggle,
+}
 
 ROVING_FIXTURE_BOX_ID :: alicorn.Semantic_ID{namespace=ROVING_FIXTURE_NAMESPACE, value=1}
 
@@ -149,6 +152,21 @@ roving_fixture_render :: proc(app: ^Roving_Fixture_App, ctx: ^ui.UI) {
 		)
 		app.container = list.scroll.id
 		if list.scroll.id != 0 {
+			// Component navigation takes precedence only because this retained
+			// scope claims these keys; unclaimed keys keep Scroll_Region defaults.
+			_ = alicorn.interaction_scope_register(
+				ctx.runtime,
+				list.scroll.id,
+				rawptr(app),
+				alicorn.Interaction_Scope_Options{keys=ROVING_FIXTURE_KEYS},
+			)
+			for {
+				event, found := alicorn.interaction_event_next(ctx.runtime, list.scroll.id)
+				if !found { break }
+				if event.kind == .Key {
+					_ = roving_fixture_on_key(rawptr(app), ctx.runtime, event.key)
+				}
+			}
 			collection := alicorn.semantic_collection_begin(
 				ctx,
 				list.scroll.id,
@@ -250,7 +268,6 @@ roving_fixture_open :: proc(
 		roving_fixture_render,
 		width=460,
 		height=220,
-		on_key=roving_fixture_on_key,
 	)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&handle)) {
 		if handle.runtime != nil { close(&handle) }

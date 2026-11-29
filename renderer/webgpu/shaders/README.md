@@ -7,6 +7,7 @@ shader-file access is not required and both targets compile the same text.
 | Source | Pipeline role |
 | --- | --- |
 | `solid.wgsl` | Solid vertex colors and viewport mapping. |
+| `issue248_gradient.wgsl` | Research-only bounded multi-stop gradient evaluation from a shared fragment storage table. |
 | `text.wgsl` | Runa glyph atlas sampling, including color glyphs and retained per-command translation. |
 | `icons.wgsl` | Tinted icon-atlas coverage sampling. |
 | `images.wgsl` | Image texture sampling and vertex-color modulation. |

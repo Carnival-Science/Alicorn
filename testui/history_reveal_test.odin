@@ -13,6 +13,8 @@ History_Test_App :: struct {
 	selected: int,
 	scroll: alicorn.Node_ID,
 	reveal_selection: bool,
+	reveal_pending: bool,
+	reveal_scheduled: bool,
 }
 
 history_test_item_id :: proc(index: int) -> alicorn.Semantic_ID {
@@ -21,6 +23,19 @@ history_test_item_id :: proc(index: int) -> alicorn.Semantic_ID {
 
 history_test_item_label :: proc(index: int) -> string {
 	return fmt.tprintf("Commit %02d", index+1)
+}
+
+history_test_after_frame :: proc(data: rawptr, rt: ^alicorn.Runtime) {
+	app := cast(^History_Test_App)data
+	app.reveal_scheduled = false
+	if !app.reveal_pending { return }
+	app.reveal_pending = false
+	_ = alicorn.virtual_list_ensure_visible(
+		rt,
+		app.scroll,
+		app.selected,
+		"History keyboard selection reveal",
+	)
 }
 
 history_test_render :: proc(app: ^History_Test_App, ui: ^alicorn.UI) {
@@ -34,6 +49,22 @@ history_test_render :: proc(app: ^History_Test_App, ui: ^alicorn.UI) {
 		focusable=true,
 	)
 	app.scroll = list.scroll.id
+	if list.scroll.id != 0 {
+		// The focused Scroll_Region owns Page Down by default. A retained scope
+		// makes History's selection command explicit without changing scrolling
+		// behavior for other focusable lists.
+		_ = alicorn.interaction_scope_register(
+			ui.runtime,
+			list.scroll.id,
+			rawptr(app),
+			alicorn.Interaction_Scope_Options{keys={.Page_Down}},
+		)
+		if event, found := alicorn.interaction_event_next(ui.runtime, list.scroll.id); found &&
+			event.kind == .Key && event.key == .Page_Down {
+			app.selected = min(app.selected+HISTORY_TEST_PAGE_STEP, HISTORY_TEST_ROW_COUNT-1)
+			app.reveal_pending = app.reveal_selection
+		}
+	}
 	selected_id := history_test_item_id(app.selected)
 	collection_actions := alicorn.semantic_actions_add({}, .Focus)
 	collection_actions = alicorn.semantic_actions_add(collection_actions, .Scroll_Forward)
@@ -84,22 +115,10 @@ history_test_render :: proc(app: ^History_Test_App, ui: ^alicorn.UI) {
 		}
 	}
 	alicorn.virtual_list_end(ui, list)
-}
-
-history_test_on_key :: proc(state: rawptr, rt: ^alicorn.Runtime, key: alicorn.Application_Key) -> bool {
-	if key != .Page_Down { return false }
-	app := cast(^History_Test_App)state
-	if alicorn.focused_node(rt) != app.scroll { return false }
-	app.selected = min(app.selected+HISTORY_TEST_PAGE_STEP, HISTORY_TEST_ROW_COUNT-1)
-	if app.reveal_selection {
-		_ = alicorn.scroll_region_set_offset(
-			rt,
-			app.scroll,
-			f32(app.selected*HISTORY_TEST_ROW_HEIGHT),
-			"History keyboard selection reveal",
-		)
+	if app.reveal_pending && !app.reveal_scheduled {
+		app.reveal_scheduled = true
+		_ = alicorn.interaction_after_frame_register(ui.runtime, app, history_test_after_frame)
 	}
-	return true
 }
 
 history_test_open :: proc(app: ^History_Test_App) -> (Test_Handle(History_Test_App), Status) {
@@ -108,7 +127,6 @@ history_test_open :: proc(app: ^History_Test_App) -> (Test_Handle(History_Test_A
 		history_test_render,
 		width=320,
 		height=140,
-		on_key=history_test_on_key,
 	)
 }
 

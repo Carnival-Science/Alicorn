@@ -264,7 +264,11 @@ effect_probe_ppm :: proc(path: string, pixels: []u8) -> bool {
     for i in 0..<EFFECT_PROBE_WIDTH*EFFECT_PROBE_HEIGHT {
         for c in 0..<3 { strings.write_byte(&builder,pixels[i*4+c]) }
     }
-    return os.write_entire_file(path,strings.to_string(builder))==nil
+    if err := os.write_entire_file(path,strings.to_string(builder)); err != nil {
+        fmt.eprintln("effects_artifact_write_failed", "path", path, "error", err)
+        return false
+    }
+    return true
 }
 
 effect_probe_geometry_surface :: proc(rt: ^alicorn.Runtime) -> (owner: alicorn.Node_ID, draw: alicorn.Paint_Command, ok: bool) {
@@ -284,6 +288,16 @@ effect_probe_geometry_surface :: proc(rt: ^alicorn.Runtime) -> (owner: alicorn.N
 }
 
 effect_probe_device :: proc(driver: cstring) -> bool {
+    // The validation script prepares these paths before launching us, but the
+    // executable is also intended to be runnable directly. Keep that path
+    // self-contained instead of silently failing on the first readback save.
+    artifact_directories := [3]string{"out/retained-effects", "out/lighting", "out/issue248-gpu"}
+    for directory in artifact_directories {
+        if err := os.make_directory_all(directory); err != nil && err != .Exist {
+            fmt.eprintln("effects_artifact_directory_failed", "path", directory, "error", err)
+            return false
+        }
+    }
     device:=sdl3.CreateGPUDevice({.DXIL,.MSL,.SPIRV},true,driver)
     if device==nil {
         fmt.eprintln("effects_gpu_device_failed", "requested_driver", driver, "SDL_error", sdl3.GetError())
@@ -499,7 +513,6 @@ effect_probe_device :: proc(driver: cstring) -> bool {
     fmt.println("effects_gpu_validation PASS","dense_gaussian_reference_cases",9,"cache_equals_fresh",true,"budget_fallback",true,"nesting_limit",1)
 
     // Issue #105: optional scene-local lighting above paint.
-    _ = os.make_directory("out/lighting")
     scaled_target := sdl3.CreateGPUTexture(device, {type=.D2, format=.R8G8B8A8_UNORM,
         usage={.COLOR_TARGET}, width=EFFECT_PROBE_WIDTH*2, height=EFFECT_PROBE_HEIGHT*2,
         layer_count_or_depth=1, num_levels=1, sample_count=._1})
@@ -535,7 +548,11 @@ effect_probe_ppm_sized :: proc(path: string, pixels: []u8, width, height: int) -
 	for i in 0..<width*height {
 		for c in 0..<3 { strings.write_byte(&builder, pixels[i*4+c]) }
 	}
-	return os.write_entire_file(path, strings.to_string(builder)) == nil
+	if err := os.write_entire_file(path, strings.to_string(builder)); err != nil {
+		fmt.eprintln("effects_artifact_write_failed", "path", path, "error", err)
+		return false
+	}
+	return true
 }
 
 effect_probe_pixel_at :: proc(pixels: []u8, width, x, y: int) -> [3]u8 {

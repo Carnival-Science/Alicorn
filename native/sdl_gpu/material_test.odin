@@ -12,6 +12,38 @@ test_backend_neutral_vertex_keeps_nine_float_layout :: proc(t: ^testing.T) {
 		"the shared CPU vertex must retain the 36-byte position/color/UV layout consumed by the current GPU pipeline")
 }
 
+@(test)
+test_solid_gradient_cache_allocator_outlives_swapped_runtime :: proc(t: ^testing.T) {
+	gradient := alicorn.Issue248_Linear_Gradient{axis=.Horizontal, count=2}
+	gradient.stops[0] = {0, alicorn.Color{0.1, 0.2, 0.3, 1}}
+	gradient.stops[1] = {1, alicorn.Color{0.8, 0.7, 0.6, 1}}
+	first_runtime := alicorn.new_runtime({0, 0, 100, 80})
+	renderer := Native_Solid_Renderer{
+		runtime=&first_runtime,
+		allocator=context.allocator,
+		gradient_pipeline=cast(^sdl3.GPUGraphicsPipeline)(uintptr(1)),
+	}
+	allocations_before := first_runtime.allocation_stats.persistent_alloc_calls
+	first_index := native_solid_gradient_index(&renderer, gradient)
+	cache_avoids_runtime_allocator :=
+		first_runtime.allocation_stats.persistent_alloc_calls == allocations_before
+	alicorn.destroy_runtime(&first_runtime)
+
+	second_runtime := alicorn.new_runtime({0, 0, 100, 80})
+	renderer.runtime = &second_runtime
+	gradient.stops[1].color = {0.9, 0.2, 0.1, 1}
+	second_index := native_solid_gradient_index(&renderer, gradient)
+	alicorn.destroy_runtime(&second_runtime)
+
+	// The GPU handles are deliberately nil; this test covers the CPU cache
+	// lifetime while exercising the same renderer/runtime reassignment as the
+	// offscreen validation fixture.
+	renderer.gradient_pipeline = nil
+	native_solid_destroy(&renderer)
+	testing.expect(t, first_index > 0 && second_index > 0 && cache_avoids_runtime_allocator,
+		"renderer-owned gradient tables should remain valid across temporary runtime lifetimes")
+}
+
 gradient_test_color_near :: proc(a, b: [4]f32) -> bool {
 	for i in 0..<4 {
 		if abs(a[i]-b[i]) > 0.00001 { return false }

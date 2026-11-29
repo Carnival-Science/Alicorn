@@ -1,6 +1,7 @@
 ﻿package alicorn_sdl_gpu
 
 import "core:c"
+import "core:mem"
 import "core:time"
 import alicorn "../../runtime"
 import cpu_renderer "../../renderer/cpu"
@@ -21,18 +22,32 @@ Native_Solid_Draw :: struct {
 	vertex_count:  sdl3.Uint32,
 	scissor:      sdl3.Rect,
 	has_scissor:   bool,
+	gradient_index: u32,
 }
 
 Native_Solid_Renderer :: struct {
 	icons: Native_Icon_Renderer,
 	images: Native_Image_Renderer,
 	device:          ^sdl3.GPUDevice,
+	swapchain_format: sdl3.GPUTextureFormat,
 	runtime:         ^alicorn.Runtime,
+	// The solid renderer owns its CPU caches; do not allocate them from a
+	// Runtime that may be replaced or retired while this renderer remains live.
+	allocator:       mem.Allocator,
 	pipeline:        ^sdl3.GPUGraphicsPipeline,
+	gradient_pipeline: ^sdl3.GPUGraphicsPipeline,
 	sampler:         ^sdl3.GPUSampler,
 	white_texture:   ^sdl3.GPUTexture,
 	vertex_buffer:   ^sdl3.GPUBuffer,
 	vertex_transfer: ^sdl3.GPUTransferBuffer,
+	gradient_buffer: ^sdl3.GPUBuffer,
+	gradient_transfer: ^sdl3.GPUTransferBuffer,
+	gradient_capacity: int,
+	gradient_records: [dynamic]alicorn.Issue248_Gradient_GPU_Record,
+	gradient_keys: map[u64]u32,
+	gradient_table_fingerprint: u64,
+	gradient_table_valid: bool,
+	gradient_upload_pending: bool,
 	vertices:        [dynamic]Native_Text_Vertex,
 	vertex_capacity: int,
 	draws:           [dynamic]Native_Solid_Draw,
@@ -59,12 +74,14 @@ Native_Solid_Renderer :: struct {
 
 native_solid_make :: proc(device: ^sdl3.GPUDevice, swapchain_format: sdl3.GPUTextureFormat, runtime: ^alicorn.Runtime) -> (renderer: Native_Solid_Renderer, ok: bool) {
 	renderer.device = device
+	renderer.swapchain_format = swapchain_format
 	renderer.runtime = runtime
+	renderer.allocator = context.allocator
 	defer if !ok { native_solid_destroy(&renderer) }
 	renderer.vertex_capacity = NATIVE_SOLID_INITIAL_VERTICES
 	renderer.capacity.peak_capacity = renderer.vertex_capacity
-	renderer.vertices = make([dynamic]Native_Text_Vertex, 0, 4096)
-	renderer.draws = make([dynamic]Native_Solid_Draw, 0, 1024)
+	renderer.vertices = make([dynamic]Native_Text_Vertex, 0, 4096, allocator=renderer.allocator)
+	renderer.draws = make([dynamic]Native_Solid_Draw, 0, 1024, allocator=renderer.allocator)
 
 	vertex_shader := native_text_shader(device, .VERTEX, false)
 	fragment_shader := native_text_shader(device, .FRAGMENT, true)
@@ -125,16 +142,203 @@ native_solid_make :: proc(device: ^sdl3.GPUDevice, swapchain_format: sdl3.GPUTex
 	return renderer, true
 }
 
+native_solid_gradient_pipeline_ensure :: proc(renderer: ^Native_Solid_Renderer) -> bool {
+	if renderer == nil || renderer.device == nil { return false }
+	if renderer.gradient_pipeline != nil { return true }
+	vertex_shader := native_issue248_gradient_shader(renderer.device, .VERTEX)
+	fragment_shader := native_issue248_gradient_shader(renderer.device, .FRAGMENT)
+	if vertex_shader == nil || fragment_shader == nil {
+		if vertex_shader != nil { sdl3.ReleaseGPUShader(renderer.device, vertex_shader) }
+		if fragment_shader != nil { sdl3.ReleaseGPUShader(renderer.device, fragment_shader) }
+		return false
+	}
+	defer {
+		sdl3.ReleaseGPUShader(renderer.device, vertex_shader)
+		sdl3.ReleaseGPUShader(renderer.device, fragment_shader)
+	}
+	vertex_buffers := [1]sdl3.GPUVertexBufferDescription{{
+		slot=0,
+		pitch=sdl3.Uint32(size_of(Native_Text_Vertex)),
+		input_rate=.VERTEX,
+	}}
+	attributes := [3]sdl3.GPUVertexAttribute{
+		{location=0, buffer_slot=0, format=.FLOAT3, offset=0},
+		{location=1, buffer_slot=0, format=.FLOAT4, offset=sdl3.Uint32(size_of([3]f32))},
+		{location=2, buffer_slot=0, format=.FLOAT2, offset=sdl3.Uint32(size_of([3]f32)+size_of([4]f32))},
+	}
+	targets := [1]sdl3.GPUColorTargetDescription{{
+		format=renderer.swapchain_format,
+		blend_state=NATIVE_SOURCE_OVER_BLEND,
+	}}
+	info := sdl3.GPUGraphicsPipelineCreateInfo{
+		vertex_shader=vertex_shader,
+		fragment_shader=fragment_shader,
+		vertex_input_state=sdl3.GPUVertexInputState{
+			vertex_buffer_descriptions=&vertex_buffers[0],
+			num_vertex_buffers=1,
+			vertex_attributes=&attributes[0],
+			num_vertex_attributes=3,
+		},
+		primitive_type=.TRIANGLELIST,
+		rasterizer_state=sdl3.GPURasterizerState{
+			fill_mode=.FILL,
+			cull_mode=.NONE,
+			front_face=.COUNTER_CLOCKWISE,
+			enable_depth_clip=true,
+		},
+		target_info=sdl3.GPUGraphicsPipelineTargetInfo{
+			color_target_descriptions=&targets[0],
+			num_color_targets=1,
+		},
+	}
+	renderer.gradient_pipeline = sdl3.CreateGPUGraphicsPipeline(renderer.device, info)
+	return renderer.gradient_pipeline != nil
+}
+
+native_solid_gradient_index :: proc(
+	renderer: ^Native_Solid_Renderer,
+	gradient: alicorn.Issue248_Linear_Gradient,
+) -> u32 {
+	if renderer == nil || renderer.gradient_pipeline == nil ||
+	   len(renderer.gradient_records) >= alicorn.ISSUE248_GRADIENT_MAX_GPU_RECORDS {
+		return 0
+	}
+	if renderer.gradient_keys == nil {
+		allocator := renderer.allocator
+		if allocator.procedure == nil { allocator = context.allocator; renderer.allocator = allocator }
+		renderer.gradient_keys = make(map[u64]u32, allocator=allocator)
+	}
+	if cap(renderer.gradient_records) == 0 {
+		allocator := renderer.allocator
+		if allocator.procedure == nil { allocator = context.allocator; renderer.allocator = allocator }
+		renderer.gradient_records = make([dynamic]alicorn.Issue248_Gradient_GPU_Record, 0, 16, allocator=allocator)
+	}
+	record := alicorn.issue248_gradient_gpu_record(gradient)
+	base_key := alicorn.issue248_gradient_hash(gradient)
+	key := base_key
+	for salt := u64(0); ; salt += 1 {
+		if index, found := renderer.gradient_keys[key]; found {
+			if index > 0 && int(index) <= len(renderer.gradient_records) &&
+			   renderer.gradient_records[int(index)-1] == record {
+				return index
+			}
+			key = alicorn.hash_mix(base_key, salt+1)
+			continue
+		}
+		append(&renderer.gradient_records, record)
+		index := u32(len(renderer.gradient_records))
+		renderer.gradient_keys[key] = index
+		return index
+	}
+}
+
+native_solid_gradient_table_fingerprint :: proc(records: []alicorn.Issue248_Gradient_GPU_Record) -> u64 {
+	hash := alicorn.hash_mix(u64(1469598103934665603), u64(len(records)))
+	for record in records {
+		for lane in record.metadata { hash = alicorn.hash_mix(hash, u64(lane)) }
+		for row in record.positions {
+			for value in row { hash = alicorn.hash_mix(hash, u64(transmute(u32)value)) }
+		}
+		for row in record.colors {
+			for value in row { hash = alicorn.hash_mix(hash, u64(transmute(u32)value)) }
+		}
+	}
+	return hash if hash != 0 else 1
+}
+
+native_solid_gradient_table_prepare :: proc(renderer: ^Native_Solid_Renderer) -> bool {
+	if renderer == nil || len(renderer.gradient_records) == 0 { return true }
+	if renderer.device == nil { return false }
+	required := len(renderer.gradient_records)
+	if required > alicorn.ISSUE248_GRADIENT_MAX_GPU_RECORDS { return false }
+	if required > renderer.gradient_capacity || renderer.gradient_buffer == nil || renderer.gradient_transfer == nil {
+		new_capacity := max(renderer.gradient_capacity, 16)
+		for new_capacity < required {
+			if new_capacity > alicorn.ISSUE248_GRADIENT_MAX_GPU_RECORDS/2 {
+				new_capacity = alicorn.ISSUE248_GRADIENT_MAX_GPU_RECORDS
+				break
+			}
+			new_capacity *= 2
+		}
+		if new_capacity < required { return false }
+		new_size := sdl3.Uint32(new_capacity*size_of(alicorn.Issue248_Gradient_GPU_Record))
+		buffer := sdl3.CreateGPUBuffer(renderer.device, sdl3.GPUBufferCreateInfo{
+			usage=sdl3.GPUBufferUsageFlags{.GRAPHICS_STORAGE_READ},
+			size=new_size,
+		})
+		if buffer == nil { return false }
+		transfer := sdl3.CreateGPUTransferBuffer(renderer.device, sdl3.GPUTransferBufferCreateInfo{
+			usage=.UPLOAD,
+			size=new_size,
+		})
+		if transfer == nil {
+			sdl3.ReleaseGPUBuffer(renderer.device, buffer)
+			return false
+		}
+		if renderer.gradient_buffer != nil || renderer.gradient_transfer != nil {
+			if !sdl3.WaitForGPUIdle(renderer.device) {
+				sdl3.ReleaseGPUTransferBuffer(renderer.device, transfer)
+				sdl3.ReleaseGPUBuffer(renderer.device, buffer)
+				return false
+			}
+		}
+		if renderer.gradient_transfer != nil { sdl3.ReleaseGPUTransferBuffer(renderer.device, renderer.gradient_transfer) }
+		if renderer.gradient_buffer != nil { sdl3.ReleaseGPUBuffer(renderer.device, renderer.gradient_buffer) }
+		renderer.gradient_buffer, renderer.gradient_transfer = buffer, transfer
+		renderer.gradient_capacity = new_capacity
+		renderer.gradient_table_valid = false
+	}
+	fingerprint := native_solid_gradient_table_fingerprint(renderer.gradient_records[:])
+	if !renderer.gradient_table_valid || renderer.gradient_table_fingerprint != fingerprint {
+		renderer.gradient_table_fingerprint = fingerprint
+		renderer.gradient_table_valid = true
+		renderer.gradient_upload_pending = true
+	}
+	return true
+}
+
+native_solid_gradient_upload :: proc(
+	renderer: ^Native_Solid_Renderer,
+	command: ^sdl3.GPUCommandBuffer,
+) -> bool {
+	if renderer == nil || !renderer.gradient_upload_pending { return true }
+	if command == nil || renderer.gradient_buffer == nil || renderer.gradient_transfer == nil ||
+	   len(renderer.gradient_records) > renderer.gradient_capacity {
+		return false
+	}
+	mapped := sdl3.MapGPUTransferBuffer(renderer.device, renderer.gradient_transfer, true)
+	if mapped == nil { return false }
+	destination := cast([^]alicorn.Issue248_Gradient_GPU_Record)mapped
+	for record, index in renderer.gradient_records { destination[index] = record }
+	sdl3.UnmapGPUTransferBuffer(renderer.device, renderer.gradient_transfer)
+	copy_pass := sdl3.BeginGPUCopyPass(command)
+	if copy_pass == nil { return false }
+	source := sdl3.GPUTransferBufferLocation{transfer_buffer=renderer.gradient_transfer, offset=0}
+	destination_region := sdl3.GPUBufferRegion{
+		buffer=renderer.gradient_buffer,
+		offset=0,
+		size=sdl3.Uint32(len(renderer.gradient_records)*size_of(alicorn.Issue248_Gradient_GPU_Record)),
+	}
+	sdl3.UploadToGPUBuffer(copy_pass, source, destination_region, true)
+	sdl3.EndGPUCopyPass(copy_pass)
+	return true
+}
+
 native_solid_destroy :: proc(renderer: ^Native_Solid_Renderer) {
 	native_image_destroy(&renderer.images)
 	native_icon_destroy(&renderer.icons)
 	if renderer.vertex_transfer != nil { sdl3.ReleaseGPUTransferBuffer(renderer.device, renderer.vertex_transfer) }
 	if renderer.vertex_buffer != nil { sdl3.ReleaseGPUBuffer(renderer.device, renderer.vertex_buffer) }
+	if renderer.gradient_transfer != nil { sdl3.ReleaseGPUTransferBuffer(renderer.device, renderer.gradient_transfer) }
+	if renderer.gradient_buffer != nil { sdl3.ReleaseGPUBuffer(renderer.device, renderer.gradient_buffer) }
 	if renderer.white_texture != nil { sdl3.ReleaseGPUTexture(renderer.device, renderer.white_texture) }
 	if renderer.sampler != nil { sdl3.ReleaseGPUSampler(renderer.device, renderer.sampler) }
+	if renderer.gradient_pipeline != nil { sdl3.ReleaseGPUGraphicsPipeline(renderer.device, renderer.gradient_pipeline) }
 	if renderer.pipeline != nil { sdl3.ReleaseGPUGraphicsPipeline(renderer.device, renderer.pipeline) }
 	delete(renderer.vertices)
 	delete(renderer.draws)
+	delete(renderer.gradient_records)
+	if renderer.gradient_keys != nil { delete(renderer.gradient_keys) }
 	renderer^ = {}
 }
 
@@ -160,15 +364,30 @@ native_solid_build :: proc(
 	display: []alicorn.Paint_Command,
 	scale_x, scale_y: f32,
 	target_w, target_h: sdl3.Uint32,
+	enable_issue248_gradient_shader := true,
 ) -> bool {
 	clear(&renderer.vertices)
 	clear(&renderer.draws)
+	clear(&renderer.gradient_records)
+	if renderer.gradient_keys != nil { clear(&renderer.gradient_keys) }
 	build_start := time.now()
 	required_vertices := 0
 	renderer.commands_considered += u64(len(display))
 	for draw in display {
+		gradient_index := u32(0)
+		if enable_issue248_gradient_shader && draw.semantic_surface_gradient {
+			gradient, declared, enabled := alicorn.issue248_surface_gradient_resolve(renderer.runtime, draw.owner)
+			material, surface, shape, _, material_valid := cpu_renderer.Solid_Material_For_Command(renderer.runtime, draw)
+			shader_supported := material_valid &&
+				(material.kind != .Analytic_Relief || surface.physical_height == 0) &&
+				(shape.kind == .Rectangle || cpu_renderer.Shape_Is_Rounded(shape))
+			if declared && enabled && shader_supported && native_solid_gradient_pipeline_ensure(renderer) {
+				gradient_index = native_solid_gradient_index(renderer, gradient)
+			}
+		}
 		count, visible := cpu_renderer.Solid_Surface_Vertex_Count(
 			renderer.runtime, draw, scale_x, scale_y, int(target_w), int(target_h),
+			shader_gradient_index=gradient_index,
 		)
 		if visible {
 			required_vertices += count
@@ -182,9 +401,21 @@ native_solid_build :: proc(
 	}
 	for _ in display { append(&renderer.draws, Native_Solid_Draw{}) }
 	for draw, index in display {
+		gradient_index := u32(0)
+		if enable_issue248_gradient_shader && draw.semantic_surface_gradient {
+			gradient, declared, enabled := alicorn.issue248_surface_gradient_resolve(renderer.runtime, draw.owner)
+			material, surface, shape, _, material_valid := cpu_renderer.Solid_Material_For_Command(renderer.runtime, draw)
+			shader_supported := material_valid &&
+				(material.kind != .Analytic_Relief || surface.physical_height == 0) &&
+				(shape.kind == .Rectangle || cpu_renderer.Shape_Is_Rounded(shape))
+			if declared && enabled && shader_supported && native_solid_gradient_pipeline_ensure(renderer) {
+				gradient_index = native_solid_gradient_index(renderer, gradient)
+			}
+		}
 		mesh := cpu_renderer.Append_Surface_Mesh(
 			&renderer.vertices, renderer.runtime, draw,
 			scale_x, scale_y, int(target_w), int(target_h),
+			shader_gradient_index=gradient_index,
 		)
 		if mesh.vertex_count <= 0 { continue }
 		renderer.draws[index] = Native_Solid_Draw{
@@ -195,6 +426,7 @@ native_solid_build :: proc(
 				c.int(mesh.scissor.w), c.int(mesh.scissor.h),
 			},
 			has_scissor=mesh.has_scissor,
+			gradient_index=gradient_index,
 		}
 	}
 	renderer.expand_ns += u64(time.duration_nanoseconds(time.since(visibility_done)))
@@ -204,6 +436,7 @@ native_solid_build :: proc(
 	) {
 		return false
 	}
+	if !native_solid_gradient_table_prepare(renderer) { return false }
 	native_solid_record_build(renderer, u64(time.duration_nanoseconds(time.since(build_start))))
 	renderer.upload_pending = len(renderer.vertices) > 0
 	return true
@@ -234,14 +467,24 @@ native_solid_render_batch :: proc(
 	target_info := sdl3.GPUColorTargetInfo{texture=target, load_op=.LOAD, store_op=.STORE}
 	pass := sdl3.BeginGPURenderPass(command, &target_info, 1, nil)
 	if pass == nil { return false }
-	sdl3.BindGPUGraphicsPipeline(pass, renderer.pipeline)
 	sdl3.SetGPUViewport(pass, sdl3.GPUViewport{0, 0, f32(target_w), f32(target_h), 0, 1})
 	binding := sdl3.GPUBufferBinding{buffer=renderer.vertex_buffer, offset=0}
 	sdl3.BindGPUVertexBuffers(pass, 0, &binding, 1)
 	texture_binding := sdl3.GPUTextureSamplerBinding{texture=renderer.white_texture, sampler=renderer.sampler}
 	sdl3.BindGPUFragmentSamplers(pass, 0, &texture_binding, 1)
+	gradient_buffers := [1]^sdl3.GPUBuffer{renderer.gradient_buffer}
 	for draw in draws {
 		if draw.vertex_count > 0 {
+			if draw.gradient_index > 0 {
+				if renderer.gradient_pipeline == nil || renderer.gradient_buffer == nil {
+					sdl3.EndGPURenderPass(pass)
+					return false
+				}
+				sdl3.BindGPUGraphicsPipeline(pass, renderer.gradient_pipeline)
+				sdl3.BindGPUFragmentStorageBuffers(pass, 0, &gradient_buffers[0], 1)
+			} else {
+				sdl3.BindGPUGraphicsPipeline(pass, renderer.pipeline)
+			}
 			if draw.has_scissor { sdl3.SetGPUScissor(pass, draw.scissor) }
 			else { sdl3.SetGPUScissor(pass, sdl3.Rect{0, 0, c.int(target_w), c.int(target_h)}) }
 			sdl3.DrawGPUPrimitives(pass, draw.vertex_count, 1, draw.first_vertex, 0)
@@ -256,6 +499,7 @@ native_solid_render_batch :: proc(
 native_solid_commit_submission :: proc(renderer: ^Native_Solid_Renderer) {
 	renderer.icons.upload_pending = false
 	renderer.upload_pending = false
+	renderer.gradient_upload_pending = false
 	renderer.images.upload_pending = false
 	native_image_commit_submission(&renderer.images)
 }

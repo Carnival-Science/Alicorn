@@ -25,6 +25,17 @@ ISSUE248_GPU_CASES :: [6]Issue248_GPU_Case{
 	{"reinsert-layers", 12, 104, 2},
 }
 ISSUE248_GPU_SCALES :: [4]f32{1, 1.25, 1.5, 2}
+ISSUE248_GRADIENT_GPU_CASES :: [2]Issue248_Gradient_GPU_Case{
+	{"horizontal-3-stop-rectangle", .Horizontal, 3, {7, 7, 7, 7}},
+	{"vertical-8-stop-per-corner", .Vertical, 8, {15, 4, 11, 2}},
+}
+
+Issue248_Gradient_GPU_Case :: struct {
+	name: string,
+	axis: alicorn.Surface_Gradient_Axis,
+	stop_count: u8,
+	corners: alicorn.Surface_Corner_Radii,
+}
 
 Issue248_GPU_Case :: struct {
 	name: string,
@@ -55,6 +66,83 @@ issue248_gpu_stack :: proc(count: u8, negative_control := false) -> alicorn.Issu
 		}
 	}
 	return stack
+}
+
+issue248_gradient_gpu_describe :: proc(
+	rt: ^alicorn.Runtime,
+	scenario: Issue248_Gradient_GPU_Case,
+	negative_control := false,
+) -> (owner: alicorn.Node_ID, ok: bool) {
+	if rt == nil || scenario.stop_count < 2 || scenario.stop_count > alicorn.ISSUE248_GRADIENT_MAX_STOPS { return }
+	alicorn.invalidate_root(rt, "issue 248 multi-stop gradient GPU fixture")
+	ui, build := alicorn.begin_frame(rt)
+	if !build { return }
+	alicorn.container_begin(
+		&ui,
+		.Root,
+		label="issue248-gradient-gpu-root",
+		key=alicorn.key_string("issue248-gradient-gpu-root"),
+		style=alicorn.layout_style(.Column, width=ISSUE248_GPU_LOGICAL_WIDTH, height=ISSUE248_GPU_LOGICAL_HEIGHT,
+			clip=true, align=.Start),
+		color=alicorn.Color{0.035, 0.045, 0.065, 1},
+	)
+	clip := alicorn.surface_begin(
+		&ui,
+		alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-gradient-gpu-clip"),
+		style=alicorn.layout_style(.Column, width=184, height=84, clip=true, align=.Start),
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{13, 5, 10, 3}),
+		fill=alicorn.Color{0.065, 0.08, 0.11, 1},
+		label="gradient clipping surface",
+	)
+	if clip == 0 { return }
+	gradient := alicorn.Issue248_Linear_Gradient{axis=scenario.axis, count=scenario.stop_count}
+	for index in 0..<int(scenario.stop_count) {
+		position := f32(index)/f32(scenario.stop_count-1)
+		if index > 0 && index < int(scenario.stop_count)-1 {
+			if index == 1 { position = 0.13 }
+			if index == int(scenario.stop_count)-2 && index != 1 { position = 0.81 }
+		}
+		color := alicorn.Color{
+			0.12 + 0.78*position,
+			0.18 + 0.52*(1-position),
+			0.88 - 0.64*position,
+			0.88,
+		}
+		if index == 1 {
+			color = {0.95, 0.32, 0.12, 0.88}
+			if negative_control { color = {0.18, 0.92, 0.96, 0.88} }
+		}
+		gradient.stops[index] = {position, color}
+	}
+	owner = alicorn.surface_begin(
+		&ui,
+		alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-gradient-gpu-owner"),
+		style=alicorn.layout_style(.Column, width=228, height=68, clip=true, align=.Start),
+		shape=alicorn.surface_shape_rounded_corners(scenario.corners),
+		fill=gradient.stops[0].color,
+		label="uneven multi-stop gradient",
+	)
+	if owner == 0 || !alicorn.issue248_surface_gradient_set(rt, owner, gradient) { return owner, false }
+	alicorn.surface_end(&ui)
+	overlay := alicorn.surface_begin(
+		&ui,
+		alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-gradient-gpu-transparent-overlap"),
+		style=alicorn.layout_style(.Column, width=74, height=36, clip=true),
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{6, 2, 8, 4}),
+		fill=alicorn.Color{0.12, 0.76, 0.7, 0.42},
+		label="transparent gradient overlap",
+	)
+	if overlay == 0 || !alicorn.position_child(&ui, overlay, alicorn.positioned(122, 26, clip=true)) {
+		return owner, false
+	}
+	alicorn.surface_end(&ui)
+	alicorn.surface_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	return owner, true
 }
 
 issue248_gpu_describe :: proc(
@@ -337,6 +425,7 @@ issue248_gpu_readback :: proc(
 	width, height: u32,
 	scale: f32,
 	pixels: []u8,
+	force_cpu_gradient_reference := false,
 ) -> bool {
 	device := renderers.solid.device
 	command := sdl3.AcquireGPUCommandBuffer(device)
@@ -349,6 +438,7 @@ issue248_gpu_readback :: proc(
 	sdl3.EndGPURenderPass(clear_pass)
 	if !draw_display_list(command, target, width, height,
 		&renderers.text, &renderers.geometry, &renderers.solid, display, scale, scale,
+		enable_issue248_gradient_shader=!force_cpu_gradient_reference,
 		clear_background=false) {
 		fmt.println("issue248_gpu_draw_failed", "scale", scale, "commands", len(display), "SDL_error", sdl3.GetError())
 		return false
@@ -378,6 +468,132 @@ issue248_gpu_readback :: proc(
 	copy(pixels, (cast([^]u8)mapped)[:len(pixels)])
 	sdl3.UnmapGPUTransferBuffer(device, transfer)
 	_ = rt
+	return true
+}
+
+issue248_gpu_gradient_validation :: proc(
+	device: ^sdl3.GPUDevice,
+	renderers: ^Blend_Validation_Renderers,
+) -> bool {
+	if device == nil || renderers == nil { return false }
+	if !native_shader_supported(sdl3.GetGPUShaderFormats(device), {.MSL}) {
+		// DXIL/SPIR-V artifacts are an outstanding cross-backend task. Keep the
+		// CPU fallback coverage active on those drivers without claiming shader
+		// execution was validated there.
+		fmt.println("issue248_gpu_gradient_shader", "RESULT", "UNAVAILABLE", "driver", sdl3.GetGPUDeviceDriver(device),
+			"reason", "SDL_GPU shader artifacts are currently generated only for Metal")
+		return true
+	}
+	if err := os.make_directory_all("out/issue248-gradient-gpu"); err != nil && err != .Exist { return false }
+	max_width, max_height := u32(ISSUE248_GPU_MAX_WIDTH), u32(ISSUE248_GPU_MAX_HEIGHT)
+	transfer := sdl3.CreateGPUTransferBuffer(device, {usage=.DOWNLOAD, size=max_width*max_height*4})
+	if transfer == nil { fmt.println("issue248_gpu_gradient_transfer_create_failed", sdl3.GetError()); return false }
+	defer sdl3.ReleaseGPUTransferBuffer(device, transfer)
+	saved_text_runtime := renderers.text.runtime
+	saved_geometry_runtime := renderers.geometry.runtime
+	saved_solid_runtime := renderers.solid.runtime
+	defer {
+		renderers.text.runtime = saved_text_runtime
+		renderers.geometry.runtime = saved_geometry_runtime
+		renderers.solid.runtime = saved_solid_runtime
+	}
+	for scenario, scenario_index in ISSUE248_GRADIENT_GPU_CASES {
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_GPU_LOGICAL_WIDTH, ISSUE248_GPU_LOGICAL_HEIGHT})
+		owner, described := issue248_gradient_gpu_describe(&rt, scenario)
+		if !described || owner == 0 {
+			fmt.eprintln("issue248_gpu_gradient_description_failed", "case", scenario.name, "diagnostic", rt.diagnostic)
+			alicorn.destroy_runtime(&rt)
+			return false
+		}
+		view, view_ok := alicorn.paint_display_list(&rt)
+		if !view_ok { alicorn.destroy_runtime(&rt); return false }
+		renderers.text.runtime = &rt
+		renderers.geometry.runtime = &rt
+		renderers.solid.runtime = &rt
+		for scale, scale_index in ISSUE248_GPU_SCALES {
+			width := u32(math.round_f32(f32(ISSUE248_GPU_LOGICAL_WIDTH)*scale))
+			height := u32(math.round_f32(f32(ISSUE248_GPU_LOGICAL_HEIGHT)*scale))
+			target := sdl3.CreateGPUTexture(device, {type=.D2, format=.R8G8B8A8_UNORM,
+				usage={.COLOR_TARGET}, width=width, height=height,
+				layer_count_or_depth=1, num_levels=1, sample_count=._1})
+			if target == nil { alicorn.destroy_runtime(&rt); return false }
+			shader_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+			cpu_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+			shader_ok := issue248_gpu_readback(renderers, &rt, view.commands, target, transfer,
+				width, height, scale, shader_pixels)
+			shader_used := renderers.solid.gradient_pipeline != nil && len(renderers.solid.draws) > 0
+			if shader_used {
+				shader_used = false
+				for draw in renderers.solid.draws {
+					if draw.gradient_index > 0 { shader_used = true; break }
+				}
+			}
+			cpu_ok := shader_ok && issue248_gpu_readback(renderers, &rt, view.commands, target, transfer,
+				width, height, scale, cpu_pixels, force_cpu_gradient_reference=true)
+			if target != nil { sdl3.ReleaseGPUTexture(device, target) }
+			if !shader_ok || !shader_used || !cpu_ok {
+				fmt.eprintln("issue248_gpu_gradient_shader_path_missing", "case", scenario.name, "scale", scale,
+					"shader_draw", shader_used, "SDL_error", sdl3.GetError())
+				alicorn.destroy_runtime(&rt)
+				return false
+			}
+			shader_path := fmt.tprintf("out/issue248-gradient-gpu/%02d-%s-scale-%d-shader.ppm", scenario_index, scenario.name, scale_index)
+			cpu_path := fmt.tprintf("out/issue248-gradient-gpu/%02d-%s-scale-%d-cpu-reference.ppm", scenario_index, scenario.name, scale_index)
+			if !issue248_gpu_write_ppm(shader_path, width, height, shader_pixels) ||
+			   !issue248_gpu_write_ppm(cpu_path, width, height, cpu_pixels) {
+				alicorn.destroy_runtime(&rt)
+				return false
+			}
+			if !issue248_gpu_compare(fmt.tprintf("gradient-%s", scenario.name), scale, shader_pixels, cpu_pixels) {
+				diff_path := fmt.tprintf("out/issue248-gradient-gpu/%02d-%s-scale-%d-diff.ppm", scenario_index, scenario.name, scale_index)
+				_ = issue248_gpu_write_difference_ppm(diff_path, width, height, shader_pixels, cpu_pixels)
+				alicorn.destroy_runtime(&rt)
+				return false
+			}
+			fmt.println("issue248_gpu_gradient_pixel_parity", "RESULT", "PASS", "case", scenario.name,
+				"scale", scale, "path", "SDL_GPU-MSL", "reference", "CPU-tessellation")
+		}
+		alicorn.destroy_runtime(&rt)
+	}
+	negative_rt := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_GPU_LOGICAL_WIDTH, ISSUE248_GPU_LOGICAL_HEIGHT})
+	negative_scenario := ISSUE248_GRADIENT_GPU_CASES[0]
+	negative_owner, negative_described := issue248_gradient_gpu_describe(&negative_rt, negative_scenario, true)
+	if !negative_described || negative_owner == 0 { alicorn.destroy_runtime(&negative_rt); return false }
+	negative_view, negative_view_ok := alicorn.paint_display_list(&negative_rt)
+	width := u32(math.round(f32(ISSUE248_GPU_LOGICAL_WIDTH)*1.5))
+	height := u32(math.round(f32(ISSUE248_GPU_LOGICAL_HEIGHT)*1.5))
+	negative_target := sdl3.CreateGPUTexture(device, {type=.D2, format=.R8G8B8A8_UNORM,
+		usage={.COLOR_TARGET}, width=width, height=height, layer_count_or_depth=1, num_levels=1, sample_count=._1})
+	if !negative_view_ok || negative_target == nil { alicorn.destroy_runtime(&negative_rt); return false }
+	renderers.text.runtime = &negative_rt
+	renderers.geometry.runtime = &negative_rt
+	renderers.solid.runtime = &negative_rt
+	negative_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+	negative_ok := issue248_gpu_readback(renderers, &negative_rt, negative_view.commands, negative_target, transfer,
+		width, height, 1.5, negative_pixels)
+	sdl3.ReleaseGPUTexture(device, negative_target)
+	alicorn.destroy_runtime(&negative_rt)
+	if !negative_ok { return false }
+	baseline_rt := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_GPU_LOGICAL_WIDTH, ISSUE248_GPU_LOGICAL_HEIGHT})
+	baseline_owner, baseline_described := issue248_gradient_gpu_describe(&baseline_rt, negative_scenario)
+	if !baseline_described || baseline_owner == 0 { alicorn.destroy_runtime(&baseline_rt); return false }
+	baseline_view, baseline_view_ok := alicorn.paint_display_list(&baseline_rt)
+	baseline_target := sdl3.CreateGPUTexture(device, {type=.D2, format=.R8G8B8A8_UNORM,
+		usage={.COLOR_TARGET}, width=width, height=height, layer_count_or_depth=1, num_levels=1, sample_count=._1})
+	if !baseline_view_ok || baseline_target == nil { alicorn.destroy_runtime(&baseline_rt); return false }
+	renderers.text.runtime = &baseline_rt
+	renderers.geometry.runtime = &baseline_rt
+	renderers.solid.runtime = &baseline_rt
+	baseline_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+	baseline_ok := issue248_gpu_readback(renderers, &baseline_rt, baseline_view.commands, baseline_target, transfer,
+		width, height, 1.5, baseline_pixels)
+	sdl3.ReleaseGPUTexture(device, baseline_target)
+	alicorn.destroy_runtime(&baseline_rt)
+	if !baseline_ok || !issue248_gpu_compare("gradient-stop-negative-control", 1.5,
+		baseline_pixels, negative_pixels, true) { return false }
+	fmt.println("issue248_gpu_gradient_validation", "RESULT", "PASS", "cases", len(ISSUE248_GRADIENT_GPU_CASES),
+		"scales", ISSUE248_GPU_SCALES, "shader", "SDL_GPU-MSL", "reference", "CPU-tessellation",
+		"negative_control", "middle-stop-color")
 	return true
 }
 
@@ -592,5 +808,5 @@ issue248_gpu_validation :: proc(
 	fmt.println("issue248_gpu_validation", "RESULT", "PASS", "renderer", "SDL_GPU",
 		"cases", len(ISSUE248_GPU_CASES), "scales", ISSUE248_GPU_SCALES,
 		"checks", "per-corner,nested-clip,transparent-overlap,painter-order,layer-add-remove,owner-move-resize,fresh-runtime,negative-control,cache-isolation")
-	return true
+	return issue248_gpu_gradient_validation(device, renderers)
 }

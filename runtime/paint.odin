@@ -840,7 +840,8 @@ update_paint :: proc(rt: ^Runtime) {
 							stroke_placement=resolved_surface.stroke_placement,
 							top_edge_gap=semantic_surface_top_edge_gap(rt, node, semantic_surface_style),
 						)
-						surface_command.semantic_surface_gradient = resolved_surface.gradient.axis != .None
+						surface_command.semantic_surface_gradient = resolved_surface.gradient.axis != .None ||
+							issue248_surface_gradient_is_declared(rt, node.id)
 						surface_command.semantic_surface_fill = true
 						append(&node.paint, surface_command)
 					}

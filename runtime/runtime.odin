@@ -2353,6 +2353,9 @@ Runtime :: struct {
 	// pay only this nil pointer; authored layer data and synthetic paint-owner
 	// metadata are allocated on first use and never stored on Node.
 	issue248_surface_effects: ^Issue248_Surface_Effect_State,
+	// Multi-stop gradient definitions are interned and allocated only for
+	// opted-in research surfaces; ordinary flat surfaces keep this nil.
+	issue248_gradients: ^Issue248_Gradient_State,
 	// Number of retained nodes whose paint list contains a backdrop-effect
 	// boundary. Sparse display range finalization is disabled while any live
 	// boundary exists; the effects compositor captures a prefix of the display

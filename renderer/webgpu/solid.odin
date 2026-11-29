@@ -10,8 +10,10 @@ import cpu_renderer "../cpu"
 // completed paint list only for this call, and leaves target acquisition and
 // queue submission to the platform host.
 SOLID_INITIAL_VERTEX_CAPACITY :: 4096
+ISSUE248_GRADIENT_MAX_GPU_RECORDS :: alicorn.ISSUE248_GRADIENT_MAX_GPU_RECORDS
 
 SOLID_WGSL :: #load("shaders/solid.wgsl", string)
+ISSUE248_GRADIENT_WGSL :: #load("shaders/issue248_gradient.wgsl", string)
 
 Solid_Result :: enum {
 	Ok,
@@ -25,6 +27,7 @@ Solid_Draw :: struct {
 	vertex_count: u32,
 	command_index: int,
 	translation_index: u32,
+	gradient_index: u32,
 }
 
 Solid_Renderer :: struct {
@@ -32,9 +35,20 @@ Solid_Renderer :: struct {
 	queue: wgpu.Queue,
 	format: wgpu.TextureFormat,
 	shader: wgpu.ShaderModule,
+	gradient_shader: wgpu.ShaderModule,
 	bind_group_layout: wgpu.BindGroupLayout,
 	pipeline_layout: wgpu.PipelineLayout,
 	pipeline: wgpu.RenderPipeline,
+	gradient_bind_group_layout: wgpu.BindGroupLayout,
+	gradient_pipeline_layout: wgpu.PipelineLayout,
+	gradient_pipeline: wgpu.RenderPipeline,
+	gradient_bind_group: wgpu.BindGroup,
+	gradient_buffer: wgpu.Buffer,
+	gradient_capacity: int,
+	gradient_records: [dynamic]alicorn.Issue248_Gradient_GPU_Record,
+	gradient_keys: map[u64]u32,
+	gradient_table_fingerprint: u64,
+	gradient_table_valid: bool,
 	uniform_buffer: wgpu.Buffer,
 	bind_group: wgpu.BindGroup,
 	vertex_buffer: wgpu.Buffer,
@@ -49,6 +63,7 @@ Solid_Renderer :: struct {
 	translation_buffer_dirty: bool,
 	mesh_runtime: ^alicorn.Runtime,
 	mesh_fingerprint: u64,
+	mesh_gradient_shader_enabled: bool,
 	translation_fingerprint: u64,
 	mesh_width, mesh_height: u32,
 	mesh_scale_x, mesh_scale_y: f32,
@@ -81,12 +96,13 @@ Solid_Create :: proc(
 	})
 	if renderer.uniform_buffer == nil { return }
 
-	attrs := [2]wgpu.VertexAttribute{
+	attrs := [3]wgpu.VertexAttribute{
 		{format=.Float32x3, offset=u64(offset_of(cpu_renderer.Vertex, position)), shaderLocation=0},
 		{format=.Float32x4, offset=u64(offset_of(cpu_renderer.Vertex, color)), shaderLocation=1},
+		{format=.Float32x2, offset=u64(offset_of(cpu_renderer.Vertex, uv)), shaderLocation=2},
 	}
 	translation_attrs := [1]wgpu.VertexAttribute{
-		{format=.Float32x2, offset=0, shaderLocation=2},
+		{format=.Float32x2, offset=0, shaderLocation=3},
 	}
 	vertex_layout := wgpu.VertexBufferLayout{
 		stepMode=.Vertex,
@@ -165,6 +181,190 @@ Solid_Create :: proc(
 	return
 }
 
+@(private)
+solid_gradient_pipeline_ensure :: proc(renderer: ^Solid_Renderer) -> bool {
+	if renderer == nil || renderer.device == nil || renderer.pipeline == nil ||
+	   renderer.bind_group_layout == nil { return false }
+	if renderer.gradient_bind_group_layout == nil {
+		entry := wgpu.BindGroupLayoutEntry{
+			binding=0,
+			visibility={.Fragment},
+			buffer={type=.ReadOnlyStorage,
+				minBindingSize=u64(size_of(alicorn.Issue248_Gradient_GPU_Record))},
+		}
+		renderer.gradient_bind_group_layout = wgpu.DeviceCreateBindGroupLayout(
+			renderer.device, &wgpu.BindGroupLayoutDescriptor{
+				label="Alicorn WebGPU multi-stop gradient table layout",
+				entryCount=1,
+				entries=&entry,
+			})
+		if renderer.gradient_bind_group_layout == nil { return false }
+	}
+	if renderer.gradient_shader == nil {
+		renderer.gradient_shader = wgpu.DeviceCreateShaderModule(renderer.device, &wgpu.ShaderModuleDescriptor{
+			label="Alicorn WebGPU issue 248 multi-stop gradient WGSL",
+			nextInChain=&wgpu.ShaderSourceWGSL{sType=.ShaderSourceWGSL, code=ISSUE248_GRADIENT_WGSL},
+		})
+		if renderer.gradient_shader == nil { return false }
+	}
+	if renderer.gradient_pipeline_layout == nil {
+		layouts := [2]wgpu.BindGroupLayout{renderer.bind_group_layout, renderer.gradient_bind_group_layout}
+		renderer.gradient_pipeline_layout = wgpu.DeviceCreatePipelineLayout(renderer.device,
+			&wgpu.PipelineLayoutDescriptor{
+				label="Alicorn WebGPU multi-stop gradient pipeline layout",
+				bindGroupLayoutCount=uint(len(layouts)),
+				bindGroupLayouts=&layouts[0],
+			})
+		if renderer.gradient_pipeline_layout == nil { return false }
+	}
+	if renderer.gradient_pipeline == nil {
+		attrs := [3]wgpu.VertexAttribute{
+			{format=.Float32x3, offset=u64(offset_of(cpu_renderer.Vertex, position)), shaderLocation=0},
+			{format=.Float32x4, offset=u64(offset_of(cpu_renderer.Vertex, color)), shaderLocation=1},
+			{format=.Float32x2, offset=u64(offset_of(cpu_renderer.Vertex, uv)), shaderLocation=2},
+		}
+		translation_attrs := [1]wgpu.VertexAttribute{{format=.Float32x2, offset=0, shaderLocation=3}}
+		vertex_layout := wgpu.VertexBufferLayout{
+			stepMode=.Vertex,
+			arrayStride=u64(size_of(cpu_renderer.Vertex)),
+			attributeCount=uint(len(attrs)),
+			attributes=&attrs[0],
+		}
+		translation_layout := wgpu.VertexBufferLayout{
+			stepMode=.Instance,
+			arrayStride=u64(size_of([2]f32)),
+			attributeCount=1,
+			attributes=&translation_attrs[0],
+		}
+		layouts := [2]wgpu.VertexBufferLayout{vertex_layout, translation_layout}
+		blend := wgpu.BlendState{
+			color={operation=.Add, srcFactor=.SrcAlpha, dstFactor=.OneMinusSrcAlpha},
+			alpha={operation=.Add, srcFactor=.One, dstFactor=.OneMinusSrcAlpha},
+		}
+		target := wgpu.ColorTargetState{format=renderer.format, blend=&blend, writeMask=wgpu.ColorWriteMaskFlags_All}
+		fragment := wgpu.FragmentState{
+			module=renderer.gradient_shader,
+			entryPoint="fs_main",
+			targetCount=1,
+			targets=&target,
+		}
+		renderer.gradient_pipeline = wgpu.DeviceCreateRenderPipeline(renderer.device,
+			&wgpu.RenderPipelineDescriptor{
+				label="Alicorn WebGPU multi-stop gradient pipeline",
+				layout=renderer.gradient_pipeline_layout,
+				vertex={
+					module=renderer.gradient_shader,
+					entryPoint="vs_main",
+					bufferCount=uint(len(layouts)),
+					buffers=&layouts[0],
+				},
+				primitive={topology=.TriangleList, frontFace=.CCW, cullMode=.None},
+				multisample={count=1, mask=0xFFFFFFFF},
+				fragment=&fragment,
+			})
+		if renderer.gradient_pipeline == nil { return false }
+	}
+	return true
+}
+
+@(private)
+solid_gradient_index :: proc(renderer: ^Solid_Renderer, gradient: alicorn.Issue248_Linear_Gradient) -> u32 {
+	if renderer == nil || renderer.gradient_pipeline == nil || len(renderer.gradient_records) >= ISSUE248_GRADIENT_MAX_GPU_RECORDS {
+		return 0
+	}
+	if renderer.gradient_keys == nil {
+		renderer.gradient_keys = make(map[u64]u32, allocator=context.allocator)
+	}
+	record := alicorn.issue248_gradient_gpu_record(gradient)
+	base_key := alicorn.issue248_gradient_hash(gradient)
+	key := base_key
+	for salt := u64(0); ; salt += 1 {
+		if index, found := renderer.gradient_keys[key]; found {
+			if index > 0 && int(index) <= len(renderer.gradient_records) &&
+			   renderer.gradient_records[int(index)-1] == record {
+				return index
+			}
+			key = alicorn.hash_mix(base_key, salt+1)
+			continue
+		}
+		append(&renderer.gradient_records, record)
+		index := u32(len(renderer.gradient_records))
+		renderer.gradient_keys[key] = index
+		return index
+	}
+}
+
+@(private)
+solid_gradient_fingerprint :: proc(records: []alicorn.Issue248_Gradient_GPU_Record) -> u64 {
+	hash := alicorn.hash_mix(u64(1469598103934665603), u64(len(records)))
+	for record in records {
+		for lane in record.metadata { hash = alicorn.hash_mix(hash, u64(lane)) }
+		for row in record.positions {
+			for value in row { hash = alicorn.hash_mix(hash, u64(transmute(u32)value)) }
+		}
+		for row in record.colors {
+			for value in row { hash = alicorn.hash_mix(hash, u64(transmute(u32)value)) }
+		}
+	}
+	return hash if hash != 0 else 1
+}
+
+@(private)
+solid_gradient_table_sync :: proc(renderer: ^Solid_Renderer) -> bool {
+	if renderer == nil || len(renderer.gradient_records) == 0 { return true }
+	required := len(renderer.gradient_records)
+	if required > ISSUE248_GRADIENT_MAX_GPU_RECORDS { return false }
+	if required > renderer.gradient_capacity || renderer.gradient_buffer == nil {
+		new_capacity := max(renderer.gradient_capacity, 16)
+		for new_capacity < required {
+			if new_capacity > ISSUE248_GRADIENT_MAX_GPU_RECORDS/2 {
+				new_capacity = ISSUE248_GRADIENT_MAX_GPU_RECORDS
+				break
+			}
+			new_capacity *= 2
+		}
+		if new_capacity < required { return false }
+		buffer := wgpu.DeviceCreateBuffer(renderer.device, &wgpu.BufferDescriptor{
+			label="Alicorn WebGPU multi-stop gradient records",
+			usage={.Storage, .CopyDst},
+			size=u64(new_capacity*size_of(alicorn.Issue248_Gradient_GPU_Record)),
+		})
+		if buffer == nil { return false }
+		if renderer.gradient_bind_group != nil {
+			wgpu.BindGroupRelease(renderer.gradient_bind_group)
+			renderer.gradient_bind_group = nil
+		}
+		if renderer.gradient_buffer != nil { wgpu.BufferRelease(renderer.gradient_buffer) }
+		renderer.gradient_buffer = buffer
+		renderer.gradient_capacity = new_capacity
+		renderer.gradient_table_valid = false
+	}
+	if renderer.gradient_bind_group == nil {
+		entry := wgpu.BindGroupEntry{
+			binding=0,
+			buffer=renderer.gradient_buffer,
+			size=u64(renderer.gradient_capacity*size_of(alicorn.Issue248_Gradient_GPU_Record)),
+		}
+		renderer.gradient_bind_group = wgpu.DeviceCreateBindGroup(renderer.device,
+			&wgpu.BindGroupDescriptor{
+				label="Alicorn WebGPU multi-stop gradient records",
+				layout=renderer.gradient_bind_group_layout,
+				entryCount=1,
+				entries=&entry,
+			})
+		if renderer.gradient_bind_group == nil { return false }
+	}
+	fingerprint := solid_gradient_fingerprint(renderer.gradient_records[:])
+	if !renderer.gradient_table_valid || renderer.gradient_table_fingerprint != fingerprint {
+		bytes := len(renderer.gradient_records)*size_of(alicorn.Issue248_Gradient_GPU_Record)
+		wgpu.QueueWriteBuffer(renderer.queue, renderer.gradient_buffer, 0,
+			raw_data(renderer.gradient_records[:]), uint(bytes))
+		renderer.gradient_table_fingerprint = fingerprint
+		renderer.gradient_table_valid = true
+	}
+	return true
+}
+
 // Solid_Prepare consumes the surface commands in a borrowed finalized display
 // list and uploads their cached CPU mesh before a render pass begins. Text
 // commands may be interleaved; other command families are rejected so callers
@@ -175,6 +375,7 @@ Solid_Prepare :: proc(
 	display: alicorn.Paint_Display_List_View,
 	target_width, target_height: u32,
 	scale_x, scale_y: f32,
+	enable_issue248_gradient_shader := true,
 ) -> Solid_Result {
 	if renderer == nil || rt == nil ||
 	   renderer.device == nil || renderer.queue == nil || renderer.pipeline == nil ||
@@ -198,18 +399,33 @@ Solid_Prepare :: proc(
 		rt, commands, scale_x, scale_y, int(target_width), int(target_height),
 	)
 	mesh_changed := !renderer.mesh_cache_valid || renderer.mesh_runtime != rt ||
-		renderer.mesh_fingerprint != fingerprint || renderer.mesh_scale_x != scale_x || renderer.mesh_scale_y != scale_y
+		renderer.mesh_fingerprint != fingerprint || renderer.mesh_scale_x != scale_x || renderer.mesh_scale_y != scale_y ||
+		renderer.mesh_gradient_shader_enabled != enable_issue248_gradient_shader
 	if mesh_changed {
 		renderer.mesh_cache_valid = false
 		clear(&renderer.vertices)
 		clear(&renderer.draws)
+		clear(&renderer.gradient_records)
+		if renderer.gradient_keys != nil { clear(&renderer.gradient_keys) }
 		required_vertices := 0
 		for command in commands {
 			if !alicorn.paint_command_is_surface(command) { continue }
 			mesh_command := command
 			mesh_command.translation = {}
+			gradient_index := u32(0)
+			if enable_issue248_gradient_shader && mesh_command.semantic_surface_gradient {
+				multi_gradient, declared, enabled := alicorn.issue248_surface_gradient_resolve(rt, mesh_command.owner)
+				material, surface, shape, _, material_valid := cpu_renderer.Solid_Material_For_Command(rt, mesh_command)
+				shader_supported := material_valid &&
+					(material.kind != .Analytic_Relief || surface.physical_height == 0) &&
+					(shape.kind == .Rectangle || cpu_renderer.Shape_Is_Rounded(shape))
+				if declared && enabled && shader_supported && solid_gradient_pipeline_ensure(renderer) {
+					gradient_index = solid_gradient_index(renderer, multi_gradient)
+				}
+			}
 			count, visible := cpu_renderer.Solid_Surface_Vertex_Count(
 				rt, mesh_command, scale_x, scale_y, int(target_width), int(target_height), unbounded=true,
+				shader_gradient_index=gradient_index,
 			)
 			if visible {
 				if count < 0 || required_vertices > math_bits.INT_MAX-count { return .Resource_Failure }
@@ -224,9 +440,21 @@ Solid_Prepare :: proc(
 			if !alicorn.paint_command_is_surface(command) { continue }
 			mesh_command := command
 			mesh_command.translation = {}
+			gradient_index := u32(0)
+			if enable_issue248_gradient_shader && mesh_command.semantic_surface_gradient {
+				multi_gradient, declared, enabled := alicorn.issue248_surface_gradient_resolve(rt, mesh_command.owner)
+				material, surface, shape, _, material_valid := cpu_renderer.Solid_Material_For_Command(rt, mesh_command)
+				shader_supported := material_valid &&
+					(material.kind != .Analytic_Relief || surface.physical_height == 0) &&
+					(shape.kind == .Rectangle || cpu_renderer.Shape_Is_Rounded(shape))
+				if declared && enabled && shader_supported && solid_gradient_pipeline_ensure(renderer) {
+					gradient_index = solid_gradient_index(renderer, multi_gradient)
+				}
+			}
 			mesh := cpu_renderer.Append_Surface_Mesh(
 				&renderer.vertices, rt, mesh_command, scale_x, scale_y,
 				int(target_width), int(target_height), unbounded=true,
+				shader_gradient_index=gradient_index,
 			)
 			if mesh.vertex_count <= 0 { continue }
 			if mesh.first_vertex < 0 || mesh.vertex_count > math_bits.INT_MAX-mesh.first_vertex ||
@@ -239,6 +467,7 @@ Solid_Prepare :: proc(
 				vertex_count=u32(mesh.vertex_count),
 				command_index=command_index,
 				translation_index=u32(len(renderer.draws)),
+				gradient_index=gradient_index,
 			})
 		}
 		if len(renderer.vertices) != required_vertices {
@@ -258,8 +487,10 @@ Solid_Prepare :: proc(
 			renderer.vertex_upload_count += 1
 			renderer.vertex_upload_bytes += u64(upload_bytes)
 		}
+		if !solid_gradient_table_sync(renderer) { return .Resource_Failure }
 		renderer.mesh_runtime = rt
 		renderer.mesh_fingerprint = fingerprint
+		renderer.mesh_gradient_shader_enabled = enable_issue248_gradient_shader
 		renderer.mesh_scale_x, renderer.mesh_scale_y = scale_x, scale_y
 		renderer.mesh_cache_valid = true
 		renderer.mesh_rebuild_count += 1
@@ -350,7 +581,6 @@ Solid_Draw_Command :: proc(
 	   len(renderer.translations) != len(renderer.draws)) {
 		return .Invalid_Input
 	}
-	wgpu.RenderPassEncoderSetPipeline(pass, renderer.pipeline)
 	if !webgpu_view_bind_group_set(pass, 0, renderer.bind_group, view_slot) { return .Invalid_Input }
 	wgpu.RenderPassEncoderSetVertexBuffer(pass, 0, renderer.vertex_buffer, 0,
 		u64(len(renderer.vertices)*size_of(cpu_renderer.Vertex)))
@@ -361,6 +591,15 @@ Solid_Draw_Command :: proc(
 	for draw in renderer.draws {
 		if draw.command_index != command_index { continue }
 		if draw.translation_index >= u32(len(renderer.translations)) { return .Invalid_Input }
+		if draw.gradient_index > 0 {
+			if renderer.gradient_pipeline == nil || renderer.gradient_bind_group == nil {
+				return .Invalid_Input
+			}
+			wgpu.RenderPassEncoderSetPipeline(pass, renderer.gradient_pipeline)
+			wgpu.RenderPassEncoderSetBindGroup(pass, 1, renderer.gradient_bind_group)
+		} else {
+			wgpu.RenderPassEncoderSetPipeline(pass, renderer.pipeline)
+		}
 		scissor_width, scissor_height := int(target_width), int(target_height)
 		if view_slot != 0 {
 			scissor_width, scissor_height = int(mesh_width), int(mesh_height)
@@ -445,6 +684,12 @@ solid_destroy :: proc(renderer: ^Solid_Renderer, release_gpu: bool) {
 	if release_gpu {
 		if renderer.vertex_buffer != nil { wgpu.BufferRelease(renderer.vertex_buffer) }
 		if renderer.translation_buffer != nil { wgpu.BufferRelease(renderer.translation_buffer) }
+		if renderer.gradient_bind_group != nil { wgpu.BindGroupRelease(renderer.gradient_bind_group) }
+		if renderer.gradient_buffer != nil { wgpu.BufferRelease(renderer.gradient_buffer) }
+		if renderer.gradient_pipeline != nil { wgpu.RenderPipelineRelease(renderer.gradient_pipeline) }
+		if renderer.gradient_shader != nil { wgpu.ShaderModuleRelease(renderer.gradient_shader) }
+		if renderer.gradient_pipeline_layout != nil { wgpu.PipelineLayoutRelease(renderer.gradient_pipeline_layout) }
+		if renderer.gradient_bind_group_layout != nil { wgpu.BindGroupLayoutRelease(renderer.gradient_bind_group_layout) }
 		if renderer.bind_group != nil { wgpu.BindGroupRelease(renderer.bind_group) }
 		if renderer.pipeline != nil { wgpu.RenderPipelineRelease(renderer.pipeline) }
 		if renderer.shader != nil { wgpu.ShaderModuleRelease(renderer.shader) }
@@ -455,6 +700,8 @@ solid_destroy :: proc(renderer: ^Solid_Renderer, release_gpu: bool) {
 	delete(renderer.vertices)
 	delete(renderer.translations)
 	delete(renderer.draws)
+	delete(renderer.gradient_records)
+	if renderer.gradient_keys != nil { delete(renderer.gradient_keys) }
 	renderer^ = {}
 }
 

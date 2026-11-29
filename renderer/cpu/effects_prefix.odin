@@ -119,9 +119,22 @@ backdrop_effect_hash_command :: proc(hash: u64, draw: alicorn.Paint_Command, rt:
 		result = backdrop_effect_hash_color(result, payload.fill)
 		result = alicorn.hash_mix(result, u64(draw.semantic_surface_gradient))
 		if draw.semantic_surface_gradient {
-			gradient := alicorn.semantic_surface_gradient_for_paint_owner(rt, draw.owner)
-			result = alicorn.hash_mix(result, u64(gradient.axis))
-			result = backdrop_effect_hash_color(result, gradient.end)
+			multi_gradient, declared, enabled := alicorn.issue248_surface_gradient_resolve(rt, draw.owner)
+			if declared {
+				result = alicorn.hash_mix(result, 0x248)
+				result = alicorn.hash_mix(result, u64(multi_gradient.axis))
+				result = alicorn.hash_mix(result, u64(multi_gradient.count))
+				result = alicorn.hash_mix(result, u64(enabled))
+				for stop_index in 0..<int(multi_gradient.count) {
+					stop := multi_gradient.stops[stop_index]
+					result = backdrop_effect_hash_f32(result, stop.position)
+					result = backdrop_effect_hash_color(result, stop.color)
+				}
+			} else {
+				gradient := alicorn.semantic_surface_gradient_for_paint_owner(rt, draw.owner)
+				result = alicorn.hash_mix(result, u64(gradient.axis))
+				result = backdrop_effect_hash_color(result, gradient.end)
+			}
 		}
 		result = backdrop_effect_hash_color(result, payload.stroke.color)
 		result = backdrop_effect_hash_f32(result, payload.stroke.width)

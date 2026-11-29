@@ -451,6 +451,15 @@ issue248_webgpu_parity_stack :: proc(negative_control := false) -> alicorn.Issue
 	}}
 }
 
+issue248_webgpu_gradient :: proc() -> alicorn.Issue248_Linear_Gradient {
+	gradient := alicorn.Issue248_Linear_Gradient{axis=.Horizontal, count=4}
+	gradient.stops[0] = {0, {0.08, 0.18, 0.78, 1}}
+	gradient.stops[1] = {0.23, {0.92, 0.25, 0.12, 1}}
+	gradient.stops[2] = {0.71, {0.16, 0.82, 0.42, 1}}
+	gradient.stops[3] = {1, {0.94, 0.78, 0.18, 1}}
+	return gradient
+}
+
 issue248_webgpu_parity_describe :: proc(
 	rt: ^alicorn.Runtime,
 	integrated: bool,
@@ -538,6 +547,20 @@ issue248_webgpu_parity_describe :: proc(
 	if clip_witness == 0 || !alicorn.position_child(&ui, clip_witness, alicorn.positioned(46, 42, clip=true)) { return false }
 	alicorn.surface_end(&ui)
 	alicorn.surface_end(&ui)
+	gradient := issue248_webgpu_gradient()
+	gradient_owner := alicorn.surface_begin(
+		&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-webgpu-multistop-gradient"),
+		style=alicorn.layout_style(.Column, width=57, height=13, clip=true),
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{6, 2, 5, 3}),
+		fill=gradient.stops[0].color,
+		label="uneven four-stop shader gradient",
+	)
+	if gradient_owner == 0 || !alicorn.issue248_surface_gradient_set(rt, gradient_owner, gradient) ||
+	   !alicorn.position_child(&ui, gradient_owner, alicorn.positioned(3, 48, clip=true)) {
+		return false
+	}
+	alicorn.surface_end(&ui)
 	alicorn.container_end(&ui)
 	alicorn.end_frame(&ui)
 	return true
@@ -583,7 +606,12 @@ issue248_webgpu_parity_encode :: proc(encoder: wgpu.CommandEncoder) {
 	if result := webgpu_renderer.Compositor_Prepare(
 		&state.issue248_direct_compositor, &state.issue248_direct_runtime, direct_display,
 		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+		enable_issue248_gradient_shader=false,
 	); result != .Ok { fmt.panicf("issue 248 WebGPU direct parity prepare failed: %v", result) }
+	direct_gradient_cpu_reference := len(state.issue248_direct_compositor.solid.draws) > 0
+	for draw in state.issue248_direct_compositor.solid.draws {
+		if draw.gradient_index != 0 { direct_gradient_cpu_reference = false }
+	}
 	if result := webgpu_renderer.Compositor_Encode(
 		&state.issue248_direct_compositor, &state.issue248_direct_runtime, direct_display,
 		state.issue248_direct_view, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
@@ -593,6 +621,16 @@ issue248_webgpu_parity_encode :: proc(encoder: wgpu.CommandEncoder) {
 		&state.issue248_retained_compositor, &state.issue248_retained_runtime, retained_display,
 		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
 	); result != .Ok { fmt.panicf("issue 248 WebGPU retained parity prepare failed: %v", result) }
+	retained_gradient_shader_used := state.issue248_retained_compositor.solid.gradient_pipeline != nil
+	retained_gradient_draw_found := false
+	for draw in state.issue248_retained_compositor.solid.draws {
+		if draw.gradient_index > 0 { retained_gradient_draw_found = true }
+	}
+	state.issue248_webgpu_gradient_shader_used = direct_gradient_cpu_reference &&
+		retained_gradient_shader_used && retained_gradient_draw_found
+	if !state.issue248_webgpu_gradient_shader_used {
+		fmt.panicf("issue 248 WebGPU gradient fixture did not execute both shader and CPU-reference draw paths")
+	}
 	if result := webgpu_renderer.Compositor_Encode(
 		&state.issue248_retained_compositor, &state.issue248_retained_runtime, retained_display,
 		state.issue248_retained_view, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
@@ -639,16 +677,25 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	direct := pixels[direct_start:direct_start+READBACK_BUFFER_BYTES]
 	retained := pixels[retained_start:retained_start+READBACK_BUFFER_BYTES]
 	equal, different_pixels, max_delta := issue248_webgpu_compare_images(direct, retained)
+	gradient_left := offscreen_pixel(pixels, 10, 54, direct_start)
+	gradient_right := offscreen_pixel(pixels, 53, 54, direct_start)
+	gradient_visible := false
+	for channel in 0..<3 {
+		if abs(int(gradient_left[channel])-int(gradient_right[channel])) > 40 { gradient_visible = true }
+	}
 	negative := make([]u8, READBACK_BUFFER_BYTES, allocator=context.temp_allocator)
 	copy(negative, direct)
 	negative[0] = negative[0] ~ 255
 	negative_equal, negative_differences, _ := issue248_webgpu_compare_images(direct, negative)
 	negative_rejected := !negative_equal && negative_differences > 0
-	pass := equal && negative_rejected
+	pass := equal && negative_rejected && state.issue248_webgpu_gradient_shader_used && gradient_visible
 	fmt.println("[webgpu-feasibility] issue248_webgpu_composition_parity RESULT", "PASS" if pass else "FAIL",
 		"different_pixels_gt_1", different_pixels, "max_channel_delta", max_delta,
 		"negative_control_rejected", negative_rejected, "scenes", "direct-vs-retained",
 		"coverage", "full-frame rounded-clipping-alpha-overlap-text-painter-order")
+	fmt.println("[webgpu-feasibility] issue248 WebGPU gradient pixel parity RESULT", "PASS" if pass else "FAIL",
+		"shader_draw", state.issue248_webgpu_gradient_shader_used, "cpu_tessellation_reference", true,
+		"gradient_visible", gradient_visible, "left", gradient_left, "right", gradient_right)
 	state.issue248_webgpu_parity_passed = pass
 	return pass
 }

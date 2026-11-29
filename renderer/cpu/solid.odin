@@ -129,10 +129,18 @@ Solid_Material_For_Command :: proc(rt: ^alicorn.Runtime, command: alicorn.Paint_
 	shape, valid = alicorn.paint_command_surface_shape_resolve(rt, command)
 	if !valid { return }
 	if command.semantic_surface_gradient {
-		gradient = alicorn.semantic_surface_gradient_for_paint_owner(rt, command.owner)
-		if !alicorn.Surface_Gradient_Is_Valid(surface.fill, gradient) {
-			// Invalid low-level gradient data falls back to the ordinary fill.
+		multi_gradient, declared, enabled := alicorn.issue248_surface_gradient_resolve(rt, command.owner)
+		if declared {
 			gradient = alicorn.SURFACE_GRADIENT_NONE
+			if !enabled && multi_gradient.count > 0 {
+				surface.fill = multi_gradient.stops[0].color
+			}
+		} else {
+			gradient = alicorn.semantic_surface_gradient_for_paint_owner(rt, command.owner)
+			if !alicorn.Surface_Gradient_Is_Valid(surface.fill, gradient) {
+				// Invalid low-level gradient data falls back to the ordinary fill.
+				gradient = alicorn.SURFACE_GRADIENT_NONE
+			}
 		}
 	}
 	if surface.material == alicorn.MATERIAL_FLAT {
@@ -153,6 +161,7 @@ Solid_Surface_Vertex_Count :: proc(
 	scale_x, scale_y: f32,
 	target_w, target_h: int,
 	unbounded := false,
+	shader_gradient_index: u32 = 0,
 ) -> (count: int, visible: bool) {
 	if !alicorn.paint_command_is_surface(draw) { return }
 	material, surface, shape, _, valid := Solid_Material_For_Command(rt, draw)
@@ -164,6 +173,27 @@ Solid_Surface_Vertex_Count :: proc(
 			material, surface.physical_height, shape, surface.stroke, surface.top_edge_gap,
 			bounds=draw.bounds, scale_x=scale_x, scale_y=scale_y, fill=surface.fill,
 		)
+		if draw.semantic_surface_gradient {
+			multi_gradient, declared, enabled := alicorn.issue248_surface_gradient_resolve(rt, draw.owner)
+			multi_supported := declared && enabled &&
+				(material.kind != .Analytic_Relief || surface.physical_height == 0) &&
+				(shape.kind == .Rectangle || Shape_Is_Rounded(shape))
+			if multi_supported {
+				base_fill_vertices := 6
+				if Shape_Is_Rounded(shape) { base_fill_vertices = ROUNDED_FILL_VERTICES }
+				gradient_fill_vertices := 0
+				if shader_gradient_index > 0 {
+					gradient_fill_vertices = base_fill_vertices
+				} else if Shape_Is_Rounded(shape) {
+					gradient_fill_vertices = Issue248_Rounded_Gradient_Vertex_Count(
+						draw.bounds, alicorn.surface_shape_corner_radii(shape), multi_gradient,
+					)
+				} else {
+					gradient_fill_vertices = Issue248_Gradient_Quad_Vertex_Count(draw.bounds, multi_gradient)
+				}
+				count = max(0, count-base_fill_vertices) + gradient_fill_vertices
+			}
+		}
 	}
 	return
 }
@@ -175,10 +205,27 @@ Append_Surface_Mesh :: proc(
 	scale_x, scale_y: f32,
 	target_w, target_h: int,
 	unbounded := false,
+	shader_gradient_index: u32 = 0,
 ) -> (result: Solid_Draw) {
 	if !alicorn.paint_command_is_surface(draw) { return }
 	material, surface, shape, gradient, valid := Solid_Material_For_Command(rt, draw)
 	if !valid { return }
+	multi_gradient := alicorn.ISSUE248_GRADIENT_DISABLED
+	multi_declared, multi_enabled := false, false
+	// Keep the ordinary surface path free of sidecar lookups. The display
+	// marker is set only for an opted-in gradient (or the existing two-stop
+	// semantic gradient), so flat scenes retain their established work.
+	if draw.semantic_surface_gradient {
+		multi_gradient, multi_declared, multi_enabled = alicorn.issue248_surface_gradient_resolve(rt, draw.owner)
+	}
+	multi_gradient_supported := multi_declared && multi_enabled &&
+		(material.kind != .Analytic_Relief || surface.physical_height == 0) &&
+		(shape.kind == .Rectangle || Shape_Is_Rounded(shape))
+	if multi_declared && !multi_gradient_supported && multi_gradient.count > 0 {
+		// The first shader experiment covers flat rectangles and rounded
+		// surfaces. Keep other shape/material combinations deterministic.
+		surface.fill = multi_gradient.stops[0].color
+	}
 	visible_command := Solid_Visible_Command(draw, surface, material, scale_x, scale_y, shape)
 	x0, y0, x1, y1, visible := Solid_Pixel_Bounds(
 		visible_command, scale_x, scale_y, target_w, target_h, unbounded,
@@ -256,11 +303,13 @@ Append_Surface_Mesh :: proc(
 		Append_Rounded_Material_Surface(
 			vertices, base, shadow, surface.fill, pixel_material,
 			surface.physical_height, draw.opacity, pixel_shape, stroke, draw.stroke_placement, gradient,
+			multi_gradient=multi_gradient if multi_gradient_supported else alicorn.ISSUE248_GRADIENT_DISABLED,
+			shader_gradient_index=shader_gradient_index,
 		)
 		return Solid_Draw{first, len(vertices^)-first, scissor, true}
 	} else {
 		base := alicorn.Rect{f32(x0), f32(y0), f32(x1-x0), f32(y1-y0)}
-		surface_scissor := gradient.axis != .None || surface.stroke.width > 0 ||
+		surface_scissor := gradient.axis != .None || multi_gradient_supported || surface.stroke.width > 0 ||
 			(material.kind == .Analytic_Relief && surface.physical_height > 0 &&
 			 material.outer_shadow_radius > 0 && material.outer_shadow_strength > 0)
 		if surface_scissor {
@@ -290,14 +339,22 @@ Append_Surface_Mesh :: proc(
 				f32(Pixel_Edge(surface.top_edge_gap[1]+draw.translation[0], scale_x)),
 			}
 		}
-		if gradient.axis == .None &&
+		if multi_gradient_supported {
+			Append_Issue248_Gradient_Quad(vertices, base, multi_gradient, draw.opacity, shader_gradient_index)
+			Append_Rect_Stroke(vertices, base, stroke, draw.opacity, draw.stroke_placement, gap)
+		} else if gradient.axis == .None &&
 		   (material.kind != .Analytic_Relief || surface.physical_height == 0) {
 			// Preserve byte-for-byte geometry for ordinary flat surfaces.
 			Append_Quad(vertices, base.x, base.y, base.x+base.w, base.y+base.h,
 				[4]f32{surface.fill.r, surface.fill.g, surface.fill.b, surface.fill.a*draw.opacity})
 			Append_Rect_Stroke(vertices, base, stroke, draw.opacity, draw.stroke_placement, gap)
 		} else {
-			Append_Material_Surface(vertices, base, shadow, surface.fill, material, surface.physical_height, draw.opacity, stroke, draw.stroke_placement, gap, gradient)
+			Append_Material_Surface(
+				vertices, base, shadow, surface.fill, material, surface.physical_height,
+				draw.opacity, stroke, draw.stroke_placement, gap, gradient,
+				multi_gradient=multi_gradient if multi_gradient_supported else alicorn.ISSUE248_GRADIENT_DISABLED,
+				shader_gradient_index=shader_gradient_index,
+			)
 		}
 		return Solid_Draw{first, len(vertices^)-first, scissor, surface_scissor}
 	}
