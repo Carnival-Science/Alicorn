@@ -1,6 +1,6 @@
 # Issue #252 — typed style reload and computed-style inspection
 
-November 29, 2026 · Source review and implementation proposal
+November 29, 2026 · Research, implementation, and validation record
 
 ## Decision
 
@@ -9,6 +9,53 @@ snapshot or styling language yet.** Alicorn already has the core transaction for
 replacing a runtime theme, a development-only candidate pipeline, retained
 appearance generations, and useful style diagnostics. Those pieces are enough
 to test last-good adoption and invalidation behavior.
+
+### Implementation status
+
+- **M1 complete:** `Style_Node_Inspect` now returns a bounded structured
+  snapshot with a pure resolved target, cache validity, retained paint sample,
+  dependencies, provenance, motion diagnostics, and Button transition samples.
+  It does not populate or repair computed-style caches, counters, dirty stages,
+  motion state, or scheduling. The inspector's Button state is shared with the
+  paint resolver, including semantic focus.
+- **M2 prototype implemented:** the Control Gallery stages typed candidates for
+  Accent fill, Primary Button radius, preferred Button height, hover-fill
+  duration, preview font size, and panel padding. Runtime theme values use
+  prepare/commit; font and padding remain application-owned description values.
+  Candidate generations reject stale work, invalid candidates preserve the
+  last-good values, and same-value candidates are no-ops. JSON compiler output
+  and provenance are replaced only after successful adoption. Adoption occurs
+  after a frame on the UI thread.
+- **Scope remains bounded:** the Gallery fixture uses one Runtime. It does not
+  provide a multi-window coordinator, watcher, public style snapshot, source
+  editor, material/effect replacement, or simultaneous native presentation.
+  Multi-Runtime preparation failure is covered at the Runtime API level; the
+  Gallery does not claim cross-Runtime adoption. The Gallery requests a root
+  description after typed adoption so its status refreshes, then one additional
+  feedback description after measuring the first follow-up pass so the counters
+  can be displayed. Therefore its displayed stage counters are not evidence of
+  the Runtime's zero-description paint-only path. The Runtime replacement
+  tests remain the reference for that contract; the Gallery returns to idle
+  after this bounded readout update.
+- **Validation:** `odin test runtime` passed all 555 tests, including the
+  multi-Runtime prepare/abort regression; it still prints a 215-byte leak report
+  for `test_invalidation_frontier_captures_region_and_changed_outputs`.
+  `odin test theme` passed all 37 tests. Native Gallery `odin check` and
+  `odin test` passed using a local AccessKit source and C-library checkout at
+  the same pinned revision (`e290e5f55da9cfb5e5622e4a9e5be3b691a7b82b`); all
+  five Gallery tests passed. Odin emitted existing large-stack-object warnings
+  in native SDL and diagnostics tests. The typed candidate regression confirmed
+  one 19-byte first-replacement allocation after inspection setup, then stable
+  live Runtime bytes across 23 further replacements. No physical appearance
+  session or GPU pixel validation was completed in this pass. The broader
+  `./tools/test.sh` could not bootstrap its pinned dependency because this
+  environment could not resolve `github.com`; the focused checks used the
+  matching local sibling checkout instead.
+
+The remaining validation is a physical Gallery appearance session. Native
+compile and TestUI results do not establish GPU pixels, animation feel, or
+simultaneous presentation across windows. The current experiment is not
+evidence of general full-style reload or cross-window atomic presentation.
 
 The current APIs do not represent one complete, replaceable style. Colors,
 recipes, control metrics, and typed tokens live in `Style_Theme`; typography
@@ -33,7 +80,7 @@ its rendering contract.
 | Theme change-domain diff | Color/recipe/token changes dirty Paint; control metrics and length-token changes dirty Metrics. Theme replacement invalidates cached style and retained nodes that use the theme. | It does not classify app-owned text/layout properties, and metric changes intentionally request a description so application-resolved values can be recomputed. |
 | `Style_Appearance_Revision` | Keyed regions detect same-ID theme-content changes and re-describe only the affected region while preserving unrelated reuse. | Region identity and content revision remain application-owned. |
 | `examples/10_live_theme` | An opt-in worker compiles owned candidates, verifies the file did not change during compilation, and publishes through a wakeup. Invalid candidates retain the last-good theme. Ordinary applications start no watcher. | Its candidate contains only a compiled runtime theme/signature/diagnostic. It does not retain the full compiler debug metadata or validate at adoption that no newer edit was requested after publication. |
-| `inspect` and `Computed_Style` | The inspector reports retained nodes, component source sites, resolved control values, dependencies, generations, token/alias provenance, state and accessibility inputs. | It is textual diagnostics, not a structured property-inspection contract; compiler source spans are deliberately not retained by the runtime. |
+| `Style_Node_Inspect`, `inspect`, and `Computed_Style` | Structured per-node inspection reports a pure resolved target, cache state, retained paint sample, dependencies, generations, token/alias provenance, state, accessibility, motion, and Button transition inputs. | Compiler source spans remain in the developer-owned compiler output rather than the Runtime; detailed per-property Gallery provenance is fixture-owned. |
 
 References: [`runtime/style.odin`](../../runtime/style.odin),
 [`runtime/runtime.odin`](../../runtime/runtime.odin),
@@ -71,22 +118,17 @@ material on every edit would grow the per-Runtime registry. Keep material
 parameter editing and visual-effect layers out of this prototype while #248 is
 active; do not simulate replacement by repeatedly appending IDs.
 
-### 3. Inspector reads currently mutate the computed-style cache
+### 3. Inspector reads must remain passive (M1 complete)
 
-`inspect` suppresses style statistics, and a regression checks that the
-resolution and cache-hit counters do not change. For a Button it also calls
-`style_button_resolve_retained`, which stores a resolved payload in
-`rt.computed_styles`. Suppressing counters is not the same as a read-only
-inspection. This can change whether the next application description observes
-a cache hit and is exactly the kind of hidden coupling that a live style
-inspector should avoid.
-
-The inspection path should either use a pure resolver that returns a temporary
-value without storing it, or explicitly report the last retained cached value
-and its validity. It must not write the computed-style cache, transition
-sidecars, focus, selection, generations, or dirty state. Compare presentation
-and cache state with and without inspector queries, including during an active
-transition.
+The initial source review found that textual inspection resolved a Button by
+calling `style_button_resolve_retained`, which could populate
+`rt.computed_styles` despite suppressing style statistics. M1 replaced that
+path with `Style_Node_Inspect`: it computes a temporary target and reports the
+separate retained cache state and display-list presentation. Focused Button
+state comes from the same helper as the paint path. Existing regressions cover
+all control families and an active transition without mutating cache, counters,
+motion, dirty state, or scheduling. Keep these parity tests as a contract for
+future inspector fields.
 
 ### 4. Runtime provenance is less detailed than compiler provenance
 

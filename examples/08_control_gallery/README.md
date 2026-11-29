@@ -30,7 +30,7 @@ application code in this directory.
 | Collections | [`collections.odin`](collections.odin) | A 500-row fixed-height `ui.virtual_list`, connected document tabs with close and dirty states, a drag-reordered list with `Semantic_ID` sources and targets, and an intrinsically measured non-virtualized `scroll_region`. |
 | Layout & surfaces | [`layout_surfaces.odin`](layout_surfaces.odin) | A draggable split with two panes, a shared-track `Grid`, surface-local `positioned_text`, a two-stop gradient, circle and arc surfaces, and a retained geometry surface updated after layout. |
 | Overlays | [`overlays_themes.odin`](overlays_themes.odin) | A modal overlay with application-owned dismissal and focus restoration, a delayed tooltip, persistent notices, a single-level context menu, and native View/Help menus with accelerators. |
-| Motion & themes | [`overlays_themes.odin`](overlays_themes.odin) | Paint-only retained motion, Ember and Paper palettes registered in code, the runtime default, a live-reloaded JSON theme, and a scoped accent override. |
+| Motion & themes | [`overlays_themes.odin`](overlays_themes.odin) | Paint-only retained motion, Ember and Paper palettes registered in code, the runtime default, live JSON colors, a typed-style candidate prototype, and a scoped accent override. |
 
 `main.odin` owns the shell: state, section navigation, theme compilation worker,
 menu storage, native menus, smoke mode, and the footer.
@@ -52,6 +52,12 @@ menu storage, native menus, smoke mode, and the footer.
 6. In **Motion & themes**, switch to **Paper**, then edit
    [`theme.json`](theme.json) and choose **Reload theme.json**. Only color values
    may change; the last good palette stays active on parse or structure errors.
+   Load the custom JSON theme, adjust the typed-style draft, and choose **Apply
+   candidate** to stage Button fill, radius, preferred height, hover duration,
+   preview text size, and panel padding. The last two remain application-owned
+   description values. Invalid, stale, or unchanged candidates preserve the
+   active appearance; accepted candidates update the passive snapshot and work
+   counters.
 
 The gallery's regular scroll regions measure their retained content at the
 resolved viewport width. Virtualized collections continue to provide explicit
@@ -67,6 +73,16 @@ thread. It starts from `alicorn.base` and currently overrides the accent token.
 The live-editing contract is intentionally narrow: token names, bindings,
 lengths, recipes, and materials must stay fixed. See
 [Typed themes](../../docs/themes.md#experimental-live-color-editing).
+
+The **Typed style candidate** panel is a separate #252 prototype. It uses
+existing Odin values rather than editing a style file: Runtime-owned theme
+color, Button recipe and control metric values are prepared through
+`style_theme_replace_prepare` / `commit`; preview font size and panel padding
+remain application-owned. The candidate is adopted after the current frame on
+the UI thread. There is no watcher, material replacement, or multi-window
+presentation guarantee. The inspector stores a passive after-frame snapshot.
+Its diagnostic text refreshes on the next application description; paint-only
+motion does not trigger descriptions just to refresh it.
 
 ## Smoke and focused review
 

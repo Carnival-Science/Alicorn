@@ -17,6 +17,7 @@ package main
 // the repository root.
 
 import "core:fmt"
+import "core:math"
 import "core:mem"
 import "core:os"
 import "core:strconv"
@@ -61,6 +62,52 @@ Section :: enum u8 {
 }
 
 Theme_Choice :: enum u8 { Ember, Light, Default, Custom }
+
+// This fixture deliberately keeps Runtime-owned theme values separate from
+// application-authored description values. It is not a general style model.
+Gallery_Typed_Style :: struct {
+	fill: alicorn.Color,
+	radius: f32,
+	button_height: f32,
+	font_size: f32,
+	padding: f32,
+	hover_duration_ms: f32,
+}
+
+Gallery_Style_Source :: enum u8 {
+	Runtime_Theme_Token,
+	Button_Recipe,
+	Control_Metric,
+	Application_Text_Style,
+	Application_Layout_Style,
+}
+
+Gallery_Style_Provenance :: struct {
+	fill: Gallery_Style_Source,
+	radius: Gallery_Style_Source,
+	button_height: Gallery_Style_Source,
+	font_size: Gallery_Style_Source,
+	padding: Gallery_Style_Source,
+	hover_duration: Gallery_Style_Source,
+}
+
+Gallery_Typed_Style_Candidate :: struct {
+	request_generation: u64,
+	values: Gallery_Typed_Style,
+	provenance: Gallery_Style_Provenance,
+	requested_at: time.Time,
+	valid: bool,
+}
+
+Gallery_Stage_Counters :: struct {
+	descriptions: u64,
+	reconcile_nodes: u64,
+	measure_requests: u64,
+	text_shapes: u64,
+	layout_nodes: u64,
+	paint_nodes: u64,
+	composition_nodes: u64,
+}
 
 Doc_Tab :: struct {
 	title: string,
@@ -188,6 +235,20 @@ App :: struct {
 	theme_status:    [256]u8,
 	theme_status_len: int,
 
+	// Manual typed-style candidate prototype. Candidate values and provenance
+	// are copied into app-owned storage before the UI-thread adoption boundary.
+	typed_style_active: Gallery_Typed_Style,
+	typed_style_draft: Gallery_Typed_Style,
+	typed_style_generation: u64,
+	typed_style_candidate: Gallery_Typed_Style_Candidate,
+	typed_style_candidate_pending: bool,
+	typed_style_provenance: Gallery_Style_Provenance,
+	typed_style_inspection: alicorn.Style_Node_Inspection,
+	typed_style_last_adoption_ms: f64,
+	typed_style_stage_counters: Gallery_Stage_Counters,
+	typed_style_measurement_before: alicorn.Frame_Stats,
+	typed_style_measurement_pending: bool,
+
 	// Retained geometry surface is updated after layout, never during input.
 	geometry_surface: alicorn.Node_ID,
 	geometry_ready:   bool,
@@ -202,8 +263,14 @@ App :: struct {
 	compiling:        bool,
 	worker_complete:  bool,
 	read_failed:      bool,
+	latest_request_generation: u64,
+	worker_request_generation: u64,
+	candidate_request_generation: u64,
 	candidate:        theme.Theme_JSON_Compile_Output,
 	active_output:    theme.Theme_JSON_Compile_Output,
+	pending_theme_output: theme.Theme_JSON_Compile_Output,
+	pending_theme_generation: u64,
+	pending_theme_ready: bool,
 
 	// Native menu storage is borrowed for the host session.
 	menu_view_items: [8]alicorn.Menu_Item,
@@ -275,6 +342,164 @@ gallery_set_section :: proc(app: ^App, rt: ^alicorn.Runtime, section: Section) {
 	alicorn.invalidate_root(rt, "gallery section changed")
 }
 
+gallery_next_request_generation :: proc(app: ^App) -> u64 {
+	if app == nil || app.latest_request_generation == 0xFFFFFFFFFFFFFFFF { return 0 }
+	app.latest_request_generation += 1
+	return app.latest_request_generation
+}
+
+gallery_typed_style_default_provenance :: proc() -> Gallery_Style_Provenance {
+	return Gallery_Style_Provenance{
+		fill=.Runtime_Theme_Token,
+		radius=.Button_Recipe,
+		button_height=.Control_Metric,
+		font_size=.Application_Text_Style,
+		padding=.Application_Layout_Style,
+		hover_duration=.Button_Recipe,
+	}
+}
+
+gallery_typed_style_values_valid :: proc(values: Gallery_Typed_Style) -> bool {
+	return alicorn.style_color_is_valid(values.fill) &&
+		!math.is_nan(values.radius) && !math.is_inf(values.radius) && values.radius >= 0 && values.radius <= 16 &&
+		!math.is_nan(values.button_height) && !math.is_inf(values.button_height) && values.button_height >= 32 && values.button_height <= 48 &&
+		!math.is_nan(values.font_size) && !math.is_inf(values.font_size) && values.font_size >= 10 && values.font_size <= 24 &&
+		!math.is_nan(values.padding) && !math.is_inf(values.padding) && values.padding >= 4 && values.padding <= 24 &&
+		!math.is_nan(values.hover_duration_ms) && !math.is_inf(values.hover_duration_ms) && values.hover_duration_ms >= 0 && values.hover_duration_ms <= 500
+}
+
+gallery_typed_style_values_equal :: proc(left, right: Gallery_Typed_Style) -> bool {
+	return left == right
+}
+
+gallery_theme_core_color :: proc(style_theme: alicorn.Style_Theme, role: alicorn.Style_Color_Role) -> alicorn.Color {
+	role_index := int(role)
+	if role_index < 0 || role_index >= alicorn.STYLE_COLOR_ROLE_COUNT { return {} }
+	token := style_theme.core_color_tokens[role_index]
+	if token != 0 {
+		token_index := int(u32(token))-1
+		if token_index >= 0 && token_index < len(style_theme.color_tokens) {
+			return style_theme.color_tokens[token_index]
+		}
+	}
+	return style_theme.colors[role_index]
+}
+
+gallery_theme_core_color_set :: proc(
+	style_theme: ^alicorn.Style_Theme,
+	role: alicorn.Style_Color_Role,
+	color: alicorn.Color,
+) -> bool {
+	if style_theme == nil || !alicorn.style_color_is_valid(color) { return false }
+	role_index := int(role)
+	if role_index < 0 || role_index >= alicorn.STYLE_COLOR_ROLE_COUNT { return false }
+	if token := style_theme.core_color_tokens[role_index]; token != 0 {
+		token_index := int(u32(token))-1
+		if token_index < 0 || token_index >= len(style_theme.color_tokens) { return false }
+		style_theme.color_tokens[token_index] = color
+	}
+	style_theme.colors[role_index] = color
+	return true
+}
+
+gallery_typed_style_apply_theme :: proc(
+	style_theme: ^alicorn.Style_Theme,
+	values: Gallery_Typed_Style,
+	apply_fill: bool,
+) -> bool {
+	if style_theme == nil || !gallery_typed_style_values_valid(values) { return false }
+	if apply_fill && !gallery_theme_core_color_set(style_theme, .Accent, values.fill) { return false }
+	recipe := &style_theme.button_recipes.recipes[int(alicorn.Button_Variant.Primary)]
+	if !recipe.defined { return false }
+	recipe.shape = alicorn.Surface_Shape{kind=.Rounded_Rectangle, corner_radius=values.radius}
+	recipe.state_transitions.hovered.surface = alicorn.Style_Transition{
+		duration=time.Duration(values.hover_duration_ms)*time.Millisecond,
+		easing=.Ease,
+	}
+	style_theme.control_metrics.defined = true
+	style_theme.control_metrics.button.preferred_height = values.button_height
+	return true
+}
+
+gallery_runtime_theme_build :: proc(
+	output: ^theme.Theme_JSON_Compile_Output,
+	values: Gallery_Typed_Style,
+	apply_fill: bool,
+	allocator: mem.Allocator,
+) -> (runtime_theme: alicorn.Style_Theme, ok: bool) {
+	if output == nil || !output.ok || !gallery_typed_style_values_valid(values) { return }
+	runtime_theme, ok = theme.theme_runtime_style_theme(output.compiled, allocator)
+	if !ok { return }
+	// Preserve the Gallery's existing comparison policies for the other two
+	// recipes; the prototype edits only the Primary Button's hover response.
+	variants := [3]alicorn.Button_Variant{.Default, .Primary, .Toolbar}
+	durations := [3]time.Duration{
+		time.Duration(120)*time.Millisecond,
+		time.Duration(values.hover_duration_ms)*time.Millisecond,
+		time.Duration(300)*time.Millisecond,
+	}
+	for index in 0..<len(variants) {
+		recipe := &runtime_theme.button_recipes.recipes[int(variants[index])]
+		recipe.state_transitions.hovered.surface = alicorn.Style_Transition{
+			duration=durations[index],
+			easing=.Ease,
+		}
+	}
+	if !gallery_typed_style_apply_theme(&runtime_theme, values, apply_fill) {
+		theme.theme_runtime_style_theme_destroy(&runtime_theme, allocator)
+		return {}, false
+	}
+	return runtime_theme, true
+}
+
+gallery_typed_style_stage :: proc(app: ^App) -> bool {
+	if app == nil || !app.active_output.ok || app.registered_theme == 0 {
+		gallery_theme_status_set(app, "Load the custom theme before staging a typed style candidate.")
+		return false
+	}
+	if gallery_typed_style_values_equal(app.typed_style_draft, app.typed_style_active) {
+		gallery_theme_status_set(app, "Typed style is unchanged; no Runtime generation or retained work was requested.")
+		return false
+	}
+	if !gallery_typed_style_values_valid(app.typed_style_draft) {
+		gallery_theme_status_set(app, "Rejected: typed style values are outside the documented prototype ranges.")
+		return false
+	}
+	generation := gallery_next_request_generation(app)
+	if generation == 0 {
+		gallery_theme_status_set(app, "Rejected: candidate generation counter is exhausted.")
+		return false
+	}
+	app.typed_style_candidate = Gallery_Typed_Style_Candidate{
+		request_generation=generation,
+		values=app.typed_style_draft,
+		provenance=gallery_typed_style_default_provenance(),
+		requested_at=time.now(),
+		valid=true,
+	}
+	app.typed_style_candidate_pending = true
+	gallery_theme_status_set(app, fmt.tprintf("Staged typed candidate %d; applying after this frame.", generation))
+	return true
+}
+
+gallery_typed_style_capture_inspection :: proc(app: ^App, rt: ^alicorn.Runtime) {
+	if app == nil { return }
+	if rt == nil || app.section != .Motion || app.registered_theme == 0 {
+		app.typed_style_inspection = {}
+		return
+	}
+	node, found := alicorn.node_by_key(
+		rt,
+		alicorn.key_string("typed-style-preview-button"),
+		.Button,
+	)
+	if !found {
+		app.typed_style_inspection = {}
+		return
+	}
+	app.typed_style_inspection = alicorn.Style_Node_Inspect(rt, node)
+}
+
 gallery_compile_theme_worker :: proc(data: rawptr) {
 	app := cast(^App)data
 	allocator := app.allocator
@@ -289,6 +514,7 @@ gallery_compile_theme_worker :: proc(data: rawptr) {
 	}
 	sync.mutex_lock(&app.completion_mutex)
 	app.candidate = output
+	app.candidate_request_generation = app.worker_request_generation
 	app.read_failed = read_failed
 	app.worker_complete = true
 	sync.mutex_unlock(&app.completion_mutex)
@@ -297,8 +523,14 @@ gallery_compile_theme_worker :: proc(data: rawptr) {
 
 gallery_start_compile :: proc(app: ^App) {
 	if app == nil || app.worker != nil { return }
+	generation := gallery_next_request_generation(app)
+	if generation == 0 {
+		gallery_theme_status_set(app, "Could not start reload: candidate generation counter is exhausted.")
+		return
+	}
+	app.worker_request_generation = generation
 	app.compiling = true
-	gallery_theme_status_set(app, "Compiling theme.json; the last good palette stays active.")
+	gallery_theme_status_set(app, fmt.tprintf("Compiling theme.json candidate %d; the last good palette stays active.", generation))
 	app.worker = thread.create_and_start_with_data(
 		rawptr(app), gallery_compile_theme_worker, name="alicorn-gallery-theme-compiler",
 	)
@@ -322,7 +554,11 @@ gallery_compile_error_text :: proc(output: ^theme.Theme_JSON_Compile_Output) -> 
 	return "Theme compilation failed; the last good palette remains active."
 }
 
-gallery_adopt_candidate :: proc(app: ^App, rt: ^alicorn.Runtime, candidate: ^theme.Theme_JSON_Compile_Output) -> (applied: bool) {
+gallery_theme_output_adopt :: proc(
+	app: ^App,
+	rt: ^alicorn.Runtime,
+	candidate: ^theme.Theme_JSON_Compile_Output,
+) -> (adopted: bool) {
 	if app == nil || rt == nil || candidate == nil || !candidate.ok { return }
 	if len(candidate.compiled.theme.colors) == 0 {
 		gallery_theme_status_set(app, "The theme must contain at least one color token.")
@@ -332,40 +568,36 @@ gallery_adopt_candidate :: proc(app: ^App, rt: ^alicorn.Runtime, candidate: ^the
 		gallery_theme_status_set(app, "Rejected: token names, bindings, lengths, recipes, and materials must stay fixed.")
 		return
 	}
-	runtime_theme, adapted := theme.theme_runtime_style_theme(candidate.compiled, app.allocator)
+	runtime_theme, adapted := gallery_runtime_theme_build(candidate, app.typed_style_active, false, app.allocator)
 	if !adapted {
 		gallery_theme_status_set(app, "Theme compiled but could not adapt to Alicorn's runtime style contract.")
 		return
 	}
 	defer theme.theme_runtime_style_theme_destroy(&runtime_theme, app.allocator)
-	// Three flat Button recipes use distinct timing policies; all other controls
-	// keep their immediate style updates. Motion remains paint-only.
-	durations := [3]time.Duration{
-		time.Duration(120)*time.Millisecond,
-		time.Duration(180)*time.Millisecond,
-		time.Duration(300)*time.Millisecond,
-	}
-	button_variants := [3]alicorn.Button_Variant{.Default, .Primary, .Toolbar}
-	for variant in 0..<len(durations) {
-		recipe := runtime_theme.button_recipes.recipes[int(button_variants[variant])]
-		recipe.state_transitions.hovered.surface = alicorn.Style_Transition{
-			duration=durations[variant],
-			easing=.Ease,
-		}
-		runtime_theme.button_recipes.recipes[int(button_variants[variant])] = recipe
-	}
-
+	previous_fill := app.typed_style_active.fill
+	new_fill := gallery_theme_core_color(runtime_theme, .Accent)
+	replacement_result := alicorn.Style_Theme_Replace_Result.Replaced
 	if app.active_output.ok {
-		switch alicorn.style_theme_replace(rt, app.registered_theme, runtime_theme) {
+		prepared, prepare_result := alicorn.style_theme_replace_prepare(rt, app.registered_theme, runtime_theme)
+		switch prepare_result {
 		case .Rejected:
 			gallery_theme_status_set(app, "Alicorn rejected the candidate; the last good theme remains active.")
 			return
 		case .Unchanged:
-			gallery_theme_status_set(app, "Theme is unchanged; the last good theme remains active.")
-		case .Replaced:
+			replacement_result = .Unchanged
+		case .Prepared:
+			replacement_result = alicorn.style_theme_replace_commit(rt, &prepared)
+			if replacement_result == .Rejected {
+				gallery_theme_status_set(app, "Alicorn rejected the staged candidate at commit; the last good theme remains active.")
+				return
+			}
+		}
+		if replacement_result == .Replaced {
 			app.theme_generation += 1
 			if app.theme_generation == 0 { app.theme_generation = 1 }
-			gallery_theme_status_set(app, fmt.tprintf("Applied theme generation %d.", app.theme_generation))
+			gallery_theme_status_set(app, fmt.tprintf("Applied theme generation %d from theme.json.", app.theme_generation))
+		} else {
+			gallery_theme_status_set(app, "Theme values unchanged; developer metadata was refreshed without advancing the appearance generation.")
 		}
 	} else {
 		registered := alicorn.style_theme_register(rt, runtime_theme)
@@ -375,12 +607,84 @@ gallery_adopt_candidate :: proc(app: ^App, rt: ^alicorn.Runtime, candidate: ^the
 		}
 		app.registered_theme = registered
 		app.theme_generation = 1
-		gallery_theme_status_set(app, "Custom theme loaded. Edit theme.json and choose Reload Theme.")
+		gallery_theme_status_set(app, "Custom theme loaded. Edit theme.json or stage typed values in the Gallery.")
+	}
+	if previous_fill != new_fill {
+		app.typed_style_active.fill = new_fill
+		if app.typed_style_draft.fill == previous_fill { app.typed_style_draft.fill = new_fill }
+		app.typed_style_generation += 1
+		if app.typed_style_generation == 0 { app.typed_style_generation = 1 }
 	}
 	if !app.theme_choice_explicit { app.theme_choice = .Custom }
+	alicorn.invalidate_root(rt, "Gallery theme candidate and provenance adopted")
 	theme.theme_json_compile_output_destroy(&app.active_output, app.allocator)
 	app.active_output = candidate^
 	candidate^ = theme.Theme_JSON_Compile_Output{}
+	return true
+}
+
+gallery_typed_style_candidate_adopt :: proc(app: ^App, rt: ^alicorn.Runtime, candidate: ^Gallery_Typed_Style_Candidate) -> bool {
+	if app == nil || rt == nil || candidate == nil || !candidate.valid { return false }
+	if candidate.request_generation != app.latest_request_generation {
+		gallery_theme_status_set(app, fmt.tprintf("Discarded stale typed candidate %d.", candidate.request_generation))
+		candidate^ = {}
+		return false
+	}
+	if !gallery_typed_style_values_valid(candidate.values) {
+		gallery_theme_status_set(app, "Rejected invalid typed candidate; the last good appearance remains active.")
+		candidate^ = {}
+		return false
+	}
+	if gallery_typed_style_values_equal(candidate.values, app.typed_style_active) {
+		gallery_theme_status_set(app, fmt.tprintf("Candidate %d is unchanged; no Runtime generation or retained work was requested.", candidate.request_generation))
+		candidate^ = {}
+		return false
+	}
+	if !app.active_output.ok || app.registered_theme == 0 {
+		gallery_theme_status_set(app, "Rejected: custom Runtime theme is not ready; the last good appearance remains active.")
+		candidate^ = {}
+		return false
+	}
+	runtime_theme, built := gallery_runtime_theme_build(&app.active_output, candidate.values, true, app.allocator)
+	if !built {
+		gallery_theme_status_set(app, "Rejected: typed Runtime theme could not be prepared; the last good appearance remains active.")
+		candidate^ = {}
+		return false
+	}
+	defer theme.theme_runtime_style_theme_destroy(&runtime_theme, app.allocator)
+
+	prepared, prepare_result := alicorn.style_theme_replace_prepare(rt, app.registered_theme, runtime_theme)
+	if prepare_result == .Rejected {
+		gallery_theme_status_set(app, "Rejected: Runtime theme preparation failed; the last good appearance remains active.")
+		candidate^ = {}
+		return false
+	}
+	runtime_replaced := false
+	if prepare_result == .Prepared {
+		result := alicorn.style_theme_replace_commit(rt, &prepared)
+		if result == .Rejected {
+			gallery_theme_status_set(app, "Rejected: Runtime commit preconditions changed; the last good appearance remains active.")
+			candidate^ = {}
+			return false
+		}
+		runtime_replaced = result == .Replaced
+	}
+
+	app.typed_style_active = candidate.values
+	app.typed_style_provenance = candidate.provenance
+	app.typed_style_generation += 1
+	if app.typed_style_generation == 0 { app.typed_style_generation = 1 }
+	if runtime_replaced { app.theme_generation += 1 }
+	if app.theme_generation == 0 { app.theme_generation = 1 }
+	app.typed_style_last_adoption_ms = f64(time.diff(candidate.requested_at, time.now()))/f64(time.Millisecond)
+	app.typed_style_measurement_before = rt.stats
+	app.typed_style_measurement_pending = true
+	alicorn.invalidate_root(rt, "Gallery typed style candidate adopted")
+	gallery_theme_status_set(app, fmt.tprintf(
+		"Applied typed candidate %d in %.2f ms; Runtime theme generation %d.",
+		candidate.request_generation, app.typed_style_last_adoption_ms, app.theme_generation,
+	))
+	candidate^ = {}
 	return true
 }
 
@@ -421,6 +725,49 @@ gallery_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	gallery_generate_geometry(app, rt)
 	gallery_update_signal(app, rt)
 
+	if app.typed_style_measurement_pending {
+		before := app.typed_style_measurement_before
+		after := rt.stats
+		app.typed_style_stage_counters = Gallery_Stage_Counters{
+			descriptions=after.descriptions_emitted-before.descriptions_emitted,
+			reconcile_nodes=after.reconcile_nodes_visited-before.reconcile_nodes_visited,
+			measure_requests=after.measure_requests-before.measure_requests,
+			text_shapes=after.text_shape_requests-before.text_shape_requests,
+			layout_nodes=after.layout_nodes_visited-before.layout_nodes_visited,
+			paint_nodes=after.paint_nodes_visited-before.paint_nodes_visited,
+			composition_nodes=after.composition_nodes_visited-before.composition_nodes_visited,
+		}
+		app.typed_style_measurement_pending = false
+		// Publish the captured counters once. This feedback-only description is
+		// intentionally bounded and is not part of the paint-only Runtime path.
+		alicorn.invalidate_root(rt, "Gallery typed candidate counters published")
+	}
+
+	if app.pending_theme_ready {
+		candidate := app.pending_theme_output
+		generation := app.pending_theme_generation
+		app.pending_theme_output = theme.Theme_JSON_Compile_Output{}
+		app.pending_theme_generation = 0
+		app.pending_theme_ready = false
+		if generation != app.latest_request_generation {
+			gallery_theme_status_set(app, fmt.tprintf("Discarded stale theme candidate %d; a newer request exists.", generation))
+			alicorn.invalidate_root(rt, "Gallery stale theme candidate status")
+		} else {
+			if !gallery_theme_output_adopt(app, rt, &candidate) {
+				alicorn.invalidate_root(rt, "Gallery theme candidate rejection status")
+			}
+		}
+		theme.theme_json_compile_output_destroy(&candidate, app.allocator)
+	}
+	if app.typed_style_candidate_pending {
+		candidate := app.typed_style_candidate
+		app.typed_style_candidate = {}
+		app.typed_style_candidate_pending = false
+		if !gallery_typed_style_candidate_adopt(app, rt, &candidate) {
+			alicorn.invalidate_root(rt, "Gallery typed candidate result status")
+		}
+	}
+
 	if app.pending_notice {
 		app.pending_notice = false
 		_ = alicorn.notice_post(rt, alicorn.Notice{
@@ -436,6 +783,7 @@ gallery_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
 		app.pending_notice_dismiss = false
 		_ = alicorn.notice_dismiss(rt, "gallery-status")
 	}
+	gallery_typed_style_capture_inspection(app, rt)
 
 	if !app.smoke { return }
 	if app.smoke_stage < GALLERY_SECTION_COUNT {
@@ -719,8 +1067,10 @@ gallery_wake :: proc(app: ^App, ctx: ui.Application_Context) {
 	sync.mutex_lock(&app.completion_mutex)
 	complete := app.worker_complete
 	read_failed := app.read_failed
+	candidate_generation := app.candidate_request_generation
 	candidate := app.candidate
 	app.candidate = theme.Theme_JSON_Compile_Output{}
+	app.candidate_request_generation = 0
 	app.worker_complete = false
 	app.read_failed = false
 	sync.mutex_unlock(&app.completion_mutex)
@@ -735,9 +1085,19 @@ gallery_wake :: proc(app: ^App, ctx: ui.Application_Context) {
 		gallery_theme_status_set(app, "Could not read examples/08_control_gallery/theme.json from the repository root.")
 	} else if !candidate.ok {
 		gallery_theme_status_set(app, gallery_compile_error_text(&candidate))
+	} else if candidate_generation != app.latest_request_generation {
+		gallery_theme_status_set(app, fmt.tprintf("Discarded stale theme candidate %d; the last good theme remains active.", candidate_generation))
 	} else {
-		rt := cast(^alicorn.Runtime)ctx
-		_ = gallery_adopt_candidate(app, rt, &candidate)
+		// Transfer the owned compiler output to the UI-thread candidate slot.
+		// Adoption happens only in on_after_frame, where Runtime is between
+		// descriptions and no callback can interleave with prepare/commit.
+		if app.pending_theme_ready {
+			theme.theme_json_compile_output_destroy(&app.pending_theme_output, app.allocator)
+		}
+		app.pending_theme_output = candidate
+		candidate = theme.Theme_JSON_Compile_Output{}
+		app.pending_theme_generation = candidate_generation
+		app.pending_theme_ready = true
 	}
 	theme.theme_json_compile_output_destroy(&candidate, app.allocator)
 	ui.invalidate(ctx, "Control Gallery theme compilation completed")
@@ -751,6 +1111,9 @@ gallery_stop :: proc(app: ^App) {
 	}
 	theme.theme_json_compile_output_destroy(&app.candidate, app.allocator)
 	theme.theme_json_compile_output_destroy(&app.active_output, app.allocator)
+	theme.theme_json_compile_output_destroy(&app.pending_theme_output, app.allocator)
+	app.typed_style_candidate = {}
+	app.typed_style_candidate_pending = false
 }
 
 gallery_install_menus :: proc(app: ^App) {
@@ -785,6 +1148,24 @@ main :: proc() {
 		motion_choice=0,
 		theme_choice=.Ember,
 		theme_choice_explicit=true,
+		typed_style_active=Gallery_Typed_Style{
+			fill=alicorn.Color{0.30, 0.56, 0.82, 1},
+			radius=6,
+			button_height=36,
+			font_size=14,
+			padding=12,
+			hover_duration_ms=180,
+		},
+		typed_style_draft=Gallery_Typed_Style{
+			fill=alicorn.Color{0.30, 0.56, 0.82, 1},
+			radius=6,
+			button_height=36,
+			font_size=14,
+			padding=12,
+			hover_duration_ms=180,
+		},
+		typed_style_generation=1,
+		typed_style_provenance=gallery_typed_style_default_provenance(),
 		signal_preset=.Harmonic,
 		signal_position=1,
 		signal_show_grid=true,

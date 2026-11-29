@@ -436,6 +436,38 @@ materials are fixed for this initial slice. See the
 [theme recipe](recipes.md#theme-variants-and-a-scoped-accent) for the scoped
 environment and registration shape.
 
+### Typed style candidate prototype (#252)
+
+The Gallery's **Typed style candidate** panel exercises a second, deliberately
+manual candidate path. It stages bounded Odin values, validates them, assigns a
+monotonic request generation, and adopts the candidate after the current frame
+on the UI thread. A newer request makes an older candidate ineligible. Failed
+or stale adoption keeps the last-good appearance, and equal values are handled
+as a no-op.
+
+The example edits three Runtime-owned values through the existing typed theme:
+the Accent color token, the Primary Button recipe's radius and hover-fill
+duration, and the preferred Button height metric. Preview font size and panel
+padding remain application-owned `Text_Style` / `Layout_Style` inputs. They are
+swapped with the candidate and flow through normal description dependencies;
+they are not presented as theme fields or a universal style cascade.
+
+The inspector uses `Style_Node_Inspect` to show a resolved target, cache
+validity, retained paint sample, transition policy, and prototype provenance.
+The structured query is passive. The Gallery samples after frames, but its
+diagnostic text only refreshes when an application description occurs; paint-
+only motion does not request descriptions merely to refresh diagnostics.
+Displayed adoption latency and stage counters describe the latest accepted
+Gallery candidate, not a benchmark distribution.
+
+This fixture is one Runtime and a set of in-app typed controls. It adds no
+permanent file watcher, style language, material/effect replacement, or
+cross-window atomic presentation promise. The Runtime's prepare/commit API can
+stage multiple Runtime snapshots; applications must prepare every target,
+abort prepared snapshots on any failure, and then commit while all target
+runtimes remain alive and between frames. Native windows may present those
+commits on different refreshes.
+
 ### Staging a replacement across runtimes
 
 Applications that apply one appearance to several independent Runtime

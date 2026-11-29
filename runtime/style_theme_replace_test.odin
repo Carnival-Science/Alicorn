@@ -161,6 +161,48 @@ test_live_theme_replacement_is_runtime_local :: proc(t: ^testing.T) {
 		"a separate runtime's window theme must remain unchanged")
 }
 
+@(test)
+test_multi_runtime_theme_preparation_failure_aborts_every_prepared_snapshot :: proc(t: ^testing.T) {
+	left := new_runtime(Rect{0, 0, 120, 80})
+	defer destroy_runtime(&left)
+	right := new_runtime(Rect{0, 0, 120, 80})
+	defer destroy_runtime(&right)
+	left_original := test_theme_for_live_replace(Color{0.2, 0.1, 0.1, 1})
+	right_original := test_theme_for_live_replace(Color{0.3, 0.1, 0.1, 1})
+	left_id := style_theme_register(&left, left_original)
+	right_id := style_theme_register(&right, right_original)
+	left_generation := style_theme_appearance_generation(&left, left_id)
+	right_generation := style_theme_appearance_generation(&right, right_id)
+	left_bytes := left.allocation_stats.persistent_requested_bytes_live
+	right_bytes := right.allocation_stats.persistent_requested_bytes_live
+
+	valid := test_theme_for_live_replace(Color{0.8, 0.2, 0.1, 1})
+	left_prepared, left_result := style_theme_replace_prepare(&left, left_id, valid)
+	testing.expect(t, left_result == .Prepared && left_prepared.valid,
+		"the first Runtime should stage its complete owned replacement")
+	if left_result != .Prepared { return }
+
+	invalid := test_theme_for_live_replace(Color{0.7, 0.2, 0.1, 1})
+	invalid.colors[int(Style_Color_Role.Text)].r = 2
+	right_prepared, right_result := style_theme_replace_prepare(&right, right_id, invalid)
+	if right_result == .Prepared { style_theme_replace_abort(&right_prepared) }
+	testing.expect(t, right_result == .Rejected,
+		"a later Runtime preparation failure must reject the candidate set")
+
+	style_theme_replace_abort(&left_prepared)
+	testing.expect(t, !left_prepared.valid,
+		"aborting the earlier prepared snapshot should release its owned replacement")
+	testing.expect(t, style_theme_color(&left, left_id, .Accent) == left_original.colors[int(Style_Color_Role.Accent)] &&
+		style_theme_color(&right, right_id, .Accent) == right_original.colors[int(Style_Color_Role.Accent)],
+		"a preparation failure must preserve every Runtime's last-good values")
+	testing.expect(t, style_theme_appearance_generation(&left, left_id) == left_generation &&
+		style_theme_appearance_generation(&right, right_id) == right_generation,
+		"failed multi-Runtime preparation must not advance appearance generations")
+	testing.expect(t, left.allocation_stats.persistent_requested_bytes_live == left_bytes &&
+		right.allocation_stats.persistent_requested_bytes_live == right_bytes,
+		"aborting a prepared replacement and rejecting another should release every candidate allocation")
+}
+
 test_theme_for_live_text_color :: proc(text_color: Color) -> Style_Theme {
 	theme := DEFAULT_STYLE_THEME
 	theme.colors[int(Style_Color_Role.Text)] = text_color
