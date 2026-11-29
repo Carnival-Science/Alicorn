@@ -5,6 +5,7 @@ struct View_Uniform {
 	physical_size: vec2<f32>,
 	origin_px: vec2<f32>,
 };
+const SHADOW_BOUNDARY_EPSILON: f32 = 0.0001;
 @group(0) @binding(0) var<uniform> view: View_Uniform;
 
 struct Shadow_Record {
@@ -68,10 +69,10 @@ fn rounded_rect_sdf(point: vec2<f32>, record: Shadow_Record) -> f32 {
 	if record.scale_kind.z < 1.5 {
 		// Exterior-only shadow: the surface face is painted afterward and
 		// deliberately occludes this layer even when that face is translucent.
-		if source_distance < 0.0 { return vec4<f32>(0.0); }
+		if source_distance < -SHADOW_BOUNDARY_EPSILON { return vec4<f32>(0.0); }
 		distance = max(shifted_distance, 0.0);
 	} else {
-		if source_distance > 0.0 { return vec4<f32>(0.0); }
+		if source_distance > SHADOW_BOUNDARY_EPSILON { return vec4<f32>(0.0); }
 		distance = max(-shifted_distance, 0.0);
 	}
 	if distance >= softness * 3.0 { return vec4<f32>(0.0); }

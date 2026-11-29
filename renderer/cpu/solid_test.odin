@@ -161,6 +161,24 @@ test_issue248_shadow_distance_field_and_bounded_support :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_issue248_shadow_edge_classification_is_stable_within_subpixel_epsilon :: proc(t: ^testing.T) {
+	shape := alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{9, 9, 9, 9})
+	command_bounds := alicorn.Rect{62, 82, 204, 48}
+	geometry := alicorn.Issue248_Surface_Effect_Geometry{
+		bounds=command_bounds, shape=shape, source_bounds={0, 0, 204, 48},
+	}
+	layer := alicorn.Issue248_Surface_Effect_Layer{
+		kind=.Inner_Shadow, color={0.006, 0.01, 0.016, 0.68},
+		offset={-2, -1}, softness=5, strength=0.68,
+	}
+	boundary_inside := Issue248_Shadow_Alpha(layer, geometry, shape, command_bounds, {}, {266-0.00005, 100})
+	boundary_outside := Issue248_Shadow_Alpha(layer, geometry, shape, command_bounds, {}, {266+0.00005, 100})
+	beyond_epsilon := Issue248_Shadow_Alpha(layer, geometry, shape, command_bounds, {}, {266+4*issue248_shadow_boundary_epsilon, 100})
+	testing.expect(t, boundary_inside == layer.strength && boundary_outside == layer.strength && beyond_epsilon == 0,
+		"inner-shadow edge classification should absorb only subpixel f32 noise while excluding real outside points")
+}
+
+@(test)
 test_issue248_shadow_mesh_preflight_and_paint_cache_inputs :: proc(t: ^testing.T) {
 	rt := alicorn.new_runtime({0, 0, 160, 120})
 	defer alicorn.destroy_runtime(&rt)

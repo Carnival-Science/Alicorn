@@ -15,6 +15,7 @@ Issue248_Shadow_GPU_Record :: struct {
 }
 
 ISSUE248_SHADOW_MAX_GPU_RECORDS :: 16384
+issue248_shadow_boundary_epsilon :: f32(0.0001)
 
 Issue248_Shadow_GPU_Record_Build :: proc(
 	rt: ^alicorn.Runtime,
@@ -102,7 +103,10 @@ Issue248_Shadow_Alpha :: proc(
 	if layer.kind == .Outer_Shadow {
 		// The source face is painted after an outer shadow and occludes its
 		// interior. Emit only its visible outside tail to bound mesh work.
-		if source_distance < 0 { return 0 }
+		// Keep near-zero classification stable when CPU and fragment shader
+		// arithmetic differ by a few f32 ULPs at shared raster edges. This is a
+		// logical-distance epsilon, far below a device pixel, not image tolerance.
+		if source_distance < -issue248_shadow_boundary_epsilon { return 0 }
 		distance := max(shifted_distance, 0)
 		if distance >= layer.softness*3 { return 0 }
 		distance /= layer.softness
@@ -110,7 +114,7 @@ Issue248_Shadow_Alpha :: proc(
 	}
 	// Inner shadows stay within the original face even when their cast offset
 	// moves the sampled rounded rectangle beyond that face.
-	if source_distance > 0 { return 0 }
+	if source_distance > issue248_shadow_boundary_epsilon { return 0 }
 	depth := max(-shifted_distance, 0)
 	if depth >= layer.softness*3 { return 0 }
 	distance := depth/layer.softness

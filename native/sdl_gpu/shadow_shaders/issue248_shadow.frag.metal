@@ -2,6 +2,8 @@
 
 using namespace metal;
 
+constant float SHADOW_BOUNDARY_EPSILON = 0.0001;
+
 struct ShadowRecord {
     float4 source_bounds;
     float4 corner_radii;
@@ -48,10 +50,10 @@ fragment float4 PSMain(
     if (record.scale_kind.z < 1.5) {
         // Exterior-only semantics: the owner face is painted after this layer
         // and deliberately occludes the shadow even when that face is translucent.
-        if (source_distance < 0.0) { return float4(0.0); }
+        if (source_distance < -SHADOW_BOUNDARY_EPSILON) { return float4(0.0); }
         distance = max(shifted_distance, 0.0);
     } else {
-        if (source_distance > 0.0) { return float4(0.0); }
+        if (source_distance > SHADOW_BOUNDARY_EPSILON) { return float4(0.0); }
         distance = max(-shifted_distance, 0.0);
     }
     if (distance >= softness * 3.0) { return float4(0.0); }
