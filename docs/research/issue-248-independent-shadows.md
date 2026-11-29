@@ -89,7 +89,8 @@ readback job that later fails its comparison.
 | Validator CPU-only preflight | Six paint-stream cases passed; fresh-runtime parity passed and the stroke/fill negative control was rejected |
 | Runtime settled idle | 100 idle polls caused no description, measurement, layout, paint, finalization, or persistent-allocation work |
 | Local SDL_GPU readback | Blocked before device creation: `The video driver did not add any displays` |
-| Metal / D3D12 / Vulkan readback and PPM review | Pending hosted runs |
+| D3D12 and Metal shadow readback | Passed all 9 fixture/scale captures per backend; max channel delta 1 |
+| Vulkan/lavapipe shadow readback | Not run by the current SDL_GPU workflow |
 | CPU/GPU time, vertex uploads, retained/peak memory, and integrated-GPU cost | Pending measurements |
 | Consumer visual review and production recommendation | Pending readback |
 
@@ -121,9 +122,24 @@ fringe, which extended beyond the row's layout bounds. The oracle now excludes
 the same conservative 1.25-device-pixel edge margin around descendant surfaces
 that it uses around the owner. An offline comparison of the archived 1.5× PPM
 with this margin excluded all remaining differences. A scale-aware regression
-test covers the margin at 1× and 2×; the hosted readback with this latest oracle
-is pending. This is a pixel-reference correction and does not change renderer
-output or acceptance tolerance.
+test covers the margin at 1× and 2×; the hosted readback with this latest
+oracle was pending at that point in the investigation. This is a pixel-reference
+correction and does not change renderer output or acceptance tolerance.
+
+The corrected hosted D3D12 run then passed all nine fixture/scale captures:
+65,884–277,954 reference samples per capture, no channels beyond tolerance,
+and maximum channel delta 1. The dedicated Metal readback step also passed all
+nine captures with the same tolerance, and the zero-strength negative control
+was rejected. Difference PPMs and performance counters are archived in the
+workflow artifacts.
+
+The broader Windows and macOS foundation jobs subsequently reached the
+retained-effect benchmark build and failed because its older fill/stroke-only
+switch did not handle the newly added shadow enum cases. The benchmark lowerer
+now explicitly rejects shadow layers, which are outside that benchmark's
+scope. `tools/bench_material.sh --issue248-retention-only` compiled and ran
+locally after the correction; the hosted foundation rerun is pending. This
+compile integration issue did not block the dedicated GPU shadow readbacks.
 
 ## Gates before any GO beyond experimentation
 
