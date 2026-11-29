@@ -116,6 +116,13 @@ state: struct {
 	issue248_direct_submission_serial, issue248_retained_submission_serial: u64,
 	issue248_webgpu_parity_passed, issue248_webgpu_retirement_passed: bool,
 	issue248_webgpu_gradient_shader_used: bool,
+	issue248_narrow_runtime: alicorn.Runtime,
+	issue248_narrow_runtime_ready: bool,
+	issue248_narrow_compositor: webgpu_renderer.WebGPU_Compositor,
+	issue248_narrow_texture: wgpu.Texture,
+	issue248_narrow_view: wgpu.TextureView,
+	issue248_narrow_submission_serial: u64,
+	issue248_webgpu_narrow_shader_used: bool,
 	presenter: webgpu_renderer.WebGPU_Presenter,
 	presenter_created, presenter_destroyed, presenter_completion_passed, presenter_pixel_parity_passed: bool,
 	presenter_submission: webgpu_renderer.WebGPU_Submission,
@@ -424,23 +431,30 @@ on_queue_work_done :: proc "c" (status:wgpu.QueueWorkDoneStatus, message:wgpu.St
 	state.queue_work_done_pending = false
 	state.queue_work_done = true
 	state.queue_work_done_ok = status == .Success
-	if state.issue248_direct_submission_serial > 0 && state.issue248_retained_submission_serial > 0 && status == .Success {
+	if state.issue248_direct_submission_serial > 0 && state.issue248_retained_submission_serial > 0 &&
+	   state.issue248_narrow_submission_serial > 0 && status == .Success {
 		direct_complete := webgpu_renderer.Compositor_Complete_Submission(
 			&state.issue248_direct_compositor, state.issue248_direct_submission_serial,
 		)
 		retained_complete := webgpu_renderer.Compositor_Complete_Submission(
 			&state.issue248_retained_compositor, state.issue248_retained_submission_serial,
 		)
-		state.issue248_webgpu_retirement_passed = direct_complete && retained_complete &&
+		narrow_complete := webgpu_renderer.Compositor_Complete_Submission(
+			&state.issue248_narrow_compositor, state.issue248_narrow_submission_serial,
+		)
+		state.issue248_webgpu_retirement_passed = direct_complete && retained_complete && narrow_complete &&
 			len(state.issue248_direct_compositor.surfaces.retired) == 0 &&
-			len(state.issue248_retained_compositor.surfaces.retired) == 0
+			len(state.issue248_retained_compositor.surfaces.retired) == 0 &&
+			len(state.issue248_narrow_compositor.surfaces.retired) == 0
 		if !state.issue248_webgpu_retirement_passed { state.queue_work_done_ok = false }
 		fmt.println("[webgpu-feasibility] issue248 WebGPU compositor ownership/retirement",
 			"PASS" if state.issue248_webgpu_retirement_passed else "FAIL",
 			"direct_serial", state.issue248_direct_submission_serial,
 			"retained_serial", state.issue248_retained_submission_serial,
+			"narrow_serial", state.issue248_narrow_submission_serial,
 			"direct_retired", len(state.issue248_direct_compositor.surfaces.retired),
-			"retained_retired", len(state.issue248_retained_compositor.surfaces.retired))
+			"retained_retired", len(state.issue248_retained_compositor.surfaces.retired),
+			"narrow_retired", len(state.issue248_narrow_compositor.surfaces.retired))
 	}
 	if state.backdrop_completion_serial > 0 && status == .Success {
 		if !webgpu_renderer.Compositor_Complete_Submission(&state.backdrop_compositor, state.backdrop_completion_serial) {
@@ -786,6 +800,7 @@ finish :: proc() {
 	webgpu_renderer.Compositor_Destroy(&state.backdrop_compositor)
 	webgpu_renderer.Compositor_Destroy(&state.issue248_direct_compositor)
 	webgpu_renderer.Compositor_Destroy(&state.issue248_retained_compositor)
+	webgpu_renderer.Compositor_Destroy(&state.issue248_narrow_compositor)
 	if state.presenter_created {
 		if !webgpu_renderer.WebGPU_Presenter_Destroy(&state.presenter) {
 			fmt.println("[webgpu-feasibility] host-owned presenter still has pending frames at shutdown")
@@ -825,6 +840,10 @@ finish :: proc() {
 		alicorn.destroy_runtime(&state.issue248_retained_runtime)
 		state.issue248_retained_runtime_ready = false
 	}
+	if state.issue248_narrow_runtime_ready {
+		alicorn.destroy_runtime(&state.issue248_narrow_runtime)
+		state.issue248_narrow_runtime_ready = false
+	}
 	if state.controlled_text_readback.runtime_ready {
 		alicorn.destroy_runtime(&state.controlled_text_readback.runtime)
 		state.controlled_text_readback.runtime_ready = false
@@ -847,6 +866,8 @@ finish :: proc() {
 	if state.issue248_direct_texture != nil { wgpu.TextureDestroy(state.issue248_direct_texture); wgpu.TextureRelease(state.issue248_direct_texture) }
 	if state.issue248_retained_view != nil { wgpu.TextureViewRelease(state.issue248_retained_view) }
 	if state.issue248_retained_texture != nil { wgpu.TextureDestroy(state.issue248_retained_texture); wgpu.TextureRelease(state.issue248_retained_texture) }
+	if state.issue248_narrow_view != nil { wgpu.TextureViewRelease(state.issue248_narrow_view) }
+	if state.issue248_narrow_texture != nil { wgpu.TextureDestroy(state.issue248_narrow_texture); wgpu.TextureRelease(state.issue248_narrow_texture) }
 	if state.text_offscreen_view != nil { wgpu.TextureViewRelease(state.text_offscreen_view) }
 	if state.text_offscreen_texture != nil { wgpu.TextureDestroy(state.text_offscreen_texture); wgpu.TextureRelease(state.text_offscreen_texture) }
 	if state.controlled_text_readback.view != nil { wgpu.TextureViewRelease(state.controlled_text_readback.view) }

@@ -353,6 +353,7 @@ jobs:
             ./out/issue248_webgpu_smoke --backend=vulkan 2>&1 | tee out/issue248-webgpu-vulkan.txt
           grep -Fq 'retained issue248 effect readback PASS' out/issue248-webgpu-vulkan.txt
           grep -Fq 'issue248_webgpu_composition_parity RESULT PASS' out/issue248-webgpu-vulkan.txt
+          grep -Fq 'issue248 close-stop midpoint RESULT PASS' out/issue248-webgpu-vulkan.txt
           grep -Fq 'issue248 WebGPU compositor ownership/retirement PASS' out/issue248-webgpu-vulkan.txt
           grep -Fq 'async RGBA8 readback effects PASS' out/issue248-webgpu-vulkan.txt
       - name: Upload native WebGPU retained-effects evidence

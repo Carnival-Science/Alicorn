@@ -25,6 +25,7 @@ const markers = [
   ['readback-material', 'rounded accessibility-material readback PASS'],
   ['readback-issue248', 'retained issue248 effect readback PASS'],
   ['readback-issue248-parity', 'issue248_webgpu_composition_parity RESULT PASS'],
+  ['readback-issue248-close-stop', 'issue248 close-stop midpoint RESULT PASS'],
   ['controlled-text-readback', 'controlled text field GPU readback PASS'],
 ];
 

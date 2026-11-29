@@ -233,25 +233,40 @@ against CPU tessellation differed in 68 pixels (maximum channel delta 127).
 This case places a 5e-7-wide stop interval across a one-logical-unit surface;
 the resulting tessellated CPU band is below raster coverage precision, while
 the fragment shader evaluates the pixel center. The validator now treats that
-case as a dedicated shader interpolation probe: it checks that the 1x pixel is
-the expected midpoint and saves the CPU image as a diagnostic, while retaining
-pixel parity checks for the ordinary gradient fixtures. The updated probe still
-needs a physical Metal rerun; the midpoint assertion was not reached in the
-reported run because the old parity assertion returned first.
+case as a dedicated shader interpolation probe: it checks the 1x shader output
+against the analytically expected midpoint and saves the CPU image as a
+diagnostic, while retaining pixel parity checks for ordinary gradient fixtures.
+The user subsequently reported a successful physical Metal run of this revised
+midpoint check. That result is accepted as Metal evidence; it has not been
+independently rerun in this worktree.
 
-The local regression checks pass: `odin test runtime` (541/541),
-`odin test renderer/cpu` (30/30), `odin test native/sdl_gpu` (159/159), and
-`odin test renderer/webgpu` (10/10).
-Native host and WebGPU feasibility example type checks pass, and the native
-validation executable builds. Its SDL_GPU readback could not run in this
-isolated process because SDL's Cocoa driver reports that no displays were
-added. WebGPU native/browser pixel validation remains outstanding. DXIL and
-SPIR-V shader artifacts are still absent, so D3D12/Vulkan shader execution
-remains unverified. The documented `tools/test.sh` also stops at the AccessKit
-checkout preflight because this worktree's `.deps/odin-accesskit` symlink
-points to a directory whose Git metadata is invalid; the focused tests above
-were run directly with the available cached AccessKit library. These changes
-do not complete Phase A.
+The WebGPU close-stop fixture had the same oracle-boundary bug: it read the
+midpoint from the CPU-reference texture and included the subpixel case in the
+full-frame comparison. The validator now renders the narrow gradient in a
+separate retained runtime/compositor/texture, reads the shader-rendered pixel
+from its own staging slot, and checks that a gradient draw used the shader.
+Ordinary direct-vs-shader full-frame parity remains strict and unchanged. A
+successful native or browser WebGPU execution of this corrected fixture is
+still required before accepting WebGPU.
+
+The local regression checks from the preceding phase passed: `odin test
+runtime` (541/541), `odin test renderer/cpu` (30/30), `odin test
+native/sdl_gpu` (159/159), and `odin test renderer/webgpu` (10/10). For this
+follow-up, `odin test renderer/webgpu` again passed 10/10; native and
+`js_wasm32` `odin check examples/15_webgpu_feasibility` passed; and `node
+--check tools/webgpu_browser_smoke.js` passed. The updated native
+readback executable built with the cached native libraries. It could not run in
+this isolated process because SDL's Cocoa driver reports that no displays were
+added. The documented native build helper also stops before compilation because
+this worktree's `.deps/odin-accesskit` checkout has invalid Git metadata. The
+browser build is blocked because `wasm-ld` is not installed. WebGPU native and
+browser pixel validation therefore remain outstanding until the corrected
+executable is run. DXIL and SPIR-V shader artifacts are still absent, so
+D3D12/Vulkan SDL_GPU shader execution remains unverified. The documented
+`tools/test.sh` also stops at the AccessKit checkout preflight because this
+worktree's `.deps/odin-accesskit` symlink points to a directory whose Git
+metadata is invalid; the focused tests above were run directly with the
+available cached AccessKit library. These changes do not complete Phase A.
 
 Required fixtures for the bounded linear phase:
 

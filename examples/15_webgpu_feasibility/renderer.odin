@@ -570,19 +570,37 @@ issue248_webgpu_parity_describe :: proc(
 		return false
 	}
 	alicorn.surface_end(&ui)
-	// A one-pixel root sibling samples t=0.5 exactly. The two middle stops are
-	// valid but less than 1e-6 apart, catching shader denominator clamps that
-	// disagree with CPU tessellation.
-	narrow_gradient := issue248_webgpu_narrow_gradient()
-	narrow_owner := alicorn.surface_begin(
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	return true
+}
+
+// Keep the subpixel stop interval out of direct-vs-retained full-frame parity.
+// CPU tessellation cannot rasterize its 5e-7-wide band on a one-pixel surface;
+// this dedicated scene instead checks the WebGPU fragment shader's actual
+// center sample against the analytically expected midpoint.
+issue248_webgpu_narrow_gradient_describe :: proc(rt: ^alicorn.Runtime) -> bool {
+	if rt == nil { return false }
+	alicorn.invalidate_root(rt, "issue 248 WebGPU close-stop shader probe")
+	ui, should_build := alicorn.begin_frame(rt)
+	if !should_build { return false }
+	alicorn.container_begin(
+		&ui, .Root,
+		key=alicorn.key_string("issue248-webgpu-narrow-gradient-root"),
+		style=alicorn.layout_style(.Column, width=f32(READBACK_WIDTH), height=f32(READBACK_HEIGHT)),
+		color=alicorn.Color{0.035, 0.045, 0.065, 1},
+	)
+	gradient := issue248_webgpu_narrow_gradient()
+	owner := alicorn.surface_begin(
 		&ui, alicorn.surface_core_color_role(.Surface),
 		key=alicorn.key_string("issue248-webgpu-narrow-gradient"),
 		style=alicorn.layout_style(.Column, width=1, height=1, clip=true),
-		fill=narrow_gradient.stops[0].color,
+		shape=alicorn.Surface_Shape{kind=.Rectangle},
+		fill=gradient.stops[0].color,
 		label="closely spaced gradient stops",
 	)
-	if narrow_owner == 0 || !alicorn.issue248_surface_gradient_set(rt, narrow_owner, narrow_gradient) ||
-	   !alicorn.position_child(&ui, narrow_owner, alicorn.positioned(0, 0, clip=true)) {
+	if owner == 0 || !alicorn.issue248_surface_gradient_set(rt, owner, gradient) ||
+	   !alicorn.position_child(&ui, owner, alicorn.positioned(0, 0, clip=true)) {
 		return false
 	}
 	alicorn.surface_end(&ui)
@@ -600,12 +618,21 @@ issue248_webgpu_parity_init :: proc() {
 	   !issue248_webgpu_parity_describe(&state.issue248_retained_runtime, true) {
 		fmt.panicf("issue 248 WebGPU direct/effect parity scene description failed")
 	}
+	state.issue248_narrow_runtime = alicorn.new_runtime(alicorn.Rect{0, 0,
+		f32(READBACK_WIDTH), f32(READBACK_HEIGHT)})
+	state.issue248_narrow_runtime_ready = true
+	if !issue248_webgpu_narrow_gradient_describe(&state.issue248_narrow_runtime) {
+		fmt.panicf("issue 248 WebGPU close-stop shader probe description failed")
+	}
 	direct_compositor, direct_ok := webgpu_renderer.Compositor_Create(state.device, state.queue, .RGBA8Unorm)
 	if !direct_ok { fmt.panicf("issue 248 WebGPU direct parity compositor creation failed") }
 	state.issue248_direct_compositor = direct_compositor
 	retained_compositor, retained_ok := webgpu_renderer.Compositor_Create(state.device, state.queue, .RGBA8Unorm)
 	if !retained_ok { fmt.panicf("issue 248 WebGPU retained parity compositor creation failed") }
 	state.issue248_retained_compositor = retained_compositor
+	narrow_compositor, narrow_ok := webgpu_renderer.Compositor_Create(state.device, state.queue, .RGBA8Unorm)
+	if !narrow_ok { fmt.panicf("issue 248 WebGPU close-stop compositor creation failed") }
+	state.issue248_narrow_compositor = narrow_compositor
 	state.issue248_direct_texture = wgpu.DeviceCreateTexture(state.device, &wgpu.TextureDescriptor{
 		label="issue 248 direct-composition parity readback", usage={.RenderAttachment, .CopySrc}, dimension=._2D,
 		size={width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1},
@@ -618,8 +645,15 @@ issue248_webgpu_parity_init :: proc() {
 		format=.RGBA8Unorm, mipLevelCount=1, sampleCount=1,
 	})
 	state.issue248_retained_view = wgpu.TextureCreateView(state.issue248_retained_texture)
+	state.issue248_narrow_texture = wgpu.DeviceCreateTexture(state.device, &wgpu.TextureDescriptor{
+		label="issue 248 WebGPU close-stop shader readback", usage={.RenderAttachment, .CopySrc}, dimension=._2D,
+		size={width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1},
+		format=.RGBA8Unorm, mipLevelCount=1, sampleCount=1,
+	})
+	state.issue248_narrow_view = wgpu.TextureCreateView(state.issue248_narrow_texture)
 	if state.issue248_direct_texture == nil || state.issue248_direct_view == nil ||
-	   state.issue248_retained_texture == nil || state.issue248_retained_view == nil {
+	   state.issue248_retained_texture == nil || state.issue248_retained_view == nil ||
+	   state.issue248_narrow_texture == nil || state.issue248_narrow_view == nil {
 		fmt.panicf("issue 248 WebGPU parity texture creation failed")
 	}
 }
@@ -661,6 +695,24 @@ issue248_webgpu_parity_encode :: proc(encoder: wgpu.CommandEncoder) {
 		state.issue248_retained_view, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
 		encoder, true, wgpu.Color{0.035, 0.045, 0.065, 1},
 	); result != .Ok { fmt.panicf("issue 248 WebGPU retained parity encode failed: %v", result) }
+	narrow_display, narrow_display_ok := alicorn.paint_display_list(&state.issue248_narrow_runtime)
+	if !narrow_display_ok { fmt.panicf("issue 248 WebGPU close-stop display list unavailable") }
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.issue248_narrow_compositor, &state.issue248_narrow_runtime, narrow_display,
+		READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+	); result != .Ok { fmt.panicf("issue 248 WebGPU close-stop prepare failed: %v", result) }
+	state.issue248_webgpu_narrow_shader_used = false
+	for draw in state.issue248_narrow_compositor.solid.draws {
+		if draw.gradient_index > 0 { state.issue248_webgpu_narrow_shader_used = true }
+	}
+	if !state.issue248_webgpu_narrow_shader_used {
+		fmt.panicf("issue 248 WebGPU close-stop probe did not use the gradient shader")
+	}
+	if result := webgpu_renderer.Compositor_Encode(
+		&state.issue248_narrow_compositor, &state.issue248_narrow_runtime, narrow_display,
+		state.issue248_narrow_view, READBACK_WIDTH, READBACK_HEIGHT, 1, 1,
+		encoder, true, wgpu.Color{0.035, 0.045, 0.065, 1},
+	); result != .Ok { fmt.panicf("issue 248 WebGPU close-stop encode failed: %v", result) }
 	layout := wgpu.TexelCopyBufferLayout{bytesPerRow=READBACK_BYTES_PER_ROW, rowsPerImage=READBACK_HEIGHT}
 	direct_layout := layout
 	direct_layout.offset = 17*READBACK_BUFFER_BYTES
@@ -673,6 +725,12 @@ issue248_webgpu_parity_encode :: proc(encoder: wgpu.CommandEncoder) {
 	retained_source := wgpu.TexelCopyTextureInfo{texture=state.issue248_retained_texture, aspect=.All}
 	retained_destination := wgpu.TexelCopyBufferInfo{layout=retained_layout, buffer=state.readback_buffer}
 	wgpu.CommandEncoderCopyTextureToBuffer(encoder, &retained_source, &retained_destination,
+		&wgpu.Extent3D{width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1})
+	narrow_layout := layout
+	narrow_layout.offset = 19*READBACK_BUFFER_BYTES
+	narrow_source := wgpu.TexelCopyTextureInfo{texture=state.issue248_narrow_texture, aspect=.All}
+	narrow_destination := wgpu.TexelCopyBufferInfo{layout=narrow_layout, buffer=state.readback_buffer}
+	wgpu.CommandEncoderCopyTextureToBuffer(encoder, &narrow_source, &narrow_destination,
 		&wgpu.Extent3D{width=READBACK_WIDTH, height=READBACK_HEIGHT, depthOrArrayLayers=1})
 }
 
@@ -699,12 +757,13 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	if len(pixels) < READBACK_TOTAL_BYTES { return false }
 	direct_start := 17*READBACK_BUFFER_BYTES
 	retained_start := 18*READBACK_BUFFER_BYTES
+	narrow_start := 19*READBACK_BUFFER_BYTES
 	direct := pixels[direct_start:direct_start+READBACK_BUFFER_BYTES]
 	retained := pixels[retained_start:retained_start+READBACK_BUFFER_BYTES]
 	equal, different_pixels, max_delta := issue248_webgpu_compare_images(direct, retained)
 	gradient_left := offscreen_pixel(pixels, 10, 54, direct_start)
 	gradient_right := offscreen_pixel(pixels, 53, 54, direct_start)
-	narrow_midpoint := offscreen_pixel(pixels, 0, 0, direct_start)
+	narrow_midpoint := offscreen_pixel(pixels, 0, 0, narrow_start)
 	gradient_visible := false
 	for channel in 0..<3 {
 		if abs(int(gradient_left[channel])-int(gradient_right[channel])) > 40 { gradient_visible = true }
@@ -716,7 +775,7 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	negative_rejected := !negative_equal && negative_differences > 0
 	narrow_midpoint_ok := offscreen_pixel_near(narrow_midpoint, [4]u8{128, 128, 128, 255}, 2)
 	pass := equal && negative_rejected && state.issue248_webgpu_gradient_shader_used &&
-		gradient_visible && narrow_midpoint_ok
+		gradient_visible && state.issue248_webgpu_narrow_shader_used && narrow_midpoint_ok
 	fmt.println("[webgpu-feasibility] issue248_webgpu_composition_parity RESULT", "PASS" if pass else "FAIL",
 		"different_pixels_gt_1", different_pixels, "max_channel_delta", max_delta,
 		"negative_control_rejected", negative_rejected, "scenes", "direct-vs-retained",
@@ -725,7 +784,9 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 		"shader_draw", state.issue248_webgpu_gradient_shader_used, "cpu_tessellation_reference", true,
 		"gradient_visible", gradient_visible, "left", gradient_left, "right", gradient_right)
 	fmt.println("[webgpu-feasibility] issue248 close-stop midpoint RESULT", "PASS" if narrow_midpoint_ok else "FAIL",
-		"pixel", narrow_midpoint, "expected", [4]u8{128, 128, 128, 255})
+		"shader_draw", state.issue248_webgpu_narrow_shader_used,
+		"source", "isolated narrow-gradient shader render", "pixel", narrow_midpoint,
+		"expected", [4]u8{128, 128, 128, 255})
 	state.issue248_webgpu_parity_passed = pass
 	return pass
 }
@@ -1083,7 +1144,11 @@ start_offscreen_readback :: proc() {
 	state.issue248_retained_submission_serial = webgpu_renderer.Compositor_Commit_Submission(
 		&state.issue248_retained_compositor, &state.issue248_retained_runtime,
 	)
-	if state.issue248_direct_submission_serial == 0 || state.issue248_retained_submission_serial == 0 {
+	state.issue248_narrow_submission_serial = webgpu_renderer.Compositor_Commit_Submission(
+		&state.issue248_narrow_compositor, &state.issue248_narrow_runtime,
+	)
+	if state.issue248_direct_submission_serial == 0 || state.issue248_retained_submission_serial == 0 ||
+	   state.issue248_narrow_submission_serial == 0 {
 		fmt.panicf("issue 248 WebGPU parity compositors did not commit their submitted frames")
 	}
 	when FEASIBILITY_TEST_WEBGPU_PRESENTER {
