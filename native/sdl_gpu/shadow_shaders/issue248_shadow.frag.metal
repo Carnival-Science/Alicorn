@@ -15,7 +15,7 @@ struct FragmentInput {
     float2 uv [[user(locn1)]];
 };
 
-float rounded_rect_sdf(float2 point, constant ShadowRecord& record)
+float rounded_rect_sdf(float2 point, const device ShadowRecord& record)
 {
     float2 local = point - record.source_bounds.xy;
     float2 half_size = record.source_bounds.zw * 0.5;

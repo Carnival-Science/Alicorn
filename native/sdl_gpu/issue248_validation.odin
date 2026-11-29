@@ -358,13 +358,17 @@ issue248_shadow_gpu_describe :: proc(
 		color=ISSUE248_VALIDATION_BACKGROUND,
 	)
 	width, height, shape, fill, stack := issue248_shadow_fixture_geometry(fixture)
-	group := alicorn.container_begin(
-		&ui, .Container,
-		label="issue248-shadow-opacity-group",
-		key=alicorn.key_string("issue248-shadow-opacity-group"),
-		style=alicorn.layout_style(.Column, width=width, height=height),
-	)
-	if group == 0 { return 0, false }
+	nested_translucent := fixture == .Nested_Translucent_Hardware_Control
+	group := alicorn.Node_ID(0)
+	if nested_translucent {
+		group = alicorn.container_begin(
+			&ui, .Container,
+			label="issue248-shadow-opacity-group",
+			key=alicorn.key_string("issue248-shadow-opacity-group"),
+			style=alicorn.layout_style(.Column, width=width, height=height),
+		)
+		if group == 0 { return 0, false }
+	}
 	if zero_shadow {
 		for index in 0..<int(stack.count) { stack.layers[index].strength = 0 }
 	}
@@ -457,19 +461,21 @@ issue248_shadow_gpu_describe :: proc(
 	x, y := f32(62), f32(50)
 	if fixture == .Recessed_Meter { y = 82 }
 	if fixture == .Hardware_Control || fixture == .Nested_Translucent_Hardware_Control { x, y = 116, 74 }
-	owner_opacity := f32(1)
-	if fixture == .Nested_Translucent_Hardware_Control { owner_opacity = 0.65 }
-	if !alicorn.position_child(&ui, owner, alicorn.positioned(x, y, clip=true, opacity=owner_opacity)) {
+	owner_placement := alicorn.positioned(x, y, clip=true)
+	if nested_translucent { owner_placement.opacity = 0.65 }
+	if !alicorn.position_child(&ui, owner, owner_placement) {
 		return owner, false
 	}
 	alicorn.surface_end(&ui)
-	alicorn.container_end(&ui)
-	if !alicorn.position_child(&ui, group, alicorn.positioned(0, 0)) {
-		return owner, false
+	if nested_translucent {
+		alicorn.container_end(&ui)
+		if !alicorn.position_child(&ui, group, alicorn.positioned(0, 0)) {
+			return owner, false
+		}
 	}
 	alicorn.container_end(&ui)
 	alicorn.end_frame(&ui)
-	if fixture == .Nested_Translucent_Hardware_Control {
+	if nested_translucent {
 		group_handle, group_status := alicorn.motion_owner_begin(rt, group)
 		config := alicorn.Motion_Config{omega=12, position_tolerance=0.001, velocity_tolerance=0.001}
 		if group_status != .Ok || alicorn.motion_clock_set_time(rt, alicorn.Motion_Time(0)) != .Ok ||

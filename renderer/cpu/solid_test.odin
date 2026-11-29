@@ -233,6 +233,85 @@ test_issue248_shadow_gpu_quad_record_includes_nested_opacity :: proc(t: ^testing
 }
 
 @(test)
+test_issue248_shader_shadow_parameters_do_not_invalidate_mesh :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime({0, 0, 160, 120})
+	defer alicorn.destroy_runtime(&rt)
+	stack := alicorn.Issue248_Surface_Effect_Stack{count=1, layers=[4]alicorn.Issue248_Surface_Effect_Layer{
+		{kind=.Outer_Shadow, color={0.01, 0.02, 0.03, 0.7}, offset={3, 4}, softness=5, strength=0.8},
+		{}, {}, {},
+	}}
+	owner := issue248_shadow_cpu_fixture(&rt, stack)
+	view, view_ok := alicorn.paint_display_list(&rt)
+	initial := Solid_Surface_Mesh_Fingerprint(
+		&rt, view.commands, 1, 1, 160, 120, shader_shadow_enabled=true,
+	)
+	shadow_command := alicorn.Paint_Command{}
+	found := false
+	for command in view.commands {
+		if command.owner == owner && command.issue248_effect_layer_index == 1 {
+			shadow_command, found = command, true
+			break
+		}
+	}
+	initial_record, initial_record_ok := Issue248_Shadow_GPU_Record_Build(&rt, shadow_command, 1, 1)
+	stack.layers[0].color = {0.12, 0.48, 0.76, 0.3}
+	stack.layers[0].strength = 0.4
+	set_ok := alicorn.issue248_surface_effect_stack_set(&rt, owner, stack)
+	alicorn.update_paint(&rt)
+	updated_view, updated_view_ok := alicorn.paint_display_list(&rt)
+	updated := Solid_Surface_Mesh_Fingerprint(
+		&rt, updated_view.commands, 1, 1, 160, 120, shader_shadow_enabled=true,
+	)
+	updated_command := alicorn.Paint_Command{}
+	for command in updated_view.commands {
+		if command.owner == owner && command.issue248_effect_layer_index == 1 {
+			updated_command = command
+			break
+		}
+	}
+	updated_record, updated_record_ok := Issue248_Shadow_GPU_Record_Build(&rt, updated_command, 1, 1)
+	parameter_changed := initial_record_ok && updated_record_ok &&
+		(initial_record.color != updated_record.color || initial_record.effect != updated_record.effect)
+	geometry_stack := stack
+	geometry_stack.layers[0].softness += 2
+	geometry_set_ok := alicorn.issue248_surface_effect_stack_set(&rt, owner, geometry_stack)
+	alicorn.update_paint(&rt)
+	geometry_view, geometry_view_ok := alicorn.paint_display_list(&rt)
+	geometry_changed := Solid_Surface_Mesh_Fingerprint(
+		&rt, geometry_view.commands, 1, 1, 160, 120, shader_shadow_enabled=true,
+	) != updated
+	zero_stack := geometry_stack
+	zero_stack.layers[0].strength = 0
+	zero_set_ok := alicorn.issue248_surface_effect_stack_set(&rt, owner, zero_stack)
+	alicorn.update_paint(&rt)
+	zero_view, zero_view_ok := alicorn.paint_display_list(&rt)
+	zero_command := alicorn.Paint_Command{}
+	for command in zero_view.commands {
+		if command.owner == owner && command.issue248_effect_layer_index == 1 {
+			zero_command = command
+			break
+		}
+	}
+	zero_record, zero_record_ok := Issue248_Shadow_GPU_Record_Build(&rt, zero_command, 1, 1)
+	zero_geometry := Solid_Surface_Mesh_Fingerprint(
+		&rt, zero_view.commands, 1, 1, 160, 120, shader_shadow_enabled=true,
+	) == Solid_Surface_Mesh_Fingerprint(
+		&rt, geometry_view.commands, 1, 1, 160, 120, shader_shadow_enabled=true,
+	)
+	testing.expectf(t, view_ok && found && set_ok && updated_view_ok,
+		"shadow setup: view=%v found=%v set=%v updated_view=%v", view_ok, found, set_ok, updated_view_ok)
+	testing.expectf(t, initial == updated,
+		"shader shadow parameter edit changed mesh fingerprint: before=%d after=%d", initial, updated)
+	testing.expectf(t, parameter_changed,
+		"shader shadow GPU record did not change: initial_ok=%v updated_ok=%v initial=%v updated=%v",
+		initial_record_ok, updated_record_ok, initial_record, updated_record)
+	testing.expect(t, geometry_set_ok && geometry_view_ok && geometry_changed,
+		"shader shadow softness that changes its bounded geometry must invalidate the mesh")
+	testing.expect(t, zero_set_ok && zero_view_ok && zero_record_ok && zero_record.effect[3] == 0 && zero_geometry,
+		"zero-strength shader shadows keep a stable no-op record and bounded mesh")
+}
+
+@(test)
 test_solid_surface_unbounded_mesh_keeps_full_local_geometry :: proc(t: ^testing.T) {
 	rt := alicorn.new_runtime({0, 0, 80, 60})
 	defer alicorn.destroy_runtime(&rt)

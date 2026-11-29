@@ -759,6 +759,110 @@ issue248_webgpu_shadow_encode :: proc(encoder: wgpu.CommandEncoder) {
 		READBACK_WIDTH, READBACK_HEIGHT, SHADOW_SCALE, SHADOW_SCALE,
 		enable_issue248_shadow_shader=true,
 	); result != .Ok { fmt.panicf("issue 248 WebGPU shadow shader prepare failed: %v", result) }
+	shadow_owner := alicorn.Node_ID(0)
+	for command in display.commands {
+		if alicorn.paint_command_is_surface(command) && command.issue248_effect_layer_index == 1 {
+			shadow_owner = command.owner
+			break
+		}
+	}
+	outer_layer, _, outer_ok := alicorn.issue248_surface_effect_layer_resolve(
+		&state.issue248_shadow_runtime, shadow_owner, 1,
+	)
+	inner_layer, _, inner_ok := alicorn.issue248_surface_effect_layer_resolve(
+		&state.issue248_shadow_runtime, shadow_owner, 2,
+	)
+	if shadow_owner == 0 || !outer_ok || !inner_ok {
+		fmt.panicf("issue 248 WebGPU shadow update fixture could not resolve both layers")
+	}
+	mesh_rebuilds_before_edit := state.issue248_shadow_shader_compositor.solid.mesh_rebuild_count
+	vertex_uploads_before_edit := state.issue248_shadow_shader_compositor.solid.vertex_upload_count
+	shadow_uploads_before_edit := state.issue248_shadow_shader_compositor.solid.shadow_record_upload_count
+	outer_layer.color = {0.74, 0.31, 0.88, 0.57}
+	outer_layer.strength *= 0.83
+	updated_stack := alicorn.Issue248_Surface_Effect_Stack{
+		count=2,
+		layers=[4]alicorn.Issue248_Surface_Effect_Layer{outer_layer, inner_layer, {}, {}},
+	}
+	if !alicorn.issue248_surface_effect_stack_set(&state.issue248_shadow_runtime, shadow_owner, updated_stack) {
+		fmt.panicf("issue 248 WebGPU shadow parameter edit was rejected")
+	}
+	alicorn.update_paint(&state.issue248_shadow_runtime)
+	display, display_ok = alicorn.paint_display_list(&state.issue248_shadow_runtime)
+	if !display_ok { fmt.panicf("issue 248 WebGPU updated shadow display list unavailable") }
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.issue248_shadow_shader_compositor, &state.issue248_shadow_runtime, display,
+		READBACK_WIDTH, READBACK_HEIGHT, SHADOW_SCALE, SHADOW_SCALE,
+		enable_issue248_shadow_shader=true,
+	); result != .Ok { fmt.panicf("issue 248 WebGPU updated shadow prepare failed: %v", result) }
+	if state.issue248_shadow_shader_compositor.solid.mesh_rebuild_count != mesh_rebuilds_before_edit ||
+	   state.issue248_shadow_shader_compositor.solid.vertex_upload_count != vertex_uploads_before_edit ||
+	   state.issue248_shadow_shader_compositor.solid.shadow_record_upload_count != shadow_uploads_before_edit+1 {
+		fmt.panicf("issue 248 WebGPU shadow color/strength edit locality failed: mesh %d→%d vertices %d→%d records %d→%d",
+			mesh_rebuilds_before_edit, state.issue248_shadow_shader_compositor.solid.mesh_rebuild_count,
+			vertex_uploads_before_edit, state.issue248_shadow_shader_compositor.solid.vertex_upload_count,
+			shadow_uploads_before_edit, state.issue248_shadow_shader_compositor.solid.shadow_record_upload_count)
+	}
+	zero_stack := updated_stack
+	for layer_index in 0..<int(zero_stack.count) { zero_stack.layers[layer_index].strength = 0 }
+	if !alicorn.issue248_surface_effect_stack_set(&state.issue248_shadow_runtime, shadow_owner, zero_stack) {
+		fmt.panicf("issue 248 WebGPU zero-strength shadow edit was rejected")
+	}
+	alicorn.update_paint(&state.issue248_shadow_runtime)
+	display, display_ok = alicorn.paint_display_list(&state.issue248_shadow_runtime)
+	if !display_ok { fmt.panicf("issue 248 WebGPU zero-strength display list unavailable") }
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.issue248_shadow_shader_compositor, &state.issue248_shadow_runtime, display,
+		READBACK_WIDTH, READBACK_HEIGHT, SHADOW_SCALE, SHADOW_SCALE,
+		enable_issue248_shadow_shader=true,
+	); result != .Ok { fmt.panicf("issue 248 WebGPU zero-strength prepare failed: %v", result) }
+	zero_draws := 0
+	zero_draws_hidden := true
+	for draw in state.issue248_shadow_shader_compositor.solid.draws {
+		if draw.shadow_index > 0 {
+			zero_draws += 1
+			if draw.vertex_count != 0 { zero_draws_hidden = false }
+		}
+	}
+	if zero_draws == 0 || !zero_draws_hidden ||
+	   state.issue248_shadow_shader_compositor.solid.mesh_rebuild_count != mesh_rebuilds_before_edit ||
+	   state.issue248_shadow_shader_compositor.solid.vertex_upload_count != vertex_uploads_before_edit ||
+	   state.issue248_shadow_shader_compositor.solid.shadow_record_upload_count != shadow_uploads_before_edit+2 {
+		fmt.panicf("issue 248 WebGPU zero-strength control failed: draws=%d hidden=%v mesh=%d vertices=%d records=%d",
+			zero_draws, zero_draws_hidden,
+			state.issue248_shadow_shader_compositor.solid.mesh_rebuild_count,
+			state.issue248_shadow_shader_compositor.solid.vertex_upload_count,
+			state.issue248_shadow_shader_compositor.solid.shadow_record_upload_count)
+	}
+	if !alicorn.issue248_surface_effect_stack_set(&state.issue248_shadow_runtime, shadow_owner, updated_stack) {
+		fmt.panicf("issue 248 WebGPU active shadow restoration was rejected")
+	}
+	alicorn.update_paint(&state.issue248_shadow_runtime)
+	display, display_ok = alicorn.paint_display_list(&state.issue248_shadow_runtime)
+	if !display_ok { fmt.panicf("issue 248 WebGPU restored shadow display list unavailable") }
+	if result := webgpu_renderer.Compositor_Prepare(
+		&state.issue248_shadow_shader_compositor, &state.issue248_shadow_runtime, display,
+		READBACK_WIDTH, READBACK_HEIGHT, SHADOW_SCALE, SHADOW_SCALE,
+		enable_issue248_shadow_shader=true,
+	); result != .Ok { fmt.panicf("issue 248 WebGPU restored shadow prepare failed: %v", result) }
+	active_draws := 0
+	for draw in state.issue248_shadow_shader_compositor.solid.draws {
+		if draw.shadow_index > 0 && draw.vertex_count == 6 { active_draws += 1 }
+	}
+	if active_draws != zero_draws ||
+	   state.issue248_shadow_shader_compositor.solid.mesh_rebuild_count != mesh_rebuilds_before_edit ||
+	   state.issue248_shadow_shader_compositor.solid.vertex_upload_count != vertex_uploads_before_edit ||
+	   state.issue248_shadow_shader_compositor.solid.shadow_record_upload_count != shadow_uploads_before_edit+3 {
+		fmt.panicf("issue 248 WebGPU active shadow restoration failed: draws=%d mesh=%d vertices=%d records=%d",
+			active_draws,
+			state.issue248_shadow_shader_compositor.solid.mesh_rebuild_count,
+			state.issue248_shadow_shader_compositor.solid.vertex_upload_count,
+			state.issue248_shadow_shader_compositor.solid.shadow_record_upload_count)
+	}
+	fmt.println("issue248 WebGPU shadow parameter locality PASS mesh_rebuilds",
+		state.issue248_shadow_shader_compositor.solid.mesh_rebuild_count,
+		"vertex_uploads", state.issue248_shadow_shader_compositor.solid.vertex_upload_count,
+		"shadow_record_uploads", state.issue248_shadow_shader_compositor.solid.shadow_record_upload_count)
 	state.issue248_webgpu_shadow_shader_used = false
 	shader_draws := 0
 	for draw in state.issue248_shadow_shader_compositor.solid.draws {
@@ -941,6 +1045,65 @@ issue248_webgpu_compare_images :: proc(left, right: []u8) -> (equal: bool, diffe
 	return
 }
 
+issue248_webgpu_shadow_mismatch_diagnostics :: proc(shader, reference: []u8) {
+	if len(shader) < READBACK_BUFFER_BYTES || len(reference) < READBACK_BUFFER_BYTES { return }
+	SCALE :: f32(1.25)
+	display, display_ok := alicorn.paint_display_list(&state.issue248_shadow_runtime)
+	shape := alicorn.Surface_Shape{}
+	shape_ok := false
+	if display_ok {
+		for command in display.commands {
+			if command.issue248_effect_layer_index == 0 && alicorn.paint_command_is_surface(command) {
+				shape, shape_ok = alicorn.paint_command_surface_shape_resolve(
+					&state.issue248_shadow_runtime, command,
+				)
+				if shape_ok { break }
+			}
+		}
+	}
+	printed := 0
+	near_boundary := 0
+	different_pixels := 0
+	for y in 0..<READBACK_HEIGHT {
+		for x in 0..<READBACK_WIDTH {
+			pixel_index := int(y)*READBACK_BYTES_PER_ROW+int(x)*4
+			pixel_delta := 0
+			for channel in 0..<4 {
+				pixel_delta = max(pixel_delta,
+					abs(int(shader[pixel_index+channel])-int(reference[pixel_index+channel])))
+			}
+			if pixel_delta <= 1 { continue }
+			different_pixels += 1
+			point := [2]f32{(f32(x)+0.5)/SCALE, (f32(y)+0.5)/SCALE}
+			fmt.println("[issue248-shadow-diff] x", x, "y", y,
+				"shader", shader[pixel_index:pixel_index+4],
+				"reference", reference[pixel_index:pixel_index+4])
+			if shape_ok {
+				for record_index in 0..<len(state.issue248_shadow_shader_compositor.solid.shadow_records) {
+					record := state.issue248_shadow_shader_compositor.solid.shadow_records[record_index]
+					bounds := alicorn.Rect{
+						record.source_bounds[0], record.source_bounds[1],
+						record.source_bounds[2], record.source_bounds[3],
+					}
+					source_distance := cpu_renderer.Issue248_Shadow_Signed_Distance(point, bounds, shape)
+					shifted_point := [2]f32{point[0]-record.effect[0], point[1]-record.effect[1]}
+					shifted_distance := cpu_renderer.Issue248_Shadow_Signed_Distance(shifted_point, bounds, shape)
+					if abs(source_distance)*SCALE < 0.01 || abs(shifted_distance)*SCALE < 0.01 {
+						near_boundary += 1
+					}
+					fmt.println("[issue248-shadow-distance] layer", record_index+1,
+						"kind", int(record.scale_kind[2]),
+						"source_d", source_distance, "shifted_d", shifted_distance)
+				}
+			}
+			printed += 1
+		}
+	}
+	fmt.println("[issue248-shadow-diff] summary different_pixels_gt_1", different_pixels,
+		"printed", printed, "near_sdf_boundary_samples", near_boundary, "scale", SCALE,
+		"viewport_origin_px", "0,0")
+}
+
 issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	if len(pixels) < READBACK_TOTAL_BYTES { return false }
 	direct_start := 17*READBACK_BUFFER_BYTES
@@ -997,6 +1160,9 @@ issue248_webgpu_parity_readback :: proc(pixels: []u8) -> bool {
 	shadow_equal, shadow_different_pixels, shadow_max_delta := issue248_webgpu_compare_images(
 		shadow_shader, shadow_cpu,
 	)
+	if !shadow_equal {
+		issue248_webgpu_shadow_mismatch_diagnostics(shadow_shader, shadow_cpu)
+	}
 	shadow_visible_pixel := offscreen_pixel(pixels, 53, 38, shadow_shader_start)
 	shadow_clipped_pixel := offscreen_pixel(pixels, 61, 38, shadow_shader_start)
 	shadow_background := [4]u8{9, 11, 17, 255}

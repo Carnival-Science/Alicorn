@@ -30,7 +30,7 @@ Issue248_Shadow_GPU_Record_Build :: proc(
 	layer, geometry, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
 		rt, draw.owner, draw.issue248_effect_layer_index,
 	)
-	if !layer_ok || layer.strength <= 0 || layer.color.a <= 0 || draw.opacity <= 0 { return }
+	if !layer_ok || layer.strength < 0 || layer.color.a < 0 || draw.opacity < 0 { return }
 	if layer.kind != .Outer_Shadow && layer.kind != .Inner_Shadow { return }
 	shape, shape_ok := alicorn.paint_command_surface_shape_resolve(rt, draw)
 	if !shape_ok { return }

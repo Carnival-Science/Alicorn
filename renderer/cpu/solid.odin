@@ -397,6 +397,7 @@ Solid_Surface_Mesh_Fingerprint :: proc(
 	display: []alicorn.Paint_Command,
 	scale_x, scale_y: f32,
 	target_w, target_h: int,
+	shader_shadow_enabled := false,
 ) -> u64 {
 	hash := u64(1469598103934665603)
 	hash = backdrop_effect_hash_f32(hash, scale_x)
@@ -412,20 +413,43 @@ Solid_Surface_Mesh_Fingerprint :: proc(
 		mesh_command := command
 		mesh_command.translation = {}
 		mesh_command.clip = {}
-		hash = backdrop_effect_hash_command(hash, mesh_command, rt)
+		shader_shadow_command := false
+		if shader_shadow_enabled && command.issue248_effect_layer_index > 0 {
+			layer, _, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
+				rt, command.owner, command.issue248_effect_layer_index,
+			)
+			shader_shadow_command = layer_ok &&
+				(layer.kind == .Outer_Shadow || layer.kind == .Inner_Shadow)
+		}
+		if shader_shadow_command {
+			// A shader shadow's mesh is only its bounded quad. Color, alpha,
+			// opacity, shape, and distance parameters live in the refreshed
+			// sparse record and must not rebuild unrelated surface geometry.
+			hash = alicorn.hash_mix(hash, u64(command.owner))
+			hash = alicorn.hash_mix(hash, u64(command.issue248_effect_layer_index))
+			hash = backdrop_effect_hash_rect(hash, command.bounds)
+		} else {
+			hash = backdrop_effect_hash_command(hash, mesh_command, rt)
+		}
 		if command.issue248_effect_layer_index > 0 {
 			layer, geometry, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
 				rt, command.owner, command.issue248_effect_layer_index,
 			)
-			hash = alicorn.hash_mix(hash, u64(layer_ok))
-			if layer_ok && (layer.kind == .Outer_Shadow || layer.kind == .Inner_Shadow) {
-				hash = alicorn.hash_mix(hash, u64(layer.kind))
-				for value in ([7]f32{
-					layer.offset[0], layer.offset[1], layer.softness, layer.strength,
-					layer.color.r, layer.color.g, layer.color.b,
-				}) { hash = backdrop_effect_hash_f32(hash, value) }
-				hash = backdrop_effect_hash_f32(hash, layer.color.a)
-				hash = backdrop_effect_hash_rect(hash, geometry.source_bounds)
+			shader_shadow := layer_ok &&
+				(layer.kind == .Outer_Shadow || layer.kind == .Inner_Shadow)
+			hash = alicorn.hash_mix(hash, u64(shader_shadow))
+			if shader_shadow {
+				if !shader_shadow_enabled {
+					hash = alicorn.hash_mix(hash, u64(layer.kind))
+					for value in ([7]f32{
+						layer.offset[0], layer.offset[1], layer.softness, layer.strength,
+						layer.color.r, layer.color.g, layer.color.b,
+					}) { hash = backdrop_effect_hash_f32(hash, value) }
+					hash = backdrop_effect_hash_f32(hash, layer.color.a)
+				}
+				if !shader_shadow_enabled {
+					hash = backdrop_effect_hash_rect(hash, geometry.source_bounds)
+				}
 			}
 		}
 	}

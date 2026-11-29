@@ -88,6 +88,7 @@ Solid_Renderer :: struct {
 	mesh_rebuild_count, vertex_upload_count, translation_upload_count, viewport_upload_count: u64,
 	vertex_upload_bytes: u64,
 	translation_upload_bytes: u64,
+	shadow_record_upload_count, shadow_record_upload_bytes: u64,
 }
 
 Solid_Create :: proc(
@@ -491,6 +492,65 @@ solid_shadow_index :: proc(
 }
 
 @(private)
+solid_shadow_state_refresh :: proc(
+	renderer: ^Solid_Renderer,
+	rt: ^alicorn.Runtime,
+	commands: []alicorn.Paint_Command,
+	scale_x, scale_y: f32,
+	enabled: bool,
+) -> bool {
+	if renderer == nil || rt == nil { return false }
+	clear(&renderer.shadow_records)
+	clear(&renderer.shadow_indices)
+	if renderer.shadow_indices == nil {
+		renderer.shadow_indices = make([dynamic]u32, 0, max(16, len(commands)), allocator=context.allocator)
+	}
+	for command, command_index in commands {
+		append(&renderer.shadow_indices, 0)
+		if !enabled || !alicorn.paint_command_is_surface(command) || command.issue248_effect_layer_index == 0 {
+			continue
+		}
+		layer, _, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
+			rt, command.owner, command.issue248_effect_layer_index,
+		)
+		if !layer_ok || (layer.kind != .Outer_Shadow && layer.kind != .Inner_Shadow) { continue }
+		index := solid_shadow_index(renderer, rt, command, scale_x, scale_y)
+		if index == 0 { return false }
+		renderer.shadow_indices[command_index] = index
+	}
+	return true
+}
+
+@(private)
+solid_shadow_draw_parameters_refresh :: proc(
+	renderer: ^Solid_Renderer,
+	commands: []alicorn.Paint_Command,
+) {
+	if renderer == nil { return }
+	for draw_index in 0..<len(renderer.draws) {
+		draw := renderer.draws[draw_index]
+		if draw.command_index >= len(commands) { continue }
+		command := commands[draw.command_index]
+		if command.issue248_effect_layer_index == 0 { continue }
+		layer, _, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
+			renderer.mesh_runtime, command.owner, command.issue248_effect_layer_index,
+		)
+		if !layer_ok || (layer.kind != .Outer_Shadow && layer.kind != .Inner_Shadow) { continue }
+		index := u32(0)
+		if draw.command_index < len(renderer.shadow_indices) {
+			index = renderer.shadow_indices[draw.command_index]
+		}
+		draw.shadow_index = index
+		draw.vertex_count = 0
+		if index > 0 && index <= u32(len(renderer.shadow_records)) {
+			record := renderer.shadow_records[index-1]
+			if record.effect[3] > 0 && record.color[3] > 0 { draw.vertex_count = 6 }
+		}
+		renderer.draws[draw_index] = draw
+	}
+}
+
+@(private)
 solid_shadow_fingerprint :: proc(records: []cpu_renderer.Issue248_Shadow_GPU_Record) -> u64 {
 	hash := alicorn.hash_mix(u64(1469598103934665603), u64(len(records)))
 	for record in records {
@@ -554,6 +614,8 @@ solid_shadow_table_sync :: proc(renderer: ^Solid_Renderer) -> bool {
 			raw_data(renderer.shadow_records[:]), uint(bytes))
 		renderer.shadow_table_fingerprint = fingerprint
 		renderer.shadow_table_valid = true
+		renderer.shadow_record_upload_count += 1
+		renderer.shadow_record_upload_bytes += u64(bytes)
 	}
 	return true
 }
@@ -591,42 +653,31 @@ Solid_Prepare :: proc(
 
 	fingerprint := cpu_renderer.Solid_Surface_Mesh_Fingerprint(
 		rt, commands, scale_x, scale_y, int(target_width), int(target_height),
+		shader_shadow_enabled=enable_issue248_shadow_shader,
 	)
 	mesh_changed := !renderer.mesh_cache_valid || renderer.mesh_runtime != rt ||
 		renderer.mesh_fingerprint != fingerprint || renderer.mesh_scale_x != scale_x || renderer.mesh_scale_y != scale_y ||
 		renderer.mesh_gradient_shader_enabled != enable_issue248_gradient_shader ||
 		renderer.mesh_shadow_shader_enabled != enable_issue248_shadow_shader
+	if !solid_shadow_state_refresh(renderer, rt, commands, scale_x, scale_y, enable_issue248_shadow_shader) {
+		return .Resource_Failure
+	}
 	if mesh_changed {
 		renderer.mesh_cache_valid = false
 		clear(&renderer.vertices)
 		clear(&renderer.draws)
 		clear(&renderer.gradient_records)
-		clear(&renderer.shadow_records)
-		clear(&renderer.shadow_indices)
 		if renderer.gradient_keys != nil { clear(&renderer.gradient_keys) }
 		required_vertices := 0
-		has_shadow_indices := false
 		for command, command_index in commands {
-			shadow_index := u32(0)
-			if alicorn.paint_command_is_surface(command) && enable_issue248_shadow_shader &&
-			   command.issue248_effect_layer_index > 0 {
-				layer, _, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
-					rt, command.owner, command.issue248_effect_layer_index,
-				)
-				if layer_ok && (layer.kind == .Outer_Shadow || layer.kind == .Inner_Shadow) {
-					shadow_index = solid_shadow_index(renderer, rt, command, scale_x, scale_y)
-					if shadow_index == 0 { return .Resource_Failure }
-				}
-			}
-			if shadow_index > 0 && !has_shadow_indices {
-				for _ in 0..<command_index { append(&renderer.shadow_indices, 0) }
-				has_shadow_indices = true
-			}
-			if has_shadow_indices { append(&renderer.shadow_indices, shadow_index) }
 			if !alicorn.paint_command_is_surface(command) { continue }
 			mesh_command := command
 			mesh_command.translation = {}
 			gradient_index := u32(0)
+			shadow_index := u32(0)
+			if command_index < len(renderer.shadow_indices) {
+				shadow_index = renderer.shadow_indices[command_index]
+			}
 			if enable_issue248_gradient_shader && mesh_command.semantic_surface_gradient {
 				multi_gradient, declared, enabled := alicorn.issue248_surface_gradient_resolve(rt, mesh_command.owner)
 				material, surface, shape, _, material_valid := cpu_renderer.Solid_Material_For_Command(rt, mesh_command)
@@ -707,7 +758,6 @@ Solid_Prepare :: proc(
 			renderer.vertex_upload_bytes += u64(upload_bytes)
 		}
 		if !solid_gradient_table_sync(renderer) { return .Resource_Failure }
-		if !solid_shadow_table_sync(renderer) { return .Resource_Failure }
 		renderer.mesh_runtime = rt
 		renderer.mesh_fingerprint = fingerprint
 		renderer.mesh_gradient_shader_enabled = enable_issue248_gradient_shader
@@ -716,6 +766,8 @@ Solid_Prepare :: proc(
 		renderer.mesh_cache_valid = true
 		renderer.mesh_rebuild_count += 1
 	}
+	solid_shadow_draw_parameters_refresh(renderer, commands)
+	if !solid_shadow_table_sync(renderer) { return .Resource_Failure }
 	renderer.mesh_width, renderer.mesh_height = target_width, target_height
 	if !solid_translation_sync(renderer, commands, scale_x, scale_y) {
 		return .Resource_Failure
