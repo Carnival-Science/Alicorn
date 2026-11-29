@@ -25,7 +25,7 @@ const markers = [
   ['readback-material', 'rounded accessibility-material readback PASS'],
   ['readback-issue248', 'retained issue248 effect readback PASS'],
   ['readback-issue248-parity', 'issue248_webgpu_composition_parity RESULT PASS'],
-  ['readback-issue248-close-stop', 'issue248 close-stop midpoint RESULT PASS'],
+  ['readback-issue248-close-stop', 'issue248 close-stop sample-coordinate RESULT PASS'],
   ['controlled-text-readback', 'controlled text field GPU readback PASS'],
 ];
 
@@ -184,6 +184,12 @@ async function main() {
       process.stdout.write(
         `[webgpu-browser] ${profile.name} missing: ${result.missing.join(', ')}; status=${result.status}\n`,
       );
+      const diagnostics = result.lines.filter((line) =>
+        /\[webgpu-feasibility\].*(device lost|uncaptured GPU error|async RGBA8 readback|issue248)/i.test(line),
+      );
+      if (diagnostics.length > 0) {
+        process.stdout.write(`[webgpu-browser] ${profile.name} diagnostics:\n${diagnostics.join('\n')}\n`);
+      }
       await result.page.screenshot({ path: path.join(outDir, `failed-${profile.name}.png`) });
       await result.page.close().catch(() => {});
     } catch (error) {

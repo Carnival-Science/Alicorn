@@ -82,6 +82,9 @@ canvas{width:min(100vw,calc((100vh - 40px)*16/9));height:auto;aspect-ratio:16/9;
  const createDevice=wgpuInterface.devices.create.bind(wgpuInterface.devices);
  wgpuInterface.devices.create=device=>{
   console.info("[webgpu-feasibility] browser device promise resolved");
+  if(device.lost&&typeof device.lost.then==="function"){
+   device.lost.then(info=>console.error("[webgpu-feasibility] browser device lost reason="+(info.reason||"unknown")+" message="+(info.message||"")));
+  }
   device.addEventListener("uncapturederror",event=>{
    if(!gpuErrorLogged){gpuErrorLogged=true;console.error("[webgpu-feasibility] uncaptured GPU error: "+event.error.message)}
   });
