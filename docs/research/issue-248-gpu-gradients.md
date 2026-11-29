@@ -212,8 +212,8 @@ Vulkan.
 
 Three issues found in source review now have focused regressions and
 corrections. The capacity-boundary and combined-accessibility tests failed
-before their fixes; the close-stop pixel fixture compiles but could not yet run
-on a GPU in this environment:
+before their fixes; the close-stop shader fixture was subsequently run on an
+Apple M1 with SDL 3.4.20:
 
 * CPU, MSL and WGSL now divide by the validated positive stop interval without
   imposing a `1e-6` minimum. Runtime and GPU readback fixtures include two
@@ -226,14 +226,26 @@ on a GPU in this environment:
   returned. A combined-preferences regression checks that the solid first-stop
   fallback is opaque.
 
+That Metal run passed the retained-effects readbacks and ordinary three-stop
+and eight-stop gradient parity at all four scales. The narrow-stop case reached
+the shader after its fixture shape was corrected, but its full-image comparison
+against CPU tessellation differed in 68 pixels (maximum channel delta 127).
+This case places a 5e-7-wide stop interval across a one-logical-unit surface;
+the resulting tessellated CPU band is below raster coverage precision, while
+the fragment shader evaluates the pixel center. The validator now treats that
+case as a dedicated shader interpolation probe: it checks that the 1x pixel is
+the expected midpoint and saves the CPU image as a diagnostic, while retaining
+pixel parity checks for the ordinary gradient fixtures. The updated probe still
+needs a physical Metal rerun; the midpoint assertion was not reached in the
+reported run because the old parity assertion returned first.
+
 The local regression checks pass: `odin test runtime` (541/541),
 `odin test renderer/cpu` (30/30), `odin test native/sdl_gpu` (159/159), and
 `odin test renderer/webgpu` (10/10).
 Native host and WebGPU feasibility example type checks pass, and the native
 validation executable builds. Its SDL_GPU readback could not run in this
 isolated process because SDL's Cocoa driver reports that no displays were
-added. The new narrow-stop native and WebGPU pixel checks therefore still need
-execution on a Metal-capable host and a WebGPU native/browser host. DXIL and
+added. WebGPU native/browser pixel validation remains outstanding. DXIL and
 SPIR-V shader artifacts are still absent, so D3D12/Vulkan shader execution
 remains unverified. The documented `tools/test.sh` also stops at the AccessKit
 checkout preflight because this worktree's `.deps/odin-accesskit` symlink

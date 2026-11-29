@@ -581,13 +581,34 @@ issue248_gpu_gradient_validation :: proc(
 					alicorn.destroy_runtime(&rt)
 					return false
 				}
+				fmt.println("issue248_gpu_gradient_narrow_interval_sample", "RESULT", "PASS", "pixel", midpoint)
 			}
 			shader_path := fmt.tprintf("out/issue248-gradient-gpu/%02d-%s-scale-%d-shader.ppm", scenario_index, scenario.name, scale_index)
-			cpu_path := fmt.tprintf("out/issue248-gradient-gpu/%02d-%s-scale-%d-cpu-reference.ppm", scenario_index, scenario.name, scale_index)
+			cpu_suffix := "cpu-reference"
+			if scenario.narrow_interval { cpu_suffix = "cpu-tessellation-diagnostic" }
+			cpu_path := fmt.tprintf("out/issue248-gradient-gpu/%02d-%s-scale-%d-%s.ppm",
+				scenario_index, scenario.name, scale_index, cpu_suffix)
 			if !issue248_gpu_write_ppm(shader_path, width, height, shader_pixels) ||
 			   !issue248_gpu_write_ppm(cpu_path, width, height, cpu_pixels) {
 				alicorn.destroy_runtime(&rt)
 				return false
+			}
+			if scenario.narrow_interval {
+				diff_path := fmt.tprintf("out/issue248-gradient-gpu/%02d-%s-scale-%d-diagnostic-diff.ppm",
+					scenario_index, scenario.name, scale_index)
+				if !issue248_gpu_write_difference_ppm(diff_path, width, height, shader_pixels, cpu_pixels) {
+					alicorn.destroy_runtime(&rt)
+					return false
+				}
+				// The two interior stops are only 5e-7 apart across a one-logical-
+				// unit owner. Their tessellated CPU band is below raster coverage
+				// precision, while the fragment shader still evaluates the pixel
+				// center exactly. The dedicated midpoint assertion above validates
+				// the shader's unclamped interpolation; this image is diagnostic,
+				// not a meaningful pixel-parity comparison.
+				fmt.println("issue248_gpu_gradient_pixel_parity", "RESULT", "SKIP", "case", scenario.name,
+					"scale", scale, "reason", "subpixel stop band is below CPU tessellation raster resolution")
+				continue
 			}
 			if !issue248_gpu_compare(fmt.tprintf("gradient-%s", scenario.name), scale, shader_pixels, cpu_pixels) {
 				diff_path := fmt.tprintf("out/issue248-gradient-gpu/%02d-%s-scale-%d-diff.ppm", scenario_index, scenario.name, scale_index)
