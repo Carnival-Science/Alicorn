@@ -9,16 +9,23 @@ import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 
 gallery_color_role_row :: proc(ctx: ^ui.UI, captions: []Color_Role_Caption) {
-	row_key := (u64(int(captions[0].role))+8000) if len(captions) > 0 else u64(8000)
-	if ui.row(ctx, key=ui.key_u64(row_key), gap=8, align=.Center) {
-		for caption in captions {
-			if ui.column(ctx, key=ui.key_u64(u64(int(caption.role))+4000), width=76, gap=3,
-				label=caption.label) {
-				_ = ui.box(ctx, key=ui.key_u64(u64(int(caption.role))+5000), width=76, height=18,
-					fill=alicorn.style_color(ctx, caption.role), radius=3,
-					stroke=ui.border(1, alicorn.style_color(ctx, .Border)))
-				ui.text(ctx, caption.label, key=ui.key_u64(u64(int(caption.role))+6000), size=9,
-					decorative=true, color=alicorn.style_color(ctx, .Muted_Text))
+	if len(captions) == 0 { return }
+	available_width := ctx.runtime.viewport.w-72
+	if available_width < 76 { available_width = 76 }
+	items_per_row := clamp(int((available_width+8)/84), 1, len(captions))
+	for start := 0; start < len(captions); start += items_per_row {
+		end := min(start+items_per_row, len(captions))
+		row_key := u64(int(captions[start].role))+8000
+		if ui.row(ctx, key=ui.key_u64(row_key), gap=8, align=.Center) {
+			for caption in captions[start:end] {
+				if ui.column(ctx, key=ui.key_u64(u64(int(caption.role))+4000), width=76, gap=3,
+					label=caption.label) {
+					_ = ui.box(ctx, key=ui.key_u64(u64(int(caption.role))+5000), width=76, height=18,
+						fill=alicorn.style_color(ctx, caption.role), radius=3,
+						stroke=ui.border(1, alicorn.style_color(ctx, .Border)))
+					ui.text(ctx, caption.label, key=ui.key_u64(u64(int(caption.role))+6000), size=9,
+						decorative=true, color=alicorn.style_color(ctx, .Muted_Text))
+				}
 			}
 		}
 	}
@@ -26,13 +33,14 @@ gallery_color_role_row :: proc(ctx: ^ui.UI, captions: []Color_Role_Caption) {
 
 gallery_motion_demo :: proc(app: ^App, ctx: ^ui.UI) {
 	labels := [3]string{"Library", "Editor", "Settings"}
+	button_width := f32(96) if ctx.runtime.viewport.w < 520 else 112
 	if ui.row(ctx, gap=8, align=.Center) {
 		for label, index in labels {
 			if ui.button(
 				ctx,
 				label,
 				key=ui.key_u64(u64(index+1)),
-				width=112,
+				width=button_width,
 				height=32,
 				state=alicorn.Button_State{selected=app.motion_choice == index},
 			) {
@@ -46,11 +54,11 @@ gallery_motion_demo :: proc(app: ^App, ctx: ^ui.UI) {
 			.Container,
 			label="decorative motion indicator",
 			key="gallery-motion-indicator",
-			style=ui.layout_style(.Row, width=112, height=4),
+			style=ui.layout_style(.Row, width=button_width, height=4),
 			color=alicorn.style_color(ctx, .Accent),
 		)
 		if indicator != 0 {
-			target_x := f64(app.motion_choice)*f64(112+8)
+			target_x := f64(app.motion_choice)*f64(button_width+8)
 			status := ui.motion(
 				ctx,
 				indicator,
@@ -65,28 +73,42 @@ gallery_motion_demo :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 gallery_theme_picker :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.row(ctx, gap=8, align=.Center) {
-		if ui.button(ctx, "Ember", key="theme-ember", width=72, height=30,
-			state=alicorn.Button_State{selected=app.theme_choice == .Ember}) {
-			gallery_choose_theme(app, ctx, .Ember)
-		}
-		if ui.button(ctx, "Default", key="theme-default", width=74, height=30,
-			state=alicorn.Button_State{selected=app.theme_choice == .Default}) {
-			gallery_choose_theme(app, ctx, .Default)
-		}
-		if ui.button(ctx, "Paper", key="theme-light", width=72, height=30,
-			state=alicorn.Button_State{
-				selected=app.theme_choice == .Light,
-				disabled=app.light_theme == 0,
-			}) {
-			gallery_choose_theme(app, ctx, .Light)
-		}
-		if ui.button(ctx, "Custom JSON", key="theme-custom", width=108, height=30,
-			state=alicorn.Button_State{
-				selected=app.theme_choice == .Custom,
-				disabled=app.registered_theme == 0,
-			}) {
-			gallery_choose_theme(app, ctx, .Custom)
+	compact := ctx.runtime.viewport.w < 520
+	rows := 1 if !compact else 2
+	for row_index in 0..<rows {
+		if ui.row(ctx, key=ui.key_u64(u64(0x25A0+row_index)), gap=8, align=.Center) {
+			start := row_index*2 if compact else 0
+			end := start+2 if compact else 4
+			for index in start..<end {
+				switch index {
+				case 0:
+					if ui.button(ctx, "Ember", key="theme-ember", width=72, height=30,
+						state=alicorn.Button_State{selected=app.theme_choice == .Ember}) {
+						gallery_choose_theme(app, ctx, .Ember)
+					}
+				case 1:
+					if ui.button(ctx, "Default", key="theme-default", width=74, height=30,
+						state=alicorn.Button_State{selected=app.theme_choice == .Default}) {
+						gallery_choose_theme(app, ctx, .Default)
+					}
+				case 2:
+					if ui.button(ctx, "Paper", key="theme-light", width=72, height=30,
+						state=alicorn.Button_State{
+							selected=app.theme_choice == .Light,
+							disabled=app.light_theme == 0,
+						}) {
+						gallery_choose_theme(app, ctx, .Light)
+					}
+				case 3:
+					if ui.button(ctx, "Custom JSON", key="theme-custom", width=108, height=30,
+						state=alicorn.Button_State{
+							selected=app.theme_choice == .Custom,
+							disabled=app.registered_theme == 0,
+						}) {
+						gallery_choose_theme(app, ctx, .Custom)
+					}
+				}
+			}
 		}
 	}
 	if ui.button(ctx, "Reload theme.json", key="theme-reload", width=150, height=30,
@@ -159,14 +181,19 @@ gallery_typed_style_editor :: proc(app: ^App, ctx: ^ui.UI) {
 				{0.25, 0.59, 0.43, 1},
 			}
 			ui.text(ctx, "Primary Button fill · Runtime theme token", size=11)
-			if ui.row(ctx, gap=6, align=.Center) {
-				for color, index in color_values {
-					if ui.button(ctx, color_names[index], key=ui.key_u64(u64(0x2520+index)), width=76, height=28,
-						state=alicorn.Button_State{selected=app.typed_style_draft.fill == color}, variant=.Toolbar) {
-						app.typed_style_draft.fill = color
+			items_per_row := 2 if ctx.runtime.viewport.w < 520 else len(color_values)
+			for start := 0; start < len(color_values); start += items_per_row {
+				end := min(start+items_per_row, len(color_values))
+				if ui.row(ctx, key=ui.key_u64(u64(0x2540+start)), gap=6, align=.Center) {
+					for index in start..<end {
+						color := color_values[index]
+						if ui.button(ctx, color_names[index], key=ui.key_u64(u64(0x2520+index)), width=76, height=28,
+							state=alicorn.Button_State{selected=app.typed_style_draft.fill == color}, variant=.Toolbar) {
+							app.typed_style_draft.fill = color
+						}
+						_ = ui.box(ctx, key=ui.key_u64(u64(0x2530+index)), width=18, height=18, fill=color,
+							radius=4, stroke=ui.border(1, alicorn.style_color(ctx, .Border)))
 					}
-					_ = ui.box(ctx, key=ui.key_u64(u64(0x2530+index)), width=18, height=18, fill=color,
-						radius=4, stroke=ui.border(1, alicorn.style_color(ctx, .Border)))
 				}
 			}
 			_ = ui.slider_f32(ctx, "Primary Button radius", &app.typed_style_draft.radius, 0, 16,
@@ -242,17 +269,33 @@ gallery_typed_style_editor :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 gallery_accent_demo :: proc(ctx: ^ui.UI) {
-	if ui.row(ctx, gap=12, align=.Center) {
-		scope := alicorn.style_environment_push(ctx, alicorn.Style_Environment{
-			accent=alicorn.style_accent(ui.rgb(0xE07A3F)),
-		})
-		_ = ui.button(ctx, "Scoped accent", key="accent-demo-button", width=140, height=30, variant=.Primary)
-		_ = ui.box(ctx, key="accent-demo-swatch", width=30, height=18,
-			fill=alicorn.style_color(ctx, .Accent), radius=4)
+	compact := ctx.runtime.viewport.w < 520
+	if compact {
+		if ui.column(ctx, gap=8) {
+			if ui.row(ctx, key="themes-accent-controls", gap=12, align=.Center) {
+				gallery_accent_demo_controls(ctx)
+			}
+			ui.text(ctx, "A subtree-local accent override; no theme registration is needed.",
+				key="themes-accent-description",
+				size=11, color=alicorn.style_color(ctx, .Muted_Text),
+				text_style=alicorn.Text_Style{overflow=.Wrap})
+		}
+	} else if ui.row(ctx, gap=12, align=.Center) {
+		gallery_accent_demo_controls(ctx)
 		ui.text(ctx, "A subtree-local accent override; no theme registration is needed.",
+			key="themes-accent-description",
 			size=11, color=alicorn.style_color(ctx, .Muted_Text))
-		if scope.active { alicorn.style_environment_pop(ctx, scope) }
 	}
+}
+
+gallery_accent_demo_controls :: proc(ctx: ^ui.UI) {
+	scope := alicorn.style_environment_push(ctx, alicorn.Style_Environment{
+		accent=alicorn.style_accent(ui.rgb(0xE07A3F)),
+	})
+	_ = ui.button(ctx, "Scoped accent", key="accent-demo-button", width=140, height=30, variant=.Primary)
+	_ = ui.box(ctx, key="accent-demo-swatch", width=30, height=18,
+		fill=alicorn.style_color(ctx, .Accent), radius=4)
+	if scope.active { alicorn.style_environment_pop(ctx, scope) }
 }
 
 gallery_overlays_section :: proc(app: ^App, ctx: ^ui.UI) {
@@ -263,7 +306,7 @@ gallery_overlays_section :: proc(app: ^App, ctx: ^ui.UI) {
 	)
 
 	if gallery_section_columns(ctx) {
-		if ui.column(ctx, grow=1, gap=12) {
+		if ui.column(ctx, grow=gallery_section_column_grow(ctx), gap=12) {
 			if ui.panel(ctx, key=alicorn.key_string("overlays-modal"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Modal surface") {
 				gallery_card_title(ctx, "Modal surface")
 				ui.text(ctx, "The overlay paints above the workspace and confines pointer, wheel, and tab focus until removed.",
@@ -317,7 +360,7 @@ gallery_overlays_section :: proc(app: ^App, ctx: ^ui.UI) {
 			}
 		}
 
-		if ui.column(ctx, grow=1, gap=12) {
+		if ui.column(ctx, grow=gallery_section_column_grow(ctx), gap=12) {
 			if ui.panel(ctx, key=alicorn.key_string("overlays-tooltip"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Tooltip") {
 				gallery_card_title(ctx, "Delayed tooltip")
 				_ = ui.button(ctx, "Hover for help", key="tooltip-target", width=160, height=30)
@@ -355,7 +398,7 @@ gallery_motion_themes :: proc(app: ^App, ctx: ^ui.UI) {
 	)
 
 	if gallery_section_columns(ctx) {
-		if ui.column(ctx, grow=1, gap=12) {
+		if ui.column(ctx, grow=gallery_section_column_grow(ctx), gap=12) {
 			if ui.panel(ctx, key=alicorn.key_string("themes-motion"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Retained motion") {
 				gallery_card_title(ctx, "Retained motion · decorative indicator")
 				gallery_motion_demo(app, ctx)
@@ -380,7 +423,7 @@ gallery_motion_themes :: proc(app: ^App, ctx: ^ui.UI) {
 			}
 		}
 
-		if ui.column(ctx, grow=1, gap=12) {
+		if ui.column(ctx, grow=gallery_section_column_grow(ctx), gap=12) {
 			if ui.panel(ctx, key=alicorn.key_string("themes-palette"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Semantic color palette") {
 				gallery_card_title(ctx, "Semantic color palette · active theme")
 				gallery_color_role_row(ctx, GALLERY_COLOR_ROLES[0:6])

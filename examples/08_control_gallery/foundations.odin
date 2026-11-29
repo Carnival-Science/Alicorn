@@ -34,6 +34,10 @@ gallery_section_columns :: proc(ctx: ^ui.UI) -> bool {
 		style=ui.layout_style(direction, height=alicorn.LAYOUT_SIZE_FIT_CONTENT, gap=12, align=align)) != 0
 }
 
+gallery_section_column_grow :: proc(ctx: ^ui.UI) -> f32 {
+	return 1 if ctx.runtime.viewport.w >= GALLERY_TWO_COLUMN_WIDTH else 0
+}
+
 gallery_icon_caption_row :: proc(ctx: ^ui.UI, captions: []Icon_Caption) {
 	row_key := (u64(captions[0].id)+7000) if len(captions) > 0 else u64(7000)
 	if ui.row(ctx, key=ui.key_u64(row_key), gap=6, align=.Center) {
@@ -56,7 +60,7 @@ gallery_foundations :: proc(app: ^App, ctx: ^ui.UI) {
 	)
 
 	if gallery_section_columns(ctx) {
-		if ui.column(ctx, grow=1, gap=12) {
+		if ui.column(ctx, grow=gallery_section_column_grow(ctx), gap=12) {
 			if ui.panel(ctx, key=alicorn.key_string("foundation-buttons"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Button variants") {
 				gallery_card_title(ctx, "Button variants")
 				if ui.row(ctx, gap=6, align=.Center) {
@@ -110,7 +114,7 @@ gallery_foundations :: proc(app: ^App, ctx: ^ui.UI) {
 			}
 		}
 
-		if ui.column(ctx, grow=1, gap=12) {
+		if ui.column(ctx, grow=gallery_section_column_grow(ctx), gap=12) {
 			if ui.panel(ctx, key=alicorn.key_string("foundation-type"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Typography") {
 				gallery_card_title(ctx, "Typography")
 				ui.text(ctx, "Semibold heading", size=18,

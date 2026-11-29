@@ -16,7 +16,7 @@ gallery_controls :: proc(app: ^App, ctx: ^ui.UI) {
 	)
 
 	if gallery_section_columns(ctx) {
-		if ui.column(ctx, grow=1, gap=12) {
+		if ui.column(ctx, grow=gallery_section_column_grow(ctx), gap=12) {
 			if ui.panel(ctx, key=alicorn.key_string("controls-profile"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Profile form") {
 				gallery_card_title(ctx, "Profile form")
 				ui.text(
@@ -67,7 +67,7 @@ gallery_controls :: proc(app: ^App, ctx: ^ui.UI) {
 			}
 		}
 
-		if ui.column(ctx, grow=1, gap=12) {
+		if ui.column(ctx, grow=gallery_section_column_grow(ctx), gap=12) {
 			if ui.panel(ctx, key=alicorn.key_string("controls-values"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Ranged and discrete values") {
 				gallery_card_title(ctx, "Ranged and discrete values")
 				_ = ui.slider_f32(ctx, "Gain", &app.gain, 0, 1, step=0.05, key="controls-gain",

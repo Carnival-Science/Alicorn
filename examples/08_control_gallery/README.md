@@ -115,6 +115,10 @@ For screenshots and focused review, the example also accepts:
   [native menu guide](../../docs/native-menus-and-integrated-titlebar.md),
   [secondary windows guide](../../docs/secondary-native-windows.md), and the
   [reference](../../docs/reference.md).
-- The default content area is 1180×756 logical units. The signal controls and
-  reference cards stack at narrower widths, with vertical scrolling for samples
-  below the fold.
+- The default content area is 1180×756 logical units. Short windows compact the
+  header, section navigation, and content spacing to leave more room for the
+  current section. Below 520 logical units, section tabs become a single Section
+  picker; below 1000 logical units, section cards stack. Motion and theme controls
+  also wrap their swatches and choices to fit narrow cards. Long sections remain
+  vertically scrollable, with nested fit-content content measured to its scroll
+  extent rather than clipped to one viewport.

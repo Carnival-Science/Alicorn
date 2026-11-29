@@ -977,12 +977,20 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 		if layout_sparse_measure_unchanged(rt, sparse_plan, parent, child, index) { continue }
 		layout_note_node_visit(rt, child)
 		if parent.style.direction == .Column && layout_node_has_content_height(child) {
+			content_height := available
+			// A fit-content wrapper inside an auto-sized Scroll_Region must be
+			// measured against the scroll extent, not just the visible viewport.
+			// Otherwise the wrapper is capped at one viewport while its nested
+			// children keep their natural heights and can overlap later siblings.
+			if parent.kind == .Scroll_Region && parent.scroll_content_height_auto {
+				content_height = maxf(content_height, parent.scroll_content_height)
+			}
 			parent_constraints := Layout_Constraints{
 				// layout_content_child_constraints subtracts the parent's padding,
 				// so pass its outer width here and let that helper derive the
 				// actual content width once.
 				width=layout_axis_constraint_normalize(parent.bounds.w, parent.bounds.w),
-				height=layout_axis_constraint_normalize(0, available),
+				height=layout_axis_constraint_normalize(0, content_height),
 			}
 			constraints := layout_content_child_constraints(rt, parent, child, parent_constraints)
 			_ = layout_measure_node(rt, child, constraints)

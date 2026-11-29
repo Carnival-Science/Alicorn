@@ -195,7 +195,7 @@ gallery_layout :: proc(app: ^App, ctx: ^ui.UI) {
 	)
 
 	if gallery_section_columns(ctx) {
-		if ui.column(ctx, grow=1, gap=12) {
+		if ui.column(ctx, grow=gallery_section_column_grow(ctx), gap=12) {
 			if ui.panel(ctx, key=alicorn.key_string("layout-split"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Split panes") {
 				gallery_card_title(ctx, "Split panes · draggable divider")
 				gallery_split_demo(ctx)
@@ -218,7 +218,7 @@ gallery_layout :: proc(app: ^App, ctx: ^ui.UI) {
 			}
 		}
 
-		if ui.column(ctx, grow=1, gap=12) {
+		if ui.column(ctx, grow=gallery_section_column_grow(ctx), gap=12) {
 			if ui.panel(ctx, key=alicorn.key_string("layout-surfaces"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Theme-resolved surfaces") {
 				gallery_card_title(ctx, "Theme-resolved surfaces")
 				gallery_surface_demos(app, ctx)

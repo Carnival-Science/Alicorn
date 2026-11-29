@@ -34,6 +34,8 @@ GALLERY_SECTION_COUNT :: 6
 GALLERY_RECORD_COUNT :: 500
 GALLERY_ROW_HEIGHT :: 28
 GALLERY_TWO_COLUMN_WIDTH :: f32(1000)
+GALLERY_COMPACT_NAV_WIDTH :: f32(520)
+GALLERY_COMPACT_HEIGHT :: f32(680)
 GALLERY_DRAG_TYPE :: alicorn.Drag_Type(0x181001)
 GALLERY_DRAG_NAMESPACE :: u64(0x47414C4C45525901)
 GALLERY_SURFACE_NAMESPACE :: u64(0x47414C4C45525902)
@@ -891,6 +893,25 @@ gallery_section_content :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 gallery_navigation :: proc(app: ^App, ctx: ^ui.UI) {
+	if ctx.runtime.viewport.w < GALLERY_COMPACT_NAV_WIDTH {
+		options: [GALLERY_SECTION_COUNT]alicorn.Select_Option
+		for title, index in GALLERY_SECTION_TITLES {
+			options[index] = alicorn.Select_Option{key=u64(index+1), label=title}
+		}
+		choice := alicorn.select_control(
+			ctx,
+			"gallery-section-select",
+			"Section",
+			options[:],
+			u64(int(app.section)+1),
+			style=ui.layout_style(width=-1, height=34),
+		)
+		if choice.changed && choice.selected_key > 0 && choice.selected_key <= GALLERY_SECTION_COUNT {
+			app.section = Section(choice.selected_key-1)
+		}
+		return
+	}
+
 	items: [GALLERY_SECTION_COUNT]alicorn.Tab_Bar_Item
 	for title, index in GALLERY_SECTION_TAB_LABELS {
 		items[index] = alicorn.Tab_Bar_Item{
@@ -900,16 +921,21 @@ gallery_navigation :: proc(app: ^App, ctx: ^ui.UI) {
 			tooltip=GALLERY_SECTION_TITLES[index],
 		}
 	}
+	compact_height := ctx.runtime.viewport.h < GALLERY_COMPACT_HEIGHT
+	bar_height := f32(40) if !compact_height else 34
+	min_tab_width := f32(82) if ctx.runtime.viewport.w >= 820 else 64
+	max_tab_width := f32(134) if ctx.runtime.viewport.w >= 820 else 100
 	result := alicorn.tab_bar(
 		ctx,
 		"gallery-sections",
 		items[:],
 		options=alicorn.Tab_Bar_Options{
-			min_tab_width=82, max_tab_width=134, height=40, gap=2, presentation=.Compact, appearance=.Connected,
+			min_tab_width=min_tab_width, max_tab_width=max_tab_width, height=bar_height, gap=2,
+			presentation=.Compact, appearance=.Connected,
 			selected_fill=alicorn.style_color(ctx, .Surface),
 			selected_text=alicorn.style_color(ctx, .Text), selected_fill_set=true,
 		},
-		style=ui.layout_style(.Row, height=40, clip=true),
+		style=ui.layout_style(.Row, height=bar_height, clip=true),
 	)
 	if result.action == .Select && result.item_index >= 0 && result.item_index < GALLERY_SECTION_COUNT {
 		app.section = Section(result.item_index)
@@ -917,17 +943,21 @@ gallery_navigation :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 gallery_header :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.row(ctx, height=62, gap=13, align=.Center) {
+	compact_height := ctx.runtime.viewport.h < GALLERY_COMPACT_HEIGHT
+	header_height := f32(62) if !compact_height else 48
+	icon_extent := f32(42) if !compact_height else 34
+	title_size := f32(26) if !compact_height else 22
+	if ui.row(ctx, key="gallery-header", height=header_height, gap=13, align=.Center) {
 		if ctx.runtime.viewport.w >= 460 {
-			if ui.panel(ctx, width=42, height=42, radius=10, align=.Center, justify=.Center,
+			if ui.panel(ctx, width=icon_extent, height=icon_extent, radius=10, align=.Center, justify=.Center,
 				fill=alicorn.style_color(ctx, .Subtle_Surface), label="Alicorn") {
-				_ = ui.icon(ctx, .Terminal, size=23, color_role=.Accent)
+				_ = ui.icon(ctx, .Terminal, size=icon_extent*0.55, color_role=.Accent)
 			}
 		}
 		if ui.column(ctx, grow=1, gap=1) {
 			ui.text(ctx, "Alicorn", size=12, color=alicorn.style_color(ctx, .Accent),
 				text_style=alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_SEMIBOLD, overflow=.Ellipsis})
-			ui.text(ctx, "Control Gallery", size=26,
+			ui.text(ctx, "Control Gallery", size=title_size,
 				text_style=alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_BOLD, overflow=.Ellipsis})
 		}
 		if ui.row(ctx, width=174, height=36, gap=6, align=.Center, label="Gallery palette") {
@@ -943,13 +973,15 @@ gallery_header :: proc(app: ^App, ctx: ^ui.UI) {
 	}
 }
 
-gallery_footer :: proc(ctx: ^ui.UI) {
-	if ui.row(ctx, height=20, gap=12, align=.Center) {
+gallery_footer :: proc(ctx: ^ui.UI, compact: bool) {
+	height := f32(20) if !compact else 18
+	text_size := f32(11) if !compact else 10
+	if ui.row(ctx, height=height, gap=12, align=.Center) {
 		muted := alicorn.style_color(ctx, .Muted_Text)
 		shortcut :: "⌘1–6" when ODIN_OS == .Darwin else "Ctrl+1–6"
-		ui.text(ctx, shortcut + "  Switch sections", size=11, color=muted,
+		ui.text(ctx, shortcut + "  Switch sections", size=text_size, color=muted,
 			style=ui.layout_style(.Row, grow=1), text_style=alicorn.Text_Style{overflow=.Ellipsis})
-		ui.text(ctx, "SDL_GPU", size=11, font=.Monospace, color=muted)
+		ui.text(ctx, "SDL_GPU", size=text_size, font=.Monospace, color=muted)
 	}
 }
 
@@ -960,8 +992,9 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 		scope = alicorn.style_environment_push(ctx, alicorn.Style_Environment{theme=theme_id})
 	}
 
-	compact := ctx.runtime.viewport.w < 820
-	if ui.panel(ctx, grow=1, padding=12 if compact else 22, gap=9, clip=true,
+	compact := ctx.runtime.viewport.w < 820 || ctx.runtime.viewport.h < GALLERY_COMPACT_HEIGHT
+	outer_gap := f32(9) if !compact else 6
+	if ui.panel(ctx, grow=1, padding=12 if compact else 22, gap=outer_gap, clip=true,
 		fill=alicorn.style_color(ctx, .Window_Background), label="Control Gallery") {
 		gallery_header(app, ctx)
 		if ui.column(ctx, grow=1, clip=true) {
@@ -973,14 +1006,14 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 					style=ui.layout_style(.Column, grow=1, clip=true),
 					label="Gallery section content", axes=.Vertical, focusable=true)
 				if region.id != 0 {
-					if ui.column(ctx, gap=16, padding=12 if compact else 18, label="gallery-section") {
+					if ui.column(ctx, gap=12 if compact else 16, padding=12 if compact else 18, label="gallery-section") {
 						gallery_section_content(app, ctx)
 					}
 					alicorn.scroll_region_end(ctx)
 				}
 			}
 		}
-		gallery_footer(ctx)
+		gallery_footer(ctx, compact)
 	}
 
 	if scope.active { alicorn.style_environment_pop(ctx, scope) }
