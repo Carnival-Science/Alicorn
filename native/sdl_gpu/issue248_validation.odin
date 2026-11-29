@@ -31,6 +31,66 @@ ISSUE248_GRADIENT_GPU_CASES :: [3]Issue248_Gradient_GPU_Case{
 	{"vertical-8-stop-per-corner", .Vertical, 8, {15, 4, 11, 2}, false},
 	{"narrow-stop-interval", .Horizontal, 4, {}, true},
 }
+ISSUE248_SHADOW_WIDTH :: 320
+ISSUE248_SHADOW_HEIGHT :: 224
+ISSUE248_SHADOW_SCALES :: [3]f32{1, 1.5, 2}
+
+Issue248_Shadow_GPU_Fixture :: enum u8 {
+	Floating_Menu,
+	Recessed_Meter,
+	Hardware_Control,
+}
+
+ISSUE248_SHADOW_FIXTURES :: [3]Issue248_Shadow_GPU_Fixture{
+	.Floating_Menu,
+	.Recessed_Meter,
+	.Hardware_Control,
+}
+
+issue248_shadow_fixture_name :: proc(fixture: Issue248_Shadow_GPU_Fixture) -> string {
+	switch fixture {
+	case .Floating_Menu: return "floating-menu"
+	case .Recessed_Meter: return "recessed-meter"
+	case .Hardware_Control: return "hardware-control"
+	}
+	return "unknown"
+}
+
+issue248_shadow_fixture_geometry :: proc(fixture: Issue248_Shadow_GPU_Fixture) -> (
+	width, height: f32,
+	shape: alicorn.Surface_Shape,
+	fill: alicorn.Color,
+	stack: alicorn.Issue248_Surface_Effect_Stack,
+) {
+	switch fixture {
+	case .Floating_Menu:
+		width, height = 204, 88
+		shape = alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{14, 14, 14, 14})
+		fill = alicorn.Color{0.17, 0.19, 0.24, 1}
+		stack = alicorn.Issue248_Surface_Effect_Stack{count=1, layers=[4]alicorn.Issue248_Surface_Effect_Layer{
+			{kind=.Outer_Shadow, color={0.005, 0.008, 0.015, 0.64}, offset={4, 7}, softness=7, strength=0.72},
+			{}, {}, {},
+		}}
+	case .Recessed_Meter:
+		width, height = 204, 48
+		shape = alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{9, 9, 9, 9})
+		fill = alicorn.Color{0.11, 0.13, 0.16, 1}
+		stack = alicorn.Issue248_Surface_Effect_Stack{count=1, layers=[4]alicorn.Issue248_Surface_Effect_Layer{
+			{kind=.Inner_Shadow, color={0.006, 0.01, 0.016, 0.68}, offset={-2, -1}, softness=5, strength=0.68},
+			{}, {}, {},
+		}}
+	case .Hardware_Control:
+		width, height = 88, 88
+		shape = alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{22, 18, 22, 18})
+		fill = alicorn.Color{0.23, 0.26, 0.3, 1}
+		stack = alicorn.Issue248_Surface_Effect_Stack{count=2, layers=[4]alicorn.Issue248_Surface_Effect_Layer{
+			{kind=.Outer_Shadow, color={0.002, 0.003, 0.006, 0.7}, offset={2, 5}, softness=5, strength=0.62},
+			{kind=.Inner_Shadow, color={0.012, 0.018, 0.026, 0.5}, offset={-1, -2}, softness=3.5, strength=0.5},
+			{}, {},
+		}}
+	}
+	return
+}
 
 Issue248_Gradient_GPU_Case :: struct {
 	name: string,
@@ -274,6 +334,274 @@ issue248_gpu_describe :: proc(
 	alicorn.container_end(&ui)
 	alicorn.end_frame(&ui)
 	return owner, true
+}
+
+issue248_shadow_gpu_describe :: proc(
+	rt: ^alicorn.Runtime,
+	fixture: Issue248_Shadow_GPU_Fixture,
+	baseline_relief := false,
+	zero_shadow := false,
+) -> (owner: alicorn.Node_ID, ok: bool) {
+	if rt == nil { return }
+	alicorn.invalidate_root(rt, "issue 248 independent shadow GPU fixture")
+	ui, build := alicorn.begin_frame(rt)
+	if !build { return }
+	alicorn.container_begin(
+		&ui, .Root,
+		label="issue248-shadow-root",
+		key=alicorn.key_string("issue248-shadow-root"),
+	style=alicorn.layout_style(.Column, width=ISSUE248_SHADOW_WIDTH, height=ISSUE248_SHADOW_HEIGHT, clip=true),
+	)
+	width, height, shape, fill, stack := issue248_shadow_fixture_geometry(fixture)
+	if zero_shadow {
+		for index in 0..<int(stack.count) { stack.layers[index].strength = 0 }
+	}
+	material := alicorn.MATERIAL_FLAT
+	physical_height := f32(0)
+	if baseline_relief {
+		material = alicorn.style_material_register(rt, alicorn.Style_Material{
+			kind=.Analytic_Relief,
+			bevel_width=1.25,
+			bevel_strength=0.48,
+			inner_shadow_strength=0.42,
+			outer_shadow_strength=0.55,
+			outer_shadow_radius=8,
+		})
+		if material == 0 { return 0, false }
+		physical_height = 1
+	}
+	owner = alicorn.surface_begin(
+		&ui,
+		alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-shadow-owner"),
+		style=alicorn.layout_style(.Column, width=width, height=height, align=.Start, clip=true),
+		shape=shape,
+		fill=fill,
+		material=material,
+		physical_height=physical_height,
+		label=issue248_shadow_fixture_name(fixture),
+	)
+	if owner == 0 { return owner, false }
+	if !baseline_relief && !alicorn.issue248_surface_effect_stack_set(rt, owner, stack) {
+		rt.diagnostic = "issue 248 shadow fixture could not declare its bounded shadow stack"
+		return owner, false
+	}
+	switch fixture {
+	case .Floating_Menu:
+		row_colors := [3]alicorn.Color{
+			{0.24, 0.28, 0.34, 1},
+			{0.2, 0.23, 0.29, 1},
+			{0.16, 0.19, 0.24, 1},
+		}
+		for index in 0..<3 {
+			row := alicorn.surface_begin(&ui, alicorn.surface_core_color_role(.Surface),
+				key=alicorn.key_string(fmt.tprintf("issue248-shadow-menu-row-%d", index)),
+				style=alicorn.layout_style(.Column, width=172, height=9, clip=true),
+				shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{4, 4, 4, 4}),
+				fill=row_colors[index], label="menu action row")
+			if row == 0 || !alicorn.position_child(&ui, row,
+				alicorn.positioned(16, 12+f32(index)*23, clip=true)) { return owner, false }
+			alicorn.surface_end(&ui)
+		}
+	case .Recessed_Meter:
+		track := alicorn.surface_begin(&ui, alicorn.surface_core_color_role(.Surface),
+			key=alicorn.key_string("issue248-shadow-meter-track"),
+			style=alicorn.layout_style(.Column, width=174, height=12, clip=true),
+			shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{6, 6, 6, 6}),
+			fill=alicorn.Color{0.025, 0.035, 0.048, 1}, label="meter well")
+		if track == 0 || !alicorn.position_child(&ui, track, alicorn.positioned(15, 18, clip=true)) {
+			return owner, false
+		}
+		level := alicorn.surface_begin(&ui, alicorn.surface_core_color_role(.Surface),
+			key=alicorn.key_string("issue248-shadow-meter-level"),
+			style=alicorn.layout_style(.Column, width=108, height=6, clip=true),
+			shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{3, 3, 3, 3}),
+			fill=alicorn.Color{0.27, 0.61, 0.42, 1}, label="meter level")
+		if level == 0 || !alicorn.position_child(&ui, level, alicorn.positioned(3, 3, clip=true)) {
+			return owner, false
+		}
+		alicorn.surface_end(&ui)
+		alicorn.surface_end(&ui)
+	case .Hardware_Control:
+		knob := alicorn.surface_begin(&ui, alicorn.surface_core_color_role(.Surface),
+			key=alicorn.key_string("issue248-shadow-knob"),
+			style=alicorn.layout_style(.Column, width=42, height=42, clip=true),
+			shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{21, 21, 21, 21}),
+			fill=alicorn.Color{0.31, 0.35, 0.4, 1}, label="hardware knob")
+		if knob == 0 || !alicorn.position_child(&ui, knob, alicorn.positioned(23, 23, clip=true)) {
+			return owner, false
+		}
+		indicator := alicorn.surface_begin(&ui, alicorn.surface_core_color_role(.Surface),
+			key=alicorn.key_string("issue248-shadow-knob-indicator"),
+			style=alicorn.layout_style(.Column, width=5, height=13, clip=true),
+			shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{2.5, 2.5, 2.5, 2.5}),
+			fill=alicorn.Color{0.94, 0.68, 0.3, 1}, label="control position marker")
+		if indicator == 0 || !alicorn.position_child(&ui, indicator, alicorn.positioned(24, 5, clip=true)) {
+			return owner, false
+		}
+		alicorn.surface_end(&ui)
+		alicorn.surface_end(&ui)
+	}
+	x, y := f32(62), f32(50)
+	if fixture == .Recessed_Meter { y = 82 }
+	if fixture == .Hardware_Control { x, y = 116, 74 }
+	if !alicorn.position_child(&ui, owner, alicorn.positioned(x, y, clip=true)) { return owner, false }
+	alicorn.surface_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	return owner, true
+}
+
+issue248_shadow_reference_distance :: proc(
+	point: [2]f64,
+	bounds: alicorn.Rect,
+	shape: alicorn.Surface_Shape,
+) -> f64 {
+	if bounds.w <= 0 || bounds.h <= 0 { return 1e30 }
+	radii := alicorn.surface_corner_radii_normalize(
+		alicorn.surface_shape_corner_radii(shape), bounds.w, bounds.h,
+	)
+	x := point[0]-f64(bounds.x)
+	y := point[1]-f64(bounds.y)
+	w, h := f64(bounds.w), f64(bounds.h)
+	radius := f64(0)
+	if x < w*0.5 {
+		radius = f64(radii.top_left) if y < h*0.5 else f64(radii.bottom_left)
+	} else {
+		radius = f64(radii.top_right) if y < h*0.5 else f64(radii.bottom_right)
+	}
+	qx := math.abs(x-w*0.5)-(w*0.5-radius)
+	qy := math.abs(y-h*0.5)-(h*0.5-radius)
+	outside_x, outside_y := max(qx, 0), max(qy, 0)
+	outside := math.sqrt(outside_x*outside_x+outside_y*outside_y)
+	inside := min(max(qx, qy), 0)
+	return outside+inside-radius
+}
+
+issue248_shadow_reference_alpha :: proc(
+	layer: alicorn.Issue248_Surface_Effect_Layer,
+	geometry: alicorn.Issue248_Surface_Effect_Geometry,
+	shape: alicorn.Surface_Shape,
+	draw: alicorn.Paint_Command,
+	point: [2]f64,
+) -> f64 {
+	source := alicorn.Rect{
+		draw.bounds.x+geometry.source_bounds.x+draw.translation[0],
+		draw.bounds.y+geometry.source_bounds.y+draw.translation[1],
+		geometry.source_bounds.w,
+		geometry.source_bounds.h,
+	}
+	source_distance := issue248_shadow_reference_distance(point, source, shape)
+	shifted := [2]f64{point[0]-f64(layer.offset[0]), point[1]-f64(layer.offset[1])}
+	shadow_distance := issue248_shadow_reference_distance(shifted, source, shape)
+	if layer.kind == .Outer_Shadow {
+		if source_distance < 0 { return 0 }
+		shadow_distance = max(shadow_distance, 0)
+	} else if layer.kind == .Inner_Shadow {
+		if source_distance > 0 { return 0 }
+		shadow_distance = max(-shadow_distance, 0)
+	} else {
+		return 0
+	}
+	if shadow_distance >= f64(layer.softness)*3 { return 0 }
+	unit := shadow_distance/f64(layer.softness)
+	return f64(layer.strength)*math.exp(-0.5*unit*unit)
+}
+
+issue248_shadow_reference_compare :: proc(
+	rt: ^alicorn.Runtime,
+	owner: alicorn.Node_ID,
+	display: []alicorn.Paint_Command,
+	pixels: []u8,
+	width, height: int,
+	scale: f32,
+	fixture_name: string,
+) -> bool {
+	base := alicorn.Paint_Command{}
+	base_found := false
+	for command in display {
+		if command.owner == owner && command.issue248_effect_layer_index == 0 {
+			if _, is_surface := command.payload.(alicorn.Surface_Paint); is_surface {
+				base, base_found = command, true
+				break
+			}
+		}
+	}
+	if !base_found { return false }
+	base_surface, surface_ok := base.payload.(alicorn.Surface_Paint)
+	shape, shape_ok := alicorn.paint_command_surface_shape_resolve(rt, base)
+	if !surface_ok || !shape_ok { return false }
+	background := [3]f64{9.0/255, 11.0/255, 17.0/255}
+	sampled, differing, maximum_delta := 0, 0, 0
+	for y in 0..<height {
+		for x in 0..<width {
+			point := [2]f64{(f64(x)+0.5)/f64(scale), (f64(y)+0.5)/f64(scale)}
+			covered_by_child := false
+			for child in display {
+				if child.owner == owner { continue }
+				if _, child_surface := child.payload.(alicorn.Surface_Paint); !child_surface { continue }
+				child_bounds := child.bounds
+				child_bounds.x += child.translation[0]
+				child_bounds.y += child.translation[1]
+				if point[0] >= f64(child_bounds.x) && point[0] < f64(child_bounds.x+child_bounds.w) &&
+				   point[1] >= f64(child_bounds.y) && point[1] < f64(child_bounds.y+child_bounds.h) {
+					covered_by_child = true
+					break
+				}
+			}
+			if covered_by_child { continue }
+			base_bounds := base.bounds
+			base_bounds.x += base.translation[0]
+			base_bounds.y += base.translation[1]
+			distance := issue248_shadow_reference_distance(point, base_bounds, shape)
+			// Exclude the surface's own one-pixel antialias fringe. Shadow
+			// values are still evaluated at every remaining device-pixel center.
+			if math.abs(distance)*f64(scale) < 1.25 { continue }
+			color := background
+			for command in display {
+				if command.owner != owner || command.issue248_effect_layer_index == 0 { continue }
+				layer, geometry, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
+					rt, owner, command.issue248_effect_layer_index,
+				)
+				if !layer_ok || layer.kind != .Outer_Shadow || distance < 0 { continue }
+				alpha := issue248_shadow_reference_alpha(layer, geometry, shape, command, point)*f64(layer.color.a)
+				shadow_color := [3]f64{f64(layer.color.r), f64(layer.color.g), f64(layer.color.b)}
+				for channel in 0..<3 {
+					shadow := shadow_color[channel]
+					color[channel] = shadow*alpha+color[channel]*(1-alpha)
+				}
+			}
+			if distance < 0 {
+				color = [3]f64{f64(base_surface.fill.r), f64(base_surface.fill.g), f64(base_surface.fill.b)}
+				for command in display {
+					if command.owner != owner || command.issue248_effect_layer_index == 0 { continue }
+					layer, geometry, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
+						rt, owner, command.issue248_effect_layer_index,
+					)
+					if !layer_ok || layer.kind != .Inner_Shadow { continue }
+					alpha := issue248_shadow_reference_alpha(layer, geometry, shape, command, point)*f64(layer.color.a)
+					shadow_color := [3]f64{f64(layer.color.r), f64(layer.color.g), f64(layer.color.b)}
+					for channel in 0..<3 {
+						shadow := shadow_color[channel]
+						color[channel] = shadow*alpha+color[channel]*(1-alpha)
+					}
+				}
+			}
+			pixel := (y*width+x)*4
+			for channel in 0..<3 {
+				expected := int(color[channel]*255+0.5)
+				delta := abs(int(pixels[pixel+channel])-expected)
+				maximum_delta = max(maximum_delta, delta)
+				if delta > 1 { differing += 1 }
+			}
+			sampled += 1
+		}
+	}
+	pass := sampled > 1000 && differing == 0
+	result := "PASS" if pass else "FAIL"
+	fmt.println("issue248_shadow_analytic_readback", "RESULT", result, "fixture", fixture_name,
+		"samples", sampled, "different_channels_gt_1", differing, "max_channel_delta", maximum_delta)
+	return pass
 }
 
 // Compare the complete ordered surface paint stream before SDL initializes.
@@ -663,6 +991,191 @@ issue248_gpu_gradient_validation :: proc(
 	return true
 }
 
+issue248_gpu_shadow_validation :: proc(
+	device: ^sdl3.GPUDevice,
+	renderers: ^Blend_Validation_Renderers,
+) -> bool {
+	if device == nil || renderers == nil { return false }
+	if err := os.make_directory_all("out/issue248-shadow-gpu"); err != nil && err != .Exist { return false }
+	max_width := u32(ISSUE248_SHADOW_WIDTH*2)
+	max_height := u32(ISSUE248_SHADOW_HEIGHT*2)
+	transfer := sdl3.CreateGPUTransferBuffer(device, {usage=.DOWNLOAD, size=max_width*max_height*4})
+	if transfer == nil { fmt.println("issue248_shadow_gpu_transfer_create_failed", sdl3.GetError()); return false }
+	defer sdl3.ReleaseGPUTransferBuffer(device, transfer)
+	saved_text_runtime := renderers.text.runtime
+	saved_geometry_runtime := renderers.geometry.runtime
+	saved_solid_runtime := renderers.solid.runtime
+	defer {
+		renderers.text.runtime = saved_text_runtime
+		renderers.geometry.runtime = saved_geometry_runtime
+		renderers.solid.runtime = saved_solid_runtime
+	}
+	for fixture in ISSUE248_SHADOW_FIXTURES {
+		name := issue248_shadow_fixture_name(fixture)
+		for scale, scale_index in ISSUE248_SHADOW_SCALES {
+			width := u32(math.round_f32(f32(ISSUE248_SHADOW_WIDTH)*scale))
+			height := u32(math.round_f32(f32(ISSUE248_SHADOW_HEIGHT)*scale))
+			target := sdl3.CreateGPUTexture(device, {type=.D2, format=.R8G8B8A8_UNORM,
+				usage={.COLOR_TARGET}, width=width, height=height,
+				layer_count_or_depth=1, num_levels=1, sample_count=._1})
+			if target == nil { fmt.println("issue248_shadow_gpu_target_create_failed", name, scale, sdl3.GetError()); return false }
+			candidate := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_SHADOW_WIDTH, ISSUE248_SHADOW_HEIGHT})
+			candidate_owner, candidate_ok := issue248_shadow_gpu_describe(&candidate, fixture)
+			candidate_view, candidate_view_ok := alicorn.paint_display_list(&candidate)
+			if !candidate_ok || !candidate_view_ok || candidate_owner == 0 {
+				fmt.eprintln("issue248_shadow_candidate_description_failed", name, candidate.diagnostic)
+				sdl3.ReleaseGPUTexture(device, target)
+				alicorn.destroy_runtime(&candidate)
+				return false
+			}
+			candidate_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+			renderers.text.runtime = &candidate
+			renderers.geometry.runtime = &candidate
+			renderers.solid.runtime = &candidate
+			candidate_build_before := renderers.solid.build_ns
+			candidate_expand_before := renderers.solid.expand_ns
+			candidate_upload_bytes_before := renderers.solid.vertex_upload_bytes
+			candidate_uploads_before := renderers.solid.vertices_uploaded
+			candidate_batches_before := renderers.solid.batches
+			candidate_draw_calls_before := renderers.solid.draw_calls
+			started := time.now()
+			candidate_readback := issue248_gpu_readback(renderers, &candidate, candidate_view.commands,
+				target, transfer, width, height, scale, candidate_pixels)
+			candidate_readback_ns := time.duration_nanoseconds(time.since(started))
+			candidate_build_ns := renderers.solid.build_ns-candidate_build_before
+			candidate_expand_ns := renderers.solid.expand_ns-candidate_expand_before
+			candidate_upload_bytes := renderers.solid.vertex_upload_bytes-candidate_upload_bytes_before
+			candidate_uploads := renderers.solid.vertices_uploaded-candidate_uploads_before
+			candidate_batches := renderers.solid.batches-candidate_batches_before
+			candidate_draw_calls := renderers.solid.draw_calls-candidate_draw_calls_before
+			if !candidate_readback || !issue248_shadow_reference_compare(
+				&candidate, candidate_owner, candidate_view.commands, candidate_pixels,
+				int(width), int(height), scale, name,
+			) {
+				_ = issue248_gpu_write_ppm(fmt.tprintf("out/issue248-shadow-gpu/%s-scale-%d-independent.ppm", name, scale_index),
+					width, height, candidate_pixels)
+				sdl3.ReleaseGPUTexture(device, target)
+				alicorn.destroy_runtime(&candidate)
+				return false
+			}
+			if fixture == .Floating_Menu && scale == 1.5 {
+				negative := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_SHADOW_WIDTH, ISSUE248_SHADOW_HEIGHT})
+				negative_owner, negative_ok := issue248_shadow_gpu_describe(&negative, fixture, zero_shadow=true)
+				negative_view, negative_view_ok := alicorn.paint_display_list(&negative)
+				negative_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+				renderers.text.runtime = &negative
+				renderers.geometry.runtime = &negative
+				renderers.solid.runtime = &negative
+				negative_readback := negative_ok && negative_view_ok && negative_owner != 0 &&
+					issue248_gpu_readback(renderers, &negative, negative_view.commands,
+						target, transfer, width, height, scale, negative_pixels)
+				negative_rejected := negative_readback && issue248_gpu_compare(
+					"shadow-zero-strength-negative-control", scale, candidate_pixels, negative_pixels, true,
+				)
+				negative_path := fmt.tprintf("out/issue248-shadow-gpu/%s-scale-%d-zero-strength.ppm", name, scale_index)
+				negative_diff_path := fmt.tprintf("out/issue248-shadow-gpu/%s-scale-%d-negative-control-diff.ppm", name, scale_index)
+				negative_images_written := issue248_gpu_write_ppm(negative_path, width, height, negative_pixels) &&
+					issue248_gpu_write_difference_ppm(negative_diff_path, width, height, candidate_pixels, negative_pixels)
+				alicorn.destroy_runtime(&negative)
+				if !negative_rejected || !negative_images_written {
+					sdl3.ReleaseGPUTexture(device, target)
+					alicorn.destroy_runtime(&candidate)
+					return false
+				}
+				fmt.println("issue248_shadow_negative_control", "RESULT", "REJECTED", "changed", "strength_to_zero",
+					"candidate", name, "scale", scale, "image", negative_path, "difference", negative_diff_path)
+			}
+			candidate_path := fmt.tprintf("out/issue248-shadow-gpu/%s-scale-%d-independent.ppm", name, scale_index)
+			if !issue248_gpu_write_ppm(candidate_path, width, height, candidate_pixels) {
+				sdl3.ReleaseGPUTexture(device, target)
+				alicorn.destroy_runtime(&candidate)
+				return false
+			}
+			shadow_vertices := 0
+			for command in candidate_view.commands {
+				if command.owner != candidate_owner || command.issue248_effect_layer_index == 0 { continue }
+				shadow_vertices += cpu_renderer.Issue248_Shadow_Vertex_Count(
+					&candidate, command, scale, scale,
+				)
+			}
+			candidate_runtime_bytes := i64(0)
+			if candidate.allocation_stats != nil {
+				candidate_runtime_bytes = candidate.allocation_stats.persistent_requested_bytes_live
+			}
+			alicorn.destroy_runtime(&candidate)
+
+			baseline := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_SHADOW_WIDTH, ISSUE248_SHADOW_HEIGHT})
+			baseline_owner, baseline_ok := issue248_shadow_gpu_describe(&baseline, fixture, baseline_relief=true)
+			baseline_view, baseline_view_ok := alicorn.paint_display_list(&baseline)
+			baseline_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+			if !baseline_ok || !baseline_view_ok || baseline_owner == 0 {
+				fmt.eprintln("issue248_shadow_relief_description_failed", name, baseline.diagnostic)
+				sdl3.ReleaseGPUTexture(device, target)
+				alicorn.destroy_runtime(&baseline)
+				return false
+			}
+			renderers.text.runtime = &baseline
+			renderers.geometry.runtime = &baseline
+			renderers.solid.runtime = &baseline
+			baseline_build_before := renderers.solid.build_ns
+			baseline_expand_before := renderers.solid.expand_ns
+			baseline_upload_bytes_before := renderers.solid.vertex_upload_bytes
+			baseline_uploads_before := renderers.solid.vertices_uploaded
+			baseline_batches_before := renderers.solid.batches
+			baseline_draw_calls_before := renderers.solid.draw_calls
+			baseline_started := time.now()
+			baseline_readback := issue248_gpu_readback(renderers, &baseline, baseline_view.commands,
+				target, transfer, width, height, scale, baseline_pixels)
+			baseline_readback_ns := time.duration_nanoseconds(time.since(baseline_started))
+			baseline_build_ns := renderers.solid.build_ns-baseline_build_before
+			baseline_expand_ns := renderers.solid.expand_ns-baseline_expand_before
+			baseline_upload_bytes := renderers.solid.vertex_upload_bytes-baseline_upload_bytes_before
+			baseline_uploads := renderers.solid.vertices_uploaded-baseline_uploads_before
+			baseline_batches := renderers.solid.batches-baseline_batches_before
+			baseline_draw_calls := renderers.solid.draw_calls-baseline_draw_calls_before
+			baseline_runtime_bytes := i64(0)
+			if baseline.allocation_stats != nil {
+				baseline_runtime_bytes = baseline.allocation_stats.persistent_requested_bytes_live
+			}
+			baseline_path := fmt.tprintf("out/issue248-shadow-gpu/%s-scale-%d-analytic-relief.ppm", name, scale_index)
+			diff_path := fmt.tprintf("out/issue248-shadow-gpu/%s-scale-%d-independent-vs-relief-diff.ppm", name, scale_index)
+			if !baseline_readback || !issue248_gpu_write_ppm(baseline_path, width, height, baseline_pixels) ||
+			   !issue248_gpu_write_difference_ppm(diff_path, width, height, candidate_pixels, baseline_pixels) {
+				sdl3.ReleaseGPUTexture(device, target)
+				alicorn.destroy_runtime(&baseline)
+				return false
+			}
+			fmt.println("issue248_shadow_fixture_readback", "fixture", name, "scale", scale,
+				"path", "SDL_GPU", "candidate_vertices", shadow_vertices, "effect_extra_passes", 0,
+				"candidate_shadow_layer_pixel_samples", shadow_vertices/6,
+				"candidate_shadow_vertex_bytes", shadow_vertices*size_of(cpu_renderer.Vertex),
+				"candidate_runtime_persistent_requested_bytes", candidate_runtime_bytes,
+				"relief_runtime_persistent_requested_bytes", baseline_runtime_bytes,
+				"candidate_solid_cpu_build_ns", candidate_build_ns,
+				"candidate_solid_vertex_expansion_ns", candidate_expand_ns,
+				"candidate_solid_upload_bytes", candidate_upload_bytes,
+				"candidate_solid_uploads", candidate_uploads,
+				"candidate_solid_batches", candidate_batches,
+				"candidate_solid_draw_calls", candidate_draw_calls,
+				"candidate_encode_submit_wait_readback_ns", candidate_readback_ns,
+				"relief_solid_cpu_build_ns", baseline_build_ns,
+				"relief_solid_vertex_expansion_ns", baseline_expand_ns,
+				"relief_solid_upload_bytes", baseline_upload_bytes,
+				"relief_solid_uploads", baseline_uploads,
+				"relief_solid_batches", baseline_batches,
+				"relief_solid_draw_calls", baseline_draw_calls,
+				"analytic_relief_encode_submit_wait_readback_ns", baseline_readback_ns,
+				"candidate_image", candidate_path, "relief_image", baseline_path, "difference_image", diff_path)
+			alicorn.destroy_runtime(&baseline)
+		sdl3.ReleaseGPUTexture(device, target)
+		}
+	}
+	fmt.println("issue248_shadow_gpu_validation", "RESULT", "PASS", "fixtures", len(ISSUE248_SHADOW_FIXTURES),
+		"scales", ISSUE248_SHADOW_SCALES, "reference", "independent-analytic-per-pixel",
+		"flat_path_extra_passes", 0, "public_api", false)
+	return true
+}
+
 issue248_gpu_compare :: proc(
 	name: string,
 	scale: f32,
@@ -874,5 +1387,6 @@ issue248_gpu_validation :: proc(
 	fmt.println("issue248_gpu_validation", "RESULT", "PASS", "renderer", "SDL_GPU",
 		"cases", len(ISSUE248_GPU_CASES), "scales", ISSUE248_GPU_SCALES,
 		"checks", "per-corner,nested-clip,transparent-overlap,painter-order,layer-add-remove,owner-move-resize,fresh-runtime,negative-control,cache-isolation")
-	return issue248_gpu_gradient_validation(device, renderers)
+	if !issue248_gpu_gradient_validation(device, renderers) { return false }
+	return issue248_gpu_shadow_validation(device, renderers)
 }

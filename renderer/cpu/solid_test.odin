@@ -4,6 +4,23 @@ package cpu_renderer
 import "core:testing"
 import alicorn "../../runtime"
 
+issue248_shadow_cpu_fixture :: proc(rt: ^alicorn.Runtime, stack: alicorn.Issue248_Surface_Effect_Stack) -> alicorn.Node_ID {
+	ui, build := alicorn.begin_frame(rt)
+	if !build { return 0 }
+	alicorn.container_begin(&ui, .Root, key=alicorn.key_string("issue248-shadow-cpu-root"),
+		style=alicorn.layout_style(.Column, width=160, height=120))
+	owner := alicorn.surface_begin(&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_string("issue248-shadow-cpu-owner"),
+		style=alicorn.layout_style(.Column, width=64, height=40),
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{8, 4, 7, 2}),
+		fill=alicorn.Color{0.2, 0.25, 0.3, 1})
+	_ = alicorn.issue248_surface_effect_stack_set(rt, owner, stack)
+	alicorn.surface_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	return owner
+}
+
 @(test)
 test_solid_surface_mesh_assembly_is_backend_neutral :: proc(t: ^testing.T) {
 	rt := alicorn.new_runtime({0, 0, 80, 60})
@@ -83,6 +100,69 @@ test_solid_surface_mesh_fingerprint_ignores_unrelated_paint_revision :: proc(t: 
 	testing.expect(t,
 		Solid_Surface_Mesh_Fingerprint(nil, shifted[:], 1, 1, 80, 60) != initial,
 		"a changed paint index must invalidate draw-command mapping")
+}
+
+@(test)
+test_issue248_shadow_distance_field_and_bounded_support :: proc(t: ^testing.T) {
+	shape := alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{10, 6, 8, 4})
+	bounds := alicorn.Rect{20, 30, 80, 40}
+	center_distance := Issue248_Shadow_Signed_Distance({60, 50}, bounds, shape)
+	edge_distance := Issue248_Shadow_Signed_Distance({20, 50}, bounds, shape)
+	corner_distance := Issue248_Shadow_Signed_Distance({20, 30}, bounds, shape)
+	layer := alicorn.Issue248_Surface_Effect_Layer{
+		kind=.Outer_Shadow, color=alicorn.Color{0, 0, 0, 0.5}, offset={0, 0}, softness=4, strength=0.8,
+	}
+	geometry := alicorn.Issue248_Surface_Effect_Geometry{
+		bounds={-12, -12, 104, 64}, shape=shape, source_bounds={12, 12, 80, 40},
+	}
+	edge_alpha := Issue248_Shadow_Alpha(layer, geometry, shape, {-12, -12, 104, 64}, {}, {0, 20})
+	far_alpha := Issue248_Shadow_Alpha(layer, geometry, shape, {-12, -12, 104, 64}, {}, {0, -20})
+	testing.expect(t, center_distance < 0 && edge_distance == 0 && corner_distance > 0 &&
+		edge_alpha == layer.strength && far_alpha == 0,
+		"the rounded signed-distance reference should keep inside, edge, corner, and three-sigma behavior distinct")
+}
+
+@(test)
+test_issue248_shadow_mesh_preflight_and_paint_cache_inputs :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime({0, 0, 160, 120})
+	defer alicorn.destroy_runtime(&rt)
+	stack := alicorn.Issue248_Surface_Effect_Stack{count=1, layers=[4]alicorn.Issue248_Surface_Effect_Layer{
+		{kind=.Outer_Shadow, color=alicorn.Color{0.01, 0.02, 0.04, 0.6}, offset={3, 4}, softness=3, strength=0.7},
+		{}, {}, {},
+	}}
+	owner := issue248_shadow_cpu_fixture(&rt, stack)
+	view, view_ok := alicorn.paint_display_list(&rt)
+	if !view_ok || owner == 0 { testing.expect(t, false, "shadow fixture should produce retained paint"); return }
+	shadow_command := alicorn.Paint_Command{}
+	shadow_found := false
+	for command in view.commands {
+		if command.owner == owner && command.issue248_effect_layer_index == 1 {
+			shadow_command, shadow_found = command, true
+			break
+		}
+	}
+	if !shadow_found { testing.expect(t, false, "outer shadow should have a tagged paint product"); return }
+	vertices := make([dynamic]Vertex, 0, 4096, allocator=context.temp_allocator)
+	defer delete(vertices)
+	preflight, visible := Solid_Surface_Vertex_Count(&rt, shadow_command, 1.5, 1.25, 240, 150)
+	mesh := Append_Surface_Mesh(&vertices, &rt, shadow_command, 1.5, 1.25, 240, 150)
+	initial_fingerprint := Solid_Surface_Mesh_Fingerprint(&rt, view.commands, 1.5, 1.25, 240, 150)
+	old_count := len(vertices)
+	stack.layers[0].strength = 0.4
+	_ = alicorn.issue248_surface_effect_stack_set(&rt, owner, stack)
+	alicorn.update_paint(&rt)
+	updated_view, updated_ok := alicorn.paint_display_list(&rt)
+	updated_fingerprint := u64(0)
+	if updated_ok { updated_fingerprint = Solid_Surface_Mesh_Fingerprint(&rt, updated_view.commands, 1.5, 1.25, 240, 150) }
+	testing.expect(t, visible && preflight == mesh.vertex_count && preflight == old_count && preflight > 0 &&
+		mesh.has_scissor && updated_ok && updated_fingerprint != initial_fingerprint,
+		"shadow mesh preflight should match emitted pixels, and softness/strength inputs must invalidate generated paint")
+	color_has_alpha := false
+	for vertex in vertices {
+		if vertex.color[3] > 0 { color_has_alpha = true; break }
+	}
+	testing.expect(t, color_has_alpha,
+		"the CPU mesh should carry the analytic shadow's bounded alpha into the existing GPU vertex stream")
 }
 
 @(test)

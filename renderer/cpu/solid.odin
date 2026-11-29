@@ -169,6 +169,14 @@ Solid_Surface_Vertex_Count :: proc(
 	visible_command := Solid_Visible_Command(draw, surface, material, scale_x, scale_y, shape)
 	_, _, _, _, visible = Solid_Pixel_Bounds(visible_command, scale_x, scale_y, target_w, target_h, unbounded)
 	if visible {
+		if draw.issue248_effect_layer_index > 0 {
+			layer, _, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
+				rt, draw.owner, draw.issue248_effect_layer_index,
+			)
+			if layer_ok && (layer.kind == .Outer_Shadow || layer.kind == .Inner_Shadow) {
+				return Issue248_Shadow_Vertex_Count(rt, draw, scale_x, scale_y), true
+			}
+		}
 		count = Material_Vertex_Count(
 			material, surface.physical_height, shape, surface.stroke, surface.top_edge_gap,
 			bounds=draw.bounds, scale_x=scale_x, scale_y=scale_y, fill=surface.fill,
@@ -234,6 +242,15 @@ Append_Surface_Mesh :: proc(
 	first := len(vertices^)
 	rounded := Shape_Is_Rounded(shape)
 	scissor := Solid_Pixel_Scissor(draw, scale_x, scale_y, target_w, target_h)
+	if draw.issue248_effect_layer_index > 0 {
+		layer, _, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
+			rt, draw.owner, draw.issue248_effect_layer_index,
+		)
+		if layer_ok && (layer.kind == .Outer_Shadow || layer.kind == .Inner_Shadow) {
+			count := Issue248_Shadow_Append_Mesh(vertices, rt, draw, scale_x, scale_y)
+			return Solid_Draw{first, count, scissor, true}
+		}
+	}
 	if shape.kind == .Circle {
 		base := Solid_Unclipped_Pixel_Bounds(draw, scale_x, scale_y)
 		stroke := surface.stroke
@@ -385,6 +402,21 @@ Solid_Surface_Mesh_Fingerprint :: proc(
 		mesh_command.translation = {}
 		mesh_command.clip = {}
 		hash = backdrop_effect_hash_command(hash, mesh_command, rt)
+		if command.issue248_effect_layer_index > 0 {
+			layer, geometry, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
+				rt, command.owner, command.issue248_effect_layer_index,
+			)
+			hash = alicorn.hash_mix(hash, u64(layer_ok))
+			if layer_ok && (layer.kind == .Outer_Shadow || layer.kind == .Inner_Shadow) {
+				hash = alicorn.hash_mix(hash, u64(layer.kind))
+				for value in ([7]f32{
+					layer.offset[0], layer.offset[1], layer.softness, layer.strength,
+					layer.color.r, layer.color.g, layer.color.b,
+				}) { hash = backdrop_effect_hash_f32(hash, value) }
+				hash = backdrop_effect_hash_f32(hash, layer.color.a)
+				hash = backdrop_effect_hash_rect(hash, geometry.source_bounds)
+			}
+		}
 	}
 	return hash if hash != 0 else 1
 }
