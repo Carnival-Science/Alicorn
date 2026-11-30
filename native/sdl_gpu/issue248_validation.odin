@@ -634,6 +634,8 @@ issue248_shadow_reference_compare :: proc(
 	width, height: int,
 	scale: f32,
 	fixture_name: string,
+	diagnostic_x := -1,
+	diagnostic_y := -1,
 ) -> bool {
 	base := alicorn.Paint_Command{}
 	base_found := false
@@ -731,6 +733,11 @@ issue248_shadow_reference_compare :: proc(
 				pixel_delta = max(pixel_delta, delta)
 				pixel_actual[channel], pixel_expected[channel] = actual, expected
 				if delta > 1 { differing += 1 }
+			}
+			if x == diagnostic_x && y == diagnostic_y {
+				fmt.println("issue248_shadow_fixed_pixel", "fixture", fixture_name, "scale", scale,
+					"x", x, "y", y, "actual_rgb", pixel_actual, "expected_rgb", pixel_expected,
+					"pixel_delta", pixel_delta)
 			}
 			if pixel_delta > maximum_delta {
 				maximum_delta = pixel_delta
@@ -1575,7 +1582,7 @@ issue248_gpu_shadow_validation :: proc(
 						enable_issue248_shadow_shader=shader_supported)
 				zero_shadow_pass := zero_shadow_readback && issue248_shadow_reference_compare(
 					&zero_shadow_rt, zero_shadow_owner, zero_shadow_view.commands, zero_shadow_pixels,
-					int(width), int(height), scale, fmt.tprintf("%s-zero-shadow", name),
+					int(width), int(height), scale, fmt.tprintf("%s-zero-shadow", name), 132, 76,
 				)
 				fmt.println("issue248_shadow_translucent_isolation", "fixture", name, "scale", scale,
 					"zero_shadow_base_result", "PASS" if zero_shadow_pass else "FAIL")
@@ -1608,7 +1615,7 @@ issue248_gpu_shadow_validation :: proc(
 							enable_issue248_shadow_shader=shader_supported)
 					probe_pass := probe_readback && issue248_shadow_reference_compare(
 						&probe_rt, probe_owner, probe_view.commands, probe_pixels,
-						int(width), int(height), scale, fmt.tprintf("%s-%s", name, probe_name),
+						int(width), int(height), scale, fmt.tprintf("%s-%s", name, probe_name), 132, 76,
 					)
 					fmt.println("issue248_shadow_translucent_isolation", "fixture", name, "scale", scale,
 						"active_layer", probe_name, "result", "PASS" if probe_pass else "FAIL")
