@@ -379,6 +379,8 @@ issue248_shadow_gpu_describe :: proc(
 	fixture: Issue248_Shadow_GPU_Fixture,
 	baseline_relief := false,
 	zero_shadow := false,
+	zero_outer := false,
+	zero_inner := false,
 ) -> (owner: alicorn.Node_ID, ok: bool) {
 	if rt == nil { return }
 	alicorn.invalidate_root(rt, "issue 248 independent shadow GPU fixture")
@@ -406,8 +408,13 @@ issue248_shadow_gpu_describe :: proc(
 		)
 		if group == 0 { return 0, false }
 	}
-	if zero_shadow {
-		for index in 0..<int(stack.count) { stack.layers[index].strength = 0 }
+	if zero_shadow || zero_outer || zero_inner {
+		for index in 0..<int(stack.count) {
+			kind := stack.layers[index].kind
+			if zero_shadow || (zero_outer && kind == .Outer_Shadow) || (zero_inner && kind == .Inner_Shadow) {
+				stack.layers[index].strength = 0
+			}
+		}
 	}
 	material := alicorn.MATERIAL_FLAT
 	physical_height := f32(0)
@@ -1577,6 +1584,41 @@ issue248_gpu_shadow_validation :: proc(
 				renderers.geometry.runtime = &candidate
 				renderers.solid.runtime = &candidate
 				if !zero_shadow_pass {
+					sdl3.ReleaseGPUTexture(device, target)
+					alicorn.destroy_runtime(&candidate)
+					return false
+				}
+				isolation_probes_passed := true
+				for probe_index in 0..<2 {
+					zero_outer := probe_index == 0
+					zero_inner := probe_index == 1
+					probe_name := "outer-only" if zero_inner else "inner-only"
+					probe_rt := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_SHADOW_WIDTH, ISSUE248_SHADOW_HEIGHT})
+					probe_owner, probe_ok := issue248_shadow_gpu_describe(
+						&probe_rt, fixture, zero_outer=zero_outer, zero_inner=zero_inner,
+					)
+					probe_view, probe_view_ok := alicorn.paint_display_list(&probe_rt)
+					probe_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+					renderers.text.runtime = &probe_rt
+					renderers.geometry.runtime = &probe_rt
+					renderers.solid.runtime = &probe_rt
+					probe_readback := probe_ok && probe_view_ok && probe_owner != 0 &&
+						issue248_gpu_readback(renderers, &probe_rt, probe_view.commands,
+							target, transfer, width, height, scale, probe_pixels,
+							enable_issue248_shadow_shader=shader_supported)
+					probe_pass := probe_readback && issue248_shadow_reference_compare(
+						&probe_rt, probe_owner, probe_view.commands, probe_pixels,
+						int(width), int(height), scale, fmt.tprintf("%s-%s", name, probe_name),
+					)
+					fmt.println("issue248_shadow_translucent_isolation", "fixture", name, "scale", scale,
+						"active_layer", probe_name, "result", "PASS" if probe_pass else "FAIL")
+					isolation_probes_passed = isolation_probes_passed && probe_pass
+					alicorn.destroy_runtime(&probe_rt)
+					renderers.text.runtime = &candidate
+					renderers.geometry.runtime = &candidate
+					renderers.solid.runtime = &candidate
+				}
+				if !isolation_probes_passed {
 					sdl3.ReleaseGPUTexture(device, target)
 					alicorn.destroy_runtime(&candidate)
 					return false
