@@ -1559,6 +1559,39 @@ issue248_gpu_shadow_validation :: proc(
 				alicorn.destroy_runtime(&candidate)
 				return false
 			}
+			if fixture == .Nested_Translucent_Hardware_Control && scale == 1 {
+				// Separate nested opacity compositing from shadow-layer blending.
+				// The same fixture with zero-strength layers must match the analytic
+				// base-surface reference before a shadow-specific mismatch is meaningful.
+				zero_shadow_rt := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_SHADOW_WIDTH, ISSUE248_SHADOW_HEIGHT})
+				zero_shadow_owner, zero_shadow_ok := issue248_shadow_gpu_describe(
+					&zero_shadow_rt, fixture, zero_shadow=true,
+				)
+				zero_shadow_view, zero_shadow_view_ok := alicorn.paint_display_list(&zero_shadow_rt)
+				zero_shadow_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+				renderers.text.runtime = &zero_shadow_rt
+				renderers.geometry.runtime = &zero_shadow_rt
+				renderers.solid.runtime = &zero_shadow_rt
+				zero_shadow_readback := zero_shadow_ok && zero_shadow_view_ok && zero_shadow_owner != 0 &&
+					issue248_gpu_readback(renderers, &zero_shadow_rt, zero_shadow_view.commands,
+						target, transfer, width, height, scale, zero_shadow_pixels,
+						enable_issue248_shadow_shader=shader_supported)
+				zero_shadow_pass := zero_shadow_readback && issue248_shadow_reference_compare(
+					&zero_shadow_rt, zero_shadow_owner, zero_shadow_view.commands, zero_shadow_pixels,
+					int(width), int(height), scale, fmt.tprintf("%s-zero-shadow", name),
+				)
+				fmt.println("issue248_shadow_translucent_isolation", "fixture", name, "scale", scale,
+					"zero_shadow_base_result", "PASS" if zero_shadow_pass else "FAIL")
+				alicorn.destroy_runtime(&zero_shadow_rt)
+				renderers.text.runtime = &candidate
+				renderers.geometry.runtime = &candidate
+				renderers.solid.runtime = &candidate
+				if !zero_shadow_pass {
+					sdl3.ReleaseGPUTexture(device, target)
+					alicorn.destroy_runtime(&candidate)
+					return false
+				}
+			}
 			cpu_reference_pixels := make([]u8, int(width*height*4), context.temp_allocator)
 			cpu_reference_readback := true
 			cpu_reference_readback_ns := i64(0)
