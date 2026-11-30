@@ -125,9 +125,7 @@ jobs:
         run: ./tools/setup_issue248_shader_tools.ps1
       - name: Generate and verify issue #248 DXIL and SPIR-V artifacts
         shell: pwsh
-        run: |
-          ./tools/build_issue248_shaders.ps1
-          ./tools/build_issue248_shaders.ps1 -Verify
+        run: ./tools/build_issue248_shaders.ps1 -Verify
       - name: Upload generated issue #248 shader artifacts
         if: always()
         uses: actions/upload-artifact@v4
