@@ -1022,7 +1022,7 @@ issue248_gpu_gradient_validation :: proc(
 ) -> bool {
 	if device == nil || renderers == nil { return false }
 	shader_format := native_issue248_shader_format(sdl3.GetGPUShaderFormats(device))
-	if shader_format == sdl3.GPUShaderFormat(0) {
+	if !native_issue248_shader_format_available(shader_format) {
 		fmt.println("issue248_gpu_gradient_shader", "RESULT", "UNAVAILABLE", "driver", sdl3.GetGPUDeviceDriver(device),
 			"reason", "device does not support an issue #248 shader format")
 		return true
@@ -1206,7 +1206,7 @@ issue248_gpu_gradient_validation :: proc(
 				return false
 			}
 			fmt.println("issue248_gpu_gradient_pixel_parity", "RESULT", "PASS", "case", scenario.name,
-				"scale", scale, "path", "SDL_GPU-MSL", "reference", "CPU-tessellation")
+				"scale", scale, "path", native_issue248_shader_format_name(shader_format), "reference", "CPU-tessellation")
 		}
 		alicorn.destroy_runtime(&rt)
 	}
@@ -1384,8 +1384,9 @@ issue248_gpu_radial_analytic_validation :: proc(
 	renderers: ^Blend_Validation_Renderers,
 ) -> bool {
 	if device == nil || renderers == nil { return false }
-	if !native_shader_supported(sdl3.GetGPUShaderFormats(device), {.MSL}) {
-		fmt.println("issue248_gpu_radial_analytic", "RESULT", "UNAVAILABLE", "reason", "SDL_GPU MSL artifact unavailable")
+	shader_format := native_issue248_shader_format(sdl3.GetGPUShaderFormats(device))
+	if !native_issue248_shader_format_available(shader_format) {
+		fmt.println("issue248_gpu_radial_analytic", "RESULT", "UNAVAILABLE", "reason", "no supported issue #248 shader format")
 		return true
 	}
 	max_width, max_height := u32(ISSUE248_GPU_MAX_WIDTH), u32(ISSUE248_GPU_MAX_HEIGHT)
@@ -1488,7 +1489,7 @@ issue248_gpu_shadow_validation :: proc(
 ) -> bool {
 	if device == nil || renderers == nil { return false }
 	shader_format := native_issue248_shader_format(sdl3.GetGPUShaderFormats(device))
-	shader_supported := shader_format != sdl3.GPUShaderFormat(0)
+	shader_supported := native_issue248_shader_format_available(shader_format)
 	fmt.println("issue248_shadow_gpu_shader", "RESULT", "AVAILABLE" if shader_supported else "UNAVAILABLE",
 		"driver", sdl3.GetGPUDeviceDriver(device), "shader", native_issue248_shader_format_name(shader_format))
 	if err := os.make_directory_all("out/issue248-shadow-gpu"); err != nil && err != .Exist { return false }

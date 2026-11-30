@@ -16,6 +16,12 @@ native_issue248_shader_format :: proc(supported: sdl3.GPUShaderFormat) -> sdl3.G
 	return {}
 }
 
+native_issue248_shader_format_available :: proc(format: sdl3.GPUShaderFormat) -> bool {
+	return native_shader_supported(format, {.DXIL}) ||
+		native_shader_supported(format, {.MSL}) ||
+		native_shader_supported(format, {.SPIRV})
+}
+
 native_issue248_shader_format_name :: proc(format: sdl3.GPUShaderFormat) -> string {
 	if native_shader_supported(format, {.DXIL}) { return "DXIL" }
 	if native_shader_supported(format, {.MSL}) { return "MSL" }
@@ -26,7 +32,7 @@ native_issue248_shader_format_name :: proc(format: sdl3.GPUShaderFormat) -> stri
 native_issue248_gradient_shader :: proc(device: ^sdl3.GPUDevice, stage: sdl3.GPUShaderStage) -> ^sdl3.GPUShader {
 	if device == nil { return nil }
 	format := native_issue248_shader_format(sdl3.GetGPUShaderFormats(device))
-	if format == sdl3.GPUShaderFormat(0) { return nil }
+	if !native_issue248_shader_format_available(format) { return nil }
 	info := sdl3.GPUShaderCreateInfo{format=format, stage=stage}
 
 	if native_shader_supported(format, {.DXIL}) {
