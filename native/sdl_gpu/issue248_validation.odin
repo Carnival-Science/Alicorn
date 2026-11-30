@@ -1652,6 +1652,31 @@ issue248_gpu_shadow_validation :: proc(
 						int(width), int(height), scale, fmt.tprintf("%s-%s", name, probe_name), 132, 76,
 						channel_tolerance=probe_tolerance,
 					)
+					if !probe_pass && shader_supported && probe_name == "inner-only" {
+						// Preserve the failing shader image, then render the same declared
+						// scene through the CPU shadow reference to separate shader output
+						// from analytic-oracle assumptions.
+						cpu_probe_pixels := make([]u8, int(width*height*4), context.temp_allocator)
+						cpu_probe_readback := issue248_gpu_readback(
+							renderers, &probe_rt, probe_view.commands, target, transfer,
+							width, height, scale, cpu_probe_pixels,
+						)
+						cpu_probe_oracle := cpu_probe_readback && issue248_shadow_reference_compare(
+							&probe_rt, probe_owner, probe_view.commands, cpu_probe_pixels,
+							int(width), int(height), scale, fmt.tprintf("%s-%s-cpu-reference", name, probe_name),
+							132, 76, channel_tolerance=probe_tolerance,
+						)
+						shader_cpu_parity := cpu_probe_readback && issue248_gpu_compare(
+							fmt.tprintf("%s-%s-shader-vs-cpu", name, probe_name), scale,
+							probe_pixels, cpu_probe_pixels,
+						)
+						pixel_offset := (76*int(width)+132)*4
+						fmt.println("issue248_shadow_shader_cpu_diagnostic", "fixture", name,
+							"scale", scale, "cpu_readback", cpu_probe_readback,
+							"cpu_oracle", cpu_probe_oracle, "shader_cpu_parity", shader_cpu_parity,
+							"shader_pixel", probe_pixels[pixel_offset:pixel_offset+4],
+							"cpu_pixel", cpu_probe_pixels[pixel_offset:pixel_offset+4])
+					}
 					fmt.println("issue248_shadow_translucent_isolation", "fixture", name, "scale", scale,
 						"active_layer", probe_name, "channel_tolerance", probe_tolerance,
 						"result", "PASS" if probe_pass else "FAIL")
