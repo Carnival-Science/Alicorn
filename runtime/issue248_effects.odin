@@ -4,10 +4,15 @@ package alicorn
 // It deliberately lives below ui and is not a stable effect-stack contract.
 
 ISSUE248_SURFACE_EFFECT_MAX_LAYERS :: 4
+ISSUE248_SURFACE_SHADOW_SOFTNESS_MIN :: 0.5
+ISSUE248_SURFACE_SHADOW_SOFTNESS_MAX :: 16
+ISSUE248_SURFACE_SHADOW_OFFSET_MAX :: 64
 
 Issue248_Surface_Effect_Kind :: enum u8 {
 	Inset_Fill,
 	Stroke,
+	Outer_Shadow,
+	Inner_Shadow,
 }
 
 Issue248_Surface_Effect_Layer :: struct {
@@ -17,6 +22,9 @@ Issue248_Surface_Effect_Layer :: struct {
 	stroke_fill: Color,
 	stroke: Paint_Stroke,
 	stroke_placement: Paint_Stroke_Placement,
+	offset: [2]f32,
+	softness: f32,
+	strength: f32,
 }
 
 Issue248_Surface_Effect_Stack :: struct {
@@ -35,6 +43,10 @@ Issue248_Surface_Effect_Stats :: struct {
 Issue248_Surface_Effect_Geometry :: struct {
 	bounds: Rect,
 	shape: Surface_Shape,
+	// Shadow source geometry relative to bounds. For an outer shadow, bounds
+	// include the translated three-sigma halo while source_bounds points back
+	// to the unexpanded owner surface.
+	source_bounds: Rect,
 }
 
 Issue248_Surface_Effect_Entry :: struct {
@@ -78,6 +90,17 @@ issue248_surface_effect_stack_is_valid :: proc(stack: Issue248_Surface_Effect_St
 			   !semantic_surface_color_is_valid(layer.stroke.color) ||
 			   !number_is_finite(layer.stroke.width) || layer.stroke.width <= 0 || layer.stroke.width > 4096 ||
 			   layer.stroke_placement < .Centered || layer.stroke_placement >= .Count {
+				return false
+			}
+		case .Outer_Shadow, .Inner_Shadow:
+			if !semantic_surface_color_is_valid(layer.color) ||
+			   !number_is_finite(layer.offset[0]) || !number_is_finite(layer.offset[1]) ||
+			   abs(layer.offset[0]) > ISSUE248_SURFACE_SHADOW_OFFSET_MAX ||
+			   abs(layer.offset[1]) > ISSUE248_SURFACE_SHADOW_OFFSET_MAX ||
+			   !number_is_finite(layer.softness) ||
+			   layer.softness < ISSUE248_SURFACE_SHADOW_SOFTNESS_MIN ||
+			   layer.softness > ISSUE248_SURFACE_SHADOW_SOFTNESS_MAX ||
+			   !number_is_finite(layer.strength) || layer.strength < 0 || layer.strength > 1 {
 				return false
 			}
 		}
@@ -167,6 +190,20 @@ issue248_surface_effect_command_shape :: proc(rt: ^Runtime, owner: Node_ID, laye
 	return shape, true
 }
 
+issue248_surface_effect_layer_resolve :: proc(
+	rt: ^Runtime,
+	owner: Node_ID,
+	layer_index: u8,
+) -> (layer: Issue248_Surface_Effect_Layer, geometry: Issue248_Surface_Effect_Geometry, ok: bool) {
+	if layer_index == 0 || layer_index > ISSUE248_SURFACE_EFFECT_MAX_LAYERS { return }
+	state := issue248_surface_effect_state(rt)
+	if state == nil { return }
+	entry, found := state.entries[owner]
+	index := int(layer_index)-1
+	if !found || !entry.geometry_valid || index >= int(entry.stack.count) { return }
+	return entry.stack.layers[index], entry.layer_geometry[index], true
+}
+
 issue248_surface_effect_layer_shape :: proc(shape: Surface_Shape, inset: f32) -> Surface_Shape {
 	result := shape
 	#partial switch result.kind {
@@ -201,10 +238,13 @@ issue248_surface_effect_geometry_matches :: proc(
 		return false
 	}
 	for index in 0..<int(stack.count) {
-		if entry.geometry_stack.layers[index].kind != stack.layers[index].kind ||
-		   entry.geometry_stack.layers[index].inset != stack.layers[index].inset {
+		previous := entry.geometry_stack.layers[index]
+		current := stack.layers[index]
+		if previous.kind != current.kind || previous.inset != current.inset {
 			return false
 		}
+		if (current.kind == .Outer_Shadow || current.kind == .Inner_Shadow) &&
+		   (previous.offset != current.offset || previous.softness != current.softness) { return false }
 	}
 	return true
 }
@@ -222,12 +262,31 @@ issue248_surface_effect_geometry_build :: proc(
 	}
 	for index in 0..<int(stack.count) {
 		layer := stack.layers[index]
-		if base.bounds.w <= layer.inset*2 || base.bounds.h <= layer.inset*2 { return false }
-		shape := issue248_surface_effect_layer_shape(base_shape, layer.inset)
-		if !surface_shape_is_valid(shape) { return false }
-		entry.layer_geometry[index] = Issue248_Surface_Effect_Geometry{
-			bounds=Rect{layer.inset, layer.inset, base.bounds.w-2*layer.inset, base.bounds.h-2*layer.inset},
-			shape=shape,
+		switch layer.kind {
+		case .Outer_Shadow:
+			halo := layer.softness*3
+			left := layer.offset[0]-halo
+			top := layer.offset[1]-halo
+			entry.layer_geometry[index] = Issue248_Surface_Effect_Geometry{
+				bounds=Rect{left, top, base.bounds.w+2*halo, base.bounds.h+2*halo},
+				shape=base_shape,
+				source_bounds=Rect{-left, -top, base.bounds.w, base.bounds.h},
+			}
+		case .Inner_Shadow:
+			entry.layer_geometry[index] = Issue248_Surface_Effect_Geometry{
+				bounds=Rect{0, 0, base.bounds.w, base.bounds.h},
+				shape=base_shape,
+				source_bounds=Rect{0, 0, base.bounds.w, base.bounds.h},
+			}
+		case .Inset_Fill, .Stroke:
+			if base.bounds.w <= layer.inset*2 || base.bounds.h <= layer.inset*2 { return false }
+			shape := issue248_surface_effect_layer_shape(base_shape, layer.inset)
+			if !surface_shape_is_valid(shape) { return false }
+			entry.layer_geometry[index] = Issue248_Surface_Effect_Geometry{
+				bounds=Rect{layer.inset, layer.inset, base.bounds.w-2*layer.inset, base.bounds.h-2*layer.inset},
+				shape=shape,
+				source_bounds=Rect{layer.inset, layer.inset, base.bounds.w-2*layer.inset, base.bounds.h-2*layer.inset},
+			}
 		}
 	}
 	entry.base_width = base.bounds.w
@@ -291,38 +350,69 @@ issue248_surface_effect_apply :: proc(rt: ^Runtime, node: ^Node) {
 	}
 	state.entries[node.id] = entry
 
-	layer_count := int(entry.stack.count)
+	// Shadows are decorative. Higher-contrast modes remove translucent shadow
+	// overlays rather than allowing them to reduce the contrast of content or
+	// focus indicators. The surface itself and its semantic bounds are unchanged.
+	accessibility := Accessibility_Appearance_Preferences{}
+	if owner_node, exists := rt.nodes[node.id]; exists && owner_node != nil {
+		accessibility = owner_node.style_environment.accessibility
+	}
+	visible_layers: [ISSUE248_SURFACE_EFFECT_MAX_LAYERS]int
+	layer_count := 0
+	outer_count := 0
+	for index in 0..<int(entry.stack.count) {
+		layer := entry.stack.layers[index]
+		is_shadow := layer.kind == .Outer_Shadow || layer.kind == .Inner_Shadow
+		if is_shadow && (accessibility.increased_contrast || accessibility.reduce_transparency) { continue }
+		visible_layers[layer_count] = index
+		layer_count += 1
+		if layer.kind == .Outer_Shadow { outer_count += 1 }
+	}
+	if layer_count == 0 { return }
 	old_length := len(node.paint)
 	for _ in 0..<layer_count { append(&node.paint, Paint_Command{}) }
-	for index := old_length-1; index > base_index; index -= 1 {
+	for index := old_length-1; index >= base_index; index -= 1 {
 		node.paint[index+layer_count] = node.paint[index]
 	}
-	clip := issue248_surface_effect_owner_clip(base)
-	for index in 0..<layer_count {
+	node.paint[base_index+outer_count] = node.paint[base_index+layer_count]
+	after_count := 0
+	outer_index := 0
+	for visible_offset in 0..<layer_count {
+		index := visible_layers[visible_offset]
 		layer := entry.stack.layers[index]
 		geometry := entry.layer_geometry[index]
-		bounds := Rect{
-			base.bounds.x+geometry.bounds.x,
-			base.bounds.y+geometry.bounds.y,
-			geometry.bounds.w,
-			geometry.bounds.h,
-		}
+		bounds := Rect{base.bounds.x+geometry.bounds.x, base.bounds.y+geometry.bounds.y,
+			geometry.bounds.w, geometry.bounds.h}
 		command: Paint_Command
 		switch layer.kind {
 		case .Inset_Fill:
 			command = paint_surface_command(
-				node.id, bounds, clip, layer.color,
+				node.id, bounds, issue248_surface_effect_owner_clip(base), layer.color,
 				opacity=base.opacity, translation=base.translation, shape=geometry.shape,
 			)
 		case .Stroke:
 			command = paint_surface_command(
-				node.id, bounds, clip, layer.stroke_fill,
+				node.id, bounds, issue248_surface_effect_owner_clip(base), layer.stroke_fill,
 				opacity=base.opacity, translation=base.translation, shape=geometry.shape,
 				stroke=layer.stroke, stroke_placement=layer.stroke_placement,
 			)
+		case .Outer_Shadow, .Inner_Shadow:
+			command = paint_surface_command(
+				node.id, bounds, base.clip, layer.color,
+				opacity=base.opacity, translation=base.translation, shape=geometry.shape,
+			)
 		}
 		command.issue248_effect_layer_index = u8(index+1)
-		node.paint[base_index+1+index] = command
+		if layer.kind == .Outer_Shadow {
+			node.paint[base_index+outer_index] = command
+			outer_index += 1
+		} else {
+			// Existing fills/strokes and inner shadows remain above the surface
+			// and below its child content in painter order.
+			destination := base_index+outer_count+1+after_count
+			node.paint[destination] = command
+			after_count += 1
+		}
 	}
 	state.stats.paint_rebuilds += 1
 }

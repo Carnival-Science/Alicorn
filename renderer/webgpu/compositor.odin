@@ -129,6 +129,7 @@ Compositor_Prepare :: proc(
 	scale_x, scale_y: f32,
 	scratch_allocator := context.temp_allocator,
 	enable_issue248_gradient_shader := true,
+	enable_issue248_shadow_shader := true,
 ) -> Compositor_Result {
 	if compositor == nil || rt == nil || compositor.device == nil || compositor.queue == nil ||
 	   target_width == 0 || target_height == 0 ||
@@ -210,7 +211,7 @@ Compositor_Prepare :: proc(
 		}
 	}
 	if result := Solid_Prepare(&compositor.solid, rt, display, target_width, target_height,
-		scale_x, scale_y, enable_issue248_gradient_shader); result != .Ok {
+		scale_x, scale_y, enable_issue248_gradient_shader, enable_issue248_shadow_shader); result != .Ok {
 		return compositor_result_from_solid(result)
 	}
 	if result := Text_Prepare(

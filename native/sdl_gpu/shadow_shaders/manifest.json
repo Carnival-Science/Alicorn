@@ -1,0 +1,16 @@
+{
+  "dxc": "1.9.2609",
+  "glslang": "16.6.0",
+  "record_layout": "Issue248_Shadow_GPU_Record: five float4 lanes (80 bytes)",
+  "binding_layout": "fragment storage t0/space2 or set2/binding0",
+  "vertex_shader": "shared issue248_gradient.vert shader",
+  "dxil": "ps_6_0, PSMain, stripped debug and reflection",
+  "spirv": "Vulkan 1.0, fragment, main",
+  "sha256": {
+    "issue248_shadow.frag.dxil": "caf990078c5d2042c907aa1cd8ab76eff998f68495ffb94c8133e2e2c0f5e3a5",
+    "issue248_shadow.frag.glsl": "60635340bac0cf8fa115b83991c69bfa4c2654e638958b70a54f062d15e171fd",
+    "issue248_shadow.frag.hlsl": "6fbe746b725f6a0c06b185c050a92f0bb00ac3807d0f192c36fb1218fdaf424b",
+    "issue248_shadow.frag.metal": "adbf0509fa32b4f7401776535128ce26877a31209f8a17b27606490aaa371cb8",
+    "issue248_shadow.frag.spv": "41aac19ddb1d6070104ff906f634374d6c43f013424dc5c4b437cf2d3827ab9c"
+  }
+}

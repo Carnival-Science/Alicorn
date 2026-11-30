@@ -1,0 +1,21 @@
+{
+  "dxc": "1.9.2609",
+  "glslang": "16.6.0",
+  "record_layout": "Issue248_Gradient_GPU_Record: uint4 metadata, float4 positions[2], float4 colors[8] (176 bytes)",
+  "binding_layout": "vertex uniform b0/space1 or set1/binding0; fragment storage t0/space2 or set2/binding0",
+  "vertex_layout": "TEXCOORD0=float3 position, TEXCOORD1=float4 color, TEXCOORD2=float2 uv; fragment locations 0=color and 1=uv",
+  "dxil": "vs_6_0 / ps_6_0, VSMain / PSMain, stripped debug and reflection, column-major matrices",
+  "spirv": "Vulkan 1.0, vertex / fragment, main",
+  "sha256": {
+    "issue248_gradient.frag.dxil": "ebd15b49379ee734af76bbc436d983fbef173a7bb81962cbe0543bc0cf7a8194",
+    "issue248_gradient.frag.glsl": "0742002c2583eb41e8676e54167f9ba1c16598926e8cc3c18d9c98e5b9d909f0",
+    "issue248_gradient.frag.hlsl": "d0875b35f6c456cd808aa2dae939c58b6909e057be1f28708afaa0096a2b83fd",
+    "issue248_gradient.frag.metal": "b99818d06096b76f2c55fd28a80a9258e116fd3f38300762b84e92d1c3b2a367",
+    "issue248_gradient.frag.spv": "61f444b62ac801a5d77cd3940b88e3b35a7ce8de570e1afb905071ac1d0f4d08",
+    "issue248_gradient.vert.dxil": "a6776f346467c44a99eb5517855f432b442ca253ea6d9c9c64bb2c081b808523",
+    "issue248_gradient.vert.glsl": "cff6d70ee42176e7ce5f9e63f9cb0481f1c0abcbc6eae518422fa40bfd357809",
+    "issue248_gradient.vert.hlsl": "a6002bfb6383ace09fc2a93f1648f55a091cd5a38a70ee29ef31274dfa4f3441",
+    "issue248_gradient.vert.metal": "ff29be2e7616c0bdfedd7cb9854917c3798d6932c84fd20e3a98e9bc614f0b10",
+    "issue248_gradient.vert.spv": "5a373277293961ea7fb43d1cc0c3bd228ec9bc92285f1fe6ff27f77c5d323ec0"
+  }
+}

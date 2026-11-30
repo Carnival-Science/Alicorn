@@ -23,6 +23,7 @@ Native_Solid_Draw :: struct {
 	scissor:      sdl3.Rect,
 	has_scissor:   bool,
 	gradient_index: u32,
+	shadow_index: u32,
 }
 
 Native_Solid_Renderer :: struct {
@@ -48,6 +49,16 @@ Native_Solid_Renderer :: struct {
 	gradient_table_fingerprint: u64,
 	gradient_table_valid: bool,
 	gradient_upload_pending: bool,
+	shadow_pipeline: ^sdl3.GPUGraphicsPipeline,
+	shadow_buffer: ^sdl3.GPUBuffer,
+	shadow_transfer: ^sdl3.GPUTransferBuffer,
+	shadow_capacity: int,
+	shadow_records: [dynamic]cpu_renderer.Issue248_Shadow_GPU_Record,
+	shadow_table_fingerprint: u64,
+	shadow_table_valid: bool,
+	shadow_upload_pending: bool,
+	shadow_record_upload_count, shadow_record_upload_bytes: u64,
+	shadow_draw_calls: u64,
 	vertices:        [dynamic]Native_Text_Vertex,
 	vertex_capacity: int,
 	draws:           [dynamic]Native_Solid_Draw,
@@ -195,6 +206,82 @@ native_solid_gradient_pipeline_ensure :: proc(renderer: ^Native_Solid_Renderer) 
 	return renderer.gradient_pipeline != nil
 }
 
+native_solid_shadow_pipeline_ensure :: proc(renderer: ^Native_Solid_Renderer) -> bool {
+	if renderer == nil || renderer.device == nil { return false }
+	if renderer.shadow_pipeline != nil { return true }
+	vertex_shader := native_issue248_gradient_shader(renderer.device, .VERTEX)
+	fragment_shader := native_issue248_shadow_shader(renderer.device)
+	if vertex_shader == nil || fragment_shader == nil {
+		if vertex_shader != nil { sdl3.ReleaseGPUShader(renderer.device, vertex_shader) }
+		if fragment_shader != nil { sdl3.ReleaseGPUShader(renderer.device, fragment_shader) }
+		return false
+	}
+	defer {
+		sdl3.ReleaseGPUShader(renderer.device, vertex_shader)
+		sdl3.ReleaseGPUShader(renderer.device, fragment_shader)
+	}
+	vertex_buffers := [1]sdl3.GPUVertexBufferDescription{{
+		slot=0,
+		pitch=sdl3.Uint32(size_of(Native_Text_Vertex)),
+		input_rate=.VERTEX,
+	}}
+	attributes := [3]sdl3.GPUVertexAttribute{
+		{location=0, buffer_slot=0, format=.FLOAT3, offset=0},
+		{location=1, buffer_slot=0, format=.FLOAT4, offset=sdl3.Uint32(size_of([3]f32))},
+		{location=2, buffer_slot=0, format=.FLOAT2, offset=sdl3.Uint32(size_of([3]f32)+size_of([4]f32))},
+	}
+	targets := [1]sdl3.GPUColorTargetDescription{{
+		format=renderer.swapchain_format,
+		blend_state=NATIVE_SOURCE_OVER_BLEND,
+	}}
+	info := sdl3.GPUGraphicsPipelineCreateInfo{
+		vertex_shader=vertex_shader,
+		fragment_shader=fragment_shader,
+		vertex_input_state=sdl3.GPUVertexInputState{
+			vertex_buffer_descriptions=&vertex_buffers[0],
+			num_vertex_buffers=1,
+			vertex_attributes=&attributes[0],
+			num_vertex_attributes=3,
+		},
+		primitive_type=.TRIANGLELIST,
+		rasterizer_state=sdl3.GPURasterizerState{
+			fill_mode=.FILL,
+			cull_mode=.NONE,
+			front_face=.COUNTER_CLOCKWISE,
+			enable_depth_clip=true,
+		},
+		target_info=sdl3.GPUGraphicsPipelineTargetInfo{
+			color_target_descriptions=&targets[0],
+			num_color_targets=1,
+		},
+	}
+	renderer.shadow_pipeline = sdl3.CreateGPUGraphicsPipeline(renderer.device, info)
+	return renderer.shadow_pipeline != nil
+}
+
+native_solid_shadow_index :: proc(
+	renderer: ^Native_Solid_Renderer,
+	rt: ^alicorn.Runtime,
+	draw: alicorn.Paint_Command,
+	scale_x, scale_y: f32,
+) -> u32 {
+	if renderer == nil || !native_solid_shadow_pipeline_ensure(renderer) ||
+	   len(renderer.shadow_records) >= cpu_renderer.ISSUE248_SHADOW_MAX_GPU_RECORDS {
+		return 0
+	}
+	if renderer.shadow_records == nil {
+		allocator := renderer.allocator
+		if allocator.procedure == nil { allocator = context.allocator; renderer.allocator = allocator }
+		renderer.shadow_records = make([dynamic]cpu_renderer.Issue248_Shadow_GPU_Record, 0, 16, allocator=allocator)
+	}
+	record, valid := cpu_renderer.Issue248_Shadow_GPU_Record_Build(
+		rt, draw, scale_x, scale_y, include_translation=true,
+	)
+	if !valid { return 0 }
+	append(&renderer.shadow_records, record)
+	return u32(len(renderer.shadow_records))
+}
+
 native_solid_gradient_index :: proc(
 	renderer: ^Native_Solid_Renderer,
 	gradient: alicorn.Issue248_Linear_Gradient,
@@ -326,6 +413,93 @@ native_solid_gradient_upload :: proc(
 	return true
 }
 
+native_solid_shadow_fingerprint :: proc(records: []cpu_renderer.Issue248_Shadow_GPU_Record) -> u64 {
+	hash := alicorn.hash_mix(u64(1469598103934665603), u64(len(records)))
+	for record in records {
+		rows := [5][4]f32{record.source_bounds, record.corner_radii, record.effect, record.color, record.scale_kind}
+		for row in rows {
+			for value in row { hash = alicorn.hash_mix(hash, u64(transmute(u32)value)) }
+		}
+	}
+	return hash if hash != 0 else 1
+}
+
+native_solid_shadow_table_prepare :: proc(renderer: ^Native_Solid_Renderer) -> bool {
+	if renderer == nil || len(renderer.shadow_records) == 0 { return true }
+	if renderer.device == nil || len(renderer.shadow_records) > cpu_renderer.ISSUE248_SHADOW_MAX_GPU_RECORDS { return false }
+	required := len(renderer.shadow_records)
+	if required > renderer.shadow_capacity || renderer.shadow_buffer == nil || renderer.shadow_transfer == nil {
+		new_capacity := max(renderer.shadow_capacity, 16)
+		for new_capacity < required {
+			if new_capacity > cpu_renderer.ISSUE248_SHADOW_MAX_GPU_RECORDS/2 {
+				new_capacity = cpu_renderer.ISSUE248_SHADOW_MAX_GPU_RECORDS
+				break
+			}
+			new_capacity *= 2
+		}
+		if new_capacity < required { return false }
+		new_size := sdl3.Uint32(new_capacity*size_of(cpu_renderer.Issue248_Shadow_GPU_Record))
+		buffer := sdl3.CreateGPUBuffer(renderer.device, sdl3.GPUBufferCreateInfo{
+			usage=sdl3.GPUBufferUsageFlags{.GRAPHICS_STORAGE_READ},
+			size=new_size,
+		})
+		if buffer == nil { return false }
+		transfer := sdl3.CreateGPUTransferBuffer(renderer.device, sdl3.GPUTransferBufferCreateInfo{
+			usage=.UPLOAD,
+			size=new_size,
+		})
+		if transfer == nil { sdl3.ReleaseGPUBuffer(renderer.device, buffer); return false }
+		if renderer.shadow_buffer != nil || renderer.shadow_transfer != nil {
+			if !sdl3.WaitForGPUIdle(renderer.device) {
+				sdl3.ReleaseGPUTransferBuffer(renderer.device, transfer)
+				sdl3.ReleaseGPUBuffer(renderer.device, buffer)
+				return false
+			}
+		}
+		if renderer.shadow_transfer != nil { sdl3.ReleaseGPUTransferBuffer(renderer.device, renderer.shadow_transfer) }
+		if renderer.shadow_buffer != nil { sdl3.ReleaseGPUBuffer(renderer.device, renderer.shadow_buffer) }
+		renderer.shadow_buffer, renderer.shadow_transfer = buffer, transfer
+		renderer.shadow_capacity = new_capacity
+		renderer.shadow_table_valid = false
+	}
+	fingerprint := native_solid_shadow_fingerprint(renderer.shadow_records[:])
+	if !renderer.shadow_table_valid || renderer.shadow_table_fingerprint != fingerprint {
+		renderer.shadow_table_fingerprint = fingerprint
+		renderer.shadow_table_valid = true
+		renderer.shadow_upload_pending = true
+	}
+	return true
+}
+
+native_solid_shadow_upload :: proc(
+	renderer: ^Native_Solid_Renderer,
+	command: ^sdl3.GPUCommandBuffer,
+) -> bool {
+	if renderer == nil || !renderer.shadow_upload_pending { return true }
+	if command == nil || renderer.shadow_buffer == nil || renderer.shadow_transfer == nil ||
+	   len(renderer.shadow_records) > renderer.shadow_capacity {
+		return false
+	}
+	mapped := sdl3.MapGPUTransferBuffer(renderer.device, renderer.shadow_transfer, true)
+	if mapped == nil { return false }
+	destination := cast([^]cpu_renderer.Issue248_Shadow_GPU_Record)mapped
+	for record, index in renderer.shadow_records { destination[index] = record }
+	sdl3.UnmapGPUTransferBuffer(renderer.device, renderer.shadow_transfer)
+	copy_pass := sdl3.BeginGPUCopyPass(command)
+	if copy_pass == nil { return false }
+	source := sdl3.GPUTransferBufferLocation{transfer_buffer=renderer.shadow_transfer, offset=0}
+	destination_region := sdl3.GPUBufferRegion{
+		buffer=renderer.shadow_buffer,
+		offset=0,
+		size=sdl3.Uint32(len(renderer.shadow_records)*size_of(cpu_renderer.Issue248_Shadow_GPU_Record)),
+	}
+	sdl3.UploadToGPUBuffer(copy_pass, source, destination_region, true)
+	sdl3.EndGPUCopyPass(copy_pass)
+	renderer.shadow_record_upload_count += 1
+	renderer.shadow_record_upload_bytes += u64(destination_region.size)
+	return true
+}
+
 native_solid_destroy :: proc(renderer: ^Native_Solid_Renderer) {
 	native_image_destroy(&renderer.images)
 	native_icon_destroy(&renderer.icons)
@@ -333,14 +507,18 @@ native_solid_destroy :: proc(renderer: ^Native_Solid_Renderer) {
 	if renderer.vertex_buffer != nil { sdl3.ReleaseGPUBuffer(renderer.device, renderer.vertex_buffer) }
 	if renderer.gradient_transfer != nil { sdl3.ReleaseGPUTransferBuffer(renderer.device, renderer.gradient_transfer) }
 	if renderer.gradient_buffer != nil { sdl3.ReleaseGPUBuffer(renderer.device, renderer.gradient_buffer) }
+	if renderer.shadow_transfer != nil { sdl3.ReleaseGPUTransferBuffer(renderer.device, renderer.shadow_transfer) }
+	if renderer.shadow_buffer != nil { sdl3.ReleaseGPUBuffer(renderer.device, renderer.shadow_buffer) }
 	if renderer.white_texture != nil { sdl3.ReleaseGPUTexture(renderer.device, renderer.white_texture) }
 	if renderer.sampler != nil { sdl3.ReleaseGPUSampler(renderer.device, renderer.sampler) }
 	if renderer.gradient_pipeline != nil { sdl3.ReleaseGPUGraphicsPipeline(renderer.device, renderer.gradient_pipeline) }
+	if renderer.shadow_pipeline != nil { sdl3.ReleaseGPUGraphicsPipeline(renderer.device, renderer.shadow_pipeline) }
 	if renderer.pipeline != nil { sdl3.ReleaseGPUGraphicsPipeline(renderer.device, renderer.pipeline) }
 	delete(renderer.vertices)
 	delete(renderer.draws)
 	delete(renderer.gradient_records)
 	if renderer.gradient_keys != nil { delete(renderer.gradient_keys) }
+	delete(renderer.shadow_records)
 	renderer^ = {}
 }
 
@@ -367,15 +545,29 @@ native_solid_build :: proc(
 	scale_x, scale_y: f32,
 	target_w, target_h: sdl3.Uint32,
 	enable_issue248_gradient_shader := true,
+	enable_issue248_shadow_shader := true,
 ) -> bool {
 	clear(&renderer.vertices)
 	clear(&renderer.draws)
 	clear(&renderer.gradient_records)
+	clear(&renderer.shadow_records)
 	if renderer.gradient_keys != nil { clear(&renderer.gradient_keys) }
 	build_start := time.now()
 	required_vertices := 0
 	renderer.commands_considered += u64(len(display))
-	for draw in display {
+	for _ in display { append(&renderer.draws, Native_Solid_Draw{}) }
+	for draw, draw_index in display {
+		shadow_index := u32(0)
+		if enable_issue248_shadow_shader && draw.issue248_effect_layer_index > 0 {
+			layer, _, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
+				renderer.runtime, draw.owner, draw.issue248_effect_layer_index,
+			)
+			if layer_ok && (layer.kind == .Outer_Shadow || layer.kind == .Inner_Shadow) {
+				shadow_index = native_solid_shadow_index(renderer, renderer.runtime, draw, scale_x, scale_y)
+				if shadow_index == 0 { return false }
+			}
+		}
+		renderer.draws[draw_index].shadow_index = shadow_index
 		gradient_index := u32(0)
 		if enable_issue248_gradient_shader && draw.semantic_surface_gradient {
 			gradient, declared, enabled := alicorn.issue248_surface_gradient_resolve(renderer.runtime, draw.owner)
@@ -389,7 +581,7 @@ native_solid_build :: proc(
 		}
 		count, visible := cpu_renderer.Solid_Surface_Vertex_Count(
 			renderer.runtime, draw, scale_x, scale_y, int(target_w), int(target_h),
-			shader_gradient_index=gradient_index,
+			shader_gradient_index=gradient_index, shader_shadow_index=shadow_index,
 		)
 		if visible {
 			required_vertices += count
@@ -401,8 +593,8 @@ native_solid_build :: proc(
 	if required_vertices > cap(renderer.vertices) {
 		reserve(&renderer.vertices, required_vertices)
 	}
-	for _ in display { append(&renderer.draws, Native_Solid_Draw{}) }
 	for draw, index in display {
+		shadow_index := renderer.draws[index].shadow_index
 		gradient_index := u32(0)
 		if enable_issue248_gradient_shader && draw.semantic_surface_gradient {
 			gradient, declared, enabled := alicorn.issue248_surface_gradient_resolve(renderer.runtime, draw.owner)
@@ -417,7 +609,7 @@ native_solid_build :: proc(
 		mesh := cpu_renderer.Append_Surface_Mesh(
 			&renderer.vertices, renderer.runtime, draw,
 			scale_x, scale_y, int(target_w), int(target_h),
-			shader_gradient_index=gradient_index,
+			shader_gradient_index=gradient_index, shader_shadow_index=shadow_index,
 		)
 		if mesh.vertex_count <= 0 { continue }
 		renderer.draws[index] = Native_Solid_Draw{
@@ -429,6 +621,7 @@ native_solid_build :: proc(
 			},
 			has_scissor=mesh.has_scissor,
 			gradient_index=gradient_index,
+			shadow_index=shadow_index,
 		}
 	}
 	renderer.expand_ns += u64(time.duration_nanoseconds(time.since(visibility_done)))
@@ -439,6 +632,7 @@ native_solid_build :: proc(
 		return false
 	}
 	if !native_solid_gradient_table_prepare(renderer) { return false }
+	if !native_solid_shadow_table_prepare(renderer) { return false }
 	native_solid_record_build(renderer, u64(time.duration_nanoseconds(time.since(build_start))))
 	renderer.upload_pending = len(renderer.vertices) > 0
 	return true
@@ -475,9 +669,18 @@ native_solid_render_batch :: proc(
 	texture_binding := sdl3.GPUTextureSamplerBinding{texture=renderer.white_texture, sampler=renderer.sampler}
 	sdl3.BindGPUFragmentSamplers(pass, 0, &texture_binding, 1)
 	gradient_buffers := [1]^sdl3.GPUBuffer{renderer.gradient_buffer}
+	shadow_buffers := [1]^sdl3.GPUBuffer{renderer.shadow_buffer}
 	for draw in draws {
 		if draw.vertex_count > 0 {
-			if draw.gradient_index > 0 {
+			if draw.shadow_index > 0 {
+				if renderer.shadow_pipeline == nil || renderer.shadow_buffer == nil {
+					sdl3.EndGPURenderPass(pass)
+					return false
+				}
+				sdl3.BindGPUGraphicsPipeline(pass, renderer.shadow_pipeline)
+				sdl3.BindGPUFragmentStorageBuffers(pass, 0, &shadow_buffers[0], 1)
+				renderer.shadow_draw_calls += 1
+			} else if draw.gradient_index > 0 {
 				if renderer.gradient_pipeline == nil || renderer.gradient_buffer == nil {
 					sdl3.EndGPURenderPass(pass)
 					return false
@@ -502,6 +705,7 @@ native_solid_commit_submission :: proc(renderer: ^Native_Solid_Renderer) {
 	renderer.icons.upload_pending = false
 	renderer.upload_pending = false
 	renderer.gradient_upload_pending = false
+	renderer.shadow_upload_pending = false
 	renderer.images.upload_pending = false
 	native_image_commit_submission(&renderer.images)
 }

@@ -127,6 +127,8 @@ effect_stack_lower :: proc(
 				opacity=base.opacity, translation=base.translation, shape=shape,
 				stroke=layer.stroke, stroke_placement=layer.stroke_placement,
 			)
+		case .Outer_Shadow, .Inner_Shadow:
+			return {}, 0, false
 		}
 		command.issue248_effect_layer_index = u8(layer_index+1)
 		commands[count] = command
