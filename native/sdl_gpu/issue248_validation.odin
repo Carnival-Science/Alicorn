@@ -619,6 +619,15 @@ issue248_shadow_reference_raster_bounds :: proc(bounds: alicorn.Rect, scale: f32
 	}
 }
 
+issue248_shadow_reference_unorm8_store :: proc(value: f64) -> f64 {
+	// The analytic oracle models the RGBA8_UNORM framebuffer's destination
+	// conversion after each ordered paint command. Keeping those stores in the
+	// reference matters for translucent owners, where multiple source-over
+	// operations can accumulate more than one byte of rounding difference.
+	byte := int(clamp(value, f64(0), f64(1))*255+0.5)
+	return f64(byte)/255
+}
+
 issue248_shadow_reference_compare :: proc(
 	rt: ^alicorn.Runtime,
 	owner: alicorn.Node_ID,
@@ -675,7 +684,11 @@ issue248_shadow_reference_compare :: proc(
 			// building rounded geometry. Use those same bounds for edge exclusion,
 			// then leave a margin around the resulting antialias fringe.
 			if math.abs(distance)*f64(scale) < 1.25 { continue }
-			color := background
+			color := [3]f64{
+				issue248_shadow_reference_unorm8_store(background[0]),
+				issue248_shadow_reference_unorm8_store(background[1]),
+				issue248_shadow_reference_unorm8_store(background[2]),
+			}
 			for command in display {
 				if command.owner != owner || command.issue248_effect_layer_index == 0 { continue }
 				layer, geometry, layer_ok := alicorn.issue248_surface_effect_layer_resolve(
@@ -687,14 +700,14 @@ issue248_shadow_reference_compare :: proc(
 				shadow_color := [3]f64{f64(layer.color.r), f64(layer.color.g), f64(layer.color.b)}
 				for channel in 0..<3 {
 					shadow := shadow_color[channel]
-					color[channel] = shadow*alpha+color[channel]*(1-alpha)
+					color[channel] = issue248_shadow_reference_unorm8_store(shadow*alpha+color[channel]*(1-alpha))
 				}
 			}
 			if distance < 0 {
 				base_alpha := f64(base_surface.fill.a)*f64(base.opacity)
 				fill_channels := [3]f64{f64(base_surface.fill.r), f64(base_surface.fill.g), f64(base_surface.fill.b)}
 				for channel in 0..<3 {
-					color[channel] = fill_channels[channel]*base_alpha+color[channel]*(1-base_alpha)
+					color[channel] = issue248_shadow_reference_unorm8_store(fill_channels[channel]*base_alpha+color[channel]*(1-base_alpha))
 				}
 				for command in display {
 					if command.owner != owner || command.issue248_effect_layer_index == 0 { continue }
@@ -707,7 +720,7 @@ issue248_shadow_reference_compare :: proc(
 					shadow_color := [3]f64{f64(layer.color.r), f64(layer.color.g), f64(layer.color.b)}
 					for channel in 0..<3 {
 						shadow := shadow_color[channel]
-						color[channel] = shadow*alpha+color[channel]*(1-alpha)
+						color[channel] = issue248_shadow_reference_unorm8_store(shadow*alpha+color[channel]*(1-alpha))
 					}
 				}
 			}
