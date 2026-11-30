@@ -131,3 +131,22 @@ test_issue248_shadow_reference_uses_fractional_scale_raster_edges :: proc(t: ^te
 		"at fractional DPI, reference edge exclusion must follow the same rounded device-pixel edges as the rendered surface")
 }
 
+
+@(test)
+test_issue248_native_shadow_shader_absence_does_not_expand_cpu_reference :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, ISSUE248_SHADOW_WIDTH, ISSUE248_SHADOW_HEIGHT})
+	defer alicorn.destroy_runtime(&rt)
+	owner, described := issue248_shadow_gpu_describe(&rt, .Floating_Menu)
+	view, view_ok := alicorn.paint_display_list(&rt)
+	if !described || owner == 0 || !view_ok {
+		testing.expect(t, false, "the default native shadow path fixture should build")
+		return
+	}
+	// A renderer with no GPU device cannot create the shader. The default path
+	// must fail before generating the expensive CPU-per-pixel reference mesh;
+	// validators select that reference explicitly when comparing pixels.
+	renderer := Native_Solid_Renderer{runtime=&rt}
+	built := native_solid_build(&renderer, view.commands, 1, 1, ISSUE248_SHADOW_WIDTH, ISSUE248_SHADOW_HEIGHT)
+	testing.expect(t, !built && len(renderer.vertices) == 0,
+		"an unavailable default shadow shader must fail without silently expanding CPU shadow geometry")
+}
