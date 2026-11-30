@@ -746,30 +746,6 @@ issue248_shadow_reference_compare :: proc(
 				worst_actual, worst_expected = pixel_actual, pixel_expected
 			}
 			if pixel_delta > channel_tolerance {
-				if (fixture_name == "hardware-control" || fixture_name == "nested-translucent-hardware-control-inner-only") &&
-				   mismatching_pixels < 3 {
-					fmt.println("issue248_shadow_reference_layer_debug", "fixture", fixture_name,
-						"pixel", x, y, "actual_rgb", pixel_actual, "expected_rgb", pixel_expected)
-					point_f32 := [2]f32{f32(point[0]), f32(point[1])}
-					for debug_command in display {
-						if debug_command.owner != owner || debug_command.issue248_effect_layer_index == 0 { continue }
-						debug_layer, debug_geometry, debug_ok := alicorn.issue248_surface_effect_layer_resolve(
-							rt, owner, debug_command.issue248_effect_layer_index,
-						)
-						if !debug_ok || (debug_layer.kind != .Outer_Shadow && debug_layer.kind != .Inner_Shadow) { continue }
-						f64_coverage := issue248_shadow_reference_alpha(
-							debug_layer, debug_geometry, shape, debug_command, point,
-						)
-						f32_coverage := cpu_renderer.Issue248_Shadow_Alpha(
-							debug_layer, debug_geometry, shape, debug_command.bounds,
-							debug_command.translation, point_f32,
-						)
-						fmt.println("issue248_shadow_reference_layer_debug", "layer",
-							debug_command.issue248_effect_layer_index, "kind", debug_layer.kind,
-							"coverage_f64", f64_coverage, "coverage_f32", f32_coverage,
-							"color_alpha", debug_layer.color.a, "command_opacity", debug_command.opacity)
-					}
-				}
 				mismatching_pixels += 1
 				if math.abs(distance)*f64(scale) <= 2.5 { edge_band_pixels += 1 } else { interior_pixels += 1 }
 				mismatch_min_x = min(mismatch_min_x, x)
@@ -789,27 +765,6 @@ issue248_shadow_reference_compare :: proc(
 		"interior_pixels_gt_2_5", interior_pixels,
 		"mismatch_bounds", mismatch_min_x, mismatch_min_y, mismatch_max_x, mismatch_max_y,
 		"worst_pixel", worst_x, worst_y, "actual_rgb", worst_actual, "expected_rgb", worst_expected)
-	if !pass && worst_x >= 0 {
-		point := [2]f64{(f64(worst_x)+0.5)/f64(scale), (f64(worst_y)+0.5)/f64(scale)}
-		fmt.println("issue248_shadow_analytic_diagnostic", "fixture", fixture_name,
-			"owner", owner, "pixel", worst_x, worst_y, "scale", scale, "point", point,
-			"base_bounds", base_bounds, "raster_base_bounds", raster_base_bounds,
-			"base_distance", issue248_shadow_reference_distance(point, raster_base_bounds, shape),
-			"base_fill", base_surface.fill, "base_opacity", base.opacity)
-		for command, index in display {
-			if _, is_surface := command.payload.(alicorn.Surface_Paint); !is_surface { continue }
-			child_bounds := command.bounds
-			child_bounds.x += command.translation[0]
-			child_bounds.y += command.translation[1]
-			child, _ := command.payload.(alicorn.Surface_Paint)
-			fmt.println("issue248_shadow_analytic_surface", "index", index, "owner", command.owner,
-				"effect_layer", command.issue248_effect_layer_index,
-				"descendant", issue248_shadow_reference_is_descendant_surface(rt, command, owner),
-				"bounds", child_bounds,
-				"contains_worst_pixel", issue248_shadow_reference_descendant_footprint_contains(child_bounds, point, scale),
-				"fill", child.fill, "opacity", command.opacity)
-		}
-	}
 	return pass
 }
 
@@ -1674,7 +1629,7 @@ issue248_gpu_shadow_validation :: proc(
 							fmt.tprintf("%s-%s-shader-vs-cpu", name, probe_name), scale,
 							probe_pixels, cpu_probe_pixels,
 						)
-						fmt.println("issue248_shadow_shader_cpu_diagnostic", "RESULT",
+						fmt.println("issue248_shadow_shader_cpu_parity", "RESULT",
 							"PASS" if cpu_probe_readback && cpu_probe_oracle && shader_cpu_parity else "FAIL",
 							"fixture", name, "scale", scale, "cpu_readback", cpu_probe_readback,
 							"cpu_oracle", cpu_probe_oracle, "shader_cpu_parity", shader_cpu_parity)
