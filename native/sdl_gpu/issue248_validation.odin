@@ -626,12 +626,6 @@ issue248_shadow_reference_raster_bounds :: proc(bounds: alicorn.Rect, scale: f32
 	}
 }
 
-issue248_shadow_reference_quantize_unorm8 :: proc(value: f64) -> f64 {
-	// The reference compares against RGBA8 render targets. Fixed-function
-	// blending stores each paint command before the next command is blended.
-	return f64(int(value*255+0.5))/255
-}
-
 issue248_shadow_reference_compare :: proc(
 	rt: ^alicorn.Runtime,
 	owner: alicorn.Node_ID,
@@ -663,9 +657,9 @@ issue248_shadow_reference_compare :: proc(
 	base_bounds.y += base.translation[1]
 	raster_base_bounds := issue248_shadow_reference_raster_bounds(base_bounds, scale)
 	background := [3]f64{
-		issue248_shadow_reference_quantize_unorm8(f64(ISSUE248_VALIDATION_BACKGROUND.r)),
-		issue248_shadow_reference_quantize_unorm8(f64(ISSUE248_VALIDATION_BACKGROUND.g)),
-		issue248_shadow_reference_quantize_unorm8(f64(ISSUE248_VALIDATION_BACKGROUND.b)),
+		f64(ISSUE248_VALIDATION_BACKGROUND.r),
+		f64(ISSUE248_VALIDATION_BACKGROUND.g),
+		f64(ISSUE248_VALIDATION_BACKGROUND.b),
 	}
 	sampled, differing, maximum_delta := 0, 0, 0
 	mismatching_pixels, edge_band_pixels, interior_pixels := 0, 0, 0
@@ -706,14 +700,14 @@ issue248_shadow_reference_compare :: proc(
 				shadow_color := [3]f64{f64(layer.color.r), f64(layer.color.g), f64(layer.color.b)}
 				for channel in 0..<3 {
 					shadow := shadow_color[channel]
-					color[channel] = issue248_shadow_reference_quantize_unorm8(shadow*alpha+color[channel]*(1-alpha))
+					color[channel] = shadow*alpha+color[channel]*(1-alpha)
 				}
 			}
 			if distance < 0 {
 				base_alpha := f64(base_surface.fill.a)*f64(base.opacity)
 				fill_channels := [3]f64{f64(base_surface.fill.r), f64(base_surface.fill.g), f64(base_surface.fill.b)}
 				for channel in 0..<3 {
-					color[channel] = issue248_shadow_reference_quantize_unorm8(fill_channels[channel]*base_alpha+color[channel]*(1-base_alpha))
+					color[channel] = fill_channels[channel]*base_alpha+color[channel]*(1-base_alpha)
 				}
 				for command in display {
 					if command.owner != owner || command.issue248_effect_layer_index == 0 { continue }
@@ -726,7 +720,7 @@ issue248_shadow_reference_compare :: proc(
 					shadow_color := [3]f64{f64(layer.color.r), f64(layer.color.g), f64(layer.color.b)}
 					for channel in 0..<3 {
 						shadow := shadow_color[channel]
-						color[channel] = issue248_shadow_reference_quantize_unorm8(shadow*alpha+color[channel]*(1-alpha))
+						color[channel] = shadow*alpha+color[channel]*(1-alpha)
 					}
 				}
 			}
@@ -752,6 +746,30 @@ issue248_shadow_reference_compare :: proc(
 				worst_actual, worst_expected = pixel_actual, pixel_expected
 			}
 			if pixel_delta > channel_tolerance {
+				if (fixture_name == "hardware-control" || fixture_name == "nested-translucent-hardware-control") &&
+				   mismatching_pixels < 3 {
+					fmt.println("issue248_shadow_reference_layer_debug", "fixture", fixture_name,
+						"pixel", x, y, "actual_rgb", pixel_actual, "expected_rgb", pixel_expected)
+					point_f32 := [2]f32{f32(point[0]), f32(point[1])}
+					for debug_command in display {
+						if debug_command.owner != owner || debug_command.issue248_effect_layer_index == 0 { continue }
+						debug_layer, debug_geometry, debug_ok := alicorn.issue248_surface_effect_layer_resolve(
+							rt, owner, debug_command.issue248_effect_layer_index,
+						)
+						if !debug_ok || (debug_layer.kind != .Outer_Shadow && debug_layer.kind != .Inner_Shadow) { continue }
+						f64_coverage := issue248_shadow_reference_alpha(
+							debug_layer, debug_geometry, shape, debug_command, point,
+						)
+						f32_coverage := cpu_renderer.Issue248_Shadow_Alpha(
+							debug_layer, debug_geometry, shape, debug_command.bounds,
+							debug_command.translation, point_f32,
+						)
+						fmt.println("issue248_shadow_reference_layer_debug", "layer",
+							debug_command.issue248_effect_layer_index, "kind", debug_layer.kind,
+							"coverage_f64", f64_coverage, "coverage_f32", f32_coverage,
+							"color_alpha", debug_layer.color.a, "command_opacity", debug_command.opacity)
+					}
+				}
 				mismatching_pixels += 1
 				if math.abs(distance)*f64(scale) <= 2.5 { edge_band_pixels += 1 } else { interior_pixels += 1 }
 				mismatch_min_x = min(mismatch_min_x, x)
