@@ -8,6 +8,9 @@ struct GradientRecord {
 StructuredBuffer<GradientRecord> records : register(t0, space2);
 
 struct Input {
+    // Match the vertex stage's hardware signature: SV_Position occupies the
+    // first D3D12 register, followed by the two interpolated payloads.
+    float4 position : SV_Position;
     float4 color : TEXCOORD0;
     float2 uv : TEXCOORD1;
 };
@@ -20,6 +23,9 @@ float stop_position(uint record_index, uint stop_index) {
 }
 
 float4 PSMain(Input input) : SV_Target0 {
+    // UI projection is orthographic with positive clip W. Keep the position
+    // system value live so DXIL stage registers align with the vertex output.
+    if (input.position.w <= 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }
     // A 1-based table ID is stored in color.r above the [0,1] range used by
     // ordinary surface colors. color.g identifies owner-relative radial UVs.
     uint gradient_index = input.color.r > 1.5
