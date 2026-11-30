@@ -1241,7 +1241,7 @@ issue248_webgpu_radial_shape_pair_compare :: proc(
 	fmt.println("[webgpu-feasibility] issue248 radial shape-pair interior", "PASS" if passed else "FAIL",
 		"samples", (width-margin*2)*(height-margin*2), "different_pixels_gt_1", different_pixels,
 		"max_channel_delta", max_delta)
-	return passed
+	return passed}
 
 issue248_webgpu_shadow_mismatch_diagnostics :: proc(shader, reference: []u8) {
 	if len(shader) < READBACK_BUFFER_BYTES || len(reference) < READBACK_BUFFER_BYTES { return }

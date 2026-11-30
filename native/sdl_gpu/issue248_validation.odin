@@ -1224,7 +1224,6 @@ issue248_gpu_gradient_validation :: proc(
 	return true
 }
 
-
 issue248_gpu_radial_oracle_gradient :: proc(scenario: Issue248_Radial_GPU_Case) -> alicorn.issue248_radial_gradient {
 	gradient := alicorn.issue248_radial_gradient{
 		center=scenario.center, radii=scenario.radii, count=4,
@@ -1454,58 +1453,6 @@ issue248_gpu_radial_analytic_validation :: proc(
 		"oracle", "full-interior-analytic", "shape_pair", "rectangle-vs-rounded")
 	return all_passed
 }
-
-issue248_gpu_compare :: proc(
-	name: string,
-	scale: f32,
-	direct, integrated: []u8,
-	expected_mismatch := false,
-) -> bool {
-	if len(direct) != len(integrated) { return false }
-	different_pixels := 0
-	max_channel_delta := 0
-	visible_pixels := 0
-	background_bytes := [4]int{9, 11, 17, 255}
-	for index := 0; index < len(direct); index += 4 {
-		pixel_delta := 0
-		background_delta := 0
-		for channel in 0..<4 {
-			delta := abs(int(direct[index+channel])-int(integrated[index+channel]))
-			pixel_delta = max(pixel_delta, delta)
-			max_channel_delta = max(max_channel_delta, delta)
-			background_delta += abs(int(direct[index+channel])-background_bytes[channel])
-		}
-		if background_delta > 16 { visible_pixels += 1 }
-		if pixel_delta > 1 { different_pixels += 1 }
-	}
-	pass := different_pixels == 0 && visible_pixels > 100
-	result := "PASS" if pass else "FAIL"
-	if expected_mismatch {
-		pass = different_pixels > 0 && visible_pixels > 100
-		result = "NEGATIVE_CONTROL_REJECTED" if pass else "NEGATIVE_CONTROL_NOT_REJECTED"
-	}
-	fmt.println("issue248_gpu_pixel_parity", "RESULT", result, "case", name, "scale", scale,
-		"visible_pixels", visible_pixels, "different_pixels_gt_1", different_pixels, "max_channel_delta", max_channel_delta,
-	)
-	return pass
-}
-
-issue248_gpu_write_device_metadata :: proc(path: string, device: ^sdl3.GPUDevice, requested_driver: cstring) -> bool {
-	properties := sdl3.GetGPUDeviceProperties(device)
-	if properties == 0 { return false }
-	name := sdl3.GetStringProperty(properties, sdl3.PROP_GPU_DEVICE_NAME_STRING, "unknown")
-	driver_name := sdl3.GetStringProperty(properties, sdl3.PROP_GPU_DEVICE_DRIVER_NAME_STRING, "unknown")
-	driver_version := sdl3.GetStringProperty(properties, sdl3.PROP_GPU_DEVICE_DRIVER_VERSION_STRING, "unknown")
-	driver_info := sdl3.GetStringProperty(properties, sdl3.PROP_GPU_DEVICE_DRIVER_INFO_STRING, "unknown")
-	metadata := strings.builder_make(allocator=context.temp_allocator)
-	fmt.sbprintf(&metadata, "requested_driver=%v\nactual_driver=%v\ndevice_name=%v\ndriver_name=%v\ndriver_version=%v\ndriver_info=%v\nsdl_version=%v\n",
-		requested_driver, sdl3.GetGPUDeviceDriver(device), name, driver_name, driver_version, driver_info, sdl3.GetVersion())
-	fmt.println("issue248_gpu_adapter", "requested_driver", requested_driver,
-		"actual_driver", sdl3.GetGPUDeviceDriver(device), "name", name, "driver_name", driver_name,
-		"driver_version", driver_version, "driver_info", driver_info, "sdl_version", sdl3.GetVersion())
-	return os.write_entire_file(path, strings.to_string(metadata)) == nil
-}
-
 
 issue248_gpu_shadow_validation :: proc(
 	device: ^sdl3.GPUDevice,
@@ -1890,7 +1837,6 @@ issue248_gpu_write_device_metadata :: proc(path: string, device: ^sdl3.GPUDevice
 		"driver_version", driver_version, "driver_info", driver_info, "sdl_version", sdl3.GetVersion())
 	return os.write_entire_file(path, strings.to_string(metadata)) == nil
 }
-
 
 issue248_gpu_validation :: proc(
 	device: ^sdl3.GPUDevice,
