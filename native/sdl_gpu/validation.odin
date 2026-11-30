@@ -84,41 +84,41 @@ native_text_readback_probe :: proc(
 	display: []alicorn.Paint_Command,
 	width, height: sdl3.Uint32,
 	scratch_allocator := context.temp_allocator,
-) -> (ok: bool, non_background: int) {
-	if width == 0 || height == 0 { return false, 0 }
+) -> (ok: bool, non_background, chromatic_pixels: int) {
+	if width == 0 || height == 0 { return false, 0, 0 }
 	if !sdl3.GPUTextureSupportsFormat(device, text_renderer.swapchain_format, .D2, sdl3.GPUTextureUsageFlags{.COLOR_TARGET}) {
-		return false, 0
+		return false, 0, 0
 	}
 	probe_texture := sdl3.CreateGPUTexture(device, sdl3.GPUTextureCreateInfo{
 		type=.D2, format=text_renderer.swapchain_format, usage=sdl3.GPUTextureUsageFlags{.COLOR_TARGET},
 		width=width, height=height, layer_count_or_depth=1, num_levels=1, sample_count=._1,
 	})
-	if probe_texture == nil { return false, 0 }
+	if probe_texture == nil { return false, 0, 0 }
 	download := sdl3.CreateGPUTransferBuffer(device, sdl3.GPUTransferBufferCreateInfo{
 		usage=.DOWNLOAD, size=width * height * 4,
 	})
 	if download == nil {
 		sdl3.ReleaseGPUTexture(device, probe_texture)
-		return false, 0
+		return false, 0, 0
 	}
 	command := sdl3.AcquireGPUCommandBuffer(device)
 	if command == nil {
 		sdl3.ReleaseGPUTransferBuffer(device, download)
 		sdl3.ReleaseGPUTexture(device, probe_texture)
-		return false, 0
+		return false, 0, 0
 	}
 	if !draw_display_list(command, probe_texture, width, height, text_renderer, surface_renderer, solid_renderer, display, 1, 1, scratch_allocator=scratch_allocator) {
 		_ = sdl3.CancelGPUCommandBuffer(command)
 		sdl3.ReleaseGPUTransferBuffer(device, download)
 		sdl3.ReleaseGPUTexture(device, probe_texture)
-		return false, 0
+		return false, 0, 0
 	}
 	copy_pass := sdl3.BeginGPUCopyPass(command)
 	if copy_pass == nil {
 		_ = sdl3.CancelGPUCommandBuffer(command)
 		sdl3.ReleaseGPUTransferBuffer(device, download)
 		sdl3.ReleaseGPUTexture(device, probe_texture)
-		return false, 0
+		return false, 0, 0
 	}
 	source := sdl3.GPUTextureRegion{texture=probe_texture, mip_level=0, layer=0, x=0, y=0, z=0, w=width, h=height, d=1}
 	destination := sdl3.GPUTextureTransferInfo{transfer_buffer=download, offset=0, pixels_per_row=width, rows_per_layer=height}
@@ -128,21 +128,21 @@ native_text_readback_probe :: proc(
 	if fence == nil {
 		sdl3.ReleaseGPUTransferBuffer(device, download)
 		sdl3.ReleaseGPUTexture(device, probe_texture)
-		return false, 0
+		return false, 0, 0
 	}
 	fences := [1]^sdl3.GPUFence{fence}
 	if !sdl3.WaitForGPUFences(device, true, &fences[0], 1) {
 		sdl3.ReleaseGPUFence(device, fence)
 		sdl3.ReleaseGPUTransferBuffer(device, download)
 		sdl3.ReleaseGPUTexture(device, probe_texture)
-		return false, 0
+		return false, 0, 0
 	}
 	mapped := sdl3.MapGPUTransferBuffer(device, download, false)
 	if mapped == nil {
 		sdl3.ReleaseGPUFence(device, fence)
 		sdl3.ReleaseGPUTransferBuffer(device, download)
 		sdl3.ReleaseGPUTexture(device, probe_texture)
-		return false, 0
+		return false, 0, 0
 	}
 	text_bounds: alicorn.Rect
 	text_found := false
@@ -163,9 +163,11 @@ native_text_readback_probe :: proc(
 		for y in y0..<y1 {
 			for x in x0..<x1 {
 				index := (y * int(width) + x) * 4
-				if pixels[index+0] > 50 || pixels[index+1] > 50 || pixels[index+2] > 50 {
+				r, g, b := pixels[index+0], pixels[index+1], pixels[index+2]
+				if r > 50 || g > 50 || b > 50 {
 					non_background += 1
 				}
+				if max(r, g, b)-min(r, g, b) > 24 { chromatic_pixels += 1 }
 			}
 		}
 	}
@@ -198,7 +200,18 @@ native_validation_failed :: proc(loc := #caller_location) -> Native_Validation_R
 	}
 }
 
+Native_Emoji_Load_Fallback :: #type proc(rt: ^alicorn.Runtime) -> bool
+
 RunFoundation :: proc() {
+	run_foundation()
+}
+
+RunEmojiValidation :: proc(load_emoji_fallback: Native_Emoji_Load_Fallback) {
+	if load_emoji_fallback == nil { fail("emoji validation requires a fallback loader") }
+	run_foundation(true, load_emoji_fallback)
+}
+
+run_foundation :: proc(emoji_validation := false, load_emoji_fallback: Native_Emoji_Load_Fallback = nil) {
 	// SDL video, window, text-input, event polling, and GPU operations all run
 	// on this main thread. No background event loop is introduced by the adapter.
 	manual_ime := false
@@ -313,6 +326,13 @@ RunFoundation :: proc() {
 	if !native_load_default_fonts(&rt) {
 		fail("GPU bundled Runa fonts could not be initialized")
 	}
+	probe_text := NATIVE_TEXT_BASE
+	if emoji_validation {
+		if !load_emoji_fallback(&rt) {
+			fail("optional Twemoji fallback could not be initialized")
+		}
+		probe_text = "Emoji GPU: 😀 👋🏽 👨‍👩‍👧‍👦 🇺🇸 1️⃣"
+	}
 	text_renderer, text_ok := native_text_make(device, sdl3.GetGPUSwapchainTextureFormat(device, window), &rt)
 	if !text_ok {
 		fail("GPU text pipeline or atlas initialization failed")
@@ -330,11 +350,11 @@ RunFoundation :: proc() {
 	// runtime display is rendered into an offscreen RGBA8 target, downloaded
 	// only after its submission fence signals, and checked inside the text
 	// bounds.
-	nodes := render_native_ui(&rt)
+	nodes := render_native_ui(&rt, probe_text)
 	field := nodes.field
 	alicorn.focus(&rt, field)
-	render_native_ui(&rt)
-	readback_ok, readback_non_background := native_text_readback_probe(
+	render_native_ui(&rt, probe_text)
+	readback_ok, readback_non_background, readback_chromatic_pixels := native_text_readback_probe(
 		device,
 		&text_renderer,
 		&surface_renderer,
@@ -347,6 +367,12 @@ RunFoundation :: proc() {
 	if !readback_ok {
 		fmt.println("GPU text readback probe failed", "non_background", readback_non_background, "display_commands", len(rt.display))
 		fail("GPU text offscreen readback found no glyph coverage")
+	}
+	if emoji_validation {
+		fmt.println("SDL_GPU Twemoji color readback", "chromatic_pixels", readback_chromatic_pixels)
+		if readback_chromatic_pixels < 32 { fail("GPU text readback found no Twemoji color pixels") }
+		fmt.println("Alicorn SDL_GPU Twemoji color emoji readback: PASS")
+		return
 	}
 
 	in_flight: [dynamic; 3]Native_In_Flight

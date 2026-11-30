@@ -44,6 +44,38 @@ identical stack. The browser `ui/webgpu.run` path still loads bundled defaults
 only: a browser cannot read local font files, and a DOM/network font source is a
 separate feature.
 
+## Optional deterministic color emoji
+
+Applications that need the same color emoji artwork across machines can import
+`alicorn:emoji` and call `load_twemoji_fallback` from `ui.run`'s
+`on_initialize` callback:
+
+```odin
+import alicorn "alicorn:runtime"
+import emoji "alicorn:emoji"
+
+initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
+	app.emoji_ready = emoji.load_twemoji_fallback(rt)
+}
+```
+
+The package registers one shared Twemoji 17.0.3 face ahead of later platform
+fallbacks for both UI and monospace roles. It works whether it runs before or
+after default font seeding. The Unicode string remains unchanged; selection,
+clipboard, accessibility text, grapheme navigation, and editing continue to
+use Alicorn's normal text path. A failed load returns `false`, so applications
+can report an initialization failure or continue without the optional face.
+
+The bundled font is not part of the default host assets: importing
+`alicorn:emoji` adds about 2.7 MB to that application's executable, and each
+Runtime that loads it retains one copy. Its COLRv0 format uses Runa's existing
+RGBA atlas path. This is a deterministic asset fallback, not proof that every
+Unicode emoji sequence has a corresponding ligature. The current acceptance
+corpus covers basic emoji, mixed text, skin tones, family/profession ZWJ
+sequences, flags, keycaps, variation selectors, and several joined emoji.
+See [`assets/fonts/emoji/README.md`](../assets/fonts/emoji/README.md) for the
+artifact hash, source, and licenses.
+
 ### The U+22EF midline-ellipsis case
 
 The bundled Atkinson faces do not cover U+22EF HORIZONTAL MIDLINE ELLIPSIS.

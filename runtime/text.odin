@@ -410,7 +410,12 @@ text_font_role_index :: proc(role: Font_Role) -> int {
 	return 0 if role == .UI else 1
 }
 
-text_engine_font_face_add_fallback :: proc(engine: ^Text_Engine, role: Font_Role, id: Font_Face_ID) -> bool {
+text_engine_font_face_add_fallback :: proc(
+	engine: ^Text_Engine,
+	role: Font_Role,
+	id: Font_Face_ID,
+	prepend := false,
+) -> bool {
 	if engine == nil || id == 0 { return false }
 	face, found := text_engine_font_face(engine, id)
 	if !found || face == nil { return false }
@@ -422,7 +427,12 @@ text_engine_font_face_add_fallback :: proc(engine: ^Text_Engine, role: Font_Role
 	for prior in engine.fallback_faces_by_role[index].ids {
 		if prior == id { return false }
 	}
-	append(&engine.fallback_faces_by_role[index].ids, id)
+	ids := &engine.fallback_faces_by_role[index].ids
+	append(ids, id)
+	if prepend {
+		for i := len(ids^)-1; i > 0; i -= 1 { ids^[i] = ids^[i-1] }
+		ids^[0] = id
+	}
 	engine.font_fallback_generation[index] += 1
 	if engine.font_fallback_generation[index] == 0 { engine.font_fallback_generation[index] = 1 }
 	return true

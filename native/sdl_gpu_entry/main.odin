@@ -2,8 +2,15 @@ package main
 
 import host "../sdl_gpu"
 import "core:os"
+import alicorn_emoji "alicorn:emoji"
 
 main :: proc() {
+	for argument in os.args {
+		if argument == "--emoji-validation" {
+			host.RunEmojiValidation(alicorn_emoji.load_twemoji_fallback)
+			return
+		}
+	}
 	for argument in os.args {
 		if argument == "--presentation-validation" {
 			host.RunPresentationBoundaryValidation()

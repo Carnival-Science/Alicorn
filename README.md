@@ -51,6 +51,10 @@ widget tree. The API is still evolving, and Alicorn is not production-ready.
   timelines, per-corner surfaces, two-stop gradients, bounded shape primitives,
   icons and images, virtualized collections, retained motion, typed themes, and
   an AccessKit bridge for Windows UI Automation and macOS accessibility.
+- **Optional color emoji.** Import `alicorn:emoji` to add the pinned Twemoji
+  17.0.3 COLRv0 fallback to a Runtime's UI and monospace text roles. Applications
+  that do not import the package do not include the font; see the
+  [font fallback guide](docs/unicode-font-fallback.md#optional-deterministic-color-emoji).
 - **Shared hosted API.** `alicorn:runtime`'s `Hosted_Runtime` and
   `alicorn:ui/webgpu` expose the same application callbacks as the reference
   host for applications that own their window and event loop.

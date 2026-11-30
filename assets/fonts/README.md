@@ -1,13 +1,14 @@
 # Bundled fonts
 
-Alicorn's native SDL/GPU host embeds these variable TrueType fonts as its
-default UI and monospace faces. The binaries are unmodified. Their `wght`
+Alicorn's Runtime embeds these variable TrueType fonts as its default UI and
+monospace faces. The binaries are unmodified. Their `wght`
 axes are selected through `Text_Style.font_weight` and are applied consistently
 to shaping, intrinsic layout, and glyph rasterization. Separate italic variable
 faces support `Text_Style_Span` without synthetic slanting.
 
 Each family has its own OFL notice in this directory. Keep the corresponding
-license file with its font if distributing the font separately.
+license file with its font if distributing the font separately. Color emoji is
+an optional package and has its own font and notices under `emoji/`.
 
 ## Atkinson Hyperlegible Next
 
@@ -30,12 +31,7 @@ license file with its font if distributing the font separately.
 - License: `OFL-Atkinson-Hyperlegible-Mono.txt`
 
 These families cover many Latin-based languages but not every writing system.
-The SDL/GPU host may load an optional platform fallback face (for example,
-Noto Sans JP on Windows). If any character in a shaped run is absent from its
-bundled primary face and present in that fallback, Runa selects the fallback
-per codepoint before shaping and retains the owning face on each output glyph.
-Mixed text therefore keeps the bundled face for covered characters instead of
-replacing the entire run. This is intended for isolated UI symbols; it is not
-cluster-aware fallback for combining marks, ZWJ or variation-selector emoji,
-ligatures, or complex scripts. Applications needing broader or deterministic
-script coverage should provide a script-appropriate font strategy.
+The SDL/GPU host can add local platform fallbacks, and Runa selects a face for
+each complete grapheme cluster before shaping. For deterministic color emoji,
+applications can import the optional `alicorn:emoji` package; see
+[`docs/unicode-font-fallback.md`](../../docs/unicode-font-fallback.md).
