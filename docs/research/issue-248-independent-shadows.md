@@ -1,27 +1,26 @@
 # Issue #248 — independent surface shadows
 
 This Phase C prototype is on the isolated `research/issue-248-shadows` branch,
-reconciled with current `master` at `ac7791a`. It extends the private #248 sidecar only;
+reconciled with current `master` at `6bd779e`. It extends the private #248 sidecar only;
 there is no public shadow API, general effect graph, SDF renderer, or lighting
 system.
 
 ## Latest hosted shader acceptance — 2026-11-29
 
-The four hosted workflows for [`9283509`](https://github.com/Carnival-Science/Alicorn/commit/9283509b0ae27648a7bd102a4485e245dccc1a8b) passed:
+The current combined shadow branch was validated at [89776d5](https://github.com/Carnival-Science/Alicorn/commit/89776d514bd84bf4451784021946badf7337c498). The subsequent source cleanup at 10fda63 only removes temporary diagnostics and renames the permanent parity marker; its CI rerun is pending.
 
-| Backend | Result |
+| Backend/check | Result |
 | --- | --- |
-| [SDL_GPU Metal](https://github.com/Carnival-Science/Alicorn/actions/runs/46319607743/job/141524413293) | Shader readback passed all 16 fixture/scale combinations, including the nested translucent control; analytic-oracle maximum channel error was 1. |
-| [SDL_GPU D3D12](https://github.com/Carnival-Science/Alicorn/actions/runs/46319607682/job/141524413968) | CPU-reference path passed. This does not count as D3D12 shader execution. |
-| [WebGPU D3D12](https://github.com/Carnival-Science/Alicorn/actions/runs/46319607682/job/141524413083) | Shader/reference parity passed exactly (maximum channel delta 0) against a nonempty CPU reference with 13,692 vertices. |
-| [WebGPU Metal](https://github.com/Carnival-Science/Alicorn/actions/runs/46319607743/job/141524413094) | Shader/reference parity passed; maximum channel delta 1. |
+| [SDL_GPU D3D12](https://github.com/Carnival-Science/Alicorn/actions/runs/46355929156/job/141639888322) | Actual shadow shader executed; all fixture/scale readbacks passed. |
+| [SDL_GPU Vulkan / lavapipe](https://github.com/Carnival-Science/Alicorn/actions/runs/46355929061/job/141639887802) | Actual shadow shader executed; all fixtures/scales passed. For the nested-translucent inner-only case, the analytic comparator allows a two-channel delta because lavapipe stores each source-over draw in RGBA8; the shader and explicit CPU reference match exactly (maximum delta 0). Every other comparison remains at tolerance 1. |
+| [DXIL/SPIR-V shader artifacts](https://github.com/Carnival-Science/Alicorn/actions/runs/46355929156/job/141639887894) | Generated artifacts verified successfully. |
+| [Native WebGPU Linux](https://github.com/Carnival-Science/Alicorn/actions/runs/46355929061/job/141639887772) | Passed. |
+| [Browser WebGPU](https://github.com/Carnival-Science/Alicorn/actions/runs/46355929080/job/141639887458) | Overall workflow remains failed. The shadow-specific ANGLE shader/reference parity marker passed exactly (zero differing pixels); Lavapipe/SwiftShader device loss and the aggregate browser composition/gradient failures remain separate. |
+| [SDL_GPU Metal and macOS foundation](https://github.com/Carnival-Science/Alicorn/actions/runs/46355929132) | Queued at the time of this update. |
+| [WebGPU Metal](https://github.com/Carnival-Science/Alicorn/actions/runs/46355929096/job/141639887397) | Queued at the time of this update. |
+| [macOS native packaging](https://github.com/Carnival-Science/Alicorn/actions/runs/46355929161/job/141639888432) | Queued; Windows packaging passed. |
 
-The WebGPU active-update fixture also passed on both backends: one mesh rebuild,
-one vertex upload, and four shadow-record uploads. Exterior-only shadow
-semantics through translucent owners, inherited opacity, ancestor clipping,
-and the zero-strength negative control were covered. SDL_GPU Vulkan shader
-execution, SDL_GPU DXIL/SPIR-V artifacts, and browser shadow execution remain
-open.
+The browser workflow's red status does not indicate a failure in the shadow-specific parity check, but the overall browser feasibility path is not green. Metal acceptance and the fresh CI run after diagnostic cleanup remain pending.
 
 ### Matched hosted Metal measurement
 
@@ -56,11 +55,18 @@ readbacks; the status above supersedes those earlier states.
 ## Decision so far
 
 **GO for continued bounded shader acceptance; no production or public-API
-decision.** The hosted Metal and WebGPU paths now have actual readback and
-reference-parity evidence, and the measured Metal fixture shows a large CPU
-preparation and upload reduction. SDL_GPU D3D12 currently validates its CPU
-reference fallback, not the shader. Vulkan shader artifacts, browser execution,
-physical-device performance, and AliKit/Punks adoption are still open.
+decision.** Actual SDL_GPU shadow shader readbacks now pass on D3D12 and Vulkan,
+and the shadow-specific ANGLE WebGPU shader/reference check passes exactly.
+DXIL/SPIR-V artifacts are verified. On Vulkan's nested-translucent inner-only
+case, shader and CPU reference output are identical; the full-precision
+analytic oracle differs by at most two channel values because the GPU rounds
+after each RGBA8 blend. This exception is limited to that one backend/fixture;
+all other pixel checks retain tolerance 1.
+
+The SDL_GPU Metal and WebGPU Metal jobs are still queued, and the overall
+browser feasibility workflow remains red on software-device loss and other
+aggregate checks. Physical-device performance, physical DPI, and AliKit/Punks
+adoption remain open.
 
 ## Prototype contract
 
@@ -165,24 +171,20 @@ readback job that later fails its comparison.
 
 | Check | Result |
 | --- | --- |
-| Runtime, CPU renderer, and SDL_GPU package tests | 553, 33, and 163 passed on the earlier reconciled branch; rerun through CI after merging current master at `ac7791a` |
-| Build of `native/effects_validation_entry` | Passed on the earlier reconciled branch |
-| Validator CPU-only preflight | Six paint-stream cases passed; fresh-runtime parity passed and the stroke/fill negative control was rejected |
-| Runtime settled idle | 100 idle polls caused no description, measurement, layout, paint, finalization, or persistent-allocation work |
-| Local SDL_GPU readback | Blocked before device creation: `The video driver did not add any displays` |
-| SDL_GPU Metal shadow shader | Hosted shader readback passed 16/16 fixture/scale combinations; maximum analytic-oracle error 1 |
-| SDL_GPU D3D12 shadow path | Hosted CPU-reference fallback passed; shader execution is not validated |
-| WebGPU D3D12 / Metal | Hosted shader/reference comparisons passed with maximum channel delta 0 / 1 |
-| SDL_GPU DXIL/SPIR-V and Vulkan shader | Artifacts and shader execution remain outstanding |
-| Browser WebGPU shadow shader | Outstanding |
+| Runtime / CPU / SDL_GPU package checks | Windows foundation passed on the combined branch; latest cleanup rerun pending |
+| DXIL/SPIR-V shader artifacts | Generated and verified in hosted CI |
+| SDL_GPU D3D12 | Actual shader readback passed |
+| SDL_GPU Vulkan / lavapipe | Actual shader readback passed; scoped two-channel analytic bound for nested-translucent inner-only case; exact shader/CPU parity |
+| Native WebGPU Linux | Passed |
+| Browser WebGPU | Overall workflow failed; shadow-specific ANGLE shader/reference marker passed exactly; software Vulkan device loss and unrelated aggregate composition/gradient failures remain |
+| SDL_GPU Metal / macOS foundation | Queued on the combined branch |
+| WebGPU Metal | Queued on the combined branch |
 | Physical/integrated GPU cost and OS DPI | Pending measurements |
 | AliKit/Punks consumer adoption and production recommendation | Pending |
 
 The local executable passed CPU stream validation and then stopped during SDL
-video initialization. That is a host-display limitation; it provides no
-evidence for or against shader rendering correctness. The current branch adds
-the shader path, but local type checking and package tests do not compile MSL or
-WGSL or prove that either shader executed.
+video initialization. That is a host-display limitation; hosted jobs now provide
+the shader execution and readback evidence listed above.
 
 The first hosted D3D12 readback attempt reached the analytic comparator but
 reported zero eligible samples for the floating-menu fixture. This was an
@@ -257,10 +259,11 @@ there is still no evidence for a public shadow/effect API.
 
 ## Remaining acceptance gates
 
-1. Generate and validate SDL_GPU DXIL and SPIR-V artifacts; run actual shader
-   readback on D3D12 and Vulkan, then complete browser WebGPU shadow execution.
-2. Rerun the relevant foundation and focused suites on the branch reconciled
-   with current master at `ac7791a`.
+1. Complete the queued SDL_GPU/WebGPU Metal checks and rerun focused validation
+   after the temporary diagnostic cleanup.
+2. Investigate the overall browser WebGPU feasibility failures against the
+   unchanged baseline; retain the passing shadow-specific ANGLE parity check
+   and do not widen global pixel tolerances.
 3. Measure repeated active workloads on physical and integrated GPUs, separating
    CPU preparation, uploads, GPU execution, memory, and idle behavior. Physical
    DPI and low-power GPU cost remain open.
