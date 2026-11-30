@@ -128,16 +128,6 @@ jobs:
         run: |
           ./tools/build_issue248_shaders.ps1
           ./tools/build_issue248_shaders.ps1 -Verify
-      - name: Export generated binary payloads for SDL_GPU integration
-        shell: pwsh
-        run: |
-          Get-ChildItem -Path native/sdl_gpu/gradient_shaders,native/sdl_gpu/shadow_shaders -File |
-            Where-Object { $_.Extension -in @('.dxil', '.spv') } |
-            Sort-Object FullName |
-            ForEach-Object {
-              $Encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName))
-              Write-Output ("ISSUE248_SHADER_B64 {0} {1}" -f $_.Name, $Encoded)
-            }
       - name: Upload generated issue #248 shader artifacts
         if: always()
         uses: actions/upload-artifact@v4

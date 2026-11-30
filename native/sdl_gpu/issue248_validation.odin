@@ -1021,12 +1021,10 @@ issue248_gpu_gradient_validation :: proc(
 	renderers: ^Blend_Validation_Renderers,
 ) -> bool {
 	if device == nil || renderers == nil { return false }
-	if !native_shader_supported(sdl3.GetGPUShaderFormats(device), {.MSL}) {
-		// DXIL/SPIR-V artifacts are an outstanding cross-backend task. Keep the
-		// CPU fallback coverage active on those drivers without claiming shader
-		// execution was validated there.
+	shader_format := native_issue248_shader_format(sdl3.GetGPUShaderFormats(device))
+	if shader_format == sdl3.GPUShaderFormat{} {
 		fmt.println("issue248_gpu_gradient_shader", "RESULT", "UNAVAILABLE", "driver", sdl3.GetGPUDeviceDriver(device),
-			"reason", "SDL_GPU shader artifacts are currently generated only for Metal")
+			"reason", "device does not support an issue #248 shader format")
 		return true
 	}
 	if err := os.make_directory_all("out/issue248-gradient-gpu"); err != nil && err != .Exist { return false }
@@ -1249,7 +1247,7 @@ issue248_gpu_gradient_validation :: proc(
 	if !baseline_ok || !issue248_gpu_compare("gradient-stop-negative-control", 1.5,
 		baseline_pixels, negative_pixels, true) { return false }
 	fmt.println("issue248_gpu_gradient_validation", "RESULT", "PASS", "cases", len(ISSUE248_GRADIENT_GPU_CASES),
-		"scales", ISSUE248_GPU_SCALES, "shader", "SDL_GPU-MSL", "reference", "CPU-tessellation",
+		"scales", ISSUE248_GPU_SCALES, "shader", native_issue248_shader_format_name(shader_format), "reference", "CPU-tessellation",
 		"negative_control", "middle-stop-color")
 	return true
 }
@@ -1489,9 +1487,10 @@ issue248_gpu_shadow_validation :: proc(
 	renderers: ^Blend_Validation_Renderers,
 ) -> bool {
 	if device == nil || renderers == nil { return false }
-	shader_supported := native_shader_supported(sdl3.GetGPUShaderFormats(device), {.MSL})
+	shader_format := native_issue248_shader_format(sdl3.GetGPUShaderFormats(device))
+	shader_supported := shader_format != sdl3.GPUShaderFormat{}
 	fmt.println("issue248_shadow_gpu_shader", "RESULT", "AVAILABLE" if shader_supported else "UNAVAILABLE",
-		"driver", sdl3.GetGPUDeviceDriver(device), "shader", "Metal-MSL")
+		"driver", sdl3.GetGPUDeviceDriver(device), "shader", native_issue248_shader_format_name(shader_format))
 	if err := os.make_directory_all("out/issue248-shadow-gpu"); err != nil && err != .Exist { return false }
 	max_width := u32(ISSUE248_SHADOW_WIDTH*2)
 	max_height := u32(ISSUE248_SHADOW_HEIGHT*2)

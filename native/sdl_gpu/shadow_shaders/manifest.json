@@ -9,6 +9,8 @@
   "sha256": {
     "issue248_shadow.frag.hlsl": "aee0d73b99152ab462dd5d820e031dc296b5b86549229ceaca4b4587ea51d928",
     "issue248_shadow.frag.glsl": "fb5a12c57e71384fa2ee333fa8c1a5402707628e94ca4effbd0ace17eea2bb91",
-    "issue248_shadow.frag.metal": "adbf0509fa32b4f7401776535128ce26877a31209f8a17b27606490aaa371cb8"
+    "issue248_shadow.frag.metal": "adbf0509fa32b4f7401776535128ce26877a31209f8a17b27606490aaa371cb8",
+    "issue248_shadow.frag.dxil": "f049135f4a14f138707eba2ee6e0d7f2ae5559dbff3dc14bd042956eb8eccd72",
+    "issue248_shadow.frag.spv": "c9aaf95457dd56623fc76ff99298f6f133b25a71db0a272d05a10a6b43a76bbd"
   }
 }
