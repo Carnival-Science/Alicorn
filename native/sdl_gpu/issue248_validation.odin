@@ -1022,7 +1022,7 @@ issue248_gpu_gradient_validation :: proc(
 ) -> bool {
 	if device == nil || renderers == nil { return false }
 	shader_format := native_issue248_shader_format(sdl3.GetGPUShaderFormats(device))
-	if shader_format == sdl3.GPUShaderFormat{} {
+	if shader_format == sdl3.GPUShaderFormat(0) {
 		fmt.println("issue248_gpu_gradient_shader", "RESULT", "UNAVAILABLE", "driver", sdl3.GetGPUDeviceDriver(device),
 			"reason", "device does not support an issue #248 shader format")
 		return true
@@ -1488,7 +1488,7 @@ issue248_gpu_shadow_validation :: proc(
 ) -> bool {
 	if device == nil || renderers == nil { return false }
 	shader_format := native_issue248_shader_format(sdl3.GetGPUShaderFormats(device))
-	shader_supported := shader_format != sdl3.GPUShaderFormat{}
+	shader_supported := shader_format != sdl3.GPUShaderFormat(0)
 	fmt.println("issue248_shadow_gpu_shader", "RESULT", "AVAILABLE" if shader_supported else "UNAVAILABLE",
 		"driver", sdl3.GetGPUDeviceDriver(device), "shader", native_issue248_shader_format_name(shader_format))
 	if err := os.make_directory_all("out/issue248-shadow-gpu"); err != nil && err != .Exist { return false }

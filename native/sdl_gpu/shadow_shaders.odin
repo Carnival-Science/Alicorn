@@ -9,7 +9,7 @@ GPU_ISSUE248_SHADOW_FRAG_SPV := #load("shadow_shaders/issue248_shadow.frag.spv")
 native_issue248_shadow_shader :: proc(device: ^sdl3.GPUDevice) -> ^sdl3.GPUShader {
 	if device == nil { return nil }
 	format := native_issue248_shader_format(sdl3.GetGPUShaderFormats(device))
-	if format == sdl3.GPUShaderFormat{} { return nil }
+	if format == sdl3.GPUShaderFormat(0) { return nil }
 	info := sdl3.GPUShaderCreateInfo{format=format, stage=.FRAGMENT, num_storage_buffers=1}
 	if native_shader_supported(format, {.DXIL}) {
 		info.code = &GPU_ISSUE248_SHADOW_FRAG_DXIL[0]

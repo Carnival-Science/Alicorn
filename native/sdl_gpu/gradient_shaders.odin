@@ -26,7 +26,7 @@ native_issue248_shader_format_name :: proc(format: sdl3.GPUShaderFormat) -> stri
 native_issue248_gradient_shader :: proc(device: ^sdl3.GPUDevice, stage: sdl3.GPUShaderStage) -> ^sdl3.GPUShader {
 	if device == nil { return nil }
 	format := native_issue248_shader_format(sdl3.GetGPUShaderFormats(device))
-	if format == sdl3.GPUShaderFormat{} { return nil }
+	if format == sdl3.GPUShaderFormat(0) { return nil }
 	info := sdl3.GPUShaderCreateInfo{format=format, stage=stage}
 
 	if native_shader_supported(format, {.DXIL}) {
