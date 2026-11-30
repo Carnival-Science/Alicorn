@@ -1549,16 +1549,6 @@ issue248_gpu_shadow_validation :: proc(
 				alicorn.destroy_runtime(&candidate)
 				return false
 			}
-			if !candidate_readback || !issue248_shadow_reference_compare(
-				&candidate, candidate_owner, candidate_view.commands, candidate_pixels,
-				int(width), int(height), scale, name,
-			) {
-				_ = issue248_gpu_write_ppm(fmt.tprintf("out/issue248-shadow-gpu/%s-scale-%d-independent.ppm", name, scale_index),
-					width, height, candidate_pixels)
-				sdl3.ReleaseGPUTexture(device, target)
-				alicorn.destroy_runtime(&candidate)
-				return false
-			}
 			if fixture == .Nested_Translucent_Hardware_Control && scale == 1 {
 				// Separate nested opacity compositing from shadow-layer blending.
 				// The same fixture with zero-strength layers must match the analytic
@@ -1591,6 +1581,16 @@ issue248_gpu_shadow_validation :: proc(
 					alicorn.destroy_runtime(&candidate)
 					return false
 				}
+			}
+			if !candidate_readback || !issue248_shadow_reference_compare(
+				&candidate, candidate_owner, candidate_view.commands, candidate_pixels,
+				int(width), int(height), scale, name,
+			) {
+				_ = issue248_gpu_write_ppm(fmt.tprintf("out/issue248-shadow-gpu/%s-scale-%d-independent.ppm", name, scale_index),
+					width, height, candidate_pixels)
+				sdl3.ReleaseGPUTexture(device, target)
+				alicorn.destroy_runtime(&candidate)
+				return false
 			}
 			cpu_reference_pixels := make([]u8, int(width*height*4), context.temp_allocator)
 			cpu_reference_readback := true
