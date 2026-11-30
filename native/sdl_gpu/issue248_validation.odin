@@ -652,6 +652,9 @@ issue248_shadow_reference_compare :: proc(
 		f64(ISSUE248_VALIDATION_BACKGROUND.b),
 	}
 	sampled, differing, maximum_delta := 0, 0, 0
+	mismatching_pixels, edge_band_pixels, interior_pixels := 0, 0, 0
+	mismatch_min_x, mismatch_min_y := width, height
+	mismatch_max_x, mismatch_max_y := -1, -1
 	worst_x, worst_y := -1, -1
 	worst_actual, worst_expected := [3]int{}, [3]int{}
 	for y in 0..<height {
@@ -727,6 +730,14 @@ issue248_shadow_reference_compare :: proc(
 				worst_x, worst_y = x, y
 				worst_actual, worst_expected = pixel_actual, pixel_expected
 			}
+			if pixel_delta > 1 {
+				mismatching_pixels += 1
+				if math.abs(distance)*f64(scale) <= 2.5 { edge_band_pixels += 1 } else { interior_pixels += 1 }
+				mismatch_min_x = min(mismatch_min_x, x)
+				mismatch_min_y = min(mismatch_min_y, y)
+				mismatch_max_x = max(mismatch_max_x, x)
+				mismatch_max_y = max(mismatch_max_y, y)
+			}
 			sampled += 1
 		}
 	}
@@ -734,6 +745,9 @@ issue248_shadow_reference_compare :: proc(
 	result := "PASS" if pass else "FAIL"
 	fmt.println("issue248_shadow_analytic_readback", "RESULT", result, "fixture", fixture_name,
 		"samples", sampled, "different_channels_gt_1", differing, "max_channel_delta", maximum_delta,
+		"mismatching_pixels", mismatching_pixels, "edge_band_pixels_le_2_5", edge_band_pixels,
+		"interior_pixels_gt_2_5", interior_pixels,
+		"mismatch_bounds", mismatch_min_x, mismatch_min_y, mismatch_max_x, mismatch_max_y,
 		"worst_pixel", worst_x, worst_y, "actual_rgb", worst_actual, "expected_rgb", worst_expected)
 	if !pass && worst_x >= 0 {
 		point := [2]f64{(f64(worst_x)+0.5)/f64(scale), (f64(worst_y)+0.5)/f64(scale)}
