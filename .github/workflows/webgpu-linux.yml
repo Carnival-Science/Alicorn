@@ -300,6 +300,7 @@ jobs:
           name: issue248-effects-vulkan-lavapipe
           path: |
             out/issue248-gpu/**
+            out/issue248-shadow-gpu/**
             out/issue248-renderer-vulkan.txt
           if-no-files-found: warn
           retention-days: 14
