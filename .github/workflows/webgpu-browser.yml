@@ -11,6 +11,7 @@ on:
       - master
       - codex/webgpu-phase0-feasibility
       - research/issue-248-retained-paint
+      - research/issue-248-radial-gradient
     paths:
       - 'examples/15_webgpu_feasibility/**'
       - 'examples/16_native_webgpu_ui/**'

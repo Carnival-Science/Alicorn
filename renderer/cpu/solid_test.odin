@@ -253,8 +253,8 @@ test_issue248_multistop_shader_mesh_preserves_rect_and_per_corner_geometry :: pr
 	Append_Issue248_Gradient_Quad(&rect_vertices, {4, 6, 80, 32}, gradient, 0.6, 11)
 	shader_quad_ok := len(rect_vertices) == 6
 	for vertex, index in rect_vertices {
-		shader_quad_ok = shader_quad_ok && vertex.position[2] == 0 && vertex.color == [4]f32{1, 1, 1, 0.6} &&
-			vertex.uv[1] == 11 && (vertex.uv[0] == 0 || vertex.uv[0] == 1)
+		shader_quad_ok = shader_quad_ok && vertex.position[2] == 0 && vertex.color == [4]f32{12, 0, 0, 0.6} &&
+			vertex.uv[1] == 0 && (vertex.uv[0] == 0 || vertex.uv[0] == 1)
 		if index == 0 { shader_quad_ok = shader_quad_ok && vertex.uv[0] == 0 }
 		if index == 1 || index == 2 || index == 4 { shader_quad_ok = shader_quad_ok && vertex.uv[0] == 1 }
 	}
@@ -272,11 +272,116 @@ test_issue248_multistop_shader_mesh_preserves_rect_and_per_corner_geometry :: pr
 	rounded_shader_ok := len(rounded_vertices) == ROUNDED_FILL_VERTICES
 	fringe_vertex_found := false
 	for vertex in rounded_vertices {
-		rounded_shader_ok = rounded_shader_ok && vertex.position[2] == 0 && vertex.uv[1] == 11
+		rounded_shader_ok = rounded_shader_ok && vertex.position[2] == 0 && vertex.uv[1] == 0 && vertex.color[0] == 12
 		if vertex.color[3] == 0 { fringe_vertex_found = true }
 	}
 	testing.expect(t, shader_quad_ok && rounded_shader_ok && fringe_vertex_found,
-		"shader geometry should carry a bounded table index in UVs and preserve rectangular and per-corner rounded coverage")
+		"shader geometry should encode a bounded table index separately and preserve rectangular and per-corner rounded coverage")
+}
+
+@(test)
+test_issue248_radial_shader_mesh_keeps_field_geometry_out_of_shared_stop_record :: proc(t: ^testing.T) {
+	gradient := alicorn.issue248_radial_gradient{
+		center={0.3, 0.25}, radii={0.65, 0.8}, count=2,
+	}
+	gradient.stops[0] = {0, {0.1, 0.2, 0.3, 1}}
+	gradient.stops[1] = {1, {0.9, 0.8, 0.7, 1}}
+	resolved := alicorn.Issue248_Gradient_Field{
+		kind=.Radial, center=gradient.center, radii=gradient.radii,
+		count=gradient.count, stops=gradient.stops, definition_id=42,
+	}
+	vertices := make([dynamic]Vertex, 0, 6, allocator=context.temp_allocator)
+	defer delete(vertices)
+	Append_Issue248_Gradient_Quad(&vertices, {10, 20, 100, 80}, resolved, 0.75, 9)
+	encoded_field := len(vertices) == 6
+	for vertex in vertices {
+		expected_field := alicorn.issue248_radial_gradient_field_vector(
+			{10, 20, 100, 80}, gradient, {vertex.position[0], vertex.position[1]},
+		)
+		encoded_field = encoded_field && vertex.color == [4]f32{10, 1, 0, 0.75} &&
+			abs(vertex.uv[0]-expected_field[0]) < 0.00001 && abs(vertex.uv[1]-expected_field[1]) < 0.00001
+	}
+	tiny_field := resolved
+	tiny_field.radii = {alicorn.ISSUE248_RADIAL_MIN_RADIUS, alicorn.ISSUE248_RADIAL_MIN_RADIUS}
+	tiny_vertices := make([dynamic]Vertex, 0, 6, allocator=context.temp_allocator)
+	defer delete(tiny_vertices)
+	Append_Issue248_Gradient_Quad(&tiny_vertices, {10, 20, 100, 80}, tiny_field, 1, 9)
+	tiny_field_finite := len(tiny_vertices) == 6
+	tiny_field_has_direction := false
+	first_tiny_field := [2]f32{}
+	for vertex, index in tiny_vertices {
+		tiny_field_finite = tiny_field_finite && alicorn.number_is_finite(vertex.uv[0]) &&
+			alicorn.number_is_finite(vertex.uv[1]) &&
+			abs(vertex.uv[0]) <= alicorn.ISSUE248_RADIAL_FIELD_COMPONENT_LIMIT &&
+			abs(vertex.uv[1]) <= alicorn.ISSUE248_RADIAL_FIELD_COMPONENT_LIMIT
+		if index == 0 { first_tiny_field = vertex.uv }
+		if vertex.uv != first_tiny_field { tiny_field_has_direction = true }
+	}
+	cpu_vertices := make([dynamic]Vertex, 0, 6, allocator=context.temp_allocator)
+	defer delete(cpu_vertices)
+	Append_Issue248_Gradient_Quad(&cpu_vertices, {10, 20, 100, 80}, resolved, 1)
+	cpu_highlight_sampled := false
+	for vertex in cpu_vertices {
+		if vertex.color[0] < 0.2 { cpu_highlight_sampled = true }
+	}
+	rounded_gradient := resolved
+	rounded_gradient.center = {0.5, 0.5}
+	rounded_vertices := make([dynamic]Vertex, 0, ROUNDED_FILL_VERTICES, allocator=context.temp_allocator)
+	defer delete(rounded_vertices)
+	rounded_bounds := alicorn.Rect{10, 20, 100, 80}
+	rounded_radii := alicorn.Surface_Corner_Radii{12, 5, 9, 3}
+	rounded_count := Issue248_Rounded_Gradient_Vertex_Count(rounded_bounds, rounded_radii, rounded_gradient)
+	Append_Issue248_Rounded_Gradient_Fill(&rounded_vertices, rounded_bounds, rounded_radii, rounded_gradient, 1)
+	rounded_highlight_sampled := false
+	for vertex in rounded_vertices {
+		if vertex.color[0] < 0.2 { rounded_highlight_sampled = true }
+	}
+	record := alicorn.issue248_gradient_gpu_record(resolved)
+	key := alicorn.issue248_gradient_hash(resolved)
+	linear := alicorn.Issue248_Linear_Gradient{axis=.Horizontal, count=2, stops=gradient.stops}
+	linear_record := alicorn.issue248_gradient_gpu_record(linear)
+	linear_key := alicorn.issue248_gradient_hash(linear)
+	testing.expect(t, encoded_field && tiny_field_finite && tiny_field_has_direction && len(cpu_vertices) == ISSUE248_CPU_RADIAL_GRADIENT_SUBDIVISIONS*
+		ISSUE248_CPU_RADIAL_GRADIENT_SUBDIVISIONS*6 && cpu_highlight_sampled &&
+		record == linear_record && key == linear_key && len(rounded_vertices) == rounded_count &&
+		rounded_count < 3000 && rounded_highlight_sampled,
+		"radial shader vertices should encode owner-relative geometry separately, while bounded CPU fallback samples rounded highlights and both fields share stops")
+}
+
+@(test)
+test_issue248_radial_geometry_change_invalidates_mesh_without_layout_or_stop_reinterning :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime({0, 0, 120, 80})
+	defer alicorn.destroy_runtime(&rt)
+	ui, build := alicorn.begin_frame(&rt)
+	if !build { return }
+	alicorn.container_begin_ex(&ui, .Root,
+		alicorn.Source_Site{"renderer/cpu/solid_test.odin", 338, 1, "issue248_radial_cache_root"},
+		key="issue248-radial-cache-root", explicit_key=true,
+		style=alicorn.layout_style(.Column, width=120, height=80))
+	owner := alicorn.surface_begin(&ui, alicorn.surface_core_color_role(.Surface),
+		key=alicorn.key_u64(338), style=alicorn.layout_style(.Column, width=70, height=48, clip=true),
+		fill={0.05, 0.1, 0.2, 1},
+		shape=alicorn.surface_shape_rounded_corners(alicorn.Surface_Corner_Radii{9, 2, 7, 4}))
+	gradient := alicorn.issue248_radial_gradient{center={0.3, 0.35}, radii={0.7, 0.8}, count=2}
+	gradient.stops[0] = {0, {0.08, 0.12, 0.2, 1}}
+	gradient.stops[1] = {1, {0.9, 0.75, 0.4, 1}}
+	declared := alicorn.issue248_surface_radial_gradient_set(&rt, owner, gradient)
+	alicorn.surface_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+	view, view_ok := alicorn.paint_display_list(&rt)
+	if !declared || !view_ok { return }
+	before, before_declared, before_enabled := alicorn.issue248_surface_gradient_resolve(&rt, owner)
+	before_fingerprint := Solid_Surface_Mesh_Fingerprint(&rt, view.commands, 1, 1, 120, 80)
+	layout_visits := rt.stats.layout_nodes_visited
+	gradient.center = {0.62, 0.22}
+	updated := alicorn.issue248_surface_radial_gradient_set(&rt, owner, gradient)
+	after, after_declared, after_enabled := alicorn.issue248_surface_gradient_resolve(&rt, owner)
+	after_fingerprint := Solid_Surface_Mesh_Fingerprint(&rt, view.commands, 1, 1, 120, 80)
+	testing.expect(t, before_declared && before_enabled && after_declared && after_enabled && updated &&
+		before.definition_id == after.definition_id && before.center != after.center &&
+		before_fingerprint != after_fingerprint && rt.stats.layout_nodes_visited == layout_visits,
+		"changing only radial field geometry should invalidate paint mesh identity without relayout or duplicating shared stops")
 }
 
 // Scratchpad's workbench paper opens its top optical edge at the surface's own

@@ -826,7 +826,8 @@ update_paint :: proc(rt: ^Runtime) {
 					if semantic_surface_style.backdrop_effect.kind == .Blur {
 						append(&node.paint, paint_backdrop_effect_command(node.id, node.bounds, node.clip, semantic_surface_style.backdrop_effect))
 					}
-					if resolved_surface.fill.a > 0 || resolved_surface.gradient.axis != .None || resolved_surface.stroke.width > 0 {
+					if resolved_surface.fill.a > 0 || resolved_surface.gradient.axis != .None ||
+					   issue248_surface_gradient_is_declared(rt, node.id) || resolved_surface.stroke.width > 0 {
 						surface_command := paint_surface_command(
 							node.id,
 							node.bounds,

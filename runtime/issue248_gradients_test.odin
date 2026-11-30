@@ -122,7 +122,7 @@ test_issue248_multistop_gradient_sidecar_shares_and_retires_definitions :: proc(
 	end_frame(&ui)
 
 	state := issue248_gradient_state(&rt)
-	shared_id := state.owners[first]
+	shared_id := state.owners[first].definition_id
 	count, has_count := state.reference_counts[shared_id]
 	testing.expect(t, first_set && second_set && state != nil &&
 		len(state.definitions) == 1 && len(state.owners) == 2 && has_count && count == 2,
@@ -131,7 +131,7 @@ test_issue248_multistop_gradient_sidecar_shares_and_retires_definitions :: proc(
 
 	changed := issue248_gradient_test_value(color_variant=true)
 	updated := issue248_surface_gradient_set(&rt, first, changed)
-	updated_id := state.owners[first]
+	updated_id := state.owners[first].definition_id
 	old_count, old_present := state.reference_counts[shared_id]
 	testing.expect(t, updated && updated_id != shared_id && old_present && old_count == 1 &&
 			len(state.definitions) == 2,
@@ -188,4 +188,169 @@ test_issue248_flat_surface_allocates_no_gradient_sidecar :: proc(t: ^testing.T) 
 	_ = issue248_gradient_test_describe(&rt)
 	testing.expect(t, rt.issue248_gradients == nil,
 		"ordinary flat surfaces should not allocate optional gradient storage")
+}
+
+@(test)
+test_issue248_radial_gradient_field_uses_owner_relative_elliptical_coordinates :: proc(t: ^testing.T) {
+	gradient := issue248_radial_gradient{center={0.35, 0.3}, radii={0.6, 0.5}, count=3}
+	gradient.stops[0] = {0, Color{0, 0, 0, 1}}
+	gradient.stops[1] = {0.5, Color{0.8, 0.6, 0.3, 1}}
+	gradient.stops[2] = {1, Color{1, 1, 1, 1}}
+	bounds := Rect{10, 20, 200, 100}
+	center := [2]f32{bounds.x+bounds.w*gradient.center[0], bounds.y+bounds.h*gradient.center[1]}
+	half_radius_x := [2]f32{center[0]+bounds.w*gradient.radii[0]*0.5, center[1]}
+	radius_x := [2]f32{center[0]+bounds.w*gradient.radii[0], center[1]}
+	radius_y := [2]f32{center[0], center[1]+bounds.h*gradient.radii[1]}
+	center_color := issue248_radial_gradient_color_at(
+		gradient, issue248_radial_gradient_coordinate(bounds, gradient, center),
+	)
+	half_radius_color := issue248_radial_gradient_color_at(
+		gradient, issue248_radial_gradient_coordinate(bounds, gradient, half_radius_x),
+	)
+	x_edge := issue248_radial_gradient_coordinate(bounds, gradient, radius_x)
+	y_edge := issue248_radial_gradient_coordinate(bounds, gradient, radius_y)
+	testing.expect(t, issue248_radial_gradient_is_valid(gradient) && center_color == gradient.stops[0].color &&
+		abs(half_radius_color.r-gradient.stops[1].color.r) < 0.00001 &&
+		abs(half_radius_color.g-gradient.stops[1].color.g) < 0.00001 &&
+		abs(half_radius_color.b-gradient.stops[1].color.b) < 0.00001 &&
+		abs(x_edge-1) < 0.00001 &&
+		abs(y_edge-1) < 0.00001,
+		"an off-center radial field should reach the shared stop evaluator at its elliptical owner-relative radii")
+	testing.expect(t, issue248_radial_gradient_coordinate(Rect{0, 0, 0, 100}, gradient, center) == 0,
+		"degenerate owner bounds should resolve to the first stop without division by zero")
+	bad_radii := gradient
+	bad_radii.radii[0] = 0
+	testing.expect(t, issue248_radial_gradient_coordinate(bounds, bad_radii, center) == 0,
+		"invalid elliptical radii should not propagate NaN into the field evaluator")
+
+	tiny_radii := gradient
+	tiny_radii.radii = {ISSUE248_RADIAL_MIN_RADIUS, ISSUE248_RADIAL_MIN_RADIUS}
+	far_point := [2]f32{1e20, -1e20}
+	far_coordinate := issue248_radial_gradient_coordinate(bounds, tiny_radii, far_point)
+	far_field := issue248_radial_gradient_field_vector(bounds, tiny_radii, far_point)
+	testing.expect(t, number_is_finite(far_coordinate) && far_coordinate == 1 &&
+		far_field == [2]f32{ISSUE248_RADIAL_FIELD_COMPONENT_LIMIT, -ISSUE248_RADIAL_FIELD_COMPONENT_LIMIT},
+		"extreme finite coordinates should preserve direction while saturating to finite field components")
+	invalid_point := [2]f32{transmute(f32)u32(0x7fc00000), 0}
+	invalid_coordinate := issue248_radial_gradient_coordinate(bounds, gradient, invalid_point)
+	invalid_field := issue248_radial_gradient_field_vector(bounds, gradient, invalid_point)
+	testing.expect(t, number_is_finite(invalid_coordinate) && invalid_coordinate == 0 &&
+		invalid_field == [2]f32{},
+		"nonfinite sample coordinates should resolve to finite CPU and shader inputs")
+}
+
+@(test)
+test_issue248_radial_gpu_field_preserves_rectangular_corner_coordinates :: proc(t: ^testing.T) {
+	gradient := issue248_radial_gradient{center={0.5, 0.5}, radii={0.25, 0.25}, count=2}
+	bounds := Rect{0, 0, 100, 100}
+	corners := [4][2]f32{{0, 0}, {100, 0}, {100, 100}, {0, 100}}
+	expected := [4][2]f32{{-2, -2}, {2, -2}, {2, 2}, {-2, 2}}
+	valid := true
+	for index in 0..<len(corners) {
+		valid = valid && issue248_radial_gradient_field_vector(bounds, gradient, corners[index]) == expected[index]
+	}
+	testing.expect(t, valid,
+		"GPU radial coordinates must preserve signed affine values at rectangular corners until fragment evaluation")
+}
+
+@(test)
+test_issue248_radial_gradient_validation_is_bounded_and_reuses_stop_contract :: proc(t: ^testing.T) {
+	gradient := issue248_radial_gradient{center={0.25, 0.6}, radii={0.4, 0.7}, count=2}
+	gradient.stops[0] = {0, Color{0.1, 0.2, 0.3, 0.75}}
+	gradient.stops[1] = {1, Color{0.9, 0.8, 0.7, 0.75}}
+	linear := Issue248_Linear_Gradient{axis=.Horizontal, count=gradient.count, stops=gradient.stops}
+	shared_midpoint := issue248_gradient_color_at(linear, 0.5)
+	radial_midpoint := issue248_radial_gradient_color_at(gradient, 0.5)
+	testing.expect(t, issue248_radial_gradient_is_valid(gradient) &&
+		shared_midpoint == radial_midpoint && abs(shared_midpoint.r-0.5) < 0.00001 &&
+		abs(shared_midpoint.g-0.5) < 0.00001 && abs(shared_midpoint.b-0.5) < 0.00001 &&
+		shared_midpoint.a == 0.75,
+		"radial evaluation should use the same bounded, equal-alpha stop interpolation as linear gradients")
+
+	bad := gradient
+	bad.center[0] = 1.01
+	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "owner-relative centers outside the normalized bounds should be rejected")
+	bad = gradient
+	bad.radii[1] = 0
+	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "elliptical radii must be finite and above the minimum supported radius")
+	bad = gradient
+	bad.radii[1] = ISSUE248_RADIAL_MIN_RADIUS*0.5
+	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "radii below the finite shader-coordinate bound must be rejected")
+	bad = gradient
+	bad.radii = {ISSUE248_RADIAL_MIN_RADIUS, ISSUE248_RADIAL_MIN_RADIUS}
+	testing.expect(t, issue248_radial_gradient_is_valid(bad), "the documented minimum radial radius should remain supported")
+	bad = gradient
+	bad.count = ISSUE248_GRADIENT_MAX_STOPS+1
+	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "radial gradients must keep the shared stop-count bound")
+	bad = gradient
+	bad.stops[1].color.a = 0.5
+	testing.expect(t, !issue248_radial_gradient_is_valid(bad), "radial gradients must preserve the current equal-alpha stop contract")
+	testing.expect(t, issue248_radial_gradient_is_valid(issue248_radial_gradient_disabled),
+		"the zero-value radial descriptor should represent the disabled state")
+}
+
+@(test)
+test_issue248_linear_and_radial_fields_share_color_identity :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 160})
+	defer destroy_runtime(&rt)
+	linear := issue248_gradient_test_value()
+	radial_a := issue248_radial_gradient{
+		center={0.3, 0.25}, radii={0.65, 0.8}, count=linear.count, stops=linear.stops,
+	}
+	radial_b := radial_a
+	radial_b.center = {0.7, 0.62}
+	radial_b.radii = {0.4, 0.5}
+
+	invalidate_root(&rt, "issue 248 shared linear and radial color identity test")
+	ui, build := begin_frame(&rt)
+	if !build { return }
+	container_begin(&ui, .Root, key=key_string("issue248-shared-gradient-root"),
+		style=layout_style(.Row, width=320, height=160))
+	first := surface_begin(&ui, surface_core_color_role(.Surface),
+		key=key_string("issue248-radial-a"), style=layout_style(.Column, width=80, height=80),
+		fill=linear.stops[0].color)
+	first_set := issue248_surface_radial_gradient_set(&rt, first, radial_a)
+	surface_end(&ui)
+	second := surface_begin(&ui, surface_core_color_role(.Surface),
+		key=key_string("issue248-radial-b"), style=layout_style(.Column, width=80, height=80),
+		fill=linear.stops[0].color)
+	second_set := issue248_surface_radial_gradient_set(&rt, second, radial_b)
+	surface_end(&ui)
+	third := surface_begin(&ui, surface_core_color_role(.Surface),
+		key=key_string("issue248-linear"), style=layout_style(.Column, width=80, height=80),
+		fill=linear.stops[0].color)
+	linear_set := issue248_surface_gradient_set(&rt, third, linear)
+	surface_end(&ui)
+	container_end(&ui)
+	end_frame(&ui)
+
+	state := issue248_gradient_state(&rt)
+	resolved_a, declared_a, enabled_a := issue248_surface_gradient_resolve(&rt, first)
+	resolved_b, declared_b, enabled_b := issue248_surface_gradient_resolve(&rt, second)
+	resolved_linear, declared_linear, enabled_linear := issue248_surface_gradient_resolve(&rt, third)
+	shared_id := resolved_a.definition_id
+	shared_count, has_shared_count := state.reference_counts[shared_id]
+	testing.expect(t, first_set && second_set && linear_set && declared_a && declared_b && declared_linear &&
+			enabled_a && enabled_b && enabled_linear && resolved_a.kind == .Radial &&
+			resolved_b.kind == .Radial && resolved_linear.kind == .Linear &&
+			shared_id != 0 && resolved_b.definition_id == shared_id && resolved_linear.definition_id == shared_id &&
+			len(state.definitions) == 1 && has_shared_count && shared_count == 3 &&
+			resolved_a.center == radial_a.center && resolved_b.center == radial_b.center &&
+			resolved_a.radii == radial_a.radii && resolved_b.radii == radial_b.radii,
+		"different linear/radial field geometry should share one immutable stop definition")
+
+	changed_geometry := radial_a
+	changed_geometry.center[0] = 0.45
+	changed := issue248_surface_radial_gradient_set(&rt, first, changed_geometry)
+	resolved_changed, declared_changed, enabled_changed := issue248_surface_gradient_resolve(&rt, first)
+	changed_count, changed_has_count := state.reference_counts[shared_id]
+	testing.expect(t, changed && declared_changed && enabled_changed &&
+		resolved_changed.definition_id == shared_id && resolved_changed.center == changed_geometry.center &&
+		changed_has_count && changed_count == 3 && len(state.definitions) == 1,
+		"moving a radial highlight should update only field geometry and preserve shared color identity")
+
+	removed := issue248_surface_radial_gradient_set(&rt, first, issue248_radial_gradient_disabled)
+	remaining_count, remaining_has_count := state.reference_counts[shared_id]
+	testing.expect(t, removed && remaining_has_count && remaining_count == 2 && len(state.definitions) == 1,
+		"retiring one gradient owner should retain the color definition while other owners reference it")
 }
