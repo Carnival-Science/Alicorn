@@ -1679,7 +1679,8 @@ issue248_gpu_shadow_validation :: proc(
 							"fixture", name, "scale", scale, "cpu_readback", cpu_probe_readback,
 							"cpu_oracle", cpu_probe_oracle, "shader_cpu_parity", shader_cpu_parity)
 						probe_pass = probe_pass && cpu_probe_readback && cpu_probe_oracle && shader_cpu_parity
-					}					fmt.println("issue248_shadow_translucent_isolation", "fixture", name, "scale", scale,
+					}
+					fmt.println("issue248_shadow_translucent_isolation", "fixture", name, "scale", scale,
 						"active_layer", probe_name, "channel_tolerance", probe_tolerance,
 						"result", "PASS" if probe_pass else "FAIL")
 					isolation_probes_passed = isolation_probes_passed && probe_pass
