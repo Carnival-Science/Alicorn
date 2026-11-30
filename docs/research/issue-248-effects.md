@@ -301,3 +301,32 @@ Hosted SDL_GPU readback passes on D3D12, Metal, and Vulkan software/virtual adap
 - Alicorn baseline `f071810`: `runtime/paint_types.odin`, `runtime/style_surface.odin`, `runtime/material.odin`, `native/sdl_gpu/effects_compositor.odin`, `native/sdl_gpu/retained_effects.odin`, `renderer/webgpu/backdrop_effects.odin`, `docs/research/issue-105-lighting.md`, and `docs/validation/issue-111-retained-effects.md`.
 - AliKit baseline `baf2d0b`: `menu/menu.odin` and `menu/menu_test.odin`.
 - Punks baseline `0296473`: `punks-standalone/odin/library_view.odin`, `appearance.odin`, and `library_view_test.odin`.
+
+## Closure decision — 2026-11-30
+
+The bounded research question in #248 is complete. This closure records the capability decisions and transfers the remaining production-acceptance work to [#257](https://github.com/Carnival-Science/Alicorn/issues/257) and the browser-baseline work to [#258](https://github.com/Carnival-Science/Alicorn/issues/258). It does not claim that private research capabilities are production-ready or that the consumer/DPI/accessibility gates passed.
+
+### Final capability matrix
+
+| Capability | Decision |
+| --- | --- |
+| Sparse retained effect ownership | GO; merged in [#256 / 3da0591](https://github.com/Carnival-Science/Alicorn/commit/3da05915bbdaed2feb1d50720a6dcc01d0405552). |
+| Bounded inset fills and layered strokes | GO as private retained paint. Flat controls retain their fast path and record-size budgets. |
+| Multi-stop linear gradients | GO for the tested native renderers; keep definitions/fields private pending consumer evidence. |
+| Radial gradients | GO for the tested native renderers; share the bounded stop representation, keep fields private. |
+| Fragment-shader inner/outer shadows | GO as private renderer capability. Physical M1 Metal readbacks and five fresh-process timing samples are recorded in [the M1 capture](issue-248-physical-m1-2026-11-30.md). |
+| CPU-per-pixel shadow tessellation | NO-GO for production; retain only as the explicit oracle/reference path. |
+| Cached masks, blur passes, general lighting/effect graph | NO-GO; current evidence does not justify the extra rendering system or cost. |
+| Stable public typed effect API | NO-GO now. Neither AliKit nor Punks has adopted the new private fields, so authoring value and the consumer accessibility contract are unproven. Revisit only with concrete consumer demand and evidence. |
+
+### Acceptance evidence and remaining limits
+
+- On 2026-11-30, the full tools/test.sh script passed on the merged revision using Odin dev-2026-11:9a6991685 on macOS 27.2.1. The physical SDL_GPU Metal validator executed on an Apple M1 integrated GPU.
+- Four shadow fixtures passed at render-target scales 1×, 1.25×, 1.5×, and 2×. Shader/reference pixel parity was exact; the independent analytic oracle's maximum channel error was one. The shadow path added zero render passes. Five fresh-process 2× observations show materially lower end-to-end preparation/submit/readback time than CPU pixel tessellation. These timers include CPU preparation, upload, command completion, and readback; they are not GPU-only measurements or p95/p99 claims.
+- Runtime tests verify the current accessibility fallback: Reduce Transparency makes gradient fallback opaque, Increase Contrast selects a solid fallback, and Increased Contrast or Reduce Transparency suppresses decorative translucent shadows. A live OS preference-toggle session and screen-reader review were not performed.
+- The 1×–2× matrix changes render-target scale; physical OS DPI transitions, mixed-monitor movement, and resizing across real displays remain unverified.
+- AliKit and Punks have not adopted these private shader fields. No stable public effect API is available.
+- The current [Chromium WebGPU workflow](https://github.com/Carnival-Science/Alicorn/actions/runs/46453025017) remains red at the aggregate level. Its shadow-specific ANGLE shader/reference check passed exactly; the previously matched baseline still shows software-backend device loss and the same 64-pixel / maximum-delta-4 aggregate composition discrepancy. Track recovery under [#210](https://github.com/Carnival-Science/Alicorn/issues/210) and the parity investigation under [#258](https://github.com/Carnival-Science/Alicorn/issues/258). Do not change global tolerances.
+- Consumer dogfooding, live accessibility appearance, OS DPI acceptance, and sustained physical-GPU distributions remain follow-up work in [#257](https://github.com/Carnival-Science/Alicorn/issues/257), coordinated with [#211](https://github.com/Carnival-Science/Alicorn/issues/211).
+
+#248 is closed as a completed research issue with explicit GO/NO-GO decisions. The renderer foundation remains private; closing this issue is not a production or public-API approval.
