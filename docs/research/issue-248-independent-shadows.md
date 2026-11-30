@@ -273,3 +273,11 @@ there is still no evidence for a public shadow/effect API.
 
 Public API extraction remains **NO-GO** until consumer authoring value and
 accessibility behavior are demonstrated independently.
+
+## Final status after merge — 2026-11-30
+
+The historical pending/queued statuses above are superseded by the merged acceptance record in [issue-248-effects.md](issue-248-effects.md) and [the physical M1 capture](issue-248-physical-m1-2026-11-30.md). The integrated shader implementation merged in [#256 at 3da0591](https://github.com/Carnival-Science/Alicorn/commit/3da05915bbdaed2feb1d50720a6dcc01d0405552). Hosted SDL_GPU D3D12/Vulkan/Metal, native WebGPU, artifact generation, and shadow-specific browser parity passed. The broader browser Chromium workflow still has its existing aggregate failure; track it under [#258](https://github.com/Carnival-Science/Alicorn/issues/258), with device-loss recovery coordinated through [#210](https://github.com/Carnival-Science/Alicorn/issues/210).
+
+On a physical Apple M1 integrated GPU (macOS 27.2.1, SDL_GPU Metal), four fixtures passed at render-target scales 1×, 1.25×, 1.5×, and 2×. Shader/reference parity was exact and the independent analytic point oracle stayed within one channel value. Five fresh-process 2× runs and raw values are in the M1 capture. Timings include CPU work, submission, completion, and readback; they do not isolate GPU execution and do not validate physical OS DPI transitions.
+
+Accessibility unit tests verify the current private fallback policy, but live OS preference changes and screen-reader acceptance were not run. AliKit and Punks have not adopted the private shader fields. The production and API follow-up is [#257](https://github.com/Carnival-Science/Alicorn/issues/257). The public typed API decision remains NO-GO until actual consumer value and accessibility behavior are established.
