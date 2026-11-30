@@ -1763,6 +1763,7 @@ issue248_gpu_shadow_validation :: proc(
 				if !issue248_shadow_reference_compare(
 					&candidate, candidate_owner, candidate_view.commands, cpu_reference_pixels,
 					int(width), int(height), scale, fmt.tprintf("%s-cpu-reference", name),
+					channel_tolerance=candidate_tolerance,
 				) {
 					_ = issue248_gpu_write_ppm(fmt.tprintf("out/issue248-shadow-gpu/%s-scale-%d-cpu-reference.ppm", name, scale_index),
 						width, height, cpu_reference_pixels)
