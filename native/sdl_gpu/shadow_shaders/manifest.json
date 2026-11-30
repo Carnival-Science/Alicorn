@@ -10,7 +10,7 @@
     "issue248_shadow.frag.hlsl": "299bba6b35a66a510f7f90b2a04fd1ecc74a0522863f3544cb496c0575dec266",
     "issue248_shadow.frag.glsl": "60635340bac0cf8fa115b83991c69bfa4c2654e638958b70a54f062d15e171fd",
     "issue248_shadow.frag.metal": "adbf0509fa32b4f7401776535128ce26877a31209f8a17b27606490aaa371cb8",
-    "issue248_shadow.frag.dxil": "f049135f4a14f138707eba2ee6e0d7f2ae5559dbff3dc14bd042956eb8eccd72",
-    "issue248_shadow.frag.spv": "c9aaf95457dd56623fc76ff99298f6f133b25a71db0a272d05a10a6b43a76bbd"
+    "issue248_shadow.frag.dxil": "2503ad58fc63730076c654cd759528ab1123db80d90d376636bf9db9e465d72d",
+    "issue248_shadow.frag.spv": "41aac19ddb1d6070104ff906f634374d6c43f013424dc5c4b437cf2d3827ab9c"
   }
 }
