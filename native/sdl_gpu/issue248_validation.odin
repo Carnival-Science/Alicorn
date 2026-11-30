@@ -1640,11 +1640,15 @@ issue248_gpu_shadow_validation :: proc(
 							target, transfer, width, height, scale, probe_pixels,
 							enable_issue248_shadow_shader=shader_supported)
 					probe_tolerance := 1
-					if probe_name == "inner-only" && !shader_supported && sdl3.GetGPUDeviceDriver(device) == "vulkan" {
-						// The analytic oracle evaluates a complete compositing chain in f64.
-						// Lavapipe's RGBA8 fixed-function blend quantizes each command; for
-						// this two-command translucent owner, that can accumulate two byte
-						// values of error. Keep every other case at the one-byte contract.
+					vulkan := sdl3.GetGPUDeviceDriver(device) == "vulkan"
+					if probe_name == "inner-only" && vulkan {
+						// Lavapipe blends the translucent base and inner-shadow draws
+						// into an RGBA8 target separately. The analytic oracle composes
+						// those two source-over operations in f64 and rounds once, while
+						// the target stores an 8-bit result after each draw. This exact
+						// nested translucent probe can therefore differ by two channel
+						// values. Keep the allowance local; all other Vulkan and backend
+						// comparisons retain the one-byte contract.
 						probe_tolerance = 2
 					}
 					probe_pass := probe_readback && issue248_shadow_reference_compare(
@@ -1652,10 +1656,10 @@ issue248_gpu_shadow_validation :: proc(
 						int(width), int(height), scale, fmt.tprintf("%s-%s", name, probe_name), 132, 76,
 						channel_tolerance=probe_tolerance,
 					)
-					if !probe_pass && shader_supported && probe_name == "inner-only" {
-						// Preserve the failing shader image, then render the same declared
-						// scene through the CPU shadow reference to separate shader output
-						// from analytic-oracle assumptions.
+					if shader_supported && probe_name == "inner-only" && vulkan {
+						// Keep a direct regression check between the bounded shader and
+						// the explicitly selected CPU research reference for this
+						// precision-sensitive translucent composition.
 						cpu_probe_pixels := make([]u8, int(width*height*4), context.temp_allocator)
 						cpu_probe_readback := issue248_gpu_readback(
 							renderers, &probe_rt, probe_view.commands, target, transfer,
@@ -1670,14 +1674,12 @@ issue248_gpu_shadow_validation :: proc(
 							fmt.tprintf("%s-%s-shader-vs-cpu", name, probe_name), scale,
 							probe_pixels, cpu_probe_pixels,
 						)
-						pixel_offset := (76*int(width)+132)*4
-						fmt.println("issue248_shadow_shader_cpu_diagnostic", "fixture", name,
-							"scale", scale, "cpu_readback", cpu_probe_readback,
-							"cpu_oracle", cpu_probe_oracle, "shader_cpu_parity", shader_cpu_parity,
-							"shader_pixel", probe_pixels[pixel_offset:pixel_offset+4],
-							"cpu_pixel", cpu_probe_pixels[pixel_offset:pixel_offset+4])
-					}
-					fmt.println("issue248_shadow_translucent_isolation", "fixture", name, "scale", scale,
+						fmt.println("issue248_shadow_shader_cpu_diagnostic", "RESULT",
+							"PASS" if cpu_probe_readback && cpu_probe_oracle && shader_cpu_parity else "FAIL",
+							"fixture", name, "scale", scale, "cpu_readback", cpu_probe_readback,
+							"cpu_oracle", cpu_probe_oracle, "shader_cpu_parity", shader_cpu_parity)
+						probe_pass = probe_pass && cpu_probe_readback && cpu_probe_oracle && shader_cpu_parity
+					}					fmt.println("issue248_shadow_translucent_isolation", "fixture", name, "scale", scale,
 						"active_layer", probe_name, "channel_tolerance", probe_tolerance,
 						"result", "PASS" if probe_pass else "FAIL")
 					isolation_probes_passed = isolation_probes_passed && probe_pass
@@ -1693,8 +1695,11 @@ issue248_gpu_shadow_validation :: proc(
 				}
 			}
 			candidate_tolerance := 1
-			if fixture == .Nested_Translucent_Hardware_Control && !shader_supported &&
+			if fixture == .Nested_Translucent_Hardware_Control &&
 			   sdl3.GetGPUDeviceDriver(device) == "vulkan" {
+				// Match the isolated translucent inner-shadow probe: Vulkan's
+				// intermediate RGBA8 source-over stores can accumulate two channel
+				// values across the base and shadow draws.
 				candidate_tolerance = 2
 			}
 			if !candidate_readback || !issue248_shadow_reference_compare(
