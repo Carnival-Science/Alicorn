@@ -115,3 +115,31 @@ jobs:
             out/issue248-renderer-d3d12.txt
           if-no-files-found: warn
           retention-days: 14
+
+  issue248-shader-artifacts:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install hash-pinned DXC and glslang
+        shell: pwsh
+        run: ./tools/setup_issue248_shader_tools.ps1
+      - name: Generate and verify issue #248 DXIL and SPIR-V artifacts
+        shell: pwsh
+        run: |
+          ./tools/build_issue248_shaders.ps1
+          ./tools/build_issue248_shaders.ps1 -Verify
+      - name: Upload generated issue #248 shader artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: issue248-shader-artifacts
+          path: |
+            native/sdl_gpu/gradient_shaders/issue248_gradient.*.dxil
+            native/sdl_gpu/gradient_shaders/issue248_gradient.*.spv
+            native/sdl_gpu/gradient_shaders/manifest.json
+            native/sdl_gpu/shadow_shaders/issue248_shadow.*.dxil
+            native/sdl_gpu/shadow_shaders/issue248_shadow.*.spv
+            native/sdl_gpu/shadow_shaders/manifest.json
+            out/issue248-shader-generation/**
+          if-no-files-found: error
+          retention-days: 14
