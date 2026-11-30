@@ -20,17 +20,17 @@ layout(location = 0) in vec4 input_color;
 layout(location = 1) in vec2 input_uv;
 layout(location = 0) out vec4 output_color;
 
-float rounded_rect_sdf(vec2 point, ShadowRecord record) {
-    vec2 local = point - record.source_bounds.xy;
+float rounded_rect_sdf(vec2 sample_position, ShadowRecord record) {
+    vec2 local_position = sample_position - record.source_bounds.xy;
     vec2 half_size = record.source_bounds.zw * 0.5;
     float radius = record.corner_radii.x;
-    if (local.x >= half_size.x) {
+    if (local_position.x >= half_size.x) {
         radius = record.corner_radii.y;
-        if (local.y >= half_size.y) { radius = record.corner_radii.z; }
-    } else if (local.y >= half_size.y) {
+        if (local_position.y >= half_size.y) { radius = record.corner_radii.z; }
+    } else if (local_position.y >= half_size.y) {
         radius = record.corner_radii.w;
     }
-    vec2 q = abs(local - half_size) - (half_size - vec2(radius));
+    vec2 q = abs(local_position - half_size) - (half_size - vec2(radius));
     return length(max(q, vec2(0.0))) + min(max(q.x, q.y), 0.0) - radius;
 }
 
@@ -42,9 +42,9 @@ void main() {
     }
 
     ShadowRecord record = records[shadow_index - 1u];
-    vec2 point = gl_FragCoord.xy / record.scale_kind.xy;
-    float source_distance = rounded_rect_sdf(point, record);
-    float shifted_distance = rounded_rect_sdf(point - record.effect.xy, record);
+    vec2 sample_position = gl_FragCoord.xy / record.scale_kind.xy;
+    float source_distance = rounded_rect_sdf(sample_position, record);
+    float shifted_distance = rounded_rect_sdf(sample_position - record.effect.xy, record);
     float softness = record.effect.z;
     if (softness <= 0.0) {
         output_color = vec4(0.0);

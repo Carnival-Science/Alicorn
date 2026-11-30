@@ -16,17 +16,17 @@ struct Input {
     float2 uv : TEXCOORD1;
 };
 
-float rounded_rect_sdf(float2 point, ShadowRecord record) {
-    float2 local = point - record.source_bounds.xy;
+float rounded_rect_sdf(float2 sample_position, ShadowRecord record) {
+    float2 local_position = sample_position - record.source_bounds.xy;
     float2 half_size = record.source_bounds.zw * 0.5;
     float radius = record.corner_radii.x;
-    if (local.x >= half_size.x) {
+    if (local_position.x >= half_size.x) {
         radius = record.corner_radii.y;
-        if (local.y >= half_size.y) { radius = record.corner_radii.z; }
-    } else if (local.y >= half_size.y) {
+        if (local_position.y >= half_size.y) { radius = record.corner_radii.z; }
+    } else if (local_position.y >= half_size.y) {
         radius = record.corner_radii.w;
     }
-    float2 q = abs(local - half_size) - (half_size - radius.xx);
+    float2 q = abs(local_position - half_size) - (half_size - radius.xx);
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
 }
 
@@ -35,9 +35,9 @@ float4 PSMain(Input input, float4 position : SV_Position) : SV_Target0 {
     if (shadow_index == 0u) { return float4(0.0, 0.0, 0.0, 0.0); }
 
     ShadowRecord record = records[shadow_index - 1u];
-    float2 point = position.xy / record.scale_kind.xy;
-    float source_distance = rounded_rect_sdf(point, record);
-    float shifted_distance = rounded_rect_sdf(point - record.effect.xy, record);
+    float2 sample_position = position.xy / record.scale_kind.xy;
+    float source_distance = rounded_rect_sdf(sample_position, record);
+    float shifted_distance = rounded_rect_sdf(sample_position - record.effect.xy, record);
     float softness = record.effect.z;
     if (softness <= 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }
 
