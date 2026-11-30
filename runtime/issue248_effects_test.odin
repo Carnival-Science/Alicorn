@@ -18,6 +18,33 @@ issue248_effect_test_stack :: proc(color_variant: bool = false, inset: f32 = 1) 
 	}}
 }
 
+issue248_shadow_test_stack :: proc() -> Issue248_Surface_Effect_Stack {
+	return Issue248_Surface_Effect_Stack{count=2, layers=[4]Issue248_Surface_Effect_Layer{
+		{kind=.Outer_Shadow, color=Color{0.015, 0.025, 0.04, 0.5}, offset={3, 5}, softness=6, strength=0.72},
+		{kind=.Inner_Shadow, color=Color{0.01, 0.015, 0.025, 0.42}, offset={-2, -1}, softness=4, strength=0.58},
+		{}, {},
+	}}
+}
+
+issue248_shadow_test_describe :: proc(rt: ^Runtime, stack: Issue248_Surface_Effect_Stack) -> Node_ID {
+	invalidate_root(rt, "issue 248 independent shadow test")
+	ui, build := begin_frame(rt)
+	if !build { return 0 }
+	container_begin_ex(&ui, .Root, ISSUE248_EFFECT_TEST_ROOT, key="issue248-shadow-root", explicit_key=true,
+		style=layout_style(.Column, width=640, height=480))
+	owner := surface_begin(&ui, surface_core_color_role(.Surface), key=key_u64(55),
+		style=layout_style(.Column, width=220, height=64, clip=true),
+		shape=surface_shape_rounded_corners(Surface_Corner_Radii{14, 8, 11, 5}),
+		fill=Color{0.17, 0.2, 0.25, 1}, label="shadow owner")
+	if owner != 0 { _ = issue248_surface_effect_stack_set(rt, owner, stack) }
+	_ = text(&ui, "shadow content", key=key_string("issue248-shadow-content"),
+		style=layout_style(.Row, height=20), color=Color{0.9, 0.92, 0.96, 1})
+	surface_end(&ui)
+	container_end(&ui)
+	end_frame(&ui)
+	return owner
+}
+
 issue248_effect_test_describe :: proc(
 	rt: ^Runtime,
 	width: f32 = 280,
@@ -176,6 +203,145 @@ test_issue248_retained_effects_are_sparse_and_stay_in_owner_paint :: proc(t: ^te
 	testing.expect(t, removed && issue248_effect_test_owned_commands(&rt, owner) == 1 && !effect_entry_remains &&
 		len(rt.display_target) == commands_before_remove_all-1,
 		"removing effects should splice only their commands from the retained owner range")
+}
+
+@(test)
+test_issue248_shadows_preserve_owner_bounds_and_painter_order :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 640, 480})
+	defer destroy_runtime(&rt)
+	owner := issue248_shadow_test_describe(&rt, issue248_shadow_test_stack())
+	owner_node, found := rt.nodes[owner]
+	if !found || owner_node == nil {
+		testing.expect(t, false, "shadow fixture should retain its original surface owner")
+		return
+	}
+	outer_index, base_index, inner_index := -1, -1, -1
+	for command, index in owner_node.paint {
+		if command.issue248_effect_layer_index == 1 { outer_index = index }
+		else if command.issue248_effect_layer_index == 2 { inner_index = index }
+		else { base_index = index }
+	}
+	outer_layer, outer_geometry, outer_ok := issue248_surface_effect_layer_resolve(&rt, owner, 1)
+	inner_layer, inner_geometry, inner_ok := issue248_surface_effect_layer_resolve(&rt, owner, 2)
+	outer_command := owner_node.paint[outer_index] if outer_index >= 0 else Paint_Command{}
+	base_command := owner_node.paint[base_index] if base_index >= 0 else Paint_Command{}
+	inner_command := owner_node.paint[inner_index] if inner_index >= 0 else Paint_Command{}
+	text_after_owner := false
+	for command in rt.display_target {
+		if command.owner == owner { continue }
+		if _, text_command := command.payload.(Text_Paint); text_command { text_after_owner = true; break }
+	}
+	base_bounds_match := base_command.bounds == owner_node.bounds
+	outer_expands := outer_command.bounds.x < base_command.bounds.x && outer_command.bounds.y < base_command.bounds.y &&
+		outer_command.bounds.x+outer_command.bounds.w > base_command.bounds.x+base_command.bounds.w &&
+		outer_command.bounds.y+outer_command.bounds.h > base_command.bounds.y+base_command.bounds.h
+	outer_uses_ancestor_clip := outer_command.clip == base_command.clip
+	inner_stays_on_owner := inner_command.bounds == base_command.bounds
+	testing.expect(t, outer_ok && inner_ok && outer_layer.kind == .Outer_Shadow && inner_layer.kind == .Inner_Shadow &&
+		outer_index >= 0 && base_index >= 0 && inner_index >= 0 && outer_index < base_index && base_index < inner_index &&
+		outer_expands && outer_uses_ancestor_clip && inner_stays_on_owner && base_bounds_match &&
+		outer_geometry.source_bounds.w == base_command.bounds.w && inner_geometry.source_bounds == Rect{0, 0, base_command.bounds.w, base_command.bounds.h},
+		"outer paint should extend beyond the owner while inner paint stays over its surface in painter order")
+	testing.expect(t, owner_node.bounds == base_command.bounds && text_after_owner && len(rt.nodes) == 3,
+		"shadow visuals must not extend layout, hit target, accessibility, or retained-node geometry")
+
+	// Removing the leading outer command exercises a different splice boundary
+	// than removing post-surface decoration: the real surface command must stay
+	// at the front of its retained owner range.
+	outer_only := issue248_shadow_test_stack()
+	outer_only.count = 1
+	removed_inner := issue248_surface_effect_stack_set(&rt, owner, outer_only)
+	update_paint(&rt)
+	owner_node, found = rt.nodes[owner]
+	remaining_is_outer_then_surface := found && owner_node != nil && len(owner_node.paint) == 2 &&
+		owner_node.paint[0].issue248_effect_layer_index == 1 &&
+		owner_node.paint[1].issue248_effect_layer_index == 0
+	removed_outer := issue248_surface_effect_stack_set(&rt, owner, {})
+	update_paint(&rt)
+	owner_node, found = rt.nodes[owner]
+	base_survives_shadow_removal := found && owner_node != nil && len(owner_node.paint) == 1 &&
+		owner_node.paint[0].issue248_effect_layer_index == 0
+	testing.expect(t, removed_inner && remaining_is_outer_then_surface && removed_outer && base_survives_shadow_removal,
+		"removing leading outer-shadow paint must preserve the surface and correctly retire the sparse range")
+}
+
+@(test)
+test_issue248_static_shadows_settle_to_idle :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 640, 480})
+	defer destroy_runtime(&rt)
+	owner := issue248_shadow_test_describe(&rt, issue248_shadow_test_stack())
+	if owner == 0 { testing.expect(t, false, "static shadow fixture should be described"); return }
+	before := rt.stats
+	allocations_before := rt.allocation_stats^
+	for _ in 0..<100 {
+		ui, build := begin_frame(&rt)
+		if build { end_frame(&ui) }
+	}
+	testing.expect(t, rt.stats.frames_built == before.frames_built &&
+		rt.stats.stage_visits == before.stage_visits &&
+		rt.stats.measure_nodes_examined == before.measure_nodes_examined &&
+		rt.stats.layout_nodes_visited == before.layout_nodes_visited &&
+		rt.stats.paint_nodes_visited == before.paint_nodes_visited &&
+		rt.stats.display_commands_finalized == before.display_commands_finalized &&
+		rt.allocation_stats^ == allocations_before && !rt.invalidated,
+		"static retained shadows must not schedule recurring description, layout, paint, or allocation work")
+}
+
+@(test)
+test_issue248_shadow_inputs_are_bounded_and_geometry_is_reused :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 640, 480})
+	defer destroy_runtime(&rt)
+	stack := issue248_shadow_test_stack()
+	owner := issue248_shadow_test_describe(&rt, stack)
+	if owner == 0 { testing.expect(t, false, "shadow fixture should be described"); return }
+	state := issue248_surface_effect_state(&rt)
+	before := state.stats
+	stack.layers[0].color = Color{0.25, 0.05, 0.03, 0.38}
+	stack.layers[0].strength = 0.5
+	valid_color := issue248_surface_effect_stack_set(&rt, owner, stack)
+	update_paint(&rt)
+	color_stats := state.stats
+	stack.layers[0].offset[0] += 1
+	valid_offset := issue248_surface_effect_stack_set(&rt, owner, stack)
+	update_paint(&rt)
+	geometry_stats := state.stats
+	invalid := stack
+	invalid.layers[0].softness = ISSUE248_SURFACE_SHADOW_SOFTNESS_MAX+1
+	invalid_softness := issue248_surface_effect_stack_is_valid(invalid)
+	invalid.layers[0].softness = 4
+	invalid.layers[0].offset[1] = ISSUE248_SURFACE_SHADOW_OFFSET_MAX+1
+	invalid_offset := issue248_surface_effect_stack_is_valid(invalid)
+	testing.expect(t, valid_color && color_stats.geometry_cache_hits == before.geometry_cache_hits+1 &&
+		valid_offset && geometry_stats.geometry_lowerings == color_stats.geometry_lowerings+1 &&
+		!invalid_softness && !invalid_offset,
+		"shadow color changes should reuse cached geometry while bounded offset/softness changes relower it")
+}
+
+@(test)
+test_issue248_accessibility_preferences_remove_translucent_shadow_layers :: proc(t: ^testing.T) {
+	preference_cases := [2]Accessibility_Appearance_Preferences{
+		{increased_contrast=true}, {reduce_transparency=true},
+	}
+	for preferences in preference_cases {
+		rt := new_runtime(Rect{0, 0, 640, 480})
+		observation := Accessibility_Appearance_Observation{
+			preferences=preferences,
+			known={.Increased_Contrast, .Reduce_Transparency},
+		}
+		_ = style_root_accessibility_observation_set(&rt, observation)
+		owner := issue248_shadow_test_describe(&rt, issue248_shadow_test_stack())
+		node, found := rt.nodes[owner]
+		shadow_commands := 0
+		if found && node != nil {
+			for command in node.paint {
+				if command.issue248_effect_layer_index == 1 || command.issue248_effect_layer_index == 2 { shadow_commands += 1 }
+			}
+		}
+		testing.expect(t, found && node != nil && shadow_commands == 0 && len(node.paint) == 1 &&
+			node.bounds.w == 220 && node.bounds.h == 64,
+			"contrast and reduced-transparency modes should suppress decorative translucent shadows without changing the surface")
+		destroy_runtime(&rt)
+	}
 }
 
 @(test)
