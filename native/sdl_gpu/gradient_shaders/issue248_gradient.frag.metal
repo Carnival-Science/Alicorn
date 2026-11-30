@@ -22,14 +22,17 @@ fragment float4 PSMain(
     FragmentInput input [[stage_in]],
     const device GradientRecord* records [[buffer(0)]])
 {
-    uint gradient_index = uint(input.uv.y);
+    // Gradient mesh vertices carry their 1-based table ID in color.r above
+    // one; ordinary surface colors stay in [0,1].
+    uint gradient_index = input.color.r > 1.5f ? uint(input.color.r) - 1u : 0u;
     if (gradient_index == 0u) { return input.color; }
 
     const device GradientRecord& record = records[gradient_index - 1u];
     uint count = min(record.metadata.x, 8u);
     if (count < 2u) { return input.color; }
 
-    float t = clamp(input.uv.x, 0.0, 1.0);
+    bool radial = input.color.g > 0.5f;
+    float t = clamp(radial ? length(input.uv) : input.uv.x, 0.0, 1.0);
     uint right_index = count - 1u;
     for (uint index = 1u; index < count; ++index) {
         if (t <= stop_position(record, index)) {

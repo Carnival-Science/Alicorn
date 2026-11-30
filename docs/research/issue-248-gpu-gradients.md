@@ -4,6 +4,33 @@ Research note for Phase A: an actual shader-evaluated, bounded linear gradient
 on Alicorn's SDL_GPU and WebGPU renderers. This records current API and backend
 constraints; it does not approve a public gradient or effect-stack API.
 
+Phase B radial renderer work reuses the stop table and adds owner-relative
+center/radii parameters. Its current implementation and limitations are
+tracked separately in [`issue-248-radial-gradients.md`](issue-248-radial-gradients.md).
+
+## Current acceptance snapshot — 2026-11-29
+
+This status supersedes earlier phase tables that described all shader
+readback as pending. The multi-stop implementation is real and has executed on
+Metal and WebGPU native paths, but Phase A is still incomplete.
+
+| Route | Latest evidence |
+| --- | --- |
+| SDL_GPU / MSL / Metal | User-run Apple M1 readback passed ordinary horizontal/vertical gradients at 1×, 1.25×, 1.5×, and 2× with maximum channel delta 1. The corrected close-stop probe sampled the shader output and passed its analytic midpoint assertion. |
+| Native WebGPU / Metal | Ordinary gradient readback and close-stop shader probe passed; reported ordinary maximum channel delta was 1. |
+| Native WebGPU / Vulkan | Ordinary full-frame parity was exact (maximum channel delta 0). The close-stop diagnostic captured `t=0.500000060`; shader channel 159 matched CPU interpolation at that exact coordinate. [Run 46231572380](https://github.com/Carnival-Science/Alicorn/actions/runs/46231572380). |
+| Browser WebGPU / ANGLE | The isolated close-stop probe passed at `t=0.5`, channel 128. The separate full issue-248 composition still had 64 pixels above tolerance, maximum delta 4. |
+| Browser Vulkan / SwiftShader | Device loss prevented readback in the reported runs. A pre-gradient baseline has not established whether this is a regression. |
+| SDL_GPU / D3D12 and Vulkan | DXIL and SPIR-V artifacts are absent; the hosted paths use CPU fallback and do not count as shader execution. |
+| Physical GPU performance and OS DPI | No matched physical-hardware performance distribution or physical DPI acceptance yet. |
+
+The browser composition mismatch and Vulkan/SwiftShader device loss are tracked
+separately from the explained native Vulkan one-ULP close-stop coordinate. Do
+not increase the general parity tolerance to hide either issue. The dated
+sections below preserve the investigation history.
+
+
+
 ## Existing contract and starting point
 
 The checked-in [`multistop_gradient.odin`](../../benchmarks/native_material/multistop_gradient.odin)
@@ -137,11 +164,10 @@ interactive presentation. They do not establish physical-device frame cost,
 native OS color-management behavior, or physical DPI behavior. Keep those as
 separate acceptance evidence.
 
-## Phase A prototype status — 2026-11-28
+## Phase A prototype status — historical baseline (2026-11-28)
 
-The private multi-stop linear-gradient prototype is implemented, but Phase A
-is **not accepted** and is not ready to merge. No public gradient API has been
-introduced.
+The private multi-stop gradient prototype is implemented, but Phase A remains
+**not accepted**. No public gradient API has been introduced.
 
 The runtime stores immutable definitions in an opt-in sparse sidecar and maps
 retained surface owners to shared definitions. A definition has two through
@@ -160,11 +186,11 @@ paint order. Existing solid and two-stop paths remain separate. Shader geometry
 uses one bounded mesh plus a 1-based definition index; shader stop records are
 176 bytes and definitions are deduplicated in the renderer table.
 
-The WebGPU renderer has a separate WGSL pipeline with a fragment read-only
-storage table. The SDL_GPU renderer currently has only an MSL shader source;
-DXIL and SPIR-V artifacts are not present, so those SDL_GPU backends use the CPU
-reference path. This is a known coverage gap, not evidence that GPU evaluation
-works on D3D12 or Vulkan.
+The WebGPU renderer has a WGSL pipeline with a fragment read-only storage
+table. The SDL_GPU renderer currently has only an MSL shader source; DXIL and
+SPIR-V artifacts are not present, so those SDL_GPU backends use the CPU
+reference path. This remains a known shader-coverage gap, not evidence that GPU
+evaluation works on D3D12 or Vulkan.
 
 The offscreen pixel fixture now covers horizontal three-stop and vertical
 eight-stop gradients with unequal stop positions, asymmetric corner radii,
@@ -254,9 +280,9 @@ gradient scene compares exactly (`different_pixels_gt_1=0`,
 `[128,128,128,255]`. The effects summary failure is downstream: its aggregate
 predicate includes the issue-248 gradient result, and its other reported effect
 checks passed. The pixel therefore does not establish a stop-lookup defect. One
-plausible cause is that raster interpolation produces the next representable
-`f32` above 0.5; that remains a hypothesis until the sample coordinate is read
-back.
+possible explanation was that raster interpolation produces the next
+representable `f32` above 0.5. The coordinate diagnostic described below
+subsequently confirmed that explanation on native Vulkan.
 
 The validator now includes a separate diagnostic pipeline, selected only by
 its isolated compositor, that writes the sample coordinate's low 24 `f32` bits
@@ -265,17 +291,22 @@ branch. The validator decodes the coordinate and compares the ordinary
 close-stop shader pixel with the CPU interpolation evaluated at that captured
 coordinate. This separates stop interpolation from raster-coordinate
 precision without relaxing the ordinary full-frame parity threshold. The
-hosted Linux probe is the first target to confirm or reject the one-ULP
-hypothesis.
+hosted native Vulkan probe confirmed the one-ULP explanation in [run
+46231572380](https://github.com/Carnival-Science/Alicorn/actions/runs/46231572380):
+the coordinate was `0x3f000001` (`t=0.500000060`), the shader produced channel
+159, and CPU interpolation at that captured coordinate also predicted 159.
+Ordinary full-frame gradient parity remained exact (`max_channel_delta=0`).
+This retires the native Vulkan close-stop discrepancy as an unexplained shader
+failure; it does not resolve the separate browser composition and device-loss
+failures.
 
 The associated browser run had two independent classes of failure. Lavapipe
 and Chromium SwiftShader Vulkan lost the device before readback. ANGLE
-SwiftShader reached settled idle and produced the close-stop success marker,
-but its complete issue-248 parity/effects result did not pass. The prior browser
-smoke output only summarized missing markers; it now prints the retained
-issue-248/readback diagnostics and logs the `GPUDevice.lost` reason/message so
-the next run can identify the failing stage. Those browser failures are not yet
-diagnosed and are not attributed to the narrow-stop arithmetic.
+SwiftShader produced the close-stop sample at `t=0.5` with output channel 128,
+but its complete issue-248 composition/effects result did not pass. The browser
+smoke logs mismatch coordinates and the `GPUDevice.lost` reason/message. These
+composition and device-loss failures remain unresolved and are separate from
+the confirmed native Vulkan coordinate precision behavior.
 
 The local regression checks from the preceding phase passed: `odin test
 runtime` (541/541), `odin test renderer/cpu` (30/30), `odin test
@@ -291,8 +322,17 @@ stops at dependency preflight because this worktree's `.deps/odin-accesskit`
 symlink points to a directory with invalid Git metadata; the focused checks were
 run directly using the cached AccessKit binding and library paths.
 
-The new coordinate diagnostic and browser logging changes have not yet run in
-hosted CI, so WebGPU native/browser pixel validation remains outstanding.
+The browser WebGPU run on `d256557` passed the close-stop coordinate and shader
+sample probes on ANGLE SwiftShader (`t=0.5`, pixel channel 128), but full
+composition parity still found 64 pixels with a maximum channel delta of 4.
+The updated fixture logs mismatch coordinates and separates the known gradient
+rectangle from other pixels. Lavapipe and Chromium SwiftShader browser profiles
+lost their devices before readback. No browser run on the pre-gradient
+`b17e25c` baseline is available, so this does not establish whether device loss
+predates the gradient pipeline. A local baseline run is blocked by the missing
+wasm linker and browser test dependencies. Do not raise the parity tolerance to
+mask the discrepancy.
+
 DXIL and SPIR-V shader artifacts are still absent, so D3D12/Vulkan SDL_GPU
 shader execution remains unverified. These results do not complete Phase A.
 
@@ -345,5 +385,5 @@ no recurring work when settled. If the shader path needs excessive binding
 churn, breaks default WebGPU limits, or cannot match the established color
 contract, keep CPU tessellation or mark the specific GPU route NO-GO. Public
 API extraction remains a separate consumer-authoring and accessibility
-decision. Radial gradients and independent shadows have not started; keep their
-decisions separate from this phase.
+decision. Radial gradients are a separate renderer experiment and do not hold
+or expand the Phase A decision.
