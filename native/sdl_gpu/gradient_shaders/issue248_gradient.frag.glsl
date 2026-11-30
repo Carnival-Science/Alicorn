@@ -8,7 +8,7 @@ struct GradientRecord {
 
 // Gradient storage record layout is eight-byte-independent 16-byte lanes and
 // matches Issue248_Gradient_GPU_Record and the WGSL storage declaration.
-layout(std430, set = 3, binding = 0) readonly buffer GradientRecordBuffer {
+layout(std430, set = 2, binding = 0) readonly buffer GradientRecordBuffer {
     GradientRecord records[];
 };
 

@@ -12,7 +12,7 @@ struct ShadowRecord {
 
 // This std430 record is five float4 lanes (80 bytes), matching the Odin and
 // WGSL Issue248_Shadow_GPU_Record layout.
-layout(std430, set = 3, binding = 0) readonly buffer ShadowRecordBuffer {
+layout(std430, set = 2, binding = 0) readonly buffer ShadowRecordBuffer {
     ShadowRecord records[];
 };
 

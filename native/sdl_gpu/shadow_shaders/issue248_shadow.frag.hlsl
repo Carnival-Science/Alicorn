@@ -8,8 +8,8 @@ struct ShadowRecord {
     float4 scale_kind; // device scale.xy, 1=outer, 2=inner
 };
 
-// Fragment storage buffer 0 maps to t0 / space3 in SDL_GPU's HLSL convention.
-StructuredBuffer<ShadowRecord> records : register(t0, space3);
+// Fragment storage buffer 0 maps to t0 / space2 in SDL_GPU's HLSL convention.
+StructuredBuffer<ShadowRecord> records : register(t0, space2);
 
 struct Input {
     float4 color : TEXCOORD0;

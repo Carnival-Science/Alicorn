@@ -4,8 +4,8 @@ struct GradientRecord {
     float4 colors[8];
 };
 
-// Fragment storage buffer 0 maps to t0 / space3 in SDL_GPU's HLSL convention.
-StructuredBuffer<GradientRecord> records : register(t0, space3);
+// Fragment storage buffer 0 maps to t0 / space2 in SDL_GPU's HLSL convention.
+StructuredBuffer<GradientRecord> records : register(t0, space2);
 
 struct Input {
     float4 color : TEXCOORD0;

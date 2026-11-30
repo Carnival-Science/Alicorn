@@ -123,6 +123,20 @@ jobs:
       - name: Install hash-pinned DXC and glslang
         shell: pwsh
         run: ./tools/setup_issue248_shader_tools.ps1
+      - name: Generate candidate issue #248 shader binaries for refresh
+        shell: pwsh
+        run: |
+          ./tools/build_issue248_shaders.ps1
+          $Artifacts = @(
+            'out/issue248-shader-generation/issue248_gradient.frag.dxil',
+            'out/issue248-shader-generation/issue248_gradient.frag.spv',
+            'out/issue248-shader-generation/issue248_shadow.frag.dxil',
+            'out/issue248-shader-generation/issue248_shadow.frag.spv'
+          )
+          foreach ($Path in $Artifacts) {
+            $Bytes = [IO.File]::ReadAllBytes($Path)
+            Write-Output ("ISSUE248_SHADER_BASE64 {0} {1}" -f $Path, [Convert]::ToBase64String($Bytes))
+          }
       - name: Generate and verify issue #248 DXIL and SPIR-V artifacts
         shell: pwsh
         run: ./tools/build_issue248_shaders.ps1 -Verify
