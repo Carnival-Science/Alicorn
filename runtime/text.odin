@@ -87,6 +87,7 @@ Text_Engine :: struct {
 	cache_initialized:    bool,
 	font_generation:      u64,
 	font_fallback_generation: [2]u64,
+	font_preferred_fallback_generation: [2]u64,
 	font_files:           map[Font_File_ID]^Text_Font_File,
 	font_file_order:      [dynamic]Font_File_ID,
 	font_faces:           map[Font_Face_ID]^Text_Font_Face,
@@ -435,6 +436,12 @@ text_engine_font_face_add_fallback :: proc(
 	}
 	engine.font_fallback_generation[index] += 1
 	if engine.font_fallback_generation[index] == 0 { engine.font_fallback_generation[index] = 1 }
+	if prepend {
+		engine.font_preferred_fallback_generation[index] += 1
+		if engine.font_preferred_fallback_generation[index] == 0 {
+			engine.font_preferred_fallback_generation[index] = 1
+		}
+	}
 	return true
 }
 
@@ -1559,16 +1566,23 @@ text_run_build_with_overflow :: proc(
 
 TEXT_RUN_FALLBACK_GENERATION_BITS :: 8
 TEXT_RUN_FALLBACK_GENERATION_MASK :: (u64(1) << TEXT_RUN_FALLBACK_GENERATION_BITS) - 1
-TEXT_RUN_FONT_GENERATION_MASK :: max(u64) >> TEXT_RUN_FALLBACK_GENERATION_BITS
+TEXT_RUN_PREFERRED_GENERATION_BITS :: 8
+TEXT_RUN_PREFERRED_GENERATION_MASK :: (u64(1) << TEXT_RUN_PREFERRED_GENERATION_BITS) - 1
+TEXT_RUN_PREFERRED_GENERATION_SHIFT :: TEXT_RUN_FALLBACK_GENERATION_BITS
+TEXT_RUN_FONT_GENERATION_SHIFT :: TEXT_RUN_FALLBACK_GENERATION_BITS + TEXT_RUN_PREFERRED_GENERATION_BITS
+TEXT_RUN_FONT_GENERATION_MASK :: max(u64) >> TEXT_RUN_FONT_GENERATION_SHIFT
 
 text_run_font_generation_key :: proc(engine: ^Text_Engine, role: Font_Role, unresolved_fallback: bool) -> u64 {
 	if engine == nil { return 0 }
+	role_index := text_font_role_index(role)
 	primary_generation := engine.font_generation & TEXT_RUN_FONT_GENERATION_MASK
-	key := primary_generation << TEXT_RUN_FALLBACK_GENERATION_BITS
+	key := primary_generation << TEXT_RUN_FONT_GENERATION_SHIFT
+	preferred_generation := engine.font_preferred_fallback_generation[role_index] & TEXT_RUN_PREFERRED_GENERATION_MASK
+	key |= preferred_generation << TEXT_RUN_PREFERRED_GENERATION_SHIFT
 	if unresolved_fallback {
 		// A Runtime can register at most 32 distinct faces, so the low byte can
 		// encode this bounded fallback epoch plus a nonzero unresolved marker.
-		key |= (engine.font_fallback_generation[text_font_role_index(role)] & TEXT_RUN_FALLBACK_GENERATION_MASK) + 1
+		key |= (engine.font_fallback_generation[role_index] & TEXT_RUN_FALLBACK_GENERATION_MASK) + 1
 	}
 	return key
 }

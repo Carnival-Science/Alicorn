@@ -10,9 +10,11 @@ changelogs.
   Runtime font fallback and RGBA glyph atlas. Importing `alicorn:emoji` adds the
   pinned COLRv0 font only to that application; it registers one face for UI
   and monospace roles without changing Unicode text, editor state, or the
-  default host asset set. Added regressions for color pixels, supported emoji
-  sequences, grapheme carets, mixed-text wrapping, idempotent registration,
-  and fallback priority.
+  default host asset set. Prepending it now invalidates resolved runs in the
+  affected font role, while appending still refreshes only unresolved runs.
+  Added regressions for color pixels, supported emoji sequences, VS15 text
+  presentation, late registration against a fresh-Runtime oracle, grapheme
+  carets, mixed-text wrapping, idempotent registration, and fallback priority.
 - Added opt-in animated Button styling for focused, selected, hovered, pressed,
   and disabled states. Recipes can independently transition compatible surface
   fills, opacity, and decorative translation with a timed easing or the

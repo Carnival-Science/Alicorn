@@ -18,11 +18,13 @@ This is cmap coverage, not proof that the font has a color-glyph substitution
 for every emoji sequence. When no candidate covers a cluster, the primary face
 shapes it as one unit and the retained text run records unresolved coverage.
 
-Adding a fallback face advances that font role's separate fallback generation.
+Appending a fallback face advances that font role's fallback generation.
 Only retained runs for that role that previously had unresolved coverage are
-reshaped; Latin-only runs and unresolved text in the other role do not acquire
-a new fallback dependency. Normal font replacement still uses the existing
-full font generation.
+reshaped; resolved runs and text in the other role remain valid. Prepending a
+preferred fallback also advances a role-specific priority generation, so every
+retained run for that role is reshaped: an existing lower-priority fallback may
+have resolved a cluster that the newly preferred face should now own. Normal
+font replacement still uses the existing full font generation.
 
 On Windows, native startup uses DirectWrite `IDWriteFontFallback::MapCharacters`
 to resolve a bounded set of locale-aware CJK, Arabic, and emoji samples. The

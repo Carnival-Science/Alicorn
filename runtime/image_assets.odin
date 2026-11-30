@@ -201,9 +201,10 @@ font_face_load :: proc(rt: ^Runtime, file: Font_File_ID, face_index: int) -> Fon
 }
 
 // font_face_add_fallback adds an already registered face to one role's
-// ordered fallback stack. New faces only re-resolve retained text runs that
-// previously contained an unresolved cluster. With prepend=true, the face is
-// tried before existing fallbacks. Duplicate registrations return false; use
+// ordered fallback stack. Appending a face only re-resolves retained text runs
+// that previously contained an unresolved cluster. Prepending a face also
+// re-resolves runs for that role because it can replace an already-resolved
+// lower-priority fallback. Duplicate registrations return false; use
 // font_face_has_fallback to make an opt-in loader idempotent.
 font_face_add_fallback :: proc(rt: ^Runtime, role: Font_Role, face: Font_Face_ID, prepend := false) -> bool {
 	if rt == nil || !text_engine_font_face_add_fallback(&rt.text_engine, role, face, prepend) { return false }

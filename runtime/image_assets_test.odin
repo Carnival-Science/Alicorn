@@ -259,6 +259,8 @@ test_font_fallback_face_refresh_is_targeted_to_unresolved_runs :: proc(t: ^testi
 	testing.expect(t, font_load_bytes(&rt, .UI, IMAGE_ASSET_TEST_FONT), "UI primary font should load")
 	latin, latin_ok := text_run_build(&rt.text_engine, "plain Latin text", 16, font_role=.Monospace)
 	defer text_run_destroy(&latin)
+	ui_latin, ui_latin_ok := text_run_build(&rt.text_engine, "plain Latin text", 16, font_role=.UI)
+	defer text_run_destroy(&ui_latin)
 	missing, missing_ok := text_run_build(&rt.text_engine, "日本語", 16, font_role=.Monospace)
 	defer text_run_destroy(&missing)
 	ui_missing, ui_missing_ok := text_run_build(&rt.text_engine, "日本語", 16, font_role=.UI)
@@ -276,6 +278,7 @@ test_font_fallback_face_refresh_is_targeted_to_unresolved_runs :: proc(t: ^testi
 		"a registered face should be addable to the UI role's ordered fallback stack")
 	testing.expect(t, rt.text_engine.font_fallback_generation[text_font_role_index(.UI)] > ui_generation &&
 		!text_run_fallback_refresh_needed(&latin, &rt.text_engine) &&
+		text_run_font_generation_matches(&ui_latin, &rt.text_engine) &&
 		!text_run_fallback_refresh_needed(&missing, &rt.text_engine) &&
 		text_run_fallback_refresh_needed(&ui_missing, &rt.text_engine),
 		"adding a UI fallback should stale only unresolved UI runs, not Latin or monospace runs")
@@ -285,6 +288,33 @@ test_font_fallback_face_refresh_is_targeted_to_unresolved_runs :: proc(t: ^testi
 	stack := text_engine_font_stack(&rt.text_engine, .Monospace)
 	testing.expect(t, len(stack) == 2 && stack[1] == &rt.text_engine.font_faces[face].font,
 		"registered fallback faces should participate after the primary role face")
+}
+
+@(test)
+test_preferred_font_fallback_refreshes_resolved_runs_for_its_role :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0,0,120,60})
+	defer destroy_runtime(&rt)
+	testing.expect(t, font_load_bytes(&rt, .Monospace, IMAGE_ASSET_TEST_MONO_FONT), "primary monospace font should load")
+	testing.expect(t, font_load_bytes(&rt, .UI, IMAGE_ASSET_TEST_FONT), "primary UI font should load")
+
+	ui_run, ui_ok := text_run_build(&rt.text_engine, "plain Latin text", 16, font_role=.UI)
+	defer text_run_destroy(&ui_run)
+	mono_run, mono_ok := text_run_build(&rt.text_engine, "plain Latin text", 16, font_role=.Monospace)
+	defer text_run_destroy(&mono_run)
+	testing.expect(t, ui_ok && mono_ok &&
+		text_run_font_generation_matches(&ui_run, &rt.text_engine) &&
+		text_run_font_generation_matches(&mono_run, &rt.text_engine),
+		"resolved runs for both roles should begin with current cache generations")
+
+	file := font_file_load_bytes(&rt, IMAGE_ASSET_TEST_FONT)
+	face := font_face_load(&rt, file, 0)
+	ui_generation := rt.text_engine.font_preferred_fallback_generation[text_font_role_index(.UI)]
+	testing.expect(t, face != 0 && font_face_add_fallback(&rt, .UI, face, prepend=true),
+		"a registered face should be prependable to the UI fallback stack")
+	testing.expect(t, rt.text_engine.font_preferred_fallback_generation[text_font_role_index(.UI)] > ui_generation &&
+		!text_run_font_generation_matches(&ui_run, &rt.text_engine) &&
+		text_run_font_generation_matches(&mono_run, &rt.text_engine),
+		"prepending a UI face should stale all resolved UI runs without invalidating monospace runs")
 }
 
 @(test)

@@ -4,6 +4,22 @@ import "core:testing"
 import alicorn "../runtime"
 import runa "../third_party/Runa"
 
+Emoji_Test_Sequence :: struct {
+	sequence: string,
+	base: rune,
+}
+
+emoji_twemoji_face_id :: proc(rt: ^alicorn.Runtime) -> alicorn.Font_Face_ID {
+	if rt == nil { return 0 }
+	for id in rt.text_engine.font_face_order {
+		face, found := alicorn.text_engine_font_face(&rt.text_engine, id)
+		if !found || face == nil || face.file == 0 { continue }
+		font_file, file_found := rt.text_engine.font_files[face.file]
+		if file_found && font_file.hash == alicorn.text_font_bytes_hash(TWEMOJI_FONT_DATA) { return id }
+	}
+	return 0
+}
+
 @(test)
 test_twemoji_fallback_is_opt_in_idempotent_and_preferred :: proc(t: ^testing.T) {
 	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 640, 240})
@@ -114,7 +130,7 @@ test_twemoji_sequences_keep_original_text_and_grapheme_carets :: proc(t: ^testin
 		return
 	}
 
-	sequences := [10]string{
+	sequences := [11]string{
 		"😀",
 		"👋🏽",
 		"👨‍👩‍👧‍👦",
@@ -123,6 +139,7 @@ test_twemoji_sequences_keep_original_text_and_grapheme_carets :: proc(t: ^testin
 		"1️⃣",
 		"❤️",
 		"♥︎",
+		"©︎",
 		"🏳️‍🌈",
 		"❤️‍🔥",
 	}
@@ -156,9 +173,25 @@ test_twemoji_sequences_keep_original_text_and_grapheme_carets :: proc(t: ^testin
 				font, _, _, _, _, found := alicorn.text_engine_font_for_face_id(&rt.text_engine, glyph.font_face)
 				if found && font != nil && runa.font_has_color_layers(font, glyph.glyph_id) { color_glyphs += 1 }
 			}
-			if sequence == "♥︎" {
-				// Text presentation can select a monochrome face when one is available;
-				// this package promises no replacement of the original Unicode bytes.
+			if sequence == "♥︎" || sequence == "©︎" {
+				primary_face := rt.text_engine.primary_face_ids[.UI]
+				base := rune('♥')
+				if sequence == "©︎" { base = '©' }
+				primary_text_glyph := runa.font_lookup_glyph(&rt.text_engine.font, base)
+				all_primary_monochrome := len(run.glyphs) > 0
+				for glyph in run.glyphs {
+					font, _, _, _, _, found := alicorn.text_engine_font_for_face_id(&rt.text_engine, glyph.font_face)
+					if !found || font == nil || glyph.font_face != primary_face || runa.font_has_color_layers(font, glyph.glyph_id) {
+						all_primary_monochrome = false
+					}
+				}
+				if primary_text_glyph != 0 {
+					testing.expect(t, all_primary_monochrome && run.glyphs[0].glyph_id == primary_text_glyph && color_glyphs == 0,
+						"VS15 should keep a primary-covered symbol on the monochrome face")
+				} else {
+					testing.expect(t, color_glyphs == 1,
+						"when no monochrome face covers the VS15 symbol, preserve it as one fallback grapheme")
+				}
 			} else {
 				testing.expect(t, color_glyphs == 1,
 					"supported RGI emoji sequences should shape to one Twemoji color glyph, including while editing")
@@ -176,4 +209,95 @@ test_twemoji_sequences_keep_original_text_and_grapheme_carets :: proc(t: ^testin
 	} else {
 		testing.expect(t, false, "mixed Unicode text should remain layoutable with the emoji fallback installed")
 	}
+}
+
+@(test)
+test_late_preferred_emoji_fallback_matches_fresh_runtime :: proc(t: ^testing.T) {
+	late_rt := alicorn.new_runtime(alicorn.Rect{0, 0, 240, 160})
+	defer alicorn.destroy_runtime(&late_rt)
+	if !alicorn.text_engine_load_default_fonts(&late_rt) {
+		testing.expect(t, false, "the late-registration fixture should load default fonts")
+		return
+	}
+
+	// Choose an emoji-presentation sequence whose base is already supported by
+	// the primary monochrome face. Before Twemoji is registered, shaping is
+	// therefore resolved; after it is prepended, Runa should select its color
+	// glyph. This exercises the precise cache invalidation boundary.
+	font_file := alicorn.font_file_load_bytes(&late_rt, TWEMOJI_FONT_DATA)
+	twemoji_face := alicorn.font_face_load(&late_rt, font_file, 0)
+	face, face_found := alicorn.text_engine_font_face(&late_rt.text_engine, twemoji_face)
+	if !face_found || face == nil {
+		testing.expect(t, false, "the Twemoji face should load for candidate inspection")
+		return
+	}
+	candidates := [?]Emoji_Test_Sequence{
+		{sequence="❤️", base='❤'},
+		{sequence="©️", base='©'},
+		{sequence="®️", base='®'},
+		{sequence="™️", base='™'},
+	}
+	sequence := ""
+	for candidate in candidates {
+		primary_glyph := runa.font_lookup_glyph(&late_rt.text_engine.font, candidate.base)
+		twemoji_glyph := runa.font_lookup_glyph(&face.font, candidate.base)
+		if primary_glyph == 0 || twemoji_glyph == 0 { continue }
+		if !runa.font_has_color_layers(&late_rt.text_engine.font, primary_glyph) &&
+			runa.font_has_color_layers(&face.font, twemoji_glyph) {
+			sequence = candidate.sequence
+			break
+		}
+	}
+	if sequence == "" {
+		testing.expect(t, false, "the fixture needs a VS16 sequence supported by both monochrome and color faces")
+		return
+	}
+
+	before, before_ok := alicorn.text_run_build(&late_rt.text_engine, sequence, 24, editable=true, allocator=context.allocator)
+	if !before_ok {
+		testing.expect(t, false, "the primary font should shape the pre-registration sequence")
+		return
+	}
+	defer alicorn.text_run_destroy(&before)
+	primary_face := late_rt.text_engine.primary_face_ids[.UI]
+	resolved_by_primary := len(before.glyphs) > 0 && before.font_generation&alicorn.TEXT_RUN_FALLBACK_GENERATION_MASK == 0
+	for glyph in before.glyphs {
+		if glyph.font_face != primary_face { resolved_by_primary = false }
+	}
+	testing.expect(t, resolved_by_primary,
+		"the pre-registration sequence should be cached as a fully resolved primary-font run")
+
+	if !load_twemoji_fallback(&late_rt) {
+		testing.expect(t, false, "late Twemoji registration should succeed")
+		return
+	}
+	testing.expect(t, !alicorn.text_run_font_generation_matches(&before, &late_rt.text_engine),
+		"prepending a preferred face must stale an already-resolved retained run")
+
+	late_after, late_after_ok := alicorn.text_run_build(&late_rt.text_engine, sequence, 24, editable=true, allocator=context.allocator)
+	if !late_after_ok {
+		testing.expect(t, false, "the re-shaped late-registration sequence should build")
+		return
+	}
+	defer alicorn.text_run_destroy(&late_after)
+	late_twemoji_id := emoji_twemoji_face_id(&late_rt)
+	late_uses_twemoji := len(late_after.glyphs) == 1 && late_after.glyphs[0].font_face == late_twemoji_id
+
+	fresh_rt := alicorn.new_runtime(alicorn.Rect{0, 0, 240, 160})
+	defer alicorn.destroy_runtime(&fresh_rt)
+	if !alicorn.text_engine_load_default_fonts(&fresh_rt) || !load_twemoji_fallback(&fresh_rt) {
+		testing.expect(t, false, "the fresh-runtime oracle should load the same font stack")
+		return
+	}
+	fresh, fresh_ok := alicorn.text_run_build(&fresh_rt.text_engine, sequence, 24, editable=true, allocator=context.allocator)
+	if !fresh_ok {
+		testing.expect(t, false, "the fresh-runtime oracle should shape the sequence")
+		return
+	}
+	defer alicorn.text_run_destroy(&fresh)
+	fresh_twemoji_id := emoji_twemoji_face_id(&fresh_rt)
+	fresh_uses_twemoji := len(fresh.glyphs) == 1 && fresh.glyphs[0].font_face == fresh_twemoji_id
+	testing.expect(t, late_uses_twemoji && fresh_uses_twemoji &&
+		late_after.value == fresh.value && late_after.width == fresh.width && late_after.height == fresh.height,
+		"late fallback registration should produce the same color-glyph presentation as a fresh Runtime")
 }
