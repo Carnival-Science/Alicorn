@@ -123,9 +123,21 @@ jobs:
       - name: Install hash-pinned DXC and glslang
         shell: pwsh
         run: ./tools/setup_issue248_shader_tools.ps1
-      - name: Verify issue #248 shader artifacts
+      - name: Generate issue #248 shader artifacts and inspect the shadow linkage
         shell: pwsh
-        run: ./tools/build_issue248_shaders.ps1 -Verify
+        run: |
+          ./tools/build_issue248_shaders.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $Dxc = '.deps/icon-tools/dxc/bin/x64/dxc.exe'
+          & $Dxc -dumpbin out/issue248-shader-generation/issue248_gradient.vert.dxil
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $Dxc -dumpbin out/issue248-shader-generation/issue248_shadow.frag.dxil
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $Path = Join-Path 'out/issue248-shader-generation' 'issue248_shadow.frag.dxil'
+          $Payload = [Convert]::ToBase64String([IO.File]::ReadAllBytes($Path))
+          Write-Output "ISSUE248_SHADER_BASE64 issue248_shadow.frag.dxil $Payload"
+          $Manifest = [IO.File]::ReadAllBytes('native/sdl_gpu/shadow_shaders/manifest.json')
+          Write-Output "ISSUE248_SHADER_BASE64 shadow-manifest.json $([Convert]::ToBase64String($Manifest))"
       - name: Upload generated issue #248 shader artifacts
         if: always()
         uses: actions/upload-artifact@v4

@@ -746,7 +746,7 @@ issue248_shadow_reference_compare :: proc(
 				worst_actual, worst_expected = pixel_actual, pixel_expected
 			}
 			if pixel_delta > channel_tolerance {
-				if (fixture_name == "hardware-control" || fixture_name == "nested-translucent-hardware-control") &&
+				if (fixture_name == "hardware-control" || fixture_name == "nested-translucent-hardware-control-inner-only") &&
 				   mismatching_pixels < 3 {
 					fmt.println("issue248_shadow_reference_layer_debug", "fixture", fixture_name,
 						"pixel", x, y, "actual_rgb", pixel_actual, "expected_rgb", pixel_expected)

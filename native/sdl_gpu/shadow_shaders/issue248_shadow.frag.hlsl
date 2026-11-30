@@ -12,6 +12,9 @@ struct ShadowRecord {
 StructuredBuffer<ShadowRecord> records : register(t0, space2);
 
 struct Input {
+    // Keep the pixel input hardware signature aligned with the shared solid
+    // vertex shader used by gradient and shadow draws.
+    float4 position : SV_Position;
     float4 color : TEXCOORD0;
     float2 uv : TEXCOORD1;
 };
@@ -30,12 +33,15 @@ float rounded_rect_sdf(float2 sample_position, ShadowRecord record) {
     return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
 }
 
-float4 PSMain(Input input, float4 position : SV_Position) : SV_Target0 {
+float4 PSMain(Input input) : SV_Target0 {
+    // UI projection is orthographic with positive clip W. Keep the system
+    // value live so the D3D12 stage signature matches the shared vertex shader.
+    if (input.position.w <= 0.0) { return float4(0.0, 0.0, 0.0, 0.0); }
     uint shadow_index = uint(input.uv.y);
     if (shadow_index == 0u) { return float4(0.0, 0.0, 0.0, 0.0); }
 
     ShadowRecord record = records[shadow_index - 1u];
-    float2 sample_position = position.xy / record.scale_kind.xy;
+    float2 sample_position = input.position.xy / record.scale_kind.xy;
     float source_distance = rounded_rect_sdf(sample_position, record);
     float shifted_distance = rounded_rect_sdf(sample_position - record.effect.xy, record);
     float softness = record.effect.z;
