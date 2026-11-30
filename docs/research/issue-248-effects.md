@@ -2,9 +2,31 @@
 
 Research started November 27, 2026. The latest retained-paint integration is a research-branch prototype, not a shipping recommendation or a stable API. The current issue asks whether a surface can retain ordered effects without making flat scenes pay for unused effects or giving every widget a custom material implementation. [Alicorn #248](https://github.com/Carnival-Science/Alicorn/issues/248)
 
-## Current finding
+## Current finding — status snapshot, 2026-11-29
 
-Alicorn already has useful surface ingredients, but they are separate typed features rather than an ordered stack on one surface. Directly composed surfaces remain the comparison baseline. A bounded issue-specific sidecar now stores inset fills and strokes on a retained owner, inserts the resulting commands into that owner's existing paint range, and resolves per-corner geometry from the real owner plus a compact layer tag. It does not add per-node payload or a renderer branch. The retained-paint architecture has a provisional GO for further validation; merge to `master` and a public effect-stack API remain on hold pending native output and broader consumer evidence.
+The retained-paint foundation for bounded inset fills and layered strokes was
+merged to `master` in PR #254 at `b17e25c`. It uses a bounded issue-specific
+sidecar on real retained owners and preserves the `Node` and
+`Paint_Command` size budgets. It does not establish a general effect-stack
+API.
+
+The remaining #248 work is capability acceptance, not an open-ended expansion
+of the rendering model:
+
+| Capability | Current evidence | Remaining gate |
+| --- | --- | --- |
+| Sparse retained fills/strokes | Merged; hosted cross-renderer pixel parity and locality evidence recorded below. | Consumer adoption and accessibility review before public extraction. |
+| Multi-stop linear gradients | Metal and native WebGPU have executed shader readbacks; native Vulkan close-stop coordinate behavior is explained and ordinary parity is exact. | SDL_GPU DXIL/SPIR-V, browser composition/device-loss issues, and physical performance. |
+| Radial gradients | Full-interior analytic oracle passed on hosted Metal and ANGLE; native WebGPU Vulkan sample passed. | Broader browser issues, SDL_GPU DXIL/SPIR-V, DPI and performance. |
+| Independent shadows | Hosted SDL_GPU Metal and WebGPU D3D12/Metal shader/reference readbacks passed; CPU preparation and upload reduction measured on a hosted virtual Metal adapter. | SDL_GPU Vulkan/DXIL/SPIR-V, browser execution, physical/integrated GPU cost, and AliKit/Punks adoption. |
+| Public effects API | NO-GO for now. | Demonstrate authoring value, consumer use, and accessibility appearance first. |
+
+The shadow result is not a physical-GPU benchmark, and the D3D12 SDL_GPU
+validation used its CPU reference fallback rather than the shadow shader.
+There is no current justification for more shadow algorithms, masks, blur, or
+new effect categories. The remaining work is backend acceptance, matched
+physical-device measurement, and real consumer use; close #248 after the
+capability matrix and consumer review are complete.
 
 ## Existing paint and effect facilities
 
@@ -12,7 +34,7 @@ Alicorn already has useful surface ingredients, but they are separate typed feat
 | --- | --- | --- |
 | Surface paint | `Surface_Paint` holds one fill, one stroke, one shape, one `Material_ID`, and optical-height metadata. `Paint_Command` dispatches one payload at a time. | No ordered list of fills, strokes, highlights, or other effects on one surface. |
 | Shape and stroke | Rectangles, rounded rectangles (including per-corner radii), circles, arcs, and other existing geometry are available. A stroke has one color and width, with centered/inside/outside placement. | Layered strokes or independently ordered inset/outset treatments. |
-| Gradient | Semantic surfaces support one static two-stop linear gradient, horizontal or vertical. The current vertex interpolation requires equal stop alpha; the solid path adds no gradient mesh or pass. | Multi-stop, radial, or arbitrary-direction gradients. |
+| Gradient | The master baseline supports one static two-stop linear gradient. Separate #248 research branches now contain private multi-stop linear and radial shader prototypes. | Those branch prototypes are not a stable public API; SDL_GPU DXIL/SPIR-V and remaining browser acceptance are still open. |
 | Material | `MATERIAL_FLAT` is the zero-cost material path. The current analytic material supplies bevel width/strength and inner/outer shadow parameters; registration stores immutable setup-time values. High Contrast strengthens relief, and Reduce Transparency removes the material's translucent outer shadow. | Arbitrary ordered material layers or proof that a more expensive shadow path improves either consumer. |
 | Backdrop | A semantic surface can request bounded Gaussian backdrop blur with a direct-render fallback. The native compositor currently handles one effect boundary per frame; a second boundary causes it to keep ordinary paint. WebGPU has a separate retained backdrop renderer. | General surface-local effect composition or nested/ordered boundaries. |
 
