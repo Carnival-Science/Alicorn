@@ -1,4 +1,4 @@
-cbuffer VertexUniforms : register(b0, space0) {
+cbuffer VertexUniforms : register(b0, space1) {
     float4x4 proj_view;
     float4x4 model;
 };

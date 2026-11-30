@@ -1,6 +1,6 @@
 #version 450
 
-layout(set = 0, binding = 0) uniform VertexUniforms {
+layout(set = 1, binding = 0) uniform VertexUniforms {
     mat4 proj_view;
     mat4 model;
 } uniforms;
