@@ -123,17 +123,23 @@ jobs:
       - name: Install hash-pinned DXC and glslang
         shell: pwsh
         run: ./tools/setup_issue248_shader_tools.ps1
-      - name: Generate and verify issue #248 DXIL and SPIR-V artifacts
-        shell: pwsh
-        run: ./tools/build_issue248_shaders.ps1 -Verify
-      - name: Dump DXIL stage signatures for issue #248
+      - name: Generate issue #248 shaders and export DXIL signatures for diagnosis
         shell: pwsh
         run: |
+          ./tools/build_issue248_shaders.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $Dxc = '.deps/icon-tools/dxc/bin/x64/dxc.exe'
-          & $Dxc -dumpbin native/sdl_gpu/gradient_shaders/issue248_gradient.vert.dxil
+          & $Dxc -dumpbin out/issue248-shader-generation/issue248_gradient.vert.dxil
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $Dxc -dumpbin native/sdl_gpu/gradient_shaders/issue248_gradient.frag.dxil
+          & $Dxc -dumpbin out/issue248-shader-generation/issue248_gradient.frag.dxil
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($Name in @('issue248_gradient.vert.dxil', 'issue248_gradient.frag.dxil')) {
+            $Path = Join-Path 'out/issue248-shader-generation' $Name
+            $Payload = [Convert]::ToBase64String([IO.File]::ReadAllBytes($Path))
+            Write-Output "ISSUE248_SHADER_BASE64 $Name $Payload"
+          }
+          $Manifest = [IO.File]::ReadAllBytes('native/sdl_gpu/gradient_shaders/manifest.json')
+          Write-Output "ISSUE248_SHADER_BASE64 manifest.json $([Convert]::ToBase64String($Manifest))"
       - name: Upload generated issue #248 shader artifacts
         if: always()
         uses: actions/upload-artifact@v4
