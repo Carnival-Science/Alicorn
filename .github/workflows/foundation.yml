@@ -126,6 +126,14 @@ jobs:
       - name: Generate and verify issue #248 DXIL and SPIR-V artifacts
         shell: pwsh
         run: ./tools/build_issue248_shaders.ps1 -Verify
+      - name: Dump DXIL stage signatures for issue #248
+        shell: pwsh
+        run: |
+          $Dxc = '.deps/icon-tools/dxc/bin/x64/dxc.exe'
+          & $Dxc -dumpbin native/sdl_gpu/gradient_shaders/issue248_gradient.vert.dxil
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $Dxc -dumpbin native/sdl_gpu/gradient_shaders/issue248_gradient.frag.dxil
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Upload generated issue #248 shader artifacts
         if: always()
         uses: actions/upload-artifact@v4
