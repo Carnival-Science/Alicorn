@@ -47,7 +47,7 @@ try {
         if ($Bytes.Length -lt 4) { throw "Shader artifact is too short: $Path" }
         $Magic = [Text.Encoding]::ASCII.GetString($Bytes, 0, 4)
         switch ([IO.Path]::GetExtension($Path)) {
-            '.dxil' { if ($Magic -ne 'DXBC') { throw "Invalid DXIL container magic in $Path: $Magic" } }
+            '.dxil' { if ($Magic -ne 'DXBC') { throw "Invalid DXIL container magic in ${Path}: $Magic" } }
             '.spv' {
                 if ($Bytes[0] -ne 0x03 -or $Bytes[1] -ne 0x02 -or $Bytes[2] -ne 0x23 -or $Bytes[3] -ne 0x07) {
                     throw "Invalid SPIR-V magic in $Path."
