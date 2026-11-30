@@ -509,17 +509,26 @@ gallery_typed_style_stage :: proc(app: ^App) -> bool {
 		gallery_theme_status_set(app, "Load the custom theme before staging a typed style candidate.")
 		return false
 	}
+	// A stage action is a request even when it is a no-op or is rejected. Give
+	// it a newer generation first so an earlier valid candidate cannot apply
+	// after the user has changed their mind or entered invalid values.
+	generation := gallery_next_request_generation(app)
+	if generation == 0 {
+		app.typed_style_candidate = {}
+		app.typed_style_candidate_pending = false
+		gallery_theme_status_set(app, "Rejected: candidate generation counter is exhausted.")
+		return false
+	}
+	app.typed_style_candidate = {}
+	app.typed_style_candidate_pending = false
 	if gallery_typed_style_values_equal(app.typed_style_draft, app.typed_style_active) {
-		gallery_theme_status_set(app, "Typed style is unchanged; no Runtime generation or retained work was requested.")
+		gallery_theme_status_set(app,
+			"Typed style is unchanged; earlier staged candidates were canceled without changing the active appearance.")
 		return false
 	}
 	if !gallery_typed_style_values_valid(app.typed_style_draft) {
-		gallery_theme_status_set(app, "Rejected: typed style values are outside the documented prototype ranges.")
-		return false
-	}
-	generation := gallery_next_request_generation(app)
-	if generation == 0 {
-		gallery_theme_status_set(app, "Rejected: candidate generation counter is exhausted.")
+		gallery_theme_status_set(app,
+			"Rejected: typed style values are outside the documented ranges; earlier staged candidates were canceled.")
 		return false
 	}
 	app.typed_style_candidate = Gallery_Typed_Style_Candidate{

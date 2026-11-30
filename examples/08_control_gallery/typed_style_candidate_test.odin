@@ -136,8 +136,8 @@ test_gallery_typed_style_rapid_edits_rollback_and_bounded_replacement :: proc(t:
 
 	app.typed_style_draft = app.typed_style_active
 	request_before_noop := app.latest_request_generation
-	testing.expect(t, !gallery_typed_style_stage(&app) && app.latest_request_generation == request_before_noop,
-		"same-value edits must not allocate a candidate generation or request retained work")
+	testing.expect(t, !gallery_typed_style_stage(&app) && app.latest_request_generation > request_before_noop,
+		"same-value edits must advance request order without changing the Runtime appearance")
 
 	// The first replacement after inspection adds a small one-time Runtime
 	// allocation. Warm it before measuring that subsequent replacements do not
@@ -166,6 +166,62 @@ test_gallery_typed_style_rapid_edits_rollback_and_bounded_replacement :: proc(t:
 	testing.expectf(t, rt.allocation_stats.persistent_requested_bytes_live == baseline_bytes,
 		"repeated accepted replacements should retire the old owned snapshot without accumulating Runtime bytes: baseline=%d current=%d",
 		baseline_bytes, rt.allocation_stats.persistent_requested_bytes_live)
+}
+
+@(test)
+test_gallery_invalid_typed_edit_supersedes_pending_candidate :: proc(t: ^testing.T) {
+	app, app_ok := gallery_interaction_test_app(.Motion)
+	if !testing.expect(t, app_ok, "the Gallery app fixture should initialize its text buffer") { return }
+	defer ui.text_buffer_destroy(&app.name)
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 720, 640})
+	defer alicorn.destroy_runtime(&rt)
+	gallery_initialize(&app, &rt)
+	defer gallery_stop(&app)
+	if !testing.expect(t, gallery_typed_style_test_install_theme(&app, &rt), "the fixture theme should register") { return }
+
+	app.typed_style_draft.radius = 9
+	if !testing.expect(t, gallery_typed_style_stage(&app), "the older valid edit should stage") { return }
+	pending := app.typed_style_candidate
+	active_before := app.typed_style_active
+	generation_before_rejection := app.latest_request_generation
+	app.typed_style_draft.radius = math.nan_f32()
+
+	if !testing.expect(t, !gallery_typed_style_stage(&app), "the newer invalid edit should be rejected") { return }
+	request_generation_after_rejection := app.latest_request_generation
+	testing.expect(t, request_generation_after_rejection > generation_before_rejection &&
+		!app.typed_style_candidate_pending && !app.typed_style_candidate.valid,
+		"a rejected newer request must supersede and clear an older staged candidate")
+	testing.expect(t, !gallery_typed_style_candidate_adopt(&app, &rt, &pending) &&
+		app.typed_style_active == active_before,
+		"the older valid candidate must remain ineligible after a newer invalid request")
+}
+
+@(test)
+test_gallery_return_to_active_typed_values_supersedes_pending_candidate :: proc(t: ^testing.T) {
+	app, app_ok := gallery_interaction_test_app(.Motion)
+	if !testing.expect(t, app_ok, "the Gallery app fixture should initialize its text buffer") { return }
+	defer ui.text_buffer_destroy(&app.name)
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 720, 640})
+	defer alicorn.destroy_runtime(&rt)
+	gallery_initialize(&app, &rt)
+	defer gallery_stop(&app)
+	if !testing.expect(t, gallery_typed_style_test_install_theme(&app, &rt), "the fixture theme should register") { return }
+
+	app.typed_style_draft.radius = 9
+	if !testing.expect(t, gallery_typed_style_stage(&app), "the older valid edit should stage") { return }
+	pending := app.typed_style_candidate
+	active_before := app.typed_style_active
+	generation_before_reset := app.latest_request_generation
+	app.typed_style_draft = app.typed_style_active
+
+	if !testing.expect(t, !gallery_typed_style_stage(&app), "returning to the active values should be a no-op") { return }
+	request_generation_after_reset := app.latest_request_generation
+	testing.expect(t, request_generation_after_reset > generation_before_reset &&
+		!app.typed_style_candidate_pending && !app.typed_style_candidate.valid,
+		"a newer same-value request must supersede and clear an older staged candidate")
+	testing.expect(t, !gallery_typed_style_candidate_adopt(&app, &rt, &pending) &&
+		app.typed_style_active == active_before,
+		"the older changed appearance must not be adopted after the user returns to active values")
 }
 
 @(test)

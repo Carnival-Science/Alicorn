@@ -22,10 +22,11 @@ to test last-good adoption and invalidation behavior.
   Accent fill, Primary Button radius, preferred Button height, hover-fill
   duration, preview font size, and panel padding. Runtime theme values use
   prepare/commit; font and padding remain application-owned description values.
-  Candidate generations reject stale work, invalid candidates preserve the
-  last-good values, and same-value candidates are no-ops. JSON compiler output
-  and provenance are replaced only after successful adoption. Adoption occurs
-  after a frame on the UI thread.
+  The shared request generation implements **latest requested edit wins**:
+  valid, invalid, and same-value stage requests all supersede earlier candidates.
+  Invalid and same-value requests do not change the active appearance or request
+  Runtime work. JSON compiler output and provenance are replaced only after
+  successful adoption. Adoption occurs after a frame on the UI thread.
 - **Scope remains bounded:** the Gallery fixture uses one Runtime. It does not
   provide a multi-window coordinator, watcher, public style snapshot, source
   editor, material/effect replacement, or simultaneous native presentation.
@@ -51,6 +52,25 @@ to test last-good adoption and invalidation behavior.
   `./tools/test.sh` could not bootstrap its pinned dependency because this
   environment could not resolve `github.com`; the focused checks used the
   matching local sibling checkout instead.
+
+### Follow-up correctness checks
+
+- The typed-candidate request-order regression covers both a newer invalid edit
+  and a return to the active values while an older valid candidate is pending.
+  Both cases advance request order, clear the staged candidate, preserve the
+  last-good appearance, and reject adoption of the older candidate. The tests
+  fail against the previous ordering and pass with the latest-request-wins
+  behavior.
+- The existing auto-scroll layout constraint now has an isolated Runtime
+  regression for nested fit-content wrappers, trailing-sibling placement,
+  content growth and shrinkage, and viewport resizing. Removing the
+  scroll-extent constraint makes the regression fail; restoring it passes.
+- Follow-up validation passed all 556 Runtime tests and all 10 Control Gallery
+  tests. The two new candidate tests were rerun independently after the
+  red/green check. Gallery tests used the matching pinned AccessKit source and
+  library already present in a sibling local checkout; no dependency files were
+  changed. The Runtime suite continues to report the same unrelated 215-byte
+  leak noted above.
 
 The remaining validation is a physical Gallery appearance session. Native
 compile and TestUI results do not establish GPU pixels, animation feel, or
@@ -201,9 +221,9 @@ require a file watcher to prove the protocol.
 | Paint edit (fill/radius/recipe value) | Existing window repaints; focus, selection, node IDs, and unrelated sibling generations remain unchanged. |
 | Metric edit (control metric/length) | Description and only expected measure/layout work occur; active identity and editor state survive. |
 | Typography edit (`Text_Style`) | Changed text reshapes and measures through the normal dependency path; unrelated text and paint-only siblings remain cached. |
-| Same-value candidate | Report unchanged; no generation advance or retained work. |
-| Invalid or incompatible candidate | Last-good values, source map, theme generation, focus, selection, and motion remain intact; diagnostics identify the candidate failure. |
-| Rapid edits | Older candidate cannot publish after a newer requested generation; only the newest valid generation is eligible. |
+| Same-value candidate | Report unchanged; advance request order and cancel older candidates, but do not advance Runtime appearance generations or request retained work. |
+| Invalid or incompatible candidate | Advance request order so older work cannot publish; preserve last-good values, source map, theme generation, focus, selection, and motion, with diagnostics identifying the failure. |
+| Rapid edits | Every newer request supersedes older work, including invalid and same-value requests; only a newer valid generation can be adopted. |
 | Multiple windows/scopes | Prepare every target first; reject all on any prepare failure; preserve local scope and region reuse. Document sequential presentation. |
 | Inspector parity | Queries do not mutate computed caches, transition state, counters, focus, dirty stages, or paint output. Compare query/no-query trajectories. |
 | Active animation | Interaction-driven retarget remains continuous; a genuine incompatible theme replacement follows the existing snap/re-resolution policy rather than inheriting stale targets. |
