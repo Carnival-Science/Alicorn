@@ -626,6 +626,12 @@ issue248_shadow_reference_raster_bounds :: proc(bounds: alicorn.Rect, scale: f32
 	}
 }
 
+issue248_shadow_reference_quantize_unorm8 :: proc(value: f64) -> f64 {
+	// The reference compares against RGBA8 render targets. Fixed-function
+	// blending stores each paint command before the next command is blended.
+	return f64(int(value*255+0.5))/255
+}
+
 issue248_shadow_reference_compare :: proc(
 	rt: ^alicorn.Runtime,
 	owner: alicorn.Node_ID,
@@ -657,9 +663,9 @@ issue248_shadow_reference_compare :: proc(
 	base_bounds.y += base.translation[1]
 	raster_base_bounds := issue248_shadow_reference_raster_bounds(base_bounds, scale)
 	background := [3]f64{
-		f64(ISSUE248_VALIDATION_BACKGROUND.r),
-		f64(ISSUE248_VALIDATION_BACKGROUND.g),
-		f64(ISSUE248_VALIDATION_BACKGROUND.b),
+		issue248_shadow_reference_quantize_unorm8(f64(ISSUE248_VALIDATION_BACKGROUND.r)),
+		issue248_shadow_reference_quantize_unorm8(f64(ISSUE248_VALIDATION_BACKGROUND.g)),
+		issue248_shadow_reference_quantize_unorm8(f64(ISSUE248_VALIDATION_BACKGROUND.b)),
 	}
 	sampled, differing, maximum_delta := 0, 0, 0
 	mismatching_pixels, edge_band_pixels, interior_pixels := 0, 0, 0
@@ -700,14 +706,14 @@ issue248_shadow_reference_compare :: proc(
 				shadow_color := [3]f64{f64(layer.color.r), f64(layer.color.g), f64(layer.color.b)}
 				for channel in 0..<3 {
 					shadow := shadow_color[channel]
-					color[channel] = shadow*alpha+color[channel]*(1-alpha)
+					color[channel] = issue248_shadow_reference_quantize_unorm8(shadow*alpha+color[channel]*(1-alpha))
 				}
 			}
 			if distance < 0 {
 				base_alpha := f64(base_surface.fill.a)*f64(base.opacity)
 				fill_channels := [3]f64{f64(base_surface.fill.r), f64(base_surface.fill.g), f64(base_surface.fill.b)}
 				for channel in 0..<3 {
-					color[channel] = fill_channels[channel]*base_alpha+color[channel]*(1-base_alpha)
+					color[channel] = issue248_shadow_reference_quantize_unorm8(fill_channels[channel]*base_alpha+color[channel]*(1-base_alpha))
 				}
 				for command in display {
 					if command.owner != owner || command.issue248_effect_layer_index == 0 { continue }
@@ -720,7 +726,7 @@ issue248_shadow_reference_compare :: proc(
 					shadow_color := [3]f64{f64(layer.color.r), f64(layer.color.g), f64(layer.color.b)}
 					for channel in 0..<3 {
 						shadow := shadow_color[channel]
-						color[channel] = shadow*alpha+color[channel]*(1-alpha)
+						color[channel] = issue248_shadow_reference_quantize_unorm8(shadow*alpha+color[channel]*(1-alpha))
 					}
 				}
 			}
