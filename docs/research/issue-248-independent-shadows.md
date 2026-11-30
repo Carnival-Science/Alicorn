@@ -111,14 +111,12 @@ pixel-parity tolerance. A CPU regression covers the recessed-meter right-edge
 case seen at 1.25×.
 
 The WebGPU path loads [`issue248_shadow.wgsl`](../../renderer/webgpu/shaders/issue248_shadow.wgsl).
-The SDL_GPU shader source is currently Metal-only in
-[`issue248_shadow.frag.metal`](../../native/sdl_gpu/shadow_shaders/issue248_shadow.frag.metal);
-DXIL and SPIR-V artifacts are still outstanding. On a device without MSL, the
-validator deliberately selects the CPU reference and reports that no shader
-was exercised. This is comparison coverage, not cross-backend shader
-acceptance. The ordinary renderer's production behavior must not be considered
-accepted until supported SDL_GPU backends have shader artifacts or a separately
-approved capability policy.
+The SDL_GPU backend now has Metal source plus generated DXIL and SPIR-V
+artifacts; the hosted artifact-verification job passed. D3D12 and Vulkan
+readback jobs confirmed that the shadow shader actually executed. A backend
+that cannot load its shader is reported as a CPU-reference run and does not
+count as shader acceptance. The CPU pixel path remains explicitly selectable
+for validation and comparison, not an automatic production fallback.
 
 WebGPU keeps the CPU-expanded shadow vertices when shader lowering is disabled
 or a particular shadow has no interned shader record. Shader draw metadata only
