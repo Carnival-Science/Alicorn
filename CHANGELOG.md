@@ -25,7 +25,7 @@ SDL_GPU remains the default native renderer and visual reference; the hosted
 WebGPU renderer stays opt-in.
 
 Compare: [v0.2.3...master](https://github.com/Carnival-Science/Alicorn/compare/v0.2.3...master).
-This section covers every commit from the v0.2.3 tag through `970b18a`. The
+This section covers every commit from the v0.2.3 tag through `d20170e`. The
 [commit ledger](docs/releases/v0.2.4-commit-ledger.md) lists them all.
 
 ### Highlights
@@ -359,6 +359,11 @@ This section covers every commit from the v0.2.3 tag through `970b18a`. The
 - **Hosted acceptance:** the #248 gradients and shadows passed hosted acceptance
   on SDL_GPU D3D12, Vulkan, and Metal and on WebGPU. Physical M1 effects
   acceptance and native Metal emoji readback are recorded.
+- **Browser composition:** headless Chromium's ANGLE/SwiftShader path passes the
+  bounded #258 readback contract in [run 46729042847](https://github.com/Carnival-Science/Alicorn/actions/runs/46729042847);
+  the focused baseline is also recorded in [run 46728252923](https://github.com/Carnival-Science/Alicorn/actions/runs/46728252923).
+  Browser Vulkan/Lavapipe and Vulkan/SwiftShader device-loss recovery remains
+  open under [#210](https://github.com/Carnival-Science/Alicorn/issues/210).
 
 ### Dependencies and toolchain
 
@@ -371,10 +376,10 @@ This section covers every commit from the v0.2.3 tag through `970b18a`. The
 
 ### Scope and known limitations
 
-- **Release work:** [#270](https://github.com/Carnival-Science/Alicorn/pull/270)
-  (the gallery) and [#269](https://github.com/Carnival-Science/Alicorn/pull/269)
-  (grouped Select and consumer acceptance) are open release work. The release
-  ledger is [#262](https://github.com/Carnival-Science/Alicorn/issues/262).
+- **Release work:** [#269](https://github.com/Carnival-Science/Alicorn/pull/269)
+  (grouped Select and consumer acceptance) and [#270](https://github.com/Carnival-Science/Alicorn/pull/270)
+  (the gallery) are merged. The release ledger and freeze remain tracked under
+  [#262](https://github.com/Carnival-Science/Alicorn/issues/262).
 - **Built-in slider value actions ([#279](https://github.com/Carnival-Science/Alicorn/issues/279)).**
   They remain application domain operations, and `ui.run` applications do not
   apply them yet.
@@ -387,8 +392,11 @@ This section covers every commit from the v0.2.3 tag through `970b18a`. The
   renderer capabilities, not a public API; a stable public effect API is
   NO-GO until a consumer adopts them. Physical DPI, consumer adoption, and
   accessibility acceptance continue under
-  [#257](https://github.com/Carnival-Science/Alicorn/issues/257), and the WebGPU browser readback failure is tracked under
-  [#258](https://github.com/Carnival-Science/Alicorn/issues/258).
+  [#257](https://github.com/Carnival-Science/Alicorn/issues/257). The bounded
+  Chromium ANGLE/SwiftShader composition baseline passed in
+  [run 46728252923](https://github.com/Carnival-Science/Alicorn/actions/runs/46728252923);
+  browser Vulkan-profile device loss remains under
+  [#210](https://github.com/Carnival-Science/Alicorn/issues/210).
 - **#245 and #247:** public style composition (#245) and compound shapes (#247)
   are NO-GO; their research records explain why.
 - **Unverified:** fractional DPI, a live screen-reader session, and native
@@ -406,7 +414,8 @@ This section covers every commit from the v0.2.3 tag through `970b18a`. The
 - [#268 — Close icon selection and locality research](https://github.com/Carnival-Science/Alicorn/pull/268)
 - [#277 — Route semantic Increment/Decrement/Set_Value to opted-in interaction scopes](https://github.com/Carnival-Science/Alicorn/pull/277)
 - [#278 — Stretch in fit-content Rows and content-sized width](https://github.com/Carnival-Science/Alicorn/pull/278)
-- [#270 — Signal Workbench showcase with Ember, Paper, and Hardware](https://github.com/Carnival-Science/Alicorn/pull/270) (open; this changelog ships with it)
+- [#269 — Complete grouped Select and consumer acceptance](https://github.com/Carnival-Science/Alicorn/pull/269)
+- [#270 — Signal Workbench showcase with Ember, Paper, and Hardware](https://github.com/Carnival-Science/Alicorn/pull/270)
 
 Direct merges also integrated the v0.3 core semantics (radio, progress, and
 table roles; pointer navigation buttons), the #238 Radio_Group, Table, and
@@ -414,7 +423,7 @@ Data_Grid pattern kinds, and the earlier gallery refresh.
 
 ### Commit ledger
 
-The complete list of the 122 non-merge commits since v0.2.3 is in the
+The complete list of the 129 non-merge commits since v0.2.3 is in the
 [v0.2.4 commit ledger](docs/releases/v0.2.4-commit-ledger.md).
 
 ## [0.2.3] - 2026-11-22
