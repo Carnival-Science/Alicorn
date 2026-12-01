@@ -1242,6 +1242,12 @@ semantic_description :: proc(
 	pending.semantic.value = value
 	pending.semantic.states = states
 	pending.semantic.actions = actions
+	// A scope registered on this owner earlier in the description publishes
+	// the value actions it accepts (interaction_scope_register handles the
+	// other order).
+	for scope in ui.runtime.pending_interaction_scopes {
+		if scope.owner == d.id { pending.semantic.actions += scope.options.semantic_actions }
+	}
 	if d.semantic_id.namespace == 0 { d.semantic_id = semantic_visual_id(d.id) }
 	return true
 }
@@ -1681,9 +1687,20 @@ semantic_action_request :: proc(
 				record_trace(rt, .Action, visual.id, "semantic Focus routed as keyboard focus")
 				return true
 			}
+		case .Increment, .Decrement, .Set_Value:
+			// Built-in sliders keep the documented domain-operation route below:
+			// the application applies their value actions.
+			if visual.kind == .Slider { break }
+			// A custom control receives value actions through its interaction
+			// scope when it opted in; otherwise they reach the application queue.
+			if interaction_scope_queue_semantic_action(rt, visual.id, action, numeric_value, has_numeric_value) {
+				rt.stats.accessibility_action_wakes += 1
+				record_trace(rt, .Action, visual.id, "semantic value action routed to interaction scope")
+				return true
+			}
 		case:
-			// Value and collection actions are delivered as domain events even
-			// when a visual node is present; they are not synthetic pointer input.
+			// Collection actions are delivered as domain events even when a
+			// visual node is present; they are not synthetic pointer input.
 		}
 	}
 	if len(rt.semantic_requests)-rt.semantic_request_read_index >= SEMANTIC_REQUEST_QUEUE_CAPACITY { return false }

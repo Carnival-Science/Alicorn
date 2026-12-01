@@ -1,5 +1,7 @@
 package alicorn
 
+import "core:math"
+
 // interaction_scope_register installs one retained input scope for the next
 // completed description. The owner must be a node described in the current
 // frame and remain stable while the component is mounted. State is borrowed by
@@ -13,6 +15,19 @@ interaction_scope_register :: proc(
 	if rt == nil || !rt.frame_open || owner == 0 { return false }
 	_, declared := rt.seen[owner]
 	if !declared { return false }
+	options := options
+	options.semantic_actions &= INTERACTION_SCOPE_SEMANTIC_ACTIONS
+	// Publish the accepted value actions on the owner's semantic description
+	// when it is still open. semantic_description merges them too, so either
+	// call order publishes the same set.
+	if options.semantic_actions != {} {
+		for index := len(rt.pending)-1; index >= 0; index -= 1 {
+			pending := &rt.pending[index]
+			if pending.kind != .Description || pending.description.id != owner { continue }
+			pending.semantic.actions += options.semantic_actions
+			break
+		}
+	}
 	scope := Retained_Interaction_Scope{owner=owner, state=state, options=options}
 	for index in 0..<len(rt.pending_interaction_scopes) {
 		if rt.pending_interaction_scopes[index].owner == owner {
@@ -53,6 +68,56 @@ interaction_event_next :: proc(rt: ^Runtime, owner: Node_ID) -> (event: Interact
 		return
 	}
 	return
+}
+
+// interaction_semantic_action_next consumes one assistive-technology value
+// request (Increment, Decrement, or a numeric Set_Value) for owner. Only scopes
+// that list the action in Interaction_Scope_Options.semantic_actions receive
+// it. Read it during description, beside interaction_event_next, and apply it
+// to the component's own value with the component's own step.
+interaction_semantic_action_next :: proc(rt: ^Runtime, owner: Node_ID) -> (request: Interaction_Semantic_Action, found: bool) {
+	if rt == nil || owner == 0 || !rt.frame_open { return }
+	for index in 0..<len(rt.interaction_semantic_actions) {
+		record := rt.interaction_semantic_actions[index]
+		if record.owner != owner { continue }
+		ordered_remove(&rt.interaction_semantic_actions, index)
+		if len(rt.interaction_semantic_actions) > 0 {
+			invalidate_root(rt, "pending scoped semantic action")
+		}
+		return record.request, true
+	}
+	return
+}
+
+// interaction_scope_queue_semantic_action delivers a value action to the scope
+// whose owner published it, when that scope opted in. Set_Value needs a numeric
+// value; a text-only Set_Value keeps its application-queue route.
+@(private)
+interaction_scope_queue_semantic_action :: proc(
+	rt: ^Runtime,
+	owner: Node_ID,
+	action: Semantic_Action,
+	numeric_value: f64,
+	has_numeric_value: bool,
+) -> bool {
+	if rt == nil || owner == 0 || action not_in INTERACTION_SCOPE_SEMANTIC_ACTIONS { return false }
+	if action == .Set_Value && !has_numeric_value { return false }
+	if has_numeric_value && (math.is_nan(numeric_value) || math.is_inf(numeric_value)) { return false }
+	for scope in rt.interaction_scopes {
+		if scope.owner != owner || action not_in scope.options.semantic_actions { continue }
+		if len(rt.interaction_semantic_actions) >= SEMANTIC_REQUEST_QUEUE_CAPACITY { return false }
+		append(&rt.interaction_semantic_actions, Interaction_Semantic_Action_Record{
+			owner=owner,
+			request=Interaction_Semantic_Action{
+				action=action,
+				numeric_value=numeric_value if has_numeric_value else 0,
+				has_numeric_value=has_numeric_value,
+			},
+		})
+		invalidate_root(rt, "scoped component semantic action")
+		return true
+	}
+	return false
 }
 
 // interaction_pointer_capture_begin captures the pointer sequence from the
@@ -482,6 +547,21 @@ interaction_scopes_publish :: proc(rt: ^Runtime) {
 		write += 1
 	}
 	for len(rt.interaction_events) > write { _ = pop(&rt.interaction_events) }
+	// A request for a scope that no longer accepts it is dropped, like input.
+	semantic_write := 0
+	for record in rt.interaction_semantic_actions {
+		accepted := false
+		for scope in rt.interaction_scopes {
+			if scope.owner == record.owner && record.request.action in scope.options.semantic_actions {
+				accepted = true
+				break
+			}
+		}
+		if !accepted { continue }
+		rt.interaction_semantic_actions[semantic_write] = record
+		semantic_write += 1
+	}
+	for len(rt.interaction_semantic_actions) > semantic_write { _ = pop(&rt.interaction_semantic_actions) }
 	rt.interaction_current_event_owner = 0
 	rt.interaction_current_event = {}
 	rt.interaction_current_event_valid = false

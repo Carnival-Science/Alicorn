@@ -2220,6 +2220,12 @@ Interaction_Event_Record :: struct {
 }
 
 @(private)
+Interaction_Semantic_Action_Record :: struct {
+	owner: Node_ID,
+	request: Interaction_Semantic_Action,
+}
+
+@(private)
 Retained_After_Frame_Callback :: struct {
 	state: rawptr,
 	callback: Interaction_After_Frame_Proc,
@@ -2265,6 +2271,7 @@ Runtime :: struct {
 	// Queued input is consumed during the next description with current app data.
 	interaction_scopes: [dynamic]Retained_Interaction_Scope,
 	pending_interaction_scopes: [dynamic]Retained_Interaction_Scope,
+	interaction_semantic_actions: [dynamic]Interaction_Semantic_Action_Record,
 	interaction_events: [dynamic]Interaction_Event_Record,
 	interaction_current_event_owner: Node_ID,
 	interaction_current_event: Interaction_Event,
