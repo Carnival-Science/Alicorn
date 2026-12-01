@@ -111,10 +111,12 @@ download 503/connection errors and did not reach radial renderer validation.
 | Native WebGPU Vulkan, [run 46243602112](https://github.com/Carnival-Science/Alicorn/actions/runs/46243602112) | Infrastructure retry passed. The prior radial sample and linear composition parity had passed in run 46238782270. |
 
 The earlier ANGLE composition mismatch does not invalidate the radial-field
-oracle. The shared WebGPU fixture now scopes its CPU-tessellation versus
+oracle. The shared WebGPU fixture scopes its CPU-tessellation versus
 fragment-shader rounding allowance to the linear gradient surface and its
-one-pixel outer edge, and adds an analytic interior check; a hosted browser rerun is pending. SDL_GPU
-DXIL/SPIR-V artifacts and physical performance remain outstanding.
+one-pixel outer edge, and adds an analytic interior check. The headless
+Chromium/ANGLE run passed in [run 46728252923](https://github.com/Carnival-Science/Alicorn/actions/runs/46728252923).
+Vulkan/SwiftShader device loss, SDL_GPU DXIL/SPIR-V artifacts, and physical
+performance remain outstanding.
 
 ## Current validation
 
@@ -131,7 +133,7 @@ DXIL/SPIR-V artifacts and physical performance remain outstanding.
 | SDL_GPU Metal radial readback | 28/28 analytic and 4/4 shape comparisons passed at 1×, 1.25×, 1.5×, and 2×; maximum delta 1/255 |
 | WebGPU Metal radial readback | Passed |
 | Native WebGPU Vulkan radial sample | Passed; infrastructure rerun passed after package-install errors |
-| Browser WebGPU radial sample | Full-interior oracle passed under ANGLE; the shared composition fixture has a bounded gradient-edge comparison and analytic linear-gradient oracle pending hosted rerun; Lavapipe/SwiftShader device-loss checks remain failing |
+| Browser WebGPU radial sample | Full-interior radial oracle and the shared bounded composition check with analytic linear-gradient oracle passed under ANGLE in [run 46728252923](https://github.com/Carnival-Science/Alicorn/actions/runs/46728252923); Lavapipe/SwiftShader device-loss checks remain failing |
 | WebGPU macOS Metal smoke | Readback and surface-resize smoke passed; no radial parity claim |
 
 The existing runtime leak warning remains: 215 bytes in

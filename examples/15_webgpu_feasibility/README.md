@@ -354,7 +354,9 @@ four-byte channel delta in at most 96 pixels, accounting for software-rasterizer
 interpolation rounding between CPU-tessellated and fragment-shader paths. The shader is also
 checked independently against an analytic center-row oracle (one-byte maximum),
 and a negative control must still be rejected. This does not widen the general
-readback tolerance.
+readback tolerance. The hosted headless Chromium/ANGLE path passed this gate in
+[run 46728252923](https://github.com/Carnival-Science/Alicorn/actions/runs/46728252923)
+at commit `7977620`.
 
 ## Opt-in device-destruction callback probe
 

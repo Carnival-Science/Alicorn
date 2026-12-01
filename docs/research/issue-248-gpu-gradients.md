@@ -19,7 +19,7 @@ Metal and WebGPU native paths, but Phase A is still incomplete.
 | SDL_GPU / MSL / Metal | User-run Apple M1 readback passed ordinary horizontal/vertical gradients at 1×, 1.25×, 1.5×, and 2× with maximum channel delta 1. The corrected close-stop probe sampled the shader output and passed its analytic midpoint assertion. |
 | Native WebGPU / Metal | Ordinary gradient readback and close-stop shader probe passed; reported ordinary maximum channel delta was 1. |
 | Native WebGPU / Vulkan | Ordinary full-frame parity was exact (maximum channel delta 0). The close-stop diagnostic captured `t=0.500000060`; shader channel 159 matched CPU interpolation at that exact coordinate. [Run 46231572380](https://github.com/Carnival-Science/Alicorn/actions/runs/46231572380). |
-| Browser WebGPU / ANGLE | The isolated close-stop probe passed at `t=0.5`, channel 128. The last run found 64 direct-vs-shader pixels with delta 2–4 at the rounded gradient edge. The fixture now uses a surface-scoped edge bound plus an analytic interior oracle; hosted rerun is pending. |
+| Browser WebGPU / ANGLE | Headless Chromium passed the bounded full-frame composition check, shader analytic interior oracle, close-stop probe, and negative control in [run 46728252923](https://github.com/Carnival-Science/Alicorn/actions/runs/46728252923). |
 | Browser Vulkan / SwiftShader | Device loss prevented readback in the reported runs. A pre-gradient baseline has not established whether this is a regression. |
 | SDL_GPU / D3D12 and Vulkan | DXIL and SPIR-V artifacts are absent; the hosted paths use CPU fallback and do not count as shader execution. |
 | Physical GPU performance and OS DPI | No matched physical-hardware performance distribution or physical DPI acceptance yet. |
@@ -29,10 +29,11 @@ separately from the explained native Vulkan one-ULP close-stop coordinate. Do
 not increase the general parity tolerance: the browser fixture now permits a
 maximum delta of 4 in no more than 96 pixels inside its single gradient
 surface plus the one-pixel outer antialias fringe, while keeping the one-byte
-threshold for every other pixel. It also checks the shader's center-row pixels against an
-analytic gradient oracle and retains the negative control. The hosted rerun is
-the acceptance gate. The dated sections below preserve the investigation
-history.
+threshold for every other pixel. It also checks the shader's center-row pixels
+against an analytic gradient oracle and retains the negative control. The
+headless Chromium/ANGLE hosted rerun passed in [run 46728252923](https://github.com/Carnival-Science/Alicorn/actions/runs/46728252923).
+The separate Vulkan/SwiftShader device-loss result remains unresolved. The dated
+sections below preserve the investigation history.
 
 
 
