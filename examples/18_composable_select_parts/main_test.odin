@@ -399,6 +399,85 @@ test_select_parts_keyboard_navigation_typeahead_and_disabled_parity :: proc(t: ^
 }
 
 @(test)
+test_select_parts_batched_typeahead_activation_does_not_advance_twice :: proc(t: ^testing.T) {
+	app := Behavior_App{}
+	handle, status := behavior_open(&app)
+	defer testui.close(&handle)
+	if !testing.expect(t, status == .Ok, testui.last_turn_diagnostic(&handle)) { return }
+	app.options[0] = parts.Select_Parts_Option{key=10, label="Apple"}
+	app.options[1] = parts.Select_Parts_Option{key=20, label="Apricot"}
+	app.options[2] = parts.Select_Parts_Option{key=30, label="Banana"}
+	app.option_count = 3
+	app.a.selected_key = 10
+	if !testing.expect(t, behavior_rebuild(&handle) == .Ok, "the duplicate-prefix options should be described") { return }
+	if !testing.expect(t, behavior_click_trigger(&handle, "First choice") == .Ok, "the duplicate-prefix Select should open") { return }
+
+	_ = parts.select_parts_text(handle.runtime, &app.a, app.groups[:], "a")
+	testing.expect(t, app.a.active_key == 20, "the first matching prefix should immediately focus Apricot")
+	queued := alicorn.interaction_scope_dispatch_key(handle.runtime, .Return)
+	status = behavior_rebuild(&handle)
+	testing.expect(t, queued && status == .Ok && app.a.selected_key == 20 && !app.a.open,
+		"a queued Return before another description should activate the matched option exactly once")
+	testing.expect(t, app.a.typeahead.length == 0,
+		"closing after activation should clear the transient prefix")
+
+	if !testing.expect(t, behavior_click_trigger(&handle, "First choice") == .Ok,
+		"the parts Select should reopen with its newly selected value") { return }
+	_ = parts.select_parts_text(handle.runtime, &app.a, app.groups[:], "p")
+	testing.expect(t, app.a.active_key == 20,
+		"a reopened Select should not combine new type-ahead with the previous popup's prefix")
+}
+
+@(test)
+test_select_parts_repeated_prefix_cycles_before_batched_activation :: proc(t: ^testing.T) {
+	app := Behavior_App{}
+	handle, status := behavior_open(&app)
+	defer testui.close(&handle)
+	if !testing.expect(t, status == .Ok, testui.last_turn_diagnostic(&handle)) { return }
+	app.options[0] = parts.Select_Parts_Option{key=10, label="Apple"}
+	app.options[1] = parts.Select_Parts_Option{key=20, label="Apricot"}
+	app.options[2] = parts.Select_Parts_Option{key=30, label="Banana"}
+	app.option_count = 3
+	app.a.selected_key = 10
+	if !testing.expect(t, behavior_rebuild(&handle) == .Ok, "the duplicate-prefix options should be described") { return }
+	if !testing.expect(t, behavior_click_trigger(&handle, "First choice") == .Ok, "the duplicate-prefix Select should open") { return }
+
+	_ = parts.select_parts_text(handle.runtime, &app.a, app.groups[:], "a")
+	_ = parts.select_parts_text(handle.runtime, &app.a, app.groups[:], "a")
+	testing.expect(t, app.a.active_key == 10,
+		"repeated committed prefixes should cycle from Apricot back to Apple")
+	queued := alicorn.interaction_scope_dispatch_key(handle.runtime, .Return)
+	status = behavior_rebuild(&handle)
+	testing.expect(t, queued && status == .Ok && app.a.selected_key == 10 && !app.a.open,
+		"Return queued before another description should activate the last cycled option without advancing again")
+}
+
+@(test)
+test_select_parts_dynamic_disable_and_close_reset_typeahead_state :: proc(t: ^testing.T) {
+	app := Behavior_App{}
+	handle, status := behavior_open(&app)
+	defer testui.close(&handle)
+	if !testing.expect(t, status == .Ok, testui.last_turn_diagnostic(&handle)) { return }
+	app.options[0] = parts.Select_Parts_Option{key=10, label="Apple"}
+	app.options[1] = parts.Select_Parts_Option{key=20, label="Apricot"}
+	app.options[2] = parts.Select_Parts_Option{key=30, label="Banana"}
+	app.option_count = 3
+	app.a.selected_key = 10
+	if !testing.expect(t, behavior_rebuild(&handle) == .Ok, "the mutable options should be described") { return }
+	if !testing.expect(t, behavior_click_trigger(&handle, "First choice") == .Ok, "the mutable Select should open") { return }
+
+	_ = parts.select_parts_text(handle.runtime, &app.a, app.groups[:], "a")
+	testing.expect(t, app.a.active_key == 20, "type-ahead should initially target Apricot")
+	app.options[1].disabled = true
+	queued := alicorn.interaction_scope_dispatch_key(handle.runtime, .Return)
+	status = behavior_rebuild(&handle)
+	testing.expect(t, queued && status == .Ok && app.a.selected_key == 10 && !app.a.open,
+		"if the pending active option becomes disabled, activation should reconcile to the selected enabled option")
+	testing.expect(t, app.a.typeahead.length == 0,
+		"closing after activation should retire the transient prefix state")
+}
+
+@(test)
 test_select_parts_escape_outside_click_and_tab_focus_restore :: proc(t: ^testing.T) {
 	app := Behavior_App{}
 	handle, status := behavior_open(&app)

@@ -58,8 +58,11 @@ popup_typeahead_match :: proc(view: Popup_Item_View, current: int, prefix: strin
 // popup_typeahead_input appends committed text, restarting the prefix when the
 // accumulated query stops matching but the new input matches by itself. It
 // returns the next matching enabled item after current, or -1 when there is
-// no match. Matching is wrap-around; callers own focus, reveal, selection,
-// input consumption, and invalidation.
+// no match. Matching is wrap-around. A full buffer may still restart if the
+// new input independently matches; when no complete code point fits and no
+// restart matches, the prior query is preserved. Callers apply a returned
+// index immediately and own focus, reveal, selection, input consumption, and
+// invalidation.
 popup_typeahead_input :: proc(
 	state: ^Popup_Typeahead_State,
 	view: Popup_Item_View,
@@ -72,16 +75,23 @@ popup_typeahead_input :: proc(
 	candidate: [POPUP_TYPEAHEAD_CAPACITY]u8
 	for index in 0..<previous_length { candidate[index] = state.bytes[index] }
 	candidate_length := popup_typeahead_copy(candidate[:], previous_length, text)
-	if candidate_length == previous_length { return -1 }
 
 	// Like common native popup type-ahead, repeated or incompatible input starts
-	// a new prefix only if that new text can identify an enabled item.
-	if previous_length > 0 && popup_typeahead_match(view, -1, string(candidate[:candidate_length])) < 0 {
+	// a new prefix only if that new text can identify an enabled item. Try this
+	// even when the old buffer is full or the next complete UTF-8 code point
+	// does not fit; capacity must not make type-ahead permanently unresponsive.
+	if previous_length > 0 && (candidate_length == previous_length ||
+		popup_typeahead_match(view, -1, string(candidate[:candidate_length])) < 0) {
 		restarted: [POPUP_TYPEAHEAD_CAPACITY]u8
 		restarted_length := popup_typeahead_copy(restarted[:], 0, text)
 		if restarted_length > 0 && popup_typeahead_match(view, -1, string(restarted[:restarted_length])) >= 0 {
 			candidate = restarted
 			candidate_length = restarted_length
+		} else if candidate_length == previous_length {
+			// Nothing was appended and no valid replacement prefix exists. Keep
+			// the last accepted query so callers do not treat ignored input as a
+			// new navigation request.
+			return -1
 		}
 	}
 

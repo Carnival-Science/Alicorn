@@ -59,22 +59,52 @@ the retained Context Menu layer; `select_parts` uses its modal overlay and
 after-frame focus repair. Command Palette's filtered/fuzzy query is search, not
 prefix type-ahead, and no AliKit source was changed.
 
-## Validation and follow-up
+## Validation and correctness follow-up
 
-`odin check runtime -no-entry-point` passed. `git diff --check` passed. No test
-suite was run. Checking Example 18 directly could not resolve the pinned
-`accesskit` collection in this checkout; the repository's dependency bootstrap
-was not run, so the example compile remains unverified here.
+Follow-up review found two issues and fixed them without widening the
+abstraction:
 
-Existing integration seams cover Select navigation/type-ahead, Tab, and
-outside-dismiss behavior ([`runtime/select_test.odin`](../../runtime/select_test.odin));
-Context Menu disabled navigation/action and consumed outside-click behavior
-([`runtime/context_menu_test.odin`](../../runtime/context_menu_test.odin)); and
-Example 18 keyboard/type-ahead, Escape/outside/Tab, and semantic parity
-([`main_test.odin`](../../examples/18_composable_select_parts/main_test.odin)).
-The existing Unicode prefix assertions were redirected to the shared predicate.
-Dedicated coverage for prefix restart parity, bounded UTF-8 appends, and the
-example's helper adoption remains a follow-up validation task. AliKit has
-separate [Command Palette tests](https://github.com/samanshaiza004/alicorn-kit/blob/58e8e0166d8e3f2fc414326ca7fc92c362cfb033/command_palette/command_palette_test.odin)
-and [Menu tests](https://github.com/samanshaiza004/alicorn-kit/blob/58e8e0166d8e3f2fc414326ca7fc92c362cfb033/menu/menu_test.odin); they are
-not part of this repository change.
+- When the 64-byte query buffer was full, `popup_typeahead_input` returned
+  before trying a valid prefix restart. It now tries the restart even when an
+  appended complete UTF-8 code point cannot fit. If neither append nor restart
+  can be accepted, it preserves the old bytes and length.
+- Stock Select previously deferred applying a match until description, so an
+  activation delivered before that description used the prior active item.
+  `select_parts` applied the match immediately but replayed the pending prefix
+  before a queued key, advancing twice among duplicate matches. Both consumers
+  now apply each successful match exactly once; their pending flags request
+  only fresh-description reveal. Unmatched or capacity-ignored input does not
+  move focus during reconciliation.
+
+The former `select_parts_text_has_prefix` test target had been removed during
+the extraction. Its tests now exercise the shared `popup_typeahead_match`
+through the component's item projection, so the Example 18 test package no
+longer references an undeclared symbol.
+
+Added runtime coverage exercises case-insensitive Unicode matching, duplicate
+prefix cycling and wraparound, disabled and empty collections, stale active
+indices, successful and unsuccessful restarts, exactly 64 bytes, split
+multibyte boundaries, restart after capacity exhaustion, reset/reuse, and a
+tracking-allocator assertion that the policy makes no allocations. Consumer
+regressions cover input followed by activation before another description,
+batched duplicate-prefix cycling, dynamic disabling of the active item,
+capacity-ignored input, and popup close/reopen reset.
+
+Local validation:
+
+| Command | Result |
+| --- | --- |
+| `odin test runtime` | Passed (575 runtime tests). |
+| `odin test examples/18_composable_select_parts` with the pinned Alicorn and AccessKit collections | Passed (16 tests, including TestUI consumer parity). |
+| `odin test examples/18_composable_select_parts/select_parts` with the pinned collections | Passed (5 component tests). |
+| `CLANG_MODULE_CACHE_PATH=/private/tmp/alicorn-clang-modules ./tools/test.sh` | AccessKit ABI/consumer checks, foundation tests, native entry compilation, runtime tests, and font tests passed. The script then stopped when the macOS SDL3 host test could not load the absent `libwgpu_native.dylib`; its binary also reports an OS 28.0 build target newer than this host. Remaining native host checks and tail checks were not reached. |
+| `git diff --check` | Passed. |
+
+AliKit's Command Palette and Menu remain separate consumers with their own
+tests. The Context Menu's retained-order scan over unrelated nodes also
+remains a performance follow-up; it is unchanged by this correction.
+
+The full script's native-host failure is an environment dependency issue, not a
+type-ahead assertion: this checkout has no `vendor/wgpu` runtime library, and
+the generated host-test executable cannot run without a compatible macOS
+`wgpu_native` dylib. No dependency was installed or changed to work around it.

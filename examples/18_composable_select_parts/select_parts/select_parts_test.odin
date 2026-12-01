@@ -5,10 +5,22 @@ import alicorn "alicorn:runtime"
 
 @(test)
 test_select_parts_prefix_match_is_case_insensitive_and_unicode_aware :: proc(t: ^testing.T) {
-	testing.expect(t, select_parts_text_has_prefix("Charlie", "c"), "lowercase prefixes should match uppercase labels")
-	testing.expect(t, select_parts_text_has_prefix("Éclair", "é"), "unicode case folding should match accented prefixes")
-	testing.expect(t, !select_parts_text_has_prefix("Alpha", "be"), "non-prefix text should not match")
-	testing.expect(t, !select_parts_text_has_prefix("Alpha", ""), "an empty prefix should not match")
+	options := [3]Select_Parts_Option{
+		{key=1, label="Charlie"},
+		{key=2, label="Éclair"},
+		{key=3, label="Alpha"},
+	}
+	groups := [1]Select_Parts_Group{{options=options[:]}}
+	state := Select_Parts_State{}
+	view := select_parts_popup_item_view(&state, groups[:])
+	testing.expect(t, alicorn.popup_typeahead_match(view, -1, "c") == 0,
+		"lowercase prefixes should match uppercase labels through the shared policy")
+	testing.expect(t, alicorn.popup_typeahead_match(view, -1, "é") == 1,
+		"Unicode case folding should match accented labels through the shared policy")
+	testing.expect(t, alicorn.popup_typeahead_match(view, -1, "be") == -1,
+		"non-prefix text should not match")
+	testing.expect(t, alicorn.popup_typeahead_match(view, -1, "") == -1,
+		"an empty prefix should not match")
 }
 
 @(test)

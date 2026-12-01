@@ -88,6 +88,8 @@ Select_State :: struct {
 	changed_trigger: Node_ID,
 	changed_key: u64,
 	typeahead: Popup_Typeahead_State,
+	// A successful type-ahead proposal is already reflected in active_key and
+	// active_index. This flag asks the next popup description to reveal it.
 	typeahead_pending: bool,
 }
 
@@ -321,11 +323,7 @@ select_refresh_options :: proc(
 		state.active_key = 0
 		return true
 	}
-	if state.typeahead_pending {
-		state.active_index = popup_typeahead_match(
-			select_popup_item_view(state), state.active_index, string(state.typeahead.bytes[:state.typeahead.length]),
-		)
-	} else if active := select_find_key(state, previous_active); active >= 0 && !state.option_disabled[active] {
+	if active := select_find_key(state, previous_active); active >= 0 && !state.option_disabled[active] {
 		state.active_index = active
 	} else {
 		state.active_index = select_first_active(state, selected_key)
@@ -641,8 +639,14 @@ select_handle_tab :: proc(rt: ^Runtime, reverse := false) -> bool {
 select_typeahead :: proc(rt: ^Runtime, text: string) -> bool {
 	if rt == nil || len(text) == 0 || !select_open_owned(rt, &rt.select) { return false }
 	state := &rt.select
-	_ = popup_typeahead_input(&state.typeahead, select_popup_item_view(state), text, state.active_index)
-	state.typeahead_pending = true
+	if index := popup_typeahead_input(&state.typeahead, select_popup_item_view(state), text, state.active_index); index >= 0 {
+		state.typeahead_pending = true
+		// Publish the logical target immediately so a key arriving before the
+		// next description activates it. Let the popup description perform the
+		// virtual-list reveal and focus handoff against its fresh projection.
+		state.active_index = index
+		state.active_key = state.option_keys[index]
+	}
 	invalidate_root(rt, "select type-ahead input")
 	return true
 }

@@ -3,6 +3,7 @@ package alicorn
 
 import "core:testing"
 import "core:fmt"
+import "core:mem"
 
 SELECT_TEST_OPTIONS :: [4]Select_Option{
 	{key=10, label="Alpha"},
@@ -405,8 +406,11 @@ test_select_large_list_scrolls_selected_option_into_view_and_typeahead_skips_dis
 	region = scroll_region_state(&rt, rt.select.scroll_node)
 	if target != 0 {
 		row := rt.nodes[target]
-		testing.expect(t, row.bounds.y >= region.viewport_bounds.y && row.bounds.y+row.bounds.h <= region.viewport_bounds.y+region.viewport_bounds.h,
-			"type-ahead should reveal the newly active option in the popup viewport")
+		visible := row.bounds.y >= region.viewport_bounds.y && row.bounds.y+row.bounds.h <= region.viewport_bounds.y+region.viewport_bounds.h
+		testing.expect(t, visible, fmt.tprintf(
+			"type-ahead should reveal the newly active option (active=%v index=%d row=%v viewport=%v offset=%v)",
+			rt.select.active_key, rt.select.active_index, row.bounds, region.viewport_bounds, region.offset_y,
+		))
 	}
 }
 
@@ -606,8 +610,10 @@ test_select_grouped_pointer_selection_reveal_and_disabled_groups :: proc(t: ^tes
 	_ = process_pointer(&rt, Pointer_Event{kind=.Up, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
 	_, _ = select_test_build_groups(&rt, groups[:], 206)
 	result, _ := select_test_build_groups(&rt, groups[:], 206)
-	testing.expect(t, result.changed && result.selected_key == 203 && !context_menu_is_open(&rt),
-		"pointer activation inside a later group should return that group's stable option key")
+	testing.expect(t, result.changed && result.selected_key == 203 && !context_menu_is_open(&rt), fmt.tprintf(
+		"pointer activation inside a later group should return key 203 (result=%v active=%v open=%v)",
+		result, rt.select.active_key, context_menu_is_open(&rt),
+	))
 }
 
 @(test)
@@ -703,6 +709,295 @@ test_popup_typeahead_matches_unicode_case_without_allocating_a_second_text_model
 		"type-ahead should compare Unicode letters without ASCII-only case handling")
 	testing.expect(t, popup_text_has_prefix("日本語", "日"),
 		"type-ahead should preserve exact matching for scripts without case")
+}
+
+@(test)
+test_popup_typeahead_restarts_after_full_buffer_capacity :: proc(t: ^testing.T) {
+	data := Popup_Typeahead_Test_Data{count=3}
+	data.labels[0] = "Apple"
+	data.labels[1] = "Apricot"
+	data.labels[2] = "Banana"
+	view := popup_typeahead_test_view(&data)
+	state := Popup_Typeahead_State{}
+	full_prefix: [POPUP_TYPEAHEAD_CAPACITY]u8
+	for &byte in full_prefix { byte = 'x' }
+
+	index := popup_typeahead_input(&state, view, string(full_prefix[:]), -1)
+	testing.expect(t, index == -1 && state.length == POPUP_TYPEAHEAD_CAPACITY,
+		"an unmatched full-length query should be retained without a match")
+	index = popup_typeahead_input(&state, view, "b", 0)
+	testing.expect(t, index == 2,
+		"a valid new prefix should restart even when the previous query filled the buffer")
+	testing.expect(t, state.length == 1 && state.bytes[0] == 'b',
+		"a successful capacity restart should replace the old query with the new prefix")
+}
+
+@(test)
+test_popup_typeahead_restarts_failed_prefix_and_preserves_valid_extensions :: proc(t: ^testing.T) {
+	data := Popup_Typeahead_Test_Data{count=3}
+	data.labels[0], data.labels[1], data.labels[2] = "Apple", "Apricot", "Banana"
+	view := popup_typeahead_test_view(&data)
+	state := Popup_Typeahead_State{}
+
+	index := popup_typeahead_input(&state, view, "a", -1)
+	testing.expect(t, index == 0, "the first matching prefix should select the first enabled item")
+	index = popup_typeahead_input(&state, view, "b", 0)
+	testing.expect(t, index == 2 && state.length == 1 && state.bytes[0] == 'b',
+		"a failed accumulated prefix should restart when the new text independently matches")
+
+	popup_typeahead_reset(&state)
+	_ = popup_typeahead_input(&state, view, "a", -1)
+	index = popup_typeahead_input(&state, view, "z", 0)
+	testing.expect(t, index == -1 && state.length == 2 && string(state.bytes[:state.length]) == "az",
+		"an unsuccessful restart should preserve the unmatched accumulated query")
+}
+
+@(test)
+test_popup_typeahead_cycles_matches_skips_disabled_and_handles_empty_views :: proc(t: ^testing.T) {
+	data := Popup_Typeahead_Test_Data{count=4}
+	data.labels[0], data.labels[1], data.labels[2], data.labels[3] = "Apple", "Apricot", "Art", "Banana"
+	view := popup_typeahead_test_view(&data)
+	state := Popup_Typeahead_State{}
+	index := popup_typeahead_input(&state, view, "a", 0)
+	testing.expect(t, index == 1, "prefix matching should move forward from the current item")
+	index = popup_typeahead_input(&state, view, "a", index)
+	testing.expect(t, index == 2, "repeated matching text should cycle to the next enabled match")
+	index = popup_typeahead_input(&state, view, "a", index)
+	testing.expect(t, index == 0, "matching items should wrap around")
+
+	data.disabled[1], data.disabled[2], data.disabled[3] = true, true, true
+	state = {}
+	index = popup_typeahead_input(&state, popup_typeahead_test_view(&data), "a", 0)
+	testing.expect(t, index == 0, "disabled matches should never be proposed")
+	data.disabled[0] = true
+	state = {}
+	index = popup_typeahead_input(&state, popup_typeahead_test_view(&data), "a", 0)
+	testing.expect(t, index == -1, "an entirely disabled collection should have no type-ahead match")
+
+	data.count = 0
+	state = {}
+	index = popup_typeahead_input(&state, popup_typeahead_test_view(&data), "a", 99)
+	testing.expect(t, index == -1 && popup_typeahead_match(popup_typeahead_test_view(&data), 99, "a") == -1,
+		"empty collections and stale indices should safely produce no match")
+}
+
+@(test)
+test_popup_typeahead_unicode_prefix_and_stale_index :: proc(t: ^testing.T) {
+	data := Popup_Typeahead_Test_Data{count=3}
+	data.labels[0], data.labels[1], data.labels[2] = "Éclair", "École", "日本語"
+	view := popup_typeahead_test_view(&data)
+	state := Popup_Typeahead_State{}
+	index := popup_typeahead_input(&state, view, "é", -1)
+	testing.expect(t, index == 0, "type-ahead should case-fold accented Unicode code points")
+	index = popup_typeahead_input(&state, view, "é", index)
+	testing.expect(t, index == 1, "Unicode prefixes should cycle through multiple matching options")
+	testing.expect(t, popup_typeahead_match(view, 999, "日") == 2,
+		"a stale active index should restart search from the first item")
+}
+
+@(test)
+test_popup_typeahead_exact_capacity_utf8_boundary_and_reset_reuse :: proc(t: ^testing.T) {
+	long_label: [POPUP_TYPEAHEAD_CAPACITY]u8
+	for &byte in long_label { byte = 'x' }
+	data := Popup_Typeahead_Test_Data{count=2}
+	data.labels[0] = string(long_label[:])
+	data.labels[1] = "Éclair"
+	view := popup_typeahead_test_view(&data)
+	state := Popup_Typeahead_State{}
+	index := popup_typeahead_input(&state, view, string(long_label[:]), -1)
+	testing.expect(t, index == 0 && state.length == POPUP_TYPEAHEAD_CAPACITY,
+		"exactly 64 committed bytes should fit and match")
+
+	popup_typeahead_reset(&state)
+	boundary_prefix: [POPUP_TYPEAHEAD_CAPACITY-1]u8
+	for &byte in boundary_prefix { byte = 'x' }
+	_ = popup_typeahead_input(&state, view, string(boundary_prefix[:]), -1)
+	index = popup_typeahead_input(&state, view, "🌍", -1)
+	testing.expect(t, index == -1 && state.length == POPUP_TYPEAHEAD_CAPACITY-1 && state.bytes[63] == 0,
+		"a multibyte code point that cannot fit must not be split or overwrite the old query")
+	popup_typeahead_reset(&state)
+	_ = popup_typeahead_input(&state, view, string(boundary_prefix[:]), -1)
+	index = popup_typeahead_input(&state, view, "é", -1)
+	testing.expect(t, index == 1 && state.length == 2 && string(state.bytes[:state.length]) == "é",
+		"a multibyte code point must not be split when it crosses the capacity boundary, and may restart a valid prefix")
+
+	popup_typeahead_reset(&state)
+	index = popup_typeahead_input(&state, view, "é", -1)
+	testing.expect(t, index == 1 && state.length == 2, "a reset buffer should accept a new Unicode query")
+	popup_typeahead_reset(&state)
+	index = popup_typeahead_input(&state, view, "x", -1)
+	testing.expect(t, index == 0 && state.length == 1,
+		"reset should allow the same state value to be reused with a different query")
+}
+
+@(test)
+test_popup_typeahead_is_allocation_free :: proc(t: ^testing.T) {
+	data := Popup_Typeahead_Test_Data{count=2}
+	data.labels[0], data.labels[1] = "Éclair", "Apple"
+	view := popup_typeahead_test_view(&data)
+	state := Popup_Typeahead_State{}
+	base_allocator := context.allocator
+	tracking: mem.Tracking_Allocator
+	mem.tracking_allocator_init(&tracking, base_allocator)
+	defer mem.tracking_allocator_destroy(&tracking)
+	context.allocator = mem.tracking_allocator(&tracking)
+	index := popup_typeahead_input(&state, view, "é", -1)
+	allocation_count := len(tracking.allocation_map)
+	context.allocator = base_allocator
+	testing.expect(t, index == 0 && allocation_count == 0,
+		"type-ahead matching should use only bounded stack and caller-owned storage")
+}
+
+@(test)
+test_select_typeahead_activation_uses_match_before_next_description :: proc(t: ^testing.T) {
+	options := [3]Select_Option{
+		{key=1, label="Apple"},
+		{key=2, label="Apricot"},
+		{key=3, label="Banana"},
+	}
+	rt := new_runtime(Rect{0, 0, 360, 240})
+	defer destroy_runtime(&rt)
+	_, trigger := select_test_build_options(&rt, options[:])
+	if trigger == 0 { testing.expect(t, false, "the type-ahead Select should be retained"); return }
+	node := rt.nodes[trigger]
+	x, y := node.bounds.x+node.bounds.w/2, node.bounds.y+node.bounds.h/2
+	_ = process_pointer(&rt, Pointer_Event{kind=.Down, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_ = process_pointer(&rt, Pointer_Event{kind=.Up, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_, _ = select_test_build_options(&rt, options[:])
+
+	_ = select_typeahead(&rt, "a")
+	_ = select_handle_key(&rt, .Activate)
+	result, _ := select_test_build_options(&rt, options[:])
+	testing.expect(t, result.changed && result.selected_key == 2 && !result.open,
+		"an activation delivered before another description should use the newly matched option")
+}
+
+@(test)
+test_select_typeahead_repeated_matches_cycle_before_pending_activation :: proc(t: ^testing.T) {
+	options := [3]Select_Option{
+		{key=1, label="Apple"},
+		{key=2, label="Apricot"},
+		{key=3, label="Banana"},
+	}
+	rt := new_runtime(Rect{0, 0, 360, 240})
+	defer destroy_runtime(&rt)
+	_, trigger := select_test_build_options(&rt, options[:])
+	if trigger == 0 { testing.expect(t, false, "the repeated-prefix Select should be retained"); return }
+	node := rt.nodes[trigger]
+	x, y := node.bounds.x+node.bounds.w/2, node.bounds.y+node.bounds.h/2
+	_ = process_pointer(&rt, Pointer_Event{kind=.Down, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_ = process_pointer(&rt, Pointer_Event{kind=.Up, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_, _ = select_test_build_options(&rt, options[:])
+
+	_ = select_typeahead(&rt, "a")
+	testing.expect(t, rt.select.active_key == 2, "the first prefix should advance to Apricot")
+	_ = select_typeahead(&rt, "a")
+	testing.expect(t, rt.select.active_key == 1,
+		"a repeated prefix should cycle from Apricot back to Apple before a description")
+	_ = select_handle_key(&rt, .Activate)
+	result, _ := select_test_build_options(&rt, options[:])
+	testing.expect(t, !result.open && !context_menu_is_open(&rt) && result.selected_key == 1,
+		"activation after repeated input should close on the last cycled item without advancing again")
+}
+
+@(test)
+test_select_typeahead_dynamic_disable_and_reopen_reset :: proc(t: ^testing.T) {
+	options := [3]Select_Option{
+		{key=1, label="Apple"},
+		{key=2, label="Apricot"},
+		{key=3, label="Banana"},
+	}
+	rt := new_runtime(Rect{0, 0, 360, 240})
+	defer destroy_runtime(&rt)
+	_, trigger := select_test_build_options(&rt, options[:])
+	if trigger == 0 { testing.expect(t, false, "the dynamic-options Select should be retained"); return }
+	node := rt.nodes[trigger]
+	x, y := node.bounds.x+node.bounds.w/2, node.bounds.y+node.bounds.h/2
+	_ = process_pointer(&rt, Pointer_Event{kind=.Down, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_ = process_pointer(&rt, Pointer_Event{kind=.Up, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_, _ = select_test_build_options(&rt, options[:])
+
+	_ = select_typeahead(&rt, "a")
+	testing.expect(t, rt.select.active_key == 2, "type-ahead should make Apricot the logical active option immediately")
+	options[1].disabled = true
+	_, _ = select_test_build_options(&rt, options[:])
+	testing.expect(t, rt.select.active_key == 1 && !rt.select.option_disabled[rt.select.active_index],
+		"refreshing options should reconcile a newly disabled active item without replaying the old query")
+
+	_ = select_handle_key(&rt, .Cancel)
+	_, _ = select_test_build_options(&rt, options[:])
+	node = rt.nodes[trigger]
+	x, y = node.bounds.x+node.bounds.w/2, node.bounds.y+node.bounds.h/2
+	_ = process_pointer(&rt, Pointer_Event{kind=.Down, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_ = process_pointer(&rt, Pointer_Event{kind=.Up, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_, _ = select_test_build_options(&rt, options[:])
+	_ = select_typeahead(&rt, "p")
+	_, _ = select_test_build_options(&rt, options[:])
+	testing.expect(t, rt.select.active_key == 1,
+		"closing and reopening should reset the previous prefix before accepting new text")
+}
+
+@(test)
+test_select_ignored_full_prefix_does_not_move_focus_and_valid_input_restarts :: proc(t: ^testing.T) {
+	options := [3]Select_Option{
+		{key=1, label="Apple"},
+		{key=2, label="Apricot"},
+		{key=3, label="Banana"},
+	}
+	rt := new_runtime(Rect{0, 0, 360, 240})
+	defer destroy_runtime(&rt)
+	_, trigger := select_test_build_options(&rt, options[:])
+	if trigger == 0 { testing.expect(t, false, "the bounded-prefix Select should be retained"); return }
+	node := rt.nodes[trigger]
+	x, y := node.bounds.x+node.bounds.w/2, node.bounds.y+node.bounds.h/2
+	_ = process_pointer(&rt, Pointer_Event{kind=.Down, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_ = process_pointer(&rt, Pointer_Event{kind=.Up, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_, _ = select_test_build_options(&rt, options[:])
+
+	full_prefix: [POPUP_TYPEAHEAD_CAPACITY]u8
+	for &byte in full_prefix { byte = 'x' }
+	_ = select_typeahead(&rt, string(full_prefix[:]))
+	_, _ = select_test_build_options(&rt, options[:])
+	testing.expect(t, rt.select.active_key == 1,
+		"an unmatched accepted prefix should leave active focus unchanged during reconciliation")
+	_ = select_typeahead(&rt, "z")
+	_, _ = select_test_build_options(&rt, options[:])
+	testing.expect(t, rt.select.active_key == 1,
+		"input ignored at capacity must not replay the previous query or move focus during reconciliation")
+
+	_ = select_typeahead(&rt, "b")
+	testing.expect(t, rt.select.active_key == 3,
+		"a matching character should restart a full unmatched prefix immediately")
+	_, _ = select_test_build_options(&rt, options[:])
+	testing.expect(t, rt.select.active_key == 3 && rt.focused == select_test_row(&rt, "Banana"),
+		"the capacity restart should remain the active focused option after reconciliation")
+}
+
+Popup_Typeahead_Test_Data :: struct {
+	labels:   [8]string,
+	disabled: [8]bool,
+	count:    int,
+}
+
+@(private)
+popup_typeahead_test_enabled :: proc(data: rawptr, index: int) -> bool {
+	items := cast(^Popup_Typeahead_Test_Data)data
+	return items != nil && index >= 0 && index < items.count && !items.disabled[index]
+}
+
+@(private)
+popup_typeahead_test_label :: proc(data: rawptr, index: int) -> string {
+	items := cast(^Popup_Typeahead_Test_Data)data
+	if items == nil || index < 0 || index >= items.count { return "" }
+	return items.labels[index]
+}
+
+@(private)
+popup_typeahead_test_view :: proc(data: ^Popup_Typeahead_Test_Data) -> Popup_Item_View {
+	return Popup_Item_View{
+		navigation=Roving_View{count=data.count, enabled=popup_typeahead_test_enabled, data=rawptr(data)},
+		label=popup_typeahead_test_label,
+	}
 }
 
 @(test)

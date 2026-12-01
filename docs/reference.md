@@ -1762,8 +1762,13 @@ accumulated query no longer matches but the new input does. It skips disabled
 items, wraps after the current index, allocates nothing, and returns only an
 index proposal. The caller still owns active identity, focus, reveal,
 activation, invalidation, and when to call `popup_typeahead_reset` (normally on
-close and reopen). Matching lowercases Unicode code points but does not apply
-locale-specific collation or canonical normalization.
+close and reopen). Apply a returned index immediately so activation arriving
+before the next description uses the matched item. `-1` means there is no
+current match; it must not be replayed as a pending navigation request. If no
+whole UTF-8 code point fits in the remaining buffer, a new matching prefix can
+still replace the full query; otherwise the prior query is left intact.
+Matching lowercases Unicode code points but does not apply locale-specific
+collation or canonical normalization.
 
 This is a policy helper, not a popup lifecycle or event router. Built-in
 Select and context menus share Alicorn's retained context-menu layer; the

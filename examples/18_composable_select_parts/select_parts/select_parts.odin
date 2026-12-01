@@ -106,6 +106,8 @@ Select_Parts_State :: struct {
 	style_environment: alicorn.Style_Environment,
 
 	typeahead: alicorn.Popup_Typeahead_State,
+	// A successful match is applied to active_key immediately; the next
+	// virtual-list description consumes this flag to reveal the active row.
 	typeahead_pending: bool,
 
 	option_nodes: [MAX_OPTIONS]alicorn.Node_ID,
@@ -562,16 +564,9 @@ select_parts_process_input :: proc(
 			continue
 		}
 		if event.kind != .Key { continue }
-		if state.typeahead_pending {
-			state.typeahead_pending = false
-			if index := alicorn.popup_typeahead_match(
-				select_parts_popup_item_view(state, groups),
-				state.active_index,
-				string(state.typeahead.bytes[:state.typeahead.length]),
-			); index >= 0 {
-				_ = select_parts_set_active(rt, state, groups, index)
-			}
-		}
+		// Type-ahead updates active_key when committed text arrives. Do not
+		// replay its prefix here: the current key acts on that already-active
+		// item, even when text and key events were batched before this frame.
 		#partial switch event.key {
 		case .Escape:
 			select_parts_close(ctx, state, .Trigger)
@@ -607,8 +602,8 @@ select_parts_text :: proc(
 		text,
 		state.active_index,
 	)
-	state.typeahead_pending = true
 	if index >= 0 {
+		state.typeahead_pending = true
 		_ = select_parts_set_active(rt, state, groups, index)
 	}
 	alicorn.invalidate_root(rt, "select parts type-ahead input")
