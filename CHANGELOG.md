@@ -249,6 +249,10 @@ This section covers every commit from the v0.2.3 tag through `d20170e`. The
 
 ### Changed
 
+- **Hello example.** The starter now demonstrates only app-owned state, retained
+  rendering, and `ui.run`; a stable explicit key preserves the count button's
+  identity as its label changes. It no longer registers an optional application
+  keyboard callback for ordinary button interaction.
 - **AliKit dependency.** The gallery's AliKit dependency is reproducible from
   its lock:
   - **Default checkout:** `.deps/alicorn-kit` must be at the locked revision and

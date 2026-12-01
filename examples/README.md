@@ -63,7 +63,8 @@ build. Program arguments follow the example name on the shell runner and use
 
 ## Try each lesson
 
-1. In `01_hello`, change the greeting or button label, then click **Increment**.
+1. In `01_hello`, change the greeting or count label, then activate the count
+   button.
 2. In `02_form`, edit the name, toggle the checkbox, adjust the slider, and
    compare the application-owned values shown at the bottom.
 3. In `03_async_list`, watch 500-row pages arrive, scroll while they load, and

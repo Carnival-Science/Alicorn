@@ -137,8 +137,8 @@ with `DevicePoll is not declared by wgpu`. See [Development](development.md).
 
 ## 3. Run the native starter app
 
-The starter has an **Increment** button and displays its count. Run the command
-for your platform:
+The starter's button displays the count and increments it when activated. Run
+the command for your platform:
 
 ```powershell
 .\tools\native_hello.ps1
