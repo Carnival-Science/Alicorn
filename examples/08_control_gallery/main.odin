@@ -61,17 +61,17 @@ GALLERY_ACTION_DUPLICATE :: alicorn.Action_ID(0x181302)
 GALLERY_ACTION_DELETE :: alicorn.Action_ID(0x181303)
 
 Section :: enum u8 {
-	Overview,
+	Workbench,
 	Controls,
 	Collections,
-	Layout,
+	Surfaces,
 	Overlays,
 	Motion,
 	AliKit,
 	Count,
 }
 
-Theme_Choice :: enum u8 { Ember, Light, Default, Custom }
+Theme_Choice :: enum u8 { Ember, Paper, Hardware, Default, Custom }
 
 // This fixture deliberately keeps Runtime-owned theme values separate from
 // application-authored description values. It is not a general style model.
@@ -144,13 +144,10 @@ GALLERY_SECTION_TITLES := [GALLERY_SECTION_COUNT]string{
 	"Workbench",
 	"Controls",
 	"Collections",
-	"Layout & surfaces",
+	"Surfaces",
 	"Overlays",
-	"Styles & motion",
-	"AliKit components",
-}
-GALLERY_SECTION_TAB_LABELS := [GALLERY_SECTION_COUNT]string{
-	"Workbench", "Controls", "Lists", "Layout", "Dialogs", "Styles", "AliKit",
+	"Motion & themes",
+	"Components",
 }
 
 GALLERY_ICONS := [15]Icon_Caption{
@@ -243,19 +240,40 @@ App :: struct {
 	pending_notice_dismiss: bool,
 
 	motion_choice: int,
+
+	// Signal workbench. The oscillator and transport are plain values; the
+	// plot republishes retained geometry after layout when they change.
 	signal_preset:     Signal_Preset,
-	signal_position:   int,
 	signal_show_grid:  bool,
 	signal_surface:    alicorn.Node_ID,
-	signal_accent:     ui.Color,
-	signal_grid_color: ui.Color,
-	signal_plot:      Signal_Plot,
+	signal_plot:       Signal_Plot,
+	frequency:         f32,
+	phase:             f32,
+	playhead_ms:       f32,
+	scrubbing:         bool,
+	playing:           bool,
+	knob_drag:         Knob_Drag,
+
+	// Surfaces page XY pad, driven by scoped pointer capture.
+	pad_x, pad_y:      f32,
+	pad_dragging:      bool,
+	pad_cancelled:     int,
+
+	// Treatments: three registered themes plus their typed layout specs.
+	roles:             Gallery_Roles,
+	materials:         [3]alicorn.Material_ID,
+	treatment_themes:  [Treatment]alicorn.Style_Theme_ID,
+	reduce_motion:     bool,
+	show_inspector:    bool,
+	custom_notices:    bool,
+	custom_notices_installed: bool,
+	sample_rate:       int,
+	preview_active:    bool,
+	preview_treatment: Treatment,
+	grid_sort:         Grid_Sort,
 
 	theme_choice:          Theme_Choice,
 	theme_choice_explicit: bool,
-	ember_theme:           alicorn.Style_Theme_ID,
-	light_theme:           alicorn.Style_Theme_ID,
-	surface_theme:   alicorn.Style_Theme_ID,
 	registered_theme: alicorn.Style_Theme_ID,
 	theme_generation: u64,
 	theme_status:    [256]u8,
@@ -280,6 +298,8 @@ App :: struct {
 	geometry_ready:   bool,
 	geometry_width:   f32,
 	geometry_height:  f32,
+	geometry_accent:  alicorn.Color,
+	geometry_cutoff:  f32,
 
 	// Worker-owned theme compilation. The result bytes are published under a
 	// mutex; the borrowed waker only requests an application-thread callback.
@@ -392,14 +412,11 @@ gallery_drag_status_text :: proc(app: ^App) -> string {
 
 gallery_active_theme :: proc(app: ^App) -> alicorn.Style_Theme_ID {
 	switch app.theme_choice {
-	case .Ember:
-		return app.ember_theme
-	case .Default:
-		return 0
-	case .Light:
-		return app.light_theme
-	case .Custom:
-		return app.registered_theme
+	case .Ember: return app.treatment_themes[.Ember]
+	case .Paper: return app.treatment_themes[.Paper]
+	case .Hardware: return app.treatment_themes[.Hardware]
+	case .Default: return 0
+	case .Custom: return app.registered_theme
 	}
 	return 0
 }
@@ -778,35 +795,41 @@ gallery_typed_style_candidate_adopt :: proc(app: ^App, rt: ^alicorn.Runtime, can
 }
 
 gallery_generate_geometry :: proc(app: ^App, rt: ^alicorn.Runtime) {
-	if app == nil || rt == nil || app.geometry_surface == 0 || app.geometry_ready { return }
+	if app == nil || rt == nil || app.geometry_surface == 0 || app.section != .Surfaces { return }
 	surface, ok := alicorn.gpu_surface_context(rt, app.geometry_surface)
 	if !ok || surface.logical_bounds.w <= 0 || surface.logical_bounds.h <= 0 { return }
-	width := min(surface.logical_bounds.w, 520)
-	height := max(surface.logical_bounds.h, 40)
-	app.geometry_width = surface.logical_bounds.w
-	app.geometry_height = surface.logical_bounds.h
-	rectangles: [24]alicorn.GPU_Surface_Filled_Rectangle
+	accent, grid, _ := gallery_signal_colors(app, rt)
+	if app.geometry_ready && accent == app.geometry_accent && app.pad_x == app.geometry_cutoff { return }
+	width := surface.logical_bounds.w
+	height := surface.logical_bounds.h
+	width_changed := width != app.geometry_width
+	app.geometry_width = width
+	app.geometry_height = height
+	rectangles: [48]alicorn.GPU_Surface_Filled_Rectangle
 	bars := len(rectangles)
-	gap := f32(3)
+	gap := f32(2)
 	bar_width := max((width-f32(bars-1)*gap)/f32(bars), 1)
-	accent := alicorn.Color{0.32, 0.62, 0.95, 1}
-	muted := alicorn.Color{0.24, 0.30, 0.40, 1}
+	muted := grid
+	cutoff := app.pad_x
 	for index in 0..<bars {
-		height_fraction := 0.18 + 0.68*f32((index*37+13)%100)/100
-		bar_height := height*height_fraction
+		t := f32(index)/f32(bars-1)
+		// A pink-noise slope shaped by the pad's low-pass cutoff.
+		level := 0.82 - 0.38*t + 0.08*math.sin(t*23)
+		if t > cutoff { level *= max(1-(t-cutoff)*3.2, 0.06) }
+		bar_height := max(height*0.72*level, 2)
 		rectangles[index] = alicorn.GPU_Surface_Filled_Rectangle{
 			bounds=alicorn.Rect{f32(index)*(bar_width+gap), height-bar_height, bar_width, bar_height},
-			color=accent if index%4 == 0 else muted,
+			color=accent if t <= cutoff else muted,
 		}
 	}
 	segments := [1]alicorn.GPU_Surface_Line_Segment{{
-		start={0, height-1},
-		end={width, height-1},
-		thickness=1,
-		color=muted,
+		start={cutoff*width, 24}, end={cutoff*width, height}, thickness=1, color=accent,
 	}}
 	if alicorn.gpu_surface_update_geometry_with_rectangles(rt, app.geometry_surface, rectangles[:], segments[:], nil) {
 		app.geometry_ready = true
+		app.geometry_accent = accent
+		app.geometry_cutoff = cutoff
+		if width_changed { alicorn.invalidate_root(rt, "Place spectrum labels in the resized surface") }
 	}
 }
 
@@ -857,15 +880,24 @@ gallery_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
 		}
 	}
 
+	// Presentation callbacks are installed between descriptions.
+	if app.custom_notices != app.custom_notices_installed {
+		callback: alicorn.Notice_Presentation_Proc = nil
+		if app.custom_notices { callback = gallery_notice_presentation }
+		if alicorn.notice_set_presentation(rt, rawptr(app), callback) || !app.custom_notices {
+			app.custom_notices_installed = app.custom_notices
+		}
+	}
 	if app.pending_notice {
 		app.pending_notice = false
 		_ = alicorn.notice_post(rt, alicorn.Notice{
 			id="gallery-status",
-			title="Control Gallery",
-			message="Notices are persistent until dismissed or resolved by the application.",
+			title="Export finished",
+			message=fmt.tprintf("%s rendered at %s.", gallery_record_label(app, app.selected_record), GALLERY_SAMPLE_RATES[app.sample_rate]),
 			severity=.Success,
 			lifetime=.Persistent,
 			placement=.Toast,
+			style_environment=alicorn.Style_Environment{theme=gallery_active_theme(app)},
 		}, 0)
 	}
 	if app.pending_notice_dismiss {
@@ -926,10 +958,10 @@ gallery_drag :: proc(app: ^App, rt: ^alicorn.Runtime, event: alicorn.Drag_Event)
 
 gallery_menu_command :: proc(app: ^App, rt: ^alicorn.Runtime, command: alicorn.Action_ID) {
 	switch command {
-	case GALLERY_ACTION_OVERVIEW: gallery_set_section(app, rt, .Overview)
+	case GALLERY_ACTION_OVERVIEW: gallery_set_section(app, rt, .Workbench)
 	case GALLERY_ACTION_CONTROLS: gallery_set_section(app, rt, .Controls)
 	case GALLERY_ACTION_COLLECTIONS: gallery_set_section(app, rt, .Collections)
-	case GALLERY_ACTION_LAYOUT: gallery_set_section(app, rt, .Layout)
+	case GALLERY_ACTION_LAYOUT: gallery_set_section(app, rt, .Surfaces)
 	case GALLERY_ACTION_OVERLAYS: gallery_set_section(app, rt, .Overlays)
 	case GALLERY_ACTION_MOTION: gallery_set_section(app, rt, .Motion)
 	case GALLERY_ACTION_ALIKIT: gallery_set_section(app, rt, .AliKit)
@@ -958,156 +990,7 @@ gallery_apply_command :: proc(app: ^App, command: alicorn.Action_ID) {
 	}
 }
 
-gallery_record_label :: proc(app: ^App, record_id: int) -> string {
-	label := fmt.tprintf("Record %03d · %s", record_id+1, "stable")
-	if app != nil && app.renamed_record && record_id == app.selected_record {
-		return fmt.tprintf("Record %03d · renamed", record_id+1)
-	}
-	return label
-}
 
-gallery_section_content :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.key_scope(ctx, u64(int(app.section)+1)) {
-		switch app.section {
-		case .Overview: gallery_showcase(app, ctx)
-		case .Controls: gallery_controls(app, ctx)
-		case .Collections: gallery_collections(app, ctx)
-		case .Layout: gallery_layout(app, ctx)
-		case .Overlays: gallery_overlays_section(app, ctx)
-		case .Motion: gallery_motion_themes(app, ctx)
-		case .AliKit: gallery_alikit_components(app, ctx)
-		case .Count:
-		}
-	}
-}
-
-gallery_navigation :: proc(app: ^App, ctx: ^ui.UI) {
-	if ctx.runtime.viewport.w < GALLERY_COMPACT_NAV_WIDTH {
-		options: [GALLERY_SECTION_COUNT]alicorn.Select_Option
-		for title, index in GALLERY_SECTION_TITLES {
-			options[index] = alicorn.Select_Option{key=u64(index+1), label=title}
-		}
-		choice := alicorn.select_control(
-			ctx,
-			"gallery-section-select",
-			"Section",
-			options[:],
-			u64(int(app.section)+1),
-			style=ui.layout_style(width=-1, height=34),
-		)
-		if choice.changed && choice.selected_key > 0 && choice.selected_key <= GALLERY_SECTION_COUNT {
-			app.section = Section(choice.selected_key-1)
-		}
-		return
-	}
-
-	items: [GALLERY_SECTION_COUNT]alicorn.Tab_Bar_Item
-	for title, index in GALLERY_SECTION_TAB_LABELS {
-		items[index] = alicorn.Tab_Bar_Item{
-			key=ui.key_u64(u64(index+1)),
-			label=title,
-			selected=app.section == Section(index),
-			tooltip=GALLERY_SECTION_TITLES[index],
-		}
-	}
-	compact_height := ctx.runtime.viewport.h < GALLERY_COMPACT_HEIGHT
-	bar_height := f32(40) if !compact_height else 34
-	min_tab_width := f32(82) if ctx.runtime.viewport.w >= 820 else 64
-	max_tab_width := f32(134) if ctx.runtime.viewport.w >= 820 else 100
-	result := alicorn.tab_bar(
-		ctx,
-		"gallery-sections",
-		items[:],
-		options=alicorn.Tab_Bar_Options{
-			min_tab_width=min_tab_width, max_tab_width=max_tab_width, height=bar_height, gap=2,
-			presentation=.Compact, appearance=.Connected,
-			selected_fill=alicorn.style_color(ctx, .Surface),
-			selected_text=alicorn.style_color(ctx, .Text), selected_fill_set=true,
-		},
-		style=ui.layout_style(.Row, height=bar_height, clip=true),
-	)
-	if result.action == .Select && result.item_index >= 0 && result.item_index < GALLERY_SECTION_COUNT {
-		app.section = Section(result.item_index)
-	}
-}
-
-gallery_header :: proc(app: ^App, ctx: ^ui.UI) {
-	compact_height := ctx.runtime.viewport.h < GALLERY_COMPACT_HEIGHT
-	header_height := f32(70) if !compact_height else 48
-	icon_extent := f32(42) if !compact_height else 34
-	title_size := f32(27) if !compact_height else 22
-	if ui.row(ctx, key="gallery-header", height=header_height, gap=13, align=.Center) {
-		if ctx.runtime.viewport.w >= 460 {
-			if ui.panel(ctx, width=icon_extent, height=icon_extent, radius=13, align=.Center, justify=.Center,
-				fill=alicorn.style_color(ctx, .Subtle_Surface), material=app.kit_gallery_material,
-				physical_height=1, label="Alicorn") {
-				_ = ui.icon(ctx, .Radio_Selected, size=icon_extent*0.55, color_role=.Accent)
-			}
-		}
-		if ui.column(ctx, grow=1, gap=1) {
-			ui.text(ctx, "ALICORN  /  NATIVE UI", size=10, color=alicorn.style_color(ctx, .Accent),
-				text_style=alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_SEMIBOLD, overflow=.Ellipsis})
-			ui.text(ctx, "Control Gallery", size=title_size,
-				text_style=alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_BOLD, overflow=.Ellipsis})
-		}
-		if ui.row(ctx, width=174, height=36, gap=6, align=.Center, label="Gallery palette") {
-			if ui.button(ctx, "Ember", key="header-ember", width=84, height=34, variant=.Toolbar,
-				state=ui.Button_State{selected=app.theme_choice == .Ember}) {
-				gallery_choose_theme(app, ctx, .Ember)
-			}
-			if ui.button(ctx, "Paper", key="header-paper", width=84, height=34, variant=.Toolbar,
-				state=ui.Button_State{selected=app.theme_choice == .Light}) {
-				gallery_choose_theme(app, ctx, .Light)
-			}
-		}
-	}
-}
-
-gallery_footer :: proc(ctx: ^ui.UI, compact: bool) {
-	height := f32(20) if !compact else 18
-	text_size := f32(11) if !compact else 10
-	if ui.row(ctx, height=height, gap=12, align=.Center) {
-		muted := alicorn.style_color(ctx, .Muted_Text)
-		shortcut :: "⌘1–7" when ODIN_OS == .Darwin else "Ctrl+1–7"
-		ui.text(ctx, shortcut + "  Switch sections", size=text_size, color=muted,
-			style=ui.layout_style(.Row, grow=1), text_style=alicorn.Text_Style{overflow=.Ellipsis})
-		ui.text(ctx, "ODIN  ·  SDL_GPU", size=text_size, font=.Monospace, color=muted)
-	}
-}
-
-render :: proc(app: ^App, ctx: ^ui.UI) {
-	theme_id := gallery_active_theme(app)
-	scope := alicorn.Style_Environment_Scope{}
-	if theme_id != 0 {
-		scope = alicorn.style_environment_push(ctx, alicorn.Style_Environment{theme=theme_id})
-	}
-
-	compact := ctx.runtime.viewport.w < 820 || ctx.runtime.viewport.h < GALLERY_COMPACT_HEIGHT
-	outer_gap := f32(9) if !compact else 6
-	if ui.panel(ctx, grow=1, padding=12 if compact else 22, gap=outer_gap, clip=true,
-		fill=alicorn.style_color(ctx, .Window_Background), label="Control Gallery") {
-		gallery_header(app, ctx)
-		if ui.column(ctx, grow=1, clip=true) {
-			gallery_navigation(app, ctx)
-			if ui.panel(ctx, key="gallery-workspace", grow=1, clip=true,
-				corner_radii={top_right=14, bottom_right=14, bottom_left=14}, label="Gallery workspace") {
-				region := alicorn.scroll_region_begin(ctx, key=ui.key_u64(u64(int(app.section)+1)),
-					content_height_auto=true, line_height=28,
-					style=ui.layout_style(.Column, grow=1, clip=true),
-					label="Gallery section content", axes=.Vertical, focusable=true)
-				if region.id != 0 {
-					if ui.column(ctx, gap=12 if compact else 16, padding=12 if compact else 18, label="gallery-section") {
-						gallery_section_content(app, ctx)
-					}
-					alicorn.scroll_region_end(ctx)
-				}
-			}
-		}
-		gallery_footer(ctx, compact)
-	}
-
-	if scope.active { alicorn.style_environment_pop(ctx, scope) }
-}
 
 gallery_window_appearance :: proc(state: rawptr, rt: ^alicorn.Runtime) -> alicorn.Window_Chrome_Appearance {
 	app := cast(^App)state
@@ -1120,18 +1003,6 @@ gallery_window_appearance :: proc(state: rawptr, rt: ^alicorn.Runtime) -> alicor
 	}
 }
 
-gallery_palette :: proc(hex_colors: [alicorn.STYLE_COLOR_ROLE_COUNT]u32) -> alicorn.Style_Theme {
-	palette := alicorn.DEFAULT_STYLE_THEME
-	for hex, role in hex_colors { palette.colors[role] = ui.rgb(hex) }
-	variants := [4]alicorn.Button_Variant{.Default, .Primary, .Toolbar, .Danger}
-	for variant in variants {
-		recipe := &palette.button_recipes.recipes[int(variant)]
-		recipe.shape = alicorn.surface_shape_uniform_corner_radius(6)
-		recipe.state_transitions.hovered.surface = alicorn.Style_Transition{duration=120*time.Millisecond, easing=.Ease}
-	}
-	return palette
-}
-
 gallery_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	if app == nil || rt == nil { return }
 	app.allocator = context.allocator
@@ -1141,43 +1012,8 @@ gallery_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
 		app.record_ids_initialized = true
 	}
 
-	// Register two palettes over the built-in component recipes.
-	ember_colors := [alicorn.STYLE_COLOR_ROLE_COUNT]u32{
-		0x191615, 0x272220, 0x352B26, 0x1D1918, // window, surface, subtle, editor
-		0xFAEEE1, 0xC2B1A4, 0xF0B681, 0xF8C69A, 0xDDA26E, 0x261711, // text and accent
-		0x785034, 0xFAD69F, 0xFAD69F, 0x58473D, 0x994542, 0x87B397,
-		0x272220, 0x746257,
-	}
-	app.ember_theme = alicorn.style_theme_register(rt, gallery_palette(ember_colors))
-
-	light_colors := [alicorn.STYLE_COLOR_ROLE_COUNT]u32{
-		0xEBE2D6, 0xFAF5EC, 0xF1E3D2, 0xFFF9F1,
-		0x2B201B, 0x6B554B, 0x9A481E, 0x813713, 0x682B12, 0xFFFFFF,
-		0xDFC3A8, 0x883F20, 0x704026, 0xC8AE9A, 0x9C3434, 0x366B52,
-		0xEFE4D8, 0xA99282,
-	}
-	app.light_theme = alicorn.style_theme_register(rt, gallery_palette(light_colors))
-
-	// One scoped theme carries namespaced extension colors for gradient and
-	// shape demos. The runtime copies tokens and bindings on registration.
-	surface_theme := alicorn.DEFAULT_STYLE_THEME
-	surface_theme.color_tokens = {
-		alicorn.Color{0.12, 0.38, 0.62, 1},
-		alicorn.Color{0.08, 0.70, 0.68, 1},
-		alicorn.Color{0.96, 0.60, 0.24, 1},
-		alicorn.Color{0.62, 0.42, 0.92, 1},
-	}
-	start_role := alicorn.style_extension_color_role_id("app.gallery.surface", "gradient.start")
-	end_role := alicorn.style_extension_color_role_id("app.gallery.surface", "gradient.end")
-	arc_role := alicorn.style_extension_color_role_id("app.gallery.surface", "arc")
-	ring_role := alicorn.style_extension_color_role_id("app.gallery.surface", "ring")
-	surface_theme.extension_color_roles = {
-		alicorn.Style_Extension_Color_Role_Binding{start_role, alicorn.Style_Color_Token_ID(1)},
-		alicorn.Style_Extension_Color_Role_Binding{end_role, alicorn.Style_Color_Token_ID(2)},
-		alicorn.Style_Extension_Color_Role_Binding{arc_role, alicorn.Style_Color_Token_ID(3)},
-		alicorn.Style_Extension_Color_Role_Binding{ring_role, alicorn.Style_Color_Token_ID(4)},
-	}
-	app.surface_theme = alicorn.style_theme_register(rt, surface_theme)
+	// Ember, Paper, and Hardware register complete themes and materials.
+	gallery_register_treatments(app, rt)
 
 	// One subtle analytic material is reused by the hero and showcase cards.
 	// Flat controls keep their default zero-cost recipes.
@@ -1281,13 +1117,21 @@ main :: proc() {
 	if !ok { return }
 	app := App{
 		name=name,
-		gain=0.65,
 		density_key=2,
 		selected_record=41,
 		record_count=GALLERY_RECORD_COUNT,
 		selected_order=0,
 		active_doc=0,
 		motion_choice=0,
+		signal_preset=.Sine,
+		playing=true,
+		signal_show_grid=true,
+		frequency=440,
+		phase=0,
+		playhead_ms=GALLERY_WINDOW_MS*0.5,
+		pad_x=0.62,
+		pad_y=0.38,
+		gain=0.75,
 		kit_progress_value=64,
 		kit_segmented_value=1,
 		kit_radio_value=2,
@@ -1313,20 +1157,17 @@ main :: proc() {
 		},
 		typed_style_generation=1,
 		typed_style_provenance=gallery_typed_style_default_provenance(),
-		signal_preset=.Harmonic,
-		signal_position=1,
-		signal_show_grid=true,
 		docs={
 			{title="main.odin", open=true, dirty=true},
 			{title="theme.json", open=true, dirty=false},
 			{title="README.md", open=true, dirty=false},
 		},
 		order={
-			{id=1, label="Foundations"},
-			{id=2, label="Controls"},
-			{id=3, label="Collections"},
-			{id=4, label="Layout"},
-			{id=5, label="Overlays"},
+			{id=1, label="Oscillator"},
+			{id=2, label="Filter"},
+			{id=3, label="Drive"},
+			{id=4, label="Delay"},
+			{id=5, label="Output"},
 		},
 	}
 	for argument in os.args {
@@ -1342,8 +1183,11 @@ main :: proc() {
 			}
 		} else if strings.has_prefix(argument, "--theme=") {
 			switch strings.trim_prefix(argument, "--theme=") {
-			case "light":
-				app.theme_choice = .Light
+			case "light", "paper":
+				app.theme_choice = .Paper
+				app.theme_choice_explicit = true
+			case "hardware":
+				app.theme_choice = .Hardware
 				app.theme_choice_explicit = true
 			case "custom":
 				app.theme_choice = .Custom
@@ -1378,4 +1222,8 @@ main :: proc() {
 		window_decorations=.Integrated_Title_Bar,
 		window_chrome_appearance=gallery_window_appearance,
 	)
+}
+
+gallery_notice_presentation :: proc(state: rawptr, ctx: ^ui.UI, notice: alicorn.Notice_Presentation_View) -> alicorn.Notice_Presentation_Event {
+	return gallery_notice_card(state, ctx, notice)
 }

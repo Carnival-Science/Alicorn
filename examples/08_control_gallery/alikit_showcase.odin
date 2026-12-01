@@ -26,68 +26,30 @@ GALLERY_KIT_QUALITY := [3]kit_radio.Option{
 }
 
 gallery_alikit_components :: proc(app: ^App, ctx: ^ui.UI) {
-	gallery_section_intro(
-		ctx,
-		"AliKit components",
-		"Reusable controls built on Alicorn: real component state, keyboard behavior, semantics, and replaceable visual parts.",
-	)
-
-	if ui.panel(ctx, key=ui.key_string("alikit-intro-card"), padding=18, gap=10,
-		fill=alicorn.style_color(ctx, .Subtle_Surface), radius=16,
-		material=app.kit_gallery_material, physical_height=1.0,
-		stroke=ui.border(1, alicorn.style_color(ctx, .Border)), label="AliKit component library") {
-		if ui.row(ctx, gap=12, align=.Center, justify=.Space_Between) {
-			if ui.column(ctx, grow=1, gap=3) {
-				ui.text(ctx, "Composed behaviors. Familiar Alicorn controls.", size=18,
-					text_style=alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_SEMIBOLD})
-				ui.text(ctx, "AliKit adds no second runtime or widget tree. Each preview below is a live package component.",
-					size=12, color=alicorn.style_color(ctx, .Muted_Text),
-					text_style=alicorn.Text_Style{overflow=.Wrap})
-			}
-			ui.text(ctx, "ALIKIT  58E8E01", size=10, font=.Monospace,
-				color=alicorn.style_color(ctx, .Accent), decorative=true)
-		}
-	}
-
-	if ctx.runtime.viewport.w >= GALLERY_TWO_COLUMN_WIDTH {
-		if ui.row(ctx, key=ui.key_string("alikit-demo-columns"), gap=14,
-			height=alicorn.LAYOUT_SIZE_FIT_CONTENT, align=.Start) {
-			if ui.column(ctx, grow=gallery_section_column_grow(ctx), gap=14) {
-				gallery_alikit_selection_card(app, ctx)
-				gallery_alikit_notice_card(app, ctx)
-			}
-			if ui.column(ctx, grow=gallery_section_column_grow(ctx), gap=14) {
-				gallery_alikit_progress_card(app, ctx)
-				gallery_alikit_dialog_card(app, ctx)
-			}
-		}
-	} else {
-		if ui.column(ctx, key=ui.key_string("alikit-demo-stack"), gap=14,
-			height=alicorn.LAYOUT_SIZE_FIT_CONTENT) {
+	spec := gallery_spec(app)
+	gallery_page_title(app, ctx, "Components",
+		"AliKit packages composed from the same public primitives, pinned at 58e8e01.")
+	wide := gallery_wide(app, ctx)
+	if gallery_columns(ctx, "alikit-demo-columns", wide, spec.section_gap) {
+		if ui.column(ctx, grow=1 if wide else 0, gap=spec.section_gap) {
 			gallery_alikit_selection_card(app, ctx)
-			gallery_alikit_progress_card(app, ctx)
 			gallery_alikit_notice_card(app, ctx)
+		}
+		if ui.column(ctx, grow=1 if wide else 0, gap=spec.section_gap) {
+			gallery_alikit_progress_card(app, ctx)
 			gallery_alikit_dialog_card(app, ctx)
 		}
 	}
 }
 
 gallery_alikit_selection_card :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.panel(ctx, key=ui.key_string("alikit-selection-card"), padding=18, gap=12,
-		fill=alicorn.style_color(ctx, .Surface), radius=14,
-		material=app.kit_gallery_material, physical_height=0.8,
-		stroke=ui.border(1, alicorn.style_color(ctx, .Border)), label="AliKit selection components") {
-		if ui.row(ctx, gap=10, align=.Center, justify=.Space_Between) {
-			gallery_card_title(ctx, "Navigate a workspace")
-			ui.text(ctx, "SEGMENTED  ·  RADIO GROUP", size=9, font=.Monospace,
-				color=alicorn.style_color(ctx, .Muted_Text), decorative=true)
-		}
+	spec := gallery_spec(app)
+	if gallery_panel(app, ctx, "alikit-selection-card", "AliKit selection components") {
+		gallery_heading(ctx, spec, "Workspace")
 
-		ui.text(ctx, "Choose the view that fits the work.", size=12,
-			color=alicorn.style_color(ctx, .Muted_Text))
 		if ui.column(ctx, key=ui.key_string("alikit-segmented-scope"), width=-1,
 			height=alicorn.LAYOUT_SIZE_FIT_CONTENT) {
-			width := clamp(ctx.runtime.viewport.w-180, f32(150), f32(440))
+			width := clamp(gallery_content_width(app, ctx)*(0.5 if gallery_wide(app, ctx) else 1)-2*spec.panel_padding-4, f32(150), f32(440))
 			if event := kit_segmented.control(
 				ctx,
 				&app.kit_segmented_state,
@@ -128,12 +90,12 @@ gallery_alikit_selection_card :: proc(app: ^App, ctx: ^ui.UI) {
 			ui.icon(ctx, .Chevron_Right, size=18, color_role=.Accent)
 		}
 
-		ui.text(ctx, "Render quality", size=12, color=alicorn.style_color(ctx, .Muted_Text))
+		gallery_label(ctx, spec, "Render quality", key="quality-label", color_role=.Muted_Text)
 		if ui.column(ctx, key=ui.key_string("alikit-radio-scope"), width=-1,
 			height=alicorn.LAYOUT_SIZE_FIT_CONTENT) {
 			orientation := kit_radio.Orientation.Vertical
 			item_min_width := f32(0)
-			if ctx.runtime.viewport.w >= 680 {
+			if gallery_content_width(app, ctx) >= 680 {
 				orientation = .Horizontal
 				item_min_width = 90
 			}
@@ -159,8 +121,6 @@ gallery_alikit_selection_card :: proc(app: ^App, ctx: ^ui.UI) {
 		}
 		_ = ui.slider_f32(ctx, "Component corner radius", &app.kit_component_radius,
 			4, 16, step=1, key=ui.key_string("alikit-radius"), height=34)
-		ui.text(ctx, "One app-owned value styles both AliKit controls.", size=10,
-			color=alicorn.style_color(ctx, .Muted_Text))
 	}
 }
 
@@ -238,7 +198,7 @@ gallery_alikit_linear_progress :: proc(app: ^App, ctx: ^ui.UI) {
 		100,
 		kit_progress.Options{
 			accessible_label="Mixdown render progress",
-			width=clamp(ctx.runtime.viewport.w-140, f32(160), f32(360)),
+			width=clamp(gallery_content_width(app, ctx)*0.5-150, f32(160), f32(360)),
 			track_height=11,
 			corner_radius=6,
 		},
@@ -250,16 +210,10 @@ gallery_alikit_linear_progress :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 gallery_alikit_progress_card :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.panel(ctx, key=ui.key_string("alikit-progress-card"), padding=18, gap=12,
-		fill=alicorn.style_color(ctx, .Surface), radius=14,
-		material=app.kit_gallery_material, physical_height=0.8,
-		stroke=ui.border(1, alicorn.style_color(ctx, .Border)), label="AliKit progress component") {
-		if ui.row(ctx, gap=10, align=.Center, justify=.Space_Between) {
-			gallery_card_title(ctx, "A render, at a glance")
-			ui.text(ctx, "PROGRESS", size=9, font=.Monospace,
-				color=alicorn.style_color(ctx, .Muted_Text), decorative=true)
-		}
-		if ctx.runtime.viewport.w >= 640 {
+	spec := gallery_spec(app)
+	if gallery_panel(app, ctx, "alikit-progress-card", "AliKit progress component") {
+		gallery_heading(ctx, spec, "Render")
+		if gallery_content_width(app, ctx) >= 640 {
 			if ui.row(ctx, gap=14, align=.Center) {
 				if ui.column(ctx, grow=1, gap=10) {
 					gallery_alikit_linear_progress(app, ctx)
@@ -272,21 +226,13 @@ gallery_alikit_progress_card :: proc(app: ^App, ctx: ^ui.UI) {
 				gallery_alikit_ring(app, ctx)
 			}
 		}
-		ui.text(ctx, "One numeric value drives two presentations with the same Progress semantics.",
-			size=11, color=alicorn.style_color(ctx, .Muted_Text))
 	}
 }
 
 gallery_alikit_notice_card :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.panel(ctx, key=ui.key_string("alikit-notice-card"), padding=18, gap=12,
-		fill=alicorn.style_color(ctx, .Surface), radius=14,
-		material=app.kit_gallery_material, physical_height=0.8,
-		stroke=ui.border(1, alicorn.style_color(ctx, .Border)), label="AliKit notice component") {
-		if ui.row(ctx, gap=10, align=.Center, justify=.Space_Between) {
-			gallery_card_title(ctx, "Keep status in context")
-			ui.text(ctx, "NOTICES", size=9, font=.Monospace,
-				color=alicorn.style_color(ctx, .Muted_Text), decorative=true)
-		}
+	spec := gallery_spec(app)
+	if gallery_panel(app, ctx, "alikit-notice-card", "AliKit notice component") {
+		gallery_heading(ctx, spec, "Status")
 		if app.kit_notice_visible {
 			event := kit_notices.card(
 				ctx,
@@ -297,12 +243,11 @@ gallery_alikit_notice_card :: proc(app: ^App, ctx: ^ui.UI) {
 					message="The preview is rendered and ready to review.",
 					severity=.Success,
 				},
-				kit_notices.Options{width=clamp(ctx.runtime.viewport.w-100, f32(240), f32(420))},
+				kit_notices.Options{width=clamp(gallery_content_width(app, ctx)*(0.5 if gallery_wide(app, ctx) else 1)-2*spec.panel_padding-4, f32(240), f32(420))},
 			)
 			if event.kind == .Dismissed { app.kit_notice_visible = false }
 		} else {
-			ui.text(ctx, "The notice was dismissed. Restore it to replay the component.",
-				size=12, color=alicorn.style_color(ctx, .Muted_Text))
+			gallery_caption(ctx, spec, "Dismissed.", key="dismissed")
 			if ui.button(ctx, "Restore preview notice", key=ui.key_string("alikit-notice-restore"),
 				width=178, height=32, variant=.Quiet) {
 				app.kit_notice_state = {}
@@ -313,21 +258,12 @@ gallery_alikit_notice_card :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 gallery_alikit_dialog_card :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.panel(ctx, key=ui.key_string("alikit-dialog-card"), padding=18, gap=12,
-		fill=alicorn.style_color(ctx, .Surface), radius=14,
-		material=app.kit_gallery_material, physical_height=0.8,
-		stroke=ui.border(1, alicorn.style_color(ctx, .Border)), label="AliKit dialog component") {
-		if ui.row(ctx, gap=10, align=.Center, justify=.Space_Between) {
-			gallery_card_title(ctx, "Modal, with a keyboard contract")
-			ui.text(ctx, "DIALOG", size=9, font=.Monospace,
-				color=alicorn.style_color(ctx, .Muted_Text), decorative=true)
-		}
-		ui.text(ctx, "Open the real AliKit dialog. Escape cancels, focus stays inside, and returns to the opener.",
-			size=12, color=alicorn.style_color(ctx, .Muted_Text),
-			text_style=alicorn.Text_Style{overflow=.Wrap})
+	spec := gallery_spec(app)
+	if gallery_panel(app, ctx, "alikit-dialog-card", "AliKit dialog component") {
+		gallery_heading(ctx, spec, "Export")
 		if owner, activated := alicorn.button_ex(ctx, "Review export settings",
 		key="alikit-dialog-open",
-			style=ui.layout_style(width=204, height=36), variant=.Primary); activated {
+			style=ui.layout_style(width=204, height=spec.button_height), variant=.Primary); activated {
 			_ = kit_dialog.open_from_node(&app.kit_dialog_state, ctx.runtime, owner)
 		}
 		status := gallery_command_status_text(app)
@@ -372,7 +308,6 @@ gallery_alikit_dialog_overlay :: proc(app: ^App, ctx: ^ui.UI) {
 	if kit_dialog.content_begin(ctx, ui.key_string("alikit-export-content")) {
 		if ui.panel(ctx, key=ui.key_string("alikit-export-summary"), width=-1,
 			padding=14, gap=6, fill=alicorn.style_color(ctx, .Subtle_Surface), radius=10,
-			material=app.kit_gallery_material, physical_height=0.6,
 			backdrop_effect=alicorn.backdrop_blur(7),
 			stroke=ui.border(1, alicorn.style_color(ctx, .Border)), label="Export summary") {
 			if ui.row(ctx, gap=10, align=.Center) {

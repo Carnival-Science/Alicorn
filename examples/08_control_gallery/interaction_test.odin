@@ -12,7 +12,11 @@ gallery_interaction_test_app :: proc(section: Section) -> (app: App, ok: bool) {
 	app = App{
 		name=name,
 		section=section,
-		gain=0.65,
+		gain=0.75,
+		frequency=440,
+		playhead_ms=GALLERY_WINDOW_MS*0.5,
+		pad_x=0.62,
+		pad_y=0.38,
 		density_key=2,
 		selected_record=41,
 		record_count=GALLERY_RECORD_COUNT,
@@ -44,8 +48,8 @@ gallery_interaction_test_app :: proc(section: Section) -> (app: App, ok: bool) {
 		typed_style_provenance=gallery_typed_style_default_provenance(),
 		theme_choice=.Ember,
 		theme_choice_explicit=true,
-		signal_preset=.Harmonic,
-		signal_position=1,
+		signal_preset=.Sine,
+		playing=true,
 		signal_show_grid=true,
 		docs={
 			{title="main.odin", open=true, dirty=true},
@@ -53,11 +57,11 @@ gallery_interaction_test_app :: proc(section: Section) -> (app: App, ok: bool) {
 			{title="README.md", open=true, dirty=false},
 		},
 		order={
-			{id=101, label="Foundations"},
-			{id=102, label="Controls"},
-			{id=103, label="Collections"},
-			{id=104, label="Layout"},
-			{id=105, label="Overlays"},
+			{id=101, label="Oscillator"},
+			{id=102, label="Filter"},
+			{id=103, label="Drive"},
+			{id=104, label="Delay"},
+			{id=105, label="Output"},
 		},
 	}
 	return app, true
