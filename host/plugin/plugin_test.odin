@@ -239,3 +239,38 @@ when ODIN_OS == .Windows {
 		testing.expect_value(t, len(impl.abandoned_requests), 0)
 	}
 }
+
+when ODIN_OS == .Windows {
+	@(test)
+	test_plugin_device_loss_during_installation_rejects_the_device :: proc(t: ^testing.T) {
+		impl: Plugin_Host_Impl
+		host := Plugin_Host{impl=&impl}
+		token :: proc(generation: u64) -> rawptr { return rawptr(uintptr(generation)) }
+
+		// Generation 3 is in flight: wgpu is creating the device.
+		impl.device_generation = 3
+		impl.installing_generation = 3
+		plugin_device_lost_callback(nil, .Unknown, {}, rawptr(&host), token(3))
+		testing.expect(t, impl.installation_lost && impl.device_loss_reason == .Unknown,
+			"a loss before installation is recorded against the installing device")
+		testing.expect(t, !impl.device_lost && impl.device_losses == 0,
+			"an installing device's loss is not reported as a loss of the installed device")
+
+		// The waiter rejects that device and retires the installing generation, so
+		// the drop-time callback from releasing it is inert.
+		impl.installing_generation = 0
+		impl.installation_lost = false
+		plugin_device_lost_callback(nil, .Destroyed, {}, rawptr(&host), token(3))
+		testing.expect(t, !impl.installation_lost && !impl.device_lost)
+
+		// Generation 4 installs; a loss right after installation (for example
+		// while recovery reattaches presenters) is counted, so recovery cannot
+		// clear it when it completes.
+		impl.device_generation = 4
+		impl.installed_generation = 4
+		losses_before := impl.device_losses
+		plugin_device_lost_callback(nil, .Unknown, {}, rawptr(&host), token(4))
+		testing.expect(t, impl.device_lost && impl.device_losses == losses_before+1,
+			"a loss after installation must survive the installer's completion")
+	}
+}

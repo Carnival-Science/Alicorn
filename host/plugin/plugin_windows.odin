@@ -12,8 +12,12 @@ import "vendor:wgpu"
 
 PLUGIN_WAKE_MESSAGE :: win.UINT(win.WM_APP + 0x1211)
 PLUGIN_CLASS_NAME :: "AlicornPluginEditor"
-// Adapter and device requests each get this budget, so device setup can wait
-// at most twice this long before reporting .Timeout.
+// Callback-wait budget for one adapter or device request. Adapter and device
+// requests each get their own budget, measured from when the request call
+// returns. Time spent inside the synchronous wgpu request calls themselves
+// (including any driver work) is not bounded by it: the host cannot interrupt
+// a call that blocks, and this PR deliberately does not add a worker thread
+// just to enforce a wall-clock limit.
 PLUGIN_DEVICE_REQUEST_TIMEOUT_NS :: u64(5_000_000_000)
 PLUGIN_RECOVERY_TIMEOUT_NS :: u64(5_000_000_000)
 PLUGIN_RETRY_DELAY_NS :: u64(2_000_000)
@@ -47,6 +51,16 @@ Plugin_Host_Impl :: struct {
 	// mark the current device lost.
 	device_generation:    u64,
 	installed_generation: u64,
+	// installing_generation is the generation of a device request still in
+	// flight. A loss delivered for it (while wgpu creates the device, before it
+	// is installed) sets installation_lost and rejects that device instead of
+	// being dropped or reported against the previous device.
+	installing_generation: u64,
+	installation_lost:     bool,
+	// device_losses counts losses reported for the installed device. Recovery
+	// compares it across reinstallation so a loss that arrives while presenters
+	// are being reattached is never cleared by recovery's own completion.
+	device_losses: u64,
 }
 
 Plugin_Editor_Impl :: struct {
@@ -252,6 +266,11 @@ plugin_device_loss_is_current :: proc(impl: ^Plugin_Host_Impl, generation: u64) 
 }
 
 @(private)
+plugin_device_loss_is_installing :: proc(impl: ^Plugin_Host_Impl, generation: u64) -> bool {
+	return impl != nil && generation != 0 && generation == impl.installing_generation
+}
+
+@(private)
 plugin_device_lost_callback :: proc "c" (
 	_device: ^wgpu.Device,
 	reason: wgpu.DeviceLostReason,
@@ -262,11 +281,18 @@ plugin_device_lost_callback :: proc "c" (
 	host := cast(^Plugin_Host)userdata1
 	if host == nil || host.impl == nil { return }
 	// The patched wgpu-native delivers this callback when a device is lost,
-	// destroyed, or dropped by its last release. Only the installed device's
-	// generation may change host state.
-	if !plugin_device_loss_is_current(host.impl, u64(uintptr(userdata2))) { return }
+	// destroyed, or dropped by its last release. Only the installing or the
+	// installed device's generation may change host state.
+	generation := u64(uintptr(userdata2))
+	if plugin_device_loss_is_installing(host.impl, generation) {
+		host.impl.installation_lost = true
+		host.impl.device_loss_reason = reason
+		return
+	}
+	if !plugin_device_loss_is_current(host.impl, generation) { return }
 	host.impl.device_lost = true
 	host.impl.device_loss_reason = reason
+	host.impl.device_losses += 1
 	if host.impl.device != nil {
 		for editor in host.impl.editors {
 			if editor != nil && editor.impl != nil && editor.impl.presenter_attached {
@@ -338,6 +364,9 @@ plugin_wait_for_adapter_and_device :: proc(host: ^Plugin_Host) -> Plugin_Status 
 	if device_request == nil { return .Device_Unavailable }
 	impl.device_generation += 1
 	generation := impl.device_generation
+	impl.installing_generation = generation
+	impl.installation_lost = false
+	defer impl.installing_generation = 0
 	_ = wgpu.AdapterRequestDevice(
 		impl.adapter,
 		&wgpu.DeviceDescriptor{
@@ -375,12 +404,23 @@ plugin_wait_for_adapter_and_device :: proc(host: ^Plugin_Host) -> Plugin_Status 
 		if device != nil { wgpu.DeviceRelease(device) }
 		return .Device_Unavailable
 	}
+	if impl.installation_lost {
+		// Lost before it was installed: never hand it to presenters. Retiring
+		// the installing generation first makes its drop-time callback inert.
+		fmt.eprintln("[alicorn-plugin] device lost during installation", impl.device_loss_reason)
+		impl.installing_generation = 0
+		wgpu.DeviceRelease(device)
+		return .Device_Unavailable
+	}
+	// No wgpu call separates these assignments, so no callback can observe a
+	// device that is neither installing nor installed. Device-loss state is
+	// owned by the caller: creation starts clear, and recovery clears it only
+	// if no new loss arrived while it reinstalled.
+	impl.installing_generation = 0
 	impl.device = device
 	impl.installed_generation = generation
 	impl.queue = wgpu.DeviceGetQueue(impl.device)
 	if impl.queue == nil { return .Device_Unavailable }
-	impl.device_lost = false
-	impl.device_loss_reason = {}
 	return .Ok
 }
 
@@ -617,9 +657,15 @@ plugin_host_create_editor :: proc(
 	}
 
 	if impl.device == nil {
+		losses_before := impl.device_losses
 		if status := plugin_wait_for_adapter_and_device(host); status != .Ok {
 			plugin_host_destroy_editor(host, editor)
 			return status
+		}
+		// A fresh device starts healthy unless it was lost after installation.
+		if impl.device_losses == losses_before {
+			impl.device_lost = false
+			impl.device_loss_reason = {}
 		}
 	}
 	for candidate in impl.editors {
@@ -924,12 +970,19 @@ plugin_host_recover :: proc(host: ^Plugin_Host, now_ns: u64) -> Plugin_Status {
 		if editor == nil || editor.impl == nil { continue }
 		if status := plugin_create_surface(host, editor); status != .Ok { return status }
 	}
+	losses_before := impl.device_losses
 	if status := plugin_wait_for_adapter_and_device(host); status != .Ok { return status }
 	for editor in impl.editors {
 		if editor == nil || editor.impl == nil { continue }
 		if status := plugin_configure_surface(host, editor); status != .Ok { return status }
 		if status := plugin_attach_presenter(host, editor); status != .Ok { return status }
 		if status := plugin_editor_request_presentation(editor); status != .Ok { return status }
+	}
+	if impl.device_losses != losses_before {
+		// The replacement was lost while editors were being reattached; leave
+		// device_lost set so the next step recovers again.
+		fmt.eprintln("[alicorn-plugin] replacement device lost during recovery")
+		return .Device_Unavailable
 	}
 	impl.device_lost = false
 	impl.device_loss_reason = {}
