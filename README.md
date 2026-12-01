@@ -71,8 +71,8 @@ native tour of forms, collections, tabs, layout, surfaces, overlays, menus,
 motion, and themes. Its patterns are collected as copyable
 [component recipes](docs/recipes.md).
 For the current release's scope and limitations, see the
-[changelog](CHANGELOG.md), which consolidates the v0.1.0, v0.2.0, v0.2.1, and
-v0.2.2 release notes.
+[changelog](CHANGELOG.md), which consolidates the v0.1.0, v0.2.0, v0.2.1,
+v0.2.2, and v0.2.3 release notes.
 
 For the reusable native distribution path, see
 [Native application packaging](docs/packaging.md).
