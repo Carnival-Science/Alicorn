@@ -100,12 +100,12 @@ test_icon_tint_change_preserves_measurement_layout_and_mask_identity :: proc(t: 
 		"an icon tint change should perform no measurement or layout work")
 }
 
-icons_test_icon_button_selected :: proc(rt: ^Runtime, selected: bool) -> (id: Node_ID, clicked: bool) {
+icons_test_icon_button_selected :: proc(rt: ^Runtime, selected: bool, disabled: bool = false) -> (id: Node_ID, clicked: bool) {
 	invalidate_root(rt, "icon button selected fixture")
 	ui, build := begin_frame(rt)
 	if !build { return 0, false }
 	container_begin_simple(&ui, .Root, key=key_string("icon-selected-root"), style=layout_style(.Row, width=80, height=48))
-	id, clicked = icon_button(&ui, "Selection tool", .Settings, key=key_string("icon-selected"), variant=.Quiet, selected=selected)
+	id, clicked = icon_button(&ui, "Selection tool", .Settings, key=key_string("icon-selected"), variant=.Quiet, disabled=disabled, selected=selected)
 	container_end(&ui)
 	end_frame(&ui)
 	return
@@ -163,6 +163,28 @@ test_icon_button_selected_state_keeps_identity_recipe_and_semantics :: proc(t: ^
 		"a selected icon button should keep the ordinary keyboard activation model")
 	_, clicked = icons_test_icon_button_selected(&rt, true)
 	testing.expect(t, clicked, "keyboard activation should still report one controlled press while selected")
+
+	button_bounds := rt.nodes[id].bounds
+	x, y := button_bounds.x+button_bounds.w/2, button_bounds.y+button_bounds.h/2
+	_ = process_pointer(&rt, Pointer_Event{kind=.Down, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_ = process_pointer(&rt, Pointer_Event{kind=.Up, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	pointer_id, pointer_clicked := icons_test_icon_button_selected(&rt, true)
+	testing.expect(t, pointer_id == id && pointer_clicked && rt.nodes[id].selected,
+		"pointer activation should report one press without changing caller-controlled selected state or retained identity")
+
+	disabled_id, _ := icons_test_icon_button_selected(&rt, true, disabled=true)
+	disabled_semantic, disabled_semantic_found := semantic_node_lookup(&rt, semantic_visual_id(disabled_id))
+	testing.expect(t, disabled_id == id && rt.nodes[id].selected && rt.nodes[id].disabled && disabled_semantic_found &&
+		semantic_states_has(disabled_semantic.states, .Selected) && semantic_states_has(disabled_semantic.states, .Disabled) &&
+		!semantic_actions_has(disabled_semantic.actions, .Press),
+		"a selected disabled icon button should preserve identity and both semantic states without advertising Press")
+
+	button_bounds = rt.nodes[id].bounds
+	x, y = button_bounds.x+button_bounds.w/2, button_bounds.y+button_bounds.h/2
+	_ = process_pointer(&rt, Pointer_Event{kind=.Down, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_ = process_pointer(&rt, Pointer_Event{kind=.Up, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_, clicked = icons_test_icon_button_selected(&rt, true, disabled=true)
+	testing.expect(t, !clicked, "pointer activation must remain suppressed when a selected icon button is disabled")
 }
 
 // The Pinned "more actions" control used U+22EF HORIZONTAL MIDLINE ELLIPSIS,

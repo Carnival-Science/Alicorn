@@ -482,10 +482,10 @@ Do not adopt when:
 - **Treat option (b) as unjustified and option (c) as out of scope.** The
   pilot's residual is not top-level control flow; it is the non-region
   application work and the correctness burden.
-- **Measure Quick Open filtering before converting it further.** The result
-  slot is converted, but the reused hooks have no query-typing step, so this
-  pilot only exercises open/close. A bounded Quick Open filter burst is the
-  next measurement.
+- **Quick Open filtering was measured in the adoption follow-up.** The result
+  slot rebuilds on each query change and saved no per-keystroke descriptions;
+  do not adopt that region as a filtering optimization. See the follow-up
+  measurements in the [adoption benchmark](../benchmarks/scratchpad-region-adoption-windows-2026-11-21.md).
 
 ## Reproduction
 
@@ -493,3 +493,34 @@ Do not adopt when:
 - [Manifest, runners, CSVs, counters, logs, and the pilot patch](../benchmarks/raw/scratchpad-region-pilot-windows-2026-11-21/)
 - [Pilot patch](../benchmarks/raw/scratchpad-region-pilot-windows-2026-11-21/pilot-region-diff.patch)
 - [Issue #229 phase-2 A/B](../benchmarks/scratchpad-ab-phase2-windows-2026-11-21.md)
+
+## Final Scratchpad adoption disposition (2026-11-30)
+
+The measured pilot established that keyed regions can skip application
+description work. The tab-strip/tree adoption modestly improved the editor
+typing workload. The later Quick Open filter measurement found no per-keystroke
+skip in the results region, so its application-level timing change is not
+attributed to that region. The reviewed Scratchpad adoption patch is **not
+approved for merge as submitted**.
+
+Regression review of `pilot/keyed-regions-tabstrip-tree` at `256628c` against
+Alicorn `b05288f` found that the tab-strip and workspace-tree revision
+signatures omitted resolved appearance inputs. Changing accessibility
+preferences or live theme contents could therefore reuse stale retained colors.
+The review also found that the candidate branch carried six unrelated #211
+WebGPU frontend commits; its D3D12 WebGPU smoke failed before the first frame.
+That startup failure is separate from keyed-region behavior, but prevents
+accepting the combined branch as a consumer integration.
+
+**Disposition: NO-GO for this Scratchpad adoption candidate; research complete
+with the measured findings preserved.** The pilot patch was not merged to
+Scratchpad `main` (reported at `0105eb1`). This does not reject Alicorn's
+opt-in keyed-region mechanism or invalidate the workload measurements. It does
+mean the measurements are not production-adoption approval.
+
+Reconsider the adoption only after the region signatures cover all resolved
+accessibility and theme inputs, live-site regressions prove those changes
+refresh the tab strip and tree, and the region-only patch is separated from
+#211 and passes the relevant Scratchpad frontend and native SDL_GPU smoke
+checks. The broader recommendation remains unchanged: keep regions opt-in and
+do not convert unrelated invalidation sites without per-site evidence.
