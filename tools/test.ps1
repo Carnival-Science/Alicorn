@@ -1,11 +1,13 @@
 param(
-    [string]$Odin
+    [string]$Odin,
+    [string]$AliKitRoot
 )
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\common.ps1"
 $Odin = Resolve-AlicornOdin -Requested $Odin
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+$AliKit = Resolve-AliKitRoot -Requested $AliKitRoot -RepoRoot $RepoRoot
 New-Item -ItemType Directory -Force -Path 'out' | Out-Null
 $AccessKit = Get-AlicornAccessKit
 
@@ -76,7 +78,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test ui "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) -out:out\alicorn_ui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test examples\08_control_gallery "-collection:alicorn=$RepoRoot" `
-	@($AccessKit.CompilerArguments) -out:out\alicorn_gallery_tests.exe
+	"-collection:alikit=$AliKit" @($AccessKit.CompilerArguments) -out:out\alicorn_gallery_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & "$PSScriptRoot\check_web_ui_package.ps1" -Odin $Odin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

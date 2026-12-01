@@ -99,6 +99,10 @@ Input :: struct {
 	semantic_id: alicorn.Semantic_ID,
 	semantic_action: alicorn.Semantic_Action,
 	semantic_text: string,
+	// semantic_numeric is sent with semantic_action when semantic_has_numeric
+	// is set, as an assistive technology's numeric Set_Value would be.
+	semantic_numeric: f64,
+	semantic_has_numeric: bool,
 }
 
 Application_Initialize_Proc :: proc(state: rawptr, rt: ^alicorn.Runtime)
@@ -921,7 +925,8 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 		event := input.scroll
 		_ = alicorn.application_dispatch_scroll(rt, rawptr(handle.state), event, handle.on_scroll_capture, handle.on_scroll)
 	case .Semantic_Action:
-		if !alicorn.semantic_action_request(rt, input.semantic_id, input.semantic_action, text_value=input.semantic_text) {
+		if !alicorn.semantic_action_request(rt, input.semantic_id, input.semantic_action, text_value=input.semantic_text,
+			numeric_value=input.semantic_numeric, has_numeric_value=input.semantic_has_numeric) {
 			return .Unsupported_Input
 		}
 	case .Time_Advance:

@@ -9,6 +9,9 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check out the AliKit revision pinned by the gallery lock
+        shell: bash
+        run: sh tools/bootstrap_alikit.sh
 
       - name: Install supported Odin SDK
         shell: bash

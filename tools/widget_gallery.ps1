@@ -1,5 +1,6 @@
 param(
-	[string]$Odin
+	[string]$Odin,
+	[string]$AliKitRoot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,7 +14,8 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Push-Location $RepoRoot
 try {
 	$AccessKit = Get-AlicornAccessKit
-	& $Odin build examples\08_control_gallery "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) "-out:$Executable"
+	$AliKit = Resolve-AliKitRoot -Requested $AliKitRoot -RepoRoot $RepoRoot
+	& $Odin build examples\08_control_gallery "-collection:alicorn=$RepoRoot" "-collection:alikit=$AliKit" @($AccessKit.CompilerArguments) "-out:$Executable"
 	if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 	$OdinRoot = Split-Path -Parent $Odin

@@ -1,10 +1,33 @@
 # Alicorn
 
-Alicorn is an experimental native GUI runtime for [Odin](https://odin-lang.org/).
-Describe a UI with ordinary Odin code; Alicorn retains identity, interaction,
-layout, text, and rendering products between updates.
+**Direct to write. Retained to run.**
 
-The beginner path is deliberately direct:
+Describe interfaces with ordinary Odin code. Alicorn retains identity,
+interaction, layout, text, and rendering products between updates, so the work
+follows what changed.
+
+<p align="center">
+  <a href="examples/08_control_gallery/media/control-gallery-showcase.mp4"><img src="examples/08_control_gallery/media/control-gallery-preview.gif" alt="The Alicorn Control Gallery recorded from its native window: a signal workbench with a scrubbable waveform, rotary knobs, and level meters; a settings page; a confirmation dialog; three live treatment cards that follow one shared knob value; the whole application switching between its Ember, Paper, and Hardware treatments; and the same build in a narrow window." width="100%" /></a>
+</p>
+
+<p align="center">
+  <b><a href="examples/08_control_gallery/media/control-gallery-showcase.mp4">Watch the native showcase · 30 seconds</a></b><br />
+  <sub>The <a href="examples/08_control_gallery/README.md">Control Gallery</a>, recorded from its real native window (SDL_GPU on Direct3D 12) with ordinary mouse and keyboard input. The narrow-window take is centred on a padded frame and appended to the wide take; the <a href="examples/08_control_gallery/media/showcase-manifest.md">capture manifest</a> records the revision and commands.</sub>
+</p>
+
+<p align="center">
+  <a href="docs/getting-started.md">Getting Started</a> ·
+  <a href="https://carnival-science.github.io/alicorn-website/">Documentation</a> ·
+  <a href="CHANGELOG.md">Changelog</a>
+</p>
+
+An experimental GUI runtime for [Odin](https://odin-lang.org/). Native-first,
+open source.
+
+## Getting started
+
+The smallest Alicorn application is direct code. State lives in your struct, and
+one procedure describes the interface:
 
 ```odin
 import ui "alicorn:ui"
@@ -24,102 +47,127 @@ main :: proc() {
 }
 ```
 
-<p align="center">
-  <img src="assets/screenshots/scratchpad-on-alicorn.png" alt="Scratchpad running on Alicorn, with the workspace file tree and JSON editor visible" width="800" />
-</p>
+`ui` lowers into the same retained Runtime as the lower-level API; it adds no
+application state store and no second widget tree. With a complete Odin
+distribution and the platform prerequisites in
+[Getting Started](docs/getting-started.md), build and run the native starter:
 
-<p align="center"><sub>Scratchpad editing <code>caliber.config.json</code> with its workspace file tree open.</sub></p>
+```powershell
+.\tools\native_hello.ps1
+```
 
-Application state stays in your code. `ui` lowers into the same retained
-Runtime as the lower-level API; it adds no application state store or second
-widget tree. The API is still evolving, and Alicorn is not production-ready.
+```sh
+./tools/native_hello.sh
+```
 
 ## What it provides
 
-- **Direct to write, retained to run.** Procedural `alicorn:ui` authoring over a
-  dirty-driven retained Runtime: identity, layout, shaping, paint, interaction,
-  and semantics survive descriptions instead of being rebuilt.
-- **Two renderer paths.** SDL_GPU is the default, complete production renderer
-  and the visual reference. An opt-in WebGPU renderer serves native SDL3 hosts
-  and Chromium-family browsers through the same retained paint stream; it is
-  experimental and does not replace SDL_GPU yet.
-- **Native host services.** Menus and accelerators, integrated titlebar chrome,
-  file dialogs, deferred close, a per-surface scheduler, synchronous clipboard,
-  native file drag-out and drop-in, secondary windows, and renderer-neutral
-  diagnostics (F10 HUD, F11 bounds, F12 capture).
-- **Retained UI products.** Surface-local positioned text for rulers and
-  timelines, per-corner surfaces, two-stop gradients, bounded shape primitives,
-  icons and images, virtualized collections, retained motion, typed themes, and
-  an AccessKit bridge for Windows UI Automation and macOS accessibility.
-- **Optional color emoji.** Import `alicorn:emoji` to add the pinned Twemoji
-  17.0.3 COLRv0 fallback to a Runtime's UI and monospace text roles. Applications
-  that do not import the package do not include the font; see the
-  [font fallback guide](docs/unicode-font-fallback.md#optional-deterministic-color-emoji).
-- **Shared hosted API.** `alicorn:runtime`'s `Hosted_Runtime` and
-  `alicorn:ui/webgpu` expose the same application callbacks as the reference
-  host for applications that own their window and event loop.
-- **Embeddable editor surfaces (Windows PoC).** `alicorn:host/plugin` hosts
-  independent Alicorn scopes in external `WS_CHILD` HWNDs for plugin-style
-  hosts, with scoped input, a shared device, optional per-editor accessibility,
-  and device-loss recovery. macOS/Linux and Wayland currently report typed
-  unsupported results with a floating-editor fallback.
+| Capability | What you get |
+|---|---|
+| **Ordinary Odin authoring** | Procedural UI over application-owned state, with no parallel widget model. |
+| **Retained execution** | Stable identity, and incremental layout, text, paint, and interaction between updates. Settled interfaces skip description, layout, and paint work when nothing requires an update. |
+| **Composable layout** | Rows, Columns, grids, splits, intrinsic (fit-content) sizing, and virtualized collections. |
+| **Custom controls** | Scoped pointer capture, keyboard behavior, semantic actions, and named visual parts. |
+| **Styling** | Typed themes with live replacement, materials with analytic relief, static two-stop gradients, and retained button state transitions. |
+| **Native integration** | SDL3 hosting, multiple windows, menus and accelerators, file dialogs, clipboard, and an experimental AccessKit accessibility bridge. |
 
-**New to Alicorn?** Follow [Getting Started](docs/getting-started.md) to install
-the prerequisites, build the project, and run an editable native example. Then
-run the [Control Gallery](examples/08_control_gallery/README.md), the single
-native tour of forms, collections, tabs, layout, surfaces, overlays, menus,
-motion, and themes. Its patterns are collected as copyable
-[component recipes](docs/recipes.md).
-For the current release's scope and limitations, see the
-[changelog](CHANGELOG.md), which consolidates the v0.1.0, v0.2.0, v0.2.1,
-v0.2.2, and v0.2.3 release notes.
+**[AliKit](https://github.com/samanshaiza004/alicorn-kit)** provides reusable,
+source-level Odin components built on Alicorn. Bring the components that fit
+your application while keeping your data, domain rules, and command policy in
+your own code. See its [component catalog](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/components.md).
 
-For the reusable native distribution path, see
-[Native application packaging](docs/packaging.md).
+Also available, each documented separately:
 
-Browse the [documentation index](docs/README.md) for the complete guide map.
-The published site is
+- An opt-in **WebGPU renderer** for native SDL3 hosts and Chromium-family
+  browsers. It is experimental and does not replace SDL_GPU, the default native
+  renderer and visual reference.
+- Optional **color emoji** through `alicorn:emoji`; applications that don't
+  import it don't include the font
+  ([guide](docs/unicode-font-fallback.md#optional-deterministic-color-emoji)).
+- The **hosted API** (`Hosted_Runtime`, `alicorn:ui/webgpu`) for applications
+  that own their window and event loop.
+- A Windows **embeddable editor** proof of concept (`alicorn:host/plugin`) for
+  plugin-style hosts ([guide](docs/plugin-host.md)).
+- Experimental **renderer effects**: multi-stop and radial gradients and
+  shader-backed shadows exist as private capabilities, pending a public API
+  ([#248 record](docs/research/issue-248-effects.md)).
+
+## Control Gallery
+
+The [Control Gallery](examples/08_control_gallery/README.md) is one ordinary
+Alicorn application: a Signal Workbench with a scrubbable waveform, rotary knobs,
+and meters, plus pages for settings, collections, drawing, overlays, and motion.
+Its Ember, Paper, and Hardware treatments restyle the whole application over one
+shared application state. They change typography, density, corners, control
+anatomy, materials, and state transitions, not only colors. Its README walks
+through the recording, maps each capability to its source and API status, and
+lists its limits.
+
+Run it yourself:
+
+```powershell
+.\tools\bootstrap_alikit.ps1
+.\tools\run_example.ps1 -Example 08_control_gallery
+```
+
+```sh
+sh tools/bootstrap_alikit.sh
+./tools/run_example.sh 08_control_gallery
+```
+
+## Applications
+
+[Scratchpad](https://github.com/samanshaiza004/scratchpad) is a native,
+file-first editor for notes, prose, tasks, and code, built on Alicorn. Its
+workload shapes inform Alicorn's performance work; see the
+[performance evidence](docs/performance.md).
+
+## Documentation
+
+Start with [Getting Started](docs/getting-started.md) and the
+[documentation index](docs/README.md). The published site is
 <https://carnival-science.github.io/alicorn-website/>.
-Then explore the [progressive application guide](docs/guide.md),
-[API reference](docs/reference.md),
-[Choosing Alicorn](docs/choosing-alicorn.md), [examples](examples/README.md),
-[typed themes](docs/themes.md),
-[performance evidence](docs/performance.md), [architecture](docs/architecture.md),
-the [hosted UI loop contract](docs/hosted-runtime.md), the
-[embeddable editor adapter](docs/plugin-host.md), the
-[WebGPU migration plan](docs/webgpu-migration.md),
-or [contributor guide](docs/development.md). The current Linux evidence is
-recorded in the [NixOS/Mango validation report](docs/validation/linux-nixos-mangowc-2026-10-23.md).
 
-**Accessibility status:** Alicorn has an experimental AccessKit bridge for
-Windows UI Automation and macOS accessibility. Maintainer-confirmed physical
-checks include Narrator/NVDA and VoiceOver interaction, editable controls,
-modal boundaries, and bounded virtualized content. Linux has no platform
-adapter, and this is not comprehensive accessibility conformance; see the
-[final acceptance matrix](docs/validation/issue-103-final.md) and the guide's
-[accessibility status](docs/guide.md#accessibility-status).
-The reusable Odin binding lives in [odin-accesskit](https://github.com/samanshaiza004/odin-accesskit);
-Alicorn pins it in [`dependencies/odin-accesskit.json`](dependencies/odin-accesskit.json).
-It is separate from Alicorn's semantic projection and SDL window integration.
+- **Guides:** [application guide](docs/guide.md), [recipes](docs/recipes.md),
+  [API reference](docs/reference.md), [typed themes](docs/themes.md),
+  [examples](examples/README.md).
+- **Design:** [Choosing Alicorn](docs/choosing-alicorn.md),
+  [architecture](docs/architecture.md),
+  [performance evidence](docs/performance.md).
+- **Hosting:** [hosted UI loop](docs/hosted-runtime.md),
+  [embeddable editor](docs/plugin-host.md),
+  [packaging](docs/packaging.md),
+  [WebGPU migration plan](docs/webgpu-migration.md).
+- **Project:** [contributor guide](docs/development.md), which also covers the
+  opt-in native [visual inspector](docs/development.md#native-diagnostics), and
+  the [changelog](CHANGELOG.md).
 
-For live debugging, the native host includes an opt-in
-[visual inspector](docs/development.md#native-diagnostics): retained tree,
-focus, work counters, and recent causes, rendered using Alicorn itself.
+## Platform and project status
 
-## Platforms
+Alicorn is experimental. The API is still evolving, and it is not
+production-ready.
 
-- **Windows** — the native SDL3 host is validated on D3D12 and Vulkan,
-  including UI Automation, hosted chrome, and the opt-in WebGPU path.
-- **macOS** — the native SDL3/Metal host is validated. WebGPU has CI smoke and
+- **Windows:** the native SDL3 host is validated on D3D12 and Vulkan, including
+  UI Automation, hosted chrome, and the opt-in WebGPU path.
+- **macOS:** the native SDL3/Metal host is validated. WebGPU has CI smoke and
   compile-checked chrome, but physical macOS runs are pending. Development
   packages are ad-hoc signed; distribution signing and notarization remain
   application responsibilities.
-- **Linux (Wayland)** — conditional native evidence from one NixOS/Mango
-  machine, not broad support; there is no AccessKit adapter. WebGPU has
-  lavapipe CI smoke only.
-- **Browser** — the same `alicorn:ui` sources run on `js_wasm32` with WebGPU in
+- **Linux (Wayland):** conditional native evidence from one NixOS/Mango machine,
+  not broad support; there is no AccessKit adapter. WebGPU has lavapipe CI smoke
+  only. See the
+  [NixOS/Mango validation report](docs/validation/linux-nixos-mangowc-2026-10-23.md).
+- **Browser:** the same `alicorn:ui` sources run on `js_wasm32` with WebGPU in
   Chromium-family browsers over HTTPS or localhost. Firefox/Safari, native
   menus, dialogs, close policy, and synchronous clipboard are not covered.
+- **Accessibility:** an experimental AccessKit bridge serves Windows UI
+  Automation and macOS accessibility. The maintainer physically checked
+  Narrator/NVDA and VoiceOver interaction, editable controls, modal boundaries,
+  and bounded virtualized content. This is not comprehensive accessibility
+  conformance. See the [final acceptance matrix](docs/validation/issue-103-final.md)
+  and the guide's [accessibility status](docs/guide.md#accessibility-status).
+  The reusable binding is [odin-accesskit](https://github.com/samanshaiza004/odin-accesskit),
+  pinned in [`dependencies/odin-accesskit.json`](dependencies/odin-accesskit.json).
 
 ## Acknowledgements
 
@@ -140,15 +188,15 @@ work from other GUI projects:
 - [Skald](https://github.com/BuLEEto/Skald) for advancing GUI development in
   Odin and as the project where the work that became Runa began.
 
-The runtime is built with [Odin](https://odin-lang.org/) and its native host
+The runtime is built with [Odin](https://odin-lang.org/), and its native host
 uses [SDL3](https://www.libsdl.org/) with SDL_GPU by default or an opt-in WebGPU
 renderer. A browser target (`js_wasm32`) runs the same UI and retained Runtime
 on WebGPU in Chromium-family browsers. Text shaping and rasterization are
 provided by [Runa](https://github.com/BuLEEto/Runa), vendored in
 [`third_party/Runa`](third_party/Runa). These acknowledgements distinguish
 design influences from technical foundations; they are not a complete
-dependency or licensing inventory. See the relevant component directories
-and notices for third-party terms.
+dependency or licensing inventory. See the relevant component directories and
+notices for third-party terms.
 
 ## License
 

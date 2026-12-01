@@ -230,6 +230,9 @@ existing Churn path. This only affected long benchmark runs.
 
 - Validate in the real Scratchpad application. That remains #265's consumer
   gate; keep #265 open until those measurements exist.
+- See [Phase 2 signature-cost measurements and algorithmic guards](issue-265-phase2-algorithmic-scaling.md)
+  for the local M1 depth/width work counters and the rejected bottom-up cache
+  experiment.
 - Lazy measure-trace formatting (ledger item 3) as a small, bounded follow-up.
 - #260: adopt `benchmarks/ordinary_path` as the shared baseline for compact
   node storage (ledger items 5 and 9).

@@ -103,7 +103,7 @@ resolve_sizing_with_defaults :: proc(
 ) -> (Layout_Style, bool) {
 	result := base
 	valid: bool
-	result.width, valid = resolve_size_input(declaration.width, base.width, defaults.width, alicorn.LAYOUT_SIZE_FIT_CONTENT, false)
+	result.width, valid = resolve_size_input(declaration.width, base.width, defaults.width, alicorn.LAYOUT_SIZE_FIT_CONTENT, true)
 	if !valid { return base, false }
 	result.height, valid = resolve_size_input(declaration.height, base.height, defaults.height, alicorn.LAYOUT_SIZE_FIT_CONTENT, true)
 	if !valid { return base, false }

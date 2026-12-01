@@ -7,6 +7,13 @@ limitations before using a number.
 
 ## Reports
 
+- [Issue #265 Phase 2 — layout-signature scaling, request tracing, and regression guards](research/issue-265-phase2-algorithmic-scaling.md): local M1 work-count
+  baselines for deep and wide fit-content layouts, the ordered clamped-resize
+  trace and bounded-cache replay, an evaluated bottom-up signature-cache
+  prototype, and the algorithmic guards retained after rejecting that prototype.
+- [Issue #265 Phase 1 — ordinary-path execution cost](research/issue-265-ordinary-path.md): corrected the historical #240 timing
+  comparison, measured common application workloads, and recorded the Phase 1
+  measurement-floor and adaptive-walk changes.
 - [v0.3.0 measured performance ledger — Windows (2026-11-21)](benchmarks/v030-performance-ledger.md):
   one consolidated stage ledger for the #227/#228/#229/#230/#231 work, with
   measured results, report and raw links, per-stage limits, the #231

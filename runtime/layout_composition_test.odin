@@ -279,10 +279,17 @@ layout_composition_test_direction :: proc(mode: Layout_Composition_Test_Mode, de
 	return .Column if level%2 == 0 else .Row
 }
 
-layout_composition_test_measure_count :: proc(depth: int, mode: Layout_Composition_Test_Mode) -> u64 {
+Layout_Composition_Test_Work :: struct {
+	measure_executed: u64,
+	signature_nodes_visited: u64,
+	signature_children_examined: u64,
+	content_scope_checks: u64,
+}
+
+layout_composition_test_work :: proc(depth: int, mode: Layout_Composition_Test_Mode) -> Layout_Composition_Test_Work {
 	rt := new_runtime(Rect{0, 0, 720, 800})
 	ui, build := begin_frame(&rt)
-	if !build { destroy_runtime(&rt); return 0 }
+	if !build { destroy_runtime(&rt); return {} }
 	container_begin(&ui, .Root, key=key_string("layout-scaling-root"), style=layout_style(.Column, width=720, height=800))
 	container_begin(&ui, .Container, key=key_string("layout-scaling-boundary"),
 		style=layout_style(.Column, width=-1, height=LAYOUT_SIZE_FIT_CONTENT, padding=4, gap=2))
@@ -313,19 +320,100 @@ layout_composition_test_measure_count :: proc(depth: int, mode: Layout_Compositi
 	container_end(&ui)
 	container_end(&ui)
 	end_frame(&ui)
-	result := rt.stats.measure_nodes_executed
+	result := Layout_Composition_Test_Work{
+		measure_executed=rt.stats.measure_nodes_executed,
+		signature_nodes_visited=rt.stats.measure_signature_nodes_visited,
+		signature_children_examined=rt.stats.measure_signature_children_examined,
+		content_scope_checks=rt.stats.measure_content_scope_checks,
+	}
 	destroy_runtime(&rt)
 	return result
+}
+
+layout_composition_test_measure_count :: proc(depth: int, mode: Layout_Composition_Test_Mode) -> u64 {
+	return layout_composition_test_work(depth, mode).measure_executed
 }
 
 @(test)
 test_nested_fit_content_measurement_work_does_not_grow_exponentially :: proc(t: ^testing.T) {
 	for mode in Layout_Composition_Test_Mode {
-		measure8 := layout_composition_test_measure_count(8, mode)
-		measure16 := layout_composition_test_measure_count(16, mode)
-		measure32 := layout_composition_test_measure_count(32, mode)
-		testing.expectf(t, measure16 > 0 && measure32 > 0 && measure16 <= measure8*5 && measure32 <= measure16*5,
+		work8 := layout_composition_test_work(8, mode)
+		work16 := layout_composition_test_work(16, mode)
+		work32 := layout_composition_test_work(32, mode)
+		testing.expectf(t, work16.measure_executed > 0 && work32.measure_executed > 0 &&
+			work16.measure_executed <= work8.measure_executed*5 && work32.measure_executed <= work16.measure_executed*5,
 			"nested content Rows should avoid repeated uncompressed-grow subtree measurement (%v: depth 8=%d, 16=%d, 32=%d)",
-			mode, measure8, measure16, measure32)
+			mode, work8.measure_executed, work16.measure_executed, work32.measure_executed)
+		testing.expectf(t, work16.signature_nodes_visited > 0 &&
+			work32.signature_nodes_visited <= work16.signature_nodes_visited*4 &&
+			work32.signature_children_examined <= work16.signature_children_examined*4 &&
+			work32.content_scope_checks <= work16.content_scope_checks*4,
+			"recursive signature and content-scope work must stay within the measured 4x depth-doubling ceiling (%v: nodes %d/%d, children %d/%d, scope %d/%d)",
+			mode,
+			work16.signature_nodes_visited, work32.signature_nodes_visited,
+			work16.signature_children_examined, work32.signature_children_examined,
+			work16.content_scope_checks, work32.content_scope_checks)
 	}
+}
+
+layout_composition_test_wide_content_work :: proc(child_count: int) -> Layout_Composition_Test_Work {
+	height := f32(child_count*12+32)
+	rt := new_runtime(Rect{0, 0, 320, height})
+	ui, build := begin_frame(&rt)
+	if !build { destroy_runtime(&rt); return {} }
+	container_begin(&ui, .Root, key=key_string("layout-wide-root"), style=layout_style(.Column, width=320, height=height))
+	container_begin(&ui, .Container, key=key_string("layout-wide-fit-boundary"),
+		style=layout_style(.Column, width=-1, height=LAYOUT_SIZE_FIT_CONTENT, padding=1))
+	for index in 0..<child_count {
+		container_begin(&ui, .Container, key=key_pair(u64(index+1), 0x2651),
+			style=layout_style(.Column, width=-1, height=8))
+		container_end(&ui)
+	}
+	container_end(&ui)
+	container_end(&ui)
+	end_frame(&ui)
+	result := Layout_Composition_Test_Work{
+		measure_executed=rt.stats.measure_nodes_executed,
+		signature_nodes_visited=rt.stats.measure_signature_nodes_visited,
+		signature_children_examined=rt.stats.measure_signature_children_examined,
+		content_scope_checks=rt.stats.measure_content_scope_checks,
+	}
+	destroy_runtime(&rt)
+	return result
+}
+
+@(test)
+test_content_signature_walk_scales_with_wide_realized_children :: proc(t: ^testing.T) {
+	work256 := layout_composition_test_wide_content_work(256)
+	work512 := layout_composition_test_wide_content_work(512)
+	work1024 := layout_composition_test_wide_content_work(1024)
+	testing.expectf(t, work256.signature_children_examined > 0 &&
+		work512.signature_children_examined <= work256.signature_children_examined*3 &&
+		work1024.signature_children_examined <= work512.signature_children_examined*3,
+		"wide fit-content signature scans should stay proportional to realized children (256=%d, 512=%d, 1024=%d)",
+		work256.signature_children_examined, work512.signature_children_examined, work1024.signature_children_examined)
+	testing.expectf(t, work1024.signature_nodes_visited <= 8,
+		"flat fit-content rows should not recursively visit each fixed-height child (signature nodes=%d)",
+		work1024.signature_nodes_visited)
+}
+
+@(test)
+test_fixed_height_description_skips_signatures_and_settles_idle :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 200})
+	defer destroy_runtime(&rt)
+	ui, build := begin_frame(&rt)
+	if !build { return }
+	container_begin(&ui, .Root, key=key_string("layout-fixed-root"), style=layout_style(.Column, width=320, height=200))
+	_ = button(&ui, "Apply", key=key_string("layout-fixed-button"), style=layout_style(.Row, width=120, height=36))
+	container_end(&ui)
+	end_frame(&ui)
+	stats := rt.stats
+	testing.expect(t, stats.measure_signature_nodes_visited == 0 && stats.measure_signature_children_examined == 0,
+		"fixed-height controls should not walk content signatures")
+	idle_ui, should_build := begin_frame(&rt)
+	if should_build { end_frame(&idle_ui) }
+	testing.expect(t, !should_build && rt.stats.measure_signature_nodes_visited == stats.measure_signature_nodes_visited &&
+		rt.stats.measure_signature_children_examined == stats.measure_signature_children_examined &&
+		rt.stats.measure_nodes_executed == stats.measure_nodes_executed,
+		"a settled fixed-height description should schedule no measurement or signature work")
 }

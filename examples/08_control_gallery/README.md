@@ -1,158 +1,215 @@
 # 08 · Control Gallery
 
-The Control Gallery is a native example built with `alicorn:ui`,
-`alicorn:runtime`, and the SDL_GPU host. The Signal Workbench opens first.
-Try a waveform preset, change the gain, and move the playhead. The Ember
-and Paper buttons switch the entire gallery's palette.
+The Control Gallery is Alicorn's flagship native example. It opens on the
+**Signal Workbench**: a waveform you can scrub, three rotary knobs, output
+meters, and transport. Six more pages cover settings, collections, drawing,
+overlays, motion and themes, and the AliKit component packages. Everything is
+ordinary application code over the public `alicorn:ui` and `alicorn:runtime`
+APIs, plus the pinned AliKit packages, on the SDL_GPU host.
 
-Run it from the repository root:
+![Signal Workbench in Ember](media/workbench-ember.png)
+
+Three treatments, **Ember**, **Paper**, and **Hardware**, restyle the whole
+app over one shared `App` value. They change typography, density, corners,
+control metrics, indicator and knob anatomy, surface materials, and
+state-transition responses, not only colors.
+
+| Ember | Paper | Hardware |
+|---|---|---|
+| ![Ember](media/treatments-ember.png) | ![Paper](media/treatments-paper.png) | ![Hardware](media/treatments-hardware.png) |
+
+## What the recording shows
+
+The [showcase recording](media/control-gallery-showcase.mp4) is one session in
+this application. The Workbench and the other pages use the stable public APIs
+named in the [feature map](#feature-map). The appearance editor behind the
+Inspector toggle and `theme.json` live reload are experimental, and the
+Components page renders the pinned AliKit packages.
+
+| In the video | What Alicorn is doing | Source |
+|---|---|---|
+| **Signal Workbench.** The knobs are dragged and the playhead is scrubbed across the waveform. | Rotary knobs are custom controls. Each one uses a circular hit target and takes **scoped pointer capture**, so a drag keeps working after the pointer leaves the knob and Cancel restores the starting value. The waveform is **retained GPU geometry** republished only when its inputs change, and the playhead and meters move by **retained motion** without an application tick. | [`rotary.odin`](rotary.odin), [`workbench.odin`](workbench.odin) |
+| **Controls and Overlays.** A setting is chosen and a confirmation dialog opens, then closes with Escape. | The dialog is **content-sized** on both axes. Escape dismisses it through the dialog's interaction scope, and focus returns to the button that opened it. | [`controls.odin`](controls.odin), [`overlays.odin`](overlays.odin) |
+| **One value, three treatments.** A single drag on the Paper card's knob, and the Ember and Hardware cards follow in the same frames. | Each card is one shared application state rendered under a different **registered theme**, using its own typography, density, corners, control anatomy, materials, and state transitions. A corrective description keeps every view of the value in agreement, then the cards settle to zero work. | [`motion_themes.odin`](motion_themes.odin), [`treatments.odin`](treatments.odin) |
+| **Use.** The whole application switches to Paper, then to Hardware. | **Typed themes** replace the treatment live. Retained nodes keep their identity and focus, and buttons animate their state with eased, immediate, or spring transitions. | [`shell.odin`](shell.odin), [`treatments.odin`](treatments.odin) |
+| **Narrow window.** The same build at 520 units wide. | The sidebar becomes a top bar and the panels stack. Knob columns are as wide as their captions, and side-by-side panels share the tallest one's height. The gallery uses public layout APIs for these sizes: intrinsic (fit-content) sizing, wrapping, and panel composition. | [`shell.odin`](shell.odin), [`parts.odin`](parts.odin) |
+
+The knobs expose `Slider` semantics, keyboard adjustment, and
+assistive-technology value actions, so a screen reader can increment, decrement,
+or set their value through the same interaction scope. A live screen-reader
+session has not been run against the gallery; the checks are `testui` and
+interaction tests.
+
+## Run it
+
+The gallery is the only part of Alicorn that uses AliKit. From the repository
+root, check out the AliKit revision pinned in
+[`dependencies.lock.json`](dependencies.lock.json) once (and again whenever the
+lock changes), then run the gallery:
 
 ```powershell
+.\tools\bootstrap_alikit.ps1
 .\tools\run_example.ps1 -Example 08_control_gallery
 ```
 
 ```sh
+sh tools/bootstrap_alikit.sh
 ./tools/run_example.sh 08_control_gallery
 ```
 
-The legacy `tools/widget_gallery.ps1` / `tools/widget_gallery.sh` runner still
-launches this example.
+The runners refuse a `.deps/alicorn-kit` checkout at a different revision or
+with uncommitted changes. To build against your own AliKit checkout while
+changing both libraries, pass `-AliKitRoot PATH` / `--alikit-root PATH` or set
+`ALIKIT_ROOT`; the runners then only warn if its revision differs from the lock
+or it has uncommitted changes.
 
-## Sections
+The legacy `tools/widget_gallery.ps1` / `tools/widget_gallery.sh` runners still
+launch this example. To build without launching:
 
-The top tab bar selects one section at a time. Every section is ordinary
-application code in this directory.
+```powershell
+odin build examples\08_control_gallery -collection:alicorn=. -collection:alikit=.deps\alicorn-kit <AccessKit arguments> -out:out\alicorn_widget_gallery.exe
+```
 
-| Section | File | What it demonstrates |
-|---|---|---|
-| Overview | [`showcase.odin`](showcase.odin), [`foundations.odin`](foundations.odin) | A pixel-adaptive antialiased waveform stroke with exact Pulse steps, retained geometry, a grouped Select, a gradient surface, a keyboard-accessible gain slider, and paint-only playhead motion. Scroll down for typography, built-in icons, buttons, and semantics. |
-| Controls | [`controls.odin`](controls.odin) | `ui.text_field` with app-owned required-field validation and the `.Invalid` state, pointer-bound checkbox and slider, slider value text, `select_control` with a disabled option, and keyboard/focus behavior. |
-| Collections | [`collections.odin`](collections.odin) | A 500-row fixed-height `ui.virtual_list`, connected document tabs with close and dirty states, a drag-reordered list with `Semantic_ID` sources and targets, and an intrinsically measured non-virtualized `scroll_region`. |
-| Layout & surfaces | [`layout_surfaces.odin`](layout_surfaces.odin) | A draggable split with two panes, a shared-track `Grid`, surface-local `positioned_text`, a two-stop gradient, circle and arc surfaces, and a retained geometry surface updated after layout. |
-| Overlays | [`overlays_themes.odin`](overlays_themes.odin) | A modal overlay with application-owned dismissal and focus restoration, a delayed tooltip, persistent notices, a single-level context menu, and native View/Help menus with accelerators. |
-| Motion & themes | [`overlays_themes.odin`](overlays_themes.odin) | Paint-only retained motion, Ember and Paper palettes registered in code, the runtime default, live JSON colors, a typed-style candidate prototype, and a scoped accent override. |
-
-`main.odin` owns the shell: state, section navigation, theme compilation worker,
-menu storage, native menus, smoke mode, and the footer.
-
-## Copyable section source
-
-Each Gallery section is ordinary Odin application code. Use these files as
-copyable examples alongside the interaction limits documented above.
-
-- Overview: [showcase.odin](showcase.odin) and [foundations.odin](foundations.odin)
-- Controls and form validation: [controls.odin](controls.odin)
-- Collections and tabs: [collections.odin](collections.odin)
-- Layout and surfaces: [layout_surfaces.odin](layout_surfaces.odin)
-- Overlays, motion, and theme recipes: [overlays_themes.odin](overlays_themes.odin)
-- Gallery shell and startup configuration: [main.odin](main.odin)
+`tools\common.ps1`'s `Get-AlicornAccessKit` supplies the AccessKit compiler
+arguments; the runners pass them for you.
 
 ## Try it
 
-1. In **Overview**, pick **Triangle** or **Pulse** from the grouped Waveform
-   menu. Try the arrow keys on Gain, the playhead buttons, and the Paper palette.
-   The chart republishes geometry when its data, colors, or size change. The
-   playhead uses retained motion without an application tick.
-2. In **Controls**, clear the name and choose **Validate** to see app-owned
+1. **Workbench.** Drag a knob vertically (Shift for fine control), or focus it
+   and use the arrow keys, Page Up/Down, Home and End. Drag across the
+   waveform to scrub the playhead; the drag stays with the plot outside its
+   bounds. Stop and Play drop and restore the meters.
+2. **Controls.** Clear the display name and choose **Save** to see app-owned
    validation add the `.Invalid` semantic state.
-3. In **Collections**, scroll the virtual list, close and reopen a document tab,
-   toggle its dirty dot, and drag one reorder row onto another.
-4. In **Layout & surfaces**, drag the split divider, resize the window, and watch
-   the positioned ruler and retained geometry stay clipped to their owners.
-5. In **Overlays**, open the dialog and the context menu. The View and
-   Help menus also expose the same sections and the About notice.
-6. In **Motion & themes**, switch to **Paper**, then edit
-   [`theme.json`](theme.json) and choose **Reload theme.json**. Only color values
-   may change; the last good palette stays active on parse or structure errors.
-   Load the custom JSON theme, adjust the typed-style draft, and choose **Apply
-   candidate** to stage Button fill, radius, preferred height, hover duration,
-   preview text size, and panel padding. The last two remain application-owned
-   description values. Invalid, stale, or unchanged candidates preserve the
-   active appearance; accepted candidates update the passive snapshot and work
-   counters.
+3. **Collections.** Scroll the 500 recordings, sort presets by any column,
+   close and reopen a document tab, and drag a signal-chain stage.
+4. **Surfaces.** Drag the filter pad; the spectrum and readouts follow it.
+5. **Overlays.** Open the dialog and press Escape; focus returns to its opener.
+   Post a notice, then tick **Use the treatment's notice card**.
+6. **Motion & themes.** Turn a knob in any of the three preview cards and
+   watch the others follow, then choose **Use**. Tick **Reduce motion** to see
+   indicators snap.
+7. **Components.** The AliKit Segmented Control, Radio Group, Progress, Notices
+   card and Dialog, restyled by the active treatment.
 
-The gallery's regular scroll regions measure their retained content at the
-resolved viewport width. Virtualized collections continue to provide explicit
-extents because their unrealized rows are not in the retained tree. The gallery
-interaction tests exercise nested wheel input, keyboard scrolling,
-scrollbar-thumb dragging, narrow card stacking, modal Escape dismissal, focus
-restoration, and deletion of one stable virtual-list record.
+The sidebar's **Appearance** picker switches treatments, the runtime default
+palette, or the `theme.json` palette from any page. Primary+1…7 select pages
+and Primary+R reloads `theme.json` from the native View menu.
 
-## Theme reload
+## Feature map
 
-`theme.json` is compiled by a worker thread and adopted on the application
-thread. It starts from `alicorn.base` and currently overrides the accent token.
-The live-editing contract is intentionally narrow: token names, bindings,
-lengths, recipes, and materials must stay fixed. See
-[Typed themes](../../docs/themes.md#experimental-live-color-editing).
-The Gallery locates this source file from the current directory or by walking
-up from the executable's build directory, so the raw build-tree executable can
-be launched without first changing to the repository root. A standalone copy
-without the source tree does not include `theme.json`.
+| Capability | Where | API status |
+|---|---|---|
+| Treatment themes: palette, Button recipes, control metrics, motion policy | [`treatments.odin`](treatments.odin) `gallery_treatment_theme` | Stable: `Style_Theme`, `style_theme_register` |
+| Typed treatment specs: type roles, density, corners, anatomy | [`treatments.odin`](treatments.odin) `Treatment_Spec` | Application code (plain Odin struct) |
+| State transitions: eased (Ember), immediate (Paper), spring press (Hardware) | [`treatments.odin`](treatments.odin) | Stable: `Button_State_Transitions`, `Button_State_Visuals` |
+| Analytic relief on panels, wells, and Hardware buttons | [`treatments.odin`](treatments.odin), [`parts.odin`](parts.odin) `gallery_panel` | Stable: `style_material_register`, `Button_Surface_Treatment` |
+| Static two-stop gradients (panels, meters, swatches) | [`parts.odin`](parts.odin), [`workbench.odin`](workbench.odin), [`layout_surfaces.odin`](layout_surfaces.odin) | Stable: `surface_gradient_to` |
+| Named visual parts (hover, selection, focus ring, indicators) | [`shell.odin`](shell.odin), [`parts.odin`](parts.odin) `gallery_row_paint`, [`rotary.odin`](rotary.odin) | Stable: `visual_part_attach` |
+| Rotary knob: circular hit, capture drag, keys, Slider semantics, assistive Increment/Decrement/Set_Value | [`rotary.odin`](rotary.odin) `gallery_knob` | Stable: `button_begin(presentation=.Custom, pointer_hit_shape=.Circle)`, `ui.pointer_capture_begin`, `ui.interaction_scope` with `semantic_actions`, `ui.interaction_semantic_action_next` |
+| Natural sizing: knob columns as wide as their captions, a content-width dialog, panels and cards sharing the tallest height | [`rotary.odin`](rotary.odin), [`overlays.odin`](overlays.odin), [`workbench.odin`](workbench.odin), [`motion_themes.odin`](motion_themes.odin) | Stable: `LAYOUT_SIZE_FIT_CONTENT` width, fit-content Row stretch |
+| Scrubbable playhead and XY pad with capture and cancellation | [`workbench.odin`](workbench.odin), [`rotary.odin`](rotary.odin) `gallery_xy_pad` | Stable: scoped pointer capture (#220) |
+| Retained motion: nav indicator, playhead, meters, motion demo | [`shell.odin`](shell.odin), [`workbench.odin`](workbench.odin), [`motion_themes.odin`](motion_themes.odin) | Stable: `ui.motion`; Reduce Motion through `Style_Environment.accessibility` |
+| Retained geometry: waveform and spectrum, republished after layout | [`workbench.odin`](workbench.odin) `gallery_update_signal`, [`main.odin`](main.odin) `gallery_generate_geometry` | Stable: `gpu_geometry_surface` |
+| Positioned content: axis labels, knob parts, meter scale | [`workbench.odin`](workbench.odin), [`rotary.odin`](rotary.odin) | Stable: `ui.positioned_text`, `position_child` |
+| Circle, arc, and cubic Bezier shapes | [`rotary.odin`](rotary.odin), [`layout_surfaces.odin`](layout_surfaces.odin) | Stable: `surface_shape_*` |
+| Fit-content confirmation dialog with focus restoration | [`overlays.odin`](overlays.odin) `gallery_dialog_overlay` | Stable: `modal_overlay_begin`, fit-content layout (#240) |
+| Custom notice card | [`overlays.odin`](overlays.odin) `gallery_notice_card` | Stable: `notice_set_presentation` (#239) |
+| Context menu, tooltip, native View/Help menus | [`overlays.odin`](overlays.odin), [`main.odin`](main.odin) | Stable |
+| Virtual list (file browser), sortable preset grid, document tabs, drag reorder, scroll region | [`collections.odin`](collections.odin) | Stable: `ui.virtual_list`, `grid_begin`, `tab_bar`, `drag_source`/`drop_target` |
+| Split pane with a details grid | [`layout_surfaces.odin`](layout_surfaces.odin) | Stable: `split_begin`, `grid_begin` |
+| Live theme replacement keeping retained identity | [`main.odin`](main.odin) `gallery_theme_output_adopt` | Stable: `style_theme_replace_prepare`/`commit` |
+| `theme.json` live color reload | [`main.odin`](main.odin), [`motion_themes.odin`](motion_themes.odin) | **Experimental**: live color editing contract |
+| Appearance editor and its inspector | [`appearance_editor.odin`](appearance_editor.odin) | **Experimental**: #252 typed-style candidate prototype; diagnostics are behind the **Inspector** toggle |
+| AliKit components | [`alikit_showcase.odin`](alikit_showcase.odin) | External packages pinned in `dependencies.lock.json` |
 
-The **Typed style candidate** panel is a separate #252 prototype. It uses
-existing Odin values rather than editing a style file: Runtime-owned theme
-color, Button recipe and control metric values are prepared through
-`style_theme_replace_prepare` / `commit`; preview font size and panel padding
-remain application-owned. The candidate is adopted after the current frame on
-the UI thread. There is no watcher, material replacement, or multi-window
-presentation guarantee. The inspector stores a passive after-frame snapshot.
-Its diagnostic text refreshes on the next application description; paint-only
-motion does not trigger descriptions just to refresh it.
+`main.odin` owns application state, the theme compilation worker, native menus,
+smoke mode, and the after-frame hook. `shell.odin` owns the sidebar, compact
+top bar, and per-section scroll regions.
 
-## Smoke and focused review
+## Smoke, tests, and review flags
 
 ```powershell
 .\tools\run_example.ps1 -Example 08_control_gallery -AppArgs @('--smoke')
 ```
 
-```sh
-./tools/run_example.sh 08_control_gallery --smoke
+`--smoke` describes every section plus the modal once, prints
+`gallery_smoke sections 7 modal true ok true`, and exits with status zero.
+
+```powershell
+odin test examples\08_control_gallery -collection:alicorn=. -collection:alikit=.deps\alicorn-kit <AccessKit arguments>
 ```
 
-`--smoke` describes every section plus the modal once, prints
-`gallery_smoke sections 6 modal true ok true`, and exits with status zero.
+The tests cover narrow stacking, nested scrolling, the dialog's Escape and
+focus restoration, record deletion, the typed-style candidate, theme path
+resolution, the compact and sidebar shells, knob keyboard/capture/cancel,
+playhead scrubbing, XY pad capture and cancellation, identity and focus kept
+across treatment switches, and zero work once the Workbench settles. Two tests
+check that one shared value reads the same everywhere: after keyboard or drag
+input on any treatment card, every card's knob indicator, caption, and published
+`Slider` value agree once the frame settles, with no idle work afterwards; and
+dragging a knob through narrower and wider values never wraps a caption.
 
-For screenshots and focused review, the example also accepts:
+Review flags:
 
-- `--section=N` where `N` is `0` through `5`, the section order above.
-- `--theme=light` to start in Paper, `--theme=default` for the runtime palette,
-  or `--theme=custom` for the bundled JSON palette.
-- `--dialog` to open the confirmation modal on the first frame.
+- `--section=N`, `N` from `0` (Workbench) to `6` (Components).
+- `--theme=ember|paper|hardware|default|custom` (`light` is an alias for `paper`).
+- `--text-scale=1.5` overrides the host text scale (0.5–3).
+- `--reduce-motion` starts with the Reduce Motion override on.
+- `--dialog` opens the confirmation dialog on the first frame.
 
-## Reproducible rendered screenshots
+## Recording
 
-For a rendered screenshot, use the official runner with the fixed startup
-section and palette, plus Alicorn's native diagnostics readback. The first
-presented frame is captured without moving the pointer or editing app state.
-Use a unique capture directory for each run.
+[`media/record_showcase.ps1`](media/record_showcase.ps1) records the showcase
+from the real native window with ffmpeg's Desktop Duplication source. Its
+centre section is one drag on the Paper card's Gain knob, followed in the same
+frames by the Ember and Hardware cards. The recorded configuration is in
+[`media/showcase-manifest.md`](media/showcase-manifest.md).
 
-- Overview/Paper: ./tools/run_example.ps1 -Example 08_control_gallery -AppArgs @('--section=0','--theme=light','--diagnostics','--capture-after=0','--capture-dir=out/gallery-captures/overview-paper')
-- Controls/default palette: ./tools/run_example.ps1 -Example 08_control_gallery -AppArgs @('--section=1','--theme=default','--diagnostics','--capture-after=0','--capture-dir=out/gallery-captures/controls-default')
-- Modal/Paper: ./tools/run_example.ps1 -Example 08_control_gallery -AppArgs @('--section=4','--theme=light','--dialog','--diagnostics','--capture-after=0','--capture-dir=out/gallery-captures/overlays-paper-dialog')
+### Earlier rendered validation
 
-The diagnostics bundle records the actual renderer, client and pixel sizes,
-display scale, capture time, and screenshot.ppm. The
-[Issue #181 manifest](../../docs/validation/screenshots/issue-181/manifest.json)
-pins the tested environment and committed image hashes. The captures in this
-repository were made from the first application frame; they are not desktop
-screenshots and do not claim physical keyboard or accessibility coverage.
+The [#181 validation record](../../docs/validation/issue-181-control-gallery-2026-12-01.md)
+and its [screenshot manifest](../../docs/validation/screenshots/issue-181/manifest.json)
+preserve the first-frame Windows/D3D12 readbacks from the earlier six-section
+Gallery. Use the revisions and capture settings in that manifest to reproduce
+those historical images; they are not captures of this redesigned seven-section
+showcase. For current visuals and commands, use the recording manifest above.
 
-## Boundaries
+## Limitations
 
-- Toggle the **Search** icon button in Overview's Foundations section to see
-  its application-owned selected state.
-- The gallery does not invent missing widgets: there is no mask/password field,
-  multi-line selector, submenu in the context menu, or arbitrary-path hit region.
-- Native dialogs, OS file drop, clipboard, and secondary windows are separate host
-  services and are not part of this example. See the
-  [native menu guide](../../docs/native-menus-and-integrated-titlebar.md),
-  [secondary windows guide](../../docs/secondary-native-windows.md), and the
-  [reference](../../docs/reference.md).
-- The default content area is 1180×756 logical units. Short windows compact the
-  header, section navigation, and content spacing to leave more room for the
-  current section. Below 520 logical units, section tabs become a single Section
-  picker; below 1000 logical units, section cards stack. Motion and theme controls
-  also wrap their swatches and choices to fit narrow cards. Long sections remain
-  vertically scrollable, with nested fit-content content measured to its scroll
-  extent rather than clipped to one viewport.
+These are current API limits the gallery works within, not workarounds hidden
+in a framework:
+
+- **Curved shapes use flat paint (#273).** Circles, arcs, and Beziers cannot
+  take relief or gradients, so knob depth comes from layered flat circles.
+- **Split divider color (#272).** `split_divider` has no color input, and its
+  paint is not resolved from the active theme.
+- **Two font roles (#274).** Only UI and Monospace exist, so treatments differ
+  in role, weight, size, and casing rather than font family; there is no
+  italic.
+- **Activation click (#275).** On Windows, the click that activates an inactive
+  gallery window is not delivered to the control under the pointer.
+- **Static preset grid semantics.** The preset grid is a layout `Grid` with
+  sortable header Buttons. It does not implement the roving data-grid pattern.
+- The gallery does not invent missing widgets: there is no password field,
+  multi-line selector, submenu, or arbitrary-path hit region. Native dialogs,
+  OS file drop, clipboard, and secondary windows are separate host services.
+
+## Responsive layout
+
+The default content area is 1180×756 logical units. Below 720 units the
+sidebar becomes a top bar with Section and Appearance pickers. Page columns
+stack when the content area is narrower than 760 units, and the treatment
+preview cards stack below 860. Every page scrolls vertically, with nested
+fit-content content measured to its scroll extent.
+
+## Theme reload
+
+`theme.json` is compiled by a worker thread and adopted on the application
+thread. It starts from `alicorn.base` and overrides the accent token. Token
+names, bindings, lengths, recipes, and materials must stay fixed; the last good
+palette stays active on parse or structure errors. See
+[Typed themes](../../docs/themes.md#experimental-live-color-editing). The
+gallery finds this file from the current directory or by walking up from the
+executable's build directory; a standalone copy without the source tree does
+not include it.

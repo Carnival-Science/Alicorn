@@ -196,9 +196,11 @@ test_typed_sizing_lowers_to_legacy_layout_style_and_rejects_ambiguity :: proc(t:
 	invalid_fit_bound := sizing(min_width=fit_content())
 	_, valid = resolve_sizing(base, invalid_fit_bound)
 	testing.expect(t, !valid, "fit-content is not a valid minimum bound")
-	invalid_fit_width := sizing(width=fit_content())
-	_, valid = resolve_sizing(base, invalid_fit_width)
-	testing.expect(t, !valid, "fit-content width is not part of the existing bounded contract")
+	fit_width := sizing(width=fit_content())
+	fit_width_style: alicorn.Layout_Style
+	fit_width_style, valid = resolve_sizing(base, fit_width)
+	testing.expect(t, valid && fit_width_style.width == alicorn.LAYOUT_SIZE_FIT_CONTENT,
+		"fit-content width lowers to LAYOUT_SIZE_FIT_CONTENT (#276)")
 	invalid_nan := sizing(width=logical(math.nan_f32()))
 	_, valid = resolve_sizing(base, invalid_nan)
 	testing.expect(t, !valid, "non-finite logical extents should be rejected")

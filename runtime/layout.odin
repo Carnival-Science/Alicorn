@@ -408,7 +408,13 @@ layout_child_cross_size :: proc(rt: ^Runtime, parent, child: ^Node, cross_size: 
 			return clampf(layout_unit_to_f32(intrinsic.height), layout_node_min_height(rt, child), child.style.max_height)
 		}
 		cross := child.style.height if child.style.height >= 0 else cross_size
-		if layout_node_uses_content_height(rt, child) {
+		// A natural-height child keeps its measured height, except that an
+		// auto-height (-1) Container stretches to a Stretch Row's resolved
+		// height; the Row measured that height from its children, so every
+		// stretched child is at least as tall as its own content. An explicit
+		// LAYOUT_SIZE_FIT_CONTENT child still hugs its content.
+		stretch := parent.style.align == .Stretch && child.style.height == -1 && child.kind == .Container
+		if layout_node_uses_content_height(rt, child) && !stretch {
 			if state, ok := rt.measure_states[child.id]; ok && state.cache_key.valid {
 				cross = layout_unit_to_f32(state.result.size.height)
 			}
@@ -420,6 +426,15 @@ layout_child_cross_size :: proc(rt: ^Runtime, parent, child: ^Node, cross_size: 
 		return clampf(layout_unit_to_f32(intrinsic.width), child.style.min_width, child.style.max_width)
 	}
 	cross := child.style.width if child.style.width >= 0 else cross_size
+	// A content-width child keeps its natural width (never wider than the
+	// Column), except that an auto-width (-1) child stretches in a Stretch
+	// Column, like the height rule for Rows.
+	if child.style.width < 0 && layout_node_uses_content_width(rt, child) &&
+		!(parent.style.align == .Stretch && child.style.width == -1) {
+		if state, ok := rt.measure_states[child.id]; ok && state.cache_key.valid {
+			cross = minf(layout_unit_to_f32(state.result.size.width), cross_size)
+		}
+	}
 	return clampf(cross, child.style.min_width, child.style.max_width)
 }
 
@@ -999,6 +1014,18 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 				height=layout_axis_constraint_normalize(0, content_height),
 			}
 			constraints := layout_content_child_constraints(rt, parent, child, parent_constraints)
+			_ = layout_measure_node(rt, child, constraints)
+		}
+		// A content-width child reports its natural width before allocation (a
+		// Row's main axis) or placement (a Column's cross axis). A Column's
+		// content-height pass above already measured it within the Column.
+		if child.kind == .Container && child.style.width < 0 && layout_node_uses_content_width(rt, child) &&
+			!(parent.style.direction == .Column && layout_node_uses_content_height(rt, child)) &&
+			!(parent.style.direction == .Row && layout_grow_weight_is_finite_positive(child.style.grow)) {
+			constraints := layout_authored_child_constraints(rt, child)
+			if parent.style.direction == .Column {
+				constraints.width = layout_axis_constraint_normalize(maxf(child.style.min_width, 0), minf(cross_size, child.style.max_width) if child.style.max_width >= 0 else cross_size)
+			}
 			_ = layout_measure_node(rt, child, constraints)
 		}
 		// A Row grow child's width is not known until the existing allocator

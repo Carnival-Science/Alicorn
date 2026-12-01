@@ -63,12 +63,17 @@ To try the native WebGPU host, build all examples and run the native UI
 fixture. On Windows, `build_examples` stages `SDL3.dll` and the shared
 `wgpu_native.dll` beside the executable:
 
+The build includes the Control Gallery, which uses the AliKit revision pinned
+in its `dependencies.lock.json`. Check it out once from the repository root:
+
 ```powershell
+.\tools\bootstrap_alikit.ps1
 .\tools\build_examples.ps1
 .\out\examples\16_native_webgpu_ui.exe
 ```
 
 ```sh
+sh tools/bootstrap_alikit.sh
 ./tools/build_examples.sh
 ./out/examples/16_native_webgpu_ui
 ```
@@ -182,23 +187,27 @@ The app source is [`examples/02_form/main.odin`](../examples/02_form/main.odin).
 
 The [Control Gallery](../examples/08_control_gallery/README.md) is the fastest
 way to see what Alicorn actually provides. It is one native SDL_GPU example with
-six sections: **Foundations**, **Controls**, **Collections**, **Layout &
-surfaces**, **Overlays & commands**, and **Motion & themes**. Every control is
-usable, and every section lists the source file to copy.
+seven sections, including a live AliKit components showcase. Every control is
+usable, and every section lists the source file to copy. The gallery's exact
+AliKit dependency revision is recorded in its `dependencies.lock.json`; run the
+bootstrap once to check it out.
 
 ```powershell
+.\tools\bootstrap_alikit.ps1
 .\tools\run_example.ps1 -Example 08_control_gallery
 ```
 
 ```sh
+sh tools/bootstrap_alikit.sh
 ./tools/run_example.sh 08_control_gallery
 ```
 
 Try the form validation, scroll the 500-row virtual list, close a document tab,
 drag a row to reorder it, resize the split panes, open the modal and context menu,
-then switch to the light theme. The gallery also loads
-`examples/08_control_gallery/theme.json`; edit its accent color and choose
-**Reload theme.json** to see live color replacement.
+then switch to the light theme. On **AliKit**, adjust shared component styling,
+scrub linear and ring progress, and exercise the inline notice and dialog. The
+gallery also loads `examples/08_control_gallery/theme.json`; edit its accent
+color and choose **Reload theme.json** to see live color replacement.
 
 The gallery's patterns are collected in [Component recipes](recipes.md). The
 [Retained Motion example](../examples/09_retained_motion/main.odin) focuses on a

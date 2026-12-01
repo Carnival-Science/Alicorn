@@ -78,6 +78,13 @@ Interaction_After_Frame_Proc :: proc(state: rawptr, rt: ^Runtime)
 // always wins: composition-active keys only reach the scope when they are
 // absent from composition_yield_keys and are preemptable by the existing
 // command policy.
+//
+// semantic_actions opts the scope owner into assistive-technology value
+// actions: Increment, Decrement, and Set_Value with a numeric value (see
+// INTERACTION_SCOPE_SEMANTIC_ACTIONS). Registering the scope publishes them on
+// the owner's semantic description, so a custom Slider advertises exactly what
+// it accepts, and requests for them are delivered to the owner through
+// interaction_semantic_action_next during the next description.
 Interaction_Scope_Options :: struct {
 	keys: Interaction_Key_Set,
 	composition_yield_keys: Interaction_Key_Set,
@@ -85,6 +92,22 @@ Interaction_Scope_Options :: struct {
 	pointers: Interaction_Pointer_Set,
 	modal: bool,
 	on_text_change: Interaction_Text_Change_Proc,
+	semantic_actions: Semantic_Actions,
+}
+
+// INTERACTION_SCOPE_SEMANTIC_ACTIONS are the value actions an interaction
+// scope can receive. Other actions keep their existing routes (Press and
+// Select activate, Focus focuses, collection actions reach the application
+// queue) and are ignored in Interaction_Scope_Options.semantic_actions.
+INTERACTION_SCOPE_SEMANTIC_ACTIONS :: Semantic_Actions{.Increment, .Decrement, .Set_Value}
+
+// Interaction_Semantic_Action is one assistive-technology request for a scope
+// owner. Set_Value always carries a numeric value; Increment and Decrement
+// leave the step to the component, which knows its own granularity.
+Interaction_Semantic_Action :: struct {
+	action: Semantic_Action,
+	numeric_value: f64,
+	has_numeric_value: bool,
 }
 
 Interaction_Event_Kind :: enum { Key, Pointer }

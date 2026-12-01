@@ -167,12 +167,75 @@ layout_node_has_content_height :: proc(node: ^Node) -> bool {
 // dependency walk rather than a layout convergence pass.
 layout_node_uses_content_height :: proc(rt: ^Runtime, node: ^Node) -> bool {
 	if rt == nil || node == nil || node.adaptive_owner { return false }
+	rt.stats.measure_content_scope_checks += 1
 	if layout_node_has_content_height(node) { return true }
 	if node.kind != .Container || node.style.height >= 0 ||
 		(node.style.direction != .Column && node.style.direction != .Row) { return false }
 	parent, found := rt.nodes[node.parent]
 	if !found || parent == nil || node.parent == 0 { return false }
 	return layout_node_uses_content_height(rt, parent)
+}
+
+// layout_node_has_content_width reports an explicit content-width boundary:
+// a Row or Column Container whose width is LAYOUT_SIZE_FIT_CONTENT.
+layout_node_has_content_width :: proc(node: ^Node) -> bool {
+	if node == nil || node.adaptive_owner || node.kind != .Container { return false }
+	if !layout_size_is_fit_content(node.style.width) { return false }
+	return node.style.direction == .Column || node.style.direction == .Row
+}
+
+// Width mirrors the height rule above. Inside an explicit content-width
+// boundary, an ordinary auto-width Row or Column Container derives its natural
+// width from its own direct flow children: a Column from the widest child, a
+// Row from the sum of its children and gaps. The walk stops at explicit widths
+// and at the tree edge, so it is a bounded dependency, not a solver.
+layout_node_uses_content_width :: proc(rt: ^Runtime, node: ^Node) -> bool {
+	// Applications that never declare a content-width container skip the
+	// ancestor walk entirely (measured: it cost deep auto-width trees up to
+	// about 10% before this gate).
+	if rt == nil || !rt.content_width_declared || node == nil || node.adaptive_owner { return false }
+	if layout_node_has_content_width(node) { return true }
+	if node.kind != .Container || node.style.width >= 0 ||
+		(node.style.direction != .Column && node.style.direction != .Row) { return false }
+	parent, found := rt.nodes[node.parent]
+	if !found || parent == nil || node.parent == 0 { return false }
+	return layout_node_uses_content_width(rt, parent)
+}
+
+// layout_measure_content_width returns a content-width container's natural
+// outer width. Each flow child is measured with its authored constraints, so
+// text reports its one-line (natural) width and nested content-width
+// containers recurse.
+// Positioned children never contribute flow size.
+layout_measure_content_width :: proc(rt: ^Runtime, node: ^Node) -> Layout_Unit {
+	if rt == nil || node == nil { return 0 }
+	total: i64 = 0
+	widest: Layout_Unit = 0
+	realized_children := 0
+	for child_id in node.children {
+		child, ok := rt.nodes[child_id]
+		if !ok || child == nil || !child.active { continue }
+		if positioned_placement_is_valid(child.placement) { continue }
+		realized_children += 1
+		// Natural width is the one-line width. Force an unbounded shape so a run
+		// a Row last wrapped at a narrower assigned width cannot stand in for it.
+		measured := layout_measure_node(rt, child, layout_authored_child_constraints(rt, child), force_unbounded_text_shape=true)
+		if node.style.direction == .Row {
+			total = layout_content_add_units(total, measured.size.width)
+		} else if measured.size.width > widest {
+			widest = measured.size.width
+		}
+	}
+	if node.style.direction == .Column {
+		total = i64(widest)
+	} else if realized_children > 1 {
+		gap := layout_unit_extent(maxf(node.style.gap, 0))
+		for _ in 1..<realized_children { total = layout_content_add_units(total, gap) }
+	}
+	padding := layout_unit_extent(maxf(node.style.padding, 0))
+	total = layout_content_add_units(total, padding)
+	total = layout_content_add_units(total, padding)
+	return Layout_Unit(total)
 }
 
 // layout_control_default_height combines independent theme preference,
@@ -230,8 +293,9 @@ layout_node_min_height :: proc(rt: ^Runtime, node: ^Node) -> f32 {
 // through the Scroll_Region node and never walk unrealized items. The caller
 // supplies the active boundary as the walk descends, avoiding an ancestor
 // search for every node in each recursive signature.
-layout_measure_content_signature_walk :: proc(rt: ^Runtime, node: ^Node, content_height_active: bool) -> u64 {
-	if rt == nil || node == nil || !content_height_active { return 0 }
+layout_measure_content_signature_walk :: proc(rt: ^Runtime, node: ^Node, content_height_active: bool, content_width_active := false) -> u64 {
+	if rt == nil || node == nil || (!content_height_active && !content_width_active) { return 0 }
+	rt.stats.measure_signature_nodes_visited += 1
 	h := hash_mix(1469598103934665603, node.layout_hash)
 	h = hash_mix(h, u64(node.kind))
 	h = hash_mix(h, u64(transmute(u32)node.scroll_content_height))
@@ -240,6 +304,7 @@ layout_measure_content_signature_walk :: proc(rt: ^Runtime, node: ^Node, content
 	// realized virtual rows. Scrolling therefore does not perturb this key.
 	if node.kind == .Scroll_Region && !node.scroll_content_height_auto { return h }
 	for child_id in node.children {
+		rt.stats.measure_signature_children_examined += 1
 		child, ok := rt.nodes[child_id]
 		if !ok || child == nil || !child.active { continue }
 		if positioned_placement_is_valid(child.placement) { continue }
@@ -273,24 +338,33 @@ layout_measure_content_signature_walk :: proc(rt: ^Runtime, node: ^Node, content
 			}
 		}
 		child_uses_content_height := false
+		child_uses_content_width := false
 		if !child.adaptive_owner {
+			flow_container := child.kind == .Container && (child.style.direction == .Column || child.style.direction == .Row)
 			if layout_node_has_content_height(child) {
 				child_uses_content_height = true
-			} else if child.kind == .Container && child.style.height < 0 &&
-				(child.style.direction == .Column || child.style.direction == .Row) {
+			} else if content_height_active && flow_container && child.style.height < 0 {
 				child_uses_content_height = true
 			}
+			if layout_node_has_content_width(child) {
+				child_uses_content_width = true
+			} else if content_width_active && flow_container && child.style.width < 0 {
+				child_uses_content_width = true
+			}
 		}
-		if child_uses_content_height {
-			h = hash_mix(h, layout_measure_content_signature_walk(rt, child, true))
+		if child_uses_content_height || child_uses_content_width {
+			h = hash_mix(h, layout_measure_content_signature_walk(rt, child, child_uses_content_height, child_uses_content_width))
 		}
 	}
 	return h
 }
 
 layout_measure_content_signature :: proc(rt: ^Runtime, node: ^Node) -> u64 {
-	if rt == nil || node == nil || !layout_node_uses_content_height(rt, node) { return 0 }
-	return layout_measure_content_signature_walk(rt, node, true)
+	if rt == nil || node == nil { return 0 }
+	height_active := layout_node_uses_content_height(rt, node)
+	width_active := layout_node_uses_content_width(rt, node)
+	if !height_active && !width_active { return 0 }
+	return layout_measure_content_signature_walk(rt, node, height_active, width_active)
 }
 layout_content_child_constraints :: proc(
 	rt: ^Runtime,
@@ -308,6 +382,10 @@ layout_content_child_constraints :: proc(
 	} else if child.style.width >= 0 { content_width = child.style.width }
 	content_width = clampf(content_width, child.style.min_width, child.style.max_width)
 	width := layout_axis_constraint_normalize(content_width, content_width)
+	// A content-width child takes its natural width up to the available width.
+	if assigned_width < 0 && child.style.width < 0 && layout_node_uses_content_width(rt, child) {
+		width = layout_axis_constraint_normalize(maxf(child.style.min_width, 0), content_width)
+	}
 
 	min_height := layout_node_min_height(rt, child)
 	height := layout_axis_constraint_normalize(min_height, child.style.max_height)
@@ -731,20 +809,35 @@ layout_measure_node :: proc(
 		dependencies=layout_measure_dependencies(rt, node),
 		valid=true,
 	}
-	if layout_measure_key_matches(state, key) {
+	// A wrapped retained run cannot satisfy a forced natural-width request,
+	// even if the ordinary measurement cache key matches.
+	natural_request_needs_shape := force_unbounded_text_shape && constraints.width.unbounded_max &&
+		node_has_text_product(node.kind, node.button_presentation) &&
+		node.text_run_valid && node.text_run.max_width > 0
+	trace_lookup_key := key
+	trace_previous_key := Measure_Cache_Key{}
+	when MEASURE_REQUEST_TRACE_ENABLED {
+		trace_previous_key = state.cache_key
+	}
+	key_matches := layout_measure_key_matches(state, key)
+	if !natural_request_needs_shape && key_matches {
 		// Retain the latest request's constraints so retained remeasurement
 		// (dirty queue, parent propagation) replays what layout last asked for.
 		// The floor still fits under them, so the result stays valid.
 		state.cache_key.constraints = key.constraints
 		rt.measure_states[node.id] = state
 		rt.stats.measure_cache_hits += 1
+		when MEASURE_REQUEST_TRACE_ENABLED {
+			measure_request_trace_record(rt, node, trace_lookup_key, state.cache_key, true, force_unbounded_text_shape,
+				.None, state.height_max_floor, state.height_max_floor_valid)
+		}
 		dirty_set(&node.dirty, .Measure, false)
 		return state.result
 	}
 	rt.measure_states[node.id] = state
 	rt.stats.measure_cache_misses += 1
 	rt.stats.measure_nodes_executed += 1
-	reason := measure_cache_reason(state.cache_key, key)
+	reason := "natural-width text shape" if natural_request_needs_shape && key_matches else measure_cache_reason(state.cache_key, key)
 	record_trace(rt, .Measure, node.id, fmt.tprintf("measure cache miss: %s", reason))
 	if node_has_text_product(node.kind, node.button_presentation) {
 		max_width: f32 = -1
@@ -774,10 +867,23 @@ layout_measure_node :: proc(
 		rt.stats.text_shape_requests += rt.text_engine.shape_calls-shape_calls_before
 	}
 	result := Measure_Result{size=layout_measure_intrinsic_size(rt, node)}
+	// A content-width container resolves its width first; its content height
+	// is then measured at that width, capped by the parent's maximum.
+	uses_content_width := layout_node_uses_content_width(rt, node)
+	content_width: Layout_Unit = 0
+	height_constraints := constraints
+	if uses_content_width {
+		content_width = layout_measure_content_width(rt, node)
+		style_width := layout_axis_constraint_normalize(node.style.min_width, node.style.max_width)
+		result.size.width = layout_measure_constrain_axis(content_width, style_width)
+		resolved := layout_measure_constrain_axis(result.size.width, constraints.width)
+		height_constraints.width = Layout_Axis_Constraint{min=resolved, max=resolved}
+		if !constraints.width.unbounded_max { result.input_axis_dependencies += {.Width_To_Width} }
+	}
 	content_height: Layout_Unit = 0
 	uses_content_height := layout_node_uses_content_height(rt, node)
 	if uses_content_height {
-		content_height = layout_measure_content_height(rt, node, constraints)
+		content_height = layout_measure_content_height(rt, node, height_constraints)
 		style_constraint := layout_axis_constraint_normalize(node.style.min_height, node.style.max_height)
 		result.size.height = layout_measure_constrain_axis(content_height, style_constraint)
 		result.input_axis_dependencies += layout_measure_content_dependencies(rt, node, constraints)
@@ -792,6 +898,20 @@ layout_measure_node :: proc(
 	// when the content's natural extent is smaller.
 	result.size.width = layout_measure_constrain_axis(result.size.width, constraints.width)
 	result.size.height = layout_measure_constrain_axis(result.size.height, constraints.height)
+	if uses_content_width {
+		// Each flow child's width now feeds this container's width. Content
+		// height assigns the height dependencies above; add width afterwards.
+		for child_id in node.children {
+			child, ok := rt.nodes[child_id]
+			if !ok || child == nil || !child.active || positioned_placement_is_valid(child.placement) { continue }
+			child_state := rt.measure_states[child_id]
+			child_state.parent_size_dependencies += {.Width_To_Width}
+			rt.measure_states[child_id] = child_state
+		}
+		record_trace(rt, .Measure, node.id, fmt.tprintf("fit-content width (%s): content %.3f, measured %.3f",
+			"Row children" if node.style.direction == .Row else "widest Column child",
+			layout_unit_to_f32(content_width), layout_unit_to_f32(result.size.width)))
+	}
 	if uses_content_height {
 		kind := "Column children"
 		if node.kind == .Scroll_Region { kind = "scroll extent" }
@@ -835,6 +955,11 @@ layout_measure_node :: proc(
 	state.cache_key = key
 	state.result = result
 	rt.measure_states[node.id] = state
+	when MEASURE_REQUEST_TRACE_ENABLED {
+		measure_request_trace_record(rt, node, trace_lookup_key, state.cache_key, false, force_unbounded_text_shape,
+			(.Natural_Width_Shape if natural_request_needs_shape && key_matches else measure_request_trace_miss_reason(trace_previous_key, trace_lookup_key)),
+			state.height_max_floor, state.height_max_floor_valid)
+	}
 	dirty_set(&node.dirty, .Measure, false)
 	return result
 }
@@ -847,7 +972,8 @@ layout_measure_propagate_parent_size_change :: proc(rt: ^Runtime, child_id: Node
 	parent_axes := layout_map_child_size_change(child_state.parent_size_dependencies, child_axes)
 	if parent_axes == {} { return }
 	parent, parent_ok := rt.nodes[child.parent]
-	if !parent_ok || parent == nil || !layout_node_uses_content_height(rt, parent) { return }
+	if !parent_ok || parent == nil { return }
+	if !layout_node_uses_content_height(rt, parent) && !layout_node_uses_content_width(rt, parent) { return }
 	record_trace(rt, .Measure, parent.id, fmt.tprintf("parent size depends on child %d: child axes %v map to parent axes %v",
 		child_id, child_axes, parent_axes))
 	parent_state := rt.measure_states[parent.id]
@@ -869,6 +995,37 @@ layout_measure_propagate_parent_size_change :: proc(rt: ^Runtime, child_id: Node
 	frontier_note_changed(rt, .Measure, parent.id)
 	mark_layout_ancestors(rt, parent.id, changed_axes)
 	layout_measure_propagate_parent_size_change(rt, parent.id, changed_axes)
+}
+
+// A Row sizes an auto-width, non-growing text leaf from that leaf's own
+// natural width: it measures the leaf unbounded, then assigns it the result.
+// The retained width constraint is therefore derived from the previous content.
+// Replaying it after the content changed would shape the new text at the old
+// text's width, and a wider string would wrap. Replay the Row's first,
+// unbounded request instead; the parent pass assigns the real width. Authored
+// minimum and maximum widths still apply to that request, and explicit,
+// grow-allocated, compressed, and positioned widths are replayed unchanged
+// (test_row_text_replay_keeps_authored_allocated_and_positioned_widths).
+layout_measure_retained_replay_constraints :: proc(rt: ^Runtime, node: ^Node, retained: Layout_Constraints) -> Layout_Constraints {
+	if rt == nil || node == nil || retained.width.unbounded_max { return retained }
+	if !node_has_text_product(node.kind, node.button_presentation) || node.style.width >= 0 { return retained }
+	// A positioned child's width comes from its placement, not the Row's flow.
+	if positioned_placement_is_valid(node.placement) { return retained }
+	parent, ok := rt.nodes[node.parent]
+	if !ok || parent == nil || node.parent == 0 { return retained }
+	replay := retained
+	// Inside a content-width container every flow leaf's width feeds the
+	// container's own width, so its retained width is content-derived too.
+	// Replay the authored request, as the content-width pass makes it; the
+	// container then resizes from the new natural width (#276).
+	if layout_node_uses_content_width(rt, parent) {
+		replay.width = layout_axis_constraint_normalize(node.style.min_width, node.style.max_width)
+		return replay
+	}
+	if layout_grow_weight_is_finite_positive(node.style.grow) || node.style.compress_weight > 0 { return retained }
+	if parent.style.direction != .Row { return retained }
+	replay.width = layout_axis_constraint_normalize(0, -1)
+	return replay
 }
 
 // A dirty node can be measured before layout only when a previous parent pass
@@ -904,7 +1061,7 @@ layout_measure_retained_dirty_nodes :: proc(rt: ^Runtime) {
 		state := rt.measure_states[id]
 		if !dirty_has(node.dirty, .Measure) || !state.cache_key.valid { continue }
 		old_result := state.result
-		_ = layout_measure_node(rt, node, state.cache_key.constraints)
+		_ = layout_measure_node(rt, node, layout_measure_retained_replay_constraints(rt, node, state.cache_key.constraints))
 		state = rt.measure_states[id]
 		changed_axes := layout_measure_changed_axes(old_result, state.result)
 		if changed_axes == {} {

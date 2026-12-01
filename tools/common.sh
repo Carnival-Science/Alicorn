@@ -47,6 +47,118 @@ EOF
 	printf '%s\n' "$resolved"
 }
 
+# The Control Gallery is the only Alicorn package that imports AliKit. Its
+# lock file is the one authoritative record of the AliKit revision; the
+# bootstrap scripts and CI read it, and the default checkout is verified
+# against it. The core runtime never needs AliKit.
+alicorn_alikit_lock_field() {
+	# $1 repo root, $2 field (repository|revision)
+	sed -n "s/^[[:space:]]*\"$2\"[[:space:]]*:[[:space:]]*\"\([^\"]*\)\".*/\1/p" \
+		"$1/examples/08_control_gallery/dependencies.lock.json" | head -n 1
+}
+
+alicorn_git_head_revision() {
+	[ -e "$1/.git" ] || return 0
+	command -v git >/dev/null 2>&1 || return 0
+	git -C "$1" rev-parse --verify HEAD 2>/dev/null || true
+}
+
+# Prints the paths a git working tree has modified, staged, or added without
+# tracking (ignored files excluded); prints nothing when it is clean or is not a
+# git checkout.
+alicorn_git_working_tree_changes() {
+	[ -e "$1/.git" ] || return 0
+	command -v git >/dev/null 2>&1 || return 0
+	git -C "$1" status --porcelain=v1 --untracked-files=all 2>/dev/null | cut -c4- || true
+}
+
+alicorn_alikit_source_present() {
+	[ -f "$1/progress/progress.odin" ] && [ -f "$1/dialog/dialog.odin" ]
+}
+
+# alicorn_resolve_alikit_root prints the AliKit source the gallery builds
+# against.
+#   * An explicit override (--alikit-root, or ALIKIT_ROOT) is used as given,
+#     for developers changing both libraries. A revision that differs from the
+#     lock is reported, not rejected.
+#   * Otherwise the default checkout at .deps/alicorn-kit must exist and be at
+#     the locked revision; tools/bootstrap_alikit.sh creates or updates it.
+alicorn_resolve_alikit_root() {
+	requested=${1-}
+	repo_root=${2-}
+	locked=$(alicorn_alikit_lock_field "$repo_root" revision)
+	if [ -z "$locked" ]; then
+		echo "AliKit lock examples/08_control_gallery/dependencies.lock.json must name a revision." >&2
+		return 1
+	fi
+	override=$requested
+	source='--alikit-root'
+	if [ -z "$override" ] && [ -n "${ALIKIT_ROOT:-}" ]; then
+		override=$ALIKIT_ROOT
+		source='ALIKIT_ROOT'
+	fi
+	if [ -n "$override" ]; then
+		case "$override" in
+			/*) candidate=$override ;;
+			*) candidate=$repo_root/$override ;;
+		esac
+		if ! alicorn_alikit_source_present "$candidate"; then
+			echo "AliKit source was not found at '$override' (from $source). It must contain the progress and dialog packages." >&2
+			return 1
+		fi
+		candidate=$(CDPATH='' cd -- "$candidate" && pwd -P) || return 1
+		revision=$(alicorn_git_head_revision "$candidate")
+		if [ "$revision" != "$locked" ]; then
+			echo "warning: using AliKit override $candidate (from $source) at revision ${revision:-unknown (not a git checkout)}; the gallery lock pins $locked." >&2
+		fi
+		changes=$(alicorn_git_working_tree_changes "$candidate")
+		if [ -n "$changes" ]; then
+			echo "warning: AliKit override $candidate has $(printf '%s\n' "$changes" | wc -l | tr -d ' ') uncommitted change(s); building with them." >&2
+		fi
+		printf '%s\n' "$candidate"
+		return 0
+	fi
+
+	candidate=$repo_root/.deps/alicorn-kit
+	if ! alicorn_alikit_source_present "$candidate"; then
+		cat >&2 <<'MSG'
+AliKit source was not found. The Control Gallery imports AliKit's progress,
+segmented, radio_group, notices, and dialog packages. Check out the locked
+revision with:
+
+    sh tools/bootstrap_alikit.sh
+
+or, to build against your own AliKit checkout, pass --alikit-root PATH or set
+ALIKIT_ROOT.
+MSG
+		return 1
+	fi
+	revision=$(alicorn_git_head_revision "$candidate")
+	if [ "$revision" != "$locked" ]; then
+		cat >&2 <<MSG
+The AliKit checkout at .deps/alicorn-kit is at revision ${revision:-unknown (not a git checkout)}, but
+examples/08_control_gallery/dependencies.lock.json pins $locked.
+Run sh tools/bootstrap_alikit.sh to move it to the locked revision, or pass
+--alikit-root PATH / set ALIKIT_ROOT to build against a different checkout.
+MSG
+		return 1
+	fi
+	changes=$(alicorn_git_working_tree_changes "$candidate")
+	if [ -n "$changes" ]; then
+		{
+			echo "The AliKit checkout at .deps/alicorn-kit is at the locked revision but has"
+			echo "uncommitted changes, so it is not the locked source:"
+			printf '%s\n' "$changes" | head -n 5 | sed 's/^/    /'
+			echo "Discard them (git -C .deps/alicorn-kit checkout -- . and git -C .deps/alicorn-kit"
+			echo "clean -fd), or to build with them, pass --alikit-root .deps/alicorn-kit or set"
+			echo "ALIKIT_ROOT."
+		} >&2
+		return 1
+	fi
+	candidate=$(CDPATH='' cd -- "$candidate" && pwd -P) || return 1
+	printf '%s\n' "$candidate"
+}
+
 # AccessKit and static wgpu-native each ship a Rust runtime that defines
 # rust_eh_personality. macOS ld64 rejects the duplicate symbol, so native
 # consumers link Odin's shared wgpu-native dylib instead, matching the Windows

@@ -547,6 +547,9 @@ copy_node_description :: proc(
 		node.surface_resource_generation = 0
 	}
 	node.style = d.style
+	// One-way: once any description declares a content-width container, the
+	// content-width rules are live for this Runtime (layout_node_uses_content_width).
+	if layout_size_is_fit_content(d.style.width) { rt.content_width_declared = true }
 	node.grid_row = d.grid_row
 	node.grid_column = d.grid_column
 	node.grid_row_span = d.grid_row_span
@@ -1660,11 +1663,13 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	delete(rt.interaction_scopes)
 	delete(rt.pending_interaction_scopes)
 	delete(rt.interaction_events)
+	delete(rt.interaction_semantic_actions)
 	delete(rt.interaction_after_frame)
 	delete(rt.dispatching_after_frame)
 	for _, state in rt.restore_controls { free(state, allocator=rt.persistent_allocator) }
 	delete(rt.restore_controls)
 	delete(rt.measure_states)
+	when MEASURE_REQUEST_TRACE_ENABLED { delete(rt.measure_request_trace.Events) }
 	layout_percent_width_destroy(rt)
 	layout_sparse_destroy(rt)
 	delete(rt.measure_queue)
