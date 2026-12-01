@@ -132,8 +132,9 @@ allocation.
   the complete current buffer, and captures the grown action Y coordinate
   before the shrink edit. Its geometry, identity, text-shaping locality, and
   sizing assertions remain intact.
-- Hosted Windows foundation validation passes for the corrected fixture and
-  runtime changes ([run 46563763077, headless job](https://github.com/Carnival-Science/Alicorn/actions/runs/46563763077/job/142357482395)). The macOS foundation headless jobs for the same head are still queued as of this update; final cross-platform acceptance remains pending.
+- Hosted foundation validation passes on the corrected PR head: [Windows
+  headless](https://github.com/Carnival-Science/Alicorn/actions/runs/46566520002/job/142366738710)
+  and [macOS headless](https://github.com/Carnival-Science/Alicorn/actions/runs/46566514002/job/142366720589).
 - Local `odin test ui` and `./tools/test.sh` still cannot compile or prepare
   the UI package because the checkout does not have the pinned `odin-accesskit`
   collection and this environment cannot resolve `github.com` to fetch it. No
