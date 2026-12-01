@@ -50,7 +50,7 @@ Container and participates in these rules.
 | Positioned child excluded from auto-sized surface flow | `test_positioned_child_does_not_contribute_to_fit_content_surface_height` in `runtime/layout_composition_test.odin` |
 | Retained boundary changes between fit-content and fixed height | `test_fit_content_policy_transitions_restore_ordinary_row_stretch_and_match_fresh_runtime` in `runtime/layout_composition_test.odin` |
 | Deep alternating and Row-heavy fit-content composition | `test_nested_fit_content_measurement_work_does_not_grow_exponentially`; benchmark in `benchmarks/layout_composition/main.odin` |
-| Public helper dialog with local text growth/shrink, bounded list, scaling, resize, and positioned decoration | `test_public_ui_fit_content_dialog_reflows_after_retained_text_edit` in `ui/ui_fit_content_panel_test.odin` (source added; execution awaits AccessKit dependency availability) |
+| Public helper dialog with local text growth/shrink, bounded list, scaling, resize, and positioned decoration | `test_public_ui_fit_content_dialog_reflows_after_retained_text_edit` in `ui/ui_fit_content_panel_test.odin`; hosted Windows foundation validation passes after correcting the fixture's expected buffer and shrinkage measurement |
 
 The composition fixture also verifies stable keyed identities and equality with
 a fresh runtime after reflow. Existing runtime coverage verifies min/max
@@ -123,13 +123,24 @@ allocation.
 
 - The new regression was run red on the base: nested auto-height Row measured
   as a generic one-line box, and later content shrink did not reduce the panel.
-- `odin test runtime` passes: 570 tests, including the retained fit/fixed
+- `odin test runtime` passes: 580 tests, including the retained fit/fixed
   transition and deep-composition work-count regressions.
-- The public UI helper fixture is implemented, but `odin test ui` and
-  `./tools/test.sh` cannot compile or prepare the UI package because the
-  checkout does not have the pinned `odin-accesskit` collection and this
-  environment cannot resolve `github.com` to fetch it. No dependency pin was
-  changed.
+- PR #263's public UI fixture initially failed on Windows and macOS because
+  its expected edited buffer omitted the original prefix and its shrinkage
+  assertion compared the retained action node's Y coordinate to itself. The
+  fixture now expects `fmt.tprintf("%s%s", "Brief note", long_note)`, selects
+  the complete current buffer, and captures the grown action Y coordinate
+  before the shrink edit. Its geometry, identity, text-shaping locality, and
+  sizing assertions remain intact.
+- Hosted Windows foundation validation passes for the corrected fixture and
+  runtime changes ([run 46563763077, headless job](https://github.com/Carnival-Science/Alicorn/actions/runs/46563763077/job/142357482395)). The macOS foundation headless jobs for the same head are still queued as of this update; final cross-platform acceptance remains pending.
+- Local `odin test ui` and `./tools/test.sh` still cannot compile or prepare
+  the UI package because the checkout does not have the pinned `odin-accesskit`
+  collection and this environment cannot resolve `github.com` to fetch it. No
+  dependency pin was changed.
+- Browser WebGPU remains failed on the previously observed baseline
+  composition/gradient readback discrepancy; no new layout-specific browser
+  failure has been identified.
 - The runtime test `test_invalidation_frontier_captures_region_and_changed_outputs`
   reports a 215-byte allocation leak. Running the same test from the unchanged
   base commit reproduces the same 215-byte leak, 83.03 KiB total, and allocation
