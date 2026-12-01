@@ -80,13 +80,16 @@ native_rebind_batch_test_wake :: proc(state: rawptr, rt: ^alicorn.Runtime) {
 	application_request_rebind(app.request)
 }
 
+// The platform's Primary modifier: Command on macOS, Ctrl elsewhere.
+NATIVE_REBIND_BATCH_TEST_PRIMARY :: sdl3.KMOD_GUI when ODIN_OS == .Darwin else sdl3.KMOD_CTRL
+
 native_rebind_batch_test_key :: proc(key: sdl3.Keycode, scancode: sdl3.Scancode) -> sdl3.Event {
 	event := sdl3.Event{}
 	event.key = sdl3.KeyboardEvent{
 		type=.KEY_DOWN,
 		key=key,
 		scancode=scancode,
-		mod=sdl3.KMOD_CTRL,
+		mod=NATIVE_REBIND_BATCH_TEST_PRIMARY,
 		down=true,
 	}
 	return event
