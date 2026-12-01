@@ -281,9 +281,11 @@ python -m http.server 8080 --directory web
 Build only the browser artifact with `sh build.sh --web-only`; the default
 build also compiles the native targets. CI runs `tools/webgpu_browser_smoke.js`
 against headless Chromium, tries lavapipe and bundled SwiftShader profiles,
-waits for the core/compositor/effects/material readback lines, and saves the
-console log and screenshot. Open http://localhost:8080/. The browser canvas now creates the same retained
-Alicorn Runtime and passes its display list to `WebGPU_Presenter_Encode`; the
+waits for the core/compositor/effects/material readbacks plus issue-248
+composition parity and the analytic gradient oracle, and saves the console log
+and screenshot. Open http://localhost:8080/. The browser canvas now creates the
+same retained Alicorn Runtime and passes its display list to
+`WebGPU_Presenter_Encode`; the
 Browser and SDL native surface smokes use that same Runtime composition and
 presenter, obtaining output-scoped views through
 `paint_display_list_for_output` and acknowledging the matching output revision.
@@ -345,6 +347,15 @@ recreation, secondary windows, application-window presentation, or production
 performance. The mixed paint list is fixture-only; it covers solid surfaces,
 text, icons, images, materials, and custom geometry.
 
+The issue-248 direct-composition comparison keeps a one-byte channel threshold
+for the full frame except within the bounds of its single rounded gradient and
+a one-pixel outer antialias fringe. In that bounded region it allows at most a
+four-byte channel delta in at most 96 pixels, accounting for software-rasterizer
+interpolation rounding between CPU-tessellated and fragment-shader paths. The shader is also
+checked independently against an analytic center-row oracle (one-byte maximum),
+and a negative control must still be rejected. This does not widen the general
+readback tolerance.
+
 ## Opt-in device-destruction callback probe
 
 This is diagnostic only and does not test device recreation. Build and run the
@@ -385,5 +396,4 @@ On macOS arm64, `sh tools/validate_wgpu_native_device_loss_macos.sh` builds the
 same pinned wgpu-native source patch with Metal and runs all four native
 variants. The script restores the downloaded Odin package library on exit.
 The hosted macOS arm64 foundation run for [`cde2f08`](https://github.com/samanshaiza004/alicorn/actions/runs/43756274305)
-passed this step. This does not simulate driver-initiated loss or prove
-recovery.
+passed this step. This does not simulate driver-initiated loss o

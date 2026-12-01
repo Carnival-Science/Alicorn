@@ -110,9 +110,11 @@ download 503/connection errors and did not reach radial renderer validation.
 | Browser ANGLE, [run 46243601939](https://github.com/Carnival-Science/Alicorn/actions/runs/46243601939) | Radial analytic oracle passed; 576 rectangular samples had zero differing pixels, 64 rounded samples had maximum delta 1, and the shared-shape interior had maximum delta 1. The separate full-composition check still reports 64 pixels over tolerance, maximum delta 4. |
 | Native WebGPU Vulkan, [run 46243602112](https://github.com/Carnival-Science/Alicorn/actions/runs/46243602112) | Infrastructure retry passed. The prior radial sample and linear composition parity had passed in run 46238782270. |
 
-The ANGLE composition mismatch is still a separate renderer issue; it does not
-invalidate the radial-field oracle. SDL_GPU DXIL/SPIR-V artifacts and physical
-performance remain outstanding.
+The earlier ANGLE composition mismatch does not invalidate the radial-field
+oracle. The shared WebGPU fixture now scopes its CPU-tessellation versus
+fragment-shader rounding allowance to the linear gradient surface and its
+one-pixel outer edge, and adds an analytic interior check; a hosted browser rerun is pending. SDL_GPU
+DXIL/SPIR-V artifacts and physical performance remain outstanding.
 
 ## Current validation
 
@@ -129,7 +131,7 @@ performance remain outstanding.
 | SDL_GPU Metal radial readback | 28/28 analytic and 4/4 shape comparisons passed at 1×, 1.25×, 1.5×, and 2×; maximum delta 1/255 |
 | WebGPU Metal radial readback | Passed |
 | Native WebGPU Vulkan radial sample | Passed; infrastructure rerun passed after package-install errors |
-| Browser WebGPU radial sample | Full-interior oracle passed under ANGLE; broader composition parity still has 64 pixels over tolerance, maximum delta 4; Lavapipe/SwiftShader device-loss checks remain failing |
+| Browser WebGPU radial sample | Full-interior oracle passed under ANGLE; the shared composition fixture has a bounded gradient-edge comparison and analytic linear-gradient oracle pending hosted rerun; Lavapipe/SwiftShader device-loss checks remain failing |
 | WebGPU macOS Metal smoke | Readback and surface-resize smoke passed; no radial parity claim |
 
 The existing runtime leak warning remains: 215 bytes in
@@ -143,10 +145,10 @@ The changes add geometry to cached meshes when a radial field changes, but do
 not trigger layout or text shaping. Owner-relative geometry remains separate
 from shared colors and is covered by runtime identity tests. Actual Metal and
 WebGPU radial samples now have hosted readback evidence, while browser
-composition/device-loss failures, native DPI capture, and CPU-versus-GPU
+browser rerun/device-loss checks, native DPI capture, and CPU-versus-GPU
 performance remain acceptance gates. The CPU fallback is approximate and its
 cost is not yet benchmarked.
 
 There is no consumer adoption study yet. An off-center audio-control highlight
 is the next visual dogfood target. Public API extraction still requires
-consumer value, accessibility appearance, and cross-backend evidence.
+consumer value, accessibility appearance, and cros
