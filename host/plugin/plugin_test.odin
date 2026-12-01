@@ -197,3 +197,45 @@ when ODIN_OS == .Windows {
 		testing.expect_value(t, len(impl.abandoned_requests), 0)
 	}
 }
+
+when ODIN_OS == .Windows {
+	@(test)
+	test_plugin_device_loss_callbacks_are_scoped_to_the_installed_generation :: proc(t: ^testing.T) {
+		impl: Plugin_Host_Impl
+		defer delete(impl.abandoned_requests)
+		host := Plugin_Host{impl=&impl}
+		generation_token :: proc(generation: u64) -> rawptr { return rawptr(uintptr(generation)) }
+
+		// Attempt 1 times out: its request is abandoned and generation 1 never
+		// becomes installed.
+		impl.device_generation = 1
+		abandoned := new(Plugin_GPU_Request)
+		plugin_abandon_request(&impl, abandoned)
+		// Its late completion is absorbed without touching the host...
+		plugin_device_callback(.Success, nil, {}, rawptr(abandoned), nil)
+		testing.expect(t, abandoned.complete && abandoned.device == nil)
+		// ...and so is the loss callback of the device it delivered.
+		plugin_device_lost_callback(nil, .Destroyed, {}, rawptr(&host), generation_token(1))
+		testing.expect(t, !impl.device_lost, "an abandoned device must not mark the host lost")
+
+		// Attempt 2 succeeds and installs generation 2.
+		impl.device_generation = 2
+		impl.installed_generation = 2
+		plugin_device_lost_callback(nil, .Destroyed, {}, rawptr(&host), generation_token(1))
+		testing.expect(t, !impl.device_lost, "an obsolete generation must not invalidate the replacement device")
+		plugin_device_lost_callback(nil, .Unknown, {}, rawptr(&host), nil)
+		testing.expect(t, !impl.device_lost, "an untagged callback is ignored")
+		plugin_device_lost_callback(nil, .Unknown, {}, rawptr(&host), generation_token(2))
+		testing.expect(t, impl.device_lost && impl.device_loss_reason == .Unknown,
+			"the installed device's loss is still reported")
+
+		// Teardown retires the generation before release, so the drop-time
+		// callback is not mistaken for a loss.
+		impl.device_lost = false
+		impl.installed_generation = 0
+		plugin_device_lost_callback(nil, .Destroyed, {}, rawptr(&host), generation_token(2))
+		testing.expect(t, !impl.device_lost, "an intentional release is not a device loss")
+		plugin_free_abandoned_requests(&impl)
+		testing.expect_value(t, len(impl.abandoned_requests), 0)
+	}
+}
