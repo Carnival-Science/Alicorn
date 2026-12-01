@@ -166,6 +166,15 @@ centre section is one drag on the Paper card's Gain knob, followed in the same
 frames by the Ember and Hardware cards. The recorded configuration is in
 [`media/showcase-manifest.md`](media/showcase-manifest.md).
 
+### Earlier rendered validation
+
+The [#181 validation record](../../docs/validation/issue-181-control-gallery-2026-12-01.md)
+and its [screenshot manifest](../../docs/validation/screenshots/issue-181/manifest.json)
+preserve the first-frame Windows/D3D12 readbacks from the earlier six-section
+Gallery. Use the revisions and capture settings in that manifest to reproduce
+those historical images; they are not captures of this redesigned seven-section
+showcase. For current visuals and commands, use the recording manifest above.
+
 ## Limitations
 
 These are current API limits the gallery works within, not workarounds hidden

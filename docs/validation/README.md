@@ -7,6 +7,15 @@ the current project status.
 
 ## Current acceptance and platform limits
 
+- [Issue #198 grouped Select — Audacity Snap-to (2026-12-01)](issue-198-grouped-select-audacity-2026-12-01.md)
+  — pinned source audit of Audacity's five visible categories and 25 stable
+  items; a headless Alicorn regression covers key mapping, cross-group
+  navigation, type-ahead reveal, selection, and focus restoration. No upstream
+  Audacity port is claimed.
+- [Issue #181 Control Gallery (2026-12-01)](issue-181-control-gallery-2026-12-01.md)
+  — three native D3D12 readback screenshots, exact capture manifest, source
+  links, and the maintainer smoke workflow; an independent new-user onboarding
+  and physical keyboard review remain open.
 - [Issue #121 embedded plugin editors — Windows (2026-11-22)](issue-121-plugin-host-2026-11-22.md)
   — GO for the Phase B gate: a plain Win32 external host creates/attaches/
   shows/hides/resizes/destroys Alicorn scope editors as `WS_CHILD` HWNDs,
@@ -136,11 +145,11 @@ the current project status.
   rejection, hidden/restored and removed/recreated targets, and a settled idle
   window with zero submissions (37/37 checks); includes captures, counters, and
   the clarified per-target scale rule.
-- [Percentage-width production validation — Windows (2026-11-21)](issue-158-percentage-width-windows-2026-11-21.md)
-  — nested, cached-region, row/panel/scroll, positioned-child, theme, text-scale,
-  and zero-percentage coverage; parent-first retained resolution; the
-  consumer-shaped percentage-vs-manual A/B and its explicit native/graphics
-  limits.
+- [Percentage-width production validation — Windows (updated 2026-12-01)](issue-158-percentage-width-windows-2026-11-21.md)
+  — nested/cache/theme/text-scale regressions and the consumer-shaped CPU A/B;
+  Scratchpad main now pins Alicorn 437203a and still uses the percentage-sized
+  font-picker panel. A pinned application build/test is recorded in the report;
+  the native executable A/B and physical DPI/focus acceptance remain open.
 - [Connected-tab visual acceptance audit (2026-11-21)](issue-120-connected-tabs-visual-audit.md)
   — Scratchpad warm, cool-light, and workbench-relief captures at
   1/1.25/1.5/2 display scales; option A (editor-paper fill + open seam) and

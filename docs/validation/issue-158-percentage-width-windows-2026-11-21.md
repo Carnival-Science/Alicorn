@@ -1,8 +1,10 @@
 # Percentage-width production validation — Windows
 
-Date: 2026-11-21. Status: automated coverage, the Scratchpad source suite, and the
-consumer-shaped CPU A/B are complete; the Scratchpad executable A/B on a
-scripted native trace and physical-display interaction remain open.
+Original measurements: 2026-11-21. Consumer pin/build update: 2026-12-01.
+Status: automated coverage and the consumer-shaped CPU A/B are complete;
+Scratchpad main is now pinned and validated at the revisions below. The
+application-level performance A/B and physical-display interaction remain
+open.
 
 This record covers the retained, definite-parent percentage-width capability
 kept from Alicorn #109 and tracked for production acceptance by
@@ -19,6 +21,31 @@ reopen the wider sizing-algebra decision: percentage height, aspect ratio,
 | Host | Windows 10 Home 22H2, build 19045; Ryzen 5 7600X, 12 logical processors, 15.2 GiB RAM |
 | GPU | NVIDIA GeForce RTX 2080 SUPER, driver 32.0.15.9597 |
 | Build profile | Release `-o:speed`, headless benchmark executable |
+
+## Current Scratchpad pin and application validation
+
+Scratchpad main was checked at commit
+[4fa072334ec3b33a7bdc106e57fa0fd0530051c3](https://github.com/samanshaiza004/scratchpad/commit/4fa072334ec3b33a7bdc106e57fa0fd0530051c3)
+on 2026-12-01. Its committed dependencies.lock.json pins Alicorn
+437203a58b93d72dfff832d45e23fbf04a7d01e7 and Caliber
+197cd964cc7265bc60df599a6b8562eac7c75f3a. The pinned current
+frontends/alicorn/editor_font_picker.odin still declares the same modal panel
+relationship: width percent(1), minimum 1, maximum 900, with the existing
+viewport-derived height cap. The adoption is therefore present on Scratchpad
+main rather than only in the older candidate worktree described below.
+
+The clean main checkout passed its own test suite using that exact dependency
+lock with Odin dev-2026-11-nightly:08539cd: Go packages and Caliber bridge/
+lifecycle tests passed, theme code generation completed, and all 260 Odin
+frontend tests passed. Its official native smoke also passed publication,
+wake, ordered shutdown, session restore, and session recovery. This proves the
+real consumer source builds and runs at the pinned revision; it is not a native
+input trace or an application-level frame-time A/B.
+
+The November 21 candidate-override validation below remains useful historical
+evidence for Scratchpad commit adb28fc and Alicorn f8454f0. It did not rewrite
+that checkout's dependency lock and must not be confused with the current main
+pin.
 
 ## Automated coverage
 
