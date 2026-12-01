@@ -8,6 +8,141 @@ import "core:fmt"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 
+GALLERY_OUTPUT_GAIN_STEP :: f32(0.05)
+
+gallery_output_gain_dial :: proc(app: ^App, ctx: ^ui.UI) {
+	if ui.column(ctx, key="controls-output-gain-control",
+		width=alicorn.LAYOUT_SIZE_FIT_CONTENT,
+		height=alicorn.LAYOUT_SIZE_FIT_CONTENT,
+		align=.Center,
+		gap=5,
+	) {
+		owner, _ := alicorn.button_begin(
+			ctx,
+			fmt.tprintf("Output gain, %.0f percent", app.gain*100),
+			key="controls-output-gain",
+			style=ui.layout_style(.Column, width=76, height=76, align=.Center, justify=.Center),
+			presentation=.Custom,
+			pointer_hit_shape=.Circle,
+		)
+		if owner != 0 {
+			_ = ui.interaction_scope(ctx, owner, rawptr(app), ui.Interaction_Scope_Options{
+				keys={.Left, .Right, .Up, .Down, .Home, .End},
+				pointers={.Primary_Down},
+				semantic_actions={.Increment, .Decrement, .Set_Value},
+			})
+			for {
+				event, found := ui.interaction_event_next(ctx, owner)
+				if !found { break }
+				if event.kind == .Key {
+					#partial switch event.key {
+					case .Left, .Down: app.gain -= GALLERY_OUTPUT_GAIN_STEP
+					case .Right, .Up: app.gain += GALLERY_OUTPUT_GAIN_STEP
+					case .Home: app.gain = 0
+					case .End: app.gain = 1
+					}
+					continue
+				}
+				switch event.pointer.kind {
+				case .Down:
+					if ui.pointer_capture_begin(ctx, owner) {
+						bounds := ctx.runtime.nodes[owner].bounds
+						fraction := 1-(event.pointer.y-bounds.y)/max(bounds.h, 1)
+						app.gain = clamp(fraction, 0, 1)
+						app.gain_dragging = true
+						app.gain_drag_start_y = event.pointer.y
+						app.gain_drag_start_value = app.gain
+					}
+				case .Move:
+					if app.gain_dragging {
+						app.gain = clamp(
+							app.gain_drag_start_value+(app.gain_drag_start_y-event.pointer.y)/120,
+							0,
+						1,
+						)
+					}
+				case .Up, .Cancel:
+					app.gain_dragging = false
+				}
+			}
+			for {
+				request, found := ui.interaction_semantic_action_next(ctx, owner)
+				if !found { break }
+				#partial switch request.action {
+				case .Increment: app.gain += GALLERY_OUTPUT_GAIN_STEP
+				case .Decrement: app.gain -= GALLERY_OUTPUT_GAIN_STEP
+				case .Set_Value: app.gain = f32(request.numeric_value)
+				}
+			}
+			app.gain = clamp(app.gain, 0, 1)
+			_ = alicorn.semantic_description(
+				ctx,
+				.Slider,
+				"Output gain",
+				"Custom rotary gain control. Use arrow keys or drag vertically; assistive technology can adjust or set the value.",
+				value=fmt.tprintf("%.0f percent", app.gain*100),
+				actions={.Focus},
+			)
+			_ = alicorn.semantic_numeric_range(ctx, f64(app.gain), 0, 1, f64(GALLERY_OUTPUT_GAIN_STEP))
+
+			tracks := [1]alicorn.Grid_Track{alicorn.grid_fraction(1)}
+			if alicorn.grid_begin(ctx, "controls-output-gain-art", tracks[:], tracks[:],
+				style=ui.layout_style(.Column, width=76, height=76)) != 0 {
+				track := alicorn.surface_begin(
+					ctx,
+					alicorn.surface_core_color_role(.Border),
+					key="controls-output-gain-track",
+					style=ui.layout_style(width=-1, height=-1),
+					shape=alicorn.surface_shape_arc(2.36, 6.20, radius=0.43),
+					fill=alicorn.Color{0, 0, 0, 0},
+					stroke=alicorn.Paint_Stroke{color=alicorn.style_color(ctx, .Border), width=5},
+					label="gain dial track",
+				)
+				if track != 0 {
+					_ = alicorn.grid_cell(ctx, track, 0, 0)
+					alicorn.surface_end(ctx)
+				}
+				if app.gain > 0 {
+					progress := alicorn.surface_begin(
+						ctx,
+						alicorn.surface_core_color_role(.Accent),
+						key="controls-output-gain-progress",
+						style=ui.layout_style(width=-1, height=-1),
+						shape=alicorn.surface_shape_arc(2.36, 2.36+3.84*app.gain, radius=0.43),
+						fill=alicorn.Color{0, 0, 0, 0},
+						stroke=alicorn.Paint_Stroke{color=alicorn.style_color(ctx, .Accent), width=5},
+						label="gain dial value",
+					)
+					if progress != 0 {
+						_ = alicorn.grid_cell(ctx, progress, 0, 0)
+						alicorn.surface_end(ctx)
+					}
+				}
+				face := alicorn.surface_begin(
+					ctx,
+					alicorn.surface_core_color_role(.Surface),
+					key="controls-output-gain-face",
+					style=ui.layout_style(.Column, width=50, height=50, align=.Center, justify=.Center),
+					shape=alicorn.surface_shape_circle(),
+					stroke=alicorn.Paint_Stroke{color=alicorn.style_color(ctx, .Border), width=1},
+					label="output gain dial face",
+				)
+				if face != 0 {
+					_ = alicorn.grid_cell(ctx, face, 0, 0, align_x=.Center, align_y=.Center)
+					_ = alicorn.visual_part_attach(ctx, face, owner,
+						alicorn.visual_part_core(.Focus_Indicator), .Owner_Focus_Visible)
+					ui.text(ctx, fmt.tprintf("%.0f%%", app.gain*100), size=14,
+						text_style=alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_SEMIBOLD})
+					alicorn.surface_end(ctx)
+				}
+				alicorn.grid_end(ctx)
+			}
+			alicorn.button_end(ctx)
+		}
+		ui.text(ctx, "OUTPUT", size=11, color=alicorn.style_color(ctx, .Muted_Text), decorative=true)
+	}
+}
+
 gallery_controls :: proc(app: ^App, ctx: ^ui.UI) {
 	gallery_section_intro(
 		ctx,
@@ -77,6 +212,18 @@ gallery_controls :: proc(app: ^App, ctx: ^ui.UI) {
 				_ = alicorn.semantic_range_value_text(ctx, fmt.tprintf("%.0f percent", app.gain*100))
 				ui.text(ctx, fmt.tprintf("Gain value: %.0f%%", app.gain*100), size=12,
 					color=alicorn.style_color(ctx, .Muted_Text))
+				if ui.panel(ctx, key="controls-semantic-adjustment", padding=12, gap=8,
+					align=.Center,
+					fill=alicorn.style_color(ctx, .Subtle_Surface),
+					radius=8,
+					label="Content-sized semantic adjustment",
+					sizing=ui.sizing(width=ui.fit_content(), max_width=ui.logical(360)),
+				) {
+					gallery_card_title(ctx, "Custom output gain")
+					gallery_output_gain_dial(app, ctx)
+					ui.text(ctx, "Tab to focus · arrows adjust · drag vertically · screen readers can set a value.",
+						size=11, color=alicorn.style_color(ctx, .Muted_Text))
+				}
 
 				ui.text(ctx, "Density", size=12)
 				options := [4]alicorn.Select_Option{

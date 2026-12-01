@@ -230,6 +230,18 @@ test_gallery_dialog_escape_restores_safe_focus :: proc(t: ^testing.T) {
 	status = testui.click_at(&handle, opener_bounds.x+opener_bounds.w*0.5, opener_bounds.y+opener_bounds.h*0.5)
 	if !testing.expect(t, status == .Ok && app.dialog_open && app.dialog_opener == opener.element.visual_node,
 		"clicking the real dialog trigger should open the modal and retain its opener") { return }
+	dialog_id, dialog_found := alicorn.node_by_key(
+		handle.runtime,
+		alicorn.key_string("gallery-confirmation-dialog"),
+		.Container,
+	)
+	if !testing.expect(t, dialog_found, "the confirmation panel should retain its fit-content surface") { return }
+	dialog := handle.runtime.nodes[dialog_id]
+	if !testing.expect(t,
+		dialog.style.width == alicorn.LAYOUT_SIZE_FIT_CONTENT &&
+			dialog.style.height == alicorn.LAYOUT_SIZE_FIT_CONTENT &&
+			dialog.style.max_width == 520 && dialog.bounds.h < 218,
+		"the dialog should derive its width and height from content and cap only its maximum width") { return }
 
 	cancel, cancel_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("dialog-cancel"), .Button)
 	if !testing.expect(t, cancel_found && alicorn.focused_node(handle.runtime) == cancel,
@@ -251,4 +263,89 @@ test_gallery_dialog_escape_restores_safe_focus :: proc(t: ^testing.T) {
 	testing.expect(t, status == .Ok && !app.dialog_open && app.record_count == 2 &&
 		app.record_ids[0] == 0 && app.record_ids[1] == 2 && app.selected_record == 2,
 		"confirming should remove the selected row, preserve remaining identities, and select the next row")
+}
+
+@(test)
+test_gallery_semantic_gain_dial_and_natural_sizing :: proc(t: ^testing.T) {
+	app, app_ok := gallery_interaction_test_app(.Controls)
+	if !testing.expect(t, app_ok, "the Controls fixture should initialize its text buffer") { return }
+	defer ui.text_buffer_destroy(&app.name)
+	handle, status := testui.open(
+		&app,
+		render,
+		width=900,
+		height=800,
+		initialize=gallery_interaction_test_initialize,
+		render_overlays=gallery_render_overlays,
+	)
+	if !testing.expect(t, status == .Ok, "TestUI should render the semantic adjustment control") { return }
+	defer testui.close(&handle)
+	defer gallery_stop(&app)
+
+	dial := testui.find(&handle, testui.Query{
+		role=.Slider,
+		name="Output gain",
+		match_role=true,
+		match_name=true,
+	})
+	if !testing.expect(t, dial.match == .Unique && dial.element.has_bounds,
+		"the custom gain control should publish one bounded Slider semantic") {
+		testui.destroy_find_result(&dial)
+		return
+	}
+	semantic_id := dial.element.semantic_id
+	visual_node := dial.element.visual_node
+	bounds := dial.element.bounds
+	testui.destroy_find_result(&dial)
+
+	natural_id, natural_found := alicorn.node_by_key(
+		handle.runtime,
+		alicorn.key_string("controls-output-gain-control"),
+		.Container,
+	)
+	if !testing.expect(t, natural_found, "the custom knob should retain its intrinsic-size column") { return }
+	natural := handle.runtime.nodes[natural_id]
+	if !testing.expect(t,
+		natural.style.width == alicorn.LAYOUT_SIZE_FIT_CONTENT &&
+			natural.style.height == alicorn.LAYOUT_SIZE_FIT_CONTENT &&
+			natural.bounds.w >= 76 && natural.bounds.h > 76,
+		"the dial column should derive both axes from its control and caption") { return }
+
+	if !testing.expect(t, testui.step(&handle, testui.Input{
+		kind=.Semantic_Action,
+		semantic_id=semantic_id,
+		semantic_action=.Increment,
+	}) == .Ok && abs(app.gain-0.70) < 0.001,
+		"assistive Increment should update the same gain used by the built-in slider") { return }
+	if !testing.expect(t, testui.step(&handle, testui.Input{
+		kind=.Semantic_Action,
+		semantic_id=semantic_id,
+		semantic_action=.Decrement,
+	}) == .Ok && abs(app.gain-0.65) < 0.001,
+		"assistive Decrement should apply the custom dial's own step") { return }
+	if !testing.expect(t, testui.step(&handle, testui.Input{
+		kind=.Semantic_Action,
+		semantic_id=semantic_id,
+		semantic_action=.Set_Value,
+		semantic_numeric=0.82,
+		semantic_has_numeric=true,
+	}) == .Ok && abs(app.gain-0.82) < 0.001,
+		"assistive Set_Value should update the custom dial") { return }
+
+	_ = alicorn.focus(handle.runtime, visual_node)
+	if !testing.expect(t, testui.step(&handle, testui.Input{kind=.Key, key=.Right}) == .Ok &&
+		abs(app.gain-0.87) < 0.001,
+		"the custom dial should also adjust through its keyboard scope") { return }
+
+	center_x, center_y := bounds.x+bounds.w*0.5, bounds.y+bounds.h*0.5
+	if !testing.expect(t, testui.step(&handle, testui.Input{kind=.Pointer, pointer=alicorn.Pointer_Event{
+		kind=.Down, x=center_x, y=center_y, button=alicorn.POINTER_BUTTON_PRIMARY,
+	}}) == .Ok, "pointer Down should begin the knob drag") { return }
+	if !testing.expect(t, testui.step(&handle, testui.Input{kind=.Pointer, pointer=alicorn.Pointer_Event{
+		kind=.Move, x=center_x, y=center_y-20,
+	}}) == .Ok && app.gain > 0.5,
+		"captured pointer movement should adjust the dial value") { return }
+	_ = testui.step(&handle, testui.Input{kind=.Pointer, pointer=alicorn.Pointer_Event{
+		kind=.Up, x=center_x, y=center_y-20, button=alicorn.POINTER_BUTTON_PRIMARY,
+	}})
 }

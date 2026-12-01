@@ -197,6 +197,9 @@ App :: struct {
 	button_clicks: int,
 	icon_clicks:   int,
 	search_selected: bool,
+	gain_dragging: bool,
+	gain_drag_start_y: f32,
+	gain_drag_start_value: f32,
 
 	selected_record: int,
 	record_count:    int,

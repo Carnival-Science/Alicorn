@@ -550,11 +550,12 @@ gallery_dialog_overlay :: proc(app: ^App, ctx: ^ui.UI) {
 			gallery_close_dialog(app, ctx, "Cancelled the modal with Escape and restored focus.")
 		}
 	}
-	if ui.panel(ctx, width=440, height=218, padding=22, gap=12,
+	if ui.panel(ctx, key="gallery-confirmation-dialog", padding=22, gap=12,
 		fill=alicorn.style_color(ctx, .Surface),
 		stroke=ui.border(1, alicorn.style_color(ctx, .Border)),
 		radius=10,
 		label="Confirmation dialog",
+		sizing=ui.sizing(width=ui.fit_content(), max_width=ui.logical(520)),
 	) {
 		_ = alicorn.semantic_description(
 			ctx,
@@ -566,10 +567,10 @@ gallery_dialog_overlay :: proc(app: ^App, ctx: ^ui.UI) {
 		ui.text(ctx, fmt.tprintf("Record %03d will be removed from the virtual list. This action cannot be undone for this session.", app.selected_record+1),
 			size=12, color=alicorn.style_color(ctx, .Muted_Text))
 		if ui.row(ctx, gap=8, align=.Center) {
-			if ui.button(ctx, "Cancel", key="dialog-cancel", width=110, height=32, variant=.Quiet) {
+			if ui.button(ctx, "Cancel", key="dialog-cancel", height=32, variant=.Quiet) {
 				gallery_close_dialog(app, ctx, "Cancelled the modal and restored focus.")
 			}
-			if ui.button(ctx, "Delete", key="dialog-delete", width=110, height=32, variant=.Danger) {
+			if ui.button(ctx, "Delete", key="dialog-delete", height=32, variant=.Danger) {
 				gallery_delete_selected_record(app, ctx)
 			}
 			ui.text(ctx, "Escape also dismisses.", size=11,

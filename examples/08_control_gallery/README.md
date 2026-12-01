@@ -26,7 +26,7 @@ application code in this directory.
 | Section | File | What it demonstrates |
 |---|---|---|
 | Overview | [`showcase.odin`](showcase.odin), [`foundations.odin`](foundations.odin) | A pixel-adaptive antialiased waveform stroke with exact Pulse steps, retained geometry, a grouped Select, a gradient surface, a keyboard-accessible gain slider, and paint-only playhead motion. Scroll down for typography, built-in icons, buttons, and semantics. |
-| Controls | [`controls.odin`](controls.odin) | `ui.text_field` with app-owned required-field validation and the `.Invalid` state, pointer-bound checkbox and slider, slider value text, `select_control` with a disabled option, and keyboard/focus behavior. |
+| Controls | [`controls.odin`](controls.odin) | `ui.text_field` with app-owned required-field validation and the `.Invalid` state, pointer-bound checkbox and slider, a custom rotary gain control with pointer capture, keyboard input, and semantic value actions, `select_control` with a disabled option, and keyboard/focus behavior. The dial and its caption use intrinsic sizing. |
 | Collections | [`collections.odin`](collections.odin) | A 500-row fixed-height `ui.virtual_list`, connected document tabs with close and dirty states, a drag-reordered list with `Semantic_ID` sources and targets, and an intrinsically measured non-virtualized `scroll_region`. |
 | Layout & surfaces | [`layout_surfaces.odin`](layout_surfaces.odin) | A draggable split with two panes, a shared-track `Grid`, surface-local `positioned_text`, a two-stop gradient, circle and arc surfaces, and a retained geometry surface updated after layout. |
 | Overlays | [`overlays_themes.odin`](overlays_themes.odin) | A modal overlay with application-owned dismissal and focus restoration, a delayed tooltip, persistent notices, a single-level context menu, and native View/Help menus with accelerators. |
@@ -42,7 +42,9 @@ menu storage, native menus, smoke mode, and the footer.
    The chart republishes geometry when its data, colors, or size change. The
    playhead uses retained motion without an application tick.
 2. In **Controls**, clear the name and choose **Validate** to see app-owned
-   validation add the `.Invalid` semantic state.
+   validation add the `.Invalid` semantic state. Adjust the custom Output Gain
+   dial with arrow keys or a vertical drag; screen-reader value actions use the
+   same state as the standard slider.
 3. In **Collections**, scroll the virtual list, close and reopen a document tab,
    toggle its dirty dot, and drag one reorder row onto another.
 4. In **Layout & surfaces**, drag the split divider, resize the window, and watch
@@ -58,6 +60,14 @@ menu storage, native menus, smoke mode, and the footer.
    description values. Invalid, stale, or unchanged candidates preserve the
    active appearance; accepted candidates update the passive snapshot and work
    counters.
+
+The gallery uses content-sized layout for the custom Output Gain dial and the
+confirmation dialog, with only the dialog's maximum width constrained. This
+demonstrates the typed `fit_content()` sizing API and semantic action scopes
+documented in the [reference](../../docs/reference.md) and its
+[content-sized width section](../../docs/reference.md#content-sized-width).
+The focused interaction regression is in
+[`interaction_test.odin`](interaction_test.odin).
 
 The gallery's regular scroll regions measure their retained content at the
 resolved viewport width. Virtualized collections continue to provide explicit
