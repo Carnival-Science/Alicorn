@@ -190,7 +190,10 @@ layout_node_has_content_width :: proc(node: ^Node) -> bool {
 // Row from the sum of its children and gaps. The walk stops at explicit widths
 // and at the tree edge, so it is a bounded dependency, not a solver.
 layout_node_uses_content_width :: proc(rt: ^Runtime, node: ^Node) -> bool {
-	if rt == nil || node == nil || node.adaptive_owner { return false }
+	// Applications that never declare a content-width container skip the
+	// ancestor walk entirely (measured: it cost deep auto-width trees up to
+	// about 10% before this gate).
+	if rt == nil || !rt.content_width_declared || node == nil || node.adaptive_owner { return false }
 	if layout_node_has_content_width(node) { return true }
 	if node.kind != .Container || node.style.width >= 0 ||
 		(node.style.direction != .Column && node.style.direction != .Row) { return false }
@@ -806,7 +809,15 @@ layout_measure_node :: proc(
 		dependencies=layout_measure_dependencies(rt, node),
 		valid=true,
 	}
-	if layout_measure_key_matches(state, key) {
+	// force_unbounded_text_shape is a measurement mode the cache key does not
+	// carry. An ordinary unbounded request keeps a run the parent pass wrapped
+	// and stores it under the same unbounded key, so a natural-width request
+	// may reuse the cached result only when the retained run was itself shaped
+	// unbounded (test_forced_natural_width_never_reuses_a_wrapped_unbounded_result).
+	natural_request_needs_shape := force_unbounded_text_shape && constraints.width.unbounded_max &&
+		node_has_text_product(node.kind, node.button_presentation) &&
+		node.text_run_valid && node.text_run.max_width > 0
+	if !natural_request_needs_shape && layout_measure_key_matches(state, key) {
 		// Retain the latest request's constraints so retained remeasurement
 		// (dirty queue, parent propagation) replays what layout last asked for.
 		// The floor still fits under them, so the result stays valid.

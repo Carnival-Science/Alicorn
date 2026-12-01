@@ -265,3 +265,132 @@ test_fit_content_width_tracks_retained_text_changes_and_settles :: proc(t: ^test
 		"an unchanged content-width tree should not remeasure, executed %d",
 		rt.stats.measure_nodes_executed-before.measure_nodes_executed)
 }
+
+// ---------------------------------------------------------------------------
+// Width caps by parent direction
+// ---------------------------------------------------------------------------
+
+Fit_Cap_Policy :: enum { Rigid, Grow, Compress }
+
+FIT_CAP_CAPTION :: "A caption that is far wider than the narrow parent it sits in"
+
+// A narrow (120-unit) parent holding one content-width Column whose only flow
+// child is a wrapping caption.
+fit_cap_describe :: proc(rt: ^Runtime, parent_direction: Layout_Direction, policy: Fit_Cap_Policy, caption: string) -> (parent, column, text_id: Node_ID) {
+	invalidate_root(rt, "fit width cap fixture")
+	ui, build := begin_frame(rt)
+	if !build { return }
+	container_begin(&ui, .Root, key=key_string("fit-cap-root"), style=layout_style(.Column, width=480, height=400, align=.Start))
+	parent = container_begin(&ui, .Container, key=key_string("fit-cap-parent"),
+		style=layout_style(parent_direction, width=120, height=LAYOUT_SIZE_FIT_CONTENT, align=.Start))
+	grow: f32 = 1 if policy == .Grow else 0
+	compress: u8 = 1 if policy == .Compress else 0
+	column = container_begin(&ui, .Container, key=key_string("fit-cap-column"), style=layout_style(.Column,
+		width=LAYOUT_SIZE_FIT_CONTENT, height=LAYOUT_SIZE_FIT_CONTENT, padding=4, grow=grow, compress_weight=compress))
+	text_id = text(&ui, caption, key=key_string("fit-cap-text"), text_style=Text_Style{overflow=.Wrap})
+	container_end(&ui)
+	container_end(&ui)
+	container_end(&ui)
+	end_frame(&ui)
+	return
+}
+
+@(test)
+test_fit_content_width_caps_follow_the_parent_direction :: proc(t: ^testing.T) {
+	for direction in ([2]Layout_Direction{.Column, .Row}) {
+		for policy in Fit_Cap_Policy {
+			label := fmt.tprintf("%v parent, %v child", direction, policy)
+			rt := fit_test_runtime()
+			_, column, text_id := fit_cap_describe(&rt, direction, policy, FIT_CAP_CAPTION)
+			width := rt.nodes[column].bounds.w
+			lines := text_node_line_count(&rt, text_id)
+			if direction == .Row && policy == .Rigid {
+				// Alicorn's Row policy: a rigid child keeps its natural width.
+				testing.expectf(t, width > 120 && lines == 1,
+					"%s: a rigid Row child keeps its one-line natural width (got %.2f, %d lines)", label, width, lines)
+			} else {
+				testing.expectf(t, width <= 120.01 && lines > 1,
+					"%s: the content-width Column should fit the 120-unit parent and wrap (got %.2f, %d lines)", label, width, lines)
+				testing.expectf(t, rt.nodes[text_id].bounds.w <= width-8+0.01,
+					"%s: the caption should wrap inside the Column, got %.2f", label, rt.nodes[text_id].bounds.w)
+			}
+			// Uncapping, recapping, and uncapping again must match fresh runtimes.
+			for caption in ([4]string{"Short", FIT_CAP_CAPTION, "Mid-length caption", FIT_CAP_CAPTION}) {
+				_, _, _ = fit_cap_describe(&rt, direction, policy, caption)
+				fresh := fit_test_runtime()
+				_, _, _ = fit_cap_describe(&fresh, direction, policy, caption)
+				testing.expectf(t, layout_composition_test_geometry_matches(&rt, &fresh),
+					"%s, caption %q: retained geometry must match a fresh runtime", label, caption)
+				destroy_runtime(&fresh)
+			}
+			destroy_runtime(&rt)
+		}
+	}
+}
+
+// The content-width pass asks for a text's natural (force-unbounded) width.
+// That mode is not part of Measure_Cache_Key, so a result a Row measured
+// unbounded while keeping a run it had wrapped (same text, same revision)
+// must not satisfy it. Repeated capped-to-uncapped transitions with the same
+// caption exercise exactly that, against a fresh runtime each time.
+@(test)
+test_fit_content_natural_width_is_not_served_from_a_wrapped_cache :: proc(t: ^testing.T) {
+	rt := fit_test_runtime()
+	defer destroy_runtime(&rt)
+	caption := "A caption long enough to wrap whenever the parent is capped"
+	widths := [?]f32{140, 0, 140, 0, 200, 0, 120, 0}
+	for parent_width, step in widths {
+		options := Fit_Width_Options{caption=caption, second="440 Hz", column_align=.Center, parent_width=parent_width}
+		ids := fit_width_describe(&rt, options)
+		label := fmt.tprintf("step %d, parent %.0f", step, parent_width if parent_width > 0 else 480)
+		if parent_width == 0 {
+			testing.expectf(t, text_node_line_count(&rt, ids.caption) == 1,
+				"%s: uncapped, the caption should return to one line", label)
+		} else {
+			testing.expectf(t, text_node_line_count(&rt, ids.caption) > 1, "%s: capped, the caption should wrap", label)
+		}
+		fit_width_compare(t, &rt, options, label)
+	}
+}
+
+// Direct check of measurement-mode equivalence. A bounded measure wraps the
+// run; an ordinary unbounded measure then keeps that wrapped run (the parent
+// pass owns wrapping) and stores it under unbounded constraints. A forced
+// natural-width request with the same constraints and revision must still
+// report the one-line width, exactly as a fresh runtime does.
+@(test)
+test_forced_natural_width_never_reuses_a_wrapped_unbounded_result :: proc(t: ^testing.T) {
+	caption := "Natural width must ignore a run a parent wrapped"
+	describe :: proc(rt: ^Runtime, caption: string) -> Node_ID {
+		invalidate_root(rt, "natural width cache fixture")
+		ui, build := begin_frame(rt)
+		if !build { return 0 }
+		container_begin(&ui, .Root, key=key_string("natural-cache-root"), style=layout_style(.Column, width=480, height=200))
+		container_begin(&ui, .Container, key=key_string("natural-cache-row"), style=layout_style(.Row, width=-1, height=40))
+		id := text(&ui, caption, key=key_string("natural-cache-text"), text_style=Text_Style{overflow=.Wrap})
+		container_end(&ui)
+		container_end(&ui)
+		end_frame(&ui)
+		return id
+	}
+	fresh := fit_test_runtime()
+	defer destroy_runtime(&fresh)
+	fresh_id := describe(&fresh, caption)
+	unbounded := Layout_Constraints{width=layout_axis_constraint_normalize(0, -1), height=layout_axis_constraint_normalize(0, -1)}
+	natural := layout_measure_node(&fresh, fresh.nodes[fresh_id], unbounded, force_unbounded_text_shape=true)
+
+	rt := fit_test_runtime()
+	defer destroy_runtime(&rt)
+	id := describe(&rt, caption)
+	node := rt.nodes[id]
+	for round in 0..<3 {
+		narrow := Layout_Constraints{width=layout_axis_constraint_normalize(90, 90), height=layout_axis_constraint_normalize(0, -1)}
+		_ = layout_measure_node(&rt, node, narrow)
+		testing.expectf(t, len(node.text_run.lines) > 1, "round %d: the narrow measure should wrap", round)
+		kept := layout_measure_node(&rt, node, unbounded)
+		forced := layout_measure_node(&rt, node, unbounded, force_unbounded_text_shape=true)
+		testing.expectf(t, forced.size == natural.size && len(node.text_run.lines) == 1,
+			"round %d: a forced natural-width request must report the fresh natural size %v (one line), got %v (%d lines; the kept unbounded result was %v)",
+			round, natural.size, forced.size, len(node.text_run.lines), kept.size)
+	}
+}

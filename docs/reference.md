@@ -778,19 +778,25 @@ container's own natural width. Inside the boundary such containers derive their
 width the same way, mirroring the height rule above. Positioned children never
 contribute.
 
-`min_width` and `max_width` clamp the result, and the parent's available width
-caps it. When a container is narrower than its content, wrap text that is
-allowed to shrink (a Column child, or a Row child with `grow` or
-`compress_weight`); a rigid Row child keeps its width, as in any Row. A
-content-width container's height is then measured at its resolved width.
+`min_width` and `max_width` always clamp the result. Whether the parent's
+width caps it depends on the parent's direction, because width is a Column's
+cross axis but a Row's main axis:
 
-The container's parent places it at that width. A Column parent with `.Center`,
-`.Start`, or `.End` alignment places a content-width child at its natural width;
-with `.Stretch`, an unspecified (`-1`) width still fills the Column, so sibling
-Rows inside a content-width Column all match the widest. A Row parent uses the
-natural width as the child's main-axis size, so `grow` siblings take the
-rest. When a descendant's text changes, the container resizes from the new
-natural width, narrower as well as wider.
+| Parent | Content-width child | Resolved width |
+|---|---|---|
+| Column | any (`grow` and `compress_weight` act on the Column's height) | natural width, capped by the Column's available width |
+| Row | rigid (no `grow`, no `compress_weight`) | natural width, even if that overflows the Row, as for any rigid Row child |
+| Row | `compress_weight > 0` | natural width as the allocator's ideal, shrunk toward `min_width` when the Row is short |
+| Row | `grow > 0` | allocated by the Row's grow policy (starting at `min_width`), not by content |
+
+The container's height is then measured at its resolved width, so text inside a
+capped or shrunk container wraps (text in a Row inside it wraps only if that
+text can shrink: `grow` or `compress_weight`). A Column parent with `.Center`,
+`.Start`, or `.End` alignment places a content-width child at its natural
+width. With `.Stretch`, an unspecified (`-1`) width still fills the Column, so
+sibling Rows inside a content-width Column all match the widest. When a
+descendant's text changes, the container resizes from the new natural width,
+narrower as well as wider.
 
 ```odin
 // A knob column as wide as the wider of the knob and its centred captions.

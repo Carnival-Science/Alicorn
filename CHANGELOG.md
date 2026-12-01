@@ -13,8 +13,10 @@ changelogs.
   content. `LAYOUT_SIZE_FIT_CONTENT` (and `ui.sizing(width=fit_content())`) now
   also applies to width on Row and Column Containers: a Column takes its widest
   child, a Row its children plus gaps, with auto-width descendants deriving
-  natural width inside the boundary. Results are capped by `max_width` and the
-  parent, and they track retained text changes in both directions. Includes
+  natural width inside the boundary. `max_width` clamps the result; a Column
+  parent caps it at its width, while a Row parent applies its usual policy
+  (rigid by default, shrinkable with `compress_weight`). Results track
+  retained text changes in both directions. Includes
   #270's Row text replay fix, which this rule extends to content-width leaves.
 
 - Added a bounded, allocation-free transient-popup policy surface for enabled
