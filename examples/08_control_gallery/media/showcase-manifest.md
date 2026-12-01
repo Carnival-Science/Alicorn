@@ -7,7 +7,7 @@ and compared.
 | Field | Value |
 |---|---|
 | Source | Real native window, not a mock-up or composited render |
-| Revision | `REVISION` on `release/v024-gallery-refresh` (gallery sources identical to the PR head) |
+| Revision | Gallery sources at `31263c1` on `release/v024-gallery-refresh` (merged with `origin/master` at `b7ec388`) |
 | AliKit | `58e8e0166d8e3f2fc414326ca7fc92c362cfb033` (from `dependencies.lock.json`) |
 | Platform | Windows 10 Home 19045 |
 | Backend | SDL_GPU, Direct3D 12 driver (`gpu_driver_selected direct3d12`), SDL 3.4.20 |
