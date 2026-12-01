@@ -874,6 +874,23 @@ layout_measure_propagate_parent_size_change :: proc(rt: ^Runtime, child_id: Node
 	layout_measure_propagate_parent_size_change(rt, parent.id, changed_axes)
 }
 
+// A Row sizes an auto-width, non-growing text leaf from that leaf's own
+// natural width: it measures the leaf unbounded, then assigns it the result.
+// The retained width constraint is therefore derived from the previous content.
+// Replaying it after the content changed would shape the new text at the old
+// text's width, and a wider string would wrap. Replay the Row's first,
+// unbounded request instead; the parent pass assigns the real width.
+layout_measure_retained_replay_constraints :: proc(rt: ^Runtime, node: ^Node, retained: Layout_Constraints) -> Layout_Constraints {
+	if rt == nil || node == nil || retained.width.unbounded_max { return retained }
+	if !node_has_text_product(node.kind, node.button_presentation) || node.style.width >= 0 { return retained }
+	if layout_grow_weight_is_finite_positive(node.style.grow) || node.style.compress_weight > 0 { return retained }
+	parent, ok := rt.nodes[node.parent]
+	if !ok || parent == nil || node.parent == 0 || parent.style.direction != .Row { return retained }
+	replay := retained
+	replay.width = layout_axis_constraint_normalize(0, -1)
+	return replay
+}
+
 // A dirty node can be measured before layout only when a previous parent pass
 // supplied real constraints. New nodes and nodes whose constraints changed
 // are measured by their parent during layout instead of receiving a guessed
@@ -907,7 +924,7 @@ layout_measure_retained_dirty_nodes :: proc(rt: ^Runtime) {
 		state := rt.measure_states[id]
 		if !dirty_has(node.dirty, .Measure) || !state.cache_key.valid { continue }
 		old_result := state.result
-		_ = layout_measure_node(rt, node, state.cache_key.constraints)
+		_ = layout_measure_node(rt, node, layout_measure_retained_replay_constraints(rt, node, state.cache_key.constraints))
 		state = rt.measure_states[id]
 		changed_axes := layout_measure_changed_axes(old_result, state.result)
 		if changed_axes == {} {
