@@ -879,11 +879,16 @@ layout_measure_propagate_parent_size_change :: proc(rt: ^Runtime, child_id: Node
 // The retained width constraint is therefore derived from the previous content.
 // Replaying it after the content changed would shape the new text at the old
 // text's width, and a wider string would wrap. Replay the Row's first,
-// unbounded request instead; the parent pass assigns the real width.
+// unbounded request instead; the parent pass assigns the real width. Authored
+// minimum and maximum widths still apply to that request, and explicit,
+// grow-allocated, compressed, and positioned widths are replayed unchanged
+// (test_row_text_replay_keeps_authored_allocated_and_positioned_widths).
 layout_measure_retained_replay_constraints :: proc(rt: ^Runtime, node: ^Node, retained: Layout_Constraints) -> Layout_Constraints {
 	if rt == nil || node == nil || retained.width.unbounded_max { return retained }
 	if !node_has_text_product(node.kind, node.button_presentation) || node.style.width >= 0 { return retained }
 	if layout_grow_weight_is_finite_positive(node.style.grow) || node.style.compress_weight > 0 { return retained }
+	// A positioned child's width comes from its placement, not the Row's flow.
+	if positioned_placement_is_valid(node.placement) { return retained }
 	parent, ok := rt.nodes[node.parent]
 	if !ok || parent == nil || node.parent == 0 || parent.style.direction != .Row { return retained }
 	replay := retained
