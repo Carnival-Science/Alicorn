@@ -240,6 +240,13 @@ test_gallery_dialog_escape_restores_safe_focus :: proc(t: ^testing.T) {
 	if !testing.expect(t, status == .Ok && app.dialog_open && app.dialog_opener == opener.element.visual_node,
 		"clicking the real dialog trigger should open the modal and retain its opener") { return }
 
+	dialog_id, dialog_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("gallery-dialog"), .Container)
+	if !testing.expect(t, dialog_found, "the confirmation panel should be described") { return }
+	dialog := handle.runtime.nodes[dialog_id]
+	testing.expectf(t, dialog.style.width == alicorn.LAYOUT_SIZE_FIT_CONTENT && dialog.style.height == alicorn.LAYOUT_SIZE_FIT_CONTENT &&
+		dialog.style.max_width == 420 && dialog.bounds.w <= 420 && dialog.bounds.w > 200,
+		"the dialog should take its content's width up to 420 and its content's height, got %v", dialog.bounds)
+
 	cancel, cancel_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("dialog-cancel"), .Button)
 	if !testing.expect(t, cancel_found && alicorn.focused_node(handle.runtime) == cancel,
 		"a destructive confirmation should place initial keyboard focus on Cancel") { return }

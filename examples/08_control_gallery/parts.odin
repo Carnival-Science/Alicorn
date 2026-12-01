@@ -124,7 +124,7 @@ gallery_panel_shape :: proc(radius: f32) -> alicorn.Surface_Shape {
 gallery_panel_end :: proc(
 	app: ^App, ctx: ^ui.UI, key: string, label: string,
 	width, height, grow: f32, direction: alicorn.Layout_Direction,
-	gap, padding: f32, align: alicorn.Align, clip: bool, min_height: f32,
+	gap, padding: f32, align: alicorn.Align, clip: bool, min_height: f32, max_width: f32,
 	opened: bool,
 ) {
 	if opened { alicorn.surface_end(ctx) }
@@ -139,6 +139,7 @@ gallery_panel :: proc(
 	width: f32 = -1, height: f32 = alicorn.LAYOUT_SIZE_FIT_CONTENT, grow: f32 = 0,
 	direction := alicorn.Layout_Direction.Column,
 	gap: f32 = -1, padding: f32 = -1, align := alicorn.Align.Stretch, clip := false, min_height: f32 = 0,
+	max_width: f32 = -1,
 ) -> bool {
 	spec := gallery_spec(app)
 	gradient := alicorn.SURFACE_GRADIENT_DISABLED
@@ -151,7 +152,7 @@ gallery_panel :: proc(
 		key=key,
 		style=ui.layout_style(direction, width=width, height=height, grow=grow,
 			padding=spec.panel_padding if padding < 0 else padding,
-			gap=spec.panel_gap if gap < 0 else gap, align=align, clip=clip, min_height=min_height),
+			gap=spec.panel_gap if gap < 0 else gap, align=align, clip=clip, min_height=min_height, max_width=max_width),
 		shape=gallery_panel_shape(spec.panel_radius),
 		material=spec.panel_material,
 		physical_height=spec.panel_height,

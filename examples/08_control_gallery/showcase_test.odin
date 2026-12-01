@@ -392,3 +392,89 @@ test_gallery_knob_captions_stay_on_one_line_while_dragging :: proc(t: ^testing.T
 		_ = gallery_pointer(&handle, .Up, cx, cy)
 	}
 }
+
+// Assistive-technology value actions reach every treatment card's knob through
+// its interaction scope (#271), and the shared-value agreement holds for them
+// exactly as for keys and drags.
+@(test)
+test_gallery_knob_semantic_actions_keep_every_card_in_agreement :: proc(t: ^testing.T) {
+	app, app_ok := gallery_interaction_test_app(.Motion)
+	if !testing.expect(t, app_ok) { return }
+	defer ui.text_buffer_destroy(&app.name)
+	handle, ok := gallery_showcase_open(t, &app, .Motion)
+	if !ok { return }
+	defer testui.close(&handle)
+	defer gallery_stop(&app)
+
+	views := make([dynamic]Gallery_Knob_View, context.temp_allocator)
+	gallery_knob_views(&handle, "Gain", &views)
+	if !testing.expectf(t, len(views) == 3, "expected three Gain knobs, got %d", len(views)) { return }
+	paper_id := alicorn.semantic_visual_id(views[1].owner)
+	entity, found := handle.runtime.semantic_entities[paper_id]
+	if !testing.expect(t, found, "the Paper card's knob should publish semantics") { return }
+	testing.expectf(t, alicorn.semantic_actions_has(entity.node.actions, .Increment) &&
+		alicorn.semantic_actions_has(entity.node.actions, .Decrement) &&
+		alicorn.semantic_actions_has(entity.node.actions, .Set_Value),
+		"the knob should advertise the value actions its scope accepts, got %v", entity.node.actions)
+
+	start := app.gain
+	testing.expect(t, testui.step(&handle, testui.Input{kind=.Semantic_Action, semantic_id=paper_id, semantic_action=.Increment}) == .Ok,
+		"Increment should be accepted")
+	testing.expectf(t, abs(app.gain-(start+0.01)) < 0.0001, "Increment should move one step, got %.3f", app.gain)
+	gallery_expect_knobs_agree(t, &handle, app.gain, "after a semantic Increment on the Paper card")
+
+	testing.expect(t, testui.step(&handle, testui.Input{kind=.Semantic_Action, semantic_id=paper_id, semantic_action=.Decrement}) == .Ok,
+		"Decrement should be accepted")
+	testing.expect(t, testui.step(&handle, testui.Input{kind=.Semantic_Action, semantic_id=paper_id, semantic_action=.Set_Value,
+		semantic_numeric=0.3, semantic_has_numeric=true}) == .Ok, "a numeric Set_Value should be accepted")
+	testing.expectf(t, abs(app.gain-0.3) < 0.0001, "Set_Value should apply, got %.3f", app.gain)
+	gallery_expect_knobs_agree(t, &handle, app.gain, "after a semantic Set_Value on the Paper card")
+
+	_ = testui.advance_time(&handle, 3_000_000_000)
+	_ = testui.advance_time(&handle, 1_000_000_000)
+	work := testui.last_turn(&handle).work
+	testing.expectf(t, work.descriptions_emitted == 0 && work.layout_nodes_visited == 0 && work.paint_nodes_visited == 0,
+		"settled cards should do no work after semantic input, got describe %d layout %d paint %d",
+		work.descriptions_emitted, work.layout_nodes_visited, work.paint_nodes_visited)
+}
+
+// Panel heights come from stretch, not estimates: the Workbench band's two
+// panels, and the three treatment cards, each share the tallest one's height.
+@(test)
+test_gallery_band_and_cards_share_heights_by_stretch :: proc(t: ^testing.T) {
+	for section in ([2]Section{.Workbench, .Motion}) {
+		for scale in ([2]f32{1, 1.5}) {
+			app, app_ok := gallery_interaction_test_app(section)
+			if !testing.expect(t, app_ok) { return }
+			app.text_scale = scale
+			handle, ok := gallery_showcase_open(t, &app, section)
+			if !ok { ui.text_buffer_destroy(&app.name); return }
+			label := fmt.tprintf("%v at %.1fx", section, scale)
+			keys := [3]string{"signal-oscillator", "signal-output", ""} if section == .Workbench else [3]string{"card", "card", "card"}
+			heights: [3]f32
+			count := 0
+			for id, node in handle.runtime.nodes {
+				if node == nil || !node.active || count >= 3 { continue }
+				key, key_ok := alicorn.node_identity_key(handle.runtime, id)
+				if !key_ok { continue }
+				text, is_text := key.(string)
+				if !is_text { continue }
+				matched := false
+				for wanted in keys { if wanted != "" && text == wanted { matched = true } }
+				if !matched { continue }
+				info, _ := alicorn.node_info(handle.runtime, id)
+				heights[count] = info.bounds.h
+				count += 1
+			}
+			expected := 2 if section == .Workbench else 3
+			if testing.expectf(t, count == expected, "%s: expected %d stretched panels, got %d", label, expected, count) {
+				for index in 1..<count {
+					testing.expectf(t, heights[index] == heights[0], "%s: panels should share one height, got %v", label, heights[:count])
+				}
+			}
+			testui.close(&handle)
+			gallery_stop(&app)
+			ui.text_buffer_destroy(&app.name)
+		}
+	}
+}

@@ -30,11 +30,13 @@ changelogs.
   application domain operations), are unchanged. `testui.Input` gains
   `semantic_numeric` / `semantic_has_numeric` for numeric `Set_Value`.
 
-- The Control Gallery now demonstrates those value actions in a custom rotary
-  output-gain control, sharing state with its standard slider. The control
-  supports pointer capture, keyboard adjustment, and assistive Increment,
-  Decrement, and Set_Value. Its sizing and the confirmation dialog use natural
-  content width and height from #276 instead of fixed dimensions.
+- The Control Gallery demonstrates those value actions on its rotary knobs:
+  the Signal Workbench and the three treatment cards on Motion & themes share
+  one value, adjustable by pointer capture, keyboard, or assistive Increment,
+  Decrement, and Set_Value. Knob columns and the confirmation dialog use
+  natural content width, and the Workbench panels and treatment cards share
+  heights through fit-content stretch (#276), replacing estimated widths and
+  coordinated heights.
 
 - Added a bounded, allocation-free transient-popup policy surface for enabled
   item navigation and Unicode case-insensitive prefix type-ahead. Built-in

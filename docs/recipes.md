@@ -389,6 +389,7 @@ owner, _ := alicorn.button_begin(ctx, "Gain", key="gain",
 	presentation=.Custom, pointer_hit_shape=.Circle)
 _ = ui.interaction_scope(ctx, owner, rawptr(app), ui.Interaction_Scope_Options{
 	keys={.Left, .Right, .Up, .Down, .Home, .End}, pointers={.Primary_Down},
+	semantic_actions={.Increment, .Decrement, .Set_Value},
 })
 for {
 	event, found := ui.interaction_event_next(ctx, owner)
@@ -407,6 +408,16 @@ for {
 		app.drag = {}
 	}
 }
+// Screen-reader adjust gestures arrive through the same scope.
+for {
+	request, found := ui.interaction_semantic_action_next(ctx, owner)
+	if !found { break }
+	#partial switch request.action {
+	case .Increment: app.gain += 0.01
+	case .Decrement: app.gain -= 0.01
+	case .Set_Value: app.gain = f32(request.numeric_value)
+	}
+}
 app.gain = clamp(app.gain, 0, 1)
 _ = alicorn.semantic_description(ctx, .Slider, "Gain", value=fmt.tprintf("%.2f", app.gain), actions={.Focus})
 _ = alicorn.semantic_numeric_range(ctx, f64(app.gain), 0, 1, 0.01)
@@ -420,9 +431,15 @@ one corrective description when the value changes: `gallery_values_changed`
 registers a one-shot `ui.after_frame` callback that invalidates the root. The
 next pass consumes no input, so it settles immediately.
 
-Assistive-technology Increment/Decrement actions are not yet routed to an
-interaction scope (#271), so this control is adjustable from the keyboard and
-pointer only.
+Listing `semantic_actions` publishes Increment, Decrement, and Set_Value on
+the knob's Slider semantics, so it is adjustable from a screen reader as well
+as the keyboard and pointer. A request the scope accepts but cannot receive
+fails rather than reaching the application queue (see
+[scoped component input](reference.md#scoped-component-input)).
+
+To size the knob's column by its captions, give it
+`width=alicorn.LAYOUT_SIZE_FIT_CONTENT` and centre the caption Rows; the column
+is then as wide as the wider of the knob and its text.
 
 Source: `rotary.odin` (`gallery_knob`, `gallery_xy_pad`) and `workbench.odin`
 (the scrubbable playhead). Reference:

@@ -199,12 +199,12 @@ gallery_dialog_overlay :: proc(app: ^App, ctx: ^ui.UI) {
 			gallery_close_dialog(app, ctx, "Cancelled with Escape; focus returned to the opener.")
 		}
 	}
-	// The dialog is fit-content: its height follows the wrapped message and
-	// action row at any text scale or width.
+	// The dialog is fit-content on both axes: as wide as its content up to 420
+	// units (and never wider than the window), and as tall as the wrapped
+	// message and action row at any text scale.
 	spec := gallery_spec(app)
-	width := min(ctx.runtime.viewport.w-32, 420)
-	if gallery_panel(app, ctx, "gallery-dialog", "Confirmation dialog", width=width, gap=14,
-		padding=spec.panel_padding+6) {
+	if gallery_panel(app, ctx, "gallery-dialog", "Confirmation dialog", width=alicorn.LAYOUT_SIZE_FIT_CONTENT,
+		max_width=420, gap=14, padding=spec.panel_padding+6) {
 		_ = alicorn.semantic_description(
 			ctx,
 			.Dialog,

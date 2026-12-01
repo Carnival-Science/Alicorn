@@ -84,7 +84,8 @@ and Primary+R reloads `theme.json` from the native View menu.
 | Analytic relief on panels, wells, and Hardware buttons | [`treatments.odin`](treatments.odin), [`parts.odin`](parts.odin) `gallery_panel` | Stable: `style_material_register`, `Button_Surface_Treatment` |
 | Static two-stop gradients (panels, meters, swatches) | [`parts.odin`](parts.odin), [`workbench.odin`](workbench.odin), [`layout_surfaces.odin`](layout_surfaces.odin) | Stable: `surface_gradient_to` |
 | Named visual parts (hover, selection, focus ring, indicators) | [`shell.odin`](shell.odin), [`parts.odin`](parts.odin) `gallery_row_paint`, [`rotary.odin`](rotary.odin) | Stable: `visual_part_attach` |
-| Rotary knob: circular hit, capture drag, keys, Slider semantics | [`rotary.odin`](rotary.odin) `gallery_knob` | Stable: `button_begin(presentation=.Custom, pointer_hit_shape=.Circle)`, `ui.pointer_capture_begin`, `ui.interaction_scope` |
+| Rotary knob: circular hit, capture drag, keys, Slider semantics, assistive Increment/Decrement/Set_Value | [`rotary.odin`](rotary.odin) `gallery_knob` | Stable: `button_begin(presentation=.Custom, pointer_hit_shape=.Circle)`, `ui.pointer_capture_begin`, `ui.interaction_scope` with `semantic_actions`, `ui.interaction_semantic_action_next` |
+| Natural sizing: knob columns as wide as their captions, a content-width dialog, panels and cards sharing the tallest height | [`rotary.odin`](rotary.odin), [`overlays.odin`](overlays.odin), [`workbench.odin`](workbench.odin), [`motion_themes.odin`](motion_themes.odin) | Stable: `LAYOUT_SIZE_FIT_CONTENT` width, fit-content Row stretch |
 | Scrubbable playhead and XY pad with capture and cancellation | [`workbench.odin`](workbench.odin), [`rotary.odin`](rotary.odin) `gallery_xy_pad` | Stable: scoped pointer capture (#220) |
 | Retained motion: nav indicator, playhead, meters, motion demo | [`shell.odin`](shell.odin), [`workbench.odin`](workbench.odin), [`motion_themes.odin`](motion_themes.odin) | Stable: `ui.motion`; Reduce Motion through `Style_Environment.accessibility` |
 | Retained geometry: waveform and spectrum, republished after layout | [`workbench.odin`](workbench.odin) `gallery_update_signal`, [`main.odin`](main.odin) `gallery_generate_geometry` | Stable: `gpu_geometry_surface` |
@@ -148,15 +149,6 @@ frames by the Ember and Hardware cards. The recorded configuration is in
 These are current API limits the gallery works within, not workarounds hidden
 in a framework:
 
-- **Semantic Increment/Decrement for custom controls (#271).** The knobs
-  publish `Slider` semantics with a numeric range, but assistive-technology
-  Increment/Decrement actions are not routed to an interaction scope. Keyboard
-  users adjust them with the arrow keys.
-- **Content-sized width and cross-axis stretch (#276).** A Column cannot take
-  its widest child's natural width, so knob columns are sized from the widest
-  value they can show. A fit-content Row cannot stretch a child to its sibling's
-  height, so the Oscillator and Output panels share one explicit height derived
-  from the treatment's metrics.
 - **Curved shapes use flat paint (#273).** Circles, arcs, and Beziers cannot
   take relief or gradients, so knob depth comes from layered flat circles.
 - **Split divider color (#272).** `split_divider` has no color input, and its

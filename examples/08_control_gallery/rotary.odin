@@ -81,20 +81,20 @@ gallery_knob :: proc(
 	spec := gallery_spec(app)
 	size := size if size > 0 else spec.knob_size
 	before := value^
-	// Text cannot size its container by content width, so estimate the caption
-	// width from the widest value the control can show and keep the knob
-	// centered above it. Using the extremes keeps the column width stable
-	// while the value changes.
-	text_scale := app.text_scale if app.text_scale > 0 else 1
-	widest := max(len(label), len(format(minimum)), len(format(maximum)))
-	caption_width := f32(widest)*spec.label_size*0.62*text_scale + 8
-	if ui.column(ctx, key=key, width=max(size, caption_width), gap=6 if spec.knob != .Skirted_Pointer else 4, align=.Center, label=label) {
+	// The column takes its content's width: the wider of the knob and its
+	// centred captions, at any text scale.
+	if ui.column(ctx, key=key, width=alicorn.LAYOUT_SIZE_FIT_CONTENT, gap=6 if spec.knob != .Skirted_Pointer else 4,
+		align=.Center, label=label) {
 		owner, _ := alicorn.button_begin(ctx, label, key="knob",
 			style=ui.layout_style(.Column, width=size, height=size),
 			presentation=.Custom, pointer_hit_shape=.Circle)
 		if owner != 0 {
+			// Keys, the captured drag, and assistive-technology value actions all
+			// arrive through the one scope; registering the value actions also
+			// publishes them on the knob's Slider semantics.
 			_ = ui.interaction_scope(ctx, owner, rawptr(app), ui.Interaction_Scope_Options{
 				keys=KNOB_KEYS, pointers={.Primary_Down},
+				semantic_actions={.Increment, .Decrement, .Set_Value},
 			})
 			for {
 				event, found := ui.interaction_event_next(ctx, owner)
@@ -130,6 +130,15 @@ gallery_knob :: proc(
 							app.knob_drag = {}
 						}
 					}
+				}
+			}
+			for {
+				request, found := ui.interaction_semantic_action_next(ctx, owner)
+				if !found { break }
+				#partial switch request.action {
+				case .Increment: value^ += step
+				case .Decrement: value^ -= step
+				case .Set_Value: value^ = f32(request.numeric_value)
 				}
 			}
 			value^ = gallery_knob_snap(value^, minimum, maximum, step)

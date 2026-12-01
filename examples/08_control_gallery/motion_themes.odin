@@ -9,7 +9,6 @@ import "core:fmt"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 
-GALLERY_PREVIEW_HEIGHT :: f32(320)
 
 gallery_color_role_row :: proc(app: ^App, ctx: ^ui.UI, captions: []Color_Role_Caption) {
 	if len(captions) == 0 { return }
@@ -77,13 +76,14 @@ gallery_treatment_card :: proc(app: ^App, ctx: ^ui.UI, treatment: Treatment, wid
 	spec := gallery_spec(app)
 	active := app.theme_choice == Theme_Choice(int(treatment))
 	if ui.key_scope(ctx, u64(int(treatment)+1)) {
-		if ui.column(ctx, key="card", width=width, grow=1 if width < 0 else 0, gap=10) {
-			// Side by side, every backdrop shares one height so the cards align.
-			// The shared height grows with enlarged text so no card's controls clip.
-		text_scale := app.text_scale if app.text_scale > 0 else 1
-		backdrop_height := alicorn.LAYOUT_SIZE_FIT_CONTENT if width < 0 else GALLERY_PREVIEW_HEIGHT*max(f32(1), 0.7+0.3*text_scale)
+		// Side by side, each card is auto-height in a stretching fit-content Row,
+		// so every card takes the tallest card's height and its backdrop grows
+		// to fill it. Stacked, cards keep their natural height.
+		side_by_side := width >= 0
+		if ui.column(ctx, key="card", width=width, height=-1 if side_by_side else alicorn.LAYOUT_SIZE_FIT_CONTENT,
+			grow=0 if side_by_side else 1, gap=10) {
 			if alicorn.container_begin(ctx, .Container, key="backdrop", color=alicorn.style_color(ctx, .Window_Background),
-				style=ui.layout_style(.Column, width=-1, height=backdrop_height, padding=10)) != 0 {
+				style=ui.layout_style(.Column, width=-1, height=-1, grow=1 if side_by_side else 0, padding=10)) != 0 {
 				if gallery_panel(app, ctx, "signal-controls", "Signal controls") {
 					gallery_heading(ctx, spec, "Signal controls")
 					if ui.row(ctx, key="knobs", justify=.Space_Between, align=.Start) {
@@ -132,7 +132,7 @@ gallery_motion_themes :: proc(app: ^App, ctx: ^ui.UI) {
 		card_width := f32(-1)
 		if side_by_side { card_width = (content-2*spec.panel_padding-2*12)/3 }
 		if side_by_side {
-			if ui.row(ctx, key="cards", gap=12, align=.Start) {
+			if ui.row(ctx, key="cards", gap=12, align=.Stretch) {
 				for treatment in Treatment { gallery_treatment_card(app, ctx, treatment, card_width) }
 			}
 			if ui.row(ctx, key="captions", gap=12) {

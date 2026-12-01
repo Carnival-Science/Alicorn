@@ -250,30 +250,19 @@ gallery_playhead :: proc(app: ^App, ctx: ^ui.UI, height: f32) {
 // treatment's standard knob metric: they are the page's primary controls.
 GALLERY_HERO_KNOB_SCALE :: 1.3
 
-// Gallery_Band sizes the Oscillator and Output panels as one band. A row whose
-// height fits its content cannot stretch one child to a sibling's height, so
-// side by side both panels take the same explicit height, derived from the
-// treatment's metrics and the text scale, and centre their contents in it.
+// Gallery_Band holds the Workbench band's control sizes. The Oscillator and
+// Output panels share one height through the fit-content Row's stretch: each
+// panel is auto-height (-1), so both take the taller one's height.
 Gallery_Band :: struct {
-	height: f32, // explicit panel height when side by side; fit-content otherwise
+	height: f32, // -1 (stretch) when side by side; fit-content when stacked
 	knob: f32,
 	meter: f32,
 }
 
 gallery_band :: proc(app: ^App, wide: bool) -> Gallery_Band {
 	spec := gallery_spec(app)
-	text_scale := app.text_scale if app.text_scale > 0 else 1
 	knob := f32(int(spec.knob_size*GALLERY_HERO_KNOB_SCALE))
-	meter := knob + 8
-	heading := spec.heading_size*1.4*text_scale
-	label_line := spec.label_size*1.45*text_scale
-	caption_line := spec.caption_size*1.45*text_scale
-	knob_gap := f32(6 if spec.knob != .Skirted_Pointer else 4)
-	knob_column := knob + 2*knob_gap + 2*label_line
-	output_column := meter + 6 + caption_line + spec.panel_gap + spec.button_height
-	height := alicorn.LAYOUT_SIZE_FIT_CONTENT
-	if wide { height = 2*spec.panel_padding + heading + spec.panel_gap + max(knob_column, output_column) + 8 }
-	return Gallery_Band{height=height, knob=knob, meter=meter}
+	return Gallery_Band{height=-1 if wide else alicorn.LAYOUT_SIZE_FIT_CONTENT, knob=knob, meter=knob+8}
 }
 
 gallery_oscillator :: proc(app: ^App, ctx: ^ui.UI, wide: bool) {
