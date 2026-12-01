@@ -16,6 +16,10 @@ changes: no keyed regions, manual revisions, or reactive state.
    would produce, so it is reused. The floor is the natural height combined
    with every realized flow child's floor. Executed measurements at depth 32
    fall from 594 to 66, and initial description falls from 1.93 to 0.39 ms.
+   Executed measurements are now linear in realized nodes for unclamped trees.
+   The measurement stage as a whole is not: every measure request, hits
+   included, still computes the recursive content signature (ledger item 4),
+   so signature traversal remains O(nodes x depth) for deep fit-content trees.
 2. **GO — zero-alternative fast path for adaptive ancestor walks.** Every
    description pass called `adaptive_node_has_alternative_ancestor` for every
    described node, at least twice. Each call is a parent-chain walk with one
@@ -39,7 +43,10 @@ that owns them. See the bottleneck ledger.
   - Scratchpad interactions: the issue #229 scene through `testui`, 300
     turns after 20 warm-up turns.
   - Rows: the #190/#230 shape, 1,000 and 3,000 realized rows, 100 turns.
-  - Mixer: a new audio-tool-shaped console, 32 strips, 300 turns.
+  - Mixer: a new audio-tool-shaped console, 32 strips, 300 turns. Its
+    `Fader_Value` arm changes one controlled fader value per turn. That is a
+    controlled-value update workload, not a complete pointer-drag benchmark:
+    it involves no hit testing, capture or input routing.
 - **Repetitions:** base and branch binaries ran alternately five times. The
   tables report the median across runs of each run's per-turn percentile.
   Same-process noise between runs was about 10–15% before alternating.
@@ -71,7 +78,9 @@ time grew 4×.
 | Row-Heavy | 16 / 35 | 0.495 → 0.185 | 0.480 → 0.174 | 0.418 → 0.113 | 171/157/156 → 35/21/20 |
 | Row-Heavy | 32 / 67 | 2.070 → 0.412 | 1.990 → 0.318 | 1.916 → 1.838 | 595/565/564 → 67/37/564 |
 
-Measurement is now linear in realized nodes. One case does not improve:
+Executed measurements are now linear in realized nodes. Total
+measurement-stage work is not yet linear: the recursive content-signature walk
+on every request remains (ledger item 4). One case does not improve:
 Row-Heavy depth 32 after the resize to 520 units. There the nested padding
 and fixed tail widths overflow the row, the content is genuinely clamped by
 its height maximum, and the floor correctly falls back to exact matching.
@@ -96,7 +105,7 @@ This is a null result for an overflowing layout, not a regression.
 | Rows 3k cross-width | 4683 → 3560 (−24%) | 5754 → 4924 (−14%) | 6456 → 5154 (−20%) | 760 → 713 | 408 → 0 | 0 → 0 |
 | Mixer unchanged | 134 → 93 (−30%) | 157 → 115 (−27%) | 179 → 143 (−20%) | 0 → 0 | 15 → 0 | 0 → 0 |
 | Mixer meters (all strips, every turn) | 214 → 173 (−19%) | 255 → 207 (−19%) | 281 → 245 (−13%) | 64 → 64 | 15 → 0 | 0 → 0 |
-| Mixer fader drag | 138 → 97 (−30%) | 156 → 119 (−24%) | 181 → 136 (−24%) | 0 → 0 | 15 → 0 | 0 → 0 |
+| Mixer fader value (controlled update) | 138 → 97 (−30%) | 156 → 119 (−24%) | 181 → 136 (−24%) | 0 → 0 | 15 → 0 | 0 → 0 |
 
 Churn changes every realized row on every turn and cannot reuse
 descriptions. It improves least, as expected for a negative control. Its
@@ -110,6 +119,35 @@ realized-row root is the one ordinary workload still near the target, and
 its remaining cost is per-node description and reconciliation (ledger items
 4–6).
 
+### Native hosts: Scratchpad-shaped workload
+
+`tools/bench_scratchpad_workload.ps1` ran the same scene through the real
+hosts: SDL_GPU, WebGPU on D3D12, and WebGPU on Vulkan. Each run is one process
+with 24 described frames, and values are the median of per-run p95 in ms. With
+24 frames, p95 is close to each run's maximum. A first three-run pass had
+single-run outliers in both directions, including churn on Vulkan at +66%.
+Churn and resize were therefore re-run with seven runs each.
+
+| Scenario (runs) | Stage | SDL_GPU | D3D12 | Vulkan |
+|---|---|---|---|---|
+| resize (7) | frame build | 0.490 → 0.451 (−8%) | 0.567 → 0.488 (−14%) | 0.529 → 0.472 (−11%) |
+| resize (7) | semantic sync | 0.020 → 0.002 | 0.019 → 0.002 | 0.020 → 0.002 |
+| churn (7) | frame build | 0.889 → 0.816 (−8%) | 0.914 → 0.812 (−11%) | 0.926 → 0.955 (+3%) |
+| churn (7) | semantic sync | 0.019 → 0.002 | 0.019 → 0.003 | 0.021 → 0.003 |
+| typing (3) | frame build | 0.402 → 0.307 (−24%) | 0.428 → 0.376 (−12%) | 0.372 → 0.323 (−13%) |
+| selection (3) | frame build | 0.339 → 0.275 (−19%) | 0.350 → 0.276 (−21%) | 0.315 → 0.319 (+1%) |
+| tabs (3) | frame build | 0.299 → 0.314 (+5%) | 0.360 → 0.326 (−9%) | 0.334 → 0.316 (−5%) |
+| scroll (3) | frame build | 0.326 → 0.348 (+7%) | 0.316 → 0.309 (−2%) | 0.313 → 0.300 (−4%) |
+
+Semantic sync falls by about 90% on every renderer and scenario, and reconcile
+falls in most cells. The native scroll and tabs drivers move retained scroll
+offsets and do not remeasure fit-content content the way the headless scroll
+arm does, so the measurement fix has little to act on there. Their remaining
+±5–7% differences are within this harness's three-run noise. These numbers
+cover the runtime share of the native frame only; GPU execution and scanout
+are not measured. Real Scratchpad application validation remains the consumer
+gate for #265.
+
 ## Ranked bottleneck ledger
 
 Each candidate was attributed by experiment on the same binaries: the
@@ -120,7 +158,7 @@ is by measured wall-time share on the affected workload, not by visit count.
 |---|---|---|---|
 | 1 | Measurement cache thrash between content-parent and layout height maximums | 528 of 594 depth-32 misses had the reason "normalized height constraint" with only the maximum differing. The fix makes measures linear and is 5× faster at depth 32. Scratchpad tabs −31%, scroll −24%. | **GO** (this PR) |
 | 2 | Adaptive alternative ancestor walks on every described node | Semantic sync was 101 µs per unchanged 1k-row pass and is now under 1 µs. Rows 1k −29%, mixer −30%. | **GO** (this PR) |
-| 3 | Eager trace-string formatting on measure misses (`fmt.tprintf` with floats plus a persistent string clone per miss) | 30% of depth-32 time before #1, 7% after #1, 28% in the clamped Row-Heavy fallback. | **DEFER.** After #1, misses are rare on ordinary trees. A lazy structured reason, following `Trace_Layout_Reason`, is the right shape if clamped layouts show up in a real consumer. |
+| 3 | Eager trace-string formatting on measure misses (`fmt.tprintf` with floats plus a persistent string clone per miss) | 30% of depth-32 time before #1, 7% after #1, 28% in the clamped Row-Heavy fallback. | **Small bounded follow-up**, kept out of this PR. Formatting strings nobody reads is unnecessary work. A lazy structured reason, following the existing `Trace_Layout_Reason` pattern, must preserve the inspector's text. |
 | 4 | Recursive content-signature walk on every measure request (O(subtree)) | Removing the recursion (incorrect; used only for attribution) saves 15% on the initial and 26% on edits at depth 32 after #1. Scratchpad shows no measurable share. | **DEFER.** Memoizing needs invalidation at every node and measure-state mutation site. The benefit is limited to deep fit-content trees. |
 | 5 | Per-described-node description record (736 bytes) copy and exact comparison | About 77 ns of exact-match work per node, and roughly 1.5 MB of description traffic per 1k-row pass. | **Route to #260**, which owns compact hot/cold node storage. Use this benchmark as the shared baseline. |
 | 6 | Application-side description emission | About 0.15 µs per node (about 300 µs per 2k nodes). | **No change here.** Inherent to root description. Keyed regions remain the measured escape hatch (#231). |
@@ -152,13 +190,35 @@ is by measured wall-time share on the affected workload, not by visit count.
     - direct floor-hit, below-floor, and boundedness-change checks;
     - deep Alternating and Row-Heavy trees after a retained text edit and
       three resizes, compared with fresh runtimes.
+  - [`runtime/layout_measure_floor_nested_test.odin`](../../runtime/layout_measure_floor_nested_test.odin):
+    - review follow-up for stale descendant constraints. A nested content
+      parent's maximum is raised through a floor hit. A descendant then grows
+      through the retained text-edit path past the maximum its ancestors last
+      kept (asserted). The maximum is then lowered through another floor hit
+      and the descendant grows beyond it, so the clamp must bind. Finally the
+      descendant shrinks and the frame is restored. Each step is compared with
+      a fresh runtime on geometry and measured results.
+    - the child-floor aggregation, exercised directly with a forced
+      clamp-sensitive child. Under current rules a clamped content child
+      implies a clamped parent, because the child receives the parent's outer
+      maximum. The aggregation guards future rules that hand a child a
+      tighter maximum. A mutant that skips it passes every other test and
+      fails this one.
   - [`runtime/ordinary_path_test.odin`](../../runtime/ordinary_path_test.odin):
     the adaptive count through appearance, alternative switch, owner
     retirement, and reappearance, with presentation checked at each step.
-- `odin test runtime`: 598 tests pass. The pre-existing 215-byte leak in
+- `odin test runtime`: 600 tests pass. The pre-existing 215-byte leak in
   `test_invalidation_frontier_captures_region_and_changed_outputs` is
   unchanged; it is the same leak recorded in the #240 record.
 - Settled idle performs zero work in every benchmark workload.
+
+## Benchmark counters
+
+All per-turn work counters are deltas measured from `Frame_Stats`. The first
+revision of the rows and mixer arms printed placeholder zeros for paint visits
+and text shapes, and printed the retained node count as described nodes. Those
+values are now measured. The tables above use only timing and
+measured-execution columns, so they are unaffected.
 
 ## Also fixed
 
@@ -168,8 +228,9 @@ existing Churn path. This only affected long benchmark runs.
 
 ## Follow-up
 
-- Run the hosted Scratchpad baseline (`tools/bench_scratchpad_workload.ps1`)
-  on SDL_GPU and WebGPU to confirm the native-frame share.
+- Validate in the real Scratchpad application. That remains #265's consumer
+  gate; keep #265 open until those measurements exist.
+- Lazy measure-trace formatting (ledger item 3) as a small, bounded follow-up.
 - #260: adopt `benchmarks/ordinary_path` as the shared baseline for compact
   node storage (ledger items 5 and 9).
 - Revisit ledger items 3 and 4 if a real consumer shows deep or clamped
