@@ -1,5 +1,6 @@
 param(
-    [string]$Odin
+    [string]$Odin,
+    [string]$AliKitRoot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,7 +17,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin build benchmarks -out:out\alicorn_benchmarks.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-& "$PSScriptRoot\build_examples.ps1" -Odin $Odin
+& "$PSScriptRoot\build_examples.ps1" -Odin $Odin -AliKitRoot $AliKitRoot
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $FixtureOutput = Join-Path $RepoRoot 'out\fixtures'

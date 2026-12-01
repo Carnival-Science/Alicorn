@@ -1,4 +1,4 @@
-param([string]$Odin)
+param([string]$Odin, [string]$AliKitRoot)
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\common.ps1"
@@ -8,6 +8,7 @@ $ExampleRoot = Join-Path $RepoRoot 'examples'
 $OutputRoot = Join-Path $RepoRoot 'out\examples'
 New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
 $AccessKit = Get-AlicornAccessKit
+$AliKit = Resolve-AliKitRoot -Requested $AliKitRoot -RepoRoot $RepoRoot
 
 Push-Location $RepoRoot
 try {
@@ -22,6 +23,9 @@ try {
 			# AccessKit's Rust static library and Odin's static wgpu-native both
 			# define rust_eh_personality. Use Odin's bundled shared WGPU library.
 			$ExampleArguments += '-define:WGPU_SHARED=true'
+		}
+		if ($Example.Name -eq '08_control_gallery') {
+			$ExampleArguments += "-collection:alikit=$AliKit"
 		}
 		& $Odin build (Join-Path 'examples' $Example.Name) "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) @ExampleArguments "-out:$Output"
 		if ($LASTEXITCODE -ne 0) { throw "Example build failed: $($Example.Name) (exit $LASTEXITCODE)" }

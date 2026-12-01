@@ -427,9 +427,11 @@ using Alicorn's built-in semantic roles need no theme registration; custom
 theme contracts can be checked once after registration.
 
 The Control Gallery demonstrates this flow. From the repository root, run
-`./tools/run_example.sh 08_control_gallery`, open **Motion & themes**, then
-switch between the default theme and a light `Style_Theme` registered in code.
-Edit `examples/08_control_gallery/theme.json` and choose **Reload Theme** to
+`sh tools/bootstrap_alikit.sh` once, then
+`./tools/run_example.sh 08_control_gallery`,
+open **Motion & themes**, then switch between the Ember, Paper, and Hardware
+treatments registered in code (`treatments.odin`) or the runtime default.
+Edit `examples/08_control_gallery/theme.json` and choose **Reload theme.json** to
 compile and apply the custom JSON theme. Change the `gallery.accent` color value
 to see the themed gallery update. Token names, bindings, lengths, recipes, and
 materials are fixed for this initial slice. See the

@@ -70,9 +70,11 @@ gallery_compact_viewport_check :: proc(
 	)
 	if !testing.expect(t, header_found, "the compact Gallery header should have retained geometry") { return false }
 	header := handle.runtime.nodes[header_id]
-	expected_header_height := f32(48) if f32(height) < GALLERY_COMPACT_HEIGHT else 62
+	compact_shell := f32(width) < GALLERY_COMPACT_SHELL_WIDTH
+	expected_header_height := f32(48) if compact_shell else 58
 	if !testing.expect(t, header.bounds.h == expected_header_height,
-		fmt.tprintf("header height should adapt to %dpx viewport, got %.1f", height, header.bounds.h)) { return false }
+		fmt.tprintf("the %s header should be %.0f units at %dpx, got %.1f",
+			"top bar" if compact_shell else "sidebar", expected_header_height, width, header.bounds.h)) { return false }
 
 	if expect_section_picker {
 		_, picker_found := alicorn.node_by_key(
@@ -82,16 +84,21 @@ gallery_compact_viewport_check :: proc(
 		)
 		if !testing.expect(t, picker_found, "very narrow windows should use the Section picker") { return false }
 	} else {
-		tabs_id, tabs_found := alicorn.node_by_key(
+		nav_id, nav_found := alicorn.node_by_key(
 			handle.runtime,
-			alicorn.key_string("gallery-sections"),
+			alicorn.key_string("gallery-nav"),
 			.Container,
 		)
-		if !testing.expect(t, tabs_found, "wider windows should retain the section tab bar") { return false }
-		tabs := handle.runtime.nodes[tabs_id]
-		expected_tabs_height := f32(34) if f32(height) < GALLERY_COMPACT_HEIGHT else 40
-		if !testing.expect(t, tabs.bounds.h == expected_tabs_height,
-			fmt.tprintf("tab height should adapt to %dpx viewport, got %.1f", height, tabs.bounds.h)) { return false }
+		if !testing.expect(t, nav_found, "wider windows should retain the sidebar section list") { return false }
+		nav := handle.runtime.nodes[nav_id]
+		spec := gallery_spec(&app)
+		expected_nav_height := f32(GALLERY_SECTION_COUNT)*spec.nav_item_height + f32(GALLERY_SECTION_COUNT-1)*GALLERY_NAV_GAP
+		if !testing.expect(t, nav.bounds.h == expected_nav_height && nav.bounds.x+nav.bounds.w <= spec.nav_width,
+			fmt.tprintf("the sidebar should list every section in its column, got %.1fx%.1f at x=%.1f",
+				nav.bounds.w, nav.bounds.h, nav.bounds.x)) { return false }
+		picker_id, picker_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("gallery-treatment"), .Button)
+		if !testing.expect(t, picker_found && handle.runtime.nodes[picker_id].bounds.y > nav.bounds.y+nav.bounds.h,
+			"the treatment picker should sit below the section list") { return false }
 	}
 
 	columns_id, columns_found := alicorn.node_by_key(

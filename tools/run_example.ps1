@@ -3,6 +3,7 @@ param(
     [ValidateSet('01_hello', '02_form', '03_async_list', '04_custom_surface', '05_inspector', '06_secondary_windows', '07_simple_appearance', '08_control_gallery', '09_retained_motion', '11_third_party_component', '12_custom_segmented_control', '13_surface_gradients', '14_shape_primitives', '18_composable_select_parts')]
     [string]$Example,
     [string]$Odin,
+    [string]$AliKitRoot,
     [switch]$Speed,
     [string[]]$AppArgs = @()
 )
@@ -14,11 +15,16 @@ $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $OutputRoot = Join-Path $RepoRoot 'out\examples'
 $Executable = Join-Path $OutputRoot ($Example + '.exe')
 $AccessKit = Get-AlicornAccessKit
+$AliKit = $null
+if ($Example -eq '08_control_gallery') {
+    $AliKit = Resolve-AliKitRoot -Requested $AliKitRoot -RepoRoot $RepoRoot
+}
 
 New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
 Push-Location $RepoRoot
 try {
     $BuildArgs = @('build', (Join-Path 'examples' $Example), "-collection:alicorn=$RepoRoot", "-out:$Executable") + @($AccessKit.CompilerArguments)
+    if ($AliKit) { $BuildArgs += "-collection:alikit=$AliKit" }
     if ($Speed) { $BuildArgs += '-o:speed' }
     & $Odin @BuildArgs
     if ($LASTEXITCODE -ne 0) { throw "Example build failed: $Example (exit $LASTEXITCODE)" }

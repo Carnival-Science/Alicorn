@@ -12,13 +12,22 @@ gallery_interaction_test_app :: proc(section: Section) -> (app: App, ok: bool) {
 	app = App{
 		name=name,
 		section=section,
-		gain=0.65,
+		gain=0.75,
+		frequency=440,
+		playhead_ms=GALLERY_WINDOW_MS*0.5,
+		pad_x=0.62,
+		pad_y=0.38,
 		density_key=2,
 		selected_record=41,
 		record_count=GALLERY_RECORD_COUNT,
 		selected_order=0,
 		active_doc=0,
 		motion_choice=0,
+		kit_progress_value=64,
+		kit_segmented_value=1,
+		kit_radio_value=2,
+		kit_component_radius=10,
+		kit_notice_visible=true,
 		typed_style_active=Gallery_Typed_Style{
 			fill=alicorn.Color{0.30, 0.56, 0.82, 1},
 			radius=6,
@@ -39,8 +48,8 @@ gallery_interaction_test_app :: proc(section: Section) -> (app: App, ok: bool) {
 		typed_style_provenance=gallery_typed_style_default_provenance(),
 		theme_choice=.Ember,
 		theme_choice_explicit=true,
-		signal_preset=.Harmonic,
-		signal_position=1,
+		signal_preset=.Sine,
+		playing=true,
 		signal_show_grid=true,
 		docs={
 			{title="main.odin", open=true, dirty=true},
@@ -48,11 +57,11 @@ gallery_interaction_test_app :: proc(section: Section) -> (app: App, ok: bool) {
 			{title="README.md", open=true, dirty=false},
 		},
 		order={
-			{id=101, label="Foundations"},
-			{id=102, label="Controls"},
-			{id=103, label="Collections"},
-			{id=104, label="Layout"},
-			{id=105, label="Overlays"},
+			{id=101, label="Oscillator"},
+			{id=102, label="Filter"},
+			{id=103, label="Drive"},
+			{id=104, label="Delay"},
+			{id=105, label="Output"},
 		},
 	}
 	return app, true
@@ -230,18 +239,13 @@ test_gallery_dialog_escape_restores_safe_focus :: proc(t: ^testing.T) {
 	status = testui.click_at(&handle, opener_bounds.x+opener_bounds.w*0.5, opener_bounds.y+opener_bounds.h*0.5)
 	if !testing.expect(t, status == .Ok && app.dialog_open && app.dialog_opener == opener.element.visual_node,
 		"clicking the real dialog trigger should open the modal and retain its opener") { return }
-	dialog_id, dialog_found := alicorn.node_by_key(
-		handle.runtime,
-		alicorn.key_string("gallery-confirmation-dialog"),
-		.Container,
-	)
-	if !testing.expect(t, dialog_found, "the confirmation panel should retain its fit-content surface") { return }
+
+	dialog_id, dialog_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("gallery-dialog"), .Container)
+	if !testing.expect(t, dialog_found, "the confirmation panel should be described") { return }
 	dialog := handle.runtime.nodes[dialog_id]
-	if !testing.expect(t,
-		dialog.style.width == alicorn.LAYOUT_SIZE_FIT_CONTENT &&
-			dialog.style.height == alicorn.LAYOUT_SIZE_FIT_CONTENT &&
-			dialog.style.max_width == 520 && dialog.bounds.h < 218,
-		"the dialog should derive its width and height from content and cap only its maximum width") { return }
+	testing.expectf(t, dialog.style.width == alicorn.LAYOUT_SIZE_FIT_CONTENT && dialog.style.height == alicorn.LAYOUT_SIZE_FIT_CONTENT &&
+		dialog.style.max_width == 420 && dialog.bounds.w <= 420 && dialog.bounds.w > 200,
+		"the dialog should take its content's width up to 420 and its content's height, got %v", dialog.bounds)
 
 	cancel, cancel_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("dialog-cancel"), .Button)
 	if !testing.expect(t, cancel_found && alicorn.focused_node(handle.runtime) == cancel,
@@ -266,86 +270,81 @@ test_gallery_dialog_escape_restores_safe_focus :: proc(t: ^testing.T) {
 }
 
 @(test)
-test_gallery_semantic_gain_dial_and_natural_sizing :: proc(t: ^testing.T) {
-	app, app_ok := gallery_interaction_test_app(.Controls)
-	if !testing.expect(t, app_ok, "the Controls fixture should initialize its text buffer") { return }
+test_gallery_alikit_controls_and_dialog :: proc(t: ^testing.T) {
+	app, app_ok := gallery_interaction_test_app(.AliKit)
+	if !testing.expect(t, app_ok, "the gallery fixture should initialize its text buffer") { return }
 	defer ui.text_buffer_destroy(&app.name)
 	handle, status := testui.open(
 		&app,
 		render,
-		width=900,
-		height=800,
+		width=960,
+		height=1400,
 		initialize=gallery_interaction_test_initialize,
 		render_overlays=gallery_render_overlays,
 	)
-	if !testing.expect(t, status == .Ok, "TestUI should render the semantic adjustment control") { return }
+	if !testing.expect(t, status == .Ok, "TestUI should render the actual AliKit section") { return }
 	defer testui.close(&handle)
 	defer gallery_stop(&app)
 
-	dial := testui.find(&handle, testui.Query{
-		role=.Slider,
-		name="Output gain",
+	spectrum := testui.find(&handle, testui.Query{
+		role=.Tab,
+		name="Spectrum",
 		match_role=true,
 		match_name=true,
 	})
-	if !testing.expect(t, dial.match == .Unique && dial.element.has_bounds,
-		"the custom gain control should publish one bounded Slider semantic") {
-		testui.destroy_find_result(&dial)
-		return
-	}
-	semantic_id := dial.element.semantic_id
-	visual_node := dial.element.visual_node
-	bounds := dial.element.bounds
-	testui.destroy_find_result(&dial)
-
-	natural_id, natural_found := alicorn.node_by_key(
-		handle.runtime,
-		alicorn.key_string("controls-output-gain-control"),
-		.Container,
+	defer testui.destroy_find_result(&spectrum)
+	if !testing.expect(t, spectrum.match == .Unique && spectrum.element.has_bounds,
+		"the AliKit Segmented Control should publish its live Spectrum tab") { return }
+	status = testui.click_at(
+		&handle,
+		spectrum.element.bounds.x+spectrum.element.bounds.w*0.5,
+		spectrum.element.bounds.y+spectrum.element.bounds.h*0.5,
 	)
-	if !testing.expect(t, natural_found, "the custom knob should retain its intrinsic-size column") { return }
-	natural := handle.runtime.nodes[natural_id]
-	if !testing.expect(t,
-		natural.style.width == alicorn.LAYOUT_SIZE_FIT_CONTENT &&
-			natural.style.height == alicorn.LAYOUT_SIZE_FIT_CONTENT &&
-			natural.bounds.w >= 76 && natural.bounds.h > 76,
-		"the dial column should derive both axes from its control and caption") { return }
+	if !testing.expect(t, status == .Ok && app.kit_segmented_value == 2,
+		"activating a Segmented Control item should update application-owned selection") { return }
 
-	if !testing.expect(t, testui.step(&handle, testui.Input{
-		kind=.Semantic_Action,
-		semantic_id=semantic_id,
-		semantic_action=.Increment,
-	}) == .Ok && abs(app.gain-0.70) < 0.001,
-		"assistive Increment should update the same gain used by the built-in slider") { return }
-	if !testing.expect(t, testui.step(&handle, testui.Input{
-		kind=.Semantic_Action,
-		semantic_id=semantic_id,
-		semantic_action=.Decrement,
-	}) == .Ok && abs(app.gain-0.65) < 0.001,
-		"assistive Decrement should apply the custom dial's own step") { return }
-	if !testing.expect(t, testui.step(&handle, testui.Input{
-		kind=.Semantic_Action,
-		semantic_id=semantic_id,
-		semantic_action=.Set_Value,
-		semantic_numeric=0.82,
-		semantic_has_numeric=true,
-	}) == .Ok && abs(app.gain-0.82) < 0.001,
-		"assistive Set_Value should update the custom dial") { return }
+	studio := testui.find(&handle, testui.Query{
+		role=.Radio_Button,
+		name="Studio",
+		match_role=true,
+		match_name=true,
+	})
+	defer testui.destroy_find_result(&studio)
+	if !testing.expect(t, studio.match == .Unique && studio.element.has_bounds,
+		"the AliKit Radio Group should publish its live Studio option") { return }
+	status = testui.click_at(
+		&handle,
+		studio.element.bounds.x+studio.element.bounds.w*0.5,
+		studio.element.bounds.y+studio.element.bounds.h*0.5,
+	)
+	if !testing.expect(t, status == .Ok && app.kit_radio_value == 3,
+		"activating a Radio Group option should update application-owned selection") { return }
 
-	_ = alicorn.focus(handle.runtime, visual_node)
-	if !testing.expect(t, testui.step(&handle, testui.Input{kind=.Key, key=.Right}) == .Ok &&
-		abs(app.gain-0.87) < 0.001,
-		"the custom dial should also adjust through its keyboard scope") { return }
-
-	center_x, center_y := bounds.x+bounds.w*0.5, bounds.y+bounds.h*0.5
-	if !testing.expect(t, testui.step(&handle, testui.Input{kind=.Pointer, pointer=alicorn.Pointer_Event{
-		kind=.Down, x=center_x, y=center_y, button=alicorn.POINTER_BUTTON_PRIMARY,
-	}}) == .Ok, "pointer Down should begin the knob drag") { return }
-	if !testing.expect(t, testui.step(&handle, testui.Input{kind=.Pointer, pointer=alicorn.Pointer_Event{
-		kind=.Move, x=center_x, y=center_y-20,
-	}}) == .Ok && app.gain > 0.5,
-		"captured pointer movement should adjust the dial value") { return }
-	_ = testui.step(&handle, testui.Input{kind=.Pointer, pointer=alicorn.Pointer_Event{
-		kind=.Up, x=center_x, y=center_y-20, button=alicorn.POINTER_BUTTON_PRIMARY,
-	}})
+	opener := testui.find(&handle, testui.Query{
+		role=.Button,
+		name="Review export settings",
+		match_role=true,
+		match_name=true,
+	})
+	defer testui.destroy_find_result(&opener)
+	if !testing.expect(t, opener.match == .Unique && opener.element.has_bounds,
+		"the AliKit Dialog trigger should be available") { return }
+	status = testui.click_at(
+		&handle,
+		opener.element.bounds.x+opener.element.bounds.w*0.5,
+		opener.element.bounds.y+opener.element.bounds.h*0.5,
+	)
+	if !testing.expect(t, status == .Ok && app.kit_dialog_state.open,
+		fmt.tprintf("the AliKit Dialog should open from its actual trigger: status=%v open=%t bounds=(%.1f,%.1f,%.1f,%.1f)",
+			status, app.kit_dialog_state.open,
+			opener.element.bounds.x, opener.element.bounds.y,
+			opener.element.bounds.w, opener.element.bounds.h)) { return }
+	cancel, cancel_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("alikit-dialog-cancel"), .Button)
+	if !testing.expect(t, cancel_found && alicorn.focused_node(handle.runtime) == cancel,
+		"the AliKit Dialog should place configured initial focus on Cancel") { return }
+	status = testui.step(&handle, testui.Input{kind=.Key, key=.Escape})
+	testing.expect(t, status == .Ok && !app.kit_dialog_state.open,
+		"Escape should dismiss the AliKit Dialog")
+	testing.expect(t, alicorn.focused_node(handle.runtime) == opener.element.visual_node,
+		"Escape dismissal should restore focus to the Dialog trigger")
 }

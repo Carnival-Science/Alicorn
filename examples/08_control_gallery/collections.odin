@@ -1,12 +1,35 @@
 package main
 
-// Collections: a virtualized list with fixed-height rows, closable document
-// tabs with dirty state, a drag-reorder list, and a non-virtualized scroll
-// region. All selection, ordering, and tab lifecycle state is application-owned.
+// Collections: a virtualized file browser, a sortable preset grid, closable
+// document tabs, drag-to-arrange, and a plain scroll region. Selection,
+// ordering, sorting, and tab lifecycle are all application-owned.
 
 import "core:fmt"
+import "core:slice"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
+
+Grid_Sort :: struct {
+	column: int,
+	descending: bool,
+}
+
+Preset_Row :: struct {
+	name: string,
+	waveform: string,
+	frequency: f32,
+	gain: f32,
+}
+
+GALLERY_PRESETS := [6]Preset_Row{
+	{"Warm pad", "Harmonic", 220, 0.62},
+	{"Sub bass", "Sine", 110, 0.90},
+	{"Lead square", "Square", 880, 0.55},
+	{"Glass bell", "Sine", 1320, 0.40},
+	{"Reed", "Triangle", 440, 0.70},
+	{"Pulse arp", "Square", 660, 0.48},
+}
+GALLERY_GRID_COLUMNS := [4]string{"Preset", "Waveform", "Frequency", "Gain"}
 
 gallery_doc_open_position :: proc(app: ^App, doc_index: int) -> int {
 	position := 0
@@ -49,6 +72,7 @@ gallery_reopen_docs :: proc(app: ^App) {
 }
 
 gallery_document_tabs :: proc(app: ^App, ctx: ^ui.UI) {
+	spec := gallery_spec(app)
 	items: [3]alicorn.Tab_Bar_Item
 	count := 0
 	for doc, index in app.docs {
@@ -64,7 +88,7 @@ gallery_document_tabs :: proc(app: ^App, ctx: ^ui.UI) {
 		count += 1
 	}
 	if count == 0 {
-		ui.text(ctx, "All documents are closed.", size=12, color=alicorn.style_color(ctx, .Muted_Text))
+		gallery_caption(ctx, spec, "All documents are closed.", key="empty")
 	} else if ui.column(ctx, key="gallery-document-preview") {
 		paper := alicorn.style_color(ctx, .Editor_Background)
 		result := alicorn.tab_bar(
@@ -72,12 +96,12 @@ gallery_document_tabs :: proc(app: ^App, ctx: ^ui.UI) {
 			"gallery-document-tabs",
 			items[:count],
 			options=alicorn.Tab_Bar_Options{
-				min_tab_width=128, max_tab_width=174, height=34, gap=2, presentation=.Compact,
+				min_tab_width=112, max_tab_width=168, height=spec.button_height+2, gap=2, presentation=.Compact,
 				appearance=.Connected, close_policy=.Selected_Or_Hover,
 				selected_fill=paper,
 				selected_text=alicorn.style_color(ctx, .Text), selected_fill_set=true,
 			},
-			style=ui.layout_style(.Row, height=34, clip=true),
+			style=ui.layout_style(.Row, height=spec.button_height+2, clip=true),
 		)
 		if result.action == .Select {
 			doc_index := gallery_doc_at_open_position(app, result.item_index)
@@ -87,44 +111,39 @@ gallery_document_tabs :: proc(app: ^App, ctx: ^ui.UI) {
 			gallery_close_doc(app, doc_index)
 		}
 		if app.active_doc >= 0 {
-			snippets := [3]string{
-				`ui.run(&app, render, title="Control Gallery")`,
-				`"extends": "alicorn.base"`,
-				`# Alicorn Control Gallery`,
+			snippets := [3][3]string{
+				{`ui.run(&app, render,`, `    title="Control Gallery",`, `    on_after_frame=gallery_after_frame)`},
+				{`{`, `  "extends": "alicorn.base",`, `  "colors": { "accent": "#E2AE84" } }`},
+				{`# Control Gallery`, ``, `The Signal Workbench opens first.`},
 			}
-			if ui.panel(ctx, padding=12, fill=paper,
-				corner_radii={top_right=8, bottom_right=8, bottom_left=8}, label="Selected document preview") {
-				ui.text(ctx, snippets[app.active_doc], font=.Monospace, size=12)
+			if ui.panel(ctx, key="document-body", padding=12, gap=2, fill=paper,
+				corner_radii={top_right=spec.control_radius, bottom_right=spec.control_radius, bottom_left=spec.control_radius},
+				label="Selected document preview") {
+				for line, index in snippets[app.active_doc] {
+					ui.text(ctx, line, key=ui.key_u64(u64(index+1)), font=.Monospace, size=12, decorative=index > 0)
+				}
 			}
 		}
 	}
-	if ui.row(ctx, gap=6, align=.Center) {
-		if ui.button(ctx, "Toggle dirty", key="doc-toggle-dirty", height=26, width=106, variant=.Quiet) {
+	if ui.row(ctx, key="document-actions", gap=6, align=.Center) {
+		if ui.button(ctx, "Toggle modified", key="doc-toggle-dirty", height=spec.button_height-4, width=150, variant=.Quiet) {
 			gallery_toggle_active_doc_dirty(app)
 		}
-		if ui.button(ctx, "Reopen all", key="doc-reopen", height=26, width=96, variant=.Quiet) {
+		if ui.button(ctx, "Reopen all", key="doc-reopen", height=spec.button_height-4, width=104, variant=.Quiet) {
 			gallery_reopen_docs(app)
-		}
-		if app.active_doc >= 0 {
-			ui.text(
-				ctx,
-				fmt.tprintf("Active: %s%s", app.docs[app.active_doc].title,
-					" · modified" if app.docs[app.active_doc].dirty else ""),
-				size=11,
-				color=alicorn.style_color(ctx, .Muted_Text),
-			)
 		}
 	}
 }
 
 gallery_reorder_list :: proc(app: ^App, ctx: ^ui.UI) {
+	spec := gallery_spec(app)
 	for item, index in app.order {
 		item_id := alicorn.Semantic_ID{namespace=GALLERY_DRAG_NAMESPACE, value=item.id}
 		owner, activated := alicorn.button_begin(
 			ctx,
 			item.label,
 			key=ui.key_u64(item.id),
-			style=ui.layout_style(.Row, width=-1, height=30),
+			style=ui.layout_style(.Row, width=-1, height=spec.button_height),
 			state=alicorn.Button_State{selected=index == app.selected_order},
 			content_style=alicorn.button_content_style(.Start, .Center, padding_x=10),
 			variant=.Toolbar,
@@ -138,36 +157,57 @@ gallery_reorder_list :: proc(app: ^App, ctx: ^ui.UI) {
 	}
 }
 
+gallery_file_size :: proc(record_id: int) -> string {
+	kib := 180 + (record_id*7919)%2400
+	return fmt.tprintf("%d.%d MB", kib/1000, (kib%1000)/100)
+}
+
+gallery_record_label :: proc(app: ^App, record_id: int) -> string {
+	if app != nil && app.renamed_record && record_id == app.selected_record {
+		return fmt.tprintf("take_%03d_final.wav", record_id+1)
+	}
+	return fmt.tprintf("take_%03d.wav", record_id+1)
+}
+
 gallery_virtual_records :: proc(app: ^App, ctx: ^ui.UI) {
+	spec := gallery_spec(app)
 	if list, ok := ui.virtual_list(
 		ctx,
 		app.record_count,
 		GALLERY_ROW_HEIGHT,
 		key="gallery-records",
 		width=-1,
-		height=260,
+		height=252,
 		grow=0,
-		label=fmt.tprintf("%d stable records", app.record_count),
+		label=fmt.tprintf("%d recordings", app.record_count),
 		focusable=true,
 	); ok {
 		for position in list.first..<list.last {
 			record_id := app.record_ids[position]
-			if ui.button(
-				ctx,
-				gallery_record_label(app, record_id),
-				key=ui.key_u64(u64(record_id+1)),
-				style=ui.layout_style(.Row, width=-1, height=GALLERY_ROW_HEIGHT),
+			label := gallery_record_label(app, record_id)
+			owner, activated := alicorn.button_begin(
+				ctx, label, key=ui.key_u64(u64(record_id+1)),
+				style=ui.layout_style(.Row, width=-1, height=GALLERY_ROW_HEIGHT, padding=0, gap=8, align=.Center),
 				state=alicorn.Button_State{selected=record_id == app.selected_record},
-				content_style=alicorn.button_content_style(.Start, .Center, padding_x=10),
-				variant=.Default,
-			) {
-				app.selected_record = record_id
-			}
+				presentation=.Custom,
+			)
+			if owner == 0 { continue }
+			if activated { app.selected_record = record_id }
+			gallery_row_paint(app, ctx, owner, record_id == app.selected_record, GALLERY_ROW_HEIGHT)
+			_ = gallery_space(ctx, key="lead", width=4, height=1)
+			_ = ui.icon(ctx, .File, key="icon", size=14, color_role=.Muted_Text)
+			ui.text(ctx, label, key="name", size=spec.body_size-1, decorative=true,
+				style=ui.layout_style(.Row, grow=1), text_style=alicorn.Text_Style{overflow=.Ellipsis})
+			ui.text(ctx, gallery_file_size(record_id), key="size", size=spec.caption_size, font=.Monospace,
+				decorative=true, color=alicorn.style_color(ctx, .Muted_Text))
+			_ = gallery_space(ctx, key="trail", width=8, height=1)
+			alicorn.button_end(ctx)
 		}
 	}
 }
 
-gallery_scroll_lines :: proc(ctx: ^ui.UI) {
+gallery_scroll_lines :: proc(app: ^App, ctx: ^ui.UI) {
+	spec := gallery_spec(app)
 	region := alicorn.scroll_region_begin(
 		ctx,
 		key="gallery-scroll-region",
@@ -175,18 +215,20 @@ gallery_scroll_lines :: proc(ctx: ^ui.UI) {
 		content_height_auto=true,
 		line_height=22,
 		style=ui.layout_style(.Column, height=118, clip=true),
-		label="Non-virtualized scroll region",
+		label="Session log",
 		axes=.Vertical,
 		focusable=true,
 	)
 	if region.id == 0 { return }
+	events := [5]string{"armed track", "buffer flushed", "take committed", "meter reset", "clip normalized"}
 	if ui.column(ctx, gap=0, label="gallery-scroll-content") {
 		for line in 0..<22 {
 			ui.text(
 				ctx,
-				fmt.tprintf("Scrollable line %02d · retained offset survives rebuilds", line+1),
+				fmt.tprintf("00:%02d.%03d  %s", line*3/2, (line*137)%1000, events[line%len(events)]),
 				key=ui.key_u64(u64(900+line)),
-				size=11,
+				size=spec.caption_size+1,
+				font=.Monospace,
 				style=ui.layout_style(height=22),
 				decorative=true,
 				color=alicorn.style_color(ctx, .Muted_Text),
@@ -196,69 +238,98 @@ gallery_scroll_lines :: proc(ctx: ^ui.UI) {
 	alicorn.scroll_region_end(ctx)
 }
 
+gallery_preset_less :: proc(app: ^App, a, b: Preset_Row) -> bool {
+	less := false
+	switch app.grid_sort.column {
+	case 0: less = a.name < b.name
+	case 1: less = a.waveform < b.waveform || (a.waveform == b.waveform && a.name < b.name)
+	case 2: less = a.frequency < b.frequency
+	case 3: less = a.gain < b.gain
+	}
+	return less
+}
+
+gallery_preset_grid :: proc(app: ^App, ctx: ^ui.UI) {
+	spec := gallery_spec(app)
+	rows := GALLERY_PRESETS
+	context.user_ptr = app
+	slice.sort_by(rows[:], proc(a, b: Preset_Row) -> bool {
+		app := cast(^App)context.user_ptr
+		if app.grid_sort.descending { return gallery_preset_less(app, b, a) }
+		return gallery_preset_less(app, a, b)
+	})
+	columns := [4]alicorn.Grid_Track{alicorn.grid_fraction(1.6), alicorn.grid_fraction(1.2), alicorn.grid_fixed(96), alicorn.grid_fixed(64)}
+	tracks: [len(GALLERY_PRESETS)+1]alicorn.Grid_Track
+	tracks[0] = alicorn.grid_fixed(spec.button_height)
+	for index in 1..<len(tracks) { tracks[index] = alicorn.grid_fixed(28) }
+	if alicorn.grid_begin(ctx, "gallery-preset-grid", columns[:], tracks[:],
+		style=ui.layout_style(.Column, width=-1, height=spec.button_height+28*len(GALLERY_PRESETS)),
+		gap_x=8, gap_y=0, label="Presets") == 0 { return }
+	for title, column in GALLERY_GRID_COLUMNS {
+		sorted := app.grid_sort.column == column
+		label := title
+		if sorted { label = fmt.tprintf("%s %s", title, "↓" if app.grid_sort.descending else "↑") }
+		header, clicked := alicorn.button_begin(ctx, label, key=ui.key_u64(u64(100+column)),
+			style=ui.layout_style(.Row, width=-1, height=spec.button_height),
+			content_style=alicorn.button_content_style(.Start if column < 2 else .End, .Center, padding_x=6),
+			text_style=alicorn.Text_Style{font_size=spec.label_size+1, font_weight=alicorn.FONT_WEIGHT_SEMIBOLD, overflow=.Ellipsis},
+			state=alicorn.Button_State{selected=sorted}, variant=.Quiet)
+		if header == 0 { continue }
+		_ = alicorn.semantic_augment(ctx, description=fmt.tprintf("Sort by %s", title))
+		alicorn.button_end(ctx)
+		if clicked {
+			if sorted { app.grid_sort.descending = !app.grid_sort.descending } else { app.grid_sort = Grid_Sort{column=column} }
+		}
+		_ = alicorn.grid_cell(ctx, header, 0, column)
+	}
+	for row, index in rows {
+		values := [4]string{row.name, row.waveform, fmt.tprintf("%.0f Hz", row.frequency), fmt.tprintf("%.2f", row.gain)}
+		for value, column in values {
+			cell := ui.text(ctx, value, key=ui.key_u64(u64(1000+index*10+column)), size=spec.body_size-1,
+				font=.Monospace if column >= 2 else .UI,
+				color=alicorn.style_color(ctx, .Text if column == 0 else .Muted_Text),
+				style=ui.layout_style(.Row, width=-1, padding=6),
+				text_style=alicorn.Text_Style{overflow=.Ellipsis})
+			_ = alicorn.grid_cell(ctx, cell, index+1, column, align_x=.Start if column < 2 else .End, align_y=.Center)
+		}
+	}
+	alicorn.grid_end(ctx)
+}
+
 gallery_collections :: proc(app: ^App, ctx: ^ui.UI) {
-	gallery_section_intro(
-		ctx,
-		"Collections",
-		"Virtualization with stable row identity, closable and dirty document tabs, local drag reordering, and a plain scroll region.",
-	)
-
-	if gallery_section_columns(ctx) {
-		column_grow := f32(1) if ctx.runtime.viewport.w >= GALLERY_TWO_COLUMN_WIDTH else f32(0)
-		if ui.column(ctx, grow=column_grow, gap=12) {
-			if ui.panel(ctx, key=alicorn.key_string("collections-records"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Virtual list") {
-				gallery_card_title(ctx, fmt.tprintf("Virtual list · %d fixed-height rows", app.record_count))
-				gallery_virtual_records(app, ctx)
-				if app.record_count > 0 {
-					ui.text(
-						ctx,
-						fmt.tprintf("Selected %03d · only [first,last) rows are described",
-							app.selected_record+1),
-						size=12,
-						color=alicorn.style_color(ctx, .Muted_Text),
-					)
-				} else {
-					ui.text(ctx, "No records remain. Restart the gallery to reset the sample.",
-						size=12, color=alicorn.style_color(ctx, .Muted_Text))
+	spec := gallery_spec(app)
+	gallery_page_title(app, ctx, "Collections", "Recordings, presets, and open documents.")
+	wide := gallery_wide(app, ctx)
+	if gallery_columns(ctx, "gallery-demo-columns", wide, spec.section_gap) {
+		if ui.column(ctx, grow=1 if wide else 0, gap=spec.section_gap) {
+			if gallery_panel(app, ctx, "collections-records", "Recordings") {
+				if ui.row(ctx, key="title", align=.Center) {
+					gallery_heading(ctx, spec, "Recordings")
+					_ = gallery_space(ctx, height=1, grow=1)
+					gallery_value(ctx, spec, fmt.tprintf("%d files", app.record_count), key="count")
 				}
+				gallery_virtual_records(app, ctx)
 			}
-
-			if ui.panel(ctx, key=alicorn.key_string("collections-scroll"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Scroll region") {
-				gallery_card_title(ctx, "Scroll region · 22 logical lines")
-				gallery_scroll_lines(ctx)
-				ui.text(ctx, "Tab to focus, then use arrows, Page Up/Down, Home, or End to scroll.",
-					size=11, color=alicorn.style_color(ctx, .Muted_Text))
+			if gallery_panel(app, ctx, "collections-scroll", "Session log") {
+				gallery_heading(ctx, spec, "Session log")
+				gallery_scroll_lines(app, ctx)
 			}
 		}
-
-		if ui.column(ctx, grow=column_grow, gap=12) {
-			if ui.panel(ctx, key=alicorn.key_string("collections-documents"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Document tabs") {
-				gallery_card_title(ctx, "Document tabs · close and dirty state")
-				gallery_document_tabs(app, ctx)
-				ui.text(
-					ctx,
-					"Each item carries a stable key, selected state, close policy, dirty dot, and optional tooltip.",
-					size=11,
-					color=alicorn.style_color(ctx, .Muted_Text),
-				)
+		if ui.column(ctx, grow=1 if wide else 0, gap=spec.section_gap) {
+			if gallery_panel(app, ctx, "collections-grid", "Presets") {
+				gallery_heading(ctx, spec, "Presets")
+				gallery_preset_grid(app, ctx)
 			}
-
-			if ui.panel(ctx, key=alicorn.key_string("collections-drag"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Drag to reorder") {
-				gallery_card_title(ctx, "Drag to reorder")
+			if gallery_panel(app, ctx, "collections-documents", "Documents") {
+				gallery_heading(ctx, spec, "Documents")
+				gallery_document_tabs(app, ctx)
+			}
+			if gallery_panel(app, ctx, "collections-drag", "Signal chain") {
+				gallery_heading(ctx, spec, "Signal chain")
 				gallery_reorder_list(app, ctx)
 				status := gallery_drag_status_text(app)
-				if len(status) == 0 {
-					status = "Press a row and move at least 5 logical pixels to start a drag."
-				}
-				ui.text(ctx, status, size=11, color=alicorn.style_color(ctx, .Muted_Text))
-			}
-
-			if ui.panel(ctx, key=alicorn.key_string("collections-notes"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Identity contract") {
-				gallery_card_title(ctx, "Identity contract")
-				ui.text(ctx, "• Virtual list rows must keep the declared fixed height.", size=12)
-				ui.text(ctx, "• Keys follow data, not positions; reordering keeps focus on the item.", size=12)
-				ui.text(ctx, "• Drag sources and targets are stable Semantic_IDs interpreted by the app.", size=12)
-				ui.text(ctx, "• Tab keys survive closing and reopening because the app owns document order.", size=12)
+				if len(status) == 0 { status = "Drag a stage to reorder the chain." }
+				gallery_caption(ctx, spec, status, key="status")
 			}
 		}
 	}
