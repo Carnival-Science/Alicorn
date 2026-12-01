@@ -263,6 +263,14 @@ test_sdl3_webgpu_application_apply_metrics_separates_display_scale_from_drawable
 	testing.expect(t, rt.presentation_scale_x == 1.5 && rt.presentation_scale_y == 1.5,
 		"the presentation scale must not adopt the display value when the drawable ratio differs")
 
+	// Drawable ratios are independent by axis: platform surfaces can round the
+	// width and height to different pixel dimensions even at one display scale.
+	result = sdl3_webgpu_application_apply_metrics(&application, 160, 100, 240, 175, 1.5, 1.25)
+	rt, _ = alicorn.hosted_runtime_borrow(&application.hosted)
+	testing.expect(t, result == .Ok && rt.presentation_scale_x == 1.5 && rt.presentation_scale_y == 1.75 &&
+		alicorn.display_scale(rt) == 1.25,
+		"independent drawable X/Y ratios must remain separate from the host display scale")
+
 	// Invalid platform values fall back to the drawable ratio rather than
 	// publishing a zero or NaN scale into the application description.
 	result = sdl3_webgpu_application_apply_metrics(&application, 160, 100, 320, 200, 0, 0)

@@ -94,27 +94,72 @@ destruction.
 changing focus. Notices now use this same public path instead of a private
 pending-descriptor mutation.
 
-## Validation status
+## Behavioral acceptance results
 
-Type-checks passed with the repository's `alicorn`, `accesskit`, and
-`accesskit_c` collections:
+The follow-up added focused Runtime, UI facade, hosted-runtime, native AccessKit,
+browser accessibility, SDL host, and live-resize regressions. The Runtime suite
+now has 593 passing tests. Important new coverage includes:
+
+| Issue | Observed automated result |
+| --- | --- |
+| #220 | Same-batch Down/Move/Up capture passes before another description; an unclaimed Down still activates the overlapping Button; captured moves reach the owner outside its bounds; release stops delivery; focus loss and context-menu takeover produce one Cancel; modal takeover and owner removal retire the stream; deferred built-in drag events wait for claim/decline. Public `ui` and synthetic SDL event-pump fixtures exercise the API, including host focus loss and suppression of duplicate legacy callbacks. |
+| #234 | Runtime and `ui` queries expose viewport, display scale, and independent drawable X/Y ratios. Tests cover initial values, scale/viewport changes, invalid updates, geometry/hit-test stability, and independent metrics for two hosted windows. The SDL host test covers a nonuniform drawable ratio. |
+| #239 | Custom presentation tests cover multiple notices, action dispatch and stale action rejection, dismissal, presenter replacement/default restoration, Status/Alert semantics, expiry, monotonic time, and idle deadlines. |
+| #241 | Focus-descendant tests cover retained order, disabled nodes, adaptive visibility, modal containment, short/nil output buffers, and no persistent allocation. Runtime collection tests and native AccessKit/browser projections cover Menu/Menu_Item and Grid/Grid_Cell, while existing Table tests remain in the suite. |
+| #242 | Scrollbar tests exercise extension-role resolution, fallback, hover/pressed paint, theme replacement, and unchanged geometry. Existing focused-scroll keyboard tests, Grid semantics, and Table regressions pass. |
+
+The SDL3 live-resize nested-expose test initially failed intermittently because
+parallel tests shared the package-global `global_core`. The fixture now keeps
+its own Core pointer; the 10-test live-resize suite passes with the normal
+parallel runner.
+
+## Commands and results
 
 | Command | Result |
 | --- | --- |
-| `odin check runtime -no-entry-point` | Passed |
-| `odin check ui -no-entry-point` | Passed |
-| `odin check host/web -no-entry-point` | Passed |
-| `odin check host/web -target:js_wasm32 -no-entry-point` | Passed |
-| `odin check host/sdl3/accessibility -no-entry-point` | Passed |
-| `odin check examples/08_control_gallery -no-entry-point` | Passed |
-| `odin check native/sdl_gpu -no-entry-point` | Passed on macOS target |
-| `odin check native/sdl_gpu -target:windows_amd64 -no-entry-point` | Passed |
-| `git diff --check` | Passed |
+| `odin test runtime -out:/private/tmp/alicorn_runtime_acceptance_all` | Passed: 593 tests. Existing test-only allocation warnings remain in unrelated builder, diagnostics, and renderer cases. |
+| `odin test host/web -collection:alicorn=<repo> -out:/private/tmp/alicorn_web_acceptance` | Passed: 15 tests. |
+| `odin test host/sdl3 -collection:alicorn=<repo>` | Passed: 8 tests. |
+| `odin test host/sdl3/accessibility -collection:alicorn=<repo>` | Passed: 25 tests. |
+| `odin test host/sdl3/live_resize -collection:alicorn=<repo>` | Passed: 10 tests after isolating its shared test fixture. |
+| `odin test native/sdl_gpu -collection:alicorn=<repo>` | Passed: 169 tests, including the queued SDL capture/focus-loss regression. |
+| `./tools/build_examples.sh --odin <resolved-odin>` | Passed: all native examples built, including the interaction and styling galleries. |
+| `odin build benchmarks -out:/private/tmp/alicorn_benchmarks_acceptance` | Passed. |
+| `sh ./tools/test_restoration.sh` | Passed: persisted, narrow, short, missing, and invalid restoration states. |
+| `./tools/test.sh` | All suites through the native menu-rebinding contract passed; the final executable could not run that contract because SDL reported no displays in this session. |
+| `./tools/check.sh` | AccessKit ABI, binding tests, external consumer, and macOS smoke passed; the WebAssembly package build stopped because the required linker subprocess was unavailable (`wasm-ld` is not on PATH). |
+| `git diff --check` | Passed. |
 
-The Odin checks emitted existing stack-size warnings from native secondary
-window and diagnostics fixtures; they reported no errors. This pass did not add
-or execute tests. Native pointer-capture/cancellation, monitor-scale pixel
-output, AccessKit/browser role behavior, and custom-notice interaction
-acceptance still need focused runtime and platform validation before the issues
-are closed. In particular, `focusable_descendants` deliberately reports the
-last completed retained state; it is not a query over pending descriptions.
+The test scripts used a temporary Clang module cache under `/private/tmp` and
+the resolved Homebrew Odin executable path so native dylib lookup used Odin's
+actual installation directory. No dependencies were installed or changed.
+
+## Remaining acceptance limits
+
+Keep #220 open for the Windows modal live-resize arbitration check and a
+display-backed gesture review. Runtime and public UI tests cover same-batch
+ordering, the negative control, overlapping Button arbitration, release,
+cancellation, modal takeover, owner removal, and deferred drag lifecycle. A
+synthetic SDL event batch also passed through the actual native pump and
+verified focus-loss cancellation. The broader native contract executable
+could not run because this session has no SDL display, and the Windows modal
+resize path is not available on this macOS host.
+
+#239, #241, and #242 meet their stated acceptance targets through Runtime and
+native/browser projection tests. Their acceptance does not include a physical
+assistive-technology session; no VoiceOver or equivalent screen-reader session
+was performed.
+
+Keep #234 open. Its native high-DPI pixel check and monitor-to-monitor scale
+change remain unverified; the hosted and synthetic SDL tests establish metric
+propagation, not physical display behavior. Browser WASM linking also remains
+unverified in this checkout because the local WebAssembly linker is unavailable.
+
+GitHub issue status after this pass: #239, #241, and #242 are closed as
+completed; #220 remains open for Windows modal live-resize and display-backed
+gesture acceptance; #234 remains open for physical high-DPI and monitor-change
+validation.
+
+`focusable_descendants` reports the last completed retained state; it is not a
+query over pending descriptions. The Runtime tests cover short and nil output
+buffers without allocating.

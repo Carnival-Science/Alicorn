@@ -463,6 +463,53 @@ test_hosted_runtime_step_resize_and_idle :: proc(t: ^testing.T) {
 	testing.expect(t, restored.render_required && !restored.description_built)
 }
 
+@(test)
+test_hosted_notice_expiry_uses_one_shot_deadline_then_returns_to_idle :: proc(t: ^testing.T) {
+	host: Hosted_Runtime
+	app: Hosted_Test_App
+	if hosted_test_open(&host, &app) != .Ok { testing.expect(t, false, "open failed"); return }
+	defer hosted_waker_release(&app.waker)
+	defer hosted_runtime_destroy(&host)
+	first := hosted_runtime_step(&host, 1)
+	if first.render_required { _ = hosted_runtime_frame_submission_succeeded(&host) }
+	step := hosted_runtime_step(&host, 2)
+	for turn in 3..<8 {
+		if !step.has_more_work && !step.render_required { break }
+		if step.render_required { _ = hosted_runtime_frame_submission_succeeded(&host) }
+		step = hosted_runtime_step(&host, u64(turn))
+	}
+	if step.render_required { _ = hosted_runtime_frame_submission_succeeded(&host) }
+	rt, status := hosted_runtime_borrow(&host)
+	if status != .Ok { testing.expect(t, false, "hosted Runtime should remain borrowable"); return }
+	now := u64(10_000_000)
+	testing.expect(t, notice_post(rt, Notice{
+		id="hosted-deadline",
+		title="Saved",
+		message="Session saved.",
+		severity=.Success,
+		lifetime=.Transient,
+		placement=.Toast,
+		duration_ms=1_000,
+	}, now), "a hosted Runtime should accept an ordinary transient notice")
+	expiration := now+1_000_000_000
+	posted := hosted_runtime_step(&host, now)
+	if posted.render_required { _ = hosted_runtime_frame_submission_succeeded(&host) }
+	testing.expect(t, posted.description_built && posted.next_wake_ns == expiration,
+		"the host should schedule one exact wake at the notice expiration")
+
+	early := hosted_runtime_step(&host, expiration-1)
+	testing.expect(t, !early.description_built && !early.render_required && !early.has_more_work &&
+		early.next_wake_ns == expiration && rt.notice_count == 1,
+		"before expiry, a hosted notice must remain idle without polling or recurring presentation work")
+	due := hosted_runtime_step(&host, expiration)
+	if due.render_required { _ = hosted_runtime_frame_submission_succeeded(&host) }
+	testing.expect(t, due.description_built && rt.notice_count == 0,
+		"the one-shot deadline should remove the notice and perform the resulting description")
+	settled := hosted_runtime_step(&host, expiration+1)
+	testing.expect(t, !settled.description_built && !settled.render_required && !settled.has_more_work && settled.next_wake_ns == 0,
+		"after dismissal, hosted notice scheduling should return to true idle")
+}
+
 Hosted_DPI_Transition_Observed :: struct {
 	description_built: bool,
 	dpi:               f32,
@@ -560,7 +607,49 @@ test_hosted_runtime_display_scale_transitions_preserve_geometry_and_hit_testing 
 }
 
 @(test)
-test_hosted_runtime_host_presentation_request_reuses_description :: proc(t: ^testing.T) {	host: Hosted_Runtime
+test_secondary_hosted_runtimes_keep_independent_viewport_and_display_metrics :: proc(t: ^testing.T) {
+	primary: Hosted_Runtime
+	primary_app: Hosted_Test_App
+	secondary: Hosted_Runtime
+	secondary_app: Hosted_Test_App
+	if hosted_test_open(&primary, &primary_app) != .Ok {
+		testing.expect(t, false, "primary hosted Runtime should initialize")
+		return
+	}
+	defer hosted_waker_release(&primary_app.waker)
+	defer hosted_runtime_destroy(&primary)
+	if hosted_test_open(&secondary, &secondary_app) != .Ok {
+		testing.expect(t, false, "secondary hosted Runtime should initialize independently")
+		return
+	}
+	defer hosted_waker_release(&secondary_app.waker)
+	defer hosted_runtime_destroy(&secondary)
+
+	primary_rt, primary_status := hosted_runtime_borrow(&primary)
+	secondary_rt, secondary_status := hosted_runtime_borrow(&secondary)
+	testing.expect(t, primary_status == .Ok && secondary_status == .Ok &&
+		display_scale(primary_rt) == 2 && display_scale(secondary_rt) == 2 &&
+		viewport_bounds(primary_rt).w == 240 && viewport_bounds(secondary_rt).w == 240,
+		"each window should expose its own initial host scale and logical viewport")
+
+	if hosted_runtime_resize(&primary, 320, 200, 480, 360, 1.25) != .Ok ||
+		hosted_runtime_resize(&secondary, 200, 160, 250, 240, 2.0) != .Ok {
+		testing.expect(t, false, "both independent window metric updates should be accepted")
+		return
+	}
+	primary_rt, primary_status = hosted_runtime_borrow(&primary)
+	secondary_rt, secondary_status = hosted_runtime_borrow(&secondary)
+	testing.expect(t, primary_status == .Ok && secondary_status == .Ok &&
+		display_scale(primary_rt) == 1.25 && viewport_bounds(primary_rt).w == 320 && viewport_bounds(primary_rt).h == 200 &&
+		primary_rt.presentation_scale_x == 1.5 && primary_rt.presentation_scale_y == 1.8 &&
+		display_scale(secondary_rt) == 2 && viewport_bounds(secondary_rt).w == 200 && viewport_bounds(secondary_rt).h == 160 &&
+		secondary_rt.presentation_scale_x == 1.25 && secondary_rt.presentation_scale_y == 1.5,
+		"resizing one hosted window must not overwrite the other window's display scale, viewport, or per-axis drawable ratios")
+}
+
+@(test)
+test_hosted_runtime_host_presentation_request_reuses_description :: proc(t: ^testing.T) {
+	host: Hosted_Runtime
 	app: Hosted_Test_App
 	if hosted_test_open(&host, &app) != .Ok { testing.expect(t, false, "open failed"); return }
 	defer hosted_waker_release(&app.waker)

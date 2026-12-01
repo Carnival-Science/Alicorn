@@ -178,7 +178,11 @@ test_browser_accessibility_role_mapping_covers_runtime_roles :: proc(t: ^testing
 		browser_accessibility_role_name(.Text_Area) == "textbox" &&
 		browser_accessibility_role_name(.Tree_Item) == "treeitem" &&
 		browser_accessibility_role_name(.List_Box_Option) == "option" &&
-		browser_accessibility_role_name(.Alert) == "alert",
+		browser_accessibility_role_name(.Alert) == "alert" &&
+		browser_accessibility_role_name(.Menu) == "menu" &&
+		browser_accessibility_role_name(.Menu_Item) == "menuitem" &&
+		browser_accessibility_role_name(.Grid) == "grid" &&
+		browser_accessibility_role_name(.Grid_Cell) == "gridcell",
 		"runtime semantic roles should map to browser ARIA roles")
 }
 

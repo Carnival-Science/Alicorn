@@ -669,6 +669,34 @@ test_accessibility_projection_maps_compound_roles_to_accesskit_natives :: proc(t
 }
 
 @(test)
+test_accessibility_projection_preserves_menu_and_grid_roles_to_accesskit :: proc(t: ^testing.T) {
+	menu_id := alicorn.Semantic_ID{namespace=32, value=1}
+	menu_item_id := alicorn.Semantic_ID{namespace=32, value=2}
+	grid_id := alicorn.Semantic_ID{namespace=32, value=3}
+	grid_cell_id := alicorn.Semantic_ID{namespace=32, value=4}
+	nodes := [4]alicorn.Semantic_Node{
+		{id=menu_id, role=.Menu, label="File actions", is_collection=true, logical_count=1, tree_order=1},
+		{id=menu_item_id, role=.Menu_Item, label="Export", parent=menu_id, collection_id=menu_id, tree_order=2},
+		{id=grid_id, role=.Grid, label="Mixer channels", is_collection=true, logical_count=1, tree_order=3},
+		{id=grid_cell_id, role=.Grid_Cell, label="Channel 1", parent=grid_id, collection_id=grid_id, tree_order=4},
+	}
+	snapshot := accessibility_projection_test_snapshot(23, nodes[:])
+	projection, status := accessibility_projection_from_snapshot(snapshot, context.temp_allocator)
+	defer accessibility_projection_destroy(&projection)
+	menu, menu_found := accessibility_projection_node_by_semantic_id(projection, menu_id)
+	menu_item, menu_item_found := accessibility_projection_node_by_semantic_id(projection, menu_item_id)
+	grid, grid_found := accessibility_projection_node_by_semantic_id(projection, grid_id)
+	grid_cell, grid_cell_found := accessibility_projection_node_by_semantic_id(projection, grid_cell_id)
+	testing.expect(t, status == .Success && menu_found && menu_item_found && grid_found && grid_cell_found &&
+		menu.role == .Menu && menu.is_collection && native_accessibility_accesskit_role(menu.role) == ACCESSKIT_ROLE_MENU &&
+		menu_item.role == .Menu_Item && native_accessibility_accesskit_role(menu_item.role) == ACCESSKIT_ROLE_MENU_ITEM &&
+		grid.role == .Grid && grid.is_collection && native_accessibility_accesskit_role(grid.role) == ACCESSKIT_ROLE_GRID &&
+		grid_cell.role == .Grid_Cell && grid_cell.semantic_parent == grid_id &&
+		native_accessibility_accesskit_role(grid_cell.role) == ACCESSKIT_ROLE_GRID_CELL,
+		"native AccessKit projection should preserve Menu and Grid collection/member roles")
+}
+
+@(test)
 test_accessibility_projection_preserves_progress_values_and_radio_checked_state :: proc(t: ^testing.T) {
 	progress_id := alicorn.Semantic_ID{namespace=28, value=1}
 	radio_id := alicorn.Semantic_ID{namespace=28, value=2}

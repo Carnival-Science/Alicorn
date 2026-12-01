@@ -74,7 +74,7 @@ drag_session :: proc(rt: ^Runtime) -> Drag_Session {
 }
 
 drag_event_take :: proc(rt: ^Runtime) -> (event: Drag_Event, ok: bool) {
-	if rt == nil || !rt.drag_event_pending { return {}, false }
+	if rt == nil || !rt.drag_event_pending || interaction_pointer_capture_pending(rt) { return {}, false }
 	event = rt.drag_event
 	rt.drag_event_pending = false
 	return event, true

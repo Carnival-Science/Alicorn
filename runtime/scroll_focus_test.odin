@@ -6,6 +6,103 @@ import "core:testing"
 
 SCROLL_FOCUS_TEST_ENTITY :: Semantic_ID{namespace=143, value=1}
 
+scroll_focus_test_thumb_paint_color :: proc(rt: ^Runtime, owner: Node_ID, thumb: Rect) -> (Color, bool) {
+	for command in rt.display {
+		if command.owner != owner || command.bounds != thumb { continue }
+		if color, ok := paint_surface_color(command); ok { return color, true }
+	}
+	return {}, false
+}
+
+@(test)
+test_scrollbar_extension_thumb_role_paints_hover_press_and_theme_updates_without_geometry_changes :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 240, 140})
+	defer destroy_runtime(&rt)
+	role := style_extension_color_role_id("test.scroll", "thumb")
+	first_tokens := [1]Color{Color{0.1, 0.2, 0.8, 1}}
+	second_tokens := [1]Color{Color{0.7, 0.1, 0.2, 1}}
+	role_bindings := [1]Style_Extension_Color_Role_Binding{{
+		role=role, token=Style_Color_Token_ID(1),
+	}}
+	first_theme := DEFAULT_STYLE_THEME
+	first_theme.color_tokens = first_tokens[:]
+	first_theme.extension_color_roles = role_bindings[:]
+	first_theme.colors[int(Style_Color_Role.Accent_Hover)] = Color{0.2, 0.8, 0.3, 1}
+	first_theme.colors[int(Style_Color_Role.Accent_Pressed)] = Color{0.9, 0.3, 0.2, 1}
+	first_theme.scrollbar_recipe.hovered_thumb = Style_Color_Transform{role=.Accent_Hover, mix=1}
+	first_theme.scrollbar_recipe.pressed_thumb = Style_Color_Transform{role=.Accent_Pressed, mix=1}
+	first_theme_id := style_theme_register(&rt, first_theme)
+	if !testing.expect(t, first_theme_id != 0, "scrollbar extension theme should register") { return }
+
+	ui, build := begin_frame(&rt)
+	if !build { testing.expect(t, false, "the custom scrollbar region should describe"); return }
+	container_begin_simple(&ui, .Root, label="custom-scroll-root", key=key_string("custom-scroll-root"),
+		style=layout_style(.Column, width=240, height=140))
+	environment_scope := style_environment_push(&ui, Style_Environment{theme=first_theme_id})
+	region := scroll_region_begin(&ui, key=key_string("custom-scroll-region"),
+		viewport_width=180, viewport_height=80, content_width=120, content_height=360,
+		style=layout_style(.Column, width=180, height=80), axes=.Vertical, scrollbars=.Always,
+		scrollbar_thumb_role=role)
+	text(&ui, "Scrollable contents", key=key_string("custom-scroll-content"), style=layout_style(.Column, height=360))
+	scroll_region_end(&ui)
+	style_environment_pop(&ui, environment_scope)
+	container_end(&ui)
+	end_frame(&ui)
+	if !testing.expect(t, region.id != 0, "the Scroll_Region should be retained") { return }
+	node := rt.nodes[region.id]
+	geometry := [3]Rect{node.scrollbar_vertical_track, node.scrollbar_vertical_thumb, node.bounds}
+	testing.expect(t, node.scrollbar_vertical_visible && node.scrollbar_vertical_thumb.h > 0,
+		"fixture must resolve a real vertical track and thumb")
+	base, base_ok := scroll_focus_test_thumb_paint_color(&rt, region.id, node.scrollbar_vertical_thumb)
+	testing.expect(t, base_ok && base == Color{0.1, 0.2, 0.8, 1},
+		"the per-region extension role should override the recipe thumb color")
+
+	x := node.scrollbar_vertical_thumb.x+node.scrollbar_vertical_thumb.w*0.5
+	y := node.scrollbar_vertical_thumb.y+node.scrollbar_vertical_thumb.h*0.5
+	_ = process_pointer(&rt, Pointer_Event{kind=.Move, x=x, y=y})
+	update_paint(&rt)
+	node = rt.nodes[region.id]
+	hovered, hovered_ok := scroll_focus_test_thumb_paint_color(&rt, region.id, node.scrollbar_vertical_thumb)
+	testing.expect(t, node.hovered && hovered_ok && hovered == first_theme.colors[int(Style_Color_Role.Accent_Hover)],
+		"moving over the scrollbar thumb should reach its retained hover transform without turning the strip into an ordinary hit target")
+
+	_ = process_pointer(&rt, Pointer_Event{kind=.Down, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	update_paint(&rt)
+	node = rt.nodes[region.id]
+	pressed_expected := style_color_mix(
+		first_theme.colors[int(Style_Color_Role.Accent_Hover)],
+		first_theme.colors[int(Style_Color_Role.Accent_Pressed)],
+		1,
+	)
+	pressed, pressed_ok := scroll_focus_test_thumb_paint_color(&rt, region.id, node.scrollbar_vertical_thumb)
+	testing.expect(t, rt.scrollbar_drag_node == region.id && pressed_ok && pressed == pressed_expected,
+		"dragging the thumb should compose hover and pressed recipe transforms")
+
+	second_theme := first_theme
+	second_theme.color_tokens = second_tokens[:]
+	testing.expect(t, style_theme_replace(&rt, first_theme_id, second_theme) == .Replaced,
+		"the live theme should accept a valid color-role replacement")
+	update_paint(&rt)
+	node = rt.nodes[region.id]
+	after_theme, after_theme_ok := scroll_focus_test_thumb_paint_color(&rt, region.id, node.scrollbar_vertical_thumb)
+	second_pressed_expected := style_color_mix(
+		second_theme.colors[int(Style_Color_Role.Accent_Hover)],
+		second_theme.colors[int(Style_Color_Role.Accent_Pressed)],
+		1,
+	)
+	testing.expect(t, after_theme_ok && after_theme == second_pressed_expected &&
+		[3]Rect{node.scrollbar_vertical_track, node.scrollbar_vertical_thumb, node.bounds} == geometry,
+		"theme replacement should update the custom thumb appearance while preserving logical track, thumb, and region geometry")
+
+	_ = process_pointer(&rt, Pointer_Event{kind=.Up, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+	_ = process_pointer(&rt, Pointer_Event{kind=.Move, x=220, y=120})
+	update_paint(&rt)
+	node = rt.nodes[region.id]
+	settled, settled_ok := scroll_focus_test_thumb_paint_color(&rt, region.id, node.scrollbar_vertical_thumb)
+	testing.expect(t, !node.hovered && rt.scrollbar_drag_node == 0 && settled_ok && settled == Color{0.7, 0.1, 0.2, 1},
+		"pointer exit and release should restore the new theme's base thumb color and clear interaction state")
+}
+
 scroll_focus_test_describe :: proc(ui: ^UI, visual: Scroll_Focus_Visual, use_default, realize_semantic: bool) {
 	style := layout_style(.Column, width=240, height=72)
 	location := #location()

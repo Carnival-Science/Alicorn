@@ -882,7 +882,23 @@ hosted_runtime_advance_presentation :: proc(state: ^Hosted_Runtime_State, now_ns
 // after each bounded batch of input events or one-shot timer. It never waits or
 // polls.
 hosted_runtime_step :: proc(host: ^Hosted_Runtime, now_ns: u64) -> Hosted_Step_Result {
-	return hosted_runtime_advance(host, now_ns, dispatch_application_work=true)
+	result := hosted_runtime_advance(host, now_ns, dispatch_application_work=true)
+	if result.status != .Ok { return result }
+	state, status := hosted_runtime_get_state(host)
+	if status != .Ok { return Hosted_Step_Result{status=status} }
+	// A pointer batch may tentatively start a built-in drag while a scoped
+	// component still has the next description's opportunity to claim that
+	// same gesture. drag_event_take holds the event until that decision. If the
+	// scope declines capture, deliver the deferred drag event after its
+	// description so the application doesn't lose drag lifecycle callbacks.
+	if drag_event, pending := drag_event_take(&state.runtime); pending {
+		if state.on_drag != nil {
+			state.on_drag(state.app_state, &state.runtime, drag_event)
+			invalidate_root(&state.runtime, "deferred hosted drag event")
+			result.has_more_work = true
+		}
+	}
+	return result
 }
 
 // hosted_runtime_live_step is one presentation opportunity inside a platform
@@ -1115,7 +1131,8 @@ hosted_runtime_pointer :: proc(host: ^Hosted_Runtime, event: Pointer_Event) -> (
 	}
 	drag_consumed := drag_event_dispatched || drag_is_active(rt)
 	blocked_by_context_menu := context_menu_pointer_consumed(rt)
-	blocked_by_drag := drag_consumed && !captured_split_move && interaction_pointer_capture_owner(rt) == 0
+	blocked_by_drag := drag_consumed && !captured_split_move &&
+		interaction_pointer_capture_owner(rt) == 0 && !interaction_pointer_capture_pending(rt)
 	callback_available := state.on_pointer != nil || interaction_scope_has_input(rt)
 	if callback_available && !blocked_by_context_menu && !blocked_by_drag {
 		_ = application_dispatch_pointer(rt, state.app_state, state.on_pointer, dispatched_event, target)
@@ -1138,9 +1155,9 @@ hosted_runtime_pointer_cancel :: proc(host: ^Hosted_Runtime) -> Hosted_Runtime_S
 	if status != .Ok { return status }
 	rt := &state.runtime
 	captured := pointer_capture_owner(rt)
-	scope_captured := interaction_pointer_capture_owner(rt) != 0
+	scope_captured := interaction_pointer_capture_owner(rt) != 0 || interaction_pointer_capture_pending(rt)
 	drag_was_active := drag_is_active(rt)
-	if captured == 0 && !drag_was_active { return .Ok }
+	if captured == 0 && !drag_was_active && !scope_captured { return .Ok }
 	cancel_cause := pointer_cause_begin(rt, .Cancel)
 	_ = cancel_pointer_capture(rt)
 	state.drag_deadline_ns = 0
@@ -1483,7 +1500,7 @@ hosted_runtime_focus_changed :: proc(host: ^Hosted_Runtime, focused: bool, focus
 	context_menu_close(rt)
 	tooltip_dismiss(rt)
 	captured := pointer_capture_owner(rt)
-	scope_captured := interaction_pointer_capture_owner(rt) != 0
+	scope_captured := interaction_pointer_capture_owner(rt) != 0 || interaction_pointer_capture_pending(rt)
 	cancel_cause := pointer_cause_begin(rt, .Cancel)
 	_ = cancel_pointer_capture(rt)
 	state.drag_deadline_ns = 0

@@ -2,6 +2,40 @@
 package alicorn
 
 import "core:testing"
+import "core:math"
+
+@(test)
+test_public_display_metrics_are_independent_and_reject_invalid_updates :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{12, 18, 320, 180})
+	defer destroy_runtime(&rt)
+	initial := viewport_bounds(&rt)
+	testing.expect(t, display_scale(&rt) == 1 && initial == Rect{12, 18, 320, 180},
+		"a new Runtime should expose its logical viewport and unit display scale before host updates")
+
+	stats_before := rt.stats
+	allocations_before := rt.allocation_stats.persistent_alloc_calls
+	testing.expect(t, !runtime_set_display_scale(&rt, 0) && !runtime_set_display_scale(&rt, math.QNAN_F32) &&
+		!runtime_set_viewport(&rt, Rect{0, 0, -1, 20}),
+		"invalid scale and viewport updates must be rejected")
+	testing.expect(t, display_scale(&rt) == 1 && viewport_bounds(&rt) == initial &&
+		rt.stats == stats_before && rt.allocation_stats.persistent_alloc_calls == allocations_before,
+		"rejected host metrics must not mutate the Runtime or allocate")
+
+	new_viewport := Rect{0, 0, 640, 360}
+	testing.expect(t, runtime_set_display_scale(&rt, 1.75) && runtime_set_viewport(&rt, new_viewport),
+		"valid host-owned scale and logical viewport changes should be accepted between frames")
+	testing.expect(t, display_scale(&rt) == 1.75 && viewport_bounds(&rt) == new_viewport && rt.invalidated,
+		"accepted metrics should become visible to ordinary application descriptions and invalidate them")
+
+	ui, build := begin_frame(&rt)
+	if build {
+		_ = runtime_set_display_scale(&rt, 2)
+		_ = runtime_set_viewport(&rt, Rect{0, 0, 100, 100})
+		end_frame(&ui)
+	}
+	testing.expect(t, display_scale(&rt) == 1.75 && viewport_bounds(&rt) == new_viewport,
+		"host metrics must not mutate while a description frame is open")
+}
 
 @(test)
 test_text_field_interaction_is_a_normalized_public_snapshot :: proc(t: ^testing.T) {
@@ -25,6 +59,66 @@ test_text_field_interaction_is_a_normalized_public_snapshot :: proc(t: ^testing.
 	testing.expect(t, ok && state.composition_active, "the public query should report active IME composition")
 	state, ok = text_field_interaction(&rt, 0)
 	testing.expect(t, !ok, "the query should reject an absent node ID")
+}
+
+@(test)
+test_focusable_descendants_follows_tree_order_modal_and_adaptive_visibility :: proc(t: ^testing.T) {
+	allocations := Runtime_Allocation_Stats{}
+	rt := new_runtime(Rect{0, 0, 500, 180}, Runtime_Config{allocation_stats=&allocations})
+	defer destroy_runtime(&rt)
+	nodes := adaptive_test_describe(&rt, 500)
+	root, root_found := node_by_key(&rt, key_string("adaptive-test-root"), .Root)
+	testing.expect(t, root_found && nodes.widest_button != 0 && nodes.compact_button != 0 && nodes.other_button != 0,
+		"the adaptive fixture should retain both branches, one visible branch, and an outside control")
+	if !root_found { return }
+
+	results: [4]Node_ID
+	stats_before := rt.stats
+	allocations_before := allocations.persistent_alloc_calls
+	written, total := focusable_descendants(&rt, root, results[:])
+	testing.expect(t, written == 2 && total == 2 && results[0] == nodes.widest_button && results[1] == nodes.other_button,
+		"descendant enumeration should follow retained order and exclude the inactive adaptive branch")
+	testing.expect(t, rt.stats == stats_before && allocations.persistent_alloc_calls == allocations_before,
+		"focusable descendant queries must leave Runtime counters unchanged and allocate no persistent storage")
+	rt.nodes[nodes.widest_button].disabled = true
+	written, total = focusable_descendants(&rt, root, results[:])
+	testing.expect(t, written == 1 && total == 1 && results[0] == nodes.other_button,
+		"disabled descendants must be excluded from the public traversal")
+	rt.nodes[nodes.widest_button].disabled = false
+
+	_ = adaptive_test_describe(&rt, 320)
+	written, total = focusable_descendants(&rt, root, results[:])
+	testing.expect(t, written == 2 && total == 2 && results[0] == nodes.compact_button && results[1] == nodes.other_button,
+		"switching the active adaptive branch should remove old focus candidates and expose the new branch")
+
+	modal_rt := new_runtime(Rect{0, 0, 320, 200})
+	defer destroy_runtime(&modal_rt)
+	ui, build := begin_frame(&modal_rt)
+	if !build { testing.expect(t, false, "modal descendant fixture should build"); return }
+	container_begin_simple(&ui, .Root, label="descendant-modal-root", key=key_string("descendant-modal-root"),
+		style=layout_style(.Column, width=320, height=200))
+	underlying, _ := button_ex(&ui, "Underlying", key="descendant-underlying", style=layout_style(width=120, height=30))
+	container_end(&ui)
+	modal_overlay_begin(&ui, key_string("descendant-modal"), style=layout_style(.Column, align=.Center))
+	container_begin_simple(&ui, .Container, label="descendant-modal-panel", key=key_string("descendant-modal-panel"),
+		style=layout_style(.Column, width=200, height=100))
+	modal_button, _ := button_ex(&ui, "Modal action", key="descendant-modal-action", style=layout_style(width=120, height=30))
+	container_end(&ui)
+	modal_overlay_end(&ui)
+	end_frame(&ui)
+	workspace_root, workspace_root_found := node_by_key(&modal_rt, key_string("descendant-modal-root"), .Root)
+	modal_root, modal_root_found := node_by_key(&modal_rt, key_string("descendant-modal"), .Modal_Overlay)
+	small: [1]Node_ID
+	modal_written, modal_total := focusable_descendants(&modal_rt, modal_root, small[:])
+	workspace_written, workspace_total := focusable_descendants(&modal_rt, workspace_root, small[:])
+	testing.expect(t, workspace_root_found && modal_root_found && underlying != 0 && modal_button != 0 && modal_written == 1 &&
+		modal_total == 1 && small[0] == modal_button,
+		"a modal-root query should enumerate its own descendant and a short destination should report total independently of capacity")
+	testing.expect(t, workspace_written == 0 && workspace_total == 0,
+		"while a modal is active, focusable workspace descendants should be rejected by the shared modal focus policy")
+	zero_written, zero_total := focusable_descendants(&modal_rt, modal_root, nil)
+	testing.expect(t, zero_written == 0 && zero_total == 1,
+		"an empty destination should be safe and still report how many eligible descendants exist")
 }
 
 @(test)

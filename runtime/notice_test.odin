@@ -21,6 +21,54 @@ notice_test_find_text :: proc(rt: ^Runtime, value: string) -> Node_ID {
 	return 0
 }
 
+Notice_Presentation_Test_State :: struct {
+	calls: int,
+	saw_warning, saw_error, saw_action: bool,
+	force_once: bool,
+	forced_event: Notice_Presentation_Event,
+	last_action: Action_ID,
+}
+
+notice_test_custom_presentation :: proc(
+	raw_state: rawptr,
+	ui: ^UI,
+	notice: Notice_Presentation_View,
+) -> Notice_Presentation_Event {
+	state := cast(^Notice_Presentation_Test_State)raw_state
+	state.calls += 1
+	state.saw_warning = state.saw_warning || notice.severity == .Warning
+	state.saw_error = state.saw_error || notice.severity == .Error
+	if notice.action_count > 0 {
+		state.saw_action = true
+		state.last_action = notice.actions[0].id
+	}
+
+	container_begin_simple(ui, .Container, label="custom-notice-content",
+		key=key_pair(u64(notice.handle), 0x435553544F4D), style=layout_style(.Column, gap=3))
+	if len(notice.title) > 0 {
+		text(ui, notice.title, key=key_pair(u64(notice.handle), 0x5449544C))
+	}
+	if len(notice.message) > 0 {
+		text(ui, notice.message, key=key_pair(u64(notice.handle), 0x4D534747))
+	}
+	clicked := false
+	if notice.action_count > 0 {
+		clicked = button(ui, notice.actions[0].label,
+			key=key_pair(u64(notice.handle), 0x414354), style=layout_style(width=112, height=30))
+	}
+	container_end(ui)
+	if state.force_once {
+		state.force_once = false
+		event := state.forced_event
+		state.forced_event = {}
+		return event
+	}
+	if clicked && notice.action_count > 0 {
+		return Notice_Presentation_Event{kind=.Action, action=notice.actions[0].id}
+	}
+	return {}
+}
+
 notice_test_build :: proc(rt: ^Runtime, add_modal := false, add_context_overlay := false) -> (workspace, notice_root: Node_ID) {
 	ui, should_build := begin_frame(rt)
 	if !should_build { return }
@@ -170,6 +218,131 @@ test_notice_expiration_uses_one_shot_deadlines_and_returns_to_idle :: proc(t: ^t
 		"action-bearing transient requests should be promoted to persistent so the action cannot expire before activation")
 	testing.expect(t, !notice_advance(&action_rt, 10_000_000_000) && action_rt.notice_count == 1,
 		"an actionable notice must remain available even after its requested transient deadline")
+}
+
+@(test)
+test_custom_notice_presentation_preserves_lifetime_actions_and_accessibility :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 800, 600})
+	defer destroy_runtime(&rt)
+	if !text_engine_load_font(&rt.text_engine, NOTICE_TEST_FONT) {
+		testing.expect(t, false, "custom notice fixture should load its UI font")
+		return
+	}
+	state := Notice_Presentation_Test_State{}
+	testing.expect(t, notice_set_presentation(&rt, rawptr(&state), notice_test_custom_presentation),
+		"an application should be able to install custom notice content")
+	custom_actions := [1]Notice_Action{{id=Action_ID(81), label="Reveal export"}}
+	active_notice := Notice{
+		id="custom-action",
+		title="Export is ready",
+		message="The audio file is available.",
+		severity=.Error,
+		lifetime=.Transient,
+		placement=.Toast,
+		duration_ms=1,
+		actions=custom_actions[:],
+	}
+	transient := Notice{
+		id="custom-transient",
+		title="Autosaved",
+		message="The session was saved.",
+		severity=.Info,
+		lifetime=.Transient,
+		placement=.Toast,
+		duration_ms=500,
+	}
+	persistent := Notice{
+		id="custom-persistent",
+		message="The source is offline.",
+		severity=.Warning,
+		lifetime=.Persistent,
+		placement=.Toast,
+	}
+	now := u64(100)
+	testing.expect(t, notice_post(&rt, active_notice, now) && notice_post(&rt, transient, now) &&
+		notice_post(&rt, persistent, now),
+		"customized notices should enter the bounded native queue through the ordinary post API")
+	_, root := notice_test_build(&rt)
+	testing.expect(t, root != 0 && state.calls == 3 && state.saw_error && state.saw_warning && state.saw_action &&
+		state.last_action == Action_ID(81),
+		"custom content should receive each borrowed notice view, including copied action identity")
+	testing.expect(t, notice_test_find_text(&rt, "Export is ready") != 0 &&
+		notice_test_find_text(&rt, "The audio file is available.") != 0 &&
+		notice_test_find_node(&rt, "Reveal export", .Button) != 0,
+		"custom presentation should be able to render the title, message, and app-owned action label")
+
+	status_count, alert_count, card_count := 0, 0, 0
+	for id in rt.order {
+		node, found := rt.nodes[id]
+		if !found || !node.active || node.kind != .Container || node.label != "notice-card" { continue }
+		card_count += 1
+		semantic, semantic_found := semantic_node_lookup(&rt, semantic_visual_id(id))
+		if !semantic_found || !semantic.live_atomic { continue }
+		if semantic.role == .Status && semantic.live == .Polite { status_count += 1 }
+		if semantic.role == .Alert && semantic.live == .Assertive { alert_count += 1 }
+	}
+	testing.expect(t, card_count == 3 && status_count == 2 && alert_count == 1,
+		"replacing card contents must preserve per-notice polite Status and assertive Alert semantics for multiple notices")
+
+	deadline := notice_next_deadline(&rt)
+	testing.expect(t, deadline == 500_000_100 && !notice_advance(&rt, deadline-1) && rt.notice_count == 3,
+		"custom presentation must not alter monotonic one-shot expiry deadlines")
+	testing.expect(t, notice_advance(&rt, deadline) && notice_find(&rt, "custom-transient") < 0 &&
+		notice_find(&rt, "custom-action") >= 0 && notice_find(&rt, "custom-persistent") >= 0 &&
+		notice_next_deadline(&rt) == 0,
+		"transient expiry must remove only the due notice while persistent/actionable notices remain idle")
+	_, _ = notice_test_build(&rt)
+
+	// A real custom action button still feeds Alicorn's bounded, validated
+	// action queue, and an arbitrary stale ID returned by a presenter is dropped.
+	action_button := notice_test_find_node(&rt, "Reveal export", .Button)
+	if action_button != 0 {
+		bounds := rt.nodes[action_button].bounds
+		x, y := bounds.x+bounds.w*0.5, bounds.y+bounds.h*0.5
+		_ = process_pointer(&rt, Pointer_Event{kind=.Down, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+		_ = process_pointer(&rt, Pointer_Event{kind=.Up, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
+		_, _ = notice_test_build(&rt)
+	} else {
+		testing.expect(t, false, "custom action should remain a normal retained, hittable button")
+	}
+	action_event, action_found := notice_take_action(&rt)
+	testing.expect(t, action_found && action_event.action == Action_ID(81) &&
+		action_event.notice_id_hash == notice_string_hash("custom-action"),
+		"a custom action button should preserve the exact app action ID and notice occurrence")
+	state.force_once = true
+	state.forced_event = Notice_Presentation_Event{kind=.Action, action=Action_ID(0xFFFF)}
+	invalidate_root(&rt, "test stale custom notice action")
+	_, _ = notice_test_build(&rt)
+	_, stale_action_found := notice_take_action(&rt)
+	testing.expect(t, !stale_action_found,
+		"a presenter cannot enqueue an action ID that is absent from that notice's bounded action list")
+
+	state.force_once = true
+	state.forced_event = Notice_Presentation_Event{kind=.Dismiss}
+	invalidate_root(&rt, "test custom notice dismissal")
+	_, _ = notice_test_build(&rt)
+	testing.expect(t, notice_find(&rt, "custom-action") < 0 && rt.notice_count == 1,
+		"a custom dismiss event should remove only its notice through the runtime lifecycle")
+
+	second_state := Notice_Presentation_Test_State{}
+	first_calls := state.calls
+	testing.expect(t, notice_set_presentation(&rt, rawptr(&second_state), notice_test_custom_presentation),
+		"replacing a presenter should install the new borrowed state at a frame boundary")
+	_, _ = notice_test_build(&rt)
+	testing.expect(t, state.calls == first_calls && second_state.calls == 1,
+		"after replacement, future presentation must use only the new callback state")
+	testing.expect(t, notice_set_presentation(&rt, nil, nil),
+		"passing nil should restore the built-in presentation")
+	_, _ = notice_test_build(&rt)
+	testing.expect(t, notice_test_find_node(&rt, "notice-heading-row") != 0 && second_state.calls == 1,
+		"restoring the default presenter should resume the built-in card and stop calling the replacement")
+
+	testing.expect(t, motion_clock_set_time(&rt, Motion_Time(4_000_000_000)) == .Ok &&
+		runtime_monotonic_now_ns(&rt) == 4_000_000_000,
+		"the public Runtime clock query should expose the host's monotonic timestamp")
+	testing.expect(t, motion_clock_set_time(&rt, Motion_Time(3_000_000_000)) == .Time_Rewound &&
+		runtime_monotonic_now_ns(&rt) == 4_000_000_000,
+		"a rewound host sample must not move the Runtime clock or expire notices early")
 }
 
 @(test)

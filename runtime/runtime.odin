@@ -2199,6 +2199,10 @@ Retained_Interaction_Scope :: struct {
 Interaction_Event_Record :: struct {
 	owner: Node_ID,
 	event: Interaction_Event,
+	// pointer_capture_sequence marks a scoped Down eligible to claim a capture.
+	// Later events remain hidden until that owner explicitly claims the gesture.
+	pointer_capture_sequence: u64,
+	deferred_for_pointer_capture: bool,
 }
 
 @(private)
@@ -2251,6 +2255,12 @@ Runtime :: struct {
 	interaction_current_event_owner: Node_ID,
 	interaction_current_event: Interaction_Event,
 	interaction_current_event_valid: bool,
+	interaction_current_pointer_capture_sequence: u64,
+	scoped_pointer_capture_candidate_owner: Node_ID,
+	scoped_pointer_capture_candidate_button: int,
+	scoped_pointer_capture_candidate_sequence: u64,
+	scoped_pointer_capture_next_sequence: u64,
+	scoped_pointer_capture_candidate_ended: bool,
 	scoped_pointer_capture_owner: Node_ID,
 	scoped_pointer_capture_button: int,
 	interaction_scope_cancel_handled_by_scope: bool,

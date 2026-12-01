@@ -9,6 +9,7 @@ import "core:testing"
 import "vendor:sdl3"
 
 Plugin_Host :: struct {
+	core: ^Core,
 	renders: int,
 	last_slot: Slot,
 	last_cause: Cause,
@@ -36,7 +37,7 @@ plugin_render :: proc(data: rawptr, slot: Slot, _now_ns: u64, cause: Cause) {
 	host.last_cause = cause
 	if host.gated {
 		// A nested exposure during a present must be coalesced, not rendered.
-		live_resize_service(global_core, .Secondary, 0, .Expose)
+		live_resize_service(host.core, .Secondary, 0, .Expose)
 	}
 }
 
@@ -79,8 +80,6 @@ test_slot_identity :: proc(t: ^testing.T) {
 test_service_dispatches_to_slot :: proc(t: ^testing.T) {
 	host: Plugin_Host
 	core := plugin_core(&host)
-	global_core = &core
-	defer global_core = nil
 	live_resize_service(&core, .Secondary, 100, .Timer)
 	testing.expect_value(t, host.renders, 1)
 	testing.expect(t, host.last_slot == .Secondary, "the requested slot is serviced")
@@ -93,8 +92,6 @@ test_service_ignores_inactive_slot :: proc(t: ^testing.T) {
 	host: Plugin_Host
 	core := plugin_core(&host)
 	core.slots[slot_index(.Secondary)].active = false
-	global_core = &core
-	defer global_core = nil
 	live_resize_service(&core, .Secondary, 100, .Expose)
 	testing.expect_value(t, host.renders, 0)
 }
@@ -104,8 +101,7 @@ test_nested_expose_is_coalesced :: proc(t: ^testing.T) {
 	host: Plugin_Host
 	host.gated = true
 	core := plugin_core(&host)
-	global_core = &core
-	defer global_core = nil
+	host.core = &core
 	live_resize_service(&core, .Primary, 100, .Expose)
 	// One outer pass plus the one coalesced pending pass; the guard does not
 	// recurse beyond the reference host's bounded two-pass loop.

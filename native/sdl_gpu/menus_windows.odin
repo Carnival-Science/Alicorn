@@ -1132,7 +1132,8 @@ win32_menu_cancel_app_pointer :: proc(state: ^Win32_Menu_State) {
 	menu := state.menu
 	rt := menu.runtime
 	captured := alicorn.pointer_capture_owner(rt)
-	scope_captured := alicorn.interaction_pointer_capture_owner(rt) != 0
+	scope_captured := alicorn.interaction_pointer_capture_owner(rt) != 0 ||
+		alicorn.interaction_pointer_capture_pending(rt)
 	drag_was_active := alicorn.drag_is_active(rt)
 	if captured == 0 && !drag_was_active { return }
 	cancel_cause := alicorn.pointer_cause_begin(rt, .Cancel)

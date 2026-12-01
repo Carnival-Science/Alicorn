@@ -791,8 +791,12 @@ run_application_loop :: proc(
 		)
 		if motion_update.status != .Ok { fail("retained motion sampling failed") }
 		native_motion_scheduler_sync_timing(&motion_scheduler, &timing, motion_update.active_owners)
-		if alicorn.drag_is_active(rt) && !rt.invalidated && !native_inspector_visible(inspector) {
-			alicorn.drag_refresh_target(rt)
+		if !rt.invalidated && !native_inspector_visible(inspector) {
+			if alicorn.drag_is_active(rt) { alicorn.drag_refresh_target(rt) }
+			// A candidate scoped pointer capture can defer drag callbacks until
+			// its description claims or declines the sequence. Drain that deferred
+			// event here even when the built-in drag already reached its terminal
+			// state during the same native event batch.
 			_ = native_dispatch_drag_event(&application_instance, rt)
 			if rt.invalidated {
 				_ = native_application_build_until_stable(&application_instance, rt, metrics, &timing, stop_on_hard_error=inspector.enabled)

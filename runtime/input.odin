@@ -83,6 +83,9 @@ scrollbar_handle_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> bool {
 	if event.kind == .Up || !ok || !node_is_presentation_active(rt, id) {
 		rt.scrollbar_drag_node = 0
 		rt.captured_node = 0
+		if ok && node_is_presentation_active(rt, id) {
+			invalidate_interaction_paint(rt, id, "scrollbar thumb drag ended")
+		}
 		return true
 	}
 	if rt.scrollbar_drag_axis == .Vertical {
@@ -161,9 +164,12 @@ cancel_pointer_capture :: proc(rt: ^Runtime) -> bool {
 	dragging := rt.scrollbar_drag_node != 0
 	drag_candidate := rt.drag.phase != .Idle
 	selection_drag := rt.text_field_selection_owner != 0
-	scoped_capture := rt.scoped_pointer_capture_owner != 0
+	scoped_capture := rt.scoped_pointer_capture_owner != 0 || interaction_pointer_capture_pending(rt)
 	if captured == 0 && !dragging && !drag_candidate && !selection_drag && !scoped_capture { return false }
 	if drag_candidate { drag_cancel_session(rt) }
+	if dragging {
+		invalidate_interaction_paint(rt, rt.scrollbar_drag_node, "scrollbar thumb drag canceled")
+	}
 	if node, ok := rt.nodes[captured]; ok {
 		if node.pressed {
 			node.pressed = false
@@ -541,7 +547,8 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 	rt.context_menu.pointer_consumed = menu_active
 	if event.kind != .Move || menu_active { tooltip_dismiss(rt) }
 	if event.kind == .Cancel {
-		rt.interaction_scope_cancel_handled_by_scope = rt.scoped_pointer_capture_owner != 0
+		rt.interaction_scope_cancel_handled_by_scope = rt.scoped_pointer_capture_owner != 0 ||
+			interaction_pointer_capture_pending(rt)
 		_ = cancel_pointer_capture(rt)
 		return 0
 	}
@@ -558,7 +565,9 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 		return rt.scrollbar_drag_node if rt.scrollbar_drag_node != 0 else rt.captured_node
 	}
 	target := hit_test(rt, event.x, event.y, include_reveal_targets=event.kind == .Move)
-	if event.kind == .Move { tooltip_pointer_update(rt, target, event.timestamp_ns) }
+	if event.kind == .Move {
+		tooltip_pointer_update(rt, target, event.timestamp_ns)
+	}
 	if menu_active && rt.context_menu.open && event.kind == .Down && target == rt.context_menu.overlay {
 		inside_panel := false
 		if panel, ok := rt.nodes[rt.context_menu.panel]; ok && node_is_presentation_active(rt, rt.context_menu.panel) {
@@ -597,6 +606,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 					rt.scrollbar_drag_offset_origin = node.scroll_offset_x
 				}
 				rt.captured_node = bar_hit.node
+				invalidate_interaction_paint(rt, bar_hit.node, "scrollbar thumb drag began")
 				record_trace_literal(rt, .Pointer, bar_hit.node, "scrollbar thumb drag began")
 			} else if bar_hit.axis == .Vertical {
 				position := event.y
@@ -622,6 +632,13 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 			_ = text_field_pointer_selection_update(rt, rt.text_field_selection_owner, event.x, event.y)
 		}
 		hover_target := target
+		// Scrollbar strips are intentionally excluded from ordinary hit testing
+		// so they cannot activate the Scroll_Region itself. Still publish hover
+		// to the owning region while the pointer is over its thumb; its retained
+		// scrollbar recipe uses that state for the thumb-only hover transform.
+		if bar_hit := scrollbar_hit_test(rt, event.x, event.y); bar_hit.thumb {
+			hover_target = bar_hit.node
+		}
 		if captured, ok := rt.nodes[rt.captured_node]; ok && node_is_presentation_active(rt, rt.captured_node) && captured.kind == .Split_Handle {
 			hover_target = captured.id
 			update_split_drag(rt, captured, event.x, event.y)

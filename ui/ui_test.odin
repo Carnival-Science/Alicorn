@@ -57,6 +57,71 @@ test_interaction_scope_current_uses_open_layout_owner :: proc(t: ^testing.T) {
 	alicorn.end_frame(&ctx)
 }
 
+UI_Pointer_Capture_Test_App :: struct {
+	owner: Node_ID,
+	captured: bool,
+	button_clicked: bool,
+	moves: int,
+	last_x: f32,
+}
+
+ui_pointer_capture_test_render :: proc(app: ^UI_Pointer_Capture_Test_App, ctx: ^UI) {
+	root := alicorn.container_begin(ctx, .Root, key="ui-capture-root",
+		style=alicorn.layout_style(.Column, width=160, height=80))
+	if root == 0 { return }
+	app.owner = alicorn.container_begin(ctx, .Container, key="ui-capture-owner",
+		style=alicorn.layout_style(.Column, width=140, height=64))
+	_ = interaction_scope(ctx, app.owner, rawptr(app),
+		alicorn.Interaction_Scope_Options{pointers={.Primary_Down}})
+	for {
+		event, found := interaction_event_next(ctx, app.owner)
+		if !found { break }
+		if event.kind != .Pointer { continue }
+		switch event.pointer.kind {
+		case .Down:
+			app.captured = pointer_capture_begin(ctx, app.owner)
+		case .Move:
+			app.moves += 1
+			app.last_x = event.pointer.x
+		case .Up, .Cancel:
+		case:
+		}
+	}
+	_, app.button_clicked = alicorn.button_ex(ctx, "Rotary surface", key="ui-capture-button",
+		style=alicorn.layout_style(width=120, height=40))
+	alicorn.container_end(ctx)
+	alicorn.container_end(ctx)
+}
+
+@(test)
+test_public_ui_pointer_capture_supports_a_custom_drag_surface :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 160, 80})
+	defer alicorn.destroy_runtime(&rt)
+	app := UI_Pointer_Capture_Test_App{}
+	ctx, should_build := alicorn.begin_frame(&rt)
+	if !should_build { testing.expect(t, false, "the custom drag surface should describe its initial frame"); return }
+	ui_pointer_capture_test_render(&app, &ctx)
+	alicorn.end_frame(&ctx)
+	button := rt.nodes[app.owner] // Owner geometry is used for the public synthetic gesture.
+	x, y := button.bounds.x+40, button.bounds.y+24
+	for event in ([3]alicorn.Pointer_Event{
+		{kind=.Down, x=x, y=y, button=alicorn.POINTER_BUTTON_PRIMARY},
+		{kind=.Move, x=x+4, y=y+2, button=alicorn.POINTER_BUTTON_PRIMARY},
+		{kind=.Up, x=x+4, y=y+2, button=alicorn.POINTER_BUTTON_PRIMARY},
+	}) {
+		target := alicorn.process_pointer(&rt, event)
+		_ = alicorn.application_dispatch_pointer(&rt, nil, nil, event, target)
+	}
+	ctx, should_build = alicorn.begin_frame(&rt)
+	if !should_build { testing.expect(t, false, "the captured gesture should request its description"); return }
+	ui_pointer_capture_test_render(&app, &ctx)
+	alicorn.end_frame(&ctx)
+	testing.expect(t, app.captured && app.moves == 1 && app.last_x == x+4,
+		"the ordinary UI facade should claim Down and deliver the buffered custom drag movement")
+	testing.expect(t, !app.button_clicked && alicorn.interaction_pointer_capture_owner(&rt) == 0,
+		"the custom component should own the overlapping gesture through its terminal Up")
+}
+
 Run_Overlay_Test_App :: struct {
 	main_text: Node_ID,
 	modal: Node_ID,

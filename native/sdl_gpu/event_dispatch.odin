@@ -366,7 +366,8 @@ pump_events :: proc(
 			// window. Drop the matching retained press/drag state as well so a
 			// later motion cannot resume an abandoned scrollbar or split drag.
 			captured := alicorn.pointer_capture_owner(rt)
-			scope_captured := alicorn.interaction_pointer_capture_owner(rt) != 0
+			scope_captured := alicorn.interaction_pointer_capture_owner(rt) != 0 ||
+				alicorn.interaction_pointer_capture_pending(rt)
 			cancel_cause := alicorn.pointer_cause_begin(rt, .Cancel)
 			if devtools_last_cause != nil { devtools_last_cause^ = cancel_cause.cause }
 			_ = alicorn.cancel_pointer_capture(rt)
@@ -426,7 +427,8 @@ pump_events :: proc(
 			// children may need their application-owned measurement refreshed as
 			// the runtime updates the retained split geometry.
 			callback_blocked_by_drag = drag_consumed && !captured_split_move &&
-				alicorn.interaction_pointer_capture_owner(rt) == 0
+				alicorn.interaction_pointer_capture_owner(rt) == 0 &&
+				!alicorn.interaction_pointer_capture_pending(rt)
 			callback_called = callback_available && !callback_blocked_by_context_menu && !callback_blocked_by_drag
 			if callback_called {
 				_ = alicorn.application_dispatch_pointer(rt, application.state, application.on_pointer, pointer, pointer_target)

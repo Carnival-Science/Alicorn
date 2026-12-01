@@ -32,13 +32,16 @@ interaction_event_next :: proc(rt: ^Runtime, owner: Node_ID) -> (event: Interact
 	rt.interaction_current_event_owner = 0
 	rt.interaction_current_event = {}
 	rt.interaction_current_event_valid = false
+	rt.interaction_current_pointer_capture_sequence = 0
 	if owner == 0 || !rt.frame_open { return }
 	for index in 0..<len(rt.interaction_events) {
-		if rt.interaction_events[index].owner != owner { continue }
-		event = rt.interaction_events[index].event
+		record := rt.interaction_events[index]
+		if record.owner != owner || record.deferred_for_pointer_capture { continue }
+		event = record.event
 		rt.interaction_current_event_owner = owner
 		rt.interaction_current_event = event
 		rt.interaction_current_event_valid = true
+		rt.interaction_current_pointer_capture_sequence = record.pointer_capture_sequence
 		for next in index+1..<len(rt.interaction_events) {
 			rt.interaction_events[next-1] = rt.interaction_events[next]
 		}
@@ -61,7 +64,10 @@ interaction_pointer_capture_begin :: proc(rt: ^Runtime, owner: Node_ID) -> bool 
 		return false
 	}
 	event := rt.interaction_current_event
-	if event.kind != .Pointer || event.pointer.kind != .Down || event.pointer.button == 0 {
+	sequence := rt.interaction_current_pointer_capture_sequence
+	if event.kind != .Pointer || event.pointer.kind != .Down || event.pointer.button == 0 ||
+		sequence == 0 || sequence != rt.scoped_pointer_capture_candidate_sequence ||
+		owner != rt.scoped_pointer_capture_candidate_owner {
 		return false
 	}
 	modal_root := modal_overlay_root(rt)
@@ -70,7 +76,13 @@ interaction_pointer_capture_begin :: proc(rt: ^Runtime, owner: Node_ID) -> bool 
 	// A scoped capture explicitly claims this press. It wins over a pending
 	// built-in drag source so a custom XY pad or drawing surface receives the
 	// complete sequence rather than being preempted after the drag threshold.
-	if rt.drag.phase != .Idle { drag_cancel_session(rt) }
+	if rt.drag.phase != .Idle {
+		drag_cancel_session(rt)
+	}
+	// A drag may have started or completed in the same native event batch
+	// before this description could claim the scoped Down. The scope wins that
+	// gesture; don't publish a deferred drag event or cancellation.
+	drag_event_clear(rt)
 	// The Down passed through retained hit testing before the scope consumed it.
 	// Disarm that built-in press so the same sequence cannot also activate a
 	// Button or leave a text-selection drag behind.
@@ -93,8 +105,20 @@ interaction_pointer_capture_begin :: proc(rt: ^Runtime, owner: Node_ID) -> bool 
 	// component's captured move stream.
 	if rt.scrollbar_drag_node != 0 { rt.scrollbar_drag_node = 0 }
 	rt.activation_node = 0
-	rt.scoped_pointer_capture_owner = owner
-	rt.scoped_pointer_capture_button = event.pointer.button
+	for index in 0..<len(rt.interaction_events) {
+		if rt.interaction_events[index].pointer_capture_sequence == sequence {
+			rt.interaction_events[index].pointer_capture_sequence = 0
+			rt.interaction_events[index].deferred_for_pointer_capture = false
+		}
+	}
+	if rt.scoped_pointer_capture_candidate_ended {
+		rt.scoped_pointer_capture_owner = 0
+		rt.scoped_pointer_capture_button = 0
+	} else {
+		rt.scoped_pointer_capture_owner = owner
+		rt.scoped_pointer_capture_button = event.pointer.button
+	}
+	interaction_scope_pointer_candidate_reset(rt)
 	return true
 }
 
@@ -115,6 +139,60 @@ interaction_pointer_capture_owner :: proc(rt: ^Runtime) -> Node_ID {
 	return rt.scoped_pointer_capture_owner
 }
 
+// interaction_pointer_capture_pending reports that a scoped Down has not yet
+// reached its claiming description. Hosts use this short-lived state to keep
+// drag arbitration from consuming the remaining events in that pointer batch.
+interaction_pointer_capture_pending :: proc(rt: ^Runtime) -> bool {
+	return rt != nil && rt.scoped_pointer_capture_candidate_sequence != 0 &&
+		interaction_scope_owner_active(rt, rt.scoped_pointer_capture_candidate_owner)
+}
+
+@(private)
+interaction_scope_pointer_candidate_reset :: proc(rt: ^Runtime) {
+	if rt == nil { return }
+	rt.scoped_pointer_capture_candidate_owner = 0
+	rt.scoped_pointer_capture_candidate_button = 0
+	rt.scoped_pointer_capture_candidate_sequence = 0
+	rt.scoped_pointer_capture_candidate_ended = false
+}
+
+@(private)
+interaction_scope_pointer_candidate_discard :: proc(rt: ^Runtime, preserve_down := false) {
+	if rt == nil { return }
+	sequence := rt.scoped_pointer_capture_candidate_sequence
+	if sequence == 0 {
+		interaction_scope_pointer_candidate_reset(rt)
+		return
+	}
+	write := 0
+	for index in 0..<len(rt.interaction_events) {
+		record := rt.interaction_events[index]
+		if record.pointer_capture_sequence == sequence {
+			if !preserve_down || record.event.kind != .Pointer || record.event.pointer.kind != .Down {
+				continue
+			}
+			record.pointer_capture_sequence = 0
+			record.deferred_for_pointer_capture = false
+		}
+		rt.interaction_events[write] = record
+		write += 1
+	}
+	for len(rt.interaction_events) > write { _ = pop(&rt.interaction_events) }
+	interaction_scope_pointer_candidate_reset(rt)
+}
+
+@(private)
+interaction_scope_pointer_candidate_has_queued_down :: proc(rt: ^Runtime) -> bool {
+	if rt == nil || rt.scoped_pointer_capture_candidate_sequence == 0 { return false }
+	for record in rt.interaction_events {
+		if record.pointer_capture_sequence == rt.scoped_pointer_capture_candidate_sequence &&
+			record.event.kind == .Pointer && record.event.pointer.kind == .Down {
+			return true
+		}
+	}
+	return false
+}
+
 @(private)
 interaction_scope_enqueue_captured_pointer :: proc(rt: ^Runtime, event: Pointer_Event, target: Node_ID) -> bool {
 	if rt == nil { return false }
@@ -132,7 +210,21 @@ interaction_scope_enqueue_captured_pointer :: proc(rt: ^Runtime, event: Pointer_
 // that clears built-in slider, split, scrollbar and text-selection capture.
 @(private)
 interaction_scope_cancel_pointer_capture :: proc(rt: ^Runtime) -> bool {
-	if rt == nil || rt.scoped_pointer_capture_owner == 0 { return false }
+	if rt == nil { return false }
+	if rt.scoped_pointer_capture_owner == 0 {
+		if !interaction_pointer_capture_pending(rt) || rt.scoped_pointer_capture_candidate_ended { return false }
+		owner := rt.scoped_pointer_capture_candidate_owner
+		button := rt.scoped_pointer_capture_candidate_button
+		append(&rt.interaction_events, Interaction_Event_Record{
+			owner=owner,
+			event=Interaction_Event{kind=.Pointer, pointer=Pointer_Event{kind=.Cancel, button=button}, target=owner},
+			pointer_capture_sequence=rt.scoped_pointer_capture_candidate_sequence,
+			deferred_for_pointer_capture=true,
+		})
+		rt.scoped_pointer_capture_candidate_ended = true
+		invalidate_root(rt, "pending scoped pointer capture canceled")
+		return true
+	}
 	owner := rt.scoped_pointer_capture_owner
 	button := rt.scoped_pointer_capture_button
 	queued := interaction_scope_enqueue_captured_pointer(
@@ -288,11 +380,47 @@ interaction_scope_dispatch_pointer :: proc(
 			rt.scoped_pointer_capture_button = 0
 		}
 	}
+	if rt.scoped_pointer_capture_candidate_sequence != 0 &&
+		!rt.scoped_pointer_capture_candidate_ended &&
+		(event.kind == .Move || event.kind == .Up || event.kind == .Cancel) {
+		owner := rt.scoped_pointer_capture_candidate_owner
+		button_matches := event.kind != .Up || event.button == 0 ||
+			event.button == rt.scoped_pointer_capture_candidate_button
+		if button_matches && interaction_scope_owner_active(rt, owner) {
+			append(&rt.interaction_events, Interaction_Event_Record{
+				owner=owner,
+				event=Interaction_Event{kind=.Pointer, pointer=event, target=owner},
+				pointer_capture_sequence=rt.scoped_pointer_capture_candidate_sequence,
+				deferred_for_pointer_capture=true,
+			})
+			if event.kind == .Up || event.kind == .Cancel {
+				rt.scoped_pointer_capture_candidate_ended = true
+			} else {
+				invalidate_root(rt, "pending scoped pointer capture moved")
+			}
+			return true
+		}
+	}
 	owner, found := interaction_scope_for_pointer(rt, event, target)
 	if !found { return false }
+	sequence: u64
+	if event.kind == .Down {
+		// A second press before the next description makes the earlier sequence
+		// ineligible for capture. Preserve its Down for ordinary component input,
+		// but discard the motion that only belonged to a possible capture.
+		interaction_scope_pointer_candidate_discard(rt, preserve_down=true)
+		if rt.scoped_pointer_capture_next_sequence == 0 { rt.scoped_pointer_capture_next_sequence = 1 }
+		sequence = rt.scoped_pointer_capture_next_sequence
+		rt.scoped_pointer_capture_next_sequence += 1
+		rt.scoped_pointer_capture_candidate_owner = owner
+		rt.scoped_pointer_capture_candidate_button = event.button
+		rt.scoped_pointer_capture_candidate_sequence = sequence
+		rt.scoped_pointer_capture_candidate_ended = false
+	}
 	append(&rt.interaction_events, Interaction_Event_Record{
 		owner=owner,
 		event=Interaction_Event{kind=.Pointer, pointer=event, target=target},
+		pointer_capture_sequence=sequence,
 	})
 	return true
 }
@@ -338,6 +466,15 @@ interaction_scopes_publish :: proc(rt: ^Runtime) {
 			_ = interaction_scope_cancel_pointer_capture(rt)
 		}
 	}
+	if candidate := rt.scoped_pointer_capture_candidate_owner; candidate != 0 {
+		if !interaction_scope_owner_active(rt, candidate) {
+			interaction_scope_pointer_candidate_discard(rt)
+		} else if !interaction_scope_pointer_candidate_has_queued_down(rt) {
+			// The component consumed Down but did not claim the gesture in that
+			// description. Its speculative Move/Up stream must not leak forward.
+			interaction_scope_pointer_candidate_discard(rt)
+		}
+	}
 	write := 0
 	for record in rt.interaction_events {
 		if !interaction_scope_owner_active(rt, record.owner) { continue }
@@ -348,6 +485,7 @@ interaction_scopes_publish :: proc(rt: ^Runtime) {
 	rt.interaction_current_event_owner = 0
 	rt.interaction_current_event = {}
 	rt.interaction_current_event_valid = false
+	rt.interaction_current_pointer_capture_sequence = 0
 }
 
 @(private)

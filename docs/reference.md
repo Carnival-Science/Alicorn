@@ -362,6 +362,15 @@ capture with one `Cancel` event. Once claimed, the scoped sequence takes
 precedence over Alicorn's drag-source recognition while overlay arbitration
 remains in force.
 
+If the host delivers more pointer events before the next description, Alicorn
+holds the candidate `Move`/terminal event until the component either claims the
+Down or completes that description without claiming it. Claiming replays the
+buffered events in order to the scope, including a terminal Up that arrived in
+the same native event batch. If the scope declines capture, those buffered
+events are discarded and the ordinary built-in press/drag behavior remains in
+effect. Built-in Down-side effects already performed before the description
+cannot be rolled back.
+
 ```odin
 if event, found := ui.interaction_event_next(ctx, canvas); found && event.kind == .Pointer {
     switch event.pointer.kind {

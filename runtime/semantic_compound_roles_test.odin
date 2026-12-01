@@ -105,10 +105,12 @@ test_compound_collection_validation_accepts_only_container_roles :: proc(t: ^tes
 		style=layout_style(.Column, width=480, height=320, gap=4, padding=4),
 	)
 
-	accepted := [3]struct { role: Semantic_Role, id: u64 }{
+	accepted := [5]struct { role: Semantic_Role, id: u64 }{
 		{.Radio_Group, COMPOUND_RADIO_GROUP},
 		{.Table, COMPOUND_TABLE},
 		{.Table_Row, COMPOUND_BODY_ROW},
+		{.Menu, 0x6110},
+		{.Grid, 0x6111},
 	}
 	for entry, index in accepted {
 		node := container_begin_simple(
@@ -156,6 +158,55 @@ test_compound_collection_validation_accepts_only_container_roles :: proc(t: ^tes
 	}
 	testing.expect(t, !semantic_node_set(&rt, rejected_description),
 		"semantic_node_set must reject is_collection on a cell role")
+}
+
+@(test)
+test_menu_and_grid_semantics_preserve_collection_membership :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 360, 220})
+	defer destroy_runtime(&rt)
+	menu_id := compound_id(0x70)
+	menu_item_id := compound_id(0x71)
+	grid_id := compound_id(0x72)
+	grid_cell_id := compound_id(0x73)
+	ui, build := begin_frame(&rt)
+	if !testing.expect(t, build, "menu/grid semantic fixture should build") { return }
+	container_begin_simple(&ui, .Root, label="menu-grid-root", key=key_string("menu-grid-root"),
+		style=layout_style(.Column, width=360, height=220, gap=4))
+	menu_owner := container_begin_simple(&ui, .Container, label="menu-owner", key=key_string("menu-owner"),
+		style=layout_style(.Column, width=180, height=80))
+	menu := semantic_collection_begin(&ui, menu_owner, menu_id, .Menu, "File actions", 1, realized_last=1)
+	menu_visual := container_begin_simple(&ui, .Container, label="menu-item-visual", key=key_string("menu-item-visual"),
+		style=layout_style(.Row, width=160, height=24))
+	menu_item_ok := semantic_collection_item(&ui, menu, 0, Semantic_Node_Description{
+		id=menu_item_id, role=.Menu_Item, label="Export", actions=semantic_actions_add({}, .Press),
+	})
+	container_end(&ui)
+	container_end(&ui)
+	grid_owner := container_begin_simple(&ui, .Container, label="grid-owner", key=key_string("grid-owner"),
+		style=layout_style(.Column, width=180, height=80))
+	grid := semantic_collection_begin(&ui, grid_owner, grid_id, .Grid, "Mixer channels", 1, realized_last=1)
+	grid_cell_visual := container_begin_simple(&ui, .Container, label="grid-cell-visual", key=key_string("grid-cell-visual"),
+		style=layout_style(.Row, width=100, height=24))
+	grid_cell_ok := semantic_collection_item(&ui, grid, 0, Semantic_Node_Description{
+		id=grid_cell_id, role=.Grid_Cell, label="Channel 1", value="-6 dB",
+	})
+	container_end(&ui)
+	container_end(&ui)
+	container_end(&ui)
+	end_frame(&ui)
+
+	menu_node, menu_found := semantic_node_lookup(&rt, menu_id)
+	menu_item, menu_item_found := semantic_node_lookup(&rt, menu_item_id)
+	grid_node, grid_found := semantic_node_lookup(&rt, grid_id)
+	grid_cell, grid_cell_found := semantic_node_lookup(&rt, grid_cell_id)
+	check := menu_item_ok && grid_cell_ok && menu_visual != 0 && grid_cell_visual != 0 &&
+		menu_found && menu_node.role == .Menu && menu_node.is_collection && menu_node.logical_count == 1 &&
+		menu_item_found && menu_item.role == .Menu_Item && menu_item.parent == menu_id && menu_item.collection_id == menu_id &&
+		grid_found && grid_node.role == .Grid && grid_node.is_collection && grid_node.logical_count == 1 &&
+		grid_cell_found && grid_cell.role == .Grid_Cell && grid_cell.parent == grid_id && grid_cell.collection_id == grid_id &&
+		grid_cell.value == "-6 dB"
+	testing.expect(t, check,
+		"Menu/Menu_Item and Grid/Grid_Cell should publish collection ownership and item identity without changing Table semantics")
 }
 
 @(test)
