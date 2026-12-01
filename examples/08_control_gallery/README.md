@@ -137,8 +137,10 @@ Review flags:
 ## Recording
 
 [`media/record_showcase.ps1`](media/record_showcase.ps1) records the showcase
-from the real native window with ffmpeg's Desktop Duplication source. The
-recorded configuration is in [`media/showcase-manifest.md`](media/showcase-manifest.md).
+from the real native window with ffmpeg's Desktop Duplication source. Its
+centre section is one drag on the Paper card's Gain knob, followed in the same
+frames by the Ember and Hardware cards. The recorded configuration is in
+[`media/showcase-manifest.md`](media/showcase-manifest.md).
 
 ## Limitations
 

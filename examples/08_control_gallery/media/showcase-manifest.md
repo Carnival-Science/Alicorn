@@ -7,11 +7,11 @@ and compared.
 | Field | Value |
 |---|---|
 | Source | Real native window, not a mock-up or composited render |
-| Revision | Gallery sources at `31263c1` on `release/v024-gallery-refresh` (merged with `origin/master` at `b7ec388`) |
+| Revision | Gallery and runtime sources at `51fcf00` on `release/v024-gallery-refresh` (includes `origin/master` at `b7ec388`); recorded by the `record_showcase.ps1` committed with this manifest |
 | AliKit | `58e8e0166d8e3f2fc414326ca7fc92c362cfb033` (from `dependencies.lock.json`) |
 | Platform | Windows 10 Home 19045 |
 | Backend | SDL_GPU, Direct3D 12 driver (`gpu_driver_selected direct3d12`), SDL 3.4.20 |
-| Toolchain | Odin `dev-2026-11-nightly`, debug build via the command below |
+| Toolchain | Odin `dev-2026-11-nightly`, debug build via the commands below |
 | Viewport | 1180×756 logical units (window rectangle 1196×795 including the integrated title bar's border) |
 | Display scale | 100% (2560×1440 desktop) |
 | Treatments | Starts in Ember; switches to Paper, then Hardware |
@@ -19,6 +19,7 @@ and compared.
 | Capture | ffmpeg 8.1.2 `ddagrab` (Desktop Duplication), 60 fps, cursor drawn, libx264 CRF 20, yuv420p |
 | Capture region | Strictly inside the window rectangle: 1196×794 for the wide take, 536×794 for the narrow take, origin (80, 80). No other desktop content is in frame. |
 | Composition | The narrow take is centred on a 1196×794 frame in the Hardware window colour (`#272824`) and appended to the wide take; nothing else is edited |
+| Output | `control-gallery-showcase.mp4`: 1196×794, 60 fps, 29.9 s, 911 KB. `control-gallery-preview.gif`: 800 px wide, 15 fps, 2.9 MB |
 
 ## What the recording shows
 
@@ -27,12 +28,16 @@ and compared.
 2. **Controls:** sample-rate selection.
 3. **Overlays:** the fit-content confirmation dialog, dismissed with Escape;
    focus returns to its opener.
-4. **Motion & themes:** a knob turned in the Paper preview card moves the same
-   value in all three cards; **Use** switches the whole app to Paper, then to
+4. **One value, three treatments (Motion & themes):** a single drag on the
+   Paper card's Gain knob sweeps the shared value up, down, and back, and the
+   Ember and Hardware cards' knobs, captions, and sliders follow it in the same
+   frames. A drag on the Hardware card's Pitch knob then moves the Ember and
+   Paper cards' Pitch knobs.
+5. **Treatment switch:** **Use** switches the whole app to Paper, then to
    Hardware.
-5. **Workbench (Hardware):** a knob drag and a scrub, showing the LED meters and
+6. **Workbench (Hardware):** a knob drag and a scrub, showing the LED meters and
    skirted knobs.
-6. **Responsive layout (second take):** the same build in a 520-unit-wide
+7. **Responsive layout (second take):** the same build in a 520-unit-wide
    window, Hardware treatment: the compact top bar and stacked panels,
    scrolled down and back.
 
@@ -46,9 +51,10 @@ expose the desktop beside it inside a fixed capture rectangle.
 From the repository root, on a 100% display:
 
 ```powershell
+.\tools\bootstrap_alikit.ps1
 . .\tools\common.ps1
 $ak = Get-AlicornAccessKit
-odin build examples\08_control_gallery -collection:alicorn=. -collection:alikit=C:\path\to\alicorn-kit @($ak.CompilerArguments) -out:out\alicorn_widget_gallery.exe
+odin build examples\08_control_gallery -collection:alicorn=. -collection:alikit=.deps\alicorn-kit @($ak.CompilerArguments) -out:out\alicorn_widget_gallery.exe
 Copy-Item C:\odin\vendor\sdl3\SDL3.dll out\SDL3.dll
 .\examples\08_control_gallery\media\record_showcase.ps1 -Exe out\alicorn_widget_gallery.exe
 ```
