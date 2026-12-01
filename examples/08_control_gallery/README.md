@@ -35,6 +35,18 @@ application code in this directory.
 `main.odin` owns the shell: state, section navigation, theme compilation worker,
 menu storage, native menus, smoke mode, and the footer.
 
+## Copyable section source
+
+Each Gallery section is ordinary Odin application code. Use these files as
+copyable examples alongside the interaction limits documented above.
+
+- Overview: [showcase.odin](showcase.odin) and [foundations.odin](foundations.odin)
+- Controls and form validation: [controls.odin](controls.odin)
+- Collections and tabs: [collections.odin](collections.odin)
+- Layout and surfaces: [layout_surfaces.odin](layout_surfaces.odin)
+- Overlays, motion, and theme recipes: [overlays_themes.odin](overlays_themes.odin)
+- Gallery shell and startup configuration: [main.odin](main.odin)
+
 ## Try it
 
 1. In **Overview**, pick **Triangle** or **Pulse** from the grouped Waveform
@@ -107,6 +119,24 @@ For screenshots and focused review, the example also accepts:
 - `--theme=light` to start in Paper, `--theme=default` for the runtime palette,
   or `--theme=custom` for the bundled JSON palette.
 - `--dialog` to open the confirmation modal on the first frame.
+
+## Reproducible rendered screenshots
+
+For a rendered screenshot, use the official runner with the fixed startup
+section and palette, plus Alicorn's native diagnostics readback. The first
+presented frame is captured without moving the pointer or editing app state.
+Use a unique capture directory for each run.
+
+- Overview/Paper: ./tools/run_example.ps1 -Example 08_control_gallery -AppArgs @('--section=0','--theme=light','--diagnostics','--capture-after=0','--capture-dir=out/gallery-captures/overview-paper')
+- Controls/default palette: ./tools/run_example.ps1 -Example 08_control_gallery -AppArgs @('--section=1','--theme=default','--diagnostics','--capture-after=0','--capture-dir=out/gallery-captures/controls-default')
+- Modal/Paper: ./tools/run_example.ps1 -Example 08_control_gallery -AppArgs @('--section=4','--theme=light','--dialog','--diagnostics','--capture-after=0','--capture-dir=out/gallery-captures/overlays-paper-dialog')
+
+The diagnostics bundle records the actual renderer, client and pixel sizes,
+display scale, capture time, and screenshot.ppm. The
+[Issue #181 manifest](../../docs/validation/screenshots/issue-181/manifest.json)
+pins the tested environment and committed image hashes. The captures in this
+repository were made from the first application frame; they are not desktop
+screenshots and do not claim physical keyboard or accessibility coverage.
 
 ## Boundaries
 

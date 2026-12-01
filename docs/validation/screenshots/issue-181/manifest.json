@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "captured_date": "2026-12-01",
+  "repository": {
+    "commit": "6a106eef20efd5906445db94d43dbfc04c68865b",
+    "tree": "5e82383898748bf95f6b443d7a67adcf6049eaa7",
+    "example": "examples/08_control_gallery"
+  },
+  "toolchain": {
+    "odin": "dev-2026-11-nightly:08539cd",
+    "sdl": {
+      "version": "3.4.20.0",
+      "runtime_binary": "out/examples/SDL3.dll",
+      "sha256": "66844F10251CC1C10619ED5D8E4E3224F564900EE6D69BA87D63DE782ADDAE40"
+    }
+  },
+  "host": {
+    "os": "Windows",
+    "version": "10.0.19045.0",
+    "build": "19045",
+    "architecture": "AMD64",
+    "renderer": "SDL_GPU / Direct3D 12",
+    "display_dpi": 96,
+    "display_scale": 1.0,
+    "window_size_logical": [1196, 795],
+    "runtime_viewport_logical": [1196, 763],
+    "gpu_adapter": null,
+    "gpu_adapter_note": "Adapter model was unavailable in the restricted validation environment."
+  },
+  "capture_method": {
+    "source": "Alicorn native diagnostics readback",
+    "frame": "first presented frame (capture-after=0)",
+    "source_format": "PPM",
+    "committed_format": "PNG, lossless conversion",
+    "pixel_size": [1196, 795],
+    "pointer_or_input_changed_state": false
+  },
+  "assets": {
+    "active_palette_source": "Built-in Gallery palettes selected by startup argument; custom theme JSON is not loaded in these three captures.",
+    "theme_json_sha256": "2EA49F1E5155B6398078B0C3E1FFF532AC80EBE792F45AE9200EC5B522E0654A",
+    "fonts": [
+      {
+        "path": "assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf",
+        "sha256": "5A455D1CFA099B601AB70751BB9673E8FE1854DC4500C80E1A220D0D75E31745"
+      },
+      {
+        "path": "assets/fonts/AtkinsonHyperlegibleNext-Italic-Variable.ttf",
+        "sha256": "CE9CFFED32742AD2D9238C561A93220385E5934CDC02B8EB4097A50EFA957DC6"
+      },
+      {
+        "path": "assets/fonts/AtkinsonHyperlegibleMono-Variable.ttf",
+        "sha256": "5CE8B1698D1DED7DFF2178C1A3AD159470085A58EA239E8B2CB88F4FB4A6F646"
+      },
+      {
+        "path": "assets/fonts/AtkinsonHyperlegibleMono-Italic-Variable.ttf",
+        "sha256": "E18F523877530E4ABE229DF6A36D394326254DA488A7F5ABB9B7B5EA8F780CD4"
+      }
+    ]
+  },
+  "captures": [
+    {
+      "name": "Overview / Paper",
+      "file": "overview-paper.png",
+      "capture_id": "20261201T064355.099Z-0001",
+      "startup_arguments": ["--section=0", "--theme=light"],
+      "capture_directory": "out/gallery-captures/overview-paper",
+      "sha256": "6DCA804BDB3DD58E9D3DDBDAD4269575D3EBEA70E2506AF178DC9D9C17B710F9"
+    },
+    {
+      "name": "Controls / Default",
+      "file": "controls-default.png",
+      "capture_id": "20261201T064355.969Z-0001",
+      "startup_arguments": ["--section=1", "--theme=default"],
+      "capture_directory": "out/gallery-captures/controls-default",
+      "sha256": "F7BE38287A37EC6014FB3CAC9E70ABD551AA4B7DD2EE9412D24476044EB9265B"
+    },
+    {
+      "name": "Overlays / Paper dialog",
+      "file": "overlays-paper-dialog.png",
+      "capture_id": "20261201T065048.793Z-0001",
+      "startup_arguments": ["--section=4", "--theme=light", "--dialog"],
+      "capture_directory": "out/gallery-captures/overlays-paper-dialog",
+      "sha256": "FD1FF65740CF6BA7D4E532B3DC705B1969E8A54836B4A01CF528058EDDAF2E29"
+    }
+  ],
+  "validation": {
+    "gallery_smoke": "Passed: six sections and modal were reported OK by run_example.ps1.",
+    "full_test_suite": "Passed: tools/test.ps1; runtime, UI, native SDL_GPU and other repository suites.",
+    "physical_keyboard_accessibility": "Not tested.",
+    "independent_new_user_trial": "Not performed."
+  }
+}
