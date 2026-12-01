@@ -14,9 +14,13 @@
 
 The initial worktree font was rejected: although labelled Twemoji 17.0.3, it was COLRv1-only and used transforms this Runa revision does not apply. The implementation now uses the pinned [poppingmoon Twemoji COLR v0.7.0+2026.09.09 release](https://github.com/poppingmoon/twemoji-colr/releases/tag/v0.7.0%2B2026.09.09), built from [jdecked/twemoji 17.0.3](https://github.com/jdecked/twemoji/tree/v17.0.3). Full source commits, format, size, SHA-256 and attribution are recorded beside the asset in [`assets/fonts/emoji/README.md`](../../assets/fonts/emoji/README.md).
 
-The optional `alicorn:emoji` package embeds and registers one shared face for UI and monospace fallback roles. Alicorn's default hosts do not load it. Three package tests verify idempotent registration and fallback order, multicolor Runa RGBA atlas output, and original Unicode/grapheme-caret preservation for representative emoji. An opt-in `--emoji-validation` mode now renders through SDL_GPU and checks chromatic pixels from GPU readback; it remains unrun on a display-capable native machine. Scratchpad and WebGPU dogfood are not yet verified.
+The optional `alicorn:emoji` package embeds and registers one shared face for UI and monospace fallback roles. Alicorn's default hosts do not load it. Three package tests verify idempotent registration and fallback order, multicolor Runa RGBA atlas output, and original Unicode/grapheme-caret preservation for representative emoji. An opt-in `--emoji-validation` mode renders through SDL_GPU and checks chromatic pixels from GPU readback. Scratchpad and WebGPU dogfood are separate acceptance checks.
 
 This validates the pinned release artifact and representative sequences. It does not establish complete Emoji 17 sequence coverage, visual identity to each source SVG, bit-for-bit reproducible font generation, or identical output on every host.
+
+### Native Metal GPU readback (2026-11-30)
+
+The SDL_GPU `--emoji-validation` executable passed on a native macOS host using Cocoa and Metal. At a 2× display scale (1280×960 drawable), GPU readback found 1,585 chromatic pixels and reported `Alicorn SDL_GPU Twemoji color emoji readback: PASS`. This establishes that the selected Twemoji face reaches the native Metal color-glyph path; it is not a full visual comparison against the source SVG artwork. D3D12, native/browser WebGPU, and physical appearance review remain outstanding.
 
 ## Existing Alicorn and Runa support
 
@@ -42,7 +46,7 @@ The Mozilla generator evidence is direct: [`layerize.js` at v0.7.0](https://gith
 
 `assets/fonts/emoji/Twemoji-17.0.3.ttf` is the `TwemojiMozilla.ttf` asset from the pinned poppingmoon release, not the incompatible COLRv1-only candidate described during initial investigation. It is 2,695,116 bytes with SHA-256 `1a04f7bd9bd74434797e61b48b6e00f07740dd98458d9d6f8927a039bc17688c`. Font inspection confirmed TrueType `glyf`/`loca`, COLR v0, CPAL v0, GSUB sequence substitutions, 4,022 color bases and 14,579 glyphs. Runa tests confirm it parses, shapes representative sequences, and produces multicolor RGBA atlas pixels for both UI and monospace roles.
 
-The rejected COLRv1 candidate remains a useful negative finding: it had 4,009 color bases, and 2,974 paint graphs contained transforms that Runa does not apply. The selected COLRv0 asset avoids that renderer gap. CPU atlas tests establish actual Runa output for representative sequences; GPU readback and comparison to source SVG artwork are separate checks.
+The rejected COLRv1 candidate remains a useful negative finding: it had 4,009 color bases, and 2,974 paint graphs contained transforms that Runa does not apply. The selected COLRv0 asset avoids that renderer gap. CPU atlas tests establish actual Runa output for representative sequences, and the native Metal readback above verifies chromatic pixels from SDL_GPU. A visual comparison to source SVG artwork remains separate.
 
 ## Rebuilding current Twemoji reproducibly
 
@@ -73,11 +77,11 @@ Keep this notice adjacent to the font and in an application-visible third-party 
 
 1. **Unicode breadth:** expand coverage beyond the current representative corpus, including newly added Emoji 17 sequences. Verify intended font substitutions; do not infer complete sequence support from cmap coverage.
 2. **Text consumers:** exercise labels, Buttons, text fields and the Scratchpad editor. Check wrapping, line metrics, caret movement, grapheme deletion, selection, clipboard, syntax-style spans, and that accessibility exposes the original Unicode text.
-3. **GPU/host matrix:** run the SDL_GPU color-readback mode on Metal and D3D12, run native WebGPU and browser WebGPU with the opt-in font, and confirm the bundled face is selected rather than masked by a system fallback.
+3. **GPU/host matrix:** Metal SDL_GPU readback is verified above. Run the same color-readback mode on D3D12, run native WebGPU and browser WebGPU with the opt-in font, and confirm the bundled face is selected rather than masked by a system fallback.
 4. **Cost:** record executable size delta, retained font bytes, first-use rasterization latency, color-atlas growth and settled idle.
 5. **Build reproducibility:** the asset and source commits are pinned, but the font-generation toolchain has not been reconstructed. Pin its environment/configuration and compare two clean builds before claiming bit-for-bit reproducibility.
 
-The `emoji` and `host/fonts` test suites pass, including Runa RGBA atlas inspection. The SDL_GPU validation executable builds with the pinned dependency cache; execution stops before GPU setup because SDL reports that the video driver has no displays in this environment. GPU readback, WebGPU validation, and physical appearance review remain unverified.
+The `emoji` and `host/fonts` test suites pass, including Runa RGBA atlas inspection. The SDL_GPU validation executable built and passed native Metal color readback as recorded above. D3D12 and WebGPU validation, broader application text-consumer checks, and physical appearance review remain unverified.
 
 ## Source references
 
