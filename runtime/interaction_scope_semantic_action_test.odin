@@ -1,6 +1,7 @@
 #+build !js
 package alicorn
 
+import "core:math"
 import "core:testing"
 
 // A custom slider built from public primitives: a Custom-presentation Button
@@ -101,17 +102,73 @@ test_interaction_scope_publishes_and_receives_semantic_value_actions :: proc(t: 
 				"semantics published after input should announce the applied value, got %.3f", entity.numeric_value)
 		}
 
-		// A text-only Set_Value has no number for the scope; it keeps the
-		// application-queue route instead of being dropped.
-		testing.expect(t, semantic_action_request(&rt, id, .Set_Value, text_value="0.2"), "a text Set_Value should still be accepted")
-		semantic_scope_knob_describe(&rt, &knob)
-		testing.expect(t, abs(knob.value-0.9) < 1e-9, "a text-only Set_Value should not reach the scope")
-		event, popped := semantic_request_pop(&rt)
-		testing.expect(t, popped && event.action == .Set_Value && event.text_value == "0.2",
-			"a text-only Set_Value should reach the application queue")
-		semantic_request_event_destroy(&rt, &event)
 		_ = semantic_scope_knob_describe
 	}
+}
+
+// A scope that accepts an action owns it: a request it cannot receive fails
+// instead of reaching the application queue, where nothing may apply it.
+@(test)
+test_interaction_scope_rejects_undeliverable_semantic_actions :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 200, 100})
+	defer destroy_runtime(&rt)
+	knob := Semantic_Scope_Knob{
+		value=0.5, register_scope=true, scope_before_semantics=true,
+		accepted={.Increment, .Decrement, .Set_Value},
+	}
+	semantic_scope_knob_describe(&rt, &knob)
+	id := semantic_visual_id(knob.owner)
+	app_queue_before := len(rt.semantic_requests)-rt.semantic_request_read_index
+
+	testing.expect(t, !semantic_action_request(&rt, id, .Set_Value, text_value="0.2"),
+		"a text-only Set_Value has no number for the scope and should be rejected")
+	testing.expect(t, !semantic_action_request(&rt, id, .Set_Value, numeric_value=f64(math.nan_f64()), has_numeric_value=true),
+		"a NaN Set_Value should be rejected")
+	testing.expect(t, !semantic_action_request(&rt, id, .Set_Value, numeric_value=math.inf_f64(1), has_numeric_value=true),
+		"an infinite Set_Value should be rejected")
+	testing.expect(t, len(rt.interaction_semantic_actions) == 0, "rejected requests must not be queued for the scope")
+
+	// Fill the scoped queue, then one more.
+	for _ in 0..<SEMANTIC_REQUEST_QUEUE_CAPACITY {
+		if !semantic_action_request(&rt, id, .Increment) { break }
+	}
+	testing.expectf(t, len(rt.interaction_semantic_actions) == SEMANTIC_REQUEST_QUEUE_CAPACITY,
+		"the scoped queue should fill to its capacity, got %d", len(rt.interaction_semantic_actions))
+	testing.expect(t, !semantic_action_request(&rt, id, .Increment), "a request beyond capacity should be rejected")
+	testing.expect(t, len(rt.semantic_requests)-rt.semantic_request_read_index == app_queue_before,
+		"no rejected scoped request may reach the application queue")
+
+	// The queued requests are still delivered, in order.
+	semantic_scope_knob_describe(&rt, &knob)
+	testing.expectf(t, knob.received == SEMANTIC_REQUEST_QUEUE_CAPACITY && knob.value == 1,
+		"every queued Increment should be delivered once, got %d and %.3f", knob.received, knob.value)
+}
+
+// Permission is checked when the request is consumed, not only when queued.
+@(test)
+test_interaction_scope_drops_a_queued_action_the_owner_stopped_accepting :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 200, 100})
+	defer destroy_runtime(&rt)
+	knob := Semantic_Scope_Knob{
+		value=0.5, register_scope=true, scope_before_semantics=true,
+		accepted={.Increment, .Decrement},
+	}
+	semantic_scope_knob_describe(&rt, &knob)
+	id := semantic_visual_id(knob.owner)
+	testing.expect(t, semantic_action_request(&rt, id, .Increment), "the scope should accept Increment")
+	testing.expect(t, semantic_action_request(&rt, id, .Decrement), "the scope should accept Decrement")
+
+	// The next description still registers the scope, but without Increment,
+	// before it reads the queue.
+	knob.accepted = {.Decrement}
+	semantic_scope_knob_describe(&rt, &knob)
+	testing.expectf(t, knob.received == 1 && abs(knob.value-0.4) < 1e-9,
+		"only the Decrement the owner still accepts should be delivered, got %d and %.3f", knob.received, knob.value)
+	testing.expect(t, len(rt.interaction_semantic_actions) == 0, "the withdrawn Increment should be dropped, not kept")
+	entity, _ := semantic_scope_knob_entity(&rt, knob.owner)
+	testing.expectf(t, entity.actions == Semantic_Actions{.Focus, .Decrement},
+		"the owner should now advertise only Decrement, got %v", entity.actions)
+	testing.expect(t, !semantic_action_request(&rt, id, .Increment), "a withdrawn action is no longer advertised or accepted")
 }
 
 @(test)

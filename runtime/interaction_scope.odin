@@ -75,12 +75,25 @@ interaction_event_next :: proc(rt: ^Runtime, owner: Node_ID) -> (event: Interact
 // that list the action in Interaction_Scope_Options.semantic_actions receive
 // it. Read it during description, beside interaction_event_next, and apply it
 // to the component's own value with the component's own step.
+//
+// Permission is checked again when the request is consumed: if the owner's
+// scope registered in this description no longer accepts the action, the
+// request is dropped rather than delivered.
 interaction_semantic_action_next :: proc(rt: ^Runtime, owner: Node_ID) -> (request: Interaction_Semantic_Action, found: bool) {
 	if rt == nil || owner == 0 || !rt.frame_open { return }
-	for index in 0..<len(rt.interaction_semantic_actions) {
+	accepted := interaction_scope_current_semantic_actions(rt, owner)
+	index := 0
+	for index < len(rt.interaction_semantic_actions) {
 		record := rt.interaction_semantic_actions[index]
-		if record.owner != owner { continue }
+		if record.owner != owner {
+			index += 1
+			continue
+		}
 		ordered_remove(&rt.interaction_semantic_actions, index)
+		if record.request.action not_in accepted {
+			record_trace(rt, .Action, owner, "scoped semantic action dropped: the owner no longer accepts it")
+			continue
+		}
 		if len(rt.interaction_semantic_actions) > 0 {
 			invalidate_root(rt, "pending scoped semantic action")
 		}
@@ -89,9 +102,32 @@ interaction_semantic_action_next :: proc(rt: ^Runtime, owner: Node_ID) -> (reque
 	return
 }
 
+// interaction_scope_current_semantic_actions returns what owner accepts now:
+// the scope it registered in the description being built, or, before it has
+// registered in this description, the scope it published last.
+@(private)
+interaction_scope_current_semantic_actions :: proc(rt: ^Runtime, owner: Node_ID) -> Semantic_Actions {
+	for scope in rt.pending_interaction_scopes {
+		if scope.owner == owner { return scope.options.semantic_actions }
+	}
+	for scope in rt.interaction_scopes {
+		if scope.owner == owner { return scope.options.semantic_actions }
+	}
+	return {}
+}
+
+// Interaction_Semantic_Action_Route is what happened to a value action
+// offered to interaction scopes.
+//   Not_Routed: no scope accepts the action; the request keeps its other routes.
+//   Queued: the accepting scope receives it during its next description.
+//   Rejected: a scope accepts the action, but this request cannot be delivered
+//     (no numeric value, a non-finite value, or a full queue). The request must
+//     fail rather than reach an unrelated route in its place.
+@(private)
+Interaction_Semantic_Action_Route :: enum u8 { Not_Routed, Queued, Rejected }
+
 // interaction_scope_queue_semantic_action delivers a value action to the scope
-// whose owner published it, when that scope opted in. Set_Value needs a numeric
-// value; a text-only Set_Value keeps its application-queue route.
+// whose owner published it, when that scope opted in.
 @(private)
 interaction_scope_queue_semantic_action :: proc(
 	rt: ^Runtime,
@@ -99,13 +135,22 @@ interaction_scope_queue_semantic_action :: proc(
 	action: Semantic_Action,
 	numeric_value: f64,
 	has_numeric_value: bool,
-) -> bool {
-	if rt == nil || owner == 0 || action not_in INTERACTION_SCOPE_SEMANTIC_ACTIONS { return false }
-	if action == .Set_Value && !has_numeric_value { return false }
-	if has_numeric_value && (math.is_nan(numeric_value) || math.is_inf(numeric_value)) { return false }
+) -> Interaction_Semantic_Action_Route {
+	if rt == nil || owner == 0 || action not_in INTERACTION_SCOPE_SEMANTIC_ACTIONS { return .Not_Routed }
 	for scope in rt.interaction_scopes {
 		if scope.owner != owner || action not_in scope.options.semantic_actions { continue }
-		if len(rt.interaction_semantic_actions) >= SEMANTIC_REQUEST_QUEUE_CAPACITY { return false }
+		if action == .Set_Value && !has_numeric_value {
+			record_trace(rt, .Action, owner, "scoped Set_Value rejected: no numeric value")
+			return .Rejected
+		}
+		if has_numeric_value && (math.is_nan(numeric_value) || math.is_inf(numeric_value)) {
+			record_trace(rt, .Action, owner, "scoped semantic action rejected: non-finite value")
+			return .Rejected
+		}
+		if len(rt.interaction_semantic_actions) >= SEMANTIC_REQUEST_QUEUE_CAPACITY {
+			record_trace(rt, .Action, owner, "scoped semantic action rejected: queue full")
+			return .Rejected
+		}
 		append(&rt.interaction_semantic_actions, Interaction_Semantic_Action_Record{
 			owner=owner,
 			request=Interaction_Semantic_Action{
@@ -115,9 +160,9 @@ interaction_scope_queue_semantic_action :: proc(
 			},
 		})
 		invalidate_root(rt, "scoped component semantic action")
-		return true
+		return .Queued
 	}
-	return false
+	return .Not_Routed
 }
 
 // interaction_pointer_capture_begin captures the pointer sequence from the

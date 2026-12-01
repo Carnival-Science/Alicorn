@@ -354,10 +354,16 @@ assistive-technology value actions through its scope. List them in
 Registering the scope on the owner publishes those actions on the owner's
 semantic description, in either call order, so the control advertises exactly
 what it accepts. Each request then arrives through
-`ui.interaction_semantic_action_next` during the next description. `Set_Value`
-reaches the scope only with a numeric value; a text-only request keeps the
-application-queue route. Increment and Decrement carry no step, so the
-component applies its own. Read the queue after `interaction_event_next` and
+`ui.interaction_semantic_action_next` during the next description. Increment and
+Decrement carry no step, so the component applies its own.
+
+An action the scope accepts belongs to the scope. A request for it that cannot
+be delivered (a `Set_Value` without a numeric value, a NaN or infinite value,
+or a full queue) makes `semantic_action_request` return `false`; it never
+falls through to the application queue. An action the scope does not accept
+keeps its existing route. Permission is checked again when the request is
+read: if the scope registered in the current description no longer lists the
+action, the queued request is dropped rather than delivered. Read the queue after `interaction_event_next` and
 publish the semantic value afterwards, so the announced value is the one the
 control applied:
 

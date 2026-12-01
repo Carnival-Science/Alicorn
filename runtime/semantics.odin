@@ -1693,10 +1693,16 @@ semantic_action_request :: proc(
 			if visual.kind == .Slider { break }
 			// A custom control receives value actions through its interaction
 			// scope when it opted in; otherwise they reach the application queue.
-			if interaction_scope_queue_semantic_action(rt, visual.id, action, numeric_value, has_numeric_value) {
+			switch interaction_scope_queue_semantic_action(rt, visual.id, action, numeric_value, has_numeric_value) {
+			case .Queued:
 				rt.stats.accessibility_action_wakes += 1
 				record_trace(rt, .Action, visual.id, "semantic value action routed to interaction scope")
 				return true
+			case .Rejected:
+				// The owner accepts this action but cannot receive this request.
+				// Never fall through to the application queue in its place.
+				return false
+			case .Not_Routed:
 			}
 		case:
 			// Collection actions are delivered as domain events even when a
