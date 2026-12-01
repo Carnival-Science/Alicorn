@@ -148,7 +148,28 @@ allocation.
   origin at `builder.odin:163`; it predates this branch.
 - Punks and its pinned Alicorn dependency were left unchanged.
 
-## Follow-up
+## Follow-up: #276
+
+The Control Gallery (#270) became the consumer this record asked for. It
+estimated knob-caption widths from string length, and gave its Oscillator and
+Output panels one explicit height because a fit-content Row could not stretch a
+child to its sibling. #276 adds two bounded rules in the same tree-shaped style:
+
+- Inside a fit-content Row with `.Stretch` alignment, an auto-height (`-1`)
+  Container child is placed at the Row's resolved height. This is a placement
+  rule: the Row still measures its height from its children, so there is no new
+  measurement dependency.
+- `LAYOUT_SIZE_FIT_CONTENT` width on a Row or Column Container measures natural
+  width from direct flow children. Auto-width Row/Column descendants inherit the
+  rule inside the boundary, mirroring natural height. Child width changes
+  propagate through the existing `Width_To_Width` parent-size dependency.
+  Retained dirty measurement replays a leaf under a content-width container at
+  its authored width, so narrower content shrinks the container as reliably as
+  wider content grows it.
+
+General constraint solving remains out of scope.
+
+## Follow-up (original)
 
 Restore access to the pinned AccessKit dependency, then run the public UI
 helper fixture and full `./tools/test.sh` suite. Exercise the same rules in

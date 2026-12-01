@@ -6,6 +6,36 @@ changelogs.
 
 ## [Unreleased]
 
+- Fit-content layout composes further (#276). In a fit-content Row with the
+  default `.Stretch` alignment, auto-height (`-1`) Container children now take
+  the Row's resolved height, so side-by-side panels match the tallest without
+  explicit heights; explicit `LAYOUT_SIZE_FIT_CONTENT` children still hug their
+  content. `LAYOUT_SIZE_FIT_CONTENT` (and `ui.sizing(width=fit_content())`) now
+  also applies to width on Row and Column Containers: a Column takes its widest
+  child, a Row its children plus gaps, with auto-width descendants deriving
+  natural width inside the boundary. `max_width` clamps the result; a Column
+  parent caps it at its width, while a Row parent applies its usual policy
+  (rigid by default, shrinkable with `compress_weight`). Results track
+  retained text changes in both directions. Includes
+  #270's Row text replay fix, which this rule extends to content-width leaves.
+
+- Custom controls can accept assistive-technology value actions (#271).
+  `Interaction_Scope_Options.semantic_actions` opts a scope owner into
+  `Increment`, `Decrement`, and numeric `Set_Value`; registering the scope
+  publishes them on the owner's semantics, and each request is delivered
+  through the new `interaction_semantic_action_next` (`ui.` and runtime) beside
+  ordinary scoped input. A custom Slider-role control such as a rotary knob is
+  now adjustable from screen-reader gestures, not only the keyboard. Scopes
+  that do not opt in, and built-in sliders (whose value actions remain
+  application domain operations), are unchanged. `testui.Input` gains
+  `semantic_numeric` / `semantic_has_numeric` for numeric `Set_Value`.
+
+- The Control Gallery now demonstrates those value actions in a custom rotary
+  output-gain control, sharing state with its standard slider. The control
+  supports pointer capture, keyboard adjustment, and assistive Increment,
+  Decrement, and Set_Value. Its sizing and the confirmation dialog use natural
+  content width and height from #276 instead of fixed dimensions.
+
 - Added a bounded, allocation-free transient-popup policy surface for enabled
   item navigation and Unicode case-insensitive prefix type-ahead. Built-in
   Select, Context Menu, and the copyable `select_parts` now share the landed

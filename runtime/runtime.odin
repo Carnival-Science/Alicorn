@@ -281,8 +281,9 @@ Grid_Item_Alignment :: enum u8 { Stretch, Start, Center, End, Baseline }
 
 // LAYOUT_SIZE_FIT_CONTENT is an opt-in Layout_Style width/height value.
 // Retained content-height measurement supports Row and Column Containers and
-// Scroll_Region viewports. Auto-height Row/Column descendants derive natural
-// height inside such a boundary; outside it, ordinary -1 dimensions retain
+// Scroll_Region viewports; content-width measurement supports Row and Column
+// Containers. Auto-size Row/Column descendants derive their natural size on the
+// same axis inside such a boundary; outside it, ordinary -1 dimensions retain
 // their existing allocation behavior.
 LAYOUT_SIZE_FIT_CONTENT :: f32(-2)
 
@@ -2220,6 +2221,12 @@ Interaction_Event_Record :: struct {
 }
 
 @(private)
+Interaction_Semantic_Action_Record :: struct {
+	owner: Node_ID,
+	request: Interaction_Semantic_Action,
+}
+
+@(private)
 Retained_After_Frame_Callback :: struct {
 	state: rawptr,
 	callback: Interaction_After_Frame_Proc,
@@ -2265,6 +2272,11 @@ Runtime :: struct {
 	// Queued input is consumed during the next description with current app data.
 	interaction_scopes: [dynamic]Retained_Interaction_Scope,
 	pending_interaction_scopes: [dynamic]Retained_Interaction_Scope,
+	// content_width_declared becomes true the first time a description
+	// declares a LAYOUT_SIZE_FIT_CONTENT width. Until then no content-width
+	// boundary can exist, so the content-width rules cost nothing.
+	content_width_declared: bool,
+	interaction_semantic_actions: [dynamic]Interaction_Semantic_Action_Record,
 	interaction_events: [dynamic]Interaction_Event_Record,
 	interaction_current_event_owner: Node_ID,
 	interaction_current_event: Interaction_Event,
@@ -2281,6 +2293,7 @@ Runtime :: struct {
 	interaction_after_frame: [dynamic]Retained_After_Frame_Callback,
 	dispatching_after_frame: [dynamic]Retained_After_Frame_Callback,
 	measure_states: map[Node_ID]Measure_State,
+	measure_request_trace: Measure_Request_Trace_State,
 	// Sparse column placement retains per-child resolved main sizes, offsets,
 	// bounds, and clips outside Node. It is created on the first eligible flow
 	// pass and released on retirement or runtime destruction.

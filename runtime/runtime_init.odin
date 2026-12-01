@@ -53,6 +53,7 @@ new_runtime :: proc(viewport: Rect, config := Runtime_Config{}) -> Runtime {
 	rt.interaction_scopes = make([dynamic]Retained_Interaction_Scope, 0, allocator=rt.persistent_allocator)
 	rt.pending_interaction_scopes = make([dynamic]Retained_Interaction_Scope, 0, allocator=rt.persistent_allocator)
 	rt.interaction_events = make([dynamic]Interaction_Event_Record, 0, allocator=rt.persistent_allocator)
+	rt.interaction_semantic_actions = make([dynamic]Interaction_Semantic_Action_Record, 0, allocator=rt.persistent_allocator)
 	rt.interaction_after_frame = make([dynamic]Retained_After_Frame_Callback, 0, allocator=rt.persistent_allocator)
 	rt.dispatching_after_frame = make([dynamic]Retained_After_Frame_Callback, 0, allocator=rt.persistent_allocator)
 	rt.restore_controls = make(map[Restore_Target]^Restore_Control_State, allocator=rt.persistent_allocator)
