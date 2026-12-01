@@ -79,4 +79,5 @@ test_issue248_webgpu_gradient_analytic_interior_oracle :: proc(t: ^testing.T) {
 		pixels, const_offset, bounds, gradient, report=false,
 	)
 	testing.expect(t, !passed && different == 1 && maximum == 2,
-		"the
+		"the analytic oracle should reject an incorrect interior gradient pixel")
+}

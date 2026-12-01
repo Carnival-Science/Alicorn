@@ -151,4 +151,4 @@ cost is not yet benchmarked.
 
 There is no consumer adoption study yet. An off-center audio-control highlight
 is the next visual dogfood target. Public API extraction still requires
-consumer value, accessibility appearance, and cros
+consumer value, accessibility appearance, and cross-backend evidence.

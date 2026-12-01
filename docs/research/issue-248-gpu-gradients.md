@@ -391,4 +391,4 @@ churn, breaks default WebGPU limits, or cannot match the established color
 contract, keep CPU tessellation or mark the specific GPU route NO-GO. Public
 API extraction remains a separate consumer-authoring and accessibility
 decision. Radial gradients are a separate renderer experiment and do not hold
-or expand the Phase A dec
+or expand the Phase A decision.
