@@ -183,7 +183,7 @@ layout_sparse_prepare :: proc(
 // measurement work here; their retained Measure bit is not a placement input.
 layout_sparse_needs_measure :: proc(rt: ^Runtime, parent: ^Node, child: ^Node) -> bool {
 	if rt == nil || parent == nil || child == nil { return false }
-	if parent.style.direction == .Column && layout_node_has_content_height(child) { return true }
+	if parent.style.direction == .Column && layout_node_uses_content_height(rt, child) { return true }
 	if node_has_text_product(child.kind, child.button_presentation) &&
 		!(parent.style.direction == .Row && layout_grow_weight_is_finite_positive(child.style.grow)) {
 		return true

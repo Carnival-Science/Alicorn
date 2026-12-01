@@ -3,6 +3,7 @@
 package ui
 
 import "core:testing"
+import "core:fmt"
 import alicorn "alicorn:runtime"
 
 // Issue #206: a padded fit-content `ui.panel` around a fixed-height label row
@@ -19,6 +20,7 @@ UI_FIT_PANEL_ROW_HEIGHT :: f32(18)
 UI_FIT_PANEL_SURFACE_HEIGHT :: f32(10)
 UI_FIT_PANEL_PADDING :: f32(4)
 UI_FIT_PANEL_FILL :: alicorn.Color{0.07, 0.09, 0.13, 1}
+UI_FIT_PANEL_TEST_FONT :: #load("../assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf")
 
 ui_fit_panel_wrapper :: enum { Column, Panel }
 
@@ -222,4 +224,148 @@ test_panel_fit_content_ruler_fixture_is_dpi_independent :: proc(t: ^testing.T) {
 			"the geometry surface should keep its logical height and scale pixels at dpi %.2f", dpi_scale)
 		alicorn.destroy_runtime(&rt)
 	}
+}
+
+UI_FIT_DIALOG_APP :: struct {
+	buffer: Text_Buffer,
+}
+
+UI_FIT_DIALOG_NODES :: struct {
+	anchor, unrelated_text, panel, title, column, row, field, scroll, actions, decoration: alicorn.Node_ID,
+}
+
+ui_fit_dialog_describe :: proc(rt: ^alicorn.Runtime, app: ^UI_FIT_DIALOG_APP) -> UI_FIT_DIALOG_NODES {
+	ctx, build := alicorn.begin_frame(rt)
+	if !build { return {} }
+	ids: UI_FIT_DIALOG_NODES
+	alicorn.container_begin(&ctx, .Root, key="ui-fit-dialog-root",
+		style=alicorn.layout_style(.Column, width=-1, height=-1, padding=8, gap=6))
+	ids.anchor = box(&ctx, key="ui-fit-dialog-anchor", size=18, fill=alicorn.Color{0.2, 0.24, 0.3, 1})
+	ids.unrelated_text = text(&ctx, "Unrelated status", key="ui-fit-dialog-unrelated-status", style=alicorn.layout_style(height=18))
+	if panel(&ctx, key="ui-fit-dialog-panel", padding=8, gap=6, clip=true,
+		fill=alicorn.Color{0.12, 0.15, 0.2, 1}, radius=8, label="Edit dialog") {
+		ids.panel = ctx.runtime.stack[len(ctx.runtime.stack)-1]
+		ids.title = text(&ctx, "Edit note", key="ui-fit-dialog-title", size=20)
+		if column(&ctx, key="ui-fit-dialog-content", width=-1, height=-1, gap=6) {
+			ids.column = ctx.runtime.stack[len(ctx.runtime.stack)-1]
+			if row(&ctx, key="ui-fit-dialog-input-row", width=-1, height=-1, gap=4, align=.Start) {
+				ids.row = ctx.runtime.stack[len(ctx.runtime.stack)-1]
+				field := text_field(&ctx, "Note", &app.buffer, key="ui-fit-dialog-field",
+					style=alicorn.layout_style(.Row, grow=1, min_width=28),
+					text_style=alicorn.Text_Style{overflow=.Wrap})
+				ids.field = field.node
+			}
+			if list, opened := virtual_list(&ctx, 40, 18, key="ui-fit-dialog-results", height=64, grow=0, label="Results") ; opened {
+				ids.scroll = list.scroll.id
+				for index in list.first..<list.last {
+					alicorn.container_begin(&ctx, .Virtual_Row, key=alicorn.key_pair(u64(index+1), 0xD1A10),
+						style=alicorn.layout_style(.Row, height=18))
+					_ = text(&ctx, "Result", key=alicorn.key_pair(u64(index+1), 0xD1A11), style=alicorn.layout_style(height=18))
+					alicorn.container_end(&ctx)
+				}
+			}
+			if row(&ctx, key="ui-fit-dialog-actions", width=-1, height=28, justify=.End) {
+				ids.actions = ctx.runtime.stack[len(ctx.runtime.stack)-1]
+				_ = text(&ctx, "Save", key="ui-fit-dialog-save", style=alicorn.layout_style(width=56, height=24))
+			}
+		}
+		ids.decoration = positioned_text(&ctx, "⋯", 202, 2, key="ui-fit-dialog-menu", width=18, height=20, decorative=true)
+	}
+	alicorn.container_end(&ctx)
+	alicorn.end_frame(&ctx)
+	return ids
+}
+
+@(test)
+test_public_ui_fit_content_dialog_reflows_after_retained_text_edit :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 270, 500})
+	defer alicorn.destroy_runtime(&rt)
+	if !alicorn.text_engine_load_font(&rt.text_engine, UI_FIT_PANEL_TEST_FONT) {
+		testing.expect(t, false, "public UI dialog fixture font should load")
+		return
+	}
+	rt.root_text_scale = 1.4
+	app := UI_FIT_DIALOG_APP{}
+	buffer_ok: bool
+	app.buffer, buffer_ok = text_buffer("Brief note", rt.persistent_allocator)
+	if !testing.expect(t, buffer_ok, "the app-owned dialog buffer should initialize") { return }
+	defer text_buffer_destroy(&app.buffer)
+	ids := ui_fit_dialog_describe(&rt, &app)
+	if !testing.expect(t, ids.panel != 0 && ids.field != 0 && ids.scroll != 0 && ids.actions != 0 && ids.decoration != 0,
+		"public panel, text-field, virtual-list, action-row, and positioned-text helpers should compose") { return }
+	initial_panel_height := rt.nodes[ids.panel].bounds.h
+	initial_action_y := rt.nodes[ids.actions].bounds.y
+	initial_field_lines := len(rt.nodes[ids.field].text_run.lines)
+	initial_field_height := rt.nodes[ids.field].bounds.h
+	initial_field_size := rt.nodes[ids.field].text_run.size
+	initial_anchor := rt.nodes[ids.anchor].bounds
+	initial_unrelated_text_bounds := rt.nodes[ids.unrelated_text].bounds
+	initial_unrelated_text_generation := rt.nodes[ids.unrelated_text].text_run_generation
+	initial_measure_execs := rt.stats.measure_nodes_executed
+	initial_layout_visits := rt.stats.layout_nodes_visited
+	initial_shapes := rt.stats.text_shape_requests
+	list := rt.nodes[ids.scroll]
+	testing.expect(t, rt.nodes[ids.title].text_run.size > 20 && initial_field_size > 14,
+		"public text helpers should honor the root's enlarged text scale")
+	testing.expect(t, list.bounds.h == 64 && list.scroll_viewport_height == 64 && list.scroll_content_height == 720,
+		"the public virtual-list helper should keep a bounded 64-unit viewport over its full logical extent")
+	testing.expect(t, rt.nodes[ids.decoration].parent == ids.panel && rt.nodes[ids.decoration].placement.width_mode != .Unset,
+		"the positioned decoration should be owned by the panel without entering its content flow")
+
+	long_note := "A longer saved note demonstrates ordinary wrapped text growth through a public dialog composition without computing any child heights by hand."
+	expected_grown_text := fmt.tprintf("%s%s", "Brief note", long_note)
+	if !testing.expect(t, alicorn.focus(&rt, ids.field) && alicorn.set_text_caret(&rt, ids.field, len(app.buffer.text)),
+		"the app-owned text field should accept focus and an end caret") { return }
+	change := alicorn.process_text_edit(&rt, ids.field, alicorn.Text_Edit{.Insert, long_note})
+	testing.expect(t, change.changed && rt.invalidated,
+		"a committed edit should request its normal retained text synchronization without a test-owned root invalidation")
+	alicorn.text_change_destroy(&rt, &change)
+	grown := ui_fit_dialog_describe(&rt, &app)
+	testing.expect(t, grown == ids && app.buffer.text == expected_grown_text,
+		"the next ordinary public description should preserve identities and synchronize the app-owned buffer")
+	grown_field := rt.nodes[grown.field]
+	grown_panel_height := rt.nodes[grown.panel].bounds.h
+	testing.expect(t, len(grown_field.text_run.lines) > initial_field_lines && grown_field.bounds.h > initial_field_height,
+		"wrapped text should gain lines and natural height inside the nested public Row")
+	testing.expect(t, grown_panel_height > initial_panel_height && rt.nodes[grown.actions].bounds.y > initial_action_y,
+		"natural height should propagate from the wrapped field through the dialog and reposition its following actions")
+	testing.expect(t, rt.nodes[grown.anchor].bounds == initial_anchor &&
+		rt.nodes[grown.unrelated_text].bounds == initial_unrelated_text_bounds &&
+		rt.nodes[grown.unrelated_text].text_run_generation == initial_unrelated_text_generation,
+		"unrelated siblings should keep their geometry and shaped-text products during the localized text change")
+	measure_delta := rt.stats.measure_nodes_executed-initial_measure_execs
+	layout_delta := rt.stats.layout_nodes_visited-initial_layout_visits
+	shape_delta := rt.stats.text_shape_requests-initial_shapes
+	testing.expectf(t, measure_delta > 0 && layout_delta > 0 && shape_delta == 1,
+		"localized text growth should remeasure and relayout its dependency path while shaping only the changed field (measure=%d layout=%d shapes=%d nodes=%d)",
+		measure_delta, layout_delta, shape_delta, len(rt.order))
+	grown_scroll := rt.nodes[grown.scroll]
+	testing.expect(t, grown_scroll.bounds.h == 64 && grown_scroll.scroll_content_height == 720,
+		"dialog growth must not expand the bounded scroll viewport or alter its logical extent")
+
+	// A retained-only editor replacement exercises shrinkage without changing
+	// any component declaration. Its ordinary text-edit invalidation drives the
+	// next app description just as a host text-input event does.
+	grown_action_y := rt.nodes[grown.actions].bounds.y
+	if !testing.expect(t, alicorn.set_text_selection(&rt, grown.field, 0, len(app.buffer.text)),
+		"the grown field should accept a full-range selection") { return }
+	shrink_change := alicorn.process_text_edit(&rt, grown.field, alicorn.Text_Edit{.Insert, "Done"})
+	testing.expect(t, shrink_change.changed && rt.invalidated, "replacing the note should request ordinary synchronization")
+	alicorn.text_change_destroy(&rt, &shrink_change)
+	shrunk := ui_fit_dialog_describe(&rt, &app)
+	testing.expect(t, shrunk == ids && app.buffer.text == "Done" && rt.nodes[shrunk.panel].bounds.h < grown_panel_height &&
+		rt.nodes[shrunk.actions].bounds.y < grown_action_y,
+		"wrapped text shrinkage should flow through the retained Row and move following actions back up")
+	shrunk_field_width := rt.nodes[shrunk.field].bounds.w
+	shrunk_field_height := rt.nodes[shrunk.field].bounds.h
+
+	// A normal host resize invalidates the app description; the same public
+	// declarations then reflow at the wider assigned content width.
+	rt.viewport = alicorn.Rect{0, 0, 380, 500}
+	alicorn.invalidate_root(&rt, "public dialog resize acceptance")
+	wider := ui_fit_dialog_describe(&rt, &app)
+	wide_field := rt.nodes[wider.field]
+	testing.expect(t, wider == ids && wide_field.bounds.w > shrunk_field_width &&
+		wide_field.bounds.h == shrunk_field_height,
+		"resizing the dialog should expand the field's assigned width without changing short text's natural height")
 }

@@ -726,11 +726,15 @@ widths, then the existing Row allocator assigns widths under the actual
 incoming constraint and width-dependent children are measured again at those
 exact widths. The Row height is the greatest resulting child height plus its
 vertical padding; horizontal gaps affect width allocation, not height. Width
-remains parent-provided or explicit. `min_height` and `max_height` clamp the
-measured result deterministically; explicit dimensions and ordinary `-1`
-externally allocated dimensions keep their existing policy. This bounded
-measurement does not recursively derive preferred sizes for arbitrary nested
-containers, and it does not measure unrealized virtual items.
+remains parent-provided or explicit. Within an explicit fit-content subtree,
+nested Row and Column Containers with an unspecified (`-1`) height also derive
+their natural height from direct flow children. Wrapped text in a Row keeps its
+natural measured height while the Row resolves its own height, then is placed
+against the resolved cross axis. Outside that subtree, ordinary `-1`
+externally allocated dimensions keep their existing policy. `min_height` and
+`max_height` clamp measured results deterministically; parent constraints can
+also cap them. This bounded tree measurement does not size unrealized virtual
+items or introduce content-sized width.
 
 For a `Scroll_Region`, the same sentinel derives the viewport from its declared
 `content_height`, then applies `min_height`/`max_height` and parent constraints.

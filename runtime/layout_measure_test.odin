@@ -952,9 +952,10 @@ test_content_height_row_uses_allocated_width_for_wrapped_children_and_tracks_res
 	testing.expect(t, row_ok && fixed_ok && wrapped_ok && measure_ok && wrapped_measure_ok,
 		"the content Row, fixed child, wrapped label, and retained measures should exist")
 	if row_ok && fixed_ok && wrapped_ok && measure_ok && wrapped_measure_ok {
-		expected_height := max(fixed.bounds.h, layout_unit_to_f32(wrapped_measure.result.size.height))+16
-		testing.expect(t, row.bounds.h == expected_height,
-			"a content Row should use the greatest measured child height plus its vertical padding, not sum horizontal children or gaps")
+		expected_height := min(180, max(fixed.bounds.h, layout_unit_to_f32(wrapped_measure.result.size.height))+16)
+		testing.expectf(t, row.bounds.h == expected_height,
+			"a content Row should use the greatest measured child height plus its vertical padding, not sum horizontal children or gaps (row=%.1f expected=%.1f fixed=%.1f text_measure=%.1f text_bounds=%.1f)",
+			row.bounds.h, expected_height, fixed.bounds.h, layout_unit_to_f32(wrapped_measure.result.size.height), wrapped.bounds.h)
 		testing.expect(t, len(wrapped.text_run.lines) > 1 && wrapped.bounds.w < 180,
 			"the wrapped label should be shaped at its allocated width inside the mixed fixed/content Row")
 		testing.expect(t, row_measure.cache_key.constraints.width.min == layout_unit_extent(220) &&

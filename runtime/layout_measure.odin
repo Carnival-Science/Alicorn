@@ -159,6 +159,22 @@ layout_node_has_content_height :: proc(node: ^Node) -> bool {
 	return node.kind == .Container && (node.style.direction == .Column || node.style.direction == .Row)
 }
 
+// An explicit fit-content boundary opts its descendants into natural main-axis
+// measurement. Within that bounded subtree, an ordinary auto-height Container
+// derives its height from its own direct children. Outside such a subtree,
+// negative dimensions keep the existing externally allocated/intrinsic policy.
+// The parent chain is the description tree, so this is a bounded recursive
+// dependency walk rather than a layout convergence pass.
+layout_node_uses_content_height :: proc(rt: ^Runtime, node: ^Node) -> bool {
+	if rt == nil || node == nil || node.adaptive_owner { return false }
+	if layout_node_has_content_height(node) { return true }
+	if node.kind != .Container || node.style.height >= 0 ||
+		(node.style.direction != .Column && node.style.direction != .Row) { return false }
+	parent, found := rt.nodes[node.parent]
+	if !found || parent == nil || node.parent == 0 { return false }
+	return layout_node_uses_content_height(rt, parent)
+}
+
 // layout_control_default_height combines independent theme preference,
 // minimum target size, and measured text/padding. An explicit authored height
 // bypasses this preference in layout_measure_intrinsic_size as before.
@@ -211,9 +227,11 @@ layout_node_min_height :: proc(rt: ^Runtime, node: ^Node) -> f32 {
 
 // Content signatures cover only realized descendants whose sizes contribute
 // to this measured container. Virtual lists contribute their declared extent
-// through the Scroll_Region node and never walk unrealized items.
-layout_measure_content_signature :: proc(rt: ^Runtime, node: ^Node) -> u64 {
-	if rt == nil || node == nil || !layout_node_has_content_height(node) { return 0 }
+// through the Scroll_Region node and never walk unrealized items. The caller
+// supplies the active boundary as the walk descends, avoiding an ancestor
+// search for every node in each recursive signature.
+layout_measure_content_signature_walk :: proc(rt: ^Runtime, node: ^Node, content_height_active: bool) -> u64 {
+	if rt == nil || node == nil || !content_height_active { return 0 }
 	h := hash_mix(1469598103934665603, node.layout_hash)
 	h = hash_mix(h, u64(node.kind))
 	h = hash_mix(h, u64(transmute(u32)node.scroll_content_height))
@@ -245,11 +263,25 @@ layout_measure_content_signature :: proc(rt: ^Runtime, node: ^Node) -> u64 {
 				h = hash_mix(h, u64(dependency in state.result.input_axis_dependencies ? 1 : 0))
 			}
 		}
-		if layout_node_has_content_height(child) {
-			h = hash_mix(h, layout_measure_content_signature(rt, child))
+		child_uses_content_height := false
+		if !child.adaptive_owner {
+			if layout_node_has_content_height(child) {
+				child_uses_content_height = true
+			} else if child.kind == .Container && child.style.height < 0 &&
+				(child.style.direction == .Column || child.style.direction == .Row) {
+				child_uses_content_height = true
+			}
+		}
+		if child_uses_content_height {
+			h = hash_mix(h, layout_measure_content_signature_walk(rt, child, true))
 		}
 	}
 	return h
+}
+
+layout_measure_content_signature :: proc(rt: ^Runtime, node: ^Node) -> u64 {
+	if rt == nil || node == nil || !layout_node_uses_content_height(rt, node) { return 0 }
+	return layout_measure_content_signature_walk(rt, node, true)
 }
 layout_content_child_constraints :: proc(
 	rt: ^Runtime,
@@ -273,7 +305,7 @@ layout_content_child_constraints :: proc(
 	if child.style.height >= 0 {
 		assigned_height := clampf(child.style.height, min_height, child.style.max_height)
 		height = layout_axis_constraint_normalize(assigned_height, assigned_height)
-	} else if layout_node_has_content_height(child) && !parent_constraints.height.unbounded_max {
+	} else if layout_node_uses_content_height(rt, child) && !parent_constraints.height.unbounded_max {
 		max_height := layout_unit_to_f32(parent_constraints.height.max)
 		if child.style.max_height >= 0 { max_height = minf(max_height, child.style.max_height) }
 		height = layout_axis_constraint_normalize(min_height, max_height)
@@ -314,7 +346,7 @@ layout_content_row_assigned_child_constraints :: proc(
 	if child.style.height >= 0 {
 		assigned_height := clampf(child.style.height, min_height, child.style.max_height)
 		height = layout_axis_constraint_normalize(assigned_height, assigned_height)
-	} else if layout_node_has_content_height(child) && !parent_constraints.height.unbounded_max {
+	} else if layout_node_uses_content_height(rt, child) && !parent_constraints.height.unbounded_max {
 		max_height := layout_unit_to_f32(parent_constraints.height.max)
 		if child.style.max_height >= 0 { max_height = minf(max_height, child.style.max_height) }
 		height = layout_axis_constraint_normalize(min_height, max_height)
@@ -379,7 +411,15 @@ layout_measure_content_height :: proc(rt: ^Runtime, node: ^Node, constraints: La
 			append(&children, child_id)
 			// Resolve an intrinsic main-axis ideal first. This pass deliberately
 			// leaves non-explicit widths unbounded so a wrapped label does not
-			// mistake the full Row proposal for its natural width.
+			// mistake the full Row proposal for its natural width. A grow child
+			// without compression has an allocator ideal equal to its minimum, so
+			// measuring its full subtree here cannot affect the allocation. Defer
+			// that child to the assigned-width pass below; otherwise alternating
+			// nested content Rows repeatedly measure the same subtree at every
+			// ancestor before and after width allocation.
+			row_width_is_definite := !content_constraints.width.unbounded_max || node.style.width >= 0
+			uncompressed_grow := layout_grow_weight_is_finite_positive(child.style.grow) && child.style.compress_weight <= 0
+			if row_width_is_definite && uncompressed_grow { continue }
 			_ = layout_measure_node(rt, child, layout_authored_child_constraints(rt, child))
 		}
 		realized_children = len(children)
@@ -677,7 +717,7 @@ layout_measure_node :: proc(
 	}
 	result := Measure_Result{size=layout_measure_intrinsic_size(rt, node)}
 	content_height: Layout_Unit = 0
-	if layout_node_has_content_height(node) {
+	if layout_node_uses_content_height(rt, node) {
 		content_height = layout_measure_content_height(rt, node, constraints)
 		style_constraint := layout_axis_constraint_normalize(node.style.min_height, node.style.max_height)
 		result.size.height = layout_measure_constrain_axis(content_height, style_constraint)
@@ -688,7 +728,7 @@ layout_measure_node :: proc(
 	// when the content's natural extent is smaller.
 	result.size.width = layout_measure_constrain_axis(result.size.width, constraints.width)
 	result.size.height = layout_measure_constrain_axis(result.size.height, constraints.height)
-	if layout_node_has_content_height(node) {
+	if layout_node_uses_content_height(rt, node) {
 		kind := "Column children"
 		if node.kind == .Scroll_Region { kind = "scroll extent" }
 		else if node.style.direction == .Row { kind = "Row children; cross-axis maximum" }
@@ -743,7 +783,7 @@ layout_measure_propagate_parent_size_change :: proc(rt: ^Runtime, child_id: Node
 	parent_axes := layout_map_child_size_change(child_state.parent_size_dependencies, child_axes)
 	if parent_axes == {} { return }
 	parent, parent_ok := rt.nodes[child.parent]
-	if !parent_ok || parent == nil || !layout_node_has_content_height(parent) { return }
+	if !parent_ok || parent == nil || !layout_node_uses_content_height(rt, parent) { return }
 	record_trace(rt, .Measure, parent.id, fmt.tprintf("parent size depends on child %d: child axes %v map to parent axes %v",
 		child_id, child_axes, parent_axes))
 	parent_state := rt.measure_states[parent.id]
@@ -827,8 +867,15 @@ layout_text_measure_constraints :: proc(rt: ^Runtime, parent: ^Node, child: ^Nod
 		width = layout_axis_constraint_normalize(assigned_width, assigned_width)
 	}
 	if child.style.height < 0 && parent.style.direction == .Row {
-		assigned_height := clampf(cross_size, layout_node_min_height(rt, child), child.style.max_height)
-		height = layout_axis_constraint_normalize(assigned_height, assigned_height)
+		if layout_node_uses_content_height(rt, parent) {
+			// A content-height Row needs the text's natural wrapped height as an
+			// input. Its final cross-axis placement can still stretch the child
+			// after the Row has resolved its own height.
+			height = layout_axis_constraint_normalize(layout_node_min_height(rt, child), child.style.max_height)
+		} else {
+			assigned_height := clampf(cross_size, layout_node_min_height(rt, child), child.style.max_height)
+			height = layout_axis_constraint_normalize(assigned_height, assigned_height)
+		}
 	}
 	return Layout_Constraints{width=width, height=height}
 }
