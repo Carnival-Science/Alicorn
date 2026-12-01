@@ -4,75 +4,575 @@ All notable Alicorn releases are recorded here. The project release notes are
 consolidated in this file; vendored components retain their own upstream
 changelogs.
 
-## [Unreleased]
+## [0.2.4] - Unreleased
 
-- Fit-content layout composes further (#276). In a fit-content Row with the
-  default `.Stretch` alignment, auto-height (`-1`) Container children now take
-  the Row's resolved height, so side-by-side panels match the tallest without
-  explicit heights; explicit `LAYOUT_SIZE_FIT_CONTENT` children still hug their
-  content. `LAYOUT_SIZE_FIT_CONTENT` (and `ui.sizing(width=fit_content())`) now
-  also applies to width on Row and Column Containers: a Column takes its widest
-  child, a Row its children plus gaps, with auto-width descendants deriving
-  natural width inside the boundary. `max_width` clamps the result; a Column
-  parent caps it at its width, while a Row parent applies its usual policy
-  (rigid by default, shrinkable with `compress_weight`). Results track
-  retained text changes in both directions. Includes
-  #270's Row text replay fix, which this rule extends to content-width leaves.
+Alicorn is an experimental native GUI runtime for Odin. v0.2.4 makes ordinary
+authoring go further without new frameworks:
+- **Layout:** fit-content layout now composes in both axes.
+- **Custom controls:** they get public pointer capture and assistive-technology
+  value actions.
+- **Styling and paint:** state transitions, typed style inspection, GPU
+  gradients and shadows, and color emoji are added as bounded, opt-in features.
+- **Performance:** the ordinary measurement path is linear again, and features
+  an application does not use cost it nothing.
+- **Flagship demo:** the Control Gallery is rebuilt as the Signal Workbench,
+  built only from these public APIs.
 
-- Custom controls can accept assistive-technology value actions (#271).
+SDL_GPU remains the default and visual reference; the hosted WebGPU renderer
+stays opt-in.
+
+Compare: [v0.2.3...master](https://github.com/Carnival-Science/Alicorn/compare/v0.2.3...master).
+This section covers every commit from the v0.2.3 tag through `970b18a`. The
+complete ledger is at the end.
+
+### Highlights
+
+- **The Control Gallery is now the Signal Workbench
+  ([#181](https://github.com/Carnival-Science/Alicorn/issues/181), [#270](https://github.com/Carnival-Science/Alicorn/pull/270)).**
+  - **Opening page:** a scrubbable retained waveform, rotary knobs, motion-driven
+    meters, and transport.
+  - **Three treatments:** Ember, Paper, and Hardware are complete registered
+    themes. They differ in typography, density, corners, control anatomy,
+    materials, and state transitions over one shared application state.
+  - **Built from public APIs only:** scoped pointer capture, semantic value
+    actions, content-sized width, fit-content stretch, retained motion, and
+    retained geometry. There is no private runtime hook and no manual sizing
+    arithmetic.
+  - **Recorded from the native window:** a 60 fps recording with a
+    reproducibility manifest.
+  - **Found a real runtime defect:** a stale text measurement, fixed below.
+- **Fit-content layout composes in both axes.**
+  - **Nested heights ([#240](https://github.com/Carnival-Science/Alicorn/issues/240), [#263](https://github.com/Carnival-Science/Alicorn/pull/263)):**
+    nested auto-height Rows and Columns derive natural height inside an explicit
+    fit-content boundary.
+  - **Stretch ([#276](https://github.com/Carnival-Science/Alicorn/issues/276), [#278](https://github.com/Carnival-Science/Alicorn/pull/278)):**
+    fit-content Rows stretch auto-height children to the tallest sibling.
+  - **Content width (#276, #278):** `LAYOUT_SIZE_FIT_CONTENT` now applies to
+    width.
+  - **No solver:** these are tree-shaped measurement rules, not a constraint
+    solver.
+- **Custom controls are first-class.**
+  - **Interaction primitives ([#220](https://github.com/Carnival-Science/Alicorn/issues/220), [#234](https://github.com/Carnival-Science/Alicorn/issues/234), [#239](https://github.com/Carnival-Science/Alicorn/issues/239), [#241](https://github.com/Carnival-Science/Alicorn/issues/241), [#242](https://github.com/Carnival-Science/Alicorn/issues/242)):**
+    scoped pointer capture, display-scale and viewport queries, custom notice
+    cards, live-region and clock queries, Menu collections, and focusable
+    descendant enumeration.
+  - **Value actions ([#271](https://github.com/Carnival-Science/Alicorn/issues/271), [#277](https://github.com/Carnival-Science/Alicorn/pull/277)):**
+    a custom Slider-role control such as a rotary knob can opt into screen-reader
+    Increment, Decrement, and Set_Value.
+- **Richer semantics and accessibility checks.**
+  - **New roles:** radio, progress, and table, with collection ownership mapped
+    to AccessKit natives.
+  - **Pattern checks ([#238](https://github.com/Carnival-Science/Alicorn/issues/238)):**
+    reusable Radio_Group, static Table, and interactive Data_Grid checks.
+  - **Pointer buttons:** back and forward pointer buttons are exposed.
+- **Styling and paint grew, as opt-in features.**
+  - **Button state transitions ([#249](https://github.com/Carnival-Science/Alicorn/issues/249)):**
+    animated transitions for focused, selected, hovered, pressed, and disabled
+    states.
+  - **Style tooling ([#252](https://github.com/Carnival-Science/Alicorn/issues/252)):**
+    passive computed-style snapshots and typed style candidates.
+  - **Appearance revisions ([#232](https://github.com/Carnival-Science/Alicorn/issues/232)):**
+    keyed regions now repaint correctly after appearance changes.
+  - **Effects ([#248](https://github.com/Carnival-Science/Alicorn/issues/248)):**
+    multi-stop and radial GPU gradients, and shader-backed independent shadows
+    ([#255](https://github.com/Carnival-Science/Alicorn/pull/255), [#256](https://github.com/Carnival-Science/Alicorn/pull/256)).
+  - **Strokes:** antialiased retained stroke paths for geometry surfaces.
+  - **Emoji:** optional deterministic Twemoji color fallback.
+- **The ordinary path is fast again ([#265](https://github.com/Carnival-Science/Alicorn/issues/265), [#267](https://github.com/Carnival-Science/Alicorn/pull/267)).**
+  - **Linear measurement:** executed measurements are linear in realized nodes.
+    A depth-32 tree went from 594 measurements to linear.
+  - **Fast paths:** adaptive walks are skipped when no adaptive owner exists.
+  - **Measured and guarded:** signature scaling is measured and guarded, and
+    measurement-key reuse is traced.
+  - **New features stay free:** content-width checks cost nothing until an
+    application declares a content-width container.
+- **Host robustness ([#264](https://github.com/Carnival-Science/Alicorn/pull/264)).**
+  - **Shortcut remaps:** native hosts gained a rebind point, so remapped
+    shortcuts update Windows menu text and macOS key equivalents.
+  - **Plugin devices:** the plugin host scopes device-loss callbacks to device
+    generations and hardens device setup waits.
+
+### Added
+
+**Layout**
+
+- **Content-sized width ([#276](https://github.com/Carnival-Science/Alicorn/issues/276)).**
+  `width=LAYOUT_SIZE_FIT_CONTENT` on a Row or Column Container, or
+  `ui.sizing(width=fit_content())` (previously rejected), measures natural width
+  from direct flow children:
+  - **Natural width:** a Column takes its widest child; a Row takes its children
+    plus gaps.
+  - **Descendants:** auto-width Row/Column descendants derive natural width
+    inside the boundary.
+  - **Positioned children:** never contribute.
+  - **Clamping:** `min_width`/`max_width` clamp the result.
+  - **Parent cap:** a Column parent caps it at its width, while a Row parent
+    applies its usual rigid, `compress_weight`, or `grow` policy.
+  - **Height:** is then measured at the resolved width.
+  - **Retained updates:** the container tracks text changes in both directions.
+- **Stretch inside fit-content Rows (#276).** In a fit-content Row with
+  `.Stretch` alignment, an auto-height (`-1`) Container child is placed at the
+  Row's resolved height, and its `grow` children share the extra space. Explicit
+  `LAYOUT_SIZE_FIT_CONTENT` children still hug their content.
+- **Nested fit-content heights ([#240](https://github.com/Carnival-Science/Alicorn/issues/240)).**
+  Inside an explicit fit-content boundary, ordinary auto-height Row and Column
+  Containers derive their height from their own flow children. Row text is
+  measured at its allocated width, with its natural height available to the Row.
+- **Positioned children can fill their owner's width.**
+  `Positioned_Width_Mode.Fill_Available` measures a positioned child against the
+  owner's remaining content width.
+
+**Input and interaction**
+
+- **Public interaction primitives
+  ([#220](https://github.com/Carnival-Science/Alicorn/issues/220), [#234](https://github.com/Carnival-Science/Alicorn/issues/234), [#239](https://github.com/Carnival-Science/Alicorn/issues/239), [#241](https://github.com/Carnival-Science/Alicorn/issues/241), [#242](https://github.com/Carnival-Science/Alicorn/issues/242)).**
+  - **Scoped pointer capture:** an interaction scope can claim the pointer
+    sequence it just consumed (`ui.pointer_capture_begin` / `_release`), and
+    receive Move/Up/Cancel even outside its bounds.
+  - **Display scale and viewport:** `ui` queries for both.
+  - **Notice cards:** an optional notice card presentation callback
+    (`notice_set_presentation`).
+  - **Live regions and clock:** queries for live-region annotation and the
+    Runtime clock.
+  - **Menus:** Menu semantic collections.
+  - **Focus:** a caller-buffer query for focusable descendants.
+  - **Scrollbars:** a per-region scrollbar thumb color role.
+  - **Grids:** Grid and Grid_Cell semantic projection.
+- **Assistive-technology value actions for custom controls ([#271](https://github.com/Carnival-Science/Alicorn/issues/271)).**
   `Interaction_Scope_Options.semantic_actions` opts a scope owner into
-  `Increment`, `Decrement`, and numeric `Set_Value`; registering the scope
-  publishes them on the owner's semantics, and each request is delivered
-  through the new `interaction_semantic_action_next` (`ui.` and runtime) beside
-  ordinary scoped input. A custom Slider-role control such as a rotary knob is
-  now adjustable from screen-reader gestures, not only the keyboard. Scopes
-  that do not opt in, and built-in sliders (whose value actions remain
-  application domain operations), are unchanged. `testui.Input` gains
-  `semantic_numeric` / `semantic_has_numeric` for numeric `Set_Value`.
+  `Increment`, `Decrement`, and numeric `Set_Value`:
+  - **Advertising:** registering the scope publishes the actions on the owner's
+    semantics, in either call order.
+  - **Delivery:** each request arrives through `interaction_semantic_action_next`
+    (runtime and `ui.`) beside ordinary scoped input.
+  - **Rejection:** a request the scope accepts but cannot receive (no number, a
+    non-finite value, a full queue) fails instead of reaching the application
+    queue.
+  - **Withdrawal:** permission is checked again when the request is consumed.
+  - **Opt-in only:** scopes that do not opt in, and built-in sliders, are
+    unchanged.
+  - **testui:** `testui.Input` gains `semantic_numeric` and
+    `semantic_has_numeric`.
+- **Pointer buttons.** Pointer back and forward buttons are available as
+  `POINTER_BUTTON_BACK` and `POINTER_BUTTON_FORWARD`, mapped from SDL X1/X2 and
+  browser button indices 3/4. They reach `on_pointer` without pressing or
+  focusing retained controls.
+- **`ui` facade additions.** `ui.run` key callback types; theme color
+  resolution; and scoped composition helpers.
+- **Transient popups.** A shared, allocation-free transient-popup policy for
+  enabled-item navigation and Unicode case-insensitive prefix type-ahead. It is
+  used by built-in Select and Context Menu and by the copyable `select_parts`
+  ([#222/#224 record](docs/research/issue-222-transient-popup-policy.md)).
 
-- The Control Gallery demonstrates those value actions on its rotary knobs:
-  the Signal Workbench and the three treatment cards on Motion & themes share
-  one value, adjustable by pointer capture, keyboard, or assistive Increment,
-  Decrement, and Set_Value. Knob columns and the confirmation dialog use
-  natural content width, and the Workbench panels and treatment cards share
-  heights through fit-content stretch (#276), replacing estimated widths and
-  coordinated heights.
+**Semantics and accessibility testing**
 
-- Added a bounded, allocation-free transient-popup policy surface for enabled
-  item navigation and Unicode case-insensitive prefix type-ahead. Built-in
-  Select, Context Menu, and the copyable `select_parts` now share the landed
-  roving-focus rules; Select and `select_parts` also share type-ahead buffering,
-  disabled-item filtering, wraparound matching, and prefix restart behavior.
-  Popup lifecycle, focus restoration, dismissal, reveal, and command-palette
-  search remain owned by their controls because their input and identity models
-  differ. See the [#222/#224 research record](docs/research/issue-222-transient-popup-policy.md).
-- Added optional deterministic Twemoji 17.0.3 color emoji through the existing
-  Runtime font fallback and RGBA glyph atlas. Importing `alicorn:emoji` adds the
-  pinned COLRv0 font only to that application; it registers one face for UI
-  and monospace roles without changing Unicode text, editor state, or the
-  default host asset set. Prepending it now invalidates resolved runs in the
-  affected font role, while appending still refreshes only unresolved runs.
-  Added regressions for color pixels, supported emoji sequences, VS15 text
-  presentation, late registration against a fresh-Runtime oracle, grapheme
-  carets, mixed-text wrapping, idempotent registration, and fallback priority.
-- Added opt-in animated Button styling for focused, selected, hovered, pressed,
-  and disabled states. Recipes can independently transition compatible surface
-  fills, opacity, and decorative translation with a timed easing or the
-  existing retained spring response. Tracks share the retained motion owner,
-  scheduler, and paint-only update path; incompatible fills and accessibility
-  overrides snap to the resolved style. Gradients, shadows, and scale remain
-  outside this feature.
-- Added deterministic Runtime regressions for independent property responses,
-  continuous interruption and reversal, state precedence, Reduced Motion,
-  owner retirement, paint-only stage work, and settled idle, plus TestUI and
-  native SDL scheduler coverage.
-- Kept style-transition state sparse: ordinary motion owners gain an 8-byte
-  pointer instead of carrying the 584-byte optional transition payload. Added
-  defined handoff when explicit motion retargets an active style spring, and
-  resolve simultaneous state changes independently for each property.
-- Added an explicit `.Immediate` state-transition policy that masks lower-
-  precedence animation, plus regressions for its interaction with legacy hover
-  fill policy and the shared 1,024 retained-motion-owner limit.
+- **New roles.** Radio, progress, and table roles: `Radio_Button`,
+  `Radio_Group`, `Progress`, `Table`, `Table_Row`, `Table_Cell`,
+  `Table_Column_Header`, `Table_Row_Header`.
+  - **Mapping:** they map to AccessKit natives.
+  - **Collections:** `Radio_Group`, `Table`, and `Table_Row` own collections.
+  - **Values:** `Progress` publishes through `semantic_numeric_range`.
+- **Pattern checks ([#238](https://github.com/Carnival-Science/Alicorn/issues/238)).**
+  testui pattern kinds `.Radio_Group`, static `.Table`, and interactive
+  `.Data_Grid`, with positive fixtures and twelve fault controls, including
+  "advertised but not performable" action cases.
+- **Geometry and text checks.** testui geometry checks, and visible-text checks
+  across retained descendants.
+
+**Styling, paint, and text**
+
+- **Animated Button styling ([#249](https://github.com/Carnival-Science/Alicorn/issues/249)).**
+  Opt-in transitions for focused, selected, hovered, pressed, and disabled
+  states.
+  - **Tracks:** recipes can independently transition compatible surface fills,
+    opacity, and decorative translation.
+  - **Timing:** each track uses a timed easing or the retained spring response.
+  - **Shared machinery:** tracks share the retained motion owner, scheduler, and
+    paint-only update path.
+  - **Snapping:** incompatible fills and accessibility overrides snap.
+  - **Immediate:** an explicit `.Immediate` policy masks lower-precedence
+    animation.
+  - **Sparse state:** ordinary motion owners gain an 8-byte pointer instead of
+    the 584-byte transition payload.
+- **Typed style tooling ([#252](https://github.com/Carnival-Science/Alicorn/issues/252)).**
+  - **Computed-style snapshots:** passive and inspection-only.
+  - **Typed style candidates:** a bounded developer-tooling prototype, exercised
+    by the gallery's appearance editor. Candidates adopt the last good result
+    and supersede stale requests.
+- **Appearance revisions ([#232](https://github.com/Carnival-Science/Alicorn/issues/232)).**
+  Keyed regions track an appearance revision, so a cached region body repaints
+  after theme, contrast, or transparency changes. The style-composition
+  prototype for [#245](https://github.com/Carnival-Science/Alicorn/issues/245)
+  ended NO-GO for a public composition API.
+- **GPU gradients ([#248](https://github.com/Carnival-Science/Alicorn/issues/248)).**
+  - **Kinds:** multi-stop linear and radial gradients.
+  - **Backends:** shader paths on SDL_GPU (D3D12, Vulkan, Metal) and WebGPU,
+    plus a CPU reference oracle.
+  - **Validation:** narrow-stop and close-stop validation, and preserved radial
+    field coordinates.
+- **Independent shadows ([#256](https://github.com/Carnival-Science/Alicorn/pull/256)).**
+  Bounded, shader-backed inner and outer surface shadows, with generated
+  DXIL/SPIR-V artifacts. CPU tessellation is retained only for reference
+  validation.
+- **Antialiased stroke paths.** Retained GPU geometry surfaces can draw
+  antialiased stroke paths. Optional stroke data lives outside retained nodes,
+  and tessellation scratch is bounded.
+- **Color emoji.** Optional deterministic Twemoji 17.0.3 color emoji through
+  `alicorn:emoji`. It adds a pinned COLRv0 face to the Runtime fallback chain
+  and RGBA atlas, only for applications that import it. Prepending it
+  invalidates resolved runs in the affected font role.
+
+**Gallery and examples**
+
+- **Signal Workbench Control Gallery ([#270](https://github.com/Carnival-Science/Alicorn/pull/270)).**
+  - **Shell:** a sidebar, which becomes a top bar below 720 units.
+  - **Workbench page:** a retained waveform with a scrubbable playhead, three
+    rotary knobs, gradient meters moved by retained motion, and transport.
+  - **Treatments:** Ember, Paper, and Hardware are complete registered themes
+    with typed specs.
+  - **Pages:**
+    - Controls: one settings panel.
+    - Collections: a 500-take virtual file browser, a sortable preset grid,
+      document tabs, drag reorder, and a session log.
+    - Surfaces: an XY filter pad, shapes, gradients, a retained spectrum, and a
+      split pane.
+    - Overlays: a content-sized dialog, a context menu, a tooltip, and custom
+      notice cards.
+    - Motion & themes: three live treatment cards bound to one state, plus the
+      appearance editor behind an Inspector toggle.
+    - Components: AliKit.
+  - **Shared values:** knobs accept keys, captured drags, and screen-reader
+    value actions, and every view of a shared value agrees after input.
+  - **Review flags:** `--theme`, `--section`, `--text-scale`, `--reduce-motion`,
+    `--dialog`, and `--smoke`.
+  - **Recording:** a 60 fps native recording, a README preview, and a
+    reproducibility manifest.
+- **Live AliKit showcase.** The gallery's Components page renders real AliKit
+  components: progress, segmented, radio group, notices, and dialog.
+- **Async loading example.** `examples/03_async_list` demonstrates progressive
+  asynchronous loading.
+
+**Tooling**
+
+- **AliKit bootstrap.** `tools/bootstrap_alikit.ps1` and
+  `tools/bootstrap_alikit.sh` check out the AliKit revision pinned by the
+  gallery's `dependencies.lock.json` (see Changed).
+- **Benchmark baseline.** `benchmarks/ordinary_path` is a headless baseline: the
+  #229 Scratchpad scene, the #190 realized-row root at 1,000 and 3,000 rows, and
+  an audio-mixer console. It reports p50/p95/p99 per runtime stage plus
+  deterministic work counters.
+- **Layout benchmark.** `benchmarks/layout_composition` adds deep and wide
+  fit-content workloads.
+
+### Changed
+
+- **AliKit dependency.** The gallery's AliKit dependency is reproducible from
+  its lock:
+  - **Default checkout:** `.deps/alicorn-kit` must be at the locked revision and
+    clean, including untracked files.
+  - **Bootstrap:** it never discards local work.
+  - **No implicit sibling:** the old `../alicorn-kit` fallback is removed.
+  - **Overrides:** `-AliKitRoot`, `--alikit-root`, and `ALIKIT_ROOT` remain
+    explicit overrides that only warn.
+  - **CI:** both foundation workflows run the bootstrap.
+  - **Core independence:** only the gallery imports AliKit; the core runtime
+    stays independent.
+- **Scope routing.** Focused component interaction scopes now receive keys
+  before the default scroll handling.
+- **Documentation site.** The site moved to its own repository and is published
+  at carnival-science.github.io/alicorn-website. The former Pages URL redirects,
+  including deep links. The AliKit component catalog was consolidated into that
+  site before the move.
+- **Release history.** README and docs index entries are synced through v0.2.3.
+
+### Fixed
+
+- **Stale Row text measurement.** Retained dirty measurement replayed a Row text
+  leaf's previous-content width, so a wider value wrapped and stayed wrapped. A
+  centred caption could break one character per line.
+  - **Fix:** an auto-width, non-growing Row text leaf is replayed with the Row's
+    unbounded request.
+  - **Unchanged:** authored minimum and maximum, explicit, grow, compress, and
+    positioned widths are replayed as before.
+  - **Found and tested:** the gallery's knob captions exposed it. It is pinned
+    by runtime and gallery regressions, and occurred both before and after #267.
+- **Natural-width cache equivalence.** A forced natural-width request could be
+  served a cached wrapped result, because the measurement mode is not part of
+  the cache key. It now reuses a result only when the retained run was shaped
+  unbounded. This also covers grid tracks and positioned labels.
+- **Scroll regions.** Scroll regions move retained content again.
+- **Positioned children.** Positioned child extents refresh when their content
+  changes.
+- **Controlled text fields.** They refresh their measurement input after edits.
+- **Scoped capture and modals.** Scoped pointer capture is cancelled at a modal
+  boundary, and capture stays valid across resize.
+- **Transient popups.** Type-ahead was hardened (buffering, disabled-item
+  filtering, wraparound, prefix restart).
+- **Emoji fallback.** Text runs are invalidated when the preferred fallback face
+  changes.
+- **Gradients.** Multi-stop edge cases, narrow-stop and close-stop WebGPU
+  readback, radial pixel-oracle blending, radial sample alignment with
+  rounded-mesh bounds, and radial field coordinates.
+- **Strokes.** Stroke path tessellation scratch is now bounded.
+- **Menus.**
+  - **Rebind point:** native hosts gained a rebind point for runtime shortcut
+    remaps, so Windows menu text and macOS key equivalents update.
+  - **Chords:** pending chords are cancelled synchronously at the rebind
+    request.
+  - **Refresh:** menu refresh is drained before the host waits for input.
+- **Plugin host.**
+  - **Setup waits:** device setup no longer reports a completed request as a
+    timeout. Each request has its own timeout budget.
+  - **Accessibility callbacks:** optional accessibility callbacks are guarded.
+  - **Device loss:** callbacks are scoped to the installed device generation. A
+    device lost during installation is rejected, and later losses are kept.
+- **Gallery.**
+  - Restored native interaction and scrolling.
+  - Adapted layouts to compact windows.
+  - Resolved `theme.json` from the executable location.
+  - Superseded stale typed-style candidates.
+  - Kept the three treatment previews' shared value in agreement: semantics are
+    published after input, and a bounded corrective description runs.
+  - Hardware secondary text is larger and has 5.5:1 contrast.
+  - Scrubbing no longer stops transport.
+- **ordinary_path benchmark.** The Scratchpad typing step no longer wraps its
+  edit position to −1.
+
+### Performance and measurement
+
+- **Linear ordinary measurement ([#265](https://github.com/Carnival-Science/Alicorn/issues/265), [#267](https://github.com/Carnival-Science/Alicorn/pull/267)).**
+  A content child was measured by its parent against the outer height maximum
+  and again by layout against the inner space, so every level remeasured its
+  subtree (594 measurements for a 67-node, depth-32 tree). A result whose
+  retained floor fits the requested maximum is now reused, so executed
+  measurements are linear. Adaptive walks are skipped entirely when no adaptive
+  owner exists.
+- **Signature scaling.** Measured and guarded: flat fit-content rows do not
+  recursively visit fixed-height children. Stale-descendant floor-hit
+  regressions are added.
+- **Trace compatibility.** The #265 trace distinguishes measurement-key reuse
+  from a natural-width shaping miss.
+- **Content-width cost.** Content-width rules cost nothing until a description
+  declares a content-width container. Measured against master with
+  `benchmarks/layout_composition` and `benchmarks/ordinary_path`, depth-32 trees
+  are within ±3%, and every work counter is unchanged.
+- **Ledger.** The [#265 research record](docs/research/issue-265-ordinary-path.md)
+  separates linear executed-measurement counts from total stage complexity, and
+  records native SDL_GPU, D3D12, and Vulkan Scratchpad-shaped results.
+
+### Validation
+
+- **Runtime:** `odin test runtime` passes 620/620. The gallery passes 20/20,
+  `testui` 58/58, and `ui` 65/65. `tools/test.ps1` (foundation) passes, with the
+  AccessKit UIA check skipped locally for environmental reasons; CI runs it.
+- **Gallery:** smoke mode reports `gallery_smoke sections 7 modal true ok true`.
+  It was checked at the default size, at 836×660 and 436×600, and at 1.5× text,
+  in all three treatments.
+- **Hosted acceptance:** the #248 gradients and shadows passed hosted acceptance
+  on SDL_GPU D3D12, Vulkan, and Metal and on WebGPU. Physical M1 effects
+  acceptance and native Metal emoji readback are recorded.
+
+### Dependencies and toolchain
+
+- **Toolchain:** Odin `dev-2026-11` in CI, `dev-2026-11-nightly` locally;
+  SDL 3.4.20; vendored Runa 1.5.3; AccessKit C ABI 0.23.1.
+- **AliKit:** pinned at `58e8e01` by
+  `examples/08_control_gallery/dependencies.lock.json` (gallery only).
+- **Emoji:** Twemoji 17.0.3 (COLRv0), vendored for the optional `alicorn:emoji`
+  package.
+
+### Scope and known limitations
+
+- **Release work:** [#270](https://github.com/Carnival-Science/Alicorn/pull/270)
+  (the gallery) and [#269](https://github.com/Carnival-Science/Alicorn/pull/269)
+  (grouped Select and consumer acceptance) are open release work. The release
+  ledger is [#262](https://github.com/Carnival-Science/Alicorn/issues/262).
+- **Built-in slider value actions ([#279](https://github.com/Carnival-Science/Alicorn/issues/279)).**
+  They remain application domain operations, and `ui.run` applications do not
+  apply them yet.
+- **Gallery-found gaps:**
+  - `split_divider` color ([#272](https://github.com/Carnival-Science/Alicorn/issues/272));
+  - paint on curved shapes ([#273](https://github.com/Carnival-Science/Alicorn/issues/273));
+  - only two font roles and no italic ([#274](https://github.com/Carnival-Science/Alicorn/issues/274));
+  - the activating click on Windows ([#275](https://github.com/Carnival-Science/Alicorn/issues/275)).
+- **#248 effects:** gradients and shadows are bounded integrations. Physical GPU
+  performance, DPI, consumer adoption, and a public effects API stay open under
+  #248. The WebGPU browser readback job still fails as tracked in #248/#258.
+- **#245 and #247:** public style composition (#245) and compound shapes (#247)
+  are NO-GO; their research records explain why.
+- **Unverified:** fractional DPI, a live screen-reader session, and native
+  macOS/Linux visual inspection of the gallery.
+
+### Merged pull requests
+
+- [#254 — Validate retained issue 248 paint effects](https://github.com/Carnival-Science/Alicorn/pull/254)
+- [#255 — Integrate bounded radial gradient renderer (#248)](https://github.com/Carnival-Science/Alicorn/pull/255)
+- [#256 — Reconcile shader-backed independent shadows (#248)](https://github.com/Carnival-Science/Alicorn/pull/256)
+- [#263 — Complete fit-content composition acceptance](https://github.com/Carnival-Science/Alicorn/pull/263)
+- [#264 — Menu rebind point for runtime shortcut remaps; harden plugin host device setup](https://github.com/Carnival-Science/Alicorn/pull/264)
+- [#266 — Sync release history through v0.2.3](https://github.com/Carnival-Science/Alicorn/pull/266)
+- [#267 — Linear ordinary measurement and adaptive walk fast path (#265)](https://github.com/Carnival-Science/Alicorn/pull/267)
+- [#268 — Close icon selection and locality research](https://github.com/Carnival-Science/Alicorn/pull/268)
+- [#277 — Route semantic Increment/Decrement/Set_Value to opted-in interaction scopes](https://github.com/Carnival-Science/Alicorn/pull/277)
+- [#278 — Stretch in fit-content Rows and content-sized width](https://github.com/Carnival-Science/Alicorn/pull/278)
+- [#270 — Signal Workbench showcase with Ember, Paper, and Hardware](https://github.com/Carnival-Science/Alicorn/pull/270) (open; this changelog ships with it)
+
+Direct merges also integrated the v0.3 core semantics (radio, progress, and
+table roles; pointer navigation buttons), the #238 Radio_Group, Table, and
+Data_Grid pattern kinds, and the earlier gallery refresh.
+
+### Complete commit ledger
+
+All 122 non-merge commits from the v0.2.3 tag through `970b18a` are listed
+below by date. Merge commits are represented by the pull requests above.
+`ec233b9` and `53fdcb4` are identical cherry-picks of `76b0418` and `bbc2d98`,
+carried by #278 so it could build on the replay fix before #270 merged.
+
+**2026-11-22**
+
+- [dd4ad7d](https://github.com/Carnival-Science/Alicorn/commit/dd4ad7dd18d6ea4a64c09045b7532227e1d8e61f) — feat(examples): demonstrate progressive async loading
+- [6056330](https://github.com/Carnival-Science/Alicorn/commit/605633038cb37956dbbcf4672b21ff1e11ffc145) — feat(semantics): add radio, progress, and table roles
+- [fdd4534](https://github.com/Carnival-Science/Alicorn/commit/fdd453429b6550f621766c2d509275d58bcd84c7) — feat(input): expose pointer back and forward buttons
+- [a8b6724](https://github.com/Carnival-Science/Alicorn/commit/a8b67247205f40475eb9e66202a7451068bff448) — docs(reference): document compound roles and navigation buttons
+- [189224d](https://github.com/Carnival-Science/Alicorn/commit/189224d4adc28ce751ab48d75acabde2225c9281) — test(accessibility): run the projection suite in checks
+- [5f76817](https://github.com/Carnival-Science/Alicorn/commit/5f76817643a1ff1dfc4530cc935b17a5b3ad168b) — feat(examples): refresh the Alicorn Control Gallery
+- [aa6aaa8](https://github.com/Carnival-Science/Alicorn/commit/aa6aaa8b92e88c58d65256aded5f76bd9529564f) — test(accessibility): add radio group, static table, and data grid patterns
+- [ee728e9](https://github.com/Carnival-Science/Alicorn/commit/ee728e92049b475cb1de75842b2b463b4c1b392f) — docs(reference): document compound pattern kinds and action parity
+- [ada1483](https://github.com/Carnival-Science/Alicorn/commit/ada14836457698312f1b231e76e03f1cb25fec16) — docs(validation): record issue 238 compound pattern checks
+- [4a7543a](https://github.com/Carnival-Science/Alicorn/commit/4a7543ac3186cc9b66a2db23cfae82042916485f) — fix(gallery): restore native interactions and scrolling
+- [113cccc](https://github.com/Carnival-Science/Alicorn/commit/113cccc42c979fb47f00f86fd33c3055d2311951) — feat(renderer): add antialiased retained stroke paths
+- [fe7f1d6](https://github.com/Carnival-Science/Alicorn/commit/fe7f1d6fbb0463b4d0724766c6731ce40dffbe53) — Record the styling foundation research and AliKit pilot
+- [aa414ab](https://github.com/Carnival-Science/Alicorn/commit/aa414ab3ff068a699c24b25f966a3f6e55870c2b) — Record Scratchpad styling dogfood and retained work
+- [43613ad](https://github.com/Carnival-Science/Alicorn/commit/43613ad8ab2ed9d69dfcb71c27ed72d9bad4b678) — fix(renderer): bound stroke path tessellation scratch
+- [d28da39](https://github.com/Carnival-Science/Alicorn/commit/d28da39a4f0bd37f1475fe848412d28aa78ab0dc) — feat(website): consolidate the AliKit catalog into the Alicorn site
+- [05bd89f](https://github.com/Carnival-Science/Alicorn/commit/05bd89f4b9151dcc86f1bca3d516a2cd38ca90db) — docs(website): record the case-sensitive Pages base path
+- [67d66e2](https://github.com/Carnival-Science/Alicorn/commit/67d66e2b6075d69bcea0a276cb7cd4f713d562cb) — docs(website): clarify the catalog pin and surface count
+- [420c5c6](https://github.com/Carnival-Science/Alicorn/commit/420c5c6b0c584be22019d45d60fb993bd84574aa) — docs: point the documentation index at the published site
+
+**2026-11-23**
+
+- [4182ae1](https://github.com/Carnival-Science/Alicorn/commit/4182ae1c7bf86cbae9dcf18549a41f80606e218e) — fix(runtime): make scroll regions move retained content
+- [e9d7fd3](https://github.com/Carnival-Science/Alicorn/commit/e9d7fd3f1004e0854d7b96cf58dc24ee68e95c82) — chore: move the documentation site to its own repository
+- [3ceeea3](https://github.com/Carnival-Science/Alicorn/commit/3ceeea3e780baaf6ad962fe1e41749df8fc2ef27) — feat(pages): redirect the former documentation URL
+- [e2b4366](https://github.com/Carnival-Science/Alicorn/commit/e2b43669b9a5b314c66592fc2725174a49ed0102) — docs: point documentation links at the standalone site
+- [0539d94](https://github.com/Carnival-Science/Alicorn/commit/0539d94c2722d16726ffe320ef95d1dab9b8375d) — fix(runtime): refresh positioned child extents
+- [d258e63](https://github.com/Carnival-Science/Alicorn/commit/d258e63045e441e90102bbe34564f17ccc31038d) — fix(text): refresh controlled field measurement input
+
+**2026-11-24**
+
+- [39e0e74](https://github.com/Carnival-Science/Alicorn/commit/39e0e74ba01fdee9ba5d260165725a5e8e8ba39f) — feat(ui): expose run key callback types
+- [ddd104d](https://github.com/Carnival-Science/Alicorn/commit/ddd104d3db2e1f162bcd291744b20f703b371e9c) — Route focused component scopes before scroll defaults
+- [b01fdcb](https://github.com/Carnival-Science/Alicorn/commit/b01fdcbb02c5653934d56a10ba50a0128e2ceecf) — Expose theme color resolution through UI facade
+- [3c9ccb9](https://github.com/Carnival-Science/Alicorn/commit/3c9ccb9df5478008efe66082ef9d0a47b9ae98d6) — Expose scoped composition helpers through UI
+- [e659989](https://github.com/Carnival-Science/Alicorn/commit/e659989938692b11ee13424c9a80e1c174c2f7c8) — Keep optional stroke paths outside retained nodes
+- [4e0862f](https://github.com/Carnival-Science/Alicorn/commit/4e0862f368cb638b7aece0bad9dd82cae0c3d8c4) — Check visible text across retained descendants
+- [dbd862a](https://github.com/Carnival-Science/Alicorn/commit/dbd862a62643553aa0fba818bd16d85f15eb85b4) — feat(style): track appearance revisions and prototype composition
+
+**2026-11-27**
+
+- [b30accd](https://github.com/Carnival-Science/Alicorn/commit/b30accd363366341fb9c889c3ab4f92f9728e1ee) — docs: record styling composition consumer trial
+- [f071810](https://github.com/Carnival-Science/Alicorn/commit/f071810f5835a8e4222aae9090cd6cd4c81deb1f) — research: prototype ordered surface effects
+- [e2e88dc](https://github.com/Carnival-Science/Alicorn/commit/e2e88dc1efb059a304578406016d0fdbf1b33cdf) — research: compare retained effect ownership
+- [83e64c0](https://github.com/Carnival-Science/Alicorn/commit/83e64c0819fa32bb1e8a37498ef00f54d864b302) — feat(layout): let positioned children fill owner width
+
+**2026-11-28**
+
+- [b17e25c](https://github.com/Carnival-Science/Alicorn/commit/b17e25c538d4d630c3a41eb2a7cc8f9cef9c904d) — research: validate retained issue 248 paint effects
+- [1db05eb](https://github.com/Carnival-Science/Alicorn/commit/1db05eb7ee1c6c441aa1a267615884925665f40a) — research: implement issue 248 GPU gradients
+- [ca80ba3](https://github.com/Carnival-Science/Alicorn/commit/ca80ba30237f4a786e0f56c7767ac181e03951b1) — fix: harden multistop gradient edge cases
+- [ddaa393](https://github.com/Carnival-Science/Alicorn/commit/ddaa3933e618fbb2ad7d483783439bb7aa0a51f1) — test: fix narrow SDL gradient fixture
+- [92b23f3](https://github.com/Carnival-Science/Alicorn/commit/92b23f34c35570312f36e18785a90cdc812cce16) — test: isolate narrow gradient shader probe
+- [211d07a](https://github.com/Carnival-Science/Alicorn/commit/211d07a8f42546d0ba27763a476ccdd0d3ea5192) — Fix WebGPU narrow-stop gradient readback
+- [b6500bc](https://github.com/Carnival-Science/Alicorn/commit/b6500bc6e0b4e01c200bee001e05be13147adbbd) — Separate WebGPU gradient coordinate validation
+- [e59a659](https://github.com/Carnival-Science/Alicorn/commit/e59a659eeb94e61c442d90892a1efa27f99fd33b) — Restore complete WebGPU diagnostic renderer
+
+**2026-11-29**
+
+- [d256557](https://github.com/Carnival-Science/Alicorn/commit/d2565575d71b14b8c356b0a2aeac5a0c40a2231a) — Probe WebGPU close-stop interpolation
+- [a075f77](https://github.com/Carnival-Science/Alicorn/commit/a075f7718f369fe23254a94b262e12c5709b3f26) — Prototype radial gradient field math
+- [24e0794](https://github.com/Carnival-Science/Alicorn/commit/24e0794e95e47021b6a6005a6e9829c55f9f584e) — feat(style): add retained visual-state transitions
+- [0faf9ce](https://github.com/Carnival-Science/Alicorn/commit/0faf9ce05aa4c8b7f5b8742ffcd8675049eeeb15) — Integrate radial gradient rendering
+- [110f1ad](https://github.com/Carnival-Science/Alicorn/commit/110f1ad3103079140c2c73bef23e95c54bdb7e48) — Fix radial gradient pixel oracle blending
+- [de563d8](https://github.com/Carnival-Science/Alicorn/commit/de563d87b41a1a3fc97fbfe8a21528d9e91a2714) — Align radial GPU samples with rounded mesh bounds
+- [d817602](https://github.com/Carnival-Science/Alicorn/commit/d81760207c05791695283b300ec2b92fc0ee6d2b) — Stabilize radial center readback fixture
+- [9e236b1](https://github.com/Carnival-Science/Alicorn/commit/9e236b13ec9492ec4cd131222624c8baf0dce503) — docs(research): record gradient validation results
+- [44702c9](https://github.com/Carnival-Science/Alicorn/commit/44702c9cd5ef6b7935d00f7dcc3b97494e41f840) — feat(style): harden animated transition ownership
+- [767ede0](https://github.com/Carnival-Science/Alicorn/commit/767ede0392af9a120333392c8c9d950eac038fa1) — feat(style): clarify immediate transition precedence
+- [fba3f9c](https://github.com/Carnival-Science/Alicorn/commit/fba3f9c5c06e4e6d841484a67c20ad6fe5673e6d) — fix(renderer): preserve radial gradient field coordinates
+- [f922f25](https://github.com/Carnival-Science/Alicorn/commit/f922f259a60e807ce876afccbad76f1aac408fa6) — docs(research): assess compound shapes
+- [3bc66bd](https://github.com/Carnival-Science/Alicorn/commit/3bc66bd71c8889429284c54e6e8fd58a861e7b48) — docs(research): record radial validation after master merge
+- [04b618a](https://github.com/Carnival-Science/Alicorn/commit/04b618afe553f214b536c6aa73a9f0502569235f) — docs(research): clarify radial backend acceptance
+- [72a18da](https://github.com/Carnival-Science/Alicorn/commit/72a18da671ca50c52af927b1ff0f4314e9aeb486) — docs(research): scope typed style reload and inspection
+- [087510e](https://github.com/Carnival-Science/Alicorn/commit/087510eb585d2575e74cb67d8115e01bdced64ca) — feat(inspector): add passive computed style snapshots
+- [a08bba7](https://github.com/Carnival-Science/Alicorn/commit/a08bba78f162e4e9cf368033f111459b65d991d3) — feat(gallery): prototype typed style candidates
+- [fa7b61d](https://github.com/Carnival-Science/Alicorn/commit/fa7b61d6a23188c27554a2bc19a54411a257138e) — fix(gallery): adapt layouts to compact windows
+- [ac7791a](https://github.com/Carnival-Science/Alicorn/commit/ac7791a148b0c12e4d95558f2897d327c6b05977) — fix(gallery): resolve theme from executable location
+- [e78d1ce](https://github.com/Carnival-Science/Alicorn/commit/e78d1ce78726d2e8d01fcba1d98a9b3bc9b8c63f) — fix(gallery): supersede stale typed style candidates
+
+**2026-11-30**
+
+- [3da0591](https://github.com/Carnival-Science/Alicorn/commit/3da05915bbdaed2feb1d50720a6dcc01d0405552) — feat(renderer): integrate bounded shader-backed independent shadows (#256)
+- [27b5e5a](https://github.com/Carnival-Science/Alicorn/commit/27b5e5ac61ac2ebb29464968b71d9e63b9af51c3) — docs(research): record physical M1 effects acceptance
+- [d93c9ba](https://github.com/Carnival-Science/Alicorn/commit/d93c9ba31b19011825d2ebe528267d19dd512c55) — docs(research): record #248 closure decisions
+- [21c156e](https://github.com/Carnival-Science/Alicorn/commit/21c156e97e32c05ff53b58035a9c7271986675dc) — docs(research): update #248 shadow acceptance status
+- [0eac80e](https://github.com/Carnival-Science/Alicorn/commit/0eac80e647cbd40a135ed6ba114171398b4933cf) — feat(text): add optional Twemoji color fallback
+- [437203a](https://github.com/Carnival-Science/Alicorn/commit/437203a58b93d72dfff832d45e23fbf04a7d01e7) — fix(text): invalidate runs when preferred fallback changes
+- [4211647](https://github.com/Carnival-Science/Alicorn/commit/4211647f611e4b554046ab7ad493d4629423d15d) — docs: record native Metal emoji readback
+- [8498858](https://github.com/Carnival-Science/Alicorn/commit/8498858bb95ed2a97075998ed5482ea3707fd300) — feat(runtime): share transient popup item policies
+- [346e867](https://github.com/Carnival-Science/Alicorn/commit/346e86774bdcc1798f71fa1fff653499d052fbd9) — fix(runtime): harden transient popup type-ahead
+- [2b69e4b](https://github.com/Carnival-Science/Alicorn/commit/2b69e4b0da49053f24f9b79350ae41a96b043289) — fix(menus): give native hosts a rebind point for runtime shortcut remaps
+- [6650606](https://github.com/Carnival-Science/Alicorn/commit/66506062b86a359f28fbbd2abba40b68a7893b96) — fix(plugin): harden device setup waits and optional accessibility callbacks
+- [b0624f0](https://github.com/Carnival-Science/Alicorn/commit/b0624f0acfdc5c108c7d8ef24a383b04701ecb37) — fix(layout): compose nested fit-content heights
+- [ee48992](https://github.com/Carnival-Science/Alicorn/commit/ee489928e07fcd3caccc37a56bd6dcde08f5811d) — fix(layout): complete fit-content composition acceptance
+- [5c5a3fe](https://github.com/Carnival-Science/Alicorn/commit/5c5a3fea300e20f10bed36b91937116e1b0bb991) — test(ui): correct fit-content dialog fixture
+- [7748b43](https://github.com/Carnival-Science/Alicorn/commit/7748b435a2543a5ce0da8a4eed76d7d1642b6fb6) — test(ui): format expected edited note
+- [8528284](https://github.com/Carnival-Science/Alicorn/commit/8528284bf62a7d74ce2dbae404d75642f590e2be) — fix(menus): cancel chords at rebind request; drain menu refresh before idle
+- [bc21216](https://github.com/Carnival-Science/Alicorn/commit/bc21216fcdec584f4f547b93b02b87ada0c5bf7e) — fix(plugin): scope device-loss callbacks to the installed device generation
+- [6143769](https://github.com/Carnival-Science/Alicorn/commit/6143769e4f5d40451140f69a2b677103c1e67391) — test(menus): send the platform Primary modifier in the rebind batch test
+- [18f306d](https://github.com/Carnival-Science/Alicorn/commit/18f306dce69200a827e4ef4536d3a1c727032f8d) — fix(plugin): reject devices lost during installation; keep later losses
+- [b7dfccd](https://github.com/Carnival-Science/Alicorn/commit/b7dfccd3aafd13aec725947f8fbe2e50913001cd) — docs(menus): state the synchronous chord-cancel contract of a rebind
+- [2464412](https://github.com/Carnival-Science/Alicorn/commit/2464412dbc0afd452d2862bd7bc9bb5c80e851a0) — docs: record fit-content review validation
+- [6894622](https://github.com/Carnival-Science/Alicorn/commit/6894622a1251bcc2be5ab6063d7ceb1265a45364) — docs: record cross-platform layout validation
+- [68d0a41](https://github.com/Carnival-Science/Alicorn/commit/68d0a41be2b43f5802a9398a28814746b0167b74) — feat(runtime): add public interaction primitives
+- [7e4d5ac](https://github.com/Carnival-Science/Alicorn/commit/7e4d5ac5f52aeacc23d8f1533a6adaa822c2c737) — fix(runtime): cancel scoped capture at modal boundary
+- [f3065df](https://github.com/Carnival-Science/Alicorn/commit/f3065dfa0b54f565599cc3e1c64ac8ac985b4d1f) — test(interaction): complete primitive acceptance
+- [615b3a0](https://github.com/Carnival-Science/Alicorn/commit/615b3a0a6804bcc912cd18a00d986e773e3eb026) — docs: sync release history through v0.2.3
+- [69e1c5b](https://github.com/Carnival-Science/Alicorn/commit/69e1c5bb29535ec0cf586cf72427879d0fcd6186) — perf(runtime): make ordinary measurement linear and skip adaptive walks
+- [9b5d773](https://github.com/Carnival-Science/Alicorn/commit/9b5d77382fc4b491d92db766a3cd851d309e75a9) — bench: add headless ordinary-path baseline for issue #265
+- [f2f3e5f](https://github.com/Carnival-Science/Alicorn/commit/f2f3e5fd7d5b53b28d277c31d4e02948857236ac) — docs(research): record issue #265 ordinary-path ledger
+- [e1deba9](https://github.com/Carnival-Science/Alicorn/commit/e1deba9ed48b4242b7b4cb9e8610d8b3e2ed9ca1) — feat(gallery): add live AliKit component showcase
+- [6a106ee](https://github.com/Carnival-Science/Alicorn/commit/6a106eef20efd5906445db94d43dbfc04c68865b) — test(ui): finish icon selection and locality acceptance
+- [86b3c29](https://github.com/Carnival-Science/Alicorn/commit/86b3c2901fff4c2b1f08d54cff4a98a0c59fca00) — refactor(gallery): focus opening page on workbench
+
+**2026-12-01**
+
+- [b3ecae4](https://github.com/Carnival-Science/Alicorn/commit/b3ecae463ab745d9aea0ca56ffb3f49b380d1f03) — test(runtime): cover floor hits with stale descendant constraints
+- [375f2b9](https://github.com/Carnival-Science/Alicorn/commit/375f2b950ab1d572ed4b895d22c7d8de7f4b43f2) — bench(ordinary_path): measure every per-turn counter; label fader as value updates
+- [66fa41c](https://github.com/Carnival-Science/Alicorn/commit/66fa41cafde5882c49cdd4dc14893174969ae9e8) — docs(research): add native host results and review follow-ups to #265 record
+- [2d4c294](https://github.com/Carnival-Science/Alicorn/commit/2d4c29400eb2986bf97270d8add6f7976614bca4) — test(input): validate scoped capture across resize
+- [b7ec388](https://github.com/Carnival-Science/Alicorn/commit/b7ec38821221cecdd0f8c14ce1f7dbc47c965289) — perf(layout): measure signature scaling and guard work
+- [76d3057](https://github.com/Carnival-Science/Alicorn/commit/76d30576efc83b866afadf9a67a0c1da7b717baf) — feat(gallery): redesign around the signal workbench and three treatments
+- [3b6e182](https://github.com/Carnival-Science/Alicorn/commit/3b6e18225343421a396c20c4c66e1e8ef6c11da2) — fix(gallery): align workbench band, captions, and treatment previews
+- [70725f0](https://github.com/Carnival-Science/Alicorn/commit/70725f0fbe0d8551764e22c4c9f1123a39d64e60) — docs(gallery): rewrite README with feature map, review flags, and limitations
+- [31263c1](https://github.com/Carnival-Science/Alicorn/commit/31263c1e8a645cb740695f71db69636121dbdc59) — feat(gallery): showcase recording, README preview, and caption stability
+- [577e5af](https://github.com/Carnival-Science/Alicorn/commit/577e5af805218327cb48c639f029e45ced4caafa) — docs(gallery): record the showcase build revision
+- [76b0418](https://github.com/Carnival-Science/Alicorn/commit/76b04181b7d3bc60134b8c3cad177387dd21d66e) — fix(layout): do not replay a Row text leaf's previous-content width
+- [edf0b48](https://github.com/Carnival-Science/Alicorn/commit/edf0b4877d0b0f1c6565d17197424a7101d97409) — fix(gallery): keep shared knob values in agreement; polish Hardware and the Workbench band
+- [51fcf00](https://github.com/Carnival-Science/Alicorn/commit/51fcf00bd06ba76fd459ff269fcfa4ae8d685413) — build: make the gallery's AliKit dependency reproducible from its lock
+- [fb55bef](https://github.com/Carnival-Science/Alicorn/commit/fb55befb6f9e5e62f99f2321354e708fc558be7a) — docs(gallery): re-record the showcase after the polish pass
+- [bbc2d98](https://github.com/Carnival-Science/Alicorn/commit/bbc2d98eb5477ca42be4f6827630325496db6523) — test(layout): pin the Row text replay rule's boundaries
+- [3c9974c](https://github.com/Carnival-Science/Alicorn/commit/3c9974c0bcac4201eb2948b1dd38429fdf63c622) — build: reject a modified default AliKit checkout
+- [e88ca65](https://github.com/Carnival-Science/Alicorn/commit/e88ca65eb897262f50d4e6e3ce276e0a6bbedca5) — feat(input): route semantic value actions to opted-in interaction scopes
+- [ec233b9](https://github.com/Carnival-Science/Alicorn/commit/ec233b971bd39cd013e53f06c5a8bf44216fac2b) — fix(layout): do not replay a Row text leaf's previous-content width (cherry-pick of `76b0418`)
+- [53fdcb4](https://github.com/Carnival-Science/Alicorn/commit/53fdcb40b373e0972b326839a8d7fb3b1ff132e9) — test(layout): pin the Row text replay rule's boundaries (cherry-pick of `bbc2d98`)
+- [ad63a83](https://github.com/Carnival-Science/Alicorn/commit/ad63a83bd9451aaa0da525aa61b5b65fc38ac5f8) — feat(layout): stretch in fit-content Rows and content-sized width
+- [faa8deb](https://github.com/Carnival-Science/Alicorn/commit/faa8deb258a49c007f4eb2310a522b01a395ea75) — perf(layout): trace measurement-key reuse for #265
+- [5629d4c](https://github.com/Carnival-Science/Alicorn/commit/5629d4c5b873b81d1f127e4852057bda743cde73) — fix(input): reject undeliverable scoped value actions; recheck at consume
+- [92a44f9](https://github.com/Carnival-Science/Alicorn/commit/92a44f91d72fa07809623f889856f4f4cdde6c83) — fix(layout): natural-width cache equivalence and width-cap contract
+- [af945ae](https://github.com/Carnival-Science/Alicorn/commit/af945aeb33f5cf85523a071f7b92c36f8b99d240) — perf(layout): skip content-width checks until a description declares one
+- [e9cbadc](https://github.com/Carnival-Science/Alicorn/commit/e9cbadc4075182f3856fa1d456fa66d9fe3b70d5) — feat(gallery): demo semantic adjustment and natural sizing
+- [310cfda](https://github.com/Carnival-Science/Alicorn/commit/310cfda38ad8c66b5056c3cf02fa939155b487f7) — refactor(gallery): adopt content width, fit-content stretch, and semantic actions
+- [970b18a](https://github.com/Carnival-Science/Alicorn/commit/970b18ae181420cc187aef06e2b5dead790c6f74) — docs(gallery): re-record the showcase on the integrated build
 
 ## [0.2.3] - 2026-11-22
 
