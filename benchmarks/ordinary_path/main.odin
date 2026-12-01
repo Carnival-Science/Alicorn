@@ -1,4 +1,4 @@
-﻿package main
+package main
 
 // Issue #265 ordinary-path baseline. Drives the issue #229 Scratchpad-shaped
 // scene headlessly through testui (no GPU, no host) so CPU frame-build cost
@@ -175,7 +175,7 @@ run_rows :: proc(count: int, scenario: Rows_Scenario, turns, warmup: int) -> boo
 	stages: [alicorn.Runtime_Timing_Stage][]u64
 	for stage in alicorn.Runtime_Timing_Stage { stages[stage] = make([]u64, turns) }
 	defer for stage in alicorn.Runtime_Timing_Stage { delete(stages[stage]) }
-	measure_sum, layout_sum, reconcile_sum, match_sum: u64
+	measure_sum, layout_sum, reconcile_sum, match_sum, paint_sum, shape_sum, described_sum: u64
 	for turn in 0..<turns+warmup {
 		text := ROWS_SHORT_TEXT
 		wide := false
@@ -199,6 +199,9 @@ run_rows :: proc(count: int, scenario: Rows_Scenario, turns, warmup: int) -> boo
 		layout_sum += rt.stats.layout_nodes_visited-before.layout_nodes_visited
 		reconcile_sum += rt.stats.reconcile_nodes_visited-before.reconcile_nodes_visited
 		match_sum += rt.stats.descriptions_retained_match-before.descriptions_retained_match
+		paint_sum += rt.stats.paint_nodes_visited-before.paint_nodes_visited
+		shape_sum += rt.stats.text_shape_requests-before.text_shape_requests
+		described_sum += rt.stats.descriptions_emitted-before.descriptions_emitted
 	}
 	slice.sort(wall)
 	for stage in alicorn.Runtime_Timing_Stage { slice.sort(stages[stage]) }
@@ -210,8 +213,8 @@ run_rows :: proc(count: int, scenario: Rows_Scenario, turns, warmup: int) -> boo
 		fmt.sbprintf(&builder, " %v_p50=%d %v_p95=%d %v_p99=%d", stage, percentile(values, 50), stage, percentile(values, 95), stage, percentile(values, 99))
 	}
 	n := u64(turns)
-	fmt.sbprintf(&builder, " per_turn_described=%d per_turn_exact_match=%d per_turn_reconcile_visits=%d per_turn_measure_exec=%d per_turn_layout_visits=%d per_turn_paint_visits=0 per_turn_shapes=0",
-		u64(len(rt.order)), match_sum/n, reconcile_sum/n, measure_sum/n, layout_sum/n)
+	fmt.sbprintf(&builder, " per_turn_described=%d per_turn_exact_match=%d per_turn_reconcile_visits=%d per_turn_measure_exec=%d per_turn_layout_visits=%d per_turn_paint_visits=%d per_turn_shapes=%d",
+		described_sum/n, match_sum/n, reconcile_sum/n, measure_sum/n, layout_sum/n, paint_sum/n, shape_sum/n)
 	fmt.println(strings.to_string(builder))
 	return true
 }
@@ -220,9 +223,11 @@ run_rows :: proc(count: int, scenario: Rows_Scenario, turns, warmup: int) -> boo
 // state. Each strip has a label, mute/solo buttons, a fader, a pan control and
 // a level meter whose fill height follows the latest audio block.
 // Meters: every strip's meter changes each turn (60 Hz meter refresh).
-// Fader: one strip's fader value moves each turn (a drag).
+// Fader_Value: one strip's controlled fader value changes each turn. This is
+// a controlled-value update workload; it does not drive pointer input, so it
+// is not a complete drag benchmark (no hit testing, capture or input routing).
 // Unchanged: re-description with identical state.
-Mixer_Scenario :: enum { Unchanged, Meters, Fader }
+Mixer_Scenario :: enum { Unchanged, Meters, Fader_Value }
 
 MIXER_STRIPS :: 32
 MIXER_METER_HEIGHT :: 120
@@ -300,7 +305,7 @@ run_mixer :: proc(scenario: Mixer_Scenario, turns, warmup: int) -> bool {
 	stages: [alicorn.Runtime_Timing_Stage][]u64
 	for stage in alicorn.Runtime_Timing_Stage { stages[stage] = make([]u64, turns) }
 	defer for stage in alicorn.Runtime_Timing_Stage { delete(stages[stage]) }
-	measure_sum, layout_sum, reconcile_sum, match_sum: u64
+	measure_sum, layout_sum, reconcile_sum, match_sum, paint_sum, shape_sum, described_sum: u64
 	for turn in 0..<turns+warmup {
 		switch scenario {
 		case .Unchanged:
@@ -309,7 +314,7 @@ run_mixer :: proc(scenario: Mixer_Scenario, turns, warmup: int) -> bool {
 				// Deterministic per-strip levels that change every block.
 				state.levels[index] = f32((turn*7+index*13)%97)/96.0
 			}
-		case .Fader:
+		case .Fader_Value:
 			state.faders[5] = f32(turn%100)/99.0
 		}
 		before := rt.stats
@@ -327,6 +332,9 @@ run_mixer :: proc(scenario: Mixer_Scenario, turns, warmup: int) -> bool {
 		layout_sum += rt.stats.layout_nodes_visited-before.layout_nodes_visited
 		reconcile_sum += rt.stats.reconcile_nodes_visited-before.reconcile_nodes_visited
 		match_sum += rt.stats.descriptions_retained_match-before.descriptions_retained_match
+		paint_sum += rt.stats.paint_nodes_visited-before.paint_nodes_visited
+		shape_sum += rt.stats.text_shape_requests-before.text_shape_requests
+		described_sum += rt.stats.descriptions_emitted-before.descriptions_emitted
 	}
 	slice.sort(wall)
 	for stage in alicorn.Runtime_Timing_Stage { slice.sort(stages[stage]) }
@@ -338,8 +346,8 @@ run_mixer :: proc(scenario: Mixer_Scenario, turns, warmup: int) -> bool {
 		fmt.sbprintf(&builder, " %v_p50=%d %v_p95=%d %v_p99=%d", stage, percentile(values, 50), stage, percentile(values, 95), stage, percentile(values, 99))
 	}
 	n := u64(turns)
-	fmt.sbprintf(&builder, " per_turn_described=%d per_turn_exact_match=%d per_turn_reconcile_visits=%d per_turn_measure_exec=%d per_turn_layout_visits=%d per_turn_paint_visits=0 per_turn_shapes=0",
-		u64(len(rt.order)), match_sum/n, reconcile_sum/n, measure_sum/n, layout_sum/n)
+	fmt.sbprintf(&builder, " per_turn_described=%d per_turn_exact_match=%d per_turn_reconcile_visits=%d per_turn_measure_exec=%d per_turn_layout_visits=%d per_turn_paint_visits=%d per_turn_shapes=%d",
+		described_sum/n, match_sum/n, reconcile_sum/n, measure_sum/n, layout_sum/n, paint_sum/n, shape_sum/n)
 	fmt.println(strings.to_string(builder))
 	return true
 }
