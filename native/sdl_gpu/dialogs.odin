@@ -60,6 +60,7 @@ Application_Services :: struct {
 	motion_clock: Application_Motion_Clock,
 	quit:        Application_Quit_Request,
 	windows:     Application_Window_Service,
+	rebind:      Application_Rebind_Request,
 }
 
 // Application_Motion_Clock supplies the same monotonic nanosecond domain the
@@ -79,6 +80,15 @@ Application_Quit_Request_Proc :: alicorn.Hosted_Quit_Request_Proc
 Application_Quit_Request :: alicorn.Hosted_Quit_Service
 
 application_request_quit :: alicorn.hosted_quit_request
+
+// Application_Rebind_Request is the host's rebind point for
+// Application.bindings and menu shortcuts. After mutating that borrowed
+// storage in place, call application_request_rebind from the UI thread; the
+// host cancels any pending chord and refreshes native menu accelerators at its
+// next event-loop safe point. It remains valid for the lifetime of Run.
+Application_Rebind_Request :: alicorn.Hosted_Rebind_Service
+
+application_request_rebind :: alicorn.hosted_rebind_request
 
 @(private)
 native_dialog_diagnostic_event :: proc(data: rawptr, event: string, request_id: u64) {

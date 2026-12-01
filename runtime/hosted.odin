@@ -149,10 +149,30 @@ hosted_quit_request :: proc(service: Hosted_Quit_Service) {
 	if service.request != nil { service.request(service.data) }
 }
 
+// Hosted_Rebind_Service is the host's rebind point. A runtime shortcut remap
+// mutates the borrowed Binding_Table and menu shortcut storage in place, then
+// calls hosted_rebind_request on the UI thread. At its next event-loop safe
+// point the host cancels any pending chord and refreshes native menu
+// accelerator text and key equivalents from the same borrowed storage. Menu
+// structure is still snapshotted at startup; only labels and shortcuts of
+// existing items follow a rebind.
+Hosted_Rebind_Request_Proc :: proc(data: rawptr)
+Hosted_Rebind_Service :: struct {
+	data:    rawptr,
+	request: Hosted_Rebind_Request_Proc,
+}
+
+hosted_rebind_request :: proc(service: Hosted_Rebind_Service) {
+	if service.request != nil { service.request(service.data) }
+}
+
 Hosted_Host_Services :: struct {
 	windows:   Hosted_Window_Service,
 	dialogs:   Hosted_Dialog_Service,
 	quit:      Hosted_Quit_Service,
+	// rebind applies an in-place shortcut remap to the binding resolver and the
+	// native menu presentation. Both native hosts supply it.
+	rebind:    Hosted_Rebind_Service,
 	// clipboard is the synchronous native SDL3 clipboard shape. Browser hosts
 	// may leave it empty; they publish the asynchronous alicorn:host/clipboard
 	// service through UI_Host_Services instead.

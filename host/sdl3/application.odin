@@ -103,6 +103,10 @@ SDL3_WebGPU_Application :: struct {
 	// call that pumps messages; that nested tick must not start a second
 	// description while the outer one is running.
 	step_in_progress: bool,
+	// bindings is the application's borrowed Binding_Table, re-applied when a
+	// rebind request reaches the next safe point.
+	bindings: alicorn.Binding_Table,
+	rebind_pending: bool,
 	diagnostics: ^SDL3_Diagnostics,
 }
 
@@ -213,9 +217,33 @@ sdl3_webgpu_application_dispatch_menus :: proc(application: ^SDL3_WebGPU_Applica
 	if status != .Ok { return }
 	for {
 		command, found := host_menus.native_menu_adapter_take_pending(&application.menu_adapter)
-		if !found { return }
+		if !found { break }
 		_ = host_menus.menu_service_dispatch_command(&application.menu_service, rt, command)
 	}
+	// A rebind requested by input, description, or the menu commands above is
+	// applied here, after the frame, so the next key transition and the next
+	// native menu presentation both read the remapped shortcuts.
+	_ = sdl3_webgpu_application_apply_rebind(application)
+}
+
+@(private)
+sdl3_webgpu_application_request_rebind :: proc(data: rawptr) {
+	application := cast(^SDL3_WebGPU_Application)data
+	if application != nil { application.rebind_pending = true }
+}
+
+// sdl3_webgpu_application_apply_rebind consumes one pending rebind request:
+// the hosted binding resolver drops any pending chord and the native menu
+// re-reads labels and shortcuts from the borrowed descriptions.
+sdl3_webgpu_application_apply_rebind :: proc(application: ^SDL3_WebGPU_Application) -> bool {
+	if application == nil || !application.initialized || !application.rebind_pending { return false }
+	application.rebind_pending = false
+	_ = alicorn.hosted_runtime_bindings_update(&application.hosted, application.bindings)
+	if application.menu_adapter.platform_data != nil &&
+	   !host_menus.native_menu_adapter_refresh_accelerators(&application.menu_adapter) {
+		fmt.println("menus", "native accelerator refresh after rebind was incomplete")
+	}
+	return true
 }
 
 // sdl3_webgpu_application_dispatch_dialogs delivers completed native dialogs on
@@ -438,6 +466,11 @@ sdl3_webgpu_application_init :: proc(
 		config.host_services.clipboard = sdl3_clipboard.SDL3ClipboardService()
 	}
 	config.host_services.file_drag = sdl3_file_drag.service()
+	config.host_services.rebind = alicorn.Hosted_Rebind_Service{
+		data=rawptr(application),
+		request=sdl3_webgpu_application_request_rebind,
+	}
+	application.bindings = hosted_config.bindings
 	if config.monotonic_now == nil {
 		config.monotonic_now = sdl3_webgpu_application_now
 	}

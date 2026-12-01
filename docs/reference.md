@@ -258,14 +258,19 @@ reports `Duplicate_Stroke`, `Prefix_Ambiguity`, and `Scope_Overlap` in stable
 table order so a keymap editor can surface overlaps without changing runtime
 precedence.
 
-**Runtime remap.** The table and its strokes are borrowed. Mutating the same
-storage changes dispatch immediately; call
-`hosted_runtime_bindings_update` on a hosted runtime (or the host's rebind
-point) to clear pending state. Native menu presentation follows with
-`host_menus.menu_service_update` plus `native_menu_adapter_rebuild`, or the
-targeted `native_menu_adapter_refresh_accelerators` when only accelerator text
-changed. Windows defers a rebuild while the native menu owns input and drains it
-when the menu loop closes. Execute-bound commands use the same enabled gate as
+**Runtime remap.** The table, its strokes, and menu item shortcuts are
+borrowed. Mutating the same storage changes dispatch immediately. Then call the
+host's rebind point: `application_request_rebind(services.rebind)` on the
+default SDL_GPU host, or `ui_rebind_request(host_services.rebind)` from
+`ui.run` on either native renderer. At its next event-loop safe point the host
+clears any pending chord and refreshes native menu accelerator text (Windows)
+and key equivalents (macOS) in place, so the menu shows and fires the remapped
+shortcut. Menu structure stays as it was at startup. Embedders that drive
+`host/menus` directly use `hosted_runtime_bindings_update`, then
+`host_menus.menu_service_update` plus `native_menu_adapter_rebuild` for a
+structural change or `native_menu_adapter_refresh_accelerators` when only
+accelerators changed. Windows defers a rebuild while the native menu owns input
+and drains it when the menu loop closes. Execute-bound commands use the same enabled gate as
 menu commands: a command disabled by a borrowed menu item or registered
 `Action_State` is consumed without dispatch.
 

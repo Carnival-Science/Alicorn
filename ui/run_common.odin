@@ -243,6 +243,7 @@ run_hosted_config :: proc(
 		state.host_services.windows = services.windows
 		state.host_services.dialogs = services.dialogs
 		state.host_services.quit = services.quit
+		state.host_services.rebind = services.rebind
 		state.host_services.clipboard_text = services.clipboard
 		state.host_services.file_drag = services.file_drag
 		state.host_services.scheduler = services.scheduler

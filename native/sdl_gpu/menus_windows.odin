@@ -190,11 +190,7 @@ win32_menu_build_items :: proc(state: ^Win32_Menu_State, menu: win.HMENU, items:
 			flags := win.UINT(0)
 			if !item.state.enabled { flags |= WIN32_MF_GRAYED }
 			if item.state.checked { flags |= WIN32_MF_CHECKED }
-			label := item.label
-			if item.shortcut.key != 0 {
-				label = fmt.tprintf("%s\t%s", item.label, win32_menu_shortcut_label(item.shortcut))
-			}
-			wide := win32_menu_wide(state, label)
+			wide := win32_menu_wide(state, win32_menu_command_label(item))
 			if wide == nil { return false }
 			ok := win.AppendMenuW(menu, flags, win.UINT_PTR(native_id), win.LPCWSTR(&wide[0]))
 			delete(wide, state.allocator)
@@ -203,6 +199,41 @@ win32_menu_build_items :: proc(state: ^Win32_Menu_State, menu: win.HMENU, items:
 		}
 	}
 	return true
+}
+
+// win32_menu_command_label is the HMENU text for one command item: the label
+// and, when bound, a tab-separated accelerator column.
+win32_menu_command_label :: proc(item: ^Application_Menu_Item) -> string {
+	if item.shortcut.key == 0 { return item.label }
+	return fmt.tprintf("%s\t%s", item.label, win32_menu_shortcut_label(item.shortcut))
+}
+
+// win32_menu_refresh_accelerators rewrites the text of every popup command
+// item from the borrowed description after a runtime rebind. Only MIIM_STRING
+// is set, so HMENU structure, command ids, and enabled/checked state are
+// untouched and the update is safe while a popup is open.
+win32_menu_refresh_accelerators :: proc(state: ^Win32_Menu_State) -> bool {
+	if state == nil { return false }
+	ok := true
+	for binding in state.bindings {
+		if !binding.is_command || binding.item == nil { continue }
+		wide := win32_menu_wide(state, win32_menu_command_label(binding.item))
+		if wide == nil { ok = false; continue }
+		info := win.MENUITEMINFOW{
+			cbSize=size_of(win.MENUITEMINFOW),
+			fMask=win.MIIM_STRING,
+			dwTypeData=win.LPWSTR(&wide[0]),
+		}
+		if !win.SetMenuItemInfoW(binding.menu, binding.position, true, &info) { ok = false }
+		delete(wide, state.allocator)
+	}
+	if state.menu_attached && state.hwnd != nil { _ = DrawMenuBar(state.hwnd) }
+	return ok
+}
+
+native_menu_refresh_accelerators :: proc(menu: ^Native_Menu_Runtime) -> bool {
+	if menu == nil || menu.platform_data == nil { return true }
+	return win32_menu_refresh_accelerators(cast(^Win32_Menu_State)menu.platform_data)
 }
 
 win32_menu_refresh_state :: proc(state: ^Win32_Menu_State) {

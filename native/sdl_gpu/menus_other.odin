@@ -13,6 +13,12 @@ native_menu_prepare :: proc(menu: ^Native_Menu_Runtime) -> bool {
 
 native_menu_destroy :: proc(menu: ^Native_Menu_Runtime) {}
 
+// Shortcut matching reads the borrowed descriptions on every key-down and no
+// native menu text exists, so a rebind needs no presentation refresh here.
+native_menu_refresh_accelerators :: proc(menu: ^Native_Menu_Runtime) -> bool {
+	return true
+}
+
 native_menu_take_pending :: proc(menu: ^Native_Menu_Runtime) -> (Application_Command_ID, bool) {
 	return {}, false
 }

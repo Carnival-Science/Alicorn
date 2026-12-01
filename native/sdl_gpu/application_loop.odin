@@ -45,6 +45,7 @@ run_application_loop :: proc(
 	}
 	when ODIN_OS == .Darwin { native_darwin_titlebar_deliver_metrics(native_menu) }
 	quit_requested := false
+	rebind_requested := false
 	logical_resize_events := 0
 	pixel_resize_events := 0
 	scale_events := 0
@@ -164,6 +165,7 @@ run_application_loop :: proc(
 				set_always_on_top=native_secondary_window_set_always_on_top,
 				set_title=native_secondary_window_set_title,
 			},
+			rebind=Application_Rebind_Request{data=rawptr(&rebind_requested), request=native_application_request_rebind},
 		})
 	}
 	if application_instance.on_start != nil {
@@ -281,6 +283,10 @@ run_application_loop :: proc(
 	event_wait_deadline_sources: [NATIVE_EVENT_WAIT_DEADLINE_SOURCE_COUNT]u64
 	wake_events: u64 = 0
 	for !quit_requested {
+		// A rebind requested by build, tick, or wake callbacks in the previous
+		// iteration is applied before blocking so the next key transition and
+		// the next native menu presentation both see the remapped shortcuts.
+		_ = native_application_apply_rebind(&rebind_requested, &binding_service, &application_instance, native_menu)
 		native_live_resize_reconcile(&live_resize_state)
 		native_host_scratch_reset(&host_scratch)
 		frame_start := time.now()
@@ -525,6 +531,7 @@ run_application_loop :: proc(
 		if timing.startup.first_input_ready_ns == 0 {
 			timing.startup.first_input_ready_ns = native_startup_elapsed_ns(startup_origin)
 		}
+		_ = native_application_apply_rebind(&rebind_requested, &binding_service, &application_instance, native_menu)
 		_ = host_bindings.binding_service_timeout(
 			&binding_service, rt, u64(sdl3.GetTicksNS()),
 		)
@@ -607,6 +614,7 @@ run_application_loop :: proc(
 				motion_host_gpu_submissions=u64(child.timing.gpu_submissions),
 				motion_breadcrumbs=secondary_windows.diagnostics,
 			)
+			_ = native_application_apply_rebind(&child.rebind_requested, nil, &child.application, &child.native_menu)
 			// The primary pump may defer child events through its bounded queue.
 			// Refresh once at the child safe point as well, so rendering never
 			// pairs a newly resized swapchain with stale child layout metrics.

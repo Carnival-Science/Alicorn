@@ -1,10 +1,12 @@
 package alicorn_sdl_gpu
 
 import "base:runtime"
+import "core:fmt"
 import "core:time"
 import alicorn "../../runtime"
 import sdl_host "alicorn:host/sdl3/input"
 import "vendor:sdl3"
+import host_bindings "alicorn:host/bindings"
 
 NATIVE_DESCRIPTION_STABILIZATION_LIMIT :: 4
 
@@ -242,4 +244,30 @@ native_application_wake :: proc(data: rawptr) {
 native_application_request_quit :: proc(data: rawptr) {
 	state := cast(^bool)data
 	if state != nil { state^ = true }
+}
+
+native_application_request_rebind :: proc(data: rawptr) {
+	state := cast(^bool)data
+	if state != nil { state^ = true }
+}
+
+// native_application_apply_rebind consumes one pending rebind request at an
+// event-loop safe point. The binding resolver drops any pending chord and the
+// native menu re-reads labels and shortcuts from the borrowed descriptions.
+// bindings is nil for secondary windows, which own no binding resolver.
+native_application_apply_rebind :: proc(
+	requested: ^bool,
+	bindings: ^host_bindings.Binding_Service,
+	application: ^Application,
+	menu: ^Native_Menu_Runtime,
+) -> bool {
+	if requested == nil || !requested^ { return false }
+	requested^ = false
+	if bindings != nil && application != nil {
+		host_bindings.binding_service_update(bindings, application.bindings)
+	}
+	if menu != nil && menu.platform_data != nil && !native_menu_refresh_accelerators(menu) {
+		fmt.println("menus", "native accelerator refresh after rebind was incomplete")
+	}
+	return true
 }
