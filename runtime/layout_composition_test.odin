@@ -176,3 +176,156 @@ test_positioned_child_does_not_contribute_to_fit_content_surface_height :: proc(
 			"a positioned child should resolve inside the final owner without affecting its natural size")
 	}
 }
+
+Layout_Composition_Policy_Nodes :: struct {
+	boundary, column, nested_row, first, second, sidebar, tail: Node_ID,
+}
+
+layout_composition_test_geometry_matches :: proc(a, b: ^Runtime) -> bool {
+	if len(a.order) != len(b.order) { return false }
+	for index in 0..<len(a.order) {
+		a_id, b_id := a.order[index], b.order[index]
+		a_node, a_ok := a.nodes[a_id]
+		b_node, b_ok := b.nodes[b_id]
+		if !a_ok || !b_ok || a_node.bounds != b_node.bounds { return false }
+		a_geometry, a_geometry_ok := a.finalized_geometry[a_id]
+		b_geometry, b_geometry_ok := b.finalized_geometry[b_id]
+		if !a_geometry_ok || !b_geometry_ok || a_geometry.bounds != b_geometry.bounds || a_geometry.clip != b_geometry.clip { return false }
+	}
+	return true
+}
+
+layout_composition_policy_describe :: proc(rt: ^Runtime, boundary_height: f32) -> Layout_Composition_Policy_Nodes {
+	rt.viewport = Rect{0, 0, 300, 240}
+	invalidate_root(rt, "fit-content policy transition fixture")
+	ui, build := begin_frame(rt)
+	if !build { return {} }
+	ids: Layout_Composition_Policy_Nodes
+	container_begin(&ui, .Root, key=key_string("layout-policy-root"), style=layout_style(.Column, width=300, height=240, gap=10))
+	ids.boundary = container_begin(&ui, .Container, key=key_string("layout-policy-boundary"),
+		style=layout_style(.Row, width=260, height=boundary_height, padding=6, gap=8, align=.Stretch))
+	ids.column = container_begin(&ui, .Container, key=key_string("layout-policy-column"),
+		style=layout_style(.Column, width=190, height=-1, padding=4, gap=3))
+	ids.nested_row = container_begin(&ui, .Container, key=key_string("layout-policy-nested-row"),
+		style=layout_style(.Row, height=-1, gap=4))
+	ids.first = container_begin(&ui, .Container, key=key_string("layout-policy-first"), style=layout_style(.Column, width=48, height=22))
+	container_end(&ui)
+	ids.second = container_begin(&ui, .Container, key=key_string("layout-policy-second"), style=layout_style(.Column, width=64, height=36))
+	container_end(&ui)
+	container_end(&ui)
+	container_end(&ui)
+	ids.sidebar = container_begin(&ui, .Container, key=key_string("layout-policy-sidebar"), style=layout_style(.Column, width=44, height=84))
+	container_end(&ui)
+	container_end(&ui)
+	ids.tail = container_begin(&ui, .Container, key=key_string("layout-policy-tail"), style=layout_style(.Column, height=18))
+	container_end(&ui)
+	container_end(&ui)
+	end_frame(&ui)
+	return ids
+}
+
+@(test)
+test_fit_content_policy_transitions_restore_ordinary_row_stretch_and_match_fresh_runtime :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 300, 240})
+	defer destroy_runtime(&rt)
+	fit := layout_composition_policy_describe(&rt, LAYOUT_SIZE_FIT_CONTENT)
+	if !testing.expect(t, fit.boundary != 0 && fit.column != 0 && fit.nested_row != 0 && fit.tail != 0,
+		"the fit-content policy fixture should retain all keyed descendants") { return }
+	fit_column_height := rt.nodes[fit.column].bounds.h
+	fit_nested_height := rt.nodes[fit.nested_row].bounds.h
+	fit_boundary_height := rt.nodes[fit.boundary].bounds.h
+	testing.expect(t, fit_column_height < fit_boundary_height && fit_nested_height == 36,
+		"the fit-content Row should use natural nested Column and Row heights")
+
+	fixed := layout_composition_policy_describe(&rt, 150)
+	fixed_boundary := rt.nodes[fixed.boundary]
+	fixed_column := rt.nodes[fixed.column]
+	fixed_nested := rt.nodes[fixed.nested_row]
+	inner_height := fixed_boundary.bounds.h-2*rt.nodes[fixed.boundary].style.padding
+	testing.expect(t, fixed == fit && fixed_column.bounds.h == inner_height,
+		"switching the same retained Row to fixed height should restore ordinary cross-axis stretch")
+	testing.expectf(t, fixed_nested.bounds.h == 24 && rt.nodes[fixed.tail].bounds.y == fixed_boundary.bounds.y+fixed_boundary.bounds.h+10,
+		"fixed sizing should restore ordinary 24-unit Row intrinsic height and place the following sibling after the boundary (column=%.1f nested=%.1f tail_y=%.1f boundary_bottom=%.1f)",
+		fixed_column.bounds.h, fixed_nested.bounds.h, rt.nodes[fixed.tail].bounds.y,
+		fixed_boundary.bounds.y+fixed_boundary.bounds.h)
+	fresh := new_runtime(Rect{0, 0, 300, 240})
+	defer destroy_runtime(&fresh)
+	fresh_fixed := layout_composition_policy_describe(&fresh, 150)
+	testing.expectf(t, fresh_fixed == fixed && layout_composition_test_geometry_matches(&rt, &fresh),
+		"the fixed policy transition should match fresh geometry (column %.1f/%.1f nested %.1f/%.1f first %.1f/%.1f second %.1f/%.1f)",
+		fixed_column.bounds.h, fresh.nodes[fresh_fixed.column].bounds.h,
+		fixed_nested.bounds.h, fresh.nodes[fresh_fixed.nested_row].bounds.h,
+		rt.nodes[fixed.first].bounds.h, fresh.nodes[fresh_fixed.first].bounds.h,
+		rt.nodes[fixed.second].bounds.h, fresh.nodes[fresh_fixed.second].bounds.h)
+
+	fit_again := layout_composition_policy_describe(&rt, LAYOUT_SIZE_FIT_CONTENT)
+	testing.expect(t, fit_again == fit && rt.nodes[fit_again.boundary].bounds.h == fit_boundary_height &&
+		rt.nodes[fit_again.column].bounds.h == fit_column_height && rt.nodes[fit_again.nested_row].bounds.h == fit_nested_height,
+		"switching the retained Row back to fit-content should restore natural measurements without stale fixed geometry")
+	fresh_fit := new_runtime(Rect{0, 0, 300, 240})
+	defer destroy_runtime(&fresh_fit)
+	fresh_fit_ids := layout_composition_policy_describe(&fresh_fit, LAYOUT_SIZE_FIT_CONTENT)
+	testing.expect(t, layout_composition_test_geometry_matches(&rt, &fresh_fit),
+		"the return to fit-content should match a fresh runtime")
+}
+
+Layout_Composition_Test_Mode :: enum { Alternating, Row_Heavy }
+
+layout_composition_test_direction :: proc(mode: Layout_Composition_Test_Mode, depth, level: int) -> Layout_Direction {
+	if mode == .Row_Heavy {
+		if level == depth-1 { return .Column }
+		return .Row
+	}
+	return .Column if level%2 == 0 else .Row
+}
+
+layout_composition_test_measure_count :: proc(depth: int, mode: Layout_Composition_Test_Mode) -> u64 {
+	rt := new_runtime(Rect{0, 0, 720, 800})
+	ui, build := begin_frame(&rt)
+	if !build { destroy_runtime(&rt); return 0 }
+	container_begin(&ui, .Root, key=key_string("layout-scaling-root"), style=layout_style(.Column, width=720, height=800))
+	container_begin(&ui, .Container, key=key_string("layout-scaling-boundary"),
+		style=layout_style(.Column, width=-1, height=LAYOUT_SIZE_FIT_CONTENT, padding=4, gap=2))
+	for level in 0..<depth {
+		direction := layout_composition_test_direction(mode, depth, level)
+		parent_direction := Layout_Direction.Column
+		if level > 0 { parent_direction = layout_composition_test_direction(mode, depth, level-1) }
+		grow: f32 = 0
+		if parent_direction == .Row { grow = 1 }
+		container_begin(&ui, .Container, key=key_pair(u64(level+1), 0xC0240),
+			style=layout_style(direction, width=-1, height=-1, grow=grow, padding=1, gap=1))
+	}
+	leaf_grow: f32 = 0
+	if layout_composition_test_direction(mode, depth, depth-1) == .Row { leaf_grow = 1 }
+	container_begin(&ui, .Container, key=key_string("layout-scaling-leaf"),
+		style=layout_style(.Column, width=44, height=16, grow=leaf_grow))
+	container_end(&ui)
+	for reverse in 0..<depth {
+		level := depth-1-reverse
+		parent_direction := layout_composition_test_direction(mode, depth, level)
+		tail_width := f32(14)
+		if parent_direction == .Column { tail_width = -1 }
+		container_begin(&ui, .Container, key=key_pair(u64(level+1), 0x51DE),
+			style=layout_style(.Column, width=tail_width, height=10))
+		container_end(&ui)
+		container_end(&ui)
+	}
+	container_end(&ui)
+	container_end(&ui)
+	end_frame(&ui)
+	result := rt.stats.measure_nodes_executed
+	destroy_runtime(&rt)
+	return result
+}
+
+@(test)
+test_nested_fit_content_measurement_work_does_not_grow_exponentially :: proc(t: ^testing.T) {
+	for mode in Layout_Composition_Test_Mode {
+		measure8 := layout_composition_test_measure_count(8, mode)
+		measure16 := layout_composition_test_measure_count(16, mode)
+		measure32 := layout_composition_test_measure_count(32, mode)
+		testing.expectf(t, measure16 > 0 && measure32 > 0 && measure16 <= measure8*5 && measure32 <= measure16*5,
+			"nested content Rows should avoid repeated uncompressed-grow subtree measurement (%v: depth 8=%d, 16=%d, 32=%d)",
+			mode, measure8, measure16, measure32)
+	}
+}

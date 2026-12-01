@@ -227,9 +227,11 @@ layout_node_min_height :: proc(rt: ^Runtime, node: ^Node) -> f32 {
 
 // Content signatures cover only realized descendants whose sizes contribute
 // to this measured container. Virtual lists contribute their declared extent
-// through the Scroll_Region node and never walk unrealized items.
-layout_measure_content_signature :: proc(rt: ^Runtime, node: ^Node) -> u64 {
-	if rt == nil || node == nil || !layout_node_uses_content_height(rt, node) { return 0 }
+// through the Scroll_Region node and never walk unrealized items. The caller
+// supplies the active boundary as the walk descends, avoiding an ancestor
+// search for every node in each recursive signature.
+layout_measure_content_signature_walk :: proc(rt: ^Runtime, node: ^Node, content_height_active: bool) -> u64 {
+	if rt == nil || node == nil || !content_height_active { return 0 }
 	h := hash_mix(1469598103934665603, node.layout_hash)
 	h = hash_mix(h, u64(node.kind))
 	h = hash_mix(h, u64(transmute(u32)node.scroll_content_height))
@@ -261,11 +263,25 @@ layout_measure_content_signature :: proc(rt: ^Runtime, node: ^Node) -> u64 {
 				h = hash_mix(h, u64(dependency in state.result.input_axis_dependencies ? 1 : 0))
 			}
 		}
-		if layout_node_uses_content_height(rt, child) {
-			h = hash_mix(h, layout_measure_content_signature(rt, child))
+		child_uses_content_height := false
+		if !child.adaptive_owner {
+			if layout_node_has_content_height(child) {
+				child_uses_content_height = true
+			} else if child.kind == .Container && child.style.height < 0 &&
+				(child.style.direction == .Column || child.style.direction == .Row) {
+				child_uses_content_height = true
+			}
+		}
+		if child_uses_content_height {
+			h = hash_mix(h, layout_measure_content_signature_walk(rt, child, true))
 		}
 	}
 	return h
+}
+
+layout_measure_content_signature :: proc(rt: ^Runtime, node: ^Node) -> u64 {
+	if rt == nil || node == nil || !layout_node_uses_content_height(rt, node) { return 0 }
+	return layout_measure_content_signature_walk(rt, node, true)
 }
 layout_content_child_constraints :: proc(
 	rt: ^Runtime,
@@ -395,7 +411,15 @@ layout_measure_content_height :: proc(rt: ^Runtime, node: ^Node, constraints: La
 			append(&children, child_id)
 			// Resolve an intrinsic main-axis ideal first. This pass deliberately
 			// leaves non-explicit widths unbounded so a wrapped label does not
-			// mistake the full Row proposal for its natural width.
+			// mistake the full Row proposal for its natural width. A grow child
+			// without compression has an allocator ideal equal to its minimum, so
+			// measuring its full subtree here cannot affect the allocation. Defer
+			// that child to the assigned-width pass below; otherwise alternating
+			// nested content Rows repeatedly measure the same subtree at every
+			// ancestor before and after width allocation.
+			row_width_is_definite := !content_constraints.width.unbounded_max || node.style.width >= 0
+			uncompressed_grow := layout_grow_weight_is_finite_positive(child.style.grow) && child.style.compress_weight <= 0
+			if row_width_is_definite && uncompressed_grow { continue }
 			_ = layout_measure_node(rt, child, layout_authored_child_constraints(rt, child))
 		}
 		realized_children = len(children)

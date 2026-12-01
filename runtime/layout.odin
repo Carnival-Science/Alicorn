@@ -136,7 +136,13 @@ intrinsic_main :: proc(rt: ^Runtime, node: ^Node, direction: Layout_Direction) -
 	if state.cache_key.valid {
 		if direction == .Row && node.style.width >= 0 { return node.style.width }
 		if direction == .Column && node.style.height >= 0 { return node.style.height }
-		return layout_unit_to_f32(state.result.size.width if direction == .Row else state.result.size.height)
+		// A retained natural-height measurement is valid only while the node is
+		// inside an active content-height boundary. If that ancestor changed to a
+		// fixed sizing policy, ordinary auto-height allocation must fall back to
+		// the pre-existing intrinsic policy instead of consuming a stale result.
+		if direction != .Column || layout_node_uses_content_height(rt, node) || state.cache_key.content_signature == 0 {
+			return layout_unit_to_f32(state.result.size.width if direction == .Row else state.result.size.height)
+		}
 	}
 	padding_x: f32 = 0
 	padding_y: f32 = 0
