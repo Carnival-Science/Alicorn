@@ -256,7 +256,16 @@ layout_measure_content_signature_walk :: proc(rt: ^Runtime, node: ^Node, content
 			h = hash_mix(h, u64(i64(state.cache_key.constraints.width.max)))
 			h = hash_mix(h, u64(state.cache_key.constraints.width.unbounded_max ? 1 : 0))
 			h = hash_mix(h, u64(i64(state.cache_key.constraints.height.min)))
-			h = hash_mix(h, u64(i64(state.cache_key.constraints.height.max)))
+			// A clamp-insensitive child's result is identical for every bounded
+			// maximum at or above its floor (layout_measure_height_max_reusable).
+			// Hash the floor instead of the most recent requester's maximum so a
+			// content parent and the layout pass do not invalidate each other.
+			if state.height_max_floor_valid && !state.cache_key.constraints.height.unbounded_max {
+				h = hash_mix(h, 0xF100)
+				h = hash_mix(h, u64(i64(state.height_max_floor)))
+			} else {
+				h = hash_mix(h, u64(i64(state.cache_key.constraints.height.max)))
+			}
 			h = hash_mix(h, u64(state.cache_key.constraints.height.unbounded_max ? 1 : 0))
 			h = hash_mix(h, layout_measure_dependencies_hash(state.cache_key.dependencies))
 			for dependency in Axis_Dependency {
@@ -509,8 +518,52 @@ layout_measure_content_dependencies :: proc(
 layout_measure_key_matches :: proc(state: Measure_State, key: Measure_Cache_Key) -> bool {
 	if !state.cache_key.valid { return false }
 	old := state.cache_key
-	return old.input_revision == key.input_revision && old.content_signature == key.content_signature && old.dependencies == key.dependencies &&
-	       layout_constraints_equal(old.constraints, key.constraints)
+	if old.input_revision != key.input_revision || old.content_signature != key.content_signature || old.dependencies != key.dependencies {
+		return false
+	}
+	if layout_constraints_equal(old.constraints, key.constraints) { return true }
+	return layout_measure_height_max_reusable(state, key.constraints)
+}
+
+// Measurement uses a bounded height maximum only to clamp: intrinsic and
+// content measurement never read its value otherwise, and text shaping depends
+// on width alone. A result whose retained floor fits under the requested
+// maximum is therefore exactly the result a fresh measurement would produce.
+// Width, height minimum and boundedness must still match exactly. Without
+// this, a node measured once by its content parent (against the parent's
+// outer maximum) and again by layout (against the parent's inner space)
+// misses on every pass and remeasures its whole subtree at every ancestor.
+layout_measure_height_max_reusable :: proc(state: Measure_State, constraints: Layout_Constraints) -> bool {
+	old := state.cache_key.constraints
+	if !state.height_max_floor_valid || old.width != constraints.width { return false }
+	if old.height.min != constraints.height.min { return false }
+	if old.height.unbounded_max || constraints.height.unbounded_max { return false }
+	return state.height_max_floor <= constraints.height.max
+}
+
+// The floor is the natural (pre-clamp) height when it fits under the bounded
+// maximum, combined with every realized flow child's floor. Children measured
+// against constraints independent of this maximum only make the floor more
+// conservative. Any clamp by the maximum makes the result exact-match only.
+layout_measure_height_max_floor :: proc(
+	rt: ^Runtime,
+	node: ^Node,
+	constraints: Layout_Constraints,
+	natural_height: Layout_Unit,
+	content_height: bool,
+) -> (floor: Layout_Unit, valid: bool) {
+	if !constraints.height.unbounded_max && natural_height > constraints.height.max { return 0, false }
+	floor = natural_height
+	if !content_height { return floor, true }
+	for child_id in node.children {
+		child, ok := rt.nodes[child_id]
+		if !ok || child == nil || !child.active { continue }
+		if positioned_placement_is_valid(child.placement) { continue }
+		child_state, state_ok := rt.measure_states[child_id]
+		if !state_ok || !child_state.cache_key.valid || !child_state.height_max_floor_valid { return 0, false }
+		if child_state.height_max_floor > floor { floor = child_state.height_max_floor }
+	}
+	return floor, true
 }
 
 layout_measure_changed_axes :: proc(old, next: Measure_Result) -> Layout_Axes {
@@ -678,12 +731,17 @@ layout_measure_node :: proc(
 		dependencies=layout_measure_dependencies(rt, node),
 		valid=true,
 	}
-	rt.measure_states[node.id] = state
 	if layout_measure_key_matches(state, key) {
+		// Retain the latest request's constraints so retained remeasurement
+		// (dirty queue, parent propagation) replays what layout last asked for.
+		// The floor still fits under them, so the result stays valid.
+		state.cache_key.constraints = key.constraints
+		rt.measure_states[node.id] = state
 		rt.stats.measure_cache_hits += 1
 		dirty_set(&node.dirty, .Measure, false)
 		return state.result
 	}
+	rt.measure_states[node.id] = state
 	rt.stats.measure_cache_misses += 1
 	rt.stats.measure_nodes_executed += 1
 	reason := measure_cache_reason(state.cache_key, key)
@@ -717,18 +775,24 @@ layout_measure_node :: proc(
 	}
 	result := Measure_Result{size=layout_measure_intrinsic_size(rt, node)}
 	content_height: Layout_Unit = 0
-	if layout_node_uses_content_height(rt, node) {
+	uses_content_height := layout_node_uses_content_height(rt, node)
+	if uses_content_height {
 		content_height = layout_measure_content_height(rt, node, constraints)
 		style_constraint := layout_axis_constraint_normalize(node.style.min_height, node.style.max_height)
 		result.size.height = layout_measure_constrain_axis(content_height, style_constraint)
 		result.input_axis_dependencies += layout_measure_content_dependencies(rt, node, constraints)
 	}
+	// Children measured against this node's height maximum contribute their
+	// floors. A declared-extent Scroll_Region does not measure its children.
+	measures_flow_children := uses_content_height && !(node.kind == .Scroll_Region && !node.scroll_content_height_auto)
+	state.height_max_floor, state.height_max_floor_valid = layout_measure_height_max_floor(
+		rt, node, constraints, result.size.height, measures_flow_children)
 	// The parent's normalized constraints are part of the measure contract.
 	// In particular, a stretched cross axis is an exact measured output even
 	// when the content's natural extent is smaller.
 	result.size.width = layout_measure_constrain_axis(result.size.width, constraints.width)
 	result.size.height = layout_measure_constrain_axis(result.size.height, constraints.height)
-	if layout_node_uses_content_height(rt, node) {
+	if uses_content_height {
 		kind := "Column children"
 		if node.kind == .Scroll_Region { kind = "scroll extent" }
 		else if node.style.direction == .Row { kind = "Row children; cross-axis maximum" }
