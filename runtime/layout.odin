@@ -402,7 +402,7 @@ layout_child_cross_size :: proc(rt: ^Runtime, parent, child: ^Node, cross_size: 
 			return clampf(layout_unit_to_f32(intrinsic.height), layout_node_min_height(rt, child), child.style.max_height)
 		}
 		cross := child.style.height if child.style.height >= 0 else cross_size
-		if layout_node_has_content_height(child) {
+		if layout_node_uses_content_height(rt, child) {
 			if state, ok := rt.measure_states[child.id]; ok && state.cache_key.valid {
 				cross = layout_unit_to_f32(state.result.size.height)
 			}
@@ -976,7 +976,7 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 		// counter proportional to the affected dependency closure.
 		if layout_sparse_measure_unchanged(rt, sparse_plan, parent, child, index) { continue }
 		layout_note_node_visit(rt, child)
-		if parent.style.direction == .Column && layout_node_has_content_height(child) {
+		if parent.style.direction == .Column && layout_node_uses_content_height(rt, child) {
 			content_height := available
 			// A fit-content wrapper inside an auto-sized Scroll_Region must be
 			// measured against the scroll extent, not just the visible viewport.
@@ -1009,7 +1009,7 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 	for id, index in children {
 		child := rt.nodes[id]
 		main := main_sizes[index]
-		if parent.style.direction == .Row && layout_node_has_content_height(child) {
+		if parent.style.direction == .Row && layout_node_uses_content_height(rt, child) {
 			parent_constraints := Layout_Constraints{
 				width=layout_axis_constraint_normalize(main, main),
 				height=layout_axis_constraint_normalize(0, cross_size),

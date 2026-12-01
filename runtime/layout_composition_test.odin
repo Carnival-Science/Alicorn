@@ -1,0 +1,178 @@
+#+build !js
+
+package alicorn
+
+import "core:testing"
+import "core:fmt"
+
+LAYOUT_COMPOSITION_TEST_FONT :: #load("../assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf")
+
+Layout_Composition_Nodes :: struct {
+	boundary_column, panel, column, row, fixed, wrapped, actions, secondary_action, primary_action: Node_ID,
+}
+
+layout_composition_test_describe :: proc(rt: ^Runtime, value: string, width: f32 = 210, text_scale: f32 = 1.5) -> Layout_Composition_Nodes {
+	rt.viewport = Rect{0, 0, width, 600}
+	invalidate_root(rt, "ordinary nested content layout fixture")
+	ui, build := begin_frame(rt)
+	if !build { return {} }
+	ids: Layout_Composition_Nodes
+	container_begin(&ui, .Root, key=key_string("layout-composition-root"),
+		style=layout_style(.Column, width=width, height=600))
+	scope := style_environment_push(&ui, Style_Environment{text_scale=text_scale})
+	ids.boundary_column = container_begin(&ui, .Container, key=key_string("layout-composition-boundary-column"),
+		style=layout_style(.Column, width=-1, height=LAYOUT_SIZE_FIT_CONTENT, padding=4))
+	ids.panel = surface_begin(&ui, .Surface, key=key_string("layout-composition-panel"),
+		label="content panel", style=layout_style(.Column, width=-1, height=LAYOUT_SIZE_FIT_CONTENT, padding=8, gap=5))
+	// Nested containers keep ordinary -1 main-axis sizing. The explicit fit
+	// boundary above should make their natural height come from retained child
+	// measurements without requiring every wrapper to repeat the sentinel.
+	ids.column = container_begin(&ui, .Container, key=key_string("layout-composition-column"),
+		style=layout_style(.Column, width=-1, height=-1, padding=4, gap=3))
+	ids.row = container_begin(&ui, .Container, key=key_string("layout-composition-row"),
+		style=layout_style(.Row, width=-1, height=-1, gap=4, align=.Center))
+	ids.fixed = container_begin(&ui, .Container, key=key_string("layout-composition-fixed"),
+		style=layout_style(.Column, width=42, height=22))
+	container_end(&ui)
+	ids.wrapped = text(&ui, value, key=key_string("layout-composition-wrapped"),
+		style=layout_style(.Row, grow=1, min_width=36), text_style=Text_Style{overflow=.Wrap})
+	container_end(&ui)
+	container_end(&ui)
+	ids.actions = container_begin(&ui, .Container, key=key_string("layout-composition-actions"),
+		style=layout_style(.Row, width=-1, height=32, gap=8, justify=.End))
+	ids.secondary_action = container_begin(&ui, .Container, key=key_string("layout-composition-cancel"),
+		style=layout_style(.Row, width=72, height=26))
+	container_end(&ui)
+	ids.primary_action = container_begin(&ui, .Container, key=key_string("layout-composition-confirm"),
+		style=layout_style(.Row, width=82, height=26))
+	container_end(&ui)
+	container_end(&ui)
+	surface_end(&ui)
+	container_end(&ui)
+	style_environment_pop(&ui, scope)
+	container_end(&ui)
+	end_frame(&ui)
+	return ids
+}
+
+@(test)
+test_fit_content_surface_composes_through_auto_column_and_wrapped_row :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 210, 600})
+	defer destroy_runtime(&rt)
+	if !text_engine_load_font(&rt.text_engine, LAYOUT_COMPOSITION_TEST_FONT) {
+		testing.expect(t, false, "layout composition fixture font should load")
+		return
+	}
+	long := "A wrapped row inside a naturally sized column should keep every line visible when its outer panel measures content."
+	ids := layout_composition_test_describe(&rt, long, width=210, text_scale=1.5)
+	if !testing.expect(t, ids.boundary_column != 0 && ids.panel != 0 && ids.column != 0 && ids.row != 0 && ids.fixed != 0 && ids.wrapped != 0 && ids.actions != 0 && ids.primary_action != 0,
+		"the fit-content Column, dialog surface, nested Column, Row, fixed item, wrapped text and action row should all be retained") { return }
+
+	boundary_column, panel, column, row := rt.nodes[ids.boundary_column], rt.nodes[ids.panel], rt.nodes[ids.column], rt.nodes[ids.row]
+	wrapped := rt.nodes[ids.wrapped]
+	initial_line_count := len(wrapped.text_run.lines)
+	content_column_height := row.bounds.h + 8
+	want_panel_height := content_column_height + 5 + 32 + 16
+	testing.expect(t, len(wrapped.text_run.lines) > 1,
+		"the Row child should be shaped at its allocated width and wrap in the compact panel")
+	testing.expect(t, row.bounds.h == maxf(rt.nodes[ids.fixed].bounds.h, wrapped.bounds.h),
+		fmt.tprintf("an auto-height Row should use its tallest measured child instead of a generic one-line estimate (row=%.1f fixed=%.1f text=%.1f)", row.bounds.h, rt.nodes[ids.fixed].bounds.h, wrapped.bounds.h))
+	testing.expect(t, column.bounds.h == content_column_height && panel.bounds.h == want_panel_height,
+		fmt.tprintf("natural height should compose from wrapped Row through Column into the fit-content surface (column=%.1f want=%.1f panel=%.1f want=%.1f)", column.bounds.h, content_column_height, panel.bounds.h, want_panel_height))
+	testing.expect(t, boundary_column.bounds.h == panel.bounds.h+8 && panel.bounds.y == boundary_column.bounds.y+4,
+		"the semantic panel should fit inside the outer fit-content Column with its authored padding")
+	testing.expect(t, rt.nodes[ids.actions].bounds.y == column.bounds.y+column.bounds.h+5 &&
+		rt.nodes[ids.actions].bounds.h == 32 && rt.nodes[ids.primary_action].bounds.w == 82,
+		"dialog actions should follow the measured content at their authored size")
+	testing.expect(t, wrapped.bounds.y >= row.bounds.y && wrapped.bounds.y+wrapped.bounds.h <= row.bounds.y+row.bounds.h,
+		"the wrapped text should remain inside the measured Row without clipping or overflow")
+
+	// Shrinking content and re-expanding it must preserve identities and match a
+	// clean runtime. This catches stale natural-size cache entries.
+	initial_panel_height := panel.bounds.h
+	short := layout_composition_test_describe(&rt, "Short label", width=210, text_scale=1.5)
+	testing.expect(t, len(rt.nodes[short.wrapped].text_run.lines) == 1,
+		fmt.tprintf("shortened fixture text should re-shape to one line, got %d", len(rt.nodes[short.wrapped].text_run.lines)))
+	testing.expect(t, short == ids && rt.nodes[short.panel].bounds.h < initial_panel_height,
+		"shrinking wrapped content should preserve identities and shrink the dialog")
+	wide := layout_composition_test_describe(&rt, long, width=320, text_scale=1.5)
+	testing.expect(t, wide == ids && len(rt.nodes[wide.wrapped].text_run.lines) < initial_line_count && rt.nodes[wide.panel].bounds.h < initial_panel_height,
+		"resizing a compact dialog wider should reflow enlarged text and reduce its natural height")
+	fresh := new_runtime(Rect{0, 0, 320, 600})
+	defer destroy_runtime(&fresh)
+	_ = text_engine_load_font(&fresh.text_engine, LAYOUT_COMPOSITION_TEST_FONT)
+	fresh_ids := layout_composition_test_describe(&fresh, long, width=320, text_scale=1.5)
+	testing.expect(t, fresh_ids == ids && layout_allocation_test_geometry_matches(&rt, &fresh),
+		"content reflow after resize should match a fresh layout, including bounds, clips and retained measures")
+	settled := rt.stats
+	_, rebuild := begin_frame(&rt)
+	testing.expect(t, !rebuild && rt.stats.measure_requests == settled.measure_requests &&
+		rt.stats.layout_nodes_visited == settled.layout_nodes_visited,
+		"settled composition should return to zero measurement and layout work")
+}
+
+@(test)
+test_fit_content_column_allocates_a_bounded_scroll_region_child :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 240})
+	defer destroy_runtime(&rt)
+	invalidate_root(&rt, "fit-content scroll child geometry fixture")
+	ui, build := begin_frame(&rt)
+	if !build { testing.expect(t, false, "new runtime should request its first description"); return }
+	container_begin(&ui, .Root, key=key_string("fit-scroll-composition-root"), style=layout_style(.Column, width=320, height=240))
+	panel := surface_begin(&ui, .Surface, key=key_string("fit-scroll-composition-panel"),
+		style=layout_style(.Column, width=280, height=LAYOUT_SIZE_FIT_CONTENT, padding=8, gap=6))
+	region := scroll_region_begin(&ui, key=key_string("fit-scroll-composition-region"),
+		content_height=180, style=layout_style(.Column, width=-1, height=LAYOUT_SIZE_FIT_CONTENT, max_height=64, clip=true),
+		axes=.Vertical, scrollbars=.Hidden, label="bounded content region")
+	text(&ui, "visible scroll content", key=key_string("fit-scroll-composition-text"), style=layout_style(height=24))
+	scroll_region_end(&ui)
+	tail := container_begin(&ui, .Container, key=key_string("fit-scroll-composition-tail"), style=layout_style(.Column, height=20))
+	container_end(&ui)
+	surface_end(&ui)
+	container_end(&ui)
+	end_frame(&ui)
+
+	panel_node, panel_ok := rt.nodes[panel]
+	region_node, region_ok := rt.nodes[region.id]
+	tail_node, tail_ok := rt.nodes[tail]
+	testing.expect(t, panel_ok && region_ok && tail_ok, "panel, scroll region and trailing sibling should be retained")
+	if panel_ok && region_ok && tail_ok {
+		testing.expect(t, region_node.bounds.h == 64 && region_node.scroll_viewport_height == 64,
+			"the parent should allocate the fit-content Scroll_Region's max-capped viewport as its actual bounds")
+		testing.expect(t, region_node.scroll_content_height == 180 && tail_node.bounds.y == region_node.bounds.y+64+6,
+			"the logical scroll extent should remain independent from the viewport and following sibling position")
+		testing.expect(t, panel_node.bounds.h == 64+6+20+16,
+			"the enclosing fit-content surface should measure the bounded viewport, gap, sibling and padding")
+	}
+}
+
+@(test)
+test_positioned_child_does_not_contribute_to_fit_content_surface_height :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 260, 240})
+	defer destroy_runtime(&rt)
+	invalidate_root(&rt, "positioned child fit-content owner fixture")
+	ui, build := begin_frame(&rt)
+	if !build { testing.expect(t, false, "new runtime should request its first description"); return }
+	container_begin(&ui, .Root, key=key_string("positioned-fit-root"), style=layout_style(.Column, width=260, height=240))
+	owner := surface_begin(&ui, .Surface, key=key_string("positioned-fit-owner"),
+		style=layout_style(.Column, width=220, height=LAYOUT_SIZE_FIT_CONTENT, padding=6))
+	flow := container_begin(&ui, .Container, key=key_string("positioned-fit-flow"), style=layout_style(.Column, height=24))
+	container_end(&ui)
+	decoration := container_begin(&ui, .Container, key=key_string("positioned-fit-decoration"),
+		style=layout_style(.Column, width=40, height=80))
+	container_end(&ui)
+	_ = position_child(&ui, decoration, positioned(0, 0))
+	surface_end(&ui)
+	container_end(&ui)
+	end_frame(&ui)
+	owner_node, owner_ok := rt.nodes[owner]
+	flow_node, flow_ok := rt.nodes[flow]
+	decoration_node, decoration_ok := rt.nodes[decoration]
+	testing.expect(t, owner_ok && flow_ok && decoration_ok, "surface owner, flow child and positioned decoration should be retained")
+	if owner_ok && flow_ok && decoration_ok {
+		testing.expect(t, owner_node.bounds.h == 36 && flow_node.bounds.y == owner_node.bounds.y+6,
+			"the fit-content surface should contain its 24-unit flow child plus padding")
+		testing.expect(t, decoration_node.bounds.h == 80 && decoration_node.bounds.y == owner_node.bounds.y+6,
+			"a positioned child should resolve inside the final owner without affecting its natural size")
+	}
+}

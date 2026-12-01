@@ -138,11 +138,14 @@ heights, gaps, and padding; a Row measures children after its normal main-axis
 width allocation and uses the greatest measured child height plus vertical
 padding. The Row measurement is bounded to an intrinsic-width pass and one
 exact-assigned-width pass, so wrapped content responds to real width without a
-stabilization loop. It does not change ordinary `-1` allocation or recursively
-derive preferred sizes for arbitrary nested containers. A content-sized
-Scroll_Region caps its viewport and keeps its full logical extent for internal
-scrolling. Parent size propagation remains axis-mapped; boundaries stop only
-declared stable axes.
+stabilization loop. Under an explicit fit-content boundary, nested auto-height
+Row/Column Containers also derive their natural height from direct flow
+children; outside that subtree, ordinary `-1` allocation and Row cross-axis
+stretch remain unchanged. This follows the retained description tree and does
+not introduce a general constraint solver or content-sized width. A
+content-sized Scroll_Region caps its viewport and keeps its full logical extent
+for internal scrolling. Parent size propagation remains axis-mapped; boundaries
+stop only declared stable axes.
 
 Grid (#26) is a bounded two-dimensional consumer of the same allocator. It
 uses explicit Fixed, Auto, Fraction, and MinMax tracks, direct-child cell
