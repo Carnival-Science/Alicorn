@@ -53,7 +53,7 @@ Native_Secondary_Window :: struct {
 	accessibility_host: Native_Accessibility_Host,
 	accessibility_ready: bool,
 	quit_requested: bool,
-	rebind_requested: bool,
+	rebind: Native_Rebind_State,
 	event_queue: [dynamic]Native_Secondary_Window_Queued_Event,
 	event_queue_read: int,
 	replay_event: Native_Secondary_Window_Queued_Event,
@@ -209,6 +209,7 @@ native_secondary_window_create :: proc(manager: ^Native_Secondary_Window_Manager
 	child.window = window
 	child.window_id = sdl3.GetWindowID(window)
 	child.application = application
+	child.rebind = Native_Rebind_State{application=&child.application, menu=&child.native_menu}
 	when ODIN_OS == .Windows {
 		if child.application.window_decorations == .Integrated_Title_Bar {
 			child.native_menu = Native_Menu_Runtime{window=window, application=&child.application}
@@ -331,7 +332,7 @@ native_secondary_window_create :: proc(manager: ^Native_Secondary_Window_Manager
 				set_always_on_top=native_secondary_window_set_always_on_top,
 				set_title=native_secondary_window_set_title,
 			},
-			rebind=Application_Rebind_Request{data=rawptr(&child.rebind_requested), request=native_application_request_rebind},
+			rebind=Application_Rebind_Request{data=rawptr(&child.rebind), request=native_application_request_rebind},
 		})
 	}
 	flags_now := sdl3.GetWindowFlags(window)

@@ -220,25 +220,31 @@ sdl3_webgpu_application_dispatch_menus :: proc(application: ^SDL3_WebGPU_Applica
 		if !found { break }
 		_ = host_menus.menu_service_dispatch_command(&application.menu_service, rt, command)
 	}
-	// A rebind requested by input, description, or the menu commands above is
-	// applied here, after the frame, so the next key transition and the next
-	// native menu presentation both read the remapped shortcuts.
+	// A menu refresh requested by input, description, or the menu commands
+	// above is applied here. The run loop calls this after every frame and
+	// before it next blocks, so no refresh waits for unrelated input.
 	_ = sdl3_webgpu_application_apply_rebind(application)
 }
 
+// sdl3_webgpu_application_request_rebind resets the hosted binding resolver
+// immediately, so a key transition later in the same event batch can never
+// complete a chord armed under the old table, and defers only the native menu
+// refresh to the next safe point.
 @(private)
 sdl3_webgpu_application_request_rebind :: proc(data: rawptr) {
 	application := cast(^SDL3_WebGPU_Application)data
-	if application != nil { application.rebind_pending = true }
+	if application == nil { return }
+	if application.hosted.state != nil {
+		_ = alicorn.hosted_runtime_bindings_update(&application.hosted, application.bindings)
+	}
+	application.rebind_pending = true
 }
 
-// sdl3_webgpu_application_apply_rebind consumes one pending rebind request:
-// the hosted binding resolver drops any pending chord and the native menu
-// re-reads labels and shortcuts from the borrowed descriptions.
+// sdl3_webgpu_application_apply_rebind refreshes native menu accelerators for
+// one pending rebind request from the borrowed descriptions.
 sdl3_webgpu_application_apply_rebind :: proc(application: ^SDL3_WebGPU_Application) -> bool {
 	if application == nil || !application.initialized || !application.rebind_pending { return false }
 	application.rebind_pending = false
-	_ = alicorn.hosted_runtime_bindings_update(&application.hosted, application.bindings)
 	if application.menu_adapter.platform_data != nil &&
 	   !host_menus.native_menu_adapter_refresh_accelerators(&application.menu_adapter) {
 		fmt.println("menus", "native accelerator refresh after rebind was incomplete")

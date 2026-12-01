@@ -218,6 +218,7 @@ run_foundation :: proc(emoji_validation := false, load_emoji_fallback: Native_Em
 	surface_stress := false
 	surface_geometry_test := false
 	text_input_contract_test := false
+	menu_rebind_contract_test := false
 	for argument in os.args {
 		if argument == "--manual-ime" {
 			manual_ime = true
@@ -231,6 +232,19 @@ run_foundation :: proc(emoji_validation := false, load_emoji_fallback: Native_Em
 		if argument == "--text-input-contract-test" {
 			text_input_contract_test = true
 		}
+		if argument == "--menu-rebind-contract-test" {
+			menu_rebind_contract_test = true
+		}
+	}
+	if menu_rebind_contract_test {
+		rebind_result, ran := native_menu_rebind_contract_test()
+		if !rebind_result.ok { fail(fmt.tprintf("native menu rebind contract failed at %s", rebind_result.failure)) }
+		if ran {
+			fmt.println("Alicorn native menu rebind contract: PASS")
+		} else {
+			fmt.println("Alicorn native menu rebind contract: not applicable on this platform")
+		}
+		return
 	}
 	if text_input_contract_test {
 		paint_result := native_text_paint_span_contract_test()

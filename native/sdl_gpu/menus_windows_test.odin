@@ -212,8 +212,9 @@ test_win32_rebind_refreshes_default_host_accelerator_text :: proc(t: ^testing.T)
 	items[0].shortcut = Application_Menu_Shortcut{'J', {.Primary, .Shift}}
 	items[3].shortcut = Application_Menu_Shortcut{'W', {.Primary}}
 	submenu_items[0].shortcut = {}
-	requested := true
-	testing.expect(t, native_application_apply_rebind(&requested, nil, &app, &menu))
+	rebind := Native_Rebind_State{application=&app, menu=&menu}
+	application_request_rebind(Application_Rebind_Request{data=rawptr(&rebind), request=native_application_request_rebind})
+	testing.expect_value(t, native_application_apply_rebinds_before_wait(&rebind, nil), 1)
 	testing.expect_value(t, win32_menu_test_item_text(file, 0), "Save\tCtrl+Shift+J")
 	testing.expect_value(t, win32_menu_test_item_text(file, 3), "Close\tCtrl+W")
 	testing.expect_value(t, win32_menu_test_item_text(more, 0), "Export")

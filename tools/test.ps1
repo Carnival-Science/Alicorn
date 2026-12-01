@@ -111,4 +111,6 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & "$PSScriptRoot\test_restoration.ps1" -Odin $Odin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & .\out\alicorn_sdl_gpu.exe --text-input-contract-test
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& .\out\alicorn_sdl_gpu.exe --menu-rebind-contract-test
 exit $LASTEXITCODE
