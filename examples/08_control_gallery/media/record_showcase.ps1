@@ -154,10 +154,10 @@ function Record-Take([string[]]$AppArgs, [int]$Width, [int]$Height, [string]$Cli
 $wide = "$Out.wide.mp4"
 Record-Take @('--section=0', '--theme=ember') 1196 795 $wide {
 	# Workbench: knobs, scrub, frequency, phase.
-	Glide 337 620 340 560 900 -Drag; Hold 250
+	Glide 337 612 340 552 900 -Drag; Hold 250
 	Glide 300 300 1090 300 1600 -Drag; Hold 300
-	Glide 565 620 568 572 800 -Drag; Hold 250
-	Glide 793 620 796 588 700 -Drag; Hold 600
+	Glide 565 612 568 564 800 -Drag; Hold 250
+	Glide 793 612 796 580 700 -Drag; Hold 600
 	Log 'workbench'
 	# Controls, then a fit-content dialog dismissed with Escape.
 	Click 52 170; Hold 1000
@@ -169,18 +169,18 @@ Record-Take @('--section=0', '--theme=ember') 1196 795 $wide {
 	# One state, three treatments. One drag on the Paper card's Gain knob sweeps
 	# the shared value up, down, and back; all three cards follow it. A drag on
 	# the Hardware card's Pitch knob then moves the Ember and Paper cards too.
-	Click 78 322; Hold 1100
+	Click 78 322; Hold 800
 	Glide 599 229 600 190 700 -Press
 	Glide 600 190 600 290 1300
 	Glide 600 290 600 245 600 -Release; Hold 500
 	Glide 1006 215 1008 175 900 -Drag; Hold 700
 	Log 'shared value'
 	# Use switches the whole app to Paper, then to Hardware.
-	Click 628 394; Hold 1500
+	Click 628 394; Hold 1200
 	Click 934 409; Hold 1100
 	Click 73 130; Hold 900
-	Glide 335 590 338 540 800 -Drag; Hold 300
-	Glide 260 280 1100 280 1400 -Drag; Hold 1100
+	Glide 335 582 338 532 800 -Drag; Hold 300
+	Glide 260 280 1100 280 1400 -Drag; Hold 900
 	Log 'treatments'
 }
 
