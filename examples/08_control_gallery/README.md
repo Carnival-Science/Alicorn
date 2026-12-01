@@ -20,23 +20,31 @@ state-transition responses, not only colors.
 
 ## Run it
 
-From the repository root, point the runner at the AliKit revision pinned in
-[`dependencies.lock.json`](dependencies.lock.json) with `-AliKitRoot`, or set
-`ALIKIT_ROOT`:
+The gallery is the only part of Alicorn that uses AliKit. From the repository
+root, check out the AliKit revision pinned in
+[`dependencies.lock.json`](dependencies.lock.json) once (and again whenever the
+lock changes), then run the gallery:
 
 ```powershell
-.\tools\run_example.ps1 -Example 08_control_gallery -AliKitRoot C:\path\to\alicorn-kit
+.\tools\bootstrap_alikit.ps1
+.\tools\run_example.ps1 -Example 08_control_gallery
 ```
 
 ```sh
-./tools/run_example.sh --alikit-root /path/to/alicorn-kit 08_control_gallery
+sh tools/bootstrap_alikit.sh
+./tools/run_example.sh 08_control_gallery
 ```
+
+The runners refuse a `.deps/alicorn-kit` checkout at a different revision. To
+build against your own AliKit checkout while changing both libraries, pass
+`-AliKitRoot PATH` / `--alikit-root PATH` or set `ALIKIT_ROOT`; the runners
+then warn if its revision differs from the lock.
 
 The legacy `tools/widget_gallery.ps1` / `tools/widget_gallery.sh` runners still
 launch this example. To build without launching:
 
 ```powershell
-odin build examples\08_control_gallery -collection:alicorn=. -collection:alikit=C:\path\to\alicorn-kit <AccessKit arguments> -out:out\alicorn_widget_gallery.exe
+odin build examples\08_control_gallery -collection:alicorn=. -collection:alikit=.deps\alicorn-kit <AccessKit arguments> -out:out\alicorn_widget_gallery.exe
 ```
 
 `tools\common.ps1`'s `Get-AlicornAccessKit` supplies the AccessKit compiler
@@ -98,21 +106,25 @@ top bar, and per-section scroll regions.
 ## Smoke, tests, and review flags
 
 ```powershell
-.\tools\run_example.ps1 -Example 08_control_gallery -AliKitRoot C:\path\to\alicorn-kit -AppArgs @('--smoke')
+.\tools\run_example.ps1 -Example 08_control_gallery -AppArgs @('--smoke')
 ```
 
 `--smoke` describes every section plus the modal once, prints
 `gallery_smoke sections 7 modal true ok true`, and exits with status zero.
 
 ```powershell
-odin test examples\08_control_gallery -collection:alicorn=. -collection:alikit=C:\path\to\alicorn-kit <AccessKit arguments>
+odin test examples\08_control_gallery -collection:alicorn=. -collection:alikit=.deps\alicorn-kit <AccessKit arguments>
 ```
 
 The tests cover narrow stacking, nested scrolling, the dialog's Escape and
 focus restoration, record deletion, the typed-style candidate, theme path
 resolution, the compact and sidebar shells, knob keyboard/capture/cancel,
 playhead scrubbing, XY pad capture and cancellation, identity and focus kept
-across treatment switches, and zero work once the Workbench settles.
+across treatment switches, and zero work once the Workbench settles. Two tests
+check that one shared value reads the same everywhere: after keyboard or drag
+input on any treatment card, every card's knob indicator, caption, and published
+`Slider` value agree once the frame settles, with no idle work afterwards; and
+dragging a knob through narrower and wider values never wraps a caption.
 
 Review flags:
 
@@ -133,19 +145,24 @@ recorded configuration is in [`media/showcase-manifest.md`](media/showcase-manif
 These are current API limits the gallery works within, not workarounds hidden
 in a framework:
 
-- **Semantic Increment/Decrement for custom controls.** The knobs publish
-  `Slider` semantics with a numeric range, but assistive-technology
+- **Semantic Increment/Decrement for custom controls (#271).** The knobs
+  publish `Slider` semantics with a numeric range, but assistive-technology
   Increment/Decrement actions are not routed to an interaction scope. Keyboard
   users adjust them with the arrow keys.
-- **Content-sized width.** Text cannot size its container's width (#240 keeps
-  that out of scope), so knob captions are sized from an estimate of the label
-  at the active text scale.
-- **Curved shapes use flat paint.** Circles, arcs, and Beziers cannot take
-  relief or gradients, so knob depth comes from layered flat circles.
-- **Split divider color.** `split_divider` has no color input, and its paint is
-  not resolved from the active theme.
-- **Two font roles.** Only UI and Monospace exist, so treatments differ in
-  role, weight, size, and casing rather than font family; there is no italic.
+- **Content-sized width and cross-axis stretch (#276).** A Column cannot take
+  its widest child's natural width, so knob columns are sized from the widest
+  value they can show. A fit-content Row cannot stretch a child to its sibling's
+  height, so the Oscillator and Output panels share one explicit height derived
+  from the treatment's metrics.
+- **Curved shapes use flat paint (#273).** Circles, arcs, and Beziers cannot
+  take relief or gradients, so knob depth comes from layered flat circles.
+- **Split divider color (#272).** `split_divider` has no color input, and its
+  paint is not resolved from the active theme.
+- **Two font roles (#274).** Only UI and Monospace exist, so treatments differ
+  in role, weight, size, and casing rather than font family; there is no
+  italic.
+- **Activation click (#275).** On Windows, the click that activates an inactive
+  gallery window is not delivered to the control under the pointer.
 - **Static preset grid semantics.** The preset grid is a layout `Grid` with
   sortable header Buttons. It does not implement the roving data-grid pattern.
 - The gallery does not invent missing widgets: there is no password field,

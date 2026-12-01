@@ -138,14 +138,11 @@ gallery_signal_plot :: proc(app: ^App, ctx: ^ui.UI) {
 		style=ui.layout_style(.Column, width=-1, height=height), presentation=.Custom)
 	if owner == 0 { return }
 	defer alicorn.button_end(ctx)
-	_ = alicorn.semantic_description(ctx, .Slider, "Playhead",
-		description="Drag the waveform or use the arrow keys to move the playhead.",
-		value=fmt.tprintf("%.2f milliseconds", app.playhead_ms), actions={.Focus})
-	_ = alicorn.semantic_numeric_range(ctx, f64(app.playhead_ms), 0, f64(GALLERY_WINDOW_MS), 0.1)
 	_ = ui.interaction_scope(ctx, owner, rawptr(app), ui.Interaction_Scope_Options{
 		keys=PLAYHEAD_KEYS, pointers={.Primary_Down},
 	})
 	info, has_info := alicorn.node_info(ctx.runtime, owner)
+	playhead_before := app.playhead_ms
 	step := GALLERY_WINDOW_MS/68
 	for {
 		event, found := ui.interaction_event_next(ctx, owner)
@@ -177,6 +174,12 @@ gallery_signal_plot :: proc(app: ^App, ctx: ^ui.UI) {
 		}
 	}
 	app.playhead_ms = clamp(app.playhead_ms, 0, GALLERY_WINDOW_MS)
+	if app.playhead_ms != playhead_before { gallery_values_changed(app, ctx) }
+	// Published after input, so the announced position matches the painted one.
+	_ = alicorn.semantic_description(ctx, .Slider, "Playhead",
+		description="Drag the waveform or use the arrow keys to move the playhead.",
+		value=fmt.tprintf("%.2f milliseconds", app.playhead_ms), actions={.Focus})
+	_ = alicorn.semantic_numeric_range(ctx, f64(app.playhead_ms), 0, f64(GALLERY_WINDOW_MS), 0.1)
 
 	if gallery_well(app, ctx, "plot-well", "Waveform plot", height=height) {
 		app.signal_surface = alicorn.gpu_geometry_surface(ctx, "signal-waveform",
@@ -243,41 +246,75 @@ gallery_playhead :: proc(app: ^App, ctx: ^ui.UI, height: f32) {
 	_ = ui.motion(ctx, layer, ui.Motion_Target{translation={x, 0}, has_translation=true}, intent=intent)
 }
 
+// GALLERY_HERO_KNOB_SCALE enlarges the Workbench's three knobs relative to the
+// treatment's standard knob metric: they are the page's primary controls.
+GALLERY_HERO_KNOB_SCALE :: 1.3
+
+// Gallery_Band sizes the Oscillator and Output panels as one band. A row whose
+// height fits its content cannot stretch one child to a sibling's height, so
+// side by side both panels take the same explicit height, derived from the
+// treatment's metrics and the text scale, and centre their contents in it.
+Gallery_Band :: struct {
+	height: f32, // explicit panel height when side by side; fit-content otherwise
+	knob: f32,
+	meter: f32,
+}
+
+gallery_band :: proc(app: ^App, wide: bool) -> Gallery_Band {
+	spec := gallery_spec(app)
+	text_scale := app.text_scale if app.text_scale > 0 else 1
+	knob := f32(int(spec.knob_size*GALLERY_HERO_KNOB_SCALE))
+	meter := knob + 8
+	heading := spec.heading_size*1.4*text_scale
+	label_line := spec.label_size*1.45*text_scale
+	caption_line := spec.caption_size*1.45*text_scale
+	knob_gap := f32(6 if spec.knob != .Skirted_Pointer else 4)
+	knob_column := knob + 2*knob_gap + 2*label_line
+	output_column := meter + 6 + caption_line + spec.panel_gap + spec.button_height
+	height := alicorn.LAYOUT_SIZE_FIT_CONTENT
+	if wide { height = 2*spec.panel_padding + heading + spec.panel_gap + max(knob_column, output_column) + 8 }
+	return Gallery_Band{height=height, knob=knob, meter=meter}
+}
+
 gallery_oscillator :: proc(app: ^App, ctx: ^ui.UI, wide: bool) {
 	spec := gallery_spec(app)
-	// Match the Output panel's natural height so the row reads as one band.
-	text_scale := app.text_scale if app.text_scale > 0 else 1
-	matched := 2*spec.panel_padding + 3*spec.panel_gap + spec.knob_size+38 + spec.button_height +
-		(spec.heading_size*1.35 + spec.caption_size*1.4 - 9)*text_scale
-	if gallery_panel(app, ctx, "signal-oscillator", "Oscillator", grow=1 if wide else 0, min_height=matched if wide else 0) {
+	band := gallery_band(app, wide)
+	if gallery_panel(app, ctx, "signal-oscillator", "Oscillator", grow=1 if wide else 0, height=band.height) {
 		gallery_heading(ctx, spec, "Oscillator")
-		if ui.row(ctx, key="knobs", align=.Start, justify=.Space_Around) {
-			_ = gallery_knob(app, ctx, 1, "gain", "Gain", &app.gain, 0, 1, 0.01, fmt.tprintf("%.2f", app.gain))
-			_ = gallery_knob(app, ctx, 2, "frequency", "Frequency", &app.frequency, 110, 1760, 10,
-				fmt.tprintf("%.0f Hz", app.frequency))
-			_ = gallery_knob(app, ctx, 3, "phase", "Phase", &app.phase, 0, 360, 5, fmt.tprintf("%.0f°", app.phase))
+		if ui.column(ctx, key="stage", grow=1 if wide else 0, justify=.Center) {
+			if ui.row(ctx, key="knobs", align=.Start, justify=.Space_Around) {
+				_ = gallery_knob(app, ctx, 1, "gain", "Gain", &app.gain, 0, 1, 0.01, gallery_format_gain, size=band.knob)
+				_ = gallery_knob(app, ctx, 2, "frequency", "Frequency", &app.frequency, 110, 1760, 10, gallery_format_hz, size=band.knob)
+				_ = gallery_knob(app, ctx, 3, "phase", "Phase", &app.phase, 0, 360, 5, gallery_format_degrees, size=band.knob)
+			}
 		}
 	}
 }
 
 gallery_output :: proc(app: ^App, ctx: ^ui.UI, wide: bool) {
 	spec := gallery_spec(app)
-	if gallery_panel(app, ctx, "signal-output", "Output", width=236 if wide else -1) {
+	band := gallery_band(app, wide)
+	// The dB scale's width follows the text scale so "0 dB" never clips.
+	text_scale := app.text_scale if app.text_scale > 0 else 1
+	scale_width := max(f32(40), 4*spec.caption_size*0.62*text_scale+8)
+	if gallery_panel(app, ctx, "signal-output", "Output", width=196+scale_width if wide else -1, height=band.height) {
 		gallery_heading(ctx, spec, "Output")
-		meter_height := spec.knob_size+38
-		if ui.row(ctx, key="meters", gap=10, align=.Start, justify=.Center) {
-			level := app.gain if app.playing else 0
-			gallery_meter(app, ctx, "peak", "Peak", gallery_db_fraction(level*gallery_signal_peak(app.signal_preset)), meter_height)
-			gallery_meter(app, ctx, "rms", "RMS", gallery_db_fraction(level*gallery_signal_rms(app.signal_preset)), meter_height)
-			if alicorn.container_begin(ctx, .Container, key="scale", style=ui.layout_style(.Column, width=40, height=meter_height)) != 0 {
-				marks := [3]string{"0 dB", "−12", "−24"}
-				for mark, index in marks {
-					y := meter_height*f32(index)/3
-					_ = ui.positioned_text(ctx, mark, 0, y, key=ui.key_u64(u64(index+1)), size=spec.caption_size,
-						font=spec.numeric_font, color=alicorn.style_color(ctx, .Muted_Text),
-						vertical=.Top if index == 0 else .Middle)
+		meter_height := band.meter
+		if ui.column(ctx, key="stage", grow=1 if wide else 0, justify=.Center) {
+			if ui.row(ctx, key="meters", gap=10, align=.Start, justify=.Center) {
+				level := app.gain if app.playing else 0
+				gallery_meter(app, ctx, "peak", "Peak", gallery_db_fraction(level*gallery_signal_peak(app.signal_preset)), meter_height)
+				gallery_meter(app, ctx, "rms", "RMS", gallery_db_fraction(level*gallery_signal_rms(app.signal_preset)), meter_height)
+				if alicorn.container_begin(ctx, .Container, key="scale", style=ui.layout_style(.Column, width=scale_width, height=meter_height)) != 0 {
+					marks := [3]string{"0 dB", "−12", "−24"}
+					for mark, index in marks {
+						y := meter_height*f32(index)/3
+						_ = ui.positioned_text(ctx, mark, 0, y, key=ui.key_u64(u64(index+1)), size=spec.caption_size,
+							font=spec.numeric_font, color=alicorn.style_color(ctx, .Muted_Text),
+							vertical=.Top if index == 0 else .Middle)
+					}
+					alicorn.container_end(ctx)
 				}
-				alicorn.container_end(ctx)
 			}
 		}
 		if ui.row(ctx, key="transport", gap=8) {

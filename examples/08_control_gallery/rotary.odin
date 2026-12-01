@@ -63,26 +63,36 @@ gallery_knob_center :: proc(ctx: ^ui.UI, id: alicorn.Node_ID, size, diameter: f3
 	_ = alicorn.position_child(ctx, id, alicorn.positioned((size-diameter)*0.5, (size-diameter)*0.5))
 }
 
+Knob_Format :: #type proc(value: f32) -> string
+
+gallery_format_gain :: proc(value: f32) -> string { return fmt.tprintf("%.2f", value) }
+gallery_format_hz :: proc(value: f32) -> string { return fmt.tprintf("%.0f Hz", value) }
+gallery_format_degrees :: proc(value: f32) -> string { return fmt.tprintf("%.0f°", value) }
+
 // gallery_knob describes one rotary control and returns true when its value
-// changed. value_text is the human-readable value for display and semantics.
+// changed. format turns the value into the human-readable text used for both
+// the caption and the published Slider value. It runs after this description
+// has applied the control's pending input, so the indicator, caption, and
+// numeric semantics always describe the same value.
 gallery_knob :: proc(
 	app: ^App, ctx: ^ui.UI, id: int, key: string, label: string,
-	value: ^f32, minimum, maximum, step: f32, value_text: string,
+	value: ^f32, minimum, maximum, step: f32, format: Knob_Format, size: f32 = 0,
 ) -> (changed: bool) {
 	spec := gallery_spec(app)
-	size := spec.knob_size
+	size := size if size > 0 else spec.knob_size
 	before := value^
 	// Text cannot size its container by content width, so estimate the caption
-	// width from the active text scale and keep the knob centered above it.
+	// width from the widest value the control can show and keep the knob
+	// centered above it. Using the extremes keeps the column width stable
+	// while the value changes.
 	text_scale := app.text_scale if app.text_scale > 0 else 1
-	caption_width := f32(max(len(label), len(value_text)))*spec.label_size*0.62*text_scale + 8
+	widest := max(len(label), len(format(minimum)), len(format(maximum)))
+	caption_width := f32(widest)*spec.label_size*0.62*text_scale + 8
 	if ui.column(ctx, key=key, width=max(size, caption_width), gap=6 if spec.knob != .Skirted_Pointer else 4, align=.Center, label=label) {
 		owner, _ := alicorn.button_begin(ctx, label, key="knob",
 			style=ui.layout_style(.Column, width=size, height=size),
 			presentation=.Custom, pointer_hit_shape=.Circle)
 		if owner != 0 {
-			_ = alicorn.semantic_description(ctx, .Slider, label, value=value_text, actions={.Focus})
-			_ = alicorn.semantic_numeric_range(ctx, f64(value^), f64(minimum), f64(maximum), f64(step))
 			_ = ui.interaction_scope(ctx, owner, rawptr(app), ui.Interaction_Scope_Options{
 				keys=KNOB_KEYS, pointers={.Primary_Down},
 			})
@@ -123,27 +133,41 @@ gallery_knob :: proc(
 				}
 			}
 			value^ = gallery_knob_snap(value^, minimum, maximum, step)
+			// Semantics are published after input so assistive technology reads the
+			// value this description paints, not the one it started with.
+			_ = alicorn.semantic_description(ctx, .Slider, label, value=format(value^), actions={.Focus})
+			_ = alicorn.semantic_numeric_range(ctx, f64(value^), f64(minimum), f64(maximum), f64(step))
 			gallery_knob_paint(app, ctx, owner, size, (value^-minimum)/max(maximum-minimum, 0.0001))
 			alicorn.button_end(ctx)
 		}
-		// Natural-width captions: the column grows with enlarged text instead
-		// of truncating the label to the knob's width.
-		// Captions are centred positioned text in a fixed-height box, so a
-		// changing value string never reflows the control or its panel.
-		line := spec.label_size*1.45*text_scale
-		captions_width := max(size, caption_width)
-		if alicorn.container_begin(ctx, .Container, key="captions",
-			style=ui.layout_style(.Column, width=captions_width, height=2*line+2)) != 0 {
-			_ = ui.positioned_text(ctx, gallery_label_text(spec, label), captions_width*0.5, 0, key="label",
-				size=spec.label_size, font=spec.label_font, horizontal=.Center,
-				text_style=alicorn.Text_Style{font_weight=spec.label_weight, overflow=.Clip})
-			_ = ui.positioned_text(ctx, value_text, captions_width*0.5, line+2, key="value",
-				size=spec.label_size, font=spec.numeric_font, horizontal=.Center,
-				color=alicorn.style_color(ctx, .Muted_Text), text_style=alicorn.Text_Style{overflow=.Clip})
-			alicorn.container_end(ctx)
+		// Ordinary centred text: each caption is a Row that centres its text
+		// within the column, and the value re-measures as its string changes.
+		if ui.row(ctx, key="label-row", justify=.Center) {
+			ui.text(ctx, gallery_label_text(spec, label), key="label", size=spec.label_size, font=spec.label_font,
+				decorative=true, text_style=alicorn.Text_Style{font_weight=spec.label_weight})
+		}
+		if ui.row(ctx, key="value-row", justify=.Center) {
+			ui.text(ctx, format(value^), key="value", size=spec.label_size, font=spec.numeric_font, decorative=true,
+				color=alicorn.style_color(ctx, .Muted_Text))
 		}
 	}
-	return value^ != before
+	changed = value^ != before
+	if changed { gallery_values_changed(app, ctx) }
+	return changed
+}
+
+// gallery_values_changed is called when a custom control applied input to a
+// shared value during this description. Other views of the value (the three
+// treatment previews, the waveform) may already have been described with the
+// old one, so one corrective description is requested after this frame. That
+// pass consumes no input and changes nothing, so the loop settles at once.
+gallery_values_changed :: proc(app: ^App, ctx: ^ui.UI) {
+	if app.control_values_changed { return }
+	app.control_values_changed = ui.after_frame(ctx, rawptr(app), proc(data: rawptr, rt: ^alicorn.Runtime) {
+		app := cast(^App)data
+		app.control_values_changed = false
+		alicorn.invalidate_root(rt, "Gallery shared control value changed")
+	})
 }
 
 gallery_knob_paint :: proc(app: ^App, ctx: ^ui.UI, owner: alicorn.Node_ID, size, t: f32) {
@@ -154,49 +178,53 @@ gallery_knob_paint :: proc(app: ^App, ctx: ^ui.UI, owner: alicorn.Node_ID, size,
 	rim := gallery_color(app, ctx, .Knob_Rim)
 	ink := alicorn.style_color(ctx, .Text)
 	hover_ring := alicorn.Paint_Stroke{color=alicorn.style_color(ctx, .Accent), width=1}
+	// Anatomy offsets are authored at the treatment's knob metric and scale
+	// with larger (hero) knobs.
+	u := size/max(spec.knob_size, 1)
+	track_width := spec.knob_track*u
 
 	switch spec.knob {
 	case .Value_Arc:
-		gallery_knob_arc(ctx, "track", size, 0.46, KNOB_SWEEP, spec.knob_track, track, gallery_role(app, .Knob_Track))
-		gallery_knob_arc(ctx, "value", size, 0.46, t*KNOB_SWEEP, spec.knob_track, accent, gallery_role(app, .Trace))
-		face := size-18
+		gallery_knob_arc(ctx, "track", size, 0.46, KNOB_SWEEP, track_width, track, gallery_role(app, .Knob_Track))
+		gallery_knob_arc(ctx, "value", size, 0.46, t*KNOB_SWEEP, track_width, accent, gallery_role(app, .Trace))
+		face := size-18*u
 		gallery_knob_center(ctx, gallery_knob_circle(ctx, "face", face, gallery_role(app, .Knob_Face),
 			stroke=alicorn.Paint_Stroke{color=rim, width=1}), size, face)
 		hover := gallery_knob_circle(ctx, "hover", face, gallery_role(app, .Knob_Face),
 			stroke=hover_ring, fill=alicorn.Color{0, 0, 0, 0}, label="knob hover ring")
 		gallery_knob_center(ctx, hover, size, face)
 		if hover != 0 { _ = alicorn.visual_part_attach(ctx, hover, owner, alicorn.visual_part_core(.Overlay), .Owner_Hovered) }
-		gallery_knob_pointer(ctx, "pointer", size, angle, 0.10, 0.28, 2.5, ink, gallery_role(app, .Knob_Face))
+		gallery_knob_pointer(ctx, "pointer", size, angle, 0.10, 0.28, 2.5*u, ink, gallery_role(app, .Knob_Face))
 	case .Hairline_Dot:
-		face := size-10
+		face := size-10*u
 		gallery_knob_center(ctx, gallery_knob_circle(ctx, "face", face, gallery_role(app, .Knob_Face),
 			stroke=alicorn.Paint_Stroke{color=rim, width=1}), size, face)
-		gallery_knob_arc(ctx, "value", size, 0.46, t*KNOB_SWEEP, 1.5, accent, gallery_role(app, .Trace))
+		gallery_knob_arc(ctx, "value", size, 0.46, t*KNOB_SWEEP, 1.5*u, accent, gallery_role(app, .Trace))
 		hover := gallery_knob_circle(ctx, "hover", face, gallery_role(app, .Knob_Face),
 			stroke=hover_ring, fill=alicorn.Color{0, 0, 0, 0}, label="knob hover ring")
 		gallery_knob_center(ctx, hover, size, face)
 		if hover != 0 { _ = alicorn.visual_part_attach(ctx, hover, owner, alicorn.visual_part_core(.Overlay), .Owner_Hovered) }
-		dot := f32(6)
-		radius := face*0.5-9
+		dot := 6*u
+		radius := face*0.5-9*u
 		mark := gallery_knob_circle(ctx, "pointer", dot, gallery_role(app, .Trace), label="knob value mark")
 		if mark != 0 {
 			_ = alicorn.position_child(ctx, mark, alicorn.positioned(
 				size*0.5+math.cos(angle)*radius-dot*0.5, size*0.5+math.sin(angle)*radius-dot*0.5))
 		}
 	case .Skirted_Pointer:
-		gallery_knob_arc(ctx, "track", size, 0.48, KNOB_SWEEP, spec.knob_track, gallery_color(app, ctx, .Led_Off), gallery_role(app, .Led_Off))
-		gallery_knob_arc(ctx, "value", size, 0.48, t*KNOB_SWEEP, spec.knob_track, gallery_color(app, ctx, .Led_On), gallery_role(app, .Led_On))
-		skirt := size-14
+		gallery_knob_arc(ctx, "track", size, 0.48, KNOB_SWEEP, track_width, gallery_color(app, ctx, .Led_Off), gallery_role(app, .Led_Off))
+		gallery_knob_arc(ctx, "value", size, 0.48, t*KNOB_SWEEP, track_width, gallery_color(app, ctx, .Led_On), gallery_role(app, .Led_On))
+		skirt := size-14*u
 		gallery_knob_center(ctx, gallery_knob_circle(ctx, "skirt", skirt, gallery_role(app, .Knob_Rim),
 			stroke=alicorn.Paint_Stroke{color=alicorn.Color{0, 0, 0, 0.45}, width=1}), size, skirt)
-		cap := skirt-12
+		cap := skirt-12*u
 		gallery_knob_center(ctx, gallery_knob_circle(ctx, "cap", cap, gallery_role(app, .Knob_Face),
 			stroke=alicorn.Paint_Stroke{color=alicorn.Color{1, 1, 1, 0.08}, width=1}), size, cap)
 		hover := gallery_knob_circle(ctx, "hover", skirt, gallery_role(app, .Knob_Face),
 			stroke=hover_ring, fill=alicorn.Color{0, 0, 0, 0}, label="knob hover ring")
 		gallery_knob_center(ctx, hover, size, skirt)
 		if hover != 0 { _ = alicorn.visual_part_attach(ctx, hover, owner, alicorn.visual_part_core(.Overlay), .Owner_Hovered) }
-		gallery_knob_pointer(ctx, "pointer", size, angle, 0.04, 0.36, 3, ink, gallery_role(app, .Knob_Face))
+		gallery_knob_pointer(ctx, "pointer", size, angle, 0.04, 0.36, 3*u, ink, gallery_role(app, .Knob_Face))
 	}
 
 	focus := gallery_knob_circle(ctx, "focus", size, alicorn.surface_core_color_role(.Focus),
@@ -228,10 +256,6 @@ gallery_xy_pad :: proc(app: ^App, ctx: ^ui.UI, width, height: f32) {
 		style=ui.layout_style(.Column, width=width, height=height), presentation=.Custom)
 	if owner == 0 { return }
 	defer alicorn.button_end(ctx)
-	_ = alicorn.semantic_description(ctx, .Group, "Filter pad",
-		description="Cutoff on the horizontal axis, resonance on the vertical axis. Use the arrow keys or drag.",
-		value=fmt.tprintf("Cutoff %.0f percent, resonance %.0f percent", app.pad_x*100, (1-app.pad_y)*100),
-		actions={.Focus})
 	_ = ui.interaction_scope(ctx, owner, rawptr(app), ui.Interaction_Scope_Options{keys=PAD_KEYS, pointers={.Primary_Down}})
 	well := alicorn.surface_begin(ctx, gallery_role(app, .Pad), key="well",
 		style=ui.layout_style(.Column, width=width, height=height),
@@ -243,6 +267,7 @@ gallery_xy_pad :: proc(app: ^App, ctx: ^ui.UI, width, height: f32) {
 		_ = alicorn.position_child(ctx, well, alicorn.positioned(0, 0))
 	}
 	info, has_info := alicorn.node_info(ctx.runtime, owner)
+	pad_before := [2]f32{app.pad_x, app.pad_y}
 	for {
 		event, found := ui.interaction_event_next(ctx, owner)
 		if !found { break }
@@ -277,6 +302,11 @@ gallery_xy_pad :: proc(app: ^App, ctx: ^ui.UI, width, height: f32) {
 	}
 	app.pad_x = clamp(app.pad_x, 0, 1)
 	app.pad_y = clamp(app.pad_y, 0, 1)
+	if app.pad_x != pad_before.x || app.pad_y != pad_before.y { gallery_values_changed(app, ctx) }
+	_ = alicorn.semantic_description(ctx, .Group, "Filter pad",
+		description="Cutoff on the horizontal axis, resonance on the vertical axis. Use the arrow keys or drag.",
+		value=fmt.tprintf("Cutoff %.0f percent, resonance %.0f percent", app.pad_x*100, (1-app.pad_y)*100),
+		actions={.Focus})
 
 	grid := alicorn.style_color(ctx, .Border)
 	for index in 1..<4 {

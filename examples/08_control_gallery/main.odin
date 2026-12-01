@@ -257,6 +257,7 @@ App :: struct {
 	// Surfaces page XY pad, driven by scoped pointer capture.
 	pad_x, pad_y:      f32,
 	pad_dragging:      bool,
+	control_values_changed: bool,
 	pad_cancelled:     int,
 
 	// Treatments: three registered themes plus their typed layout specs.

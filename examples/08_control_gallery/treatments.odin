@@ -142,7 +142,7 @@ PAPER_PALETTE :: Treatment_Palette{
 HARDWARE_PALETTE :: Treatment_Palette{
 	core={
 		0x272824, 0x393A33, 0x44453D, 0x1B1C19,
-		0xE6E4D6, 0xA19F8E, 0xB3C88A, 0xC1D59B, 0x9BB074, 0x1B2010,
+		0xE6E4D6, 0xC2C0AD /* muted: 5.5:1 on the panel face */, 0xB3C88A, 0xC1D59B, 0x9BB074, 0x1B2010,
 		0x56603F, 0xD9E7A9, 0xD9E7A9, 0x55564A, 0xD9775D, 0xB3C88A,
 		0x2E2F29, 0x6A6B5C,
 	},
@@ -194,12 +194,14 @@ gallery_treatment_spec :: proc(treatment: Treatment, materials: [3]alicorn.Mater
 	case .Hardware:
 		return Treatment_Spec{
 			name="Hardware", summary="Tactile, dimensional",
-			title_size=20, heading_size=11, body_size=12, label_size=10, caption_size=10,
+			// Monospace caps read small: Hardware's secondary text is one step
+			// larger than its proportional-font metrics would suggest.
+			title_size=20, heading_size=12, body_size=13, label_size=11, caption_size=11,
 			title_weight=alicorn.FONT_WEIGHT_BOLD, heading_weight=alicorn.FONT_WEIGHT_BOLD,
 			label_weight=alicorn.FONT_WEIGHT_SEMIBOLD,
 			label_font=.Monospace, numeric_font=.Monospace, uppercase_labels=true,
 			page_padding=16, section_gap=10, panel_padding=12, panel_gap=10,
-			nav_width=172, nav_item_height=32,
+			nav_width=188, nav_item_height=32,
 			panel_radius=6, control_radius=4, plot_radius=4, panel_stroke=1,
 			knob_size=70, knob_track=4, knob=.Skirted_Pointer, indicator=.Led,
 			meter_width=16, trace_thickness=2.2, button_height=34,

@@ -379,14 +379,14 @@ and `gallery_theme_output_adopt` in `main.odin`.
 A custom control keeps Button focus and identity, takes a circular pointer
 target, and claims the drag it started. The drag keeps arriving after the
 pointer leaves the knob; `.Cancel` (focus loss, a modal, a context menu)
-restores the starting value.
+restores the starting value. Apply input first, then publish semantics and
+paint from the updated value, so the indicator, caption, and accessible value
+always agree.
 
 ```odin
 owner, _ := alicorn.button_begin(ctx, "Gain", key="gain",
 	style=ui.layout_style(.Column, width=64, height=64),
 	presentation=.Custom, pointer_hit_shape=.Circle)
-_ = alicorn.semantic_description(ctx, .Slider, "Gain", value=fmt.tprintf("%.2f", app.gain), actions={.Focus})
-_ = alicorn.semantic_numeric_range(ctx, f64(app.gain), 0, 1, 0.01)
 _ = ui.interaction_scope(ctx, owner, rawptr(app), ui.Interaction_Scope_Options{
 	keys={.Left, .Right, .Up, .Down, .Home, .End}, pointers={.Primary_Down},
 })
@@ -408,10 +408,21 @@ for {
 	}
 }
 app.gain = clamp(app.gain, 0, 1)
+_ = alicorn.semantic_description(ctx, .Slider, "Gain", value=fmt.tprintf("%.2f", app.gain), actions={.Focus})
+_ = alicorn.semantic_numeric_range(ctx, f64(app.gain), 0, 1, 0.01)
 // Describe the face, arcs, and pointer as children; tag the focus ring with
 // visual_part_attach(..., .Owner_Focus_Visible).
 alicorn.button_end(ctx)
 ```
+
+If other views of the same value were described earlier in the frame, request
+one corrective description when the value changes: `gallery_values_changed`
+registers a one-shot `ui.after_frame` callback that invalidates the root. The
+next pass consumes no input, so it settles immediately.
+
+Assistive-technology Increment/Decrement actions are not yet routed to an
+interaction scope (#271), so this control is adjustable from the keyboard and
+pointer only.
 
 Source: `rotary.odin` (`gallery_knob`, `gallery_xy_pad`) and `workbench.odin`
 (the scrubbable playhead). Reference:

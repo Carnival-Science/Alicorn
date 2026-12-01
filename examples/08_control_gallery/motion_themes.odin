@@ -79,17 +79,18 @@ gallery_treatment_card :: proc(app: ^App, ctx: ^ui.UI, treatment: Treatment, wid
 	if ui.key_scope(ctx, u64(int(treatment)+1)) {
 		if ui.column(ctx, key="card", width=width, grow=1 if width < 0 else 0, gap=10) {
 			// Side by side, every backdrop shares one height so the cards align.
-			backdrop_height := alicorn.LAYOUT_SIZE_FIT_CONTENT if width < 0 else GALLERY_PREVIEW_HEIGHT
+			// The shared height grows with enlarged text so no card's controls clip.
+		text_scale := app.text_scale if app.text_scale > 0 else 1
+		backdrop_height := alicorn.LAYOUT_SIZE_FIT_CONTENT if width < 0 else GALLERY_PREVIEW_HEIGHT*max(f32(1), 0.7+0.3*text_scale)
 			if alicorn.container_begin(ctx, .Container, key="backdrop", color=alicorn.style_color(ctx, .Window_Background),
 				style=ui.layout_style(.Column, width=-1, height=backdrop_height, padding=10)) != 0 {
 				if gallery_panel(app, ctx, "signal-controls", "Signal controls") {
 					gallery_heading(ctx, spec, "Signal controls")
 					if ui.row(ctx, key="knobs", justify=.Space_Between, align=.Start) {
 						base := 10+int(treatment)*3
-						_ = gallery_knob(app, ctx, base, "gain", "Gain", &app.gain, 0, 1, 0.01, fmt.tprintf("%.2f", app.gain))
-						_ = gallery_knob(app, ctx, base+1, "frequency", "Pitch", &app.frequency, 110, 1760, 10,
-							fmt.tprintf("%.0f Hz", app.frequency))
-						_ = gallery_knob(app, ctx, base+2, "phase", "Mix", &app.phase, 0, 360, 5, fmt.tprintf("%.0f°", app.phase))
+						_ = gallery_knob(app, ctx, base, "gain", "Gain", &app.gain, 0, 1, 0.01, gallery_format_gain)
+						_ = gallery_knob(app, ctx, base+1, "frequency", "Pitch", &app.frequency, 110, 1760, 10, gallery_format_hz)
+						_ = gallery_knob(app, ctx, base+2, "phase", "Mix", &app.phase, 0, 360, 5, gallery_format_degrees)
 					}
 					_ = ui.slider_f32(ctx, "Gain", &app.gain, 0, 1, step=0.01, key="gain", width=-1)
 					if ui.row(ctx, key="actions", gap=8) {

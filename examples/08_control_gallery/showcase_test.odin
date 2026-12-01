@@ -4,6 +4,7 @@ package main
 // scrubbable playhead, the XY pad, live treatment replacement, and settled work.
 
 import "core:fmt"
+import "core:math"
 import "core:testing"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
@@ -139,7 +140,7 @@ test_gallery_treatment_switch_keeps_identity_and_settles :: proc(t: ^testing.T) 
 		spec := gallery_spec(&app)
 		testing.expectf(t, same == knob && alicorn.focused_node(handle.runtime) == knob,
 			"%v should keep the knob's identity and focus", choice)
-		testing.expectf(t, after.w == spec.knob_size, "%v should apply its knob metric %.0f, got %.0f", choice, spec.knob_size, after.w)
+		testing.expectf(t, after.w == gallery_band(&app, true).knob, "%v should apply its hero knob size %.0f, got %.0f", choice, gallery_band(&app, true).knob, after.w)
 	}
 	_ = before
 
@@ -222,4 +223,172 @@ gallery_showcase_card_use :: proc(t: ^testing.T, handle: ^testui.Test_Handle(App
 		}
 	}
 	return
+}
+
+// Gallery_Knob_View is what one rotary control shows and publishes.
+Gallery_Knob_View :: struct {
+	owner: alicorn.Node_ID,
+	bounds: alicorn.Rect,
+	semantic_value: string,
+	numeric_value: f64,
+	caption: string,
+	caption_lines: int,
+	// Paper's hairline-dot indicator reveals its painted fraction through its
+	// position; the other anatomies report -1.
+	indicator_fraction: f32,
+}
+
+gallery_child_keyed :: proc(rt: ^alicorn.Runtime, parent: alicorn.Node_ID, key: string) -> alicorn.Node_ID {
+	node, found := rt.nodes[parent]
+	if !found || node == nil { return 0 }
+	for child in node.children {
+		child_key, key_ok := alicorn.node_identity_key(rt, child)
+		if key_ok && ui_keys_equal_string(child_key, key) { return child }
+	}
+	return 0
+}
+
+ui_keys_equal_string :: proc(key: alicorn.UI_Key, text: string) -> bool {
+	value, is_string := key.(string)
+	return is_string && value == text
+}
+
+// gallery_knob_views returns every rotary control labeled name, left to right.
+gallery_knob_views :: proc(handle: ^testui.Test_Handle(App), name: string, views: ^[dynamic]Gallery_Knob_View) {
+	rt := handle.runtime
+	snapshot := alicorn.semantic_snapshot(rt, context.temp_allocator)
+	defer alicorn.semantic_snapshot_destroy(&snapshot)
+	for semantic in snapshot.nodes {
+		if semantic.role != .Slider || semantic.label != name || semantic.visual_node == 0 { continue }
+		key, key_ok := alicorn.node_identity_key(rt, semantic.visual_node)
+		if !key_ok || !ui_keys_equal_string(key, "knob") { continue }
+		info, _ := alicorn.node_info(rt, semantic.visual_node)
+		view := Gallery_Knob_View{
+			owner=semantic.visual_node, bounds=info.bounds,
+			semantic_value=fmt.tprint(semantic.value), numeric_value=semantic.numeric_value,
+			indicator_fraction=-1,
+		}
+		if row := gallery_child_keyed(rt, info.parent, "value-row"); row != 0 {
+			if text := gallery_child_keyed(rt, row, "value"); text != 0 {
+				view.caption = fmt.tprint(rt.nodes[text].text)
+				view.caption_lines = alicorn.text_node_line_count(rt, text)
+			}
+		}
+		// Only the dot is a small child; the other pointers span the knob.
+		if mark := gallery_child_keyed(rt, semantic.visual_node, "pointer"); mark != 0 {
+			mark_info, _ := alicorn.node_info(rt, mark)
+			if mark_info.bounds.w < info.bounds.w*0.5 {
+				dx := mark_info.bounds.x+mark_info.bounds.w*0.5-(info.bounds.x+info.bounds.w*0.5)
+				dy := mark_info.bounds.y+mark_info.bounds.h*0.5-(info.bounds.y+info.bounds.h*0.5)
+				angle := math.atan2(dy, dx)
+				for angle < KNOB_START_ANGLE-0.01 { angle += 2*math.PI }
+				view.indicator_fraction = (angle-KNOB_START_ANGLE)/KNOB_SWEEP
+			}
+		}
+		append(views, view)
+	}
+	for i in 1..<len(views) {
+		for j := i; j > 0 && views[j].bounds.x < views[j-1].bounds.x; j -= 1 {
+			views[j], views[j-1] = views[j-1], views[j]
+		}
+	}
+}
+
+gallery_expect_knobs_agree :: proc(t: ^testing.T, handle: ^testui.Test_Handle(App), value: f32, when_: string) {
+	views := make([dynamic]Gallery_Knob_View, context.temp_allocator)
+	gallery_knob_views(handle, "Gain", &views)
+	if !testing.expectf(t, len(views) == 3, "%s: expected three Gain knobs, got %d", when_, len(views)) { return }
+	expected := gallery_format_gain(value)
+	saw_indicator := false
+	for view, index in views {
+		testing.expectf(t, view.semantic_value == expected, "%s: card %d publishes %q, expected %q", when_, index, view.semantic_value, expected)
+		testing.expectf(t, abs(view.numeric_value-f64(value)) < 0.0001, "%s: card %d numeric value %.3f, expected %.3f", when_, index, view.numeric_value, value)
+		testing.expectf(t, view.caption == expected, "%s: card %d caption %q, expected %q", when_, index, view.caption, expected)
+		testing.expectf(t, view.caption_lines == 1, "%s: card %d caption %q should be one line, got %d", when_, index, view.caption, view.caption_lines)
+		if view.indicator_fraction >= 0 {
+			saw_indicator = true
+			testing.expectf(t, abs(view.indicator_fraction-value) < 0.01, "%s: card %d indicator at %.3f, expected %.3f", when_, index, view.indicator_fraction, value)
+		}
+	}
+	testing.expectf(t, saw_indicator, "%s: the Paper card's indicator should be measurable", when_)
+}
+
+@(test)
+test_gallery_knob_views_agree_after_input_and_settle :: proc(t: ^testing.T) {
+	app, app_ok := gallery_interaction_test_app(.Motion)
+	if !testing.expect(t, app_ok) { return }
+	defer ui.text_buffer_destroy(&app.name)
+	handle, ok := gallery_showcase_open(t, &app, .Motion)
+	if !ok { return }
+	defer testui.close(&handle)
+	defer gallery_stop(&app)
+
+	views := make([dynamic]Gallery_Knob_View, context.temp_allocator)
+	gallery_knob_views(&handle, "Gain", &views)
+	if !testing.expectf(t, len(views) == 3, "the three treatment cards should each show a Gain knob, got %d", len(views)) { return }
+	paper, hardware := views[1], views[2]
+
+	// Keyboard input on the middle (Paper) card: the Ember card was described
+	// before the change, so only a corrective pass can bring it into agreement.
+	if !testing.expect(t, alicorn.focus(handle.runtime, paper.owner)) { return }
+	_ = testui.step(&handle, testui.Input{kind=.Key, key=.Right})
+	turn := testui.last_turn(&handle)
+	testing.expectf(t, turn.descriptions <= 3, "a knob key should need at most one corrective description, got %d", turn.descriptions)
+	gallery_expect_knobs_agree(t, &handle, app.gain, "after a key on the Paper card")
+
+	// A captured drag on the last (Hardware) card.
+	cx, cy := hardware.bounds.x+hardware.bounds.w*0.5, hardware.bounds.y+hardware.bounds.h*0.5
+	_ = gallery_pointer(&handle, .Down, cx, cy)
+	_ = gallery_pointer(&handle, .Move, cx, cy+KNOB_DRAG_RANGE*0.25)
+	_ = gallery_pointer(&handle, .Up, cx, cy+KNOB_DRAG_RANGE*0.25)
+	testing.expectf(t, abs(app.gain-0.51) < 0.011, "the Hardware drag should lower the shared gain, got %.3f", app.gain)
+	gallery_expect_knobs_agree(t, &handle, app.gain, "after a drag on the Hardware card")
+
+	// The correction is bounded: once settled, idle time does no work.
+	_ = testui.advance_time(&handle, 3_000_000_000)
+	_ = testui.advance_time(&handle, 1_000_000_000)
+	work := testui.last_turn(&handle).work
+	testing.expectf(t, work.descriptions_emitted == 0 && work.layout_nodes_visited == 0 && work.paint_nodes_visited == 0,
+		"settled treatment cards should do no work, got describe %d layout %d paint %d",
+		work.descriptions_emitted, work.layout_nodes_visited, work.paint_nodes_visited)
+	testing.expect(t, !app.control_values_changed, "no corrective description should remain pending")
+}
+
+// Dragging a knob changes every card's value caption on each step, between
+// narrower and wider strings. Each caption must stay on one line (a retained
+// measurement once shaped a wider value at the previous value's width).
+@(test)
+test_gallery_knob_captions_stay_on_one_line_while_dragging :: proc(t: ^testing.T) {
+	app, app_ok := gallery_interaction_test_app(.Motion)
+	if !testing.expect(t, app_ok) { return }
+	defer ui.text_buffer_destroy(&app.name)
+	handle, ok := gallery_showcase_open(t, &app, .Motion)
+	if !ok { return }
+	defer testui.close(&handle)
+	defer gallery_stop(&app)
+
+	for name in ([3]string{"Pitch", "Mix", "Gain"}) {
+		views := make([dynamic]Gallery_Knob_View, context.temp_allocator)
+		gallery_knob_views(&handle, name, &views)
+		if !testing.expectf(t, len(views) == 3, "expected three %s knobs, got %d", name, len(views)) { return }
+		k := views[1].bounds
+		cx, cy := k.x+k.w*0.5, k.y+k.h*0.5
+		_ = gallery_pointer(&handle, .Down, cx, cy)
+		for step in 0..=60 {
+			// Up then back down: values widen and narrow repeatedly.
+			travel := f32(step if step <= 30 else 60-step)*6
+			_ = gallery_pointer(&handle, .Move, cx, cy-travel)
+			clear(&views)
+			gallery_knob_views(&handle, name, &views)
+			for view, index in views {
+				if view.caption_lines != 1 {
+					testing.expectf(t, false, "%s card %d caption %q wrapped to %d lines at step %d",
+						name, index, view.caption, view.caption_lines, step)
+					_ = gallery_pointer(&handle, .Up, cx, cy)
+					return
+				}
+			}
+		}
+		_ = gallery_pointer(&handle, .Up, cx, cy)
+	}
 }
