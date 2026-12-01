@@ -281,8 +281,9 @@ Grid_Item_Alignment :: enum u8 { Stretch, Start, Center, End, Baseline }
 
 // LAYOUT_SIZE_FIT_CONTENT is an opt-in Layout_Style width/height value.
 // Retained content-height measurement supports Row and Column Containers and
-// Scroll_Region viewports. Auto-height Row/Column descendants derive natural
-// height inside such a boundary; outside it, ordinary -1 dimensions retain
+// Scroll_Region viewports; content-width measurement supports Row and Column
+// Containers. Auto-size Row/Column descendants derive their natural size on the
+// same axis inside such a boundary; outside it, ordinary -1 dimensions retain
 // their existing allocation behavior.
 LAYOUT_SIZE_FIT_CONTENT :: f32(-2)
 
