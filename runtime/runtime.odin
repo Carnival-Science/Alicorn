@@ -2097,6 +2097,12 @@ Frame_Stats :: struct {
 	measure_requests:  u64,
 	measure_cache_hits: u64,
 	measure_cache_misses: u64,
+	// Attribute the recursive content-signature key walk independently from
+	// actual measurement execution. Children examined includes inactive and
+	// positioned entries that the signature walk filters out.
+	measure_signature_nodes_visited: u64,
+	measure_signature_children_examined: u64,
+	measure_content_scope_checks: u64,
 	// These counters include scheduling work which is otherwise hidden by the
 	// stage-level visit counts. measure_nodes_examined includes queued entries
 	// and the deliberately broad font-generation invalidation pass; executed

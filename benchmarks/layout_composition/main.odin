@@ -17,14 +17,20 @@ Layout_Bench_Metrics :: struct {
 	layout: u64,
 	shapes: u64,
 	reconcile: u64,
+	signature_nodes: u64,
+	signature_children: u64,
+	content_scope_checks: u64,
 }
 
 layout_bench_metrics :: proc(rt: ^alicorn.Runtime, before: alicorn.Frame_Stats) -> Layout_Bench_Metrics {
 	return Layout_Bench_Metrics{
 		measure=rt.stats.measure_nodes_executed-before.measure_nodes_executed,
 		layout=rt.stats.layout_nodes_visited-before.layout_nodes_visited,
-	shapes=rt.stats.text_shape_requests-before.text_shape_requests,
+		shapes=rt.stats.text_shape_requests-before.text_shape_requests,
 		reconcile=rt.stats.reconcile_nodes_visited-before.reconcile_nodes_visited,
+		signature_nodes=rt.stats.measure_signature_nodes_visited-before.measure_signature_nodes_visited,
+		signature_children=rt.stats.measure_signature_children_examined-before.measure_signature_children_examined,
+		content_scope_checks=rt.stats.measure_content_scope_checks-before.measure_content_scope_checks,
 	}
 }
 
@@ -77,6 +83,56 @@ layout_bench_describe :: proc(
 	alicorn.container_end(&ui)
 	alicorn.end_frame(&ui)
 	return field.node
+}
+
+layout_bench_wide_describe :: proc(rt: ^alicorn.Runtime, child_count: int) {
+	height := f32(child_count*12+32)
+	ui, build := alicorn.begin_frame(rt)
+	if !build { return }
+	alicorn.container_begin(&ui, .Root, key=alicorn.key_string("layout-wide-bench-root"),
+		style=alicorn.layout_style(.Column, width=320, height=height))
+	alicorn.container_begin(&ui, .Container, key=alicorn.key_string("layout-wide-bench-fit-boundary"),
+		style=alicorn.layout_style(.Column, width=-1, height=alicorn.LAYOUT_SIZE_FIT_CONTENT, padding=1))
+	for index in 0..<child_count {
+		alicorn.container_begin(&ui, .Container, key=alicorn.key_pair(u64(index+1), 0x2651),
+			style=alicorn.layout_style(.Column, width=-1, height=8))
+		alicorn.container_end(&ui)
+	}
+	alicorn.container_end(&ui)
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+}
+
+layout_bench_wide_case :: proc(child_count, sample_count: int) {
+	samples: [SAMPLES]i64
+	last: Layout_Bench_Metrics
+	for sample in 0..<sample_count {
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, f32(child_count*12+32)})
+		before := rt.stats
+		started := time.now()
+		layout_bench_wide_describe(&rt, child_count)
+		samples[sample] = time.duration_nanoseconds(time.since(started))
+		last = layout_bench_metrics(&rt, before)
+		_, should_build := alicorn.begin_frame(&rt)
+		if should_build {
+			fmt.eprintln("wide layout benchmark did not return to settled idle", child_count)
+			os.exit(1)
+		}
+		alicorn.destroy_runtime(&rt)
+	}
+	layout_bench_sort(samples[:sample_count])
+	fmt.println(
+		"LAYOUT_COMPOSITION_WIDE",
+		"children", child_count,
+		"samples", sample_count,
+		"initial_ns_p50", layout_bench_percentile(samples[:sample_count], 50),
+		"initial_ns_p95", layout_bench_percentile(samples[:sample_count], 95),
+		"measure", last.measure,
+		"layout", last.layout,
+		"signature_nodes", last.signature_nodes,
+		"signature_children", last.signature_children,
+		"scope_checks", last.content_scope_checks,
+	)
 }
 
 layout_bench_sort :: proc(values: []i64) {
@@ -189,12 +245,21 @@ layout_bench_case :: proc(mode: Layout_Mode, depth, sample_count: int) {
 		"resize_ns_p99", layout_bench_percentile(resize_samples[:sample_count], 99),
 		"initial_measure", last_initial.measure,
 		"initial_layout", last_initial.layout,
+		"initial_signature_nodes", last_initial.signature_nodes,
+		"initial_signature_children", last_initial.signature_children,
+		"initial_scope_checks", last_initial.content_scope_checks,
 		"edit_measure", last_edit.measure,
 		"edit_layout", last_edit.layout,
+		"edit_signature_nodes", last_edit.signature_nodes,
+		"edit_signature_children", last_edit.signature_children,
+		"edit_scope_checks", last_edit.content_scope_checks,
 		"edit_reconcile", last_edit.reconcile,
 		"edit_shapes", last_edit.shapes,
 		"resize_measure", last_resize.measure,
 		"resize_layout", last_resize.layout,
+		"resize_signature_nodes", last_resize.signature_nodes,
+		"resize_signature_children", last_resize.signature_children,
+		"resize_scope_checks", last_resize.content_scope_checks,
 		"settled_measure", max_settled_measure,
 		"settled_layout", max_settled_layout,
 	)
@@ -205,5 +270,9 @@ main :: proc() {
 		for depth in DEPTHS {
 			layout_bench_case(mode, depth, SAMPLES)
 		}
+	}
+	child_counts := [3]int{256, 512, 1024}
+	for child_count in child_counts {
+		layout_bench_wide_case(child_count, SAMPLES)
 	}
 }

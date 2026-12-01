@@ -167,6 +167,7 @@ layout_node_has_content_height :: proc(node: ^Node) -> bool {
 // dependency walk rather than a layout convergence pass.
 layout_node_uses_content_height :: proc(rt: ^Runtime, node: ^Node) -> bool {
 	if rt == nil || node == nil || node.adaptive_owner { return false }
+	rt.stats.measure_content_scope_checks += 1
 	if layout_node_has_content_height(node) { return true }
 	if node.kind != .Container || node.style.height >= 0 ||
 		(node.style.direction != .Column && node.style.direction != .Row) { return false }
@@ -232,6 +233,7 @@ layout_node_min_height :: proc(rt: ^Runtime, node: ^Node) -> f32 {
 // search for every node in each recursive signature.
 layout_measure_content_signature_walk :: proc(rt: ^Runtime, node: ^Node, content_height_active: bool) -> u64 {
 	if rt == nil || node == nil || !content_height_active { return 0 }
+	rt.stats.measure_signature_nodes_visited += 1
 	h := hash_mix(1469598103934665603, node.layout_hash)
 	h = hash_mix(h, u64(node.kind))
 	h = hash_mix(h, u64(transmute(u32)node.scroll_content_height))
@@ -240,6 +242,7 @@ layout_measure_content_signature_walk :: proc(rt: ^Runtime, node: ^Node, content
 	// realized virtual rows. Scrolling therefore does not perturb this key.
 	if node.kind == .Scroll_Region && !node.scroll_content_height_auto { return h }
 	for child_id in node.children {
+		rt.stats.measure_signature_children_examined += 1
 		child, ok := rt.nodes[child_id]
 		if !ok || child == nil || !child.active { continue }
 		if positioned_placement_is_valid(child.placement) { continue }
