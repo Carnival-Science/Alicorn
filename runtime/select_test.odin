@@ -698,10 +698,10 @@ test_select_rejects_duplicate_keys_and_missing_selected_key :: proc(t: ^testing.
 }
 
 @(test)
-test_select_typeahead_matches_unicode_case_without_allocating_a_second_text_model :: proc(t: ^testing.T) {
-	testing.expect(t, select_text_has_prefix("Éclair", "é"),
+test_popup_typeahead_matches_unicode_case_without_allocating_a_second_text_model :: proc(t: ^testing.T) {
+	testing.expect(t, popup_text_has_prefix("Éclair", "é"),
 		"type-ahead should compare Unicode letters without ASCII-only case handling")
-	testing.expect(t, select_text_has_prefix("日本語", "日"),
+	testing.expect(t, popup_text_has_prefix("日本語", "日"),
 		"type-ahead should preserve exact matching for scripts without case")
 }
 

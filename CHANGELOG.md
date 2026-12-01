@@ -6,6 +6,14 @@ changelogs.
 
 ## [Unreleased]
 
+- Added a bounded, allocation-free transient-popup policy surface for enabled
+  item navigation and Unicode case-insensitive prefix type-ahead. Built-in
+  Select, Context Menu, and the copyable `select_parts` now share the landed
+  roving-focus rules; Select and `select_parts` also share type-ahead buffering,
+  disabled-item filtering, wraparound matching, and prefix restart behavior.
+  Popup lifecycle, focus restoration, dismissal, reveal, and command-palette
+  search remain owned by their controls because their input and identity models
+  differ. See the [#222/#224 research record](docs/research/issue-222-transient-popup-policy.md).
 - Added optional deterministic Twemoji 17.0.3 color emoji through the existing
   Runtime font fallback and RGBA glyph atlas. Importing `alicorn:emoji` adds the
   pinned COLRv0 font only to that application; it registers one face for UI

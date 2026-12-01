@@ -1717,6 +1717,61 @@ requests, expansion, and parent focus, which a pure fully-known index view
 cannot express. The [issue #225 validation
 record](validation/issue-225-roving-focus-2026-11-21.md) has the adoption
 measurements and the boundary decision.
+
+### Transient popup item policy
+
+Popup controls can reuse `Roving_View` for enabled-item navigation and
+`Popup_Typeahead_State` for bounded, Unicode case-insensitive prefix search.
+`Popup_Item_View` pairs the navigation projection with a borrowed label
+procedure; its `data` is the same pointer used by `navigation.enabled`.
+
+```odin
+Popup_Items :: struct {
+    labels: []string,
+    disabled: []bool,
+}
+
+popup_enabled :: proc(data: rawptr, index: int) -> bool {
+    items := cast(^Popup_Items)data
+    return index >= 0 && index < len(items.labels) &&
+        index < len(items.disabled) && !items.disabled[index]
+}
+
+popup_label :: proc(data: rawptr, index: int) -> string {
+    items := cast(^Popup_Items)data
+    if index < 0 || index >= len(items.labels) { return "" }
+    return items.labels[index]
+}
+
+items := Popup_Items{labels=labels, disabled=disabled}
+view := alicorn.Popup_Item_View{
+    navigation=alicorn.Roving_View{
+        count=len(labels), enabled=popup_enabled, data=rawptr(&items), wrap=true,
+    },
+    label=popup_label,
+}
+typeahead: alicorn.Popup_Typeahead_State
+if index := alicorn.popup_typeahead_input(&typeahead, view, committed_text, active_index); index >= 0 {
+    active_index = index
+    reveal_pending = true
+}
+```
+
+`popup_typeahead_input` appends committed text and restarts the prefix when the
+accumulated query no longer matches but the new input does. It skips disabled
+items, wraps after the current index, allocates nothing, and returns only an
+index proposal. The caller still owns active identity, focus, reveal,
+activation, invalidation, and when to call `popup_typeahead_reset` (normally on
+close and reopen). Matching lowercases Unicode code points but does not apply
+locale-specific collation or canonical normalization.
+
+This is a policy helper, not a popup lifecycle or event router. Built-in
+Select and context menus share Alicorn's retained context-menu layer; the
+copyable `select_parts` control uses a modal overlay, scoped input, and its own
+after-frame focus restoration. Command palettes keep their application search
+semantics (including caller-filtered ranking) rather than being forced into
+prefix matching. Those ownership differences remain with their controls.
+
 ### Performance attribution
 
 `alicorn.frame_stats_snapshot` includes cumulative

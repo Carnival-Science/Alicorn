@@ -1,7 +1,6 @@
 package alicorn
 
 import "core:strings"
-import "core:unicode"
 
 // Select is a controlled, select-only choice control. Options are ordinary
 // application data; stable keys, rather than list positions, name choices.
@@ -13,7 +12,6 @@ SELECT_GROUP_LABEL_MAX_BYTES :: 256
 SELECT_DEFAULT_WIDTH :: f32(240)
 SELECT_TRIGGER_HEIGHT :: f32(36)
 SELECT_OPTION_HEIGHT :: f32(32)
-SELECT_TYPEAHEAD_CAPACITY :: 64
 
 DEFAULT_SELECT_STYLE :: Layout_Style{
 	direction=.Row,
@@ -89,8 +87,7 @@ Select_State :: struct {
 	changed_pending: bool,
 	changed_trigger: Node_ID,
 	changed_key: u64,
-	typeahead: [SELECT_TYPEAHEAD_CAPACITY]u8,
-	typeahead_length: int,
+	typeahead: Popup_Typeahead_State,
 	typeahead_pending: bool,
 }
 
@@ -253,10 +250,38 @@ select_open_owned :: proc(rt: ^Runtime, state: ^Select_State) -> bool {
 		rt.context_menu.restore_focus == state.trigger_node
 }
 
+select_popup_item_enabled :: proc(data: rawptr, index: int) -> bool {
+	state := cast(^Select_State)data
+	return state != nil && index >= 0 && index < state.option_count && !state.option_disabled[index]
+}
+
+select_popup_item_label :: proc(data: rawptr, index: int) -> string {
+	state := cast(^Select_State)data
+	if state == nil || index < 0 || index >= len(state.frame_options) { return "" }
+	return state.frame_options[index].label
+}
+
+select_popup_item_view :: proc(state: ^Select_State) -> Popup_Item_View {
+	if state == nil { return {} }
+	return Popup_Item_View{
+		navigation=Roving_View{
+			count=state.option_count,
+			enabled=select_popup_item_enabled,
+			data=rawptr(state),
+			wrap=true,
+		},
+		label=select_popup_item_label,
+	}
+}
+
 select_first_enabled :: proc(state: ^Select_State) -> int {
 	if state == nil { return -1 }
-	for index in 0..<state.option_count { if !state.option_disabled[index] { return index } }
-	return -1
+	return roving_first_enabled(select_popup_item_view(state).navigation)
+}
+
+select_last_enabled :: proc(state: ^Select_State) -> int {
+	if state == nil { return -1 }
+	return roving_last_enabled(select_popup_item_view(state).navigation)
 }
 
 select_find_key :: proc(state: ^Select_State, key: u64) -> int {
@@ -297,7 +322,9 @@ select_refresh_options :: proc(
 		return true
 	}
 	if state.typeahead_pending {
-		state.active_index = select_typeahead_match(state, state.frame_options[:], string(state.typeahead[:state.typeahead_length]))
+		state.active_index = popup_typeahead_match(
+			select_popup_item_view(state), state.active_index, string(state.typeahead.bytes[:state.typeahead.length]),
+		)
 	} else if active := select_find_key(state, previous_active); active >= 0 && !state.option_disabled[active] {
 		state.active_index = active
 	} else {
@@ -414,7 +441,7 @@ select_control_grouped :: proc(
 			state.active_index = selected_index if selected_index >= 0 && selected_index < state.option_count &&
 				!state.option_disabled[selected_index] else select_first_enabled(state)
 			state.active_key = state.option_keys[state.active_index] if state.active_index >= 0 else 0
-			state.typeahead_length = 0
+			popup_typeahead_reset(&state.typeahead)
 			state.typeahead_pending = false
 			owned_open = true
 		}
@@ -436,7 +463,7 @@ select_control_grouped :: proc(
 				state.active_index = selected_index if selected_index >= 0 && selected_index < state.option_count &&
 					!state.option_disabled[selected_index] else select_first_enabled(state)
 				state.active_key = state.option_keys[state.active_index] if state.active_index >= 0 else 0
-				state.typeahead_length = 0
+				popup_typeahead_reset(&state.typeahead)
 				state.typeahead_pending = false
 				owned_open = true
 			}
@@ -485,45 +512,6 @@ select_control_grouped :: proc(
 		state.changed_trigger = 0
 	}
 	return result
-}
-
-select_text_has_prefix :: proc(value, prefix: string) -> bool {
-	if len(prefix) == 0 || len(prefix) > SELECT_TYPEAHEAD_CAPACITY || len(value) > SELECT_OPTION_LABEL_MAX_BYTES { return false }
-	value_runes: [SELECT_OPTION_LABEL_MAX_BYTES]rune
-	value_count := 0
-	for value_rune in value {
-		value_runes[value_count] = unicode.to_lower(value_rune)
-		value_count += 1
-	}
-	prefix_runes: [SELECT_TYPEAHEAD_CAPACITY]rune
-	prefix_count := 0
-	for prefix_rune in prefix {
-		prefix_runes[prefix_count] = unicode.to_lower(prefix_rune)
-		prefix_count += 1
-	}
-	if prefix_count > value_count { return false }
-	for index in 0..<prefix_count { if prefix_runes[index] != value_runes[index] { return false } }
-	return true
-}
-
-select_typeahead_match :: proc(state: ^Select_State, options: []Select_Option, prefix: string) -> int {
-	if state == nil || len(options) == 0 { return -1 }
-	start := state.active_index
-	if start < 0 || start >= len(options) { start = 0 }
-	for offset in 1..=len(options) {
-		index := (start + offset) % len(options)
-		if options[index].disabled { continue }
-		if select_text_has_prefix(options[index].label, prefix) { return index }
-	}
-	return -1
-}
-
-select_typeahead_has_match :: proc(options: []Select_Option, prefix: string) -> bool {
-	if len(prefix) == 0 { return false }
-	for option in options {
-		if !option.disabled && select_text_has_prefix(option.label, prefix) { return true }
-	}
-	return false
 }
 
 select_result_set :: proc(rt: ^Runtime, index: int) -> bool {
@@ -593,30 +581,22 @@ select_handle_key :: proc(rt: ^Runtime, key: Context_Menu_Key) -> bool {
 	if state.option_count <= 0 { return true }
 	switch key {
 	case .Up:
-		start := state.active_index
-		for offset in 1..=state.option_count {
-			index := (start-offset)%state.option_count
-			if index < 0 { index += state.option_count }
-			if !state.option_disabled[index] { _ = select_move_active(rt, index); break }
-		}
+		view := select_popup_item_view(state).navigation
+		index := select_last_enabled(state) if !roving_index_valid(view, state.active_index) else roving_propose(view, state.active_index, .Up)
+		if index >= 0 { _ = select_move_active(rt, index) }
 	case .Down:
-		start := state.active_index
-		if start < 0 { start = state.option_count-1 }
-		for offset in 1..=state.option_count {
-			index := (start+offset)%state.option_count
-			if !state.option_disabled[index] { _ = select_move_active(rt, index); break }
-		}
+		view := select_popup_item_view(state).navigation
+		index := select_first_enabled(state) if !roving_index_valid(view, state.active_index) else roving_propose(view, state.active_index, .Down)
+		if index >= 0 { _ = select_move_active(rt, index) }
 	case .Home:
 		if index := select_first_enabled(state); index >= 0 { _ = select_move_active(rt, index) }
 	case .End:
-		for index := state.option_count-1; index >= 0; index -= 1 {
-			if !state.option_disabled[index] { _ = select_move_active(rt, index); break }
-		}
+		if index := select_last_enabled(state); index >= 0 { _ = select_move_active(rt, index) }
 	case .Activate:
 		if state.active_index >= 0 { _ = select_result_set(rt, state.active_index) }
 	case .Cancel:
 		state.open = false
-		state.typeahead_length = 0
+		popup_typeahead_reset(&state.typeahead)
 		context_menu_close_internal(rt, true)
 	case .Other:
 		// SDL_TEXT_INPUT is routed separately through select_typeahead.
@@ -661,23 +641,7 @@ select_handle_tab :: proc(rt: ^Runtime, reverse := false) -> bool {
 select_typeahead :: proc(rt: ^Runtime, text: string) -> bool {
 	if rt == nil || len(text) == 0 || !select_open_owned(rt, &rt.select) { return false }
 	state := &rt.select
-	if state.typeahead_length > 0 && len(state.frame_options) > 0 {
-		candidate: [SELECT_TYPEAHEAD_CAPACITY]u8
-		candidate_length := min(state.typeahead_length+len(text), SELECT_TYPEAHEAD_CAPACITY)
-		for index in 0..<state.typeahead_length { candidate[index] = state.typeahead[index] }
-		copy_count := min(len(text), SELECT_TYPEAHEAD_CAPACITY-state.typeahead_length)
-		for index in 0..<copy_count { candidate[state.typeahead_length+index] = text[index] }
-		if !select_typeahead_has_match(state.frame_options[:], string(candidate[:candidate_length])) &&
-			select_typeahead_has_match(state.frame_options[:], text) {
-			state.typeahead_length = 0
-		}
-	}
-	copy_count := min(len(text), SELECT_TYPEAHEAD_CAPACITY-state.typeahead_length)
-	if copy_count <= 0 { return true }
-	for index in 0..<copy_count {
-		state.typeahead[state.typeahead_length+index] = text[index]
-	}
-	state.typeahead_length += copy_count
+	_ = popup_typeahead_input(&state.typeahead, select_popup_item_view(state), text, state.active_index)
 	state.typeahead_pending = true
 	invalidate_root(rt, "select type-ahead input")
 	return true

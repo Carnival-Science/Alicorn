@@ -301,6 +301,25 @@ context_menu_direct_item :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	return ok && node.active && node.parent == rt.context_menu.panel && node.kind == .Button
 }
 
+context_menu_roving_enabled :: proc(data: rawptr, index: int) -> bool {
+	rt := cast(^Runtime)data
+	if rt == nil || index < 0 || index >= len(rt.order) { return false }
+	id := rt.order[index]
+	if !context_menu_direct_item(rt, id) { return false }
+	node := rt.nodes[id]
+	return node.focusable && !node.disabled
+}
+
+context_menu_roving_view :: proc(rt: ^Runtime) -> Roving_View {
+	if rt == nil { return {} }
+	return Roving_View{
+		count=len(rt.order),
+		enabled=context_menu_roving_enabled,
+		data=rawptr(rt),
+		wrap=true,
+	}
+}
+
 context_menu_focus_edge :: proc(rt: ^Runtime, reverse := false) -> Node_ID {
 	// Select owns the shared popup when its trigger restored focus. Opening a
 	// Select should put keyboard focus on its controlled selected value when
@@ -313,17 +332,10 @@ context_menu_focus_edge :: proc(rt: ^Runtime, reverse := false) -> Node_ID {
 				node_is_in_modal_overlay(rt, id, rt.context_menu.overlay) { return id }
 		}
 	}
-	if reverse {
-		for index := len(rt.order)-1; index >= 0; index -= 1 {
-			id := rt.order[index]
-			if context_menu_direct_item(rt, id) && rt.nodes[id].focusable && !rt.nodes[id].disabled { return id }
-		}
-	} else {
-		for id in rt.order {
-			if context_menu_direct_item(rt, id) && rt.nodes[id].focusable && !rt.nodes[id].disabled { return id }
-		}
-	}
-	return 0
+	view := context_menu_roving_view(rt)
+	index := roving_last_enabled(view) if reverse else roving_first_enabled(view)
+	if index < 0 { return 0 }
+	return rt.order[index]
 }
 
 context_menu_focus_step :: proc(rt: ^Runtime, delta: int) -> Node_ID {
@@ -332,13 +344,11 @@ context_menu_focus_step :: proc(rt: ^Runtime, delta: int) -> Node_ID {
 	for id, index in rt.order { if id == rt.focused && context_menu_direct_item(rt, id) { focused_index = index; break } }
 	start := focused_index
 	if start < 0 { return context_menu_focus_edge(rt, delta < 0) }
-	for offset in 1..=len(rt.order) {
-		index := (start + delta*offset) % len(rt.order)
-		if index < 0 { index += len(rt.order) }
+	move := Roving_Move.Down if delta >= 0 else .Up
+	index := roving_propose(context_menu_roving_view(rt), start, move)
+	if index >= 0 {
 		id := rt.order[index]
-		if context_menu_direct_item(rt, id) && rt.nodes[id].focusable && !rt.nodes[id].disabled {
-			if context_menu_set_focus(rt, id) { return id }
-		}
+		if context_menu_set_focus(rt, id) { return id }
 	}
 	return rt.focused
 }

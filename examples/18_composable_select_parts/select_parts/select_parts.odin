@@ -9,7 +9,6 @@ package select_parts
 // Select. Applications own option data, the controlled selected key, and any
 // application-specific extension such as a pinned Recent group.
 
-import "core:unicode"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 
@@ -18,7 +17,6 @@ MAX_GROUPS :: 32
 MAX_ROWS :: MAX_OPTIONS+MAX_GROUPS
 OPTION_LABEL_MAX_BYTES :: 256
 GROUP_LABEL_MAX_BYTES :: 256
-TYPEAHEAD_CAPACITY :: 64
 RECENT_CAPACITY :: 4
 DEFAULT_ROW_HEIGHT :: f32(32)
 DEFAULT_POPUP_WIDTH :: f32(280)
@@ -107,8 +105,7 @@ Select_Parts_State :: struct {
 	viewport: alicorn.Rect,
 	style_environment: alicorn.Style_Environment,
 
-	typeahead: [TYPEAHEAD_CAPACITY]u8,
-	typeahead_length: int,
+	typeahead: alicorn.Popup_Typeahead_State,
 	typeahead_pending: bool,
 
 	option_nodes: [MAX_OPTIONS]alicorn.Node_ID,
@@ -302,6 +299,15 @@ select_parts_roving_enabled :: proc(data: rawptr, index: int) -> bool {
 }
 
 @(private)
+select_parts_roving_label :: proc(data: rawptr, index: int) -> string {
+	ctx := cast(^Select_Parts_Roving)data
+	if ctx == nil { return "" }
+	option, _, found := select_parts_option_at(ctx.groups, index)
+	if !found { return "" }
+	return option.label
+}
+
+@(private)
 select_parts_roving_view :: proc(
 	state: ^Select_Parts_State,
 	groups: []Select_Parts_Group,
@@ -312,6 +318,17 @@ select_parts_roving_view :: proc(
 		enabled=select_parts_roving_enabled, data=rawptr(&state.roving),
 		// The popup cycles through its options in declared order.
 		wrap=true,
+	}
+}
+
+@(private)
+select_parts_popup_item_view :: proc(
+	state: ^Select_Parts_State,
+	groups: []Select_Parts_Group,
+) -> alicorn.Popup_Item_View {
+	return alicorn.Popup_Item_View{
+		navigation=select_parts_roving_view(state, groups),
+		label=select_parts_roving_label,
 	}
 }
 
@@ -327,45 +344,6 @@ select_parts_move_active :: proc(
 	index := alicorn.roving_propose(view, current, move)
 	if index < 0 { return false }
 	return select_parts_set_active(rt, state, groups, index)
-}
-
-@(private)
-select_parts_text_has_prefix :: proc(value, prefix: string) -> bool {
-	if len(prefix) == 0 || len(prefix) > TYPEAHEAD_CAPACITY || len(value) > OPTION_LABEL_MAX_BYTES { return false }
-	value_runes: [OPTION_LABEL_MAX_BYTES]rune
-	value_count := 0
-	for value_rune in value {
-		value_runes[value_count] = unicode.to_lower(value_rune)
-		value_count += 1
-	}
-	prefix_runes: [TYPEAHEAD_CAPACITY]rune
-	prefix_count := 0
-	for prefix_rune in prefix {
-		prefix_runes[prefix_count] = unicode.to_lower(prefix_rune)
-		prefix_count += 1
-	}
-	if prefix_count > value_count { return false }
-	for index in 0..<prefix_count { if prefix_runes[index] != value_runes[index] { return false } }
-	return true
-}
-
-@(private)
-select_parts_typeahead_match :: proc(
-	groups: []Select_Parts_Group,
-	start: int,
-	prefix: string,
-) -> int {
-	total := select_parts_groups_option_count(groups)
-	if total <= 0 || len(prefix) == 0 { return -1 }
-	cursor := start
-	if cursor < 0 || cursor >= total { cursor = 0 }
-	for offset in 1..=total {
-		index := (cursor+offset)%total
-		option, gi, found := select_parts_option_at(groups, index)
-		if !found || option.disabled || groups[gi].disabled { continue }
-		if select_parts_text_has_prefix(option.label, prefix) { return index }
-	}
-	return -1
 }
 
 @(private)
@@ -433,7 +411,7 @@ select_parts_close :: proc(
 ) {
 	if ctx == nil || state == nil { return }
 	state.open = false
-	state.typeahead_length = 0
+	alicorn.popup_typeahead_reset(&state.typeahead)
 	state.typeahead_pending = false
 	state.reveal_pending = false
 	state.just_opened = false
@@ -586,7 +564,11 @@ select_parts_process_input :: proc(
 		if event.kind != .Key { continue }
 		if state.typeahead_pending {
 			state.typeahead_pending = false
-			if index := select_parts_typeahead_match(groups, state.active_index, string(state.typeahead[:state.typeahead_length])); index >= 0 {
+			if index := alicorn.popup_typeahead_match(
+				select_parts_popup_item_view(state, groups),
+				state.active_index,
+				string(state.typeahead.bytes[:state.typeahead.length]),
+			); index >= 0 {
 				_ = select_parts_set_active(rt, state, groups, index)
 			}
 		}
@@ -613,29 +595,20 @@ select_parts_text :: proc(
 	text: string,
 ) -> bool {
 	if rt == nil || state == nil || !state.open || len(text) == 0 { return false }
-	if text == " " && state.typeahead_length == 0 {
+	if text == " " && state.typeahead.length == 0 {
 		// Space is delivered as text input because option rows are generic text
 		// targets. Treat it as activation only when it cannot begin a prefix.
 		ctx := ui.UI{runtime=rt}
 		return select_parts_activate_active(rt, state, groups, &ctx)
 	}
-	candidate: [TYPEAHEAD_CAPACITY]u8
-	candidate_length := state.typeahead_length
-	for index in 0..<state.typeahead_length { candidate[index] = state.typeahead[index] }
-	copy_count := min(len(text), TYPEAHEAD_CAPACITY-candidate_length)
-	for index in 0..<copy_count { candidate[candidate_length+index] = text[index] }
-	candidate_length += copy_count
-	prefix := string(candidate[:candidate_length])
-	if select_parts_typeahead_match(groups, -1, prefix) < 0 {
-		// A failed extension resets to the new committed text, matching the
-		// stock prefix restart behavior.
-		candidate_length = min(len(text), TYPEAHEAD_CAPACITY)
-		for index in 0..<candidate_length { candidate[index] = text[index] }
-		prefix = string(candidate[:candidate_length])
-	}
-	state.typeahead_length = candidate_length
+	index := alicorn.popup_typeahead_input(
+		&state.typeahead,
+		select_parts_popup_item_view(state, groups),
+		text,
+		state.active_index,
+	)
 	state.typeahead_pending = true
-	if index := select_parts_typeahead_match(groups, state.active_index, prefix); index >= 0 {
+	if index >= 0 {
 		_ = select_parts_set_active(rt, state, groups, index)
 	}
 	alicorn.invalidate_root(rt, "select parts type-ahead input")
@@ -1024,7 +997,7 @@ select_parts :: proc(
 			state.focus_retry = 0
 			state.reveal_pending = true
 			if state.overlay_node != 0 { state.panel_bounds = {} }
-			state.typeahead_length = 0
+			alicorn.popup_typeahead_reset(&state.typeahead)
 			state.typeahead_pending = false
 			if info, ok := alicorn.node_info(rt, trigger); ok { state.anchor = info.bounds }
 			state.viewport = rt.viewport

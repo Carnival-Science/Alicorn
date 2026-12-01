@@ -24,8 +24,8 @@ not depend on the current working directory.
 `select_parts/select_parts.odin` exposes a small copyable contract:
 
 - `Select_Parts_State` owns the controlled selected key, open/active state,
-  retained trigger/list/panel identities, the bounded type-ahead buffer, and an
-  application-extensible recent-key ring.
+  retained trigger/list/panel identities, a bounded
+  `Popup_Typeahead_State`, and an application-extensible recent-key ring.
 - `Select_Parts_Option` and `Select_Parts_Group` mirror stock Select data:
   stable keys, labels, disabled flags, single-level groups, plus presentation
   fields (`icon`, `badge`) that do not affect semantic identity.
@@ -63,7 +63,7 @@ Every behavior uses public facilities only:
 | Groups and rows | `semantic_collection_begin(.List_Box, parent=trigger)`, `semantic_collection_item(.List_Box_Option)`, `.Group` headers, and semantic `parent` links |
 | Virtual reveal | `virtual_list_begin`, `virtual_list_end`, and `virtual_list_ensure_visible` |
 | Keyboard navigation | modal `interaction_scope` for Up/Down/Home/End/Return/Space/Escape; normalized text keys for Home/End/Tab on the focused row |
-| Type-ahead | the focused row is a generic `text_input_target`; committed text reaches `select_parts_text`, which owns its own bounded prefix buffer |
+| Type-ahead | the focused row is a generic `text_input_target`; committed text reaches `select_parts_text`, which adapts its enabled-item view to Alicorn's bounded prefix policy |
 | Focus open/restore | `ui.after_frame` focuses the active option after layout and restores the trigger (or traverses on Tab) after the retiring popup is reconciled |
 | Theme contract | extension color roles, `style_extension_color_role_id`, and the package's `theme_contract_check` |
 | Application extension | app-owned state/procedures and `ui.interaction_scope` on the package-owned trigger |
