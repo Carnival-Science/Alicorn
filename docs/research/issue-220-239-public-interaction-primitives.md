@@ -136,14 +136,31 @@ actual installation directory. No dependencies were installed or changed.
 
 ## Remaining acceptance limits
 
-Keep #220 open for the Windows modal live-resize arbitration check and a
-display-backed gesture review. Runtime and public UI tests cover same-batch
+### #220: Windows review, 2026-12-01
+
+The maintainer physically exercised the Windows SDL_GPU fixture in
+[`tests/fixtures/scoped_capture`](../../tests/fixtures/scoped_capture/README.md).
+They reported that both drags beyond the native window registered one Down and
+one Up, Move increased, no unexpected Cancel occurred, and the window redrew
+smoothly while its edge was dragged between gestures. This is operator-attested
+evidence; the fixture did not record a trace or measure frames during the modal
+loop. An injected drag outside the scoped owner also produced a Down, Move, and
+Up. The physical check did not start a window resize while a scoped gesture was
+held, and does not establish reentrancy during such a transition.
+
+Runtime and public UI tests cover same-batch
 ordering, the negative control, overlapping Button arbitration, release,
 cancellation, modal takeover, owner removal, and deferred drag lifecycle. A
 synthetic SDL event batch also passed through the actual native pump and
-verified focus-loss cancellation. The broader native contract executable
-could not run because this session has no SDL display, and the Windows modal
-resize path is not available on this macOS host.
+verified focus-loss cancellation. The shared live-resize tests cover nested
+dispatch and modal geometry gating independently; they do not compose a scoped
+pointer capture with a Windows modal resize transition. The regression
+`test_scoped_pointer_capture_survives_viewport_resize` additionally checks that
+a retained owner keeps capture through viewport reconciliation and receives the
+subsequent Move and Up. It is a runtime test, not a Windows message-loop test.
+On this Windows checkout at `7dba6cd` with the fixture and regression added,
+`odin test runtime` passed 601 tests and `tools/test.ps1 -Odin C:\odin\odin.exe`
+passed the foundation and native ownership contracts.
 
 #239, #241, and #242 meet their stated acceptance targets through Runtime and
 native/browser projection tests. Their acceptance does not include a physical
@@ -155,10 +172,10 @@ change remain unverified; the hosted and synthetic SDL tests establish metric
 propagation, not physical display behavior. Browser WASM linking also remains
 unverified in this checkout because the local WebAssembly linker is unavailable.
 
-GitHub issue status after this pass: #239, #241, and #242 are closed as
-completed; #220 remains open for Windows modal live-resize and display-backed
-gesture acceptance; #234 remains open for physical high-DPI and monitor-change
-validation.
+GitHub issue status after the original pass: #239, #241, and #242 were closed;
+#220 and #234 remained open. The Windows review above supersedes the original
+display-backed limitation for #220. #234 remains open for physical high-DPI and
+monitor-change validation.
 
 `focusable_descendants` reports the last completed retained state; it is not a
 query over pending descriptions. The Runtime tests cover short and nil output
