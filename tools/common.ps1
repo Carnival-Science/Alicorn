@@ -129,6 +129,26 @@ function Get-GitHeadRevision {
     return ([string]$Revision).Trim()
 }
 
+# Returns the paths a git working tree has modified, staged, or added without
+# tracking (ignored files excluded), or an empty array when it is clean. Returns
+# $null when the path is not a git checkout (or git is unavailable).
+function Get-GitWorkingTreeChanges {
+    param([Parameter(Mandatory=$true)] [string]$Path)
+    if (-not (Test-Path -LiteralPath (Join-Path $Path '.git'))) { return $null }
+    if ($null -eq (Get-Command git -ErrorAction SilentlyContinue)) { return $null }
+    $Status = @(& git -C $Path status --porcelain=v1 --untracked-files=all)
+    if ($LASTEXITCODE -ne 0) { return $null }
+    return ,@($Status | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { $_.Substring(3) })
+}
+
+function Format-AliKitChanges {
+    param([string[]]$Changes)
+    $Shown = @($Changes | Select-Object -First 5)
+    $Text = ($Shown | ForEach-Object { "    $_" }) -join [Environment]::NewLine
+    if ($Changes.Count -gt $Shown.Count) { $Text += [Environment]::NewLine + "    ... and $($Changes.Count - $Shown.Count) more" }
+    return $Text
+}
+
 function Test-AliKitSource {
     param([Parameter(Mandatory=$true)] [string]$Path)
     return (Test-Path -LiteralPath (Join-Path $Path 'progress\progress.odin') -PathType Leaf) -and
@@ -168,6 +188,10 @@ function Resolve-AliKitRoot {
             $Shown = if ($Revision) { $Revision } else { 'unknown (not a git checkout)' }
             Write-Warning "Using AliKit override $OverridePath (from $OverrideSource) at revision $Shown; the gallery lock pins $($Lock.revision)."
         }
+        $Changes = Get-GitWorkingTreeChanges -Path $OverridePath
+        if ($null -ne $Changes -and $Changes.Count -gt 0) {
+            Write-Warning "AliKit override $OverridePath has $($Changes.Count) uncommitted change(s); building with them."
+        }
         return $OverridePath
     }
 
@@ -192,6 +216,18 @@ The AliKit checkout at .deps\alicorn-kit is at revision $Shown, but
 examples\08_control_gallery\dependencies.lock.json pins $($Lock.revision).
 Run .\tools\bootstrap_alikit.ps1 to move it to the locked revision, or pass
 -AliKitRoot PATH / set ALIKIT_ROOT to build against a different checkout.
+"@
+    }
+    $Changes = Get-GitWorkingTreeChanges -Path $Default
+    if ($null -ne $Changes -and $Changes.Count -gt 0) {
+        $List = Format-AliKitChanges -Changes $Changes
+        throw @"
+The AliKit checkout at .deps\alicorn-kit is at the locked revision but has
+uncommitted changes, so it is not the locked source:
+$List
+Discard them (git -C .deps\alicorn-kit checkout -- . and git -C .deps\alicorn-kit
+clean -fd), or to build with them, pass -AliKitRoot .deps\alicorn-kit or set
+ALIKIT_ROOT.
 "@
     }
     return (Resolve-Path -LiteralPath $Default).Path

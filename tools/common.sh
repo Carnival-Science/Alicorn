@@ -63,6 +63,15 @@ alicorn_git_head_revision() {
 	git -C "$1" rev-parse --verify HEAD 2>/dev/null || true
 }
 
+# Prints the paths a git working tree has modified, staged, or added without
+# tracking (ignored files excluded); prints nothing when it is clean or is not a
+# git checkout.
+alicorn_git_working_tree_changes() {
+	[ -e "$1/.git" ] || return 0
+	command -v git >/dev/null 2>&1 || return 0
+	git -C "$1" status --porcelain=v1 --untracked-files=all 2>/dev/null | cut -c4- || true
+}
+
 alicorn_alikit_source_present() {
 	[ -f "$1/progress/progress.odin" ] && [ -f "$1/dialog/dialog.odin" ]
 }
@@ -102,6 +111,10 @@ alicorn_resolve_alikit_root() {
 		if [ "$revision" != "$locked" ]; then
 			echo "warning: using AliKit override $candidate (from $source) at revision ${revision:-unknown (not a git checkout)}; the gallery lock pins $locked." >&2
 		fi
+		changes=$(alicorn_git_working_tree_changes "$candidate")
+		if [ -n "$changes" ]; then
+			echo "warning: AliKit override $candidate has $(printf '%s\n' "$changes" | wc -l | tr -d ' ') uncommitted change(s); building with them." >&2
+		fi
 		printf '%s\n' "$candidate"
 		return 0
 	fi
@@ -128,6 +141,18 @@ examples/08_control_gallery/dependencies.lock.json pins $locked.
 Run sh tools/bootstrap_alikit.sh to move it to the locked revision, or pass
 --alikit-root PATH / set ALIKIT_ROOT to build against a different checkout.
 MSG
+		return 1
+	fi
+	changes=$(alicorn_git_working_tree_changes "$candidate")
+	if [ -n "$changes" ]; then
+		{
+			echo "The AliKit checkout at .deps/alicorn-kit is at the locked revision but has"
+			echo "uncommitted changes, so it is not the locked source:"
+			printf '%s\n' "$changes" | head -n 5 | sed 's/^/    /'
+			echo "Discard them (git -C .deps/alicorn-kit checkout -- . and git -C .deps/alicorn-kit"
+			echo "clean -fd), or to build with them, pass --alikit-root .deps/alicorn-kit or set"
+			echo "ALIKIT_ROOT."
+		} >&2
 		return 1
 	fi
 	candidate=$(CDPATH='' cd -- "$candidate" && pwd -P) || return 1

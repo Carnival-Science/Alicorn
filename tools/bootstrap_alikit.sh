@@ -32,6 +32,18 @@ if [ ! -e "$destination/.git" ]; then
 	git -C "$destination" init --quiet
 	git -C "$destination" remote add origin "$repository"
 fi
+# Never discard local work: a checkout with uncommitted changes is left as it
+# is. Use it as an override, or discard the changes, then bootstrap again.
+changes=$(alicorn_git_working_tree_changes "$destination")
+if [ -n "$changes" ]; then
+	{
+		echo "$destination has uncommitted changes; bootstrap will not overwrite them:"
+		printf '%s\n' "$changes" | head -n 5 | sed 's/^/    /'
+		echo "Discard them (git -C .deps/alicorn-kit checkout -- . and git -C .deps/alicorn-kit clean -fd),"
+		echo "or keep them and set ALIKIT_ROOT to this checkout."
+	} >&2
+	exit 1
+fi
 git -C "$destination" fetch --quiet --depth 1 origin "$revision"
 git -C "$destination" checkout --quiet --detach "$revision"
 

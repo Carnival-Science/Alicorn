@@ -31,6 +31,13 @@ if (-not (Test-Path -LiteralPath (Join-Path $Destination '.git'))) {
     Invoke-Git -C $Destination init --quiet
     Invoke-Git -C $Destination remote add origin $Lock.repository
 }
+# Never discard local work: a checkout with uncommitted changes is left as it
+# is. Use it as an override, or discard the changes, then bootstrap again.
+$Changes = Get-GitWorkingTreeChanges -Path $Destination
+if ($null -ne $Changes -and $Changes.Count -gt 0) {
+    $List = Format-AliKitChanges -Changes $Changes
+    throw "$Destination has uncommitted changes; bootstrap will not overwrite them:`n$List`nDiscard them (git -C .deps\alicorn-kit checkout -- . and git -C .deps\alicorn-kit clean -fd), or keep them and set ALIKIT_ROOT to this checkout."
+}
 Invoke-Git -C $Destination fetch --quiet --depth 1 origin $Lock.revision
 Invoke-Git -C $Destination checkout --quiet --detach $Lock.revision
 

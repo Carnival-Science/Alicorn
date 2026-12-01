@@ -35,10 +35,11 @@ sh tools/bootstrap_alikit.sh
 ./tools/run_example.sh 08_control_gallery
 ```
 
-The runners refuse a `.deps/alicorn-kit` checkout at a different revision. To
-build against your own AliKit checkout while changing both libraries, pass
-`-AliKitRoot PATH` / `--alikit-root PATH` or set `ALIKIT_ROOT`; the runners
-then warn if its revision differs from the lock.
+The runners refuse a `.deps/alicorn-kit` checkout at a different revision or
+with uncommitted changes. To build against your own AliKit checkout while
+changing both libraries, pass `-AliKitRoot PATH` / `--alikit-root PATH` or set
+`ALIKIT_ROOT`; the runners then only warn if its revision differs from the lock
+or it has uncommitted changes.
 
 The legacy `tools/widget_gallery.ps1` / `tools/widget_gallery.sh` runners still
 launch this example. To build without launching:

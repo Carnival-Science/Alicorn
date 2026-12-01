@@ -135,13 +135,15 @@ sh tools/bootstrap_alikit.sh
 
 The bootstrap places the locked revision at `.deps/alicorn-kit`. The build and
 test scripts use that checkout by default and refuse to run if it is at a
-different revision. CI runs the same bootstrap.
+different revision or has uncommitted changes (modified or untracked files).
+The bootstrap never discards local changes; it stops and names them. CI runs
+the same bootstrap.
 
 To develop AliKit and Alicorn together, point the scripts at your own checkout
 with `-AliKitRoot PATH` (PowerShell `run_example.ps1`, `build_examples.ps1`,
 `test.ps1`, `check.ps1`), `--alikit-root PATH` (Unix-like scripts), or
 `ALIKIT_ROOT`. An override is used as given; the scripts only warn when its
-revision differs from the lock.
+revision differs from the lock or it has uncommitted changes.
 
 This dependency is used only by the Control Gallery; Alicorn itself remains
 independent of AliKit.
