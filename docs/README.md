@@ -14,8 +14,8 @@ Alicorn, and run the native starter.
 
 The current release is [Alicorn v0.2.3](../CHANGELOG.md), released 2026-11-22.
 The same changelog contains the v0.1.0, v0.2.0, v0.2.1, v0.2.2, and v0.2.3
-history, and the in-progress [v0.2.4 notes](../CHANGELOG.md#024---unreleased)
-with a complete commit ledger since v0.2.3.
+history, and the in-progress [v0.2.4 notes](../CHANGELOG.md#024---unreleased),
+with a [commit ledger](releases/v0.2.4-commit-ledger.md) since v0.2.3.
 
 ## Use Alicorn
 
