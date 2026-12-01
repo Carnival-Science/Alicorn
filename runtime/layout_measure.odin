@@ -734,6 +734,11 @@ layout_measure_node :: proc(
 		dependencies=layout_measure_dependencies(rt, node),
 		valid=true,
 	}
+	trace_lookup_key := key
+	trace_previous_key := Measure_Cache_Key{}
+	when MEASURE_REQUEST_TRACE_ENABLED {
+		trace_previous_key = state.cache_key
+	}
 	if layout_measure_key_matches(state, key) {
 		// Retain the latest request's constraints so retained remeasurement
 		// (dirty queue, parent propagation) replays what layout last asked for.
@@ -741,6 +746,10 @@ layout_measure_node :: proc(
 		state.cache_key.constraints = key.constraints
 		rt.measure_states[node.id] = state
 		rt.stats.measure_cache_hits += 1
+		when MEASURE_REQUEST_TRACE_ENABLED {
+			measure_request_trace_record(rt, node, trace_lookup_key, state.cache_key, true, force_unbounded_text_shape,
+				.None, state.height_max_floor, state.height_max_floor_valid)
+		}
 		dirty_set(&node.dirty, .Measure, false)
 		return state.result
 	}
@@ -838,6 +847,11 @@ layout_measure_node :: proc(
 	state.cache_key = key
 	state.result = result
 	rt.measure_states[node.id] = state
+	when MEASURE_REQUEST_TRACE_ENABLED {
+		measure_request_trace_record(rt, node, trace_lookup_key, state.cache_key, false, force_unbounded_text_shape,
+			measure_request_trace_miss_reason(trace_previous_key, trace_lookup_key),
+			state.height_max_floor, state.height_max_floor_valid)
+	}
 	dirty_set(&node.dirty, .Measure, false)
 	return result
 }

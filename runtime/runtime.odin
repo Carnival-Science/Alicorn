@@ -2281,6 +2281,7 @@ Runtime :: struct {
 	interaction_after_frame: [dynamic]Retained_After_Frame_Callback,
 	dispatching_after_frame: [dynamic]Retained_After_Frame_Callback,
 	measure_states: map[Node_ID]Measure_State,
+	measure_request_trace: Measure_Request_Trace_State,
 	// Sparse column placement retains per-child resolved main sizes, offsets,
 	// bounds, and clips outside Node. It is created on the first eligible flow
 	// pass and released on retirement or runtime destruction.

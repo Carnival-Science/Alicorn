@@ -265,14 +265,82 @@ layout_bench_case :: proc(mode: Layout_Mode, depth, sample_count: int) {
 	)
 }
 
-main :: proc() {
-	for mode in Layout_Mode {
-		for depth in DEPTHS {
-			layout_bench_case(mode, depth, SAMPLES)
+layout_bench_oscillation_case :: proc(sample_count: int) {
+	widths := [7]f32{520, 720, 520, 720, 520, 720, 520}
+	resize_samples: [7][SAMPLES]i64
+	last_metrics: [7]Layout_Bench_Metrics
+	for sample in 0..<sample_count {
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 720, 800})
+		rt.root_text_scale = 1.35
+		if !alicorn.text_engine_load_font(&rt.text_engine,
+			#load("../../assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf")) {
+			fmt.eprintln("layout oscillation benchmark could not load its fixture font")
+			os.exit(1)
 		}
+		buffer, ok := alicorn.text_field_buffer_init(INITIAL_TEXT, rt.persistent_allocator)
+		if !ok { fmt.eprintln("layout oscillation benchmark buffer allocation failed"); os.exit(1) }
+		field := layout_bench_describe(&rt, &buffer, 32, .Row_Heavy)
+		if field == 0 || rt.diagnostic != "" { fmt.eprintln("layout oscillation benchmark initial frame failed", rt.diagnostic); os.exit(1) }
+		if !alicorn.focus(&rt, field) || !alicorn.set_text_caret(&rt, field, len(buffer.text)) {
+			fmt.eprintln("layout oscillation benchmark could not focus its text field")
+			os.exit(1)
+		}
+		change := alicorn.process_text_edit(&rt, field, alicorn.Text_Edit{.Insert, EDIT_TEXT})
+		if !change.changed { fmt.eprintln("layout oscillation benchmark edit was rejected"); os.exit(1) }
+		alicorn.text_change_destroy(&rt, &change)
+		if layout_bench_describe(&rt, &buffer, 32, .Row_Heavy) != field {
+			fmt.eprintln("layout oscillation benchmark edit changed retained identity")
+			os.exit(1)
+		}
+		for phase in 0..<len(widths) {
+			before := rt.stats
+			started := time.now()
+			rt.viewport = alicorn.Rect{0, 0, widths[phase], 800}
+			alicorn.invalidate_root(&rt, "layout composition oscillation timing")
+			if layout_bench_describe(&rt, &buffer, 32, .Row_Heavy) != field {
+				fmt.eprintln("layout oscillation benchmark lost retained identity", phase)
+				os.exit(1)
+			}
+			resize_samples[phase][sample] = time.duration_nanoseconds(time.since(started))
+			last_metrics[phase] = layout_bench_metrics(&rt, before)
+		}
+		_, idle_build := alicorn.begin_frame(&rt)
+		if idle_build { fmt.eprintln("layout oscillation benchmark did not settle", sample); os.exit(1) }
+		alicorn.text_field_buffer_destroy(&buffer)
+		alicorn.destroy_runtime(&rt)
 	}
-	child_counts := [3]int{256, 512, 1024}
-	for child_count in child_counts {
-		layout_bench_wide_case(child_count, SAMPLES)
+	for phase in 0..<len(widths) {
+		layout_bench_sort(resize_samples[phase][:sample_count])
+		fmt.println("LAYOUT_COMPOSITION_OSCILLATION",
+			"phase", phase+1,
+			"width", widths[phase],
+			"samples", sample_count,
+			"resize_ns_p50", layout_bench_percentile(resize_samples[phase][:sample_count], 50),
+			"resize_ns_p95", layout_bench_percentile(resize_samples[phase][:sample_count], 95),
+			"measure", last_metrics[phase].measure,
+			"signature_nodes", last_metrics[phase].signature_nodes,
+			"signature_children", last_metrics[phase].signature_children,
+			"scope_checks", last_metrics[phase].content_scope_checks)
+	}
+}
+
+main :: proc() {
+	when alicorn.MEASURE_REQUEST_TRACE_ENABLED {
+		layout_measure_trace_main()
+	} else {
+		for mode in Layout_Mode {
+			for depth in DEPTHS {
+				layout_bench_case(mode, depth, SAMPLES)
+			}
+		}
+		child_counts := [3]int{256, 512, 1024}
+		for child_count in child_counts {
+			layout_bench_wide_case(child_count, SAMPLES)
+		}
+		for depth in ([3]int{24, 40, 48}) {
+			layout_bench_case(.Row_Heavy, depth, SAMPLES)
+		}
+		layout_bench_oscillation_case(SAMPLES)
+		layout_settings_dialog_benchmark(SAMPLES)
 	}
 }
