@@ -63,30 +63,18 @@ To try the native WebGPU host, build all examples and run the native UI
 fixture. On Windows, `build_examples` stages `SDL3.dll` and the shared
 `wgpu_native.dll` beside the executable:
 
-The build includes the Control Gallery, which uses the pinned AliKit source.
-Check it out once from the repository root:
-
-```sh
-mkdir -p .deps
-git clone https://github.com/samanshaiza004/alicorn-kit.git .deps/alicorn-kit
-git -C .deps/alicorn-kit checkout 58e8e0166d8e3f2fc414326ca7fc92c362cfb033
-```
-
-PowerShell:
+The build includes the Control Gallery, which uses the AliKit revision pinned
+in its `dependencies.lock.json`. Check it out once from the repository root:
 
 ```powershell
-New-Item -ItemType Directory -Force .deps | Out-Null
-git clone https://github.com/samanshaiza004/alicorn-kit.git .deps/alicorn-kit
-git -C .deps/alicorn-kit checkout 58e8e0166d8e3f2fc414326ca7fc92c362cfb033
-```
-
-```powershell
-.\tools\build_examples.ps1 -AliKitRoot .deps\alicorn-kit
+.\tools\bootstrap_alikit.ps1
+.\tools\build_examples.ps1
 .\out\examples\16_native_webgpu_ui.exe
 ```
 
 ```sh
-ALIKIT_ROOT=.deps/alicorn-kit ./tools/build_examples.sh
+sh tools/bootstrap_alikit.sh
+./tools/build_examples.sh
 ./out/examples/16_native_webgpu_ui
 ```
 
@@ -201,14 +189,17 @@ The [Control Gallery](../examples/08_control_gallery/README.md) is the fastest
 way to see what Alicorn actually provides. It is one native SDL_GPU example with
 seven sections, including a live AliKit components showcase. Every control is
 usable, and every section lists the source file to copy. The gallery's exact
-AliKit dependency revision is recorded in its `dependencies.lock.json`.
+AliKit dependency revision is recorded in its `dependencies.lock.json`; run the
+bootstrap once to check it out.
 
 ```powershell
-.\tools\run_example.ps1 -Example 08_control_gallery -AliKitRoot .deps\alicorn-kit
+.\tools\bootstrap_alikit.ps1
+.\tools\run_example.ps1 -Example 08_control_gallery
 ```
 
 ```sh
-ALIKIT_ROOT=.deps/alicorn-kit ./tools/run_example.sh 08_control_gallery
+sh tools/bootstrap_alikit.sh
+./tools/run_example.sh 08_control_gallery
 ```
 
 Try the form validation, scroll the 500-row virtual list, close a document tab,
@@ -229,11 +220,11 @@ app-owned workers through `ui.run` lifecycle hooks and a scoped virtual list.
 For a bounded check of every gallery section plus the modal, pass `--smoke`:
 
 ```powershell
-.\tools\run_example.ps1 -Example 08_control_gallery -AliKitRoot .deps\alicorn-kit -AppArgs @('--smoke')
+.\tools\run_example.ps1 -Example 08_control_gallery -AppArgs @('--smoke')
 ```
 
 ```sh
-ALIKIT_ROOT=.deps/alicorn-kit ./tools/run_example.sh 08_control_gallery --smoke
+./tools/run_example.sh 08_control_gallery --smoke
 ```
 
 ## If Odin is not on `PATH`

@@ -99,6 +99,48 @@ Then add the Odin directory to PATH, or set ALICORN_ODIN to the compiler executa
     throw "Odin executable '$candidate' was not found (from $source)."
 }
 
+# The Control Gallery is the only Alicorn package that imports AliKit. Its
+# lock file is the one authoritative record of the AliKit revision; the
+# bootstrap scripts and CI read it, and the default checkout is verified
+# against it. The core runtime never needs AliKit.
+function Get-AliKitLock {
+    param([Parameter(Mandatory=$true)] [string]$RepoRoot)
+    $LockPath = Join-Path $RepoRoot 'examples\08_control_gallery\dependencies.lock.json'
+    $Lock = (Get-Content -LiteralPath $LockPath -Raw | ConvertFrom-Json).alicorn_kit
+    if ($null -eq $Lock -or [string]::IsNullOrWhiteSpace($Lock.revision) -or [string]::IsNullOrWhiteSpace($Lock.repository)) {
+        throw "AliKit lock '$LockPath' must name a repository and a revision."
+    }
+    return $Lock
+}
+
+function Get-AliKitDefaultRoot {
+    param([Parameter(Mandatory=$true)] [string]$RepoRoot)
+    return (Join-Path $RepoRoot '.deps\alicorn-kit')
+}
+
+# Returns the checked-out commit of a git working tree, or $null when the path
+# is not a git checkout (or git is unavailable).
+function Get-GitHeadRevision {
+    param([Parameter(Mandatory=$true)] [string]$Path)
+    if (-not (Test-Path -LiteralPath (Join-Path $Path '.git'))) { return $null }
+    if ($null -eq (Get-Command git -ErrorAction SilentlyContinue)) { return $null }
+    $Revision = & git -C $Path rev-parse --verify HEAD
+    if ($LASTEXITCODE -ne 0) { return $null }
+    return ([string]$Revision).Trim()
+}
+
+function Test-AliKitSource {
+    param([Parameter(Mandatory=$true)] [string]$Path)
+    return (Test-Path -LiteralPath (Join-Path $Path 'progress\progress.odin') -PathType Leaf) -and
+        (Test-Path -LiteralPath (Join-Path $Path 'dialog\dialog.odin') -PathType Leaf)
+}
+
+# Resolve-AliKitRoot returns the AliKit source the gallery builds against.
+#   * An explicit override (-AliKitRoot, or ALIKIT_ROOT) is used as given, for
+#     developers changing both libraries. A revision that differs from the lock
+#     is reported, not rejected.
+#   * Otherwise the default checkout at .deps\alicorn-kit must exist and be at
+#     the locked revision; tools\bootstrap_alikit.ps1 creates or updates it.
 function Resolve-AliKitRoot {
     param(
         [AllowNull()]
@@ -107,31 +149,52 @@ function Resolve-AliKitRoot {
         [string]$RepoRoot
     )
 
-    $Candidates = @()
-    if (-not [string]::IsNullOrWhiteSpace($Requested)) { $Candidates += $Requested }
-    if (-not [string]::IsNullOrWhiteSpace($env:ALIKIT_ROOT)) { $Candidates += $env:ALIKIT_ROOT }
-    $Candidates += (Join-Path $RepoRoot '.deps\alicorn-kit')
-    $Candidates += (Join-Path (Split-Path -Parent $RepoRoot) 'alicorn-kit')
-
-    foreach ($Candidate in $Candidates) {
-        if ([string]::IsNullOrWhiteSpace($Candidate)) { continue }
-        $CandidatePath = $Candidate
-        if (-not [IO.Path]::IsPathRooted($CandidatePath)) {
-            $CandidatePath = Join-Path $RepoRoot $CandidatePath
+    $Lock = Get-AliKitLock -RepoRoot $RepoRoot
+    $Override = $Requested
+    $OverrideSource = '-AliKitRoot'
+    if ([string]::IsNullOrWhiteSpace($Override) -and -not [string]::IsNullOrWhiteSpace($env:ALIKIT_ROOT)) {
+        $Override = $env:ALIKIT_ROOT
+        $OverrideSource = 'ALIKIT_ROOT'
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Override)) {
+        $OverridePath = $Override
+        if (-not [IO.Path]::IsPathRooted($OverridePath)) { $OverridePath = Join-Path $RepoRoot $OverridePath }
+        if (-not (Test-AliKitSource -Path $OverridePath)) {
+            throw "AliKit source was not found at '$Override' (from $OverrideSource). It must contain the progress and dialog packages."
         }
-        $Progress = Join-Path $CandidatePath 'progress\progress.odin'
-        $Dialog = Join-Path $CandidatePath 'dialog\dialog.odin'
-        if ((Test-Path -LiteralPath $Progress -PathType Leaf) -and
-            (Test-Path -LiteralPath $Dialog -PathType Leaf)) {
-            return (Resolve-Path -LiteralPath $CandidatePath).Path
+        $OverridePath = (Resolve-Path -LiteralPath $OverridePath).Path
+        $Revision = Get-GitHeadRevision -Path $OverridePath
+        if ($Revision -ne $Lock.revision) {
+            $Shown = if ($Revision) { $Revision } else { 'unknown (not a git checkout)' }
+            Write-Warning "Using AliKit override $OverridePath (from $OverrideSource) at revision $Shown; the gallery lock pins $($Lock.revision)."
         }
+        return $OverridePath
     }
 
-    throw @"
+    $Default = Get-AliKitDefaultRoot -RepoRoot $RepoRoot
+    if (-not (Test-AliKitSource -Path $Default)) {
+        throw @"
 AliKit source was not found. The Control Gallery imports AliKit's progress,
-segmented, radio_group, notices, and dialog packages. Pass -AliKitRoot PATH,
-set ALIKIT_ROOT, or check out the pinned dependency at .deps\alicorn-kit.
+segmented, radio_group, notices, and dialog packages. Check out the locked
+revision with:
+
+    .\tools\bootstrap_alikit.ps1
+
+or, to build against your own AliKit checkout, pass -AliKitRoot PATH or set
+ALIKIT_ROOT.
 "@
+    }
+    $Revision = Get-GitHeadRevision -Path $Default
+    if ($Revision -ne $Lock.revision) {
+        $Shown = if ($Revision) { $Revision } else { 'unknown (not a git checkout)' }
+        throw @"
+The AliKit checkout at .deps\alicorn-kit is at revision $Shown, but
+examples\08_control_gallery\dependencies.lock.json pins $($Lock.revision).
+Run .\tools\bootstrap_alikit.ps1 to move it to the locked revision, or pass
+-AliKitRoot PATH / set ALIKIT_ROOT to build against a different checkout.
+"@
+    }
+    return (Resolve-Path -LiteralPath $Default).Path
 }
 
 function Get-AlicornAccessKitBinding {

@@ -426,10 +426,9 @@ result retains structured compiler diagnostics and must be released with
 using Alicorn's built-in semantic roles need no theme registration; custom
 theme contracts can be checked once after registration.
 
-The Control Gallery demonstrates this flow. From the repository root, set
-`ALIKIT_ROOT` to the pinned checkout described in
-`examples/08_control_gallery/dependencies.lock.json`, run
-`ALIKIT_ROOT=.deps/alicorn-kit ./tools/run_example.sh 08_control_gallery`,
+The Control Gallery demonstrates this flow. From the repository root, run
+`sh tools/bootstrap_alikit.sh` once, then
+`./tools/run_example.sh 08_control_gallery`,
 open **Motion & themes**, then switch between the Ember, Paper, and Hardware
 treatments registered in code (`treatments.odin`) or the runtime default.
 Edit `examples/08_control_gallery/theme.json` and choose **Reload theme.json** to

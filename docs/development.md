@@ -122,10 +122,27 @@ shells. They otherwise use `ALICORN_ODIN`, then `odin` on `PATH`.
 
 The Control Gallery imports the optional AliKit packages listed in
 [`examples/08_control_gallery/dependencies.lock.json`](../examples/08_control_gallery/dependencies.lock.json).
-Check out that exact revision and pass `-AliKitRoot PATH` to PowerShell
-`run_example.ps1`, `build_examples.ps1`, `test.ps1`, or `check.ps1`; Unix-like
-scripts accept `--alikit-root PATH` where applicable. All scripts also honor
-`ALIKIT_ROOT`, and CI checks out the pinned source under `.deps/alicorn-kit`.
+That lock is the one record of the AliKit revision. Check it out once after
+cloning, and again whenever the lock changes:
+
+```powershell
+.\tools\bootstrap_alikit.ps1
+```
+
+```sh
+sh tools/bootstrap_alikit.sh
+```
+
+The bootstrap places the locked revision at `.deps/alicorn-kit`. The build and
+test scripts use that checkout by default and refuse to run if it is at a
+different revision. CI runs the same bootstrap.
+
+To develop AliKit and Alicorn together, point the scripts at your own checkout
+with `-AliKitRoot PATH` (PowerShell `run_example.ps1`, `build_examples.ps1`,
+`test.ps1`, `check.ps1`), `--alikit-root PATH` (Unix-like scripts), or
+`ALIKIT_ROOT`. An override is used as given; the scripts only warn when its
+revision differs from the lock.
+
 This dependency is used only by the Control Gallery; Alicorn itself remains
 independent of AliKit.
 
