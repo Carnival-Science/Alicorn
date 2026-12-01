@@ -13,6 +13,7 @@ when MEASURE_REQUEST_TRACE_ENABLED {
 		Dependencies,
 		Constraints,
 		Multiple,
+		Natural_Width_Shape,
 	}
 
 	Measure_Request_Trace_Event :: struct {

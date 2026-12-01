@@ -219,6 +219,7 @@ when alicorn.MEASURE_REQUEST_TRACE_ENABLED {
 		case .Dependencies: return "dependencies"
 		case .Constraints: return "constraints"
 		case .Multiple: return "multiple"
+		case .Natural_Width_Shape: return "natural_width_shape"
 		}
 		return "unknown"
 	}
@@ -308,7 +309,7 @@ when alicorn.MEASURE_REQUEST_TRACE_ENABLED {
 			}
 			delete(nodes)
 		}
-		miss_reasons: [Trace_Max_Phase+1][7]u64
+		miss_reasons: [Trace_Max_Phase+1][8]u64
 		requests: u64 = 0
 		for event in events {
 			requests += 1
@@ -321,16 +322,18 @@ when alicorn.MEASURE_REQUEST_TRACE_ENABLED {
 			counts := miss_reasons[phase]
 			miss_total := counts[int(alicorn.Measure_Request_Miss_Reason.Initial)] + counts[int(alicorn.Measure_Request_Miss_Reason.Input)] +
 				counts[int(alicorn.Measure_Request_Miss_Reason.Content)] + counts[int(alicorn.Measure_Request_Miss_Reason.Dependencies)] +
-				counts[int(alicorn.Measure_Request_Miss_Reason.Constraints)] + counts[int(alicorn.Measure_Request_Miss_Reason.Multiple)]
+				counts[int(alicorn.Measure_Request_Miss_Reason.Constraints)] + counts[int(alicorn.Measure_Request_Miss_Reason.Multiple)] +
+				counts[int(alicorn.Measure_Request_Miss_Reason.Natural_Width_Shape)]
 			if miss_total == 0 { continue }
-			fmt.eprintf("TRACE_REASON_PHASE\t%s\tphase=%d\tinitial=%d\tinput=%d\tcontent=%d\tdependencies=%d\tconstraints=%d\tmultiple=%d\n",
+			fmt.eprintf("TRACE_REASON_PHASE\t%s\tphase=%d\tinitial=%d\tinput=%d\tcontent=%d\tdependencies=%d\tconstraints=%d\tmultiple=%d\tnatural_width_shape=%d\n",
 				scenario, phase,
 				counts[int(alicorn.Measure_Request_Miss_Reason.Initial)],
 				counts[int(alicorn.Measure_Request_Miss_Reason.Input)],
 				counts[int(alicorn.Measure_Request_Miss_Reason.Content)],
 				counts[int(alicorn.Measure_Request_Miss_Reason.Dependencies)],
 				counts[int(alicorn.Measure_Request_Miss_Reason.Constraints)],
-				counts[int(alicorn.Measure_Request_Miss_Reason.Multiple)])
+				counts[int(alicorn.Measure_Request_Miss_Reason.Multiple)],
+				counts[int(alicorn.Measure_Request_Miss_Reason.Natural_Width_Shape)])
 		}
 	}
 

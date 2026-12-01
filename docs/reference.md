@@ -679,7 +679,7 @@ checker verifies only the mutation scopes the application explicitly reports.
 | `grid_begin` / `grid_end` | Describe a bounded two-dimensional container with explicit row/column tracks; `layout_boundary=true` contains both axes or `layout_boundary_axes` selects stable axes. |
 | `grid_fixed` / `grid_auto` / `grid_fraction` / `grid_min_max` | Declare fixed, measured, weighted, or bounded-flexible Grid tracks. |
 | `grid_cell` | Assign an already-emitted direct Grid child to a row/column and optional spans/alignment. |
-| `LAYOUT_SIZE_FIT_CONTENT` | Opt a Row or Column `Container` into measured height, or a `Scroll_Region` into a content-sized, max-capped viewport. |
+| `LAYOUT_SIZE_FIT_CONTENT` | Opt a Row or Column `Container` into measured height or width, or a `Scroll_Region` into a content-sized, max-capped viewport. |
 | `button_content_style` | Set label alignment and padding inside a button. |
 | `Text_Style` | Select weight, overflow behavior, and text presentation options. `font_size` is a logical-unit override; the active text scale still applies. |
 | `Style_Appearance_Revision` / `style_appearance_revision` | Read an exact equality snapshot of the active resolved style environment for application-owned appearance caches; it is not an ordered revision counter. |
@@ -749,15 +749,62 @@ widths, then the existing Row allocator assigns widths under the actual
 incoming constraint and width-dependent children are measured again at those
 exact widths. The Row height is the greatest resulting child height plus its
 vertical padding; horizontal gaps affect width allocation, not height. Width
-remains parent-provided or explicit. Within an explicit fit-content subtree,
+is parent-provided or explicit unless the container also opts into
+content-sized width (below). Within an explicit fit-content subtree,
 nested Row and Column Containers with an unspecified (`-1`) height also derive
 their natural height from direct flow children. Wrapped text in a Row keeps its
 natural measured height while the Row resolves its own height, then is placed
-against the resolved cross axis. Outside that subtree, ordinary `-1`
+against the resolved cross axis. In a fit-content Row whose `align` is
+`.Stretch` (the default), a child Container with an unspecified (`-1`) height
+is placed at the Row's resolved height. The Row measured that height from its
+children, so the child is never shorter than its own content, and any `grow`
+children inside it share the extra space. Panels side by side therefore match
+the tallest one. A child with an explicit `LAYOUT_SIZE_FIT_CONTENT` height, or
+any child of a Row with another alignment, keeps its natural height. Outside that subtree, ordinary `-1`
 externally allocated dimensions keep their existing policy. `min_height` and
 `max_height` clamp measured results deterministically; parent constraints can
 also cap them. This bounded tree measurement does not size unrealized virtual
-items or introduce content-sized width.
+items.
+
+### Content-sized width
+
+Set `width=LAYOUT_SIZE_FIT_CONTENT` on a Row or Column `Container` (or
+`sizing(width=fit_content())`) to derive its width from its realized direct
+flow children. A Column takes its widest child; a Row takes the sum of its
+children plus gaps; both add horizontal padding. Each child reports its natural
+width: an explicit width, a text's one-line width, a control's intrinsic width,
+or, for a nested Row or Column with an unspecified (`-1`) width, that
+container's own natural width. Inside the boundary such containers derive their
+width the same way, mirroring the height rule above. Positioned children never
+contribute.
+
+`min_width` and `max_width` always clamp the result. Whether the parent's
+width caps it depends on the parent's direction, because width is a Column's
+cross axis but a Row's main axis:
+
+| Parent | Content-width child | Resolved width |
+|---|---|---|
+| Column | any (`grow` and `compress_weight` act on the Column's height) | natural width, capped by the Column's available width |
+| Row | rigid (no `grow`, no `compress_weight`) | natural width, even if that overflows the Row, as for any rigid Row child |
+| Row | `compress_weight > 0` | natural width as the allocator's ideal, shrunk toward `min_width` when the Row is short |
+| Row | `grow > 0` | allocated by the Row's grow policy (starting at `min_width`), not by content |
+
+The container's height is then measured at its resolved width, so text inside a
+capped or shrunk container wraps (text in a Row inside it wraps only if that
+text can shrink: `grow` or `compress_weight`). A Column parent with `.Center`,
+`.Start`, or `.End` alignment places a content-width child at its natural
+width. With `.Stretch`, an unspecified (`-1`) width still fills the Column, so
+sibling Rows inside a content-width Column all match the widest. When a
+descendant's text changes, the container resizes from the new natural width,
+narrower as well as wider.
+
+```odin
+// A knob column as wide as the wider of the knob and its centred captions.
+if ui.column(ctx, key="gain", width=alicorn.LAYOUT_SIZE_FIT_CONTENT, align=.Center, gap=6) {
+    ui.box(ctx, key="knob", width=64, height=64)
+    if ui.row(ctx, key="value-row", justify=.Center) { ui.text(ctx, value_text, key="value") }
+}
+```
 
 For a `Scroll_Region`, the same sentinel derives the viewport from its declared
 `content_height`, then applies `min_height`/`max_height` and parent constraints.
