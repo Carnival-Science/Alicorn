@@ -128,13 +128,19 @@ gallery_knob :: proc(
 		}
 		// Natural-width captions: the column grows with enlarged text instead
 		// of truncating the label to the knob's width.
-		if ui.row(ctx, key="label-row", justify=.Center) {
-			ui.text(ctx, gallery_label_text(spec, label), key="label", size=spec.label_size, font=spec.label_font,
-				decorative=true, text_style=alicorn.Text_Style{font_weight=spec.label_weight})
-		}
-		if ui.row(ctx, key="value-row", justify=.Center) {
-			ui.text(ctx, value_text, key="value", size=spec.label_size, font=spec.numeric_font, decorative=true,
-				color=alicorn.style_color(ctx, .Muted_Text))
+		// Captions are centred positioned text in a fixed-height box, so a
+		// changing value string never reflows the control or its panel.
+		line := spec.label_size*1.45*text_scale
+		captions_width := max(size, caption_width)
+		if alicorn.container_begin(ctx, .Container, key="captions",
+			style=ui.layout_style(.Column, width=captions_width, height=2*line+2)) != 0 {
+			_ = ui.positioned_text(ctx, gallery_label_text(spec, label), captions_width*0.5, 0, key="label",
+				size=spec.label_size, font=spec.label_font, horizontal=.Center,
+				text_style=alicorn.Text_Style{font_weight=spec.label_weight, overflow=.Clip})
+			_ = ui.positioned_text(ctx, value_text, captions_width*0.5, line+2, key="value",
+				size=spec.label_size, font=spec.numeric_font, horizontal=.Center,
+				color=alicorn.style_color(ctx, .Muted_Text), text_style=alicorn.Text_Style{overflow=.Clip})
+			alicorn.container_end(ctx)
 		}
 	}
 	return value^ != before

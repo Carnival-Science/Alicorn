@@ -430,9 +430,9 @@ The Control Gallery demonstrates this flow. From the repository root, set
 `ALIKIT_ROOT` to the pinned checkout described in
 `examples/08_control_gallery/dependencies.lock.json`, run
 `ALIKIT_ROOT=.deps/alicorn-kit ./tools/run_example.sh 08_control_gallery`,
-open **Styles & motion**, then switch between the default theme and a light
-`Style_Theme` registered in code.
-Edit `examples/08_control_gallery/theme.json` and choose **Reload Theme** to
+open **Motion & themes**, then switch between the Ember, Paper, and Hardware
+treatments registered in code (`treatments.odin`) or the runtime default.
+Edit `examples/08_control_gallery/theme.json` and choose **Reload theme.json** to
 compile and apply the custom JSON theme. Change the `gallery.accent` color value
 to see the themed gallery update. Token names, bindings, lengths, recipes, and
 materials are fixed for this initial slice. See the

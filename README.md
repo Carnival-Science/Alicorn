@@ -4,6 +4,12 @@ Alicorn is an experimental native GUI runtime for [Odin](https://odin-lang.org/)
 Describe a UI with ordinary Odin code; Alicorn retains identity, interaction,
 layout, text, and rendering products between updates.
 
+<p align="center">
+  <a href="examples/08_control_gallery/media/control-gallery-showcase.mp4"><img src="examples/08_control_gallery/media/control-gallery-preview.gif" alt="The Alicorn Control Gallery: a signal workbench with a waveform, rotary knobs, and meters, shown in its Ember, Paper, and Hardware treatments" width="800" /></a>
+</p>
+
+<p align="center"><sub>The <a href="examples/08_control_gallery/README.md">Control Gallery</a>, recorded from its native SDL_GPU window. <a href="examples/08_control_gallery/media/control-gallery-showcase.mp4">Full-quality MP4</a>.</sub></p>
+
 The beginner path is deliberately direct:
 
 ```odin
@@ -67,9 +73,9 @@ widget tree. The API is still evolving, and Alicorn is not production-ready.
 **New to Alicorn?** Follow [Getting Started](docs/getting-started.md) to install
 the prerequisites, build the project, and run an editable native example. Then
 run the [Control Gallery](examples/08_control_gallery/README.md), the single
-native tour of forms, collections, tabs, layout, surfaces, overlays, menus,
-motion, themes, and live AliKit components. Its patterns are collected as
-copyable [component recipes](docs/recipes.md).
+native tour: a signal workbench, settings, collections, surfaces, overlays,
+motion, three complete appearance treatments, and live AliKit components. Its
+patterns are collected as copyable [component recipes](docs/recipes.md).
 For the current release's scope and limitations, see the
 [changelog](CHANGELOG.md), which consolidates the v0.1.0, v0.2.0, v0.2.1,
 v0.2.2, and v0.2.3 release notes.

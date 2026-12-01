@@ -28,9 +28,9 @@ main :: proc() {
 }
 ```
 
-The gallery's shell adds a header, a section tab bar, a scrollable page, and a
-status footer. See `main.odin` (`render`, `gallery_header`,
-`gallery_navigation`, `gallery_footer`).
+The gallery's shell adds a sidebar (a top bar in narrow windows), an
+appearance picker, and one scrollable page per section. See `shell.odin`
+(`render`, `gallery_sidebar`, `gallery_top_bar`).
 
 ## A form with application validation
 
@@ -285,7 +285,7 @@ if app.dialog_open && alicorn.modal_overlay_begin(ctx, "confirm-modal",
 
 The callback runs after the next reconciled frame and calls
 `alicorn.focus(rt, app.dialog_opener)`. See `gallery_close_dialog` and
-`gallery_restore_dialog_focus` in `overlays_themes.odin`. Reference:
+`gallery_restore_dialog_focus` in `overlays.odin`. Reference:
 [transient modal surfaces](reference.md#transient-modal-surfaces).
 
 ## Tooltip and single-level context menu
@@ -312,7 +312,7 @@ if alicorn.context_menu_begin(ctx, "row-menu", width=232) {
 }
 ```
 
-Source: `overlays_themes.odin`. Reference:
+Source: `overlays.odin`. Reference:
 [tooltips](reference.md#tooltips), [context menus](reference.md#context-menus).
 
 ## Application notices
@@ -335,7 +335,9 @@ _ = alicorn.notice_post(rt, alicorn.Notice{
 _ = alicorn.notice_dismiss(rt, "workspace-failure")
 ```
 
-Source: `overlays_themes.odin` (`gallery_after_frame`). Reference:
+Source: `main.odin` (`gallery_after_frame`). To replace only the card's
+contents, install `notice_set_presentation` between frames; see
+`gallery_notice_card` in `overlays.odin`. Reference:
 [notices](reference.md#notices).
 
 ## Theme variants and a scoped accent
@@ -361,15 +363,60 @@ accent := alicorn.style_environment_push(ctx, alicorn.Style_Environment{
 })
 ```
 
-Source: `main.odin` (`gallery_initialize`, `render`) and
-`overlays_themes.odin` (`gallery_theme_picker`, `gallery_accent_demo`).
+Source: `treatments.odin` (`gallery_register_treatments`), `shell.odin`
+(`render`, `gallery_theme_picker_select`), and `appearance_editor.odin`
+(`gallery_accent_demo`).
 Reference: [scoped style environment](reference.md#scoped-style-environment),
 [typed themes](themes.md).
 
 For live JSON color editing, compile off the application thread, validate that
 the candidate keeps the same structure, then register or replace it between
 frames. See [experimental live color editing](themes.md#experimental-live-color-editing)
-and `gallery_adopt_candidate` in `main.odin`.
+and `gallery_theme_output_adopt` in `main.odin`.
+
+## A rotary control with scoped pointer capture
+
+A custom control keeps Button focus and identity, takes a circular pointer
+target, and claims the drag it started. The drag keeps arriving after the
+pointer leaves the knob; `.Cancel` (focus loss, a modal, a context menu)
+restores the starting value.
+
+```odin
+owner, _ := alicorn.button_begin(ctx, "Gain", key="gain",
+	style=ui.layout_style(.Column, width=64, height=64),
+	presentation=.Custom, pointer_hit_shape=.Circle)
+_ = alicorn.semantic_description(ctx, .Slider, "Gain", value=fmt.tprintf("%.2f", app.gain), actions={.Focus})
+_ = alicorn.semantic_numeric_range(ctx, f64(app.gain), 0, 1, 0.01)
+_ = ui.interaction_scope(ctx, owner, rawptr(app), ui.Interaction_Scope_Options{
+	keys={.Left, .Right, .Up, .Down, .Home, .End}, pointers={.Primary_Down},
+})
+for {
+	event, found := ui.interaction_event_next(ctx, owner)
+	if !found { break }
+	if event.kind == .Key && (event.key == .Up || event.key == .Right) { app.gain += 0.01 }
+	if event.kind != .Pointer { continue }
+	#partial switch event.pointer.kind {
+	case .Down:
+		if ui.pointer_capture_begin(ctx, owner) { app.drag = {true, event.pointer.y, app.gain} }
+	case .Move:
+		if app.drag.active { app.gain = app.drag.start_value + (app.drag.start_y-event.pointer.y)/180 }
+	case .Up:
+		app.drag = {}
+	case .Cancel:
+		app.gain = app.drag.start_value
+		app.drag = {}
+	}
+}
+app.gain = clamp(app.gain, 0, 1)
+// Describe the face, arcs, and pointer as children; tag the focus ring with
+// visual_part_attach(..., .Owner_Focus_Visible).
+alicorn.button_end(ctx)
+```
+
+Source: `rotary.odin` (`gallery_knob`, `gallery_xy_pad`) and `workbench.odin`
+(the scrubbable playhead). Reference:
+[scoped component input](reference.md#scoped-component-input),
+[visual parts](reference.md#visual-parts).
 
 ## Retained motion for a decorative marker
 
@@ -389,7 +436,8 @@ _ = ui.motion(ctx, counter,
 alicorn.container_end(ctx)
 ```
 
-Source: `overlays_themes.odin` (`gallery_motion_demo`). Reference:
+Source: `motion_themes.odin` (`gallery_motion_demo`) and `shell.odin`
+(`gallery_nav_indicator`). Reference:
 [text, runtime, and presentation](reference.md#text-runtime-and-presentation)
 and the [retained motion example](../examples/09_retained_motion/main.odin).
 

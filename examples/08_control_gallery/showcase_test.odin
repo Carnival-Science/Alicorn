@@ -85,7 +85,7 @@ test_gallery_playhead_scrub_and_keys :: proc(t: ^testing.T) {
 	y := bounds.y+bounds.h*0.5
 	_ = gallery_pointer(&handle, .Down, bounds.x+bounds.w*0.25, y)
 	testing.expectf(t, abs(app.playhead_ms-GALLERY_WINDOW_MS*0.25) < 0.05, "pressing the plot should place the playhead, got %.2f", app.playhead_ms)
-	testing.expect(t, app.scrubbing && !app.playing, "scrubbing should take over from transport")
+	testing.expect(t, app.scrubbing && app.playing, "scrubbing should capture the pointer without stopping transport")
 	_ = gallery_pointer(&handle, .Move, bounds.x+bounds.w+200, y+300)
 	testing.expect(t, app.playhead_ms == GALLERY_WINDOW_MS, "a captured scrub past the plot should clamp to its end")
 	_ = gallery_pointer(&handle, .Up, bounds.x+bounds.w+200, y+300)
@@ -150,4 +150,76 @@ test_gallery_treatment_switch_keeps_identity_and_settles :: proc(t: ^testing.T) 
 	testing.expectf(t, work.descriptions_emitted == 0 && work.layout_nodes_visited == 0 && work.paint_nodes_visited == 0,
 		"a settled Workbench should do no work, got describe %d layout %d paint %d",
 		work.descriptions_emitted, work.layout_nodes_visited, work.paint_nodes_visited)
+}
+
+@(test)
+test_gallery_treatment_card_use_switches_the_app :: proc(t: ^testing.T) {
+	app, app_ok := gallery_interaction_test_app(.Motion)
+	if !testing.expect(t, app_ok) { return }
+	defer ui.text_buffer_destroy(&app.name)
+	handle, ok := gallery_showcase_open(t, &app, .Motion)
+	if !ok { return }
+	defer testui.close(&handle)
+	defer gallery_stop(&app)
+
+	// Cards are ordered Ember, Paper, Hardware from left to right.
+	paper, _, paper_found := gallery_showcase_card_use(t, &handle, 1)
+	if !testing.expect(t, paper_found, "the Paper card should expose its Use button") { return }
+
+	// Turn the Paper card's Gain knob first: a click right after a captured
+	// drag must still reach the Use button.
+	knobs: [3]alicorn.Rect
+	knob_count := 0
+	snapshot := testui.find(&handle, testui.Query{role=.Slider, name="Gain", match_role=true, match_name=true})
+	testui.destroy_find_result(&snapshot)
+	for id, node_value in handle.runtime.nodes {
+		if node_value == nil || !node_value.active || node_value.kind != .Button || knob_count >= 3 { continue }
+		key, key_ok := alicorn.node_identity_key(handle.runtime, id)
+		if !key_ok || key != alicorn.key_string("knob") { continue }
+		info, _ := alicorn.node_info(handle.runtime, id)
+		if info.bounds.y > paper.y { continue }
+		if info.bounds.x > paper.x-40 && info.bounds.x < paper.x+40 {
+			knobs[knob_count] = info.bounds
+			knob_count += 1
+		}
+	}
+	if testing.expect(t, knob_count >= 1, "the Paper card should have a Gain knob above its Use button") {
+		k := knobs[0]
+		gain_before := app.gain
+		_ = gallery_pointer(&handle, .Down, k.x+k.w*0.5, k.y+k.h*0.5)
+		_ = gallery_pointer(&handle, .Move, k.x+k.w*0.5, k.y+k.h*0.5+20)
+		_ = gallery_pointer(&handle, .Move, k.x+k.w*0.5, k.y+k.h*0.5+40)
+		_ = gallery_pointer(&handle, .Up, k.x+k.w*0.5, k.y+k.h*0.5+40)
+		testing.expect(t, app.gain < gain_before, "the Paper card's knob should share the Workbench gain")
+		paper, _, paper_found = gallery_showcase_card_use(t, &handle, 1)
+	}
+	_ = testui.click_at(&handle, paper.x+paper.w*0.5, paper.y+paper.h*0.5)
+	testing.expectf(t, app.theme_choice == .Paper, "Use on the Paper card should switch the app, got %v", app.theme_choice)
+}
+
+// gallery_showcase_card_use returns the bounds of the nth card's Use button,
+// counting from the left.
+gallery_showcase_card_use :: proc(t: ^testing.T, handle: ^testui.Test_Handle(App), nth: int) -> (bounds: alicorn.Rect, node: alicorn.Node_ID, ok: bool) {
+	found: [3]alicorn.Node_ID
+	xs: [3]f32
+	count := 0
+	for id, node_value in handle.runtime.nodes {
+		if node_value == nil || !node_value.active || node_value.kind != .Button || count >= 3 { continue }
+		key, key_ok := alicorn.node_identity_key(handle.runtime, id)
+		if !key_ok || key != alicorn.key_string("use") { continue }
+		info, info_ok := alicorn.node_info(handle.runtime, id)
+		if !info_ok { continue }
+		found[count], xs[count] = id, info.bounds.x
+		count += 1
+	}
+	if count != 3 || nth < 0 || nth >= 3 { return }
+	for i in 0..<3 {
+		rank := 0
+		for j in 0..<3 { if xs[j] < xs[i] { rank += 1 } }
+		if rank == nth {
+			info, _ := alicorn.node_info(handle.runtime, found[i])
+			return info.bounds, found[i], true
+		}
+	}
+	return
 }

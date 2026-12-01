@@ -160,12 +160,10 @@ gallery_signal_plot :: proc(app: ^App, ctx: ^ui.UI) {
 			case .Home: app.playhead_ms = 0
 			case .End: app.playhead_ms = GALLERY_WINDOW_MS
 			}
-			app.playing = false
 		case .Pointer:
 			#partial switch event.pointer.kind {
 			case .Down:
 				app.scrubbing = ui.pointer_capture_begin(ctx, owner)
-				app.playing = false
 				_ = alicorn.focus(ctx.runtime, owner)
 				fallthrough
 			case .Move:
