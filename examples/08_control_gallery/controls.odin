@@ -126,4 +126,5 @@ gallery_controls :: proc(app: ^App, ctx: ^ui.UI) {
 			}
 		}
 	}
+	gallery_foundations(app, ctx)
 }

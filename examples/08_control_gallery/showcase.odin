@@ -36,18 +36,6 @@ gallery_showcase :: proc(app: ^App, ctx: ^ui.UI) {
 		gallery_signal_controls(app, ctx, wide)
 		alicorn.container_end(ctx)
 	}
-	if ui.panel(ctx, key="signal-source", padding=16, gap=8, radius=12,
-		fill=alicorn.style_color(ctx, .Editor_Background), label="Signal workbench source") {
-		if ui.row(ctx, gap=12, align=.Center, justify=.Space_Between) {
-			gallery_card_title(ctx, "One value. Retained paint.")
-			ui.text(ctx, "showcase.odin", font=.Monospace, size=11, color=alicorn.style_color(ctx, .Muted_Text))
-		}
-		ui.text(ctx, `ui.slider_f32(ctx, "Gain", &app.gain, 0, 1, step=0.01)`, font=.Monospace, size=13,
-			color=alicorn.style_color(ctx, .Text))
-		ui.text(ctx, "Move the playhead or shape the signal. Alicorn updates only the retained geometry that changed.",
-			size=12, color=alicorn.style_color(ctx, .Muted_Text))
-	}
-	gallery_foundations(app, ctx)
 }
 
 gallery_signal_chart :: proc(app: ^App, ctx: ^ui.UI, wide: bool) {

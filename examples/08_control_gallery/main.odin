@@ -141,7 +141,7 @@ Icon_Caption :: struct {
 }
 
 GALLERY_SECTION_TITLES := [GALLERY_SECTION_COUNT]string{
-	"Overview",
+	"Workbench",
 	"Controls",
 	"Collections",
 	"Layout & surfaces",
@@ -150,7 +150,7 @@ GALLERY_SECTION_TITLES := [GALLERY_SECTION_COUNT]string{
 	"AliKit components",
 }
 GALLERY_SECTION_TAB_LABELS := [GALLERY_SECTION_COUNT]string{
-	"Overview", "Controls", "Lists", "Layout", "Dialogs", "Styles", "AliKit",
+	"Workbench", "Controls", "Lists", "Layout", "Dialogs", "Styles", "AliKit",
 }
 
 GALLERY_ICONS := [15]Icon_Caption{
@@ -1259,7 +1259,7 @@ gallery_stop :: proc(app: ^App) {
 
 gallery_install_menus :: proc(app: ^App) {
 	app.menu_view_items = [9]alicorn.Menu_Item{
-		{kind=.Command, command=GALLERY_ACTION_OVERVIEW, label="Overview", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'1', {.Primary}}},
+		{kind=.Command, command=GALLERY_ACTION_OVERVIEW, label="Workbench", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'1', {.Primary}}},
 		{kind=.Command, command=GALLERY_ACTION_CONTROLS, label="Controls", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'2', {.Primary}}},
 		{kind=.Command, command=GALLERY_ACTION_COLLECTIONS, label="Collections", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'3', {.Primary}}},
 		{kind=.Command, command=GALLERY_ACTION_LAYOUT, label="Layout & surfaces", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'4', {.Primary}}},

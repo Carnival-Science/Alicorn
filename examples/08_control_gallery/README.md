@@ -28,8 +28,8 @@ application code in this directory.
 
 | Section | File | What it demonstrates |
 |---|---|---|
-| Overview | [`showcase.odin`](showcase.odin), [`foundations.odin`](foundations.odin) | A pixel-adaptive antialiased waveform stroke with exact Pulse steps, retained geometry, a grouped Select, a gradient surface, a keyboard-accessible gain slider, and paint-only playhead motion. Scroll down for typography, built-in icons, buttons, and semantics. |
-| Controls | [`controls.odin`](controls.odin) | `ui.text_field` with app-owned required-field validation and the `.Invalid` state, pointer-bound checkbox and slider, slider value text, `select_control` with a disabled option, and keyboard/focus behavior. |
+| Workbench | [`showcase.odin`](showcase.odin) | A pixel-adaptive antialiased waveform stroke with exact Pulse steps, retained geometry, a grouped Select, a gradient surface, a keyboard-accessible gain slider, and paint-only playhead motion. |
+| Controls | [`controls.odin`](controls.odin), [`foundations.odin`](foundations.odin) | A settings form, keyboard and focus behavior, typography, built-in icons, buttons, and semantics. |
 | Collections | [`collections.odin`](collections.odin) | A 500-row fixed-height `ui.virtual_list`, connected document tabs with close and dirty states, a drag-reordered list with `Semantic_ID` sources and targets, and an intrinsically measured non-virtualized `scroll_region`. |
 | Layout & surfaces | [`layout_surfaces.odin`](layout_surfaces.odin) | A draggable split with two panes, a shared-track `Grid`, surface-local `positioned_text`, a two-stop gradient, circle and arc surfaces, and a retained geometry surface updated after layout. |
 | Overlays | [`overlays_themes.odin`](overlays_themes.odin) | A modal overlay with application-owned dismissal and focus restoration, a delayed tooltip, persistent notices, a single-level context menu, and native View/Help menus with accelerators. |
@@ -41,7 +41,7 @@ menu storage, native menus, smoke mode, and the footer.
 
 ## Try it
 
-1. In **Overview**, pick **Triangle** or **Pulse** from the grouped Waveform
+1. In **Workbench**, pick **Triangle** or **Pulse** from the grouped Waveform
    menu. Try the arrow keys on Gain, the playhead buttons, and the Paper palette.
    The chart republishes geometry when its data, colors, or size change. The
    playhead uses retained motion without an application tick.
@@ -118,7 +118,7 @@ For screenshots and focused review, the example also accepts:
 
 ## Boundaries
 
-- Toggle the **Search** icon button in Overview's Foundations section to see
+- Toggle the **Search** icon button in Controls' Foundations section to see
   its application-owned selected state.
 - The gallery does not invent missing widgets: there is no mask/password field,
   multi-line selector, submenu in the context menu, or arbitrary-path hit region.
