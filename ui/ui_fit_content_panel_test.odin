@@ -3,6 +3,7 @@
 package ui
 
 import "core:testing"
+import "core:fmt"
 import alicorn "alicorn:runtime"
 
 // Issue #206: a padded fit-content `ui.panel` around a fixed-height label row
@@ -312,7 +313,7 @@ test_public_ui_fit_content_dialog_reflows_after_retained_text_edit :: proc(t: ^t
 		"the positioned decoration should be owned by the panel without entering its content flow")
 
 	long_note := "A longer saved note demonstrates ordinary wrapped text growth through a public dialog composition without computing any child heights by hand."
-	expected_grown_text := "Brief note"+long_note
+	expected_grown_text := fmt.tprintf("%s%s", "Brief note", long_note)
 	if !testing.expect(t, alicorn.focus(&rt, ids.field) && alicorn.set_text_caret(&rt, ids.field, len(app.buffer.text)),
 		"the app-owned text field should accept focus and an end caret") { return }
 	change := alicorn.process_text_edit(&rt, ids.field, alicorn.Text_Edit{.Insert, long_note})
