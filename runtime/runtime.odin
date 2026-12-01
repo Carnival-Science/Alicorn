@@ -360,6 +360,14 @@ Measure_State :: struct {
 	result: Measure_Result,
 	parent_size_dependencies: Parent_Size_Dependencies,
 	parent_layout_dependencies: Layout_Axes,
+	// height_max_floor records the smallest bounded height maximum for which
+	// the retained result is unchanged: neither this node nor any flow
+	// descendant measured under it was clamped by that maximum. A request that
+	// differs only in a larger bounded height maximum reuses the result. When
+	// height_max_floor_valid is false the result is clamp-sensitive and keeps
+	// exact constraint matching. See layout_measure_key_matches.
+	height_max_floor: Layout_Unit,
+	height_max_floor_valid: bool,
 }
 
 Measure_Queue_Entry :: struct {
@@ -2463,6 +2471,11 @@ Runtime :: struct {
 	// boundary exists; the effects compositor captures a prefix of the display
 	// list that this milestone does not update incrementally.
 	retained_backdrop_effect_nodes: int,
+	// Number of retained nodes with adaptive_alternative set. Maintained by
+	// copy_node_description and retire_subtree. While it is zero no node can
+	// have an alternative ancestor, so the per-node ancestor walks in adaptive
+	// semantics and presentation checks are skipped (issue #265).
+	retained_adaptive_alternative_nodes: int,
 	// Experimental per-frame lighting declaration (issue #105). The
 	// declaration lives for one application description; the published marker
 	// is the only retained product, and it is removed/re-emitted by
