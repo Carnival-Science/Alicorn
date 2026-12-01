@@ -547,6 +547,9 @@ copy_node_description :: proc(
 		node.surface_resource_generation = 0
 	}
 	node.style = d.style
+	// One-way: once any description declares a content-width container, the
+	// content-width rules are live for this Runtime (layout_node_uses_content_width).
+	if layout_size_is_fit_content(d.style.width) { rt.content_width_declared = true }
 	node.grid_row = d.grid_row
 	node.grid_column = d.grid_column
 	node.grid_row_span = d.grid_row_span

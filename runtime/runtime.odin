@@ -2266,6 +2266,10 @@ Runtime :: struct {
 	// Queued input is consumed during the next description with current app data.
 	interaction_scopes: [dynamic]Retained_Interaction_Scope,
 	pending_interaction_scopes: [dynamic]Retained_Interaction_Scope,
+	// content_width_declared becomes true the first time a description
+	// declares a LAYOUT_SIZE_FIT_CONTENT width. Until then no content-width
+	// boundary can exist, so the content-width rules cost nothing.
+	content_width_declared: bool,
 	interaction_events: [dynamic]Interaction_Event_Record,
 	interaction_current_event_owner: Node_ID,
 	interaction_current_event: Interaction_Event,
