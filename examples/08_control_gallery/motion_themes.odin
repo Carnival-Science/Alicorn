@@ -9,6 +9,8 @@ import "core:fmt"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 
+GALLERY_PREVIEW_HEIGHT :: f32(320)
+
 gallery_color_role_row :: proc(app: ^App, ctx: ^ui.UI, captions: []Color_Role_Caption) {
 	if len(captions) == 0 { return }
 	spec := gallery_spec(app)
@@ -76,8 +78,10 @@ gallery_treatment_card :: proc(app: ^App, ctx: ^ui.UI, treatment: Treatment, wid
 	active := app.theme_choice == Theme_Choice(int(treatment))
 	if ui.key_scope(ctx, u64(int(treatment)+1)) {
 		if ui.column(ctx, key="card", width=width, grow=1 if width < 0 else 0, gap=10) {
+			// Side by side, every backdrop shares one height so the cards align.
+			backdrop_height := alicorn.LAYOUT_SIZE_FIT_CONTENT if width < 0 else GALLERY_PREVIEW_HEIGHT
 			if alicorn.container_begin(ctx, .Container, key="backdrop", color=alicorn.style_color(ctx, .Window_Background),
-				style=ui.layout_style(.Column, width=-1, height=alicorn.LAYOUT_SIZE_FIT_CONTENT, padding=10)) != 0 {
+				style=ui.layout_style(.Column, width=-1, height=backdrop_height, padding=10)) != 0 {
 				if gallery_panel(app, ctx, "signal-controls", "Signal controls") {
 					gallery_heading(ctx, spec, "Signal controls")
 					if ui.row(ctx, key="knobs", justify=.Space_Between, align=.Start) {

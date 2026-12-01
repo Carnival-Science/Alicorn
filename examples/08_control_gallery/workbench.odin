@@ -117,14 +117,14 @@ gallery_workbench :: proc(app: ^App, ctx: ^ui.UI) {
 	}
 
 	wide := gallery_wide(app, ctx)
-	if gallery_columns(ctx, "signal-workbench", wide, spec.section_gap) {
+	if gallery_columns(ctx, "signal-workbench", wide, spec.section_gap, stretch=true) {
 		gallery_oscillator(app, ctx, wide)
 		gallery_output(app, ctx, wide)
 	}
 }
 
 gallery_plot_height :: proc(ctx: ^ui.UI) -> f32 {
-	return clamp(ctx.runtime.viewport.h-470, 170, 320)
+	return clamp(ctx.runtime.viewport.h-440, 170, 360)
 }
 
 gallery_playhead_x :: proc(app: ^App, width: f32) -> f32 {
@@ -247,7 +247,11 @@ gallery_playhead :: proc(app: ^App, ctx: ^ui.UI, height: f32) {
 
 gallery_oscillator :: proc(app: ^App, ctx: ^ui.UI, wide: bool) {
 	spec := gallery_spec(app)
-	if gallery_panel(app, ctx, "signal-oscillator", "Oscillator", grow=1 if wide else 0) {
+	// Match the Output panel's natural height so the row reads as one band.
+	text_scale := app.text_scale if app.text_scale > 0 else 1
+	matched := 2*spec.panel_padding + 3*spec.panel_gap + spec.knob_size+38 + spec.button_height +
+		(spec.heading_size*1.35 + spec.caption_size*1.4 - 9)*text_scale
+	if gallery_panel(app, ctx, "signal-oscillator", "Oscillator", grow=1 if wide else 0, min_height=matched if wide else 0) {
 		gallery_heading(ctx, spec, "Oscillator")
 		if ui.row(ctx, key="knobs", align=.Start, justify=.Space_Around) {
 			_ = gallery_knob(app, ctx, 1, "gain", "Gain", &app.gain, 0, 1, 0.01, fmt.tprintf("%.2f", app.gain))
@@ -267,7 +271,7 @@ gallery_output :: proc(app: ^App, ctx: ^ui.UI, wide: bool) {
 			level := app.gain if app.playing else 0
 			gallery_meter(app, ctx, "peak", "Peak", gallery_db_fraction(level*gallery_signal_peak(app.signal_preset)), meter_height)
 			gallery_meter(app, ctx, "rms", "RMS", gallery_db_fraction(level*gallery_signal_rms(app.signal_preset)), meter_height)
-			if alicorn.container_begin(ctx, .Container, key="scale", style=ui.layout_style(.Column, width=34, height=meter_height)) != 0 {
+			if alicorn.container_begin(ctx, .Container, key="scale", style=ui.layout_style(.Column, width=40, height=meter_height)) != 0 {
 				marks := [3]string{"0 dB", "−12", "−24"}
 				for mark, index in marks {
 					y := meter_height*f32(index)/3

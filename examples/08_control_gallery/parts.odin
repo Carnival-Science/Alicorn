@@ -124,7 +124,7 @@ gallery_panel_shape :: proc(radius: f32) -> alicorn.Surface_Shape {
 gallery_panel_end :: proc(
 	app: ^App, ctx: ^ui.UI, key: string, label: string,
 	width, height, grow: f32, direction: alicorn.Layout_Direction,
-	gap, padding: f32, align: alicorn.Align, clip: bool,
+	gap, padding: f32, align: alicorn.Align, clip: bool, min_height: f32,
 	opened: bool,
 ) {
 	if opened { alicorn.surface_end(ctx) }
@@ -138,7 +138,7 @@ gallery_panel :: proc(
 	app: ^App, ctx: ^ui.UI, key: string, label: string,
 	width: f32 = -1, height: f32 = alicorn.LAYOUT_SIZE_FIT_CONTENT, grow: f32 = 0,
 	direction := alicorn.Layout_Direction.Column,
-	gap: f32 = -1, padding: f32 = -1, align := alicorn.Align.Stretch, clip := false,
+	gap: f32 = -1, padding: f32 = -1, align := alicorn.Align.Stretch, clip := false, min_height: f32 = 0,
 ) -> bool {
 	spec := gallery_spec(app)
 	gradient := alicorn.SURFACE_GRADIENT_DISABLED
@@ -151,7 +151,7 @@ gallery_panel :: proc(
 		key=key,
 		style=ui.layout_style(direction, width=width, height=height, grow=grow,
 			padding=spec.panel_padding if padding < 0 else padding,
-			gap=spec.panel_gap if gap < 0 else gap, align=align, clip=clip),
+			gap=spec.panel_gap if gap < 0 else gap, align=align, clip=clip, min_height=min_height),
 		shape=gallery_panel_shape(spec.panel_radius),
 		material=spec.panel_material,
 		physical_height=spec.panel_height,
@@ -188,14 +188,14 @@ gallery_well :: proc(app: ^App, ctx: ^ui.UI, key: string, label: string, width: 
 
 // gallery_columns lays children out in a row on wide windows and a column on
 // narrow ones. The key is stable so tests can find the responsive group.
-gallery_columns_end :: proc(ctx: ^ui.UI, key: string, wide: bool, gap: f32, opened: bool) {
+gallery_columns_end :: proc(ctx: ^ui.UI, key: string, wide: bool, gap: f32, stretch: bool, opened: bool) {
 	if opened { alicorn.container_end(ctx) }
 }
 
 @(deferred_in_out=gallery_columns_end)
-gallery_columns :: proc(ctx: ^ui.UI, key: string, wide: bool, gap: f32) -> bool {
+gallery_columns :: proc(ctx: ^ui.UI, key: string, wide: bool, gap: f32, stretch := false) -> bool {
 	direction := alicorn.Layout_Direction.Row if wide else .Column
-	align := alicorn.Align.Start if wide else .Stretch
+	align := alicorn.Align.Start if wide && !stretch else .Stretch
 	return alicorn.container_begin(ctx, .Container, key=key,
 		style=ui.layout_style(direction, height=alicorn.LAYOUT_SIZE_FIT_CONTENT, gap=gap, align=align)) != 0
 }

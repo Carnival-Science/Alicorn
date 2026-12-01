@@ -264,6 +264,7 @@ App :: struct {
 	materials:         [3]alicorn.Material_ID,
 	treatment_themes:  [Treatment]alicorn.Style_Theme_ID,
 	reduce_motion:     bool,
+	text_scale:        f32, // 0 inherits the host; --text-scale= overrides for review
 	show_inspector:    bool,
 	custom_notices:    bool,
 	custom_notices_installed: bool,
@@ -1181,6 +1182,12 @@ main :: proc() {
 			if ok && index >= 0 && index < GALLERY_SECTION_COUNT {
 				app.section = Section(index)
 			}
+		} else if strings.has_prefix(argument, "--text-scale=") {
+			if scale, scale_ok := strconv.parse_f32(strings.trim_prefix(argument, "--text-scale=")); scale_ok && scale >= 0.5 && scale <= 3 {
+				app.text_scale = scale
+			}
+		} else if argument == "--reduce-motion" {
+			app.reduce_motion = true
 		} else if strings.has_prefix(argument, "--theme=") {
 			switch strings.trim_prefix(argument, "--theme=") {
 			case "light", "paper":

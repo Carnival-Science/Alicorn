@@ -256,7 +256,7 @@ gallery_section_content :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 gallery_style_environment :: proc(app: ^App, ctx: ^ui.UI) -> alicorn.Style_Environment {
-	environment := alicorn.Style_Environment{theme=gallery_active_theme(app)}
+	environment := alicorn.Style_Environment{theme=gallery_active_theme(app), text_scale=app.text_scale}
 	if app.reduce_motion {
 		preferences := ctx.runtime.style_environment.accessibility
 		preferences.reduce_motion = true
@@ -269,7 +269,7 @@ gallery_style_environment :: proc(app: ^App, ctx: ^ui.UI) -> alicorn.Style_Envir
 render :: proc(app: ^App, ctx: ^ui.UI) {
 	environment := gallery_style_environment(app, ctx)
 	scope := alicorn.Style_Environment_Scope{}
-	if environment.theme != 0 || environment.accessibility_set {
+	if environment.theme != 0 || environment.accessibility_set || environment.text_scale > 0 {
 		scope = alicorn.style_environment_push(ctx, environment)
 	}
 	spec := gallery_spec(app)

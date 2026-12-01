@@ -72,7 +72,11 @@ gallery_knob :: proc(
 	spec := gallery_spec(app)
 	size := spec.knob_size
 	before := value^
-	if ui.column(ctx, key=key, gap=6 if spec.knob != .Skirted_Pointer else 4, align=.Center, label=label) {
+	// Text cannot size its container by content width, so estimate the caption
+	// width from the active text scale and keep the knob centered above it.
+	text_scale := app.text_scale if app.text_scale > 0 else 1
+	caption_width := f32(max(len(label), len(value_text)))*spec.label_size*0.62*text_scale + 8
+	if ui.column(ctx, key=key, width=max(size, caption_width), gap=6 if spec.knob != .Skirted_Pointer else 4, align=.Center, label=label) {
 		owner, _ := alicorn.button_begin(ctx, label, key="knob",
 			style=ui.layout_style(.Column, width=size, height=size),
 			presentation=.Custom, pointer_hit_shape=.Circle)
@@ -122,8 +126,16 @@ gallery_knob :: proc(
 			gallery_knob_paint(app, ctx, owner, size, (value^-minimum)/max(maximum-minimum, 0.0001))
 			alicorn.button_end(ctx)
 		}
-		gallery_label(ctx, spec, label, key="label", decorative=true)
-		gallery_value(ctx, spec, value_text, key="value")
+		// Natural-width captions: the column grows with enlarged text instead
+		// of truncating the label to the knob's width.
+		if ui.row(ctx, key="label-row", justify=.Center) {
+			ui.text(ctx, gallery_label_text(spec, label), key="label", size=spec.label_size, font=spec.label_font,
+				decorative=true, text_style=alicorn.Text_Style{font_weight=spec.label_weight})
+		}
+		if ui.row(ctx, key="value-row", justify=.Center) {
+			ui.text(ctx, value_text, key="value", size=spec.label_size, font=spec.numeric_font, decorative=true,
+				color=alicorn.style_color(ctx, .Muted_Text))
+		}
 	}
 	return value^ != before
 }

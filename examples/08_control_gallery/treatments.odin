@@ -337,5 +337,8 @@ gallery_treatment :: proc(app: ^App) -> Treatment {
 }
 
 gallery_spec :: proc(app: ^App) -> Treatment_Spec {
-	return gallery_treatment_spec(gallery_treatment(app), app.materials)
+	spec := gallery_treatment_spec(gallery_treatment(app), app.materials)
+	// The sidebar widens with enlarged text so section names stay whole.
+	if app.text_scale > 1 { spec.nav_width *= min(app.text_scale, 1.35) }
+	return spec
 }

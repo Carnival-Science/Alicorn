@@ -34,7 +34,7 @@ gallery_split_demo :: proc(app: ^App, ctx: ^ui.UI) {
 		}
 		alicorn.split_first_end(ctx, split)
 	}
-	_ = alicorn.split_divider(ctx, split, 2, 10)
+	_ = alicorn.split_divider(ctx, split, 1, 10)
 	if alicorn.split_second_begin(ctx, split) != 0 {
 		if ui.column(ctx, padding=10, gap=8) {
 			gallery_label(ctx, spec, "Filter", key="title")
