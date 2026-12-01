@@ -186,8 +186,9 @@ Application :: struct {
 	// bindings is an optional application-owned keymap. The host reads the
 	// borrowed table on each key-down; mutate the same storage (and any menu
 	// item shortcuts) and call application_request_rebind with
-	// Application_Services.rebind to cancel a pending chord and update native
-	// menu accelerators. An empty table preserves the ordinary Application_Key
+	// Application_Services.rebind: a pending chord is cancelled before that
+	// call returns, and native menu accelerators update before the next idle
+	// wait. An empty table preserves the ordinary Application_Key
 	// path exactly.
 	bindings:           alicorn.Binding_Table,
 	on_command:         alicorn.Hosted_Command_Proc,

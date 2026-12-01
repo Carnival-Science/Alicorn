@@ -83,9 +83,10 @@ application_request_quit :: alicorn.hosted_quit_request
 
 // Application_Rebind_Request is the host's rebind point for
 // Application.bindings and menu shortcuts. After mutating that borrowed
-// storage in place, call application_request_rebind from the UI thread; the
-// host cancels any pending chord and refreshes native menu accelerators at its
-// next event-loop safe point. It remains valid for the lifetime of Run.
+// storage in place, call application_request_rebind from the UI thread. Any
+// pending chord is cancelled before the call returns; native menu
+// accelerators are refreshed at the next event-loop safe point, before the
+// host waits for input again. It remains valid for the lifetime of Run.
 Application_Rebind_Request :: alicorn.Hosted_Rebind_Service
 
 application_request_rebind :: alicorn.hosted_rebind_request
