@@ -238,6 +238,23 @@ test_shared_ui_run_adapts_to_hosted_runtime :: proc(t: ^testing.T) {
 		"the hosted adapter should describe the shared root and overlay callbacks once each")
 	_ = alicorn.hosted_runtime_frame_submission_succeeded(&session)
 	rt, borrow_status := alicorn.hosted_runtime_borrow(&session)
+	root_id, root_found := alicorn.node_by_key(rt, alicorn.key_string("alicorn.ui.root"), .Root)
+	root := rt.nodes[root_id]
+	root_paint := alicorn.Color{}
+	root_paints := false
+	if root != nil {
+		for command in root.paint {
+			if surface, ok := command.payload.(alicorn.Surface_Paint); ok {
+				root_paint = surface.fill
+				root_paints = true
+				break
+			}
+		}
+	}
+	testing.expect(t, borrow_status == .Ok && root_found && root.color_theme_resolved &&
+		root.color == alicorn.style_theme_color(rt, alicorn.DEFAULT_STYLE_THEME_ID, .Window_Background) &&
+		root_paints && root_paint == root.color,
+		"the shared hosted runner should paint its implicit root from the default theme role")
 	testing.expect(t, borrow_status == .Ok && alicorn.focus(rt, app.generic_text_target))
 	text_result, text_status := alicorn.hosted_runtime_text_key(
 		&session,

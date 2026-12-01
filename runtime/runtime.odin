@@ -1411,9 +1411,9 @@ Description :: struct {
 	placement: Positioned_Placement,
 	color:       Color,
 	paint_background: bool,
-	// True only when color came from the subtree style environment's Text role
-	// rather than an explicit caller color. Paint-only theme replacement uses
-	// this provenance to recompute the baked color without a description.
+	// True when color came from a semantic theme role rather than an explicit
+	// caller color. Text uses Text; an implicit Root background uses
+	// Window_Background. Paint-only theme replacement recomputes it in place.
 	color_theme_resolved: bool,
 	paint_value: u64,
 	control_value: f32,
@@ -1572,8 +1572,9 @@ Node :: struct {
 	placement: Positioned_Placement,
 	color:       Color,
 	paint_background: bool,
-	// Provenance for description-resolved text ink: paint-only theme
-	// replacement recomputes color from the retained style environment when set.
+	// Provenance for description-resolved semantic color: Text uses Text and an
+	// implicit Root background uses Window_Background. Paint-only theme
+	// replacement recomputes color from the retained environment when set.
 	color_theme_resolved: bool,
 	paint_value: u64,
 	control_value: f32,

@@ -417,11 +417,24 @@ key_scope_end :: proc(ui: ^UI) {
 	pop_identity_scope(ui.runtime)
 }
 
+@(private)
+description_mark_color_theme_resolved :: proc(ui: ^UI, id: Node_ID) {
+	if ui == nil || ui.runtime == nil || id == 0 { return }
+	for i := len(ui.runtime.pending)-1; i >= 0; i -= 1 {
+		item := &ui.runtime.pending[i]
+		if item.kind == .Description && item.description.id == id {
+			item.description.color_theme_resolved = true
+			return
+		}
+	}
+}
+
 container_begin_ex :: proc(ui: ^UI, kind: Node_Kind, source := Source_Site{}, label := "", key := "", explicit_key := false, style := DEFAULT_STYLE, color := NO_BACKGROUND_COLOR, paint_value: u64 = 0, focusable := false, loc := #caller_location, scroll_offset_y: f32 = 0, layout_scroll_offset_y: f32 = -1, scroll_offset_x: f32 = 0, layout_scroll_offset_x: f32 = -1, layout_boundary := false, layout_boundary_axes: Layout_Axes = {}) -> Node_ID {
 	resolved_source := resolve_source(source, "container", loc)
-	resolved_color, paints := resolve_container_color(kind, color)
+	resolved_color, paints, theme_resolved := resolve_container_color(ui.runtime, kind, color)
 	id := emit(ui, kind, resolved_source, label=label, key=key, explicit_key=explicit_key, style=style, color=resolved_color, paint_value=paint_value, focusable=focusable, paint_background=paints, scroll_offset_y=scroll_offset_y, layout_scroll_offset_y=layout_scroll_offset_y, scroll_offset_x=scroll_offset_x, layout_scroll_offset_x=layout_scroll_offset_x)
 	if id != 0 {
+		if theme_resolved { description_mark_color_theme_resolved(ui, id) }
 		if last := len(ui.runtime.pending)-1; last >= 0 && ui.runtime.pending[last].kind == .Description {
 			ui.runtime.pending[last].description.layout_boundary_axes = layout_boundary_axes
 			if layout_boundary || kind == .Root { ui.runtime.pending[last].description.layout_boundary_axes = {.Width, .Height} }
@@ -467,9 +480,12 @@ container_end :: proc(ui: ^UI) {
 // removed. The retained hierarchy still records the wrapper for layout.
 transparent_container_begin :: proc(ui: ^UI, kind: Node_Kind, source := Source_Site{}, label := "", key := "", explicit_key := false, style := DEFAULT_STYLE, color := NO_BACKGROUND_COLOR, paint_value: u64 = 0, focusable := false, loc := #caller_location) -> Node_ID {
 	resolved_source := resolve_source(source, "container", loc)
-	resolved_color, paints := resolve_container_color(kind, color)
+	resolved_color, paints, theme_resolved := resolve_container_color(ui.runtime, kind, color)
 	id := emit(ui, kind, resolved_source, label=label, key=key, explicit_key=explicit_key, style=style, color=resolved_color, paint_value=paint_value, focusable=focusable, paint_background=paints)
-	if id != 0 { append(&ui.runtime.stack, id) }
+	if id != 0 {
+		if theme_resolved { description_mark_color_theme_resolved(ui, id) }
+		append(&ui.runtime.stack, id)
+	}
 	return id
 }
 
@@ -493,9 +509,10 @@ root_ex :: proc(ui: ^UI, source := Source_Site{}, body: proc(), style := DEFAULT
 
 container_begin_simple :: proc(ui: ^UI, kind: Node_Kind, label := "", key: UI_Key = UI_Unkeyed{}, style := DEFAULT_STYLE, color := NO_BACKGROUND_COLOR, state_bits: u64 = 0, selected := false, disabled := false, focusable := false, loc := #caller_location, scroll_offset_y: f32 = 0, layout_scroll_offset_y: f32 = -1, scroll_offset_x: f32 = 0, layout_scroll_offset_x: f32 = -1, layout_boundary := false, layout_boundary_axes: Layout_Axes = {}) -> Node_ID {
 	resolved_source := resolve_source(Source_Site{}, "container", loc)
-	resolved_color, paints := resolve_container_color(kind, color)
+	resolved_color, paints, theme_resolved := resolve_container_color(ui.runtime, kind, color)
 	id := emit_key(ui, kind, resolved_source, label=label, key=key, style=style, color=resolved_color, state_bits=state_bits, selected=selected, disabled=disabled, focusable=focusable && !disabled, paint_background=paints, scroll_offset_y=scroll_offset_y, layout_scroll_offset_y=layout_scroll_offset_y, scroll_offset_x=scroll_offset_x, layout_scroll_offset_x=layout_scroll_offset_x)
 	if id != 0 {
+		if theme_resolved { description_mark_color_theme_resolved(ui, id) }
 		if last := len(ui.runtime.pending)-1; last >= 0 && ui.runtime.pending[last].kind == .Description {
 			ui.runtime.pending[last].description.layout_boundary_axes = layout_boundary_axes
 			if layout_boundary || kind == .Root { ui.runtime.pending[last].description.layout_boundary_axes = {.Width, .Height} }

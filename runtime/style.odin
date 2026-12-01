@@ -652,13 +652,14 @@ style_theme_replace_commit :: proc(
 		if node == nil || node.style_environment.theme != id { continue }
 		style_generations_advance(&node.style_generations, domains)
 		style_computed_cache_invalidate(rt, node_id)
-		// Text ink resolved during description from the Text role is baked into
-		// node.color with no computed-style cache behind it. Recompute it here,
-		// before the queued repaint rebuilds this node's paint commands, so a
-		// paint-only replacement does not leave stale theme ink. Explicit caller
-		// colors are never theme-resolved and stay untouched.
+		// Theme-role colors resolved during description are baked into node.color
+		// with no computed-style cache behind them. Refresh text ink or an implicit
+		// Root background before the queued repaint; explicit caller colors are
+		// never marked this way.
 		if node.color_theme_resolved {
-			node.color = style_environment_color(rt, node.style_environment, .Text)
+			role := Style_Color_Role.Text
+			if node.kind == .Root { role = .Window_Background }
+			node.color = style_environment_color(rt, node.style_environment, role)
 		}
 		stages := style_domains_dirty_stages(domains)
 		for stage in Dirty_Stage { if stage in stages { dirty_set(&node.dirty, stage, true) } }
@@ -1147,25 +1148,33 @@ layout_style :: proc(
 	}
 }
 
+// Legacy concrete color used by direct-paint convenience APIs and as the
+// omitted-text-color sentinel. Implicit Root backgrounds resolve semantically
+// through Window_Background instead.
 DEFAULT_COLOR :: Color{0.78, 0.82, 0.90, 1.0}
 
 // Container APIs use this sentinel to distinguish an omitted background from
-// an explicitly requested color. Root resolves the omitted value to
-// DEFAULT_COLOR; ordinary layout containers remain non-painting by default.
+// an explicitly requested color. An omitted Root background resolves through
+// its active theme's Window_Background role; ordinary layout containers remain
+// non-painting by default.
 NO_BACKGROUND_COLOR :: Color{0, 0, 0, 0}
 
 color_equal :: proc(a, b: Color) -> bool {
 	return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a
 }
 
-resolve_container_color :: proc(kind: Node_Kind, color: Color) -> (resolved: Color, paints: bool) {
+resolve_container_color :: proc(rt: ^Runtime, kind: Node_Kind, color: Color) -> (
+	resolved: Color,
+	paints: bool,
+	theme_resolved: bool,
+) {
 	if color_equal(color, NO_BACKGROUND_COLOR) {
 		if kind == .Root {
-			return DEFAULT_COLOR, true
+			return style_environment_color(rt, rt.style_environment, .Window_Background), true, true
 		}
-		return color, false
+		return color, false, false
 	}
-	return color, true
+	return color, true, false
 }
 
 site :: proc(file: string, line, column: int, component: string) -> Source_Site {

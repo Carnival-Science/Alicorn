@@ -188,7 +188,7 @@ scroll_region_begin :: proc(
 ) -> Scroll_Region_Handle {
 	rt := ui.runtime
 	resolved_source := resolve_source(Source_Site{}, "scroll_region", loc)
-	resolved_color, paints := resolve_container_color(.Scroll_Region, color)
+	resolved_color, paints, _ := resolve_container_color(rt, .Scroll_Region, color)
 	resolved_content_height := content_height
 	if content_height_auto {
 		resolved_content_height = 0

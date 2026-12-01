@@ -239,6 +239,163 @@ style_theme_replace_settle :: proc(rt: ^Runtime) {
 	}
 }
 
+style_theme_replace_describe_root :: proc(
+	rt: ^Runtime,
+	root_color := NO_BACKGROUND_COLOR,
+	theme_id := DEFAULT_STYLE_THEME_ID,
+) -> (root, child: Node_ID) {
+	if !rt.invalidated { invalidate_root(rt, "root background fixture description") }
+	ui, build := begin_frame(rt)
+	if !build { return }
+	// The test reaches the active style environment at the Root boundary;
+	// production style scopes intentionally begin at an already-described node.
+	rt.style_environment = Style_Environment{theme=theme_id, density=1, text_scale=1, accessibility_set=true}
+	root = container_begin(
+		&ui, .Root,
+		key=key_string("root-background-fixture"),
+		style=layout_style(.Column, width=120, height=80),
+		color=root_color,
+	)
+	child = container_begin(
+		&ui, .Container,
+		key=key_string("root-background-transparent-child"),
+		style=layout_style(.Column, width=80, height=32),
+	)
+	container_end(&ui)
+	container_end(&ui)
+	end_frame(&ui)
+	return
+}
+
+style_theme_replace_root_paint_color :: proc(rt: ^Runtime, owner: Node_ID) -> (color: Color, found: bool) {
+	node := rt.nodes[owner]
+	if node == nil { return }
+	for command in node.paint {
+		if surface, ok := command.payload.(Surface_Paint); ok { return surface.fill, true }
+	}
+	return
+}
+
+@(test)
+test_implicit_root_uses_default_theme_and_layout_containers_stay_transparent :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 120, 80})
+	defer destroy_runtime(&rt)
+
+	root_id, child_id := style_theme_replace_describe_root(&rt)
+	root, root_ok := rt.nodes[root_id]
+	child, child_ok := rt.nodes[child_id]
+	expected := style_theme_color(&rt, DEFAULT_STYLE_THEME_ID, .Window_Background)
+	paint_color, painted := style_theme_replace_root_paint_color(&rt, root_id)
+	testing.expect(t, root_ok && root.color == expected && root.color_theme_resolved && root.paint_background,
+		"an omitted application root background should resolve to the default theme's Window_Background role")
+	testing.expect(t, painted && paint_color == expected,
+		"the default semantic root color must reach the retained paint output")
+	testing.expect(t, child_ok && !child.paint_background && !child.color_theme_resolved,
+		"ordinary layout containers without an explicit color must remain transparent")
+	root_before := root.id
+	root_reuse_before := rt.stats.descriptions_retained_match
+	layout_before := rt.stats.layout_nodes_visited
+	measure_before := rt.stats.measure_requests
+	root_id, _ = style_theme_replace_describe_root(&rt)
+	root = rt.nodes[root_id]
+	testing.expect(t, root_id == root_before && root.color == expected && root.color_theme_resolved,
+		"re-describing an implicit root must preserve identity and its resolved theme role")
+	testing.expect(t, rt.stats.descriptions_retained_match > root_reuse_before &&
+		rt.stats.layout_nodes_visited == layout_before && rt.stats.measure_requests == measure_before,
+		"an unchanged implicit root description should reuse without layout or measurement work")
+	if presentation, ready := begin_presentation_frame(&rt); ready { end_presentation_frame(&presentation) }
+	_, should_build := begin_frame(&rt)
+	testing.expect(t, !should_build && !rt.invalidated && !presentation_needs_frame(&rt),
+		"the implicit themed root should settle without recurring description or presentation work")
+}
+
+@(test)
+test_implicit_root_tracks_light_theme_replacement_as_paint_only :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 120, 80})
+	defer destroy_runtime(&rt)
+
+	dark := DEFAULT_STYLE_THEME
+	dark.colors[int(Style_Color_Role.Window_Background)] = Color{0.04, 0.05, 0.07, 1}
+	theme_id := style_theme_register(&rt, dark)
+	if theme_id == 0 { testing.expect(t, false, "the root fixture theme should register"); return }
+	root_id, _ := style_theme_replace_describe_root(&rt, theme_id=theme_id)
+	root := rt.nodes[root_id]
+	original_identity := root.id
+	original_color := dark.colors[int(Style_Color_Role.Window_Background)]
+	testing.expect(t, root.color_theme_resolved && root.color == original_color,
+		"the registered dark theme should supply the implicit root background")
+	if presentation, ready := begin_presentation_frame(&rt); ready { end_presentation_frame(&presentation) }
+
+	light := dark
+	light.colors[int(Style_Color_Role.Window_Background)] = Color{0.94, 0.94, 0.92, 1}
+	light.colors[int(Style_Color_Role.Text)] = Color{0.12, 0.13, 0.15, 1}
+	layout_before := rt.stats.layout_nodes_visited
+	measure_before := rt.stats.measure_requests
+	root_paint_generation_before := root.style_generations.paint
+	measure_dirty_before := Dirty_Stage.Measure in root.dirty
+	testing.expect(t, style_theme_replace(&rt, theme_id, light) == .Replaced,
+		"the registered theme should accept a light appearance replacement")
+	root = rt.nodes[root_id]
+	light_background := light.colors[int(Style_Color_Role.Window_Background)]
+	testing.expect(t, root.id == original_identity && root.color == light_background && root.color_theme_resolved,
+		"theme replacement must recolor the retained implicit root without changing its identity")
+	testing.expect(t, Dirty_Stage.Paint in root.dirty && root.style_generations.paint > root_paint_generation_before,
+		"background-only theme replacement must dirty the root paint generation")
+	testing.expect(t, (Dirty_Stage.Measure in root.dirty) == measure_dirty_before,
+		"background-only theme replacement must not add measurement dirtiness")
+	testing.expect(t, !rt.layout_pending,
+		"background-only theme replacement must not schedule layout")
+	testing.expect(t, !rt.invalidated && rt.stats.layout_nodes_visited == layout_before && rt.stats.measure_requests == measure_before,
+		"background-only theme replacement must not request a root description, layout, or measurement")
+	paint_frame, paint_ready := begin_presentation_frame(&rt)
+	testing.expect(t, paint_ready, "the replacement root background should schedule a retained presentation")
+	if paint_ready { end_presentation_frame(&paint_frame) }
+	paint_color, painted := style_theme_replace_root_paint_color(&rt, root_id)
+	testing.expect(t, painted && paint_color == light_background,
+		"the retained root paint must consume the replacement theme background")
+
+	root_reuse_before := rt.stats.descriptions_retained_match
+	root_id, _ = style_theme_replace_describe_root(&rt, theme_id=theme_id)
+	root = rt.nodes[root_id]
+	testing.expect(t, root_id == original_identity && root.color == light_background && root.color_theme_resolved,
+		"a later retained description must preserve the replacement color on the same root")
+	testing.expect(t, rt.stats.descriptions_retained_match > root_reuse_before &&
+		rt.stats.layout_nodes_visited == layout_before && rt.stats.measure_requests == measure_before,
+		"the post-replacement root description should take the reuse path without layout or measurement")
+	if presentation, ready := begin_presentation_frame(&rt); ready { end_presentation_frame(&presentation) }
+	_, should_build := begin_frame(&rt)
+	testing.expect(t, !should_build && !rt.invalidated && !presentation_needs_frame(&rt),
+		"the light implicit root should return to settled idle")
+}
+
+@(test)
+test_explicit_root_background_survives_theme_replacement :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 120, 80})
+	defer destroy_runtime(&rt)
+
+	first := DEFAULT_STYLE_THEME
+	theme_id := style_theme_register(&rt, first)
+	if theme_id == 0 { testing.expect(t, false, "the explicit-root fixture theme should register"); return }
+	explicit := Color{0.3, 0.2, 0.1, 1}
+	root_id, _ := style_theme_replace_describe_root(&rt, explicit, theme_id)
+	root := rt.nodes[root_id]
+	testing.expect(t, root.color == explicit && !root.color_theme_resolved,
+		"an authored root background should stay caller-owned")
+
+	second := first
+	second.colors[int(Style_Color_Role.Window_Background)] = Color{0.93, 0.94, 0.95, 1}
+	testing.expect(t, style_theme_replace(&rt, theme_id, second) == .Replaced,
+		"the explicit-root fixture theme should accept replacement")
+	root = rt.nodes[root_id]
+	paint_color, painted := style_theme_replace_root_paint_color(&rt, root_id)
+	testing.expect(t, root.color == explicit && !root.color_theme_resolved && painted && paint_color == explicit,
+		"theme replacement must not alter an explicitly colored root")
+	if presentation, ready := begin_presentation_frame(&rt); ready { end_presentation_frame(&presentation) }
+	_, should_build := begin_frame(&rt)
+	testing.expect(t, !should_build && !rt.invalidated && !presentation_needs_frame(&rt),
+		"an explicit root color must settle without recurring work")
+}
+
 style_theme_replace_text_paint_color :: proc(rt: ^Runtime, owner: Node_ID) -> (color: Color, found: bool) {
 	view, view_ok := paint_display_list(rt)
 	if !view_ok { return }

@@ -73,6 +73,13 @@ main-axis space. Explicit box width or height overrides its square `size`;
 explicit row or column dimensions and `grow` are passed to the existing layout
 rules. The lower-level `Layout_Style` contract is unchanged.
 
+An omitted background on a `.Root` uses the active theme's
+`.Window_Background` role. Pass `color=` to a root container to provide an
+explicit background; ordinary layout containers remain transparent unless
+their color is supplied. Replacing a theme updates retained implicit root
+backgrounds through paint, without changing root identity or scheduling
+measurement.
+
 For an exact layout escape route, use `ui.layout(ctx, style,
 label="Inspector") { ... }`. It scopes one plain container with the supplied
 `ui.Layout_Style`, including constraints, without changing defaults. Rows,

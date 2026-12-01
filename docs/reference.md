@@ -715,7 +715,7 @@ checker verifies only the mutation scopes the application explicitly reports.
 | `node_info` / `node_identity_key` / `node_by_key` | Read a node's geometry, interaction state, scroll metrics, and explicit identity. |
 | `text_node_line_geometry` / `text_node_hit_test_line` | Query retained visual-line geometry and hit-test without exposing its shaped run. |
 | `runtime_text_run_build` | Shape temporary application text through Alicorn's retained text engine without exposing the engine. |
-| `container_begin` / `container_begin_ex` / `container_end` | Group children and define their layout; `layout_boundary=true` contains both stable axes, while `layout_boundary_axes={.Width}` or `{.Height}` opts into axis-selective invalidation containment. `FIT_CONTENT` axes always propagate. |
+| `container_begin` / `container_begin_ex` / `container_end` | Group children and define their layout; an omitted `.Root` background resolves from the active theme's `Window_Background`, explicit colors remain caller-owned, and ordinary layout containers remain transparent. `layout_boundary=true` contains both stable axes, while `layout_boundary_axes={.Width}` or `{.Height}` opts into axis-selective invalidation containment. `FIT_CONTENT` axes always propagate. |
 | `layout_style` | Set direction, size constraints, growth, padding, gap, alignment, and clipping. |
 | `adaptive_begin` / `adaptive_end` | Describe a bounded two-alternative region selected from the actual parent-assigned inner width. |
 | `adaptive_alternative_begin` / `adaptive_alternative_end` | Begin an ordered presentation with a minimum-width requirement; v1 supports a preferred candidate and a zero-width fallback. |

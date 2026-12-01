@@ -270,6 +270,12 @@ This section covers every commit from the v0.2.3 tag through `d20170e`. The
 
 ### Fixed
 
+- Implicit `.Root` containers now paint the active theme's `Window_Background`
+  role instead of the legacy light `DEFAULT_COLOR`. Explicit root colors remain
+  caller-owned, ordinary layout containers remain transparent, and paint-only
+  theme replacement refreshes retained implicit roots without rebuilding the
+  description or invalidating layout. Native, hosted, and browser `ui.run`
+  paths share this contract.
 - **Stale Row text measurement.** Retained dirty measurement replayed a Row text
   leaf's previous-content width, so a wider value wrapped and stayed wrapped. A
   centred caption could break one character per line.
