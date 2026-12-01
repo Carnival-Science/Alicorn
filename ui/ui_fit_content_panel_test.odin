@@ -312,6 +312,7 @@ test_public_ui_fit_content_dialog_reflows_after_retained_text_edit :: proc(t: ^t
 		"the positioned decoration should be owned by the panel without entering its content flow")
 
 	long_note := "A longer saved note demonstrates ordinary wrapped text growth through a public dialog composition without computing any child heights by hand."
+	expected_grown_text := "Brief note"+long_note
 	if !testing.expect(t, alicorn.focus(&rt, ids.field) && alicorn.set_text_caret(&rt, ids.field, len(app.buffer.text)),
 		"the app-owned text field should accept focus and an end caret") { return }
 	change := alicorn.process_text_edit(&rt, ids.field, alicorn.Text_Edit{.Insert, long_note})
@@ -319,7 +320,7 @@ test_public_ui_fit_content_dialog_reflows_after_retained_text_edit :: proc(t: ^t
 		"a committed edit should request its normal retained text synchronization without a test-owned root invalidation")
 	alicorn.text_change_destroy(&rt, &change)
 	grown := ui_fit_dialog_describe(&rt, &app)
-	testing.expect(t, grown == ids && app.buffer.text == long_note,
+	testing.expect(t, grown == ids && app.buffer.text == expected_grown_text,
 		"the next ordinary public description should preserve identities and synchronize the app-owned buffer")
 	grown_field := rt.nodes[grown.field]
 	grown_panel_height := rt.nodes[grown.panel].bounds.h
@@ -344,14 +345,15 @@ test_public_ui_fit_content_dialog_reflows_after_retained_text_edit :: proc(t: ^t
 	// A retained-only editor replacement exercises shrinkage without changing
 	// any component declaration. Its ordinary text-edit invalidation drives the
 	// next app description just as a host text-input event does.
-	if !testing.expect(t, alicorn.set_text_selection(&rt, grown.field, 0, len(long_note)),
+	grown_action_y := rt.nodes[grown.actions].bounds.y
+	if !testing.expect(t, alicorn.set_text_selection(&rt, grown.field, 0, len(app.buffer.text)),
 		"the grown field should accept a full-range selection") { return }
 	shrink_change := alicorn.process_text_edit(&rt, grown.field, alicorn.Text_Edit{.Insert, "Done"})
 	testing.expect(t, shrink_change.changed && rt.invalidated, "replacing the note should request ordinary synchronization")
 	alicorn.text_change_destroy(&rt, &shrink_change)
 	shrunk := ui_fit_dialog_describe(&rt, &app)
 	testing.expect(t, shrunk == ids && app.buffer.text == "Done" && rt.nodes[shrunk.panel].bounds.h < grown_panel_height &&
-		rt.nodes[shrunk.actions].bounds.y < rt.nodes[grown.actions].bounds.y,
+		rt.nodes[shrunk.actions].bounds.y < grown_action_y,
 		"wrapped text shrinkage should flow through the retained Row and move following actions back up")
 	shrunk_field_width := rt.nodes[shrunk.field].bounds.w
 	shrunk_field_height := rt.nodes[shrunk.field].bounds.h
