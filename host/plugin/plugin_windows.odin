@@ -33,6 +33,11 @@ Plugin_Host_Impl :: struct {
 	next_wake_ns:      u64,
 	class_registered:  bool,
 	instance_module:   win.HINSTANCE,
+	// abandoned_requests holds adapter/device requests that timed out before
+	// their callback ran. wgpu may still deliver that callback from a later
+	// InstanceProcessEvents, so the request stays allocated until the instance
+	// that owns it is released.
+	abandoned_requests: [dynamic]^Plugin_GPU_Request,
 }
 
 Plugin_Editor_Impl :: struct {
@@ -126,52 +131,105 @@ plugin_create_surface :: proc(host: ^Plugin_Host, editor: ^Plugin_Editor) -> Plu
 	return .Ok
 }
 
+// Plugin_GPU_Request is the heap-owned userdata for one adapter or device
+// request. The waiter owns it until it completes; a waiter that times out marks
+// it abandoned and hands it to Plugin_Host_Impl.abandoned_requests instead of
+// leaving a dangling stack pointer with wgpu. A late callback on an abandoned
+// request releases the object it delivers, since nobody will consume it.
 @(private)
-Plugin_Adapter_Request :: struct {
-	complete: bool,
-	status:   wgpu.RequestAdapterStatus,
-	adapter:  wgpu.Adapter,
-	message:  wgpu.StringView,
+Plugin_GPU_Request :: struct {
+	complete:       bool,
+	abandoned:      bool,
+	adapter_status: wgpu.RequestAdapterStatus,
+	device_status:  wgpu.RequestDeviceStatus,
+	adapter:        wgpu.Adapter,
+	device:         wgpu.Device,
 }
 
 @(private)
 plugin_adapter_callback :: proc "c" (
 	status: wgpu.RequestAdapterStatus,
 	adapter: wgpu.Adapter,
-	message: wgpu.StringView,
+	_message: wgpu.StringView,
 	userdata1, _userdata2: rawptr,
 ) {
 	context = runtime.default_context()
-	request := cast(^Plugin_Adapter_Request)userdata1
-	if request == nil { return }
+	request := cast(^Plugin_GPU_Request)userdata1
+	if request == nil {
+		if adapter != nil { wgpu.AdapterRelease(adapter) }
+		return
+	}
 	request.complete = true
-	request.status = status
-	request.message = message
-	if adapter != nil { request.adapter = adapter }
-}
-
-@(private)
-Plugin_Device_Request :: struct {
-	complete: bool,
-	status:   wgpu.RequestDeviceStatus,
-	device:   wgpu.Device,
-	message:  wgpu.StringView,
+	request.adapter_status = status
+	if adapter == nil { return }
+	if request.abandoned { wgpu.AdapterRelease(adapter); return }
+	request.adapter = adapter
 }
 
 @(private)
 plugin_device_callback :: proc "c" (
 	status: wgpu.RequestDeviceStatus,
 	device: wgpu.Device,
-	message: wgpu.StringView,
+	_message: wgpu.StringView,
 	userdata1, _userdata2: rawptr,
 ) {
 	context = runtime.default_context()
-	request := cast(^Plugin_Device_Request)userdata1
-	if request == nil { return }
+	request := cast(^Plugin_GPU_Request)userdata1
+	if request == nil {
+		if device != nil { wgpu.DeviceRelease(device) }
+		return
+	}
 	request.complete = true
-	request.status = status
-	request.message = message
-	if device != nil { request.device = device }
+	request.device_status = status
+	if device == nil { return }
+	if request.abandoned { wgpu.DeviceRelease(device); return }
+	request.device = device
+}
+
+// plugin_wait_request pumps until the request completes or the deadline
+// passes. Completion is checked after every pump and before the deadline, so a
+// request that completes in the final pump is never reported as a timeout.
+@(private)
+plugin_wait_request :: proc(
+	request: ^Plugin_GPU_Request,
+	deadline_ns: u64,
+	pump: proc(data: rawptr),
+	pump_data: rawptr,
+	now: proc() -> u64 = plugin_monotonic_now_ns,
+	retry_delay := time.Millisecond,
+) -> bool {
+	for {
+		if request.complete { return true }
+		pump(pump_data)
+		if request.complete { return true }
+		if now() >= deadline_ns { return false }
+		time.sleep(retry_delay)
+	}
+}
+
+@(private)
+plugin_pump_instance :: proc(data: rawptr) {
+	instance := wgpu.Instance(data)
+	if instance != nil { wgpu.InstanceProcessEvents(instance) }
+}
+
+// plugin_abandon_request transfers a timed-out request to the host. A result
+// that already arrived is released here; one that arrives later is released by
+// the callback.
+@(private)
+plugin_abandon_request :: proc(impl: ^Plugin_Host_Impl, request: ^Plugin_GPU_Request) {
+	request.abandoned = true
+	if request.adapter != nil { wgpu.AdapterRelease(request.adapter); request.adapter = nil }
+	if request.device != nil { wgpu.DeviceRelease(request.device); request.device = nil }
+	append(&impl.abandoned_requests, request)
+}
+
+// plugin_free_abandoned_requests runs only after the owning instance has been
+// released, when no further request callback can be delivered.
+@(private)
+plugin_free_abandoned_requests :: proc(impl: ^Plugin_Host_Impl) {
+	for request in impl.abandoned_requests { free(request) }
+	clear(&impl.abandoned_requests)
 }
 
 @(private)
@@ -216,7 +274,12 @@ plugin_wait_for_adapter_and_device :: proc(host: ^Plugin_Host) -> Plugin_Status 
 	first := impl.editors[0]
 	if first == nil || first.impl == nil || first.impl.surface == nil { return .Surface_Unavailable }
 
-	adapter_request := Plugin_Adapter_Request{}
+	// A previous attempt may have obtained an adapter before its device request
+	// failed or timed out; release it rather than overwriting the handle.
+	if impl.adapter != nil { wgpu.AdapterRelease(impl.adapter); impl.adapter = nil }
+
+	adapter_request := new(Plugin_GPU_Request)
+	if adapter_request == nil { return .Device_Unavailable }
 	_ = wgpu.InstanceRequestAdapter(
 		impl.instance,
 		&wgpu.RequestAdapterOptions{
@@ -227,25 +290,29 @@ plugin_wait_for_adapter_and_device :: proc(host: ^Plugin_Host) -> Plugin_Status 
 		{
 			mode=.AllowProcessEvents,
 			callback=plugin_adapter_callback,
-			userdata1=rawptr(&adapter_request),
+			userdata1=rawptr(adapter_request),
 		},
 	)
-	deadline := plugin_monotonic_now_ns() + PLUGIN_DEVICE_REQUEST_TIMEOUT_NS
-	for !adapter_request.complete {
-		wgpu.InstanceProcessEvents(impl.instance)
-		if plugin_monotonic_now_ns() >= deadline { return .Timeout }
-		time.sleep(time.Millisecond)
+	if !plugin_wait_request(
+		adapter_request, plugin_monotonic_now_ns() + PLUGIN_DEVICE_REQUEST_TIMEOUT_NS,
+		plugin_pump_instance, rawptr(impl.instance),
+	) {
+		plugin_abandon_request(impl, adapter_request)
+		return .Timeout
 	}
-	if adapter_request.status != .Success || adapter_request.adapter == nil {
-		fmt.eprintln("[alicorn-plugin] adapter request failed", adapter_request.status)
-		if adapter_request.adapter != nil { wgpu.AdapterRelease(adapter_request.adapter) }
+	adapter_status, adapter := adapter_request.adapter_status, adapter_request.adapter
+	free(adapter_request)
+	if adapter_status != .Success || adapter == nil {
+		fmt.eprintln("[alicorn-plugin] adapter request failed", adapter_status)
+		if adapter != nil { wgpu.AdapterRelease(adapter) }
 		return .Device_Unavailable
 	}
-	impl.adapter = adapter_request.adapter
+	impl.adapter = adapter
 
 	label := host.config.debug_device_label
 	if len(label) == 0 { label = "Alicorn plugin host device" }
-	device_request := Plugin_Device_Request{}
+	device_request := new(Plugin_GPU_Request)
+	if device_request == nil { return .Device_Unavailable }
 	_ = wgpu.AdapterRequestDevice(
 		impl.adapter,
 		&wgpu.DeviceDescriptor{
@@ -263,20 +330,26 @@ plugin_wait_for_adapter_and_device :: proc(host: ^Plugin_Host) -> Plugin_Status 
 		{
 			mode=.AllowProcessEvents,
 			callback=plugin_device_callback,
-			userdata1=rawptr(&device_request),
+			userdata1=rawptr(device_request),
 		},
 	)
-	for !device_request.complete {
-		wgpu.InstanceProcessEvents(impl.instance)
-		if plugin_monotonic_now_ns() >= deadline { return .Timeout }
-		time.sleep(time.Millisecond)
+	// The device request gets its own full budget rather than whatever the
+	// adapter request left over.
+	if !plugin_wait_request(
+		device_request, plugin_monotonic_now_ns() + PLUGIN_DEVICE_REQUEST_TIMEOUT_NS,
+		plugin_pump_instance, rawptr(impl.instance),
+	) {
+		plugin_abandon_request(impl, device_request)
+		return .Timeout
 	}
-	if device_request.status != .Success || device_request.device == nil {
-		fmt.eprintln("[alicorn-plugin] device request failed", device_request.status)
-		if device_request.device != nil { wgpu.DeviceRelease(device_request.device) }
+	device_status, device := device_request.device_status, device_request.device
+	free(device_request)
+	if device_status != .Success || device == nil {
+		fmt.eprintln("[alicorn-plugin] device request failed", device_status)
+		if device != nil { wgpu.DeviceRelease(device) }
 		return .Device_Unavailable
 	}
-	impl.device = device_request.device
+	impl.device = device
 	impl.queue = wgpu.DeviceGetQueue(impl.device)
 	if impl.queue == nil { return .Device_Unavailable }
 	impl.device_lost = false
@@ -433,7 +506,9 @@ plugin_host_destroy :: proc(host: ^Plugin_Host) -> Plugin_Status {
 	}
 	if impl.adapter != nil { wgpu.AdapterRelease(impl.adapter); impl.adapter = nil }
 	if impl.instance != nil { wgpu.InstanceRelease(impl.instance); impl.instance = nil }
+	plugin_free_abandoned_requests(impl)
 	delete(impl.editors)
+	delete(impl.abandoned_requests)
 	free(impl)
 	host.impl = nil
 	return status
@@ -556,10 +631,10 @@ plugin_host_create_editor :: proc(
 			editor.window,
 		) {
 			editor_impl.accessibility_attached = true
-		} else if config.accessibility.destroy != nil {
+		} else {
 			// A failed attach must not leak the host's mutex, projection, or
 			// adapter staging state.
-			config.accessibility.destroy(config.accessibility.data)
+			plugin_accessibility_destroy(config.accessibility)
 		}
 	}
 
@@ -603,7 +678,7 @@ plugin_host_destroy_editor :: proc(host: ^Plugin_Host, editor: ^Plugin_Editor) -
 		editor_impl.presenter_attached = false
 	}
 	if editor_impl.accessibility_attached {
-		editor_impl.config.accessibility.destroy(editor_impl.config.accessibility.data)
+		plugin_accessibility_destroy(editor_impl.config.accessibility)
 		editor_impl.accessibility_attached = false
 	}
 	if editor_impl.surface != nil {
@@ -690,17 +765,8 @@ plugin_host_step :: proc(host: ^Plugin_Host, now_ns: u64) -> Plugin_Step_Result 
 			if rt, rt_status := alicorn.hosted_runtime_borrow(&editor.hosted); rt_status == .Ok {
 				scale_x := f32(editor_impl.pixel_width) / f32(max(1, editor_impl.logical_width))
 				scale_y := f32(editor_impl.pixel_height) / f32(max(1, editor_impl.logical_height))
-				editor_impl.config.accessibility.sync(
-					editor_impl.config.accessibility.data,
-					rt,
-					0,
-					scale_x,
-					scale_y,
-				)
-				editor_impl.config.accessibility.drain(
-					editor_impl.config.accessibility.data,
-					&editor.hosted,
-				)
+				plugin_accessibility_sync(editor_impl.config.accessibility, rt, 0, scale_x, scale_y)
+				plugin_accessibility_drain(editor_impl.config.accessibility, &editor.hosted)
 			}
 		}
 	}
@@ -772,6 +838,7 @@ plugin_host_release_gpu :: proc(host: ^Plugin_Host) {
 	}
 	if impl.adapter != nil { wgpu.AdapterRelease(impl.adapter); impl.adapter = nil }
 	if impl.instance != nil { wgpu.InstanceRelease(impl.instance); impl.instance = nil }
+	plugin_free_abandoned_requests(impl)
 }
 
 plugin_host_recover :: proc(host: ^Plugin_Host, now_ns: u64) -> Plugin_Status {
