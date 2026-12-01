@@ -809,28 +809,35 @@ layout_measure_node :: proc(
 		dependencies=layout_measure_dependencies(rt, node),
 		valid=true,
 	}
-	// force_unbounded_text_shape is a measurement mode the cache key does not
-	// carry. An ordinary unbounded request keeps a run the parent pass wrapped
-	// and stores it under the same unbounded key, so a natural-width request
-	// may reuse the cached result only when the retained run was itself shaped
-	// unbounded (test_forced_natural_width_never_reuses_a_wrapped_unbounded_result).
+	// A wrapped retained run cannot satisfy a forced natural-width request,
+	// even if the ordinary measurement cache key matches.
 	natural_request_needs_shape := force_unbounded_text_shape && constraints.width.unbounded_max &&
 		node_has_text_product(node.kind, node.button_presentation) &&
 		node.text_run_valid && node.text_run.max_width > 0
-	if !natural_request_needs_shape && layout_measure_key_matches(state, key) {
+	trace_lookup_key := key
+	trace_previous_key := Measure_Cache_Key{}
+	when MEASURE_REQUEST_TRACE_ENABLED {
+		trace_previous_key = state.cache_key
+	}
+	key_matches := layout_measure_key_matches(state, key)
+	if !natural_request_needs_shape && key_matches {
 		// Retain the latest request's constraints so retained remeasurement
 		// (dirty queue, parent propagation) replays what layout last asked for.
 		// The floor still fits under them, so the result stays valid.
 		state.cache_key.constraints = key.constraints
 		rt.measure_states[node.id] = state
 		rt.stats.measure_cache_hits += 1
+		when MEASURE_REQUEST_TRACE_ENABLED {
+			measure_request_trace_record(rt, node, trace_lookup_key, state.cache_key, true, force_unbounded_text_shape,
+				.None, state.height_max_floor, state.height_max_floor_valid)
+		}
 		dirty_set(&node.dirty, .Measure, false)
 		return state.result
 	}
 	rt.measure_states[node.id] = state
 	rt.stats.measure_cache_misses += 1
 	rt.stats.measure_nodes_executed += 1
-	reason := measure_cache_reason(state.cache_key, key)
+	reason := "natural-width text shape" if natural_request_needs_shape && key_matches else measure_cache_reason(state.cache_key, key)
 	record_trace(rt, .Measure, node.id, fmt.tprintf("measure cache miss: %s", reason))
 	if node_has_text_product(node.kind, node.button_presentation) {
 		max_width: f32 = -1
@@ -948,6 +955,11 @@ layout_measure_node :: proc(
 	state.cache_key = key
 	state.result = result
 	rt.measure_states[node.id] = state
+	when MEASURE_REQUEST_TRACE_ENABLED {
+		measure_request_trace_record(rt, node, trace_lookup_key, state.cache_key, false, force_unbounded_text_shape,
+			(.Natural_Width_Shape if natural_request_needs_shape && key_matches else measure_request_trace_miss_reason(trace_previous_key, trace_lookup_key)),
+			state.height_max_floor, state.height_max_floor_valid)
+	}
 	dirty_set(&node.dirty, .Measure, false)
 	return result
 }

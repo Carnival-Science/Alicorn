@@ -7,10 +7,10 @@ limitations before using a number.
 
 ## Reports
 
-- [Issue #265 Phase 2 — layout-signature scaling and regression guards](research/issue-265-phase2-algorithmic-scaling.md): local M1 work-count
-  baselines for deep and wide fit-content layouts, an evaluated bottom-up
-  signature-cache prototype, and the bounded algorithmic guards retained after
-  rejecting the slower prototype.
+- [Issue #265 Phase 2 — layout-signature scaling, request tracing, and regression guards](research/issue-265-phase2-algorithmic-scaling.md): local M1 work-count
+  baselines for deep and wide fit-content layouts, the ordered clamped-resize
+  trace and bounded-cache replay, an evaluated bottom-up signature-cache
+  prototype, and the algorithmic guards retained after rejecting that prototype.
 - [Issue #265 Phase 1 — ordinary-path execution cost](research/issue-265-ordinary-path.md): corrected the historical #240 timing
   comparison, measured common application workloads, and recorded the Phase 1
   measurement-floor and adaptive-walk changes.

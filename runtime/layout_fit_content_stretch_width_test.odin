@@ -388,9 +388,25 @@ test_forced_natural_width_never_reuses_a_wrapped_unbounded_result :: proc(t: ^te
 		_ = layout_measure_node(&rt, node, narrow)
 		testing.expectf(t, len(node.text_run.lines) > 1, "round %d: the narrow measure should wrap", round)
 		kept := layout_measure_node(&rt, node, unbounded)
+		when MEASURE_REQUEST_TRACE_ENABLED { Measure_Request_Trace_Reset(&rt) }
 		forced := layout_measure_node(&rt, node, unbounded, force_unbounded_text_shape=true)
+		when MEASURE_REQUEST_TRACE_ENABLED {
+			events := Measure_Request_Trace_Events(&rt)
+			testing.expect(t, len(events) == 1 && !events[0].Cache_Hit &&
+				events[0].Miss_Reason == .Natural_Width_Shape,
+				"a matching key with a wrapped run must report a natural-width shaping miss")
+		}
 		testing.expectf(t, forced.size == natural.size && len(node.text_run.lines) == 1,
 			"round %d: a forced natural-width request must report the fresh natural size %v (one line), got %v (%d lines; the kept unbounded result was %v)",
 			round, natural.size, forced.size, len(node.text_run.lines), kept.size)
+		when MEASURE_REQUEST_TRACE_ENABLED {
+			_ = layout_measure_node(&rt, node, narrow)
+			Measure_Request_Trace_Reset(&rt)
+			_ = layout_measure_node(&rt, node, unbounded, force_unbounded_text_shape=true)
+			mismatch_events := Measure_Request_Trace_Events(&rt)
+			testing.expect(t, len(mismatch_events) == 1 && !mismatch_events[0].Cache_Hit &&
+				mismatch_events[0].Miss_Reason == .Constraints,
+				"a different cache key must report the constraint mismatch, not a shaping-only miss")
+		}
 	}
 }

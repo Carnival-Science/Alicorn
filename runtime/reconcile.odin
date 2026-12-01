@@ -1668,6 +1668,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	for _, state in rt.restore_controls { free(state, allocator=rt.persistent_allocator) }
 	delete(rt.restore_controls)
 	delete(rt.measure_states)
+	when MEASURE_REQUEST_TRACE_ENABLED { delete(rt.measure_request_trace.Events) }
 	layout_percent_width_destroy(rt)
 	layout_sparse_destroy(rt)
 	delete(rt.measure_queue)
