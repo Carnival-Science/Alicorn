@@ -562,6 +562,10 @@ copy_node_description :: proc(
 	node.style_scope_boundary = d.style_scope_boundary
 	node.layout_boundary_axes = d.layout_boundary_axes
 	node.adaptive_owner = d.adaptive_owner
+	if node.adaptive_alternative != d.adaptive_alternative {
+		if d.adaptive_alternative { rt.retained_adaptive_alternative_nodes += 1 }
+		else if rt.retained_adaptive_alternative_nodes > 0 { rt.retained_adaptive_alternative_nodes -= 1 }
+	}
 	node.adaptive_alternative = d.adaptive_alternative
 	node.adaptive_min_width = d.adaptive_min_width
 	node.button_content_style = d.button_content_style
@@ -1145,6 +1149,9 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 	// handles. Their referenced runs and span storage are owned by the node.
 	if paint_commands_have_backdrop_effect(node.paint[:]) && rt.retained_backdrop_effect_nodes > 0 {
 		rt.retained_backdrop_effect_nodes -= 1
+	}
+	if node.adaptive_alternative && rt.retained_adaptive_alternative_nodes > 0 {
+		rt.retained_adaptive_alternative_nodes -= 1
 	}
 	delete(node.paint)
 	delete(node.children)

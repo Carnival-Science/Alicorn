@@ -207,6 +207,9 @@ adaptive_end :: proc(ui: ^UI) {
 
 adaptive_node_has_alternative_ancestor :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	if rt == nil { return false }
+	// Ordinary trees contain no adaptive alternatives. Avoid a parent-chain
+	// walk with one map lookup per ancestor for every described node.
+	if rt.retained_adaptive_alternative_nodes == 0 { return false }
 	current := id
 	for current != 0 {
 		node, ok := rt.nodes[current]
@@ -219,6 +222,8 @@ adaptive_node_has_alternative_ancestor :: proc(rt: ^Runtime, id: Node_ID) -> boo
 
 adaptive_default_presentation :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	if rt == nil { return true }
+	// Without a retained alternative no ancestor can be a deselected branch.
+	if rt.retained_adaptive_alternative_nodes == 0 { return true }
 	current := id
 	for current != 0 {
 		node, ok := rt.nodes[current]
@@ -427,6 +432,9 @@ adaptive_set_subtree_presentation :: proc(rt: ^Runtime, root_id: Node_ID, visibl
 
 adaptive_semantics_sync_descriptions :: proc(rt: ^Runtime) {
 	if rt == nil { return }
+	// Every item below is skipped unless it has an alternative ancestor; with
+	// no retained alternative there is nothing to visit (issue #265).
+	if rt.retained_adaptive_alternative_nodes == 0 { return }
 	for item in rt.pending {
 		if item.kind != .Description { continue }
 		node, found := rt.nodes[item.description.id]

@@ -465,6 +465,35 @@ test_scoped_pointer_capture_redirects_motion_outside_owner_and_release_stops_it 
 }
 
 @(test)
+test_scoped_pointer_capture_survives_viewport_resize :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 240, 120})
+	defer destroy_runtime(&rt)
+	state := Interaction_Scope_Capture_Test_State{claim=true, register_scope=true}
+	defer delete(state.events)
+	nodes := interaction_scope_capture_test_describe(&rt, &state, consume=false)
+	button := rt.nodes[nodes.button]
+	down := Pointer_Event{kind=.Down, x=button.bounds.x+button.bounds.w*0.5,
+		y=button.bounds.y+button.bounds.h*0.5, button=POINTER_BUTTON_PRIMARY}
+	_ = application_dispatch_pointer(&rt, nil, nil, down, process_pointer(&rt, down))
+	_ = interaction_scope_capture_test_describe(&rt, &state)
+	if !testing.expect(t, interaction_pointer_capture_owner(&rt) == nodes.owner,
+		"the gesture must be claimed before resizing") { return }
+	clear(&state.events)
+	testing.expect(t, runtime_set_viewport(&rt, Rect{0, 0, 320, 200}), "viewport resize succeeds")
+	_ = interaction_scope_capture_test_describe(&rt, &state)
+	testing.expect(t, interaction_pointer_capture_owner(&rt) == nodes.owner,
+		"a retained owner keeps capture across viewport reconciliation")
+	move := Pointer_Event{kind=.Move, x=300, y=150, button=POINTER_BUTTON_PRIMARY}
+	_ = application_dispatch_pointer(&rt, nil, nil, move, process_pointer(&rt, move))
+	up := Pointer_Event{kind=.Up, x=300, y=150, button=POINTER_BUTTON_PRIMARY}
+	_ = application_dispatch_pointer(&rt, nil, nil, up, process_pointer(&rt, up))
+	_ = interaction_scope_capture_test_describe(&rt, &state)
+	testing.expect(t, len(state.events) == 2 && state.events[0].pointer.kind == .Move &&
+		state.events[1].pointer.kind == .Up && interaction_pointer_capture_owner(&rt) == 0,
+		"motion and terminal Up after resize reach the owner and release capture")
+}
+
+@(test)
 test_scoped_pointer_capture_cancels_once_on_focus_loss_and_context_menu_takeover :: proc(t: ^testing.T) {
 	for open_context_menu in ([2]bool{false, true}) {
 		rt := new_runtime(Rect{0, 0, 240, 120})

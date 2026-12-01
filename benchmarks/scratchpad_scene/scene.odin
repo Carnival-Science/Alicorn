@@ -612,6 +612,9 @@ scene_apply_step :: proc(scene: ^Scene, rt: ^alicorn.Runtime, step: u64) -> bool
 	case .Typing:
 		if scene.field_node == 0 { return false }
 		scene.edit_line_len = (scene.edit_line_len+1) % len(scene.edit_line)
+		// Wrap to one byte, not zero: long typing runs must keep indexing the
+		// last written byte (the Churn path below applies the same guard).
+		if scene.edit_line_len == 0 { scene.edit_line_len = 1 }
 		alphabet := "abcdefghijklmnopqrstuvwxyz0123456789"
 		scene.edit_line[scene.edit_line_len-1] = alphabet[int(step)%len(alphabet)]
 		value := field_text_for_typing(scene)
