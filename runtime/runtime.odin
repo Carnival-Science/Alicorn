@@ -2221,6 +2221,12 @@ Interaction_Event_Record :: struct {
 }
 
 @(private)
+Interaction_Semantic_Action_Record :: struct {
+	owner: Node_ID,
+	request: Interaction_Semantic_Action,
+}
+
+@(private)
 Retained_After_Frame_Callback :: struct {
 	state: rawptr,
 	callback: Interaction_After_Frame_Proc,
@@ -2270,6 +2276,7 @@ Runtime :: struct {
 	// declares a LAYOUT_SIZE_FIT_CONTENT width. Until then no content-width
 	// boundary can exist, so the content-width rules cost nothing.
 	content_width_declared: bool,
+	interaction_semantic_actions: [dynamic]Interaction_Semantic_Action_Record,
 	interaction_events: [dynamic]Interaction_Event_Record,
 	interaction_current_event_owner: Node_ID,
 	interaction_current_event: Interaction_Event,

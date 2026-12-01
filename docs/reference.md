@@ -347,6 +347,50 @@ if event, found := ui.interaction_event_next(ctx, list_node); found {
 }
 ```
 
+A custom control that publishes `.Slider` semantics can also accept
+assistive-technology value actions through its scope. List them in
+`Interaction_Scope_Options.semantic_actions`: `Increment`, `Decrement`, and
+`Set_Value` (other actions keep their existing routes and are ignored there).
+Registering the scope on the owner publishes those actions on the owner's
+semantic description, in either call order, so the control advertises exactly
+what it accepts. Each request then arrives through
+`ui.interaction_semantic_action_next` during the next description. Increment and
+Decrement carry no step, so the component applies its own.
+
+An action the scope accepts belongs to the scope. A request for it that cannot
+be delivered (a `Set_Value` without a numeric value, a NaN or infinite value,
+or a full queue) makes `semantic_action_request` return `false`; it never
+falls through to the application queue. An action the scope does not accept
+keeps its existing route. Permission is checked again when the request is
+read: if the scope registered in the current description no longer lists the
+action, the queued request is dropped rather than delivered. Read the queue after `interaction_event_next` and
+publish the semantic value afterwards, so the announced value is the one the
+control applied:
+
+```odin
+_ = ui.interaction_scope(ctx, knob, rawptr(app), ui.Interaction_Scope_Options{
+    keys={.Left, .Right}, pointers={.Primary_Down},
+    semantic_actions={.Increment, .Decrement, .Set_Value},
+})
+// ... keys and pointer capture through ui.interaction_event_next ...
+for {
+    request, found := ui.interaction_semantic_action_next(ctx, knob)
+    if !found { break }
+    #partial switch request.action {
+    case .Increment: app.gain += 0.01
+    case .Decrement: app.gain -= 0.01
+    case .Set_Value: app.gain = f32(request.numeric_value)
+    }
+}
+app.gain = clamp(app.gain, 0, 1)
+_ = alicorn.semantic_description(ctx, .Slider, "Gain", value=fmt.tprintf("%.2f", app.gain), actions={.Focus})
+_ = alicorn.semantic_numeric_range(ctx, f64(app.gain), 0, 1, 0.01)
+```
+
+Built-in sliders are unchanged: their value actions remain domain operations
+on the application queue (`semantic_request_pop`). A request for a scope that
+is no longer registered is dropped, like its input.
+
 An interaction scope can explicitly capture a pointer sequence after consuming
 its `Pointer.Down` event. Call `ui.pointer_capture_begin(ctx, owner)` during
 that same description. The scope then receives the matching `Move`, `Up`, and

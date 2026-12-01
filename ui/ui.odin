@@ -825,6 +825,7 @@ Application_Waker :: struct {
 }
 Interaction_Scope_Options :: alicorn.Interaction_Scope_Options
 Interaction_Event :: alicorn.Interaction_Event
+Interaction_Semantic_Action :: alicorn.Interaction_Semantic_Action
 Interaction_After_Frame_Proc :: alicorn.Interaction_After_Frame_Proc
 Semantic_Live_Announcement :: alicorn.Semantic_Live_Announcement
 Notice_Presentation_View :: alicorn.Notice_Presentation_View
@@ -867,6 +868,15 @@ interaction_scope_current :: proc(
 interaction_event_next :: proc(ctx: ^UI, owner: Node_ID) -> (event: Interaction_Event, found: bool) {
 	if ctx == nil || ctx.runtime == nil { return }
 	return alicorn.interaction_event_next(ctx.runtime, owner)
+}
+
+// interaction_semantic_action_next consumes one assistive-technology value
+// request (Increment, Decrement, or a numeric Set_Value) for a scope that lists
+// it in Interaction_Scope_Options.semantic_actions. Read it beside
+// interaction_event_next and apply it with the component's own step.
+interaction_semantic_action_next :: proc(ctx: ^UI, owner: Node_ID) -> (request: Interaction_Semantic_Action, found: bool) {
+	if ctx == nil || ctx.runtime == nil { return }
+	return alicorn.interaction_semantic_action_next(ctx.runtime, owner)
 }
 
 // Runtime display scale is a host-owned text/UI scale, not drawable pixel

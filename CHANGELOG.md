@@ -19,6 +19,17 @@ changelogs.
   retained text changes in both directions. Includes
   #270's Row text replay fix, which this rule extends to content-width leaves.
 
+- Custom controls can accept assistive-technology value actions (#271).
+  `Interaction_Scope_Options.semantic_actions` opts a scope owner into
+  `Increment`, `Decrement`, and numeric `Set_Value`; registering the scope
+  publishes them on the owner's semantics, and each request is delivered
+  through the new `interaction_semantic_action_next` (`ui.` and runtime) beside
+  ordinary scoped input. A custom Slider-role control such as a rotary knob is
+  now adjustable from screen-reader gestures, not only the keyboard. Scopes
+  that do not opt in, and built-in sliders (whose value actions remain
+  application domain operations), are unchanged. `testui.Input` gains
+  `semantic_numeric` / `semantic_has_numeric` for numeric `Set_Value`.
+
 - Added a bounded, allocation-free transient-popup policy surface for enabled
   item navigation and Unicode case-insensitive prefix type-ahead. Built-in
   Select, Context Menu, and the copyable `select_parts` now share the landed
