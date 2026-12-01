@@ -64,6 +64,8 @@ interaction_pointer_capture_begin :: proc(rt: ^Runtime, owner: Node_ID) -> bool 
 	if event.kind != .Pointer || event.pointer.kind != .Down || event.pointer.button == 0 {
 		return false
 	}
+	modal_root := modal_overlay_root(rt)
+	if modal_root != 0 && !node_is_in_modal_overlay(rt, owner, modal_root) { return false }
 	if rt.scoped_pointer_capture_owner != 0 { return false }
 	// A scoped capture explicitly claims this press. It wins over a pending
 	// built-in drag source so a custom XY pad or drawing surface receives the
@@ -325,6 +327,17 @@ interaction_scopes_publish :: proc(rt: ^Runtime) {
 	rt.interaction_scopes = rt.pending_interaction_scopes
 	rt.pending_interaction_scopes = old
 	clear(&rt.pending_interaction_scopes)
+	if owner := rt.scoped_pointer_capture_owner; owner != 0 {
+		if !interaction_scope_owner_active(rt, owner) {
+			rt.scoped_pointer_capture_owner = 0
+			rt.scoped_pointer_capture_button = 0
+		} else if modal_root := modal_overlay_root(rt); modal_root != 0 && !node_is_in_modal_overlay(rt, owner, modal_root) {
+			// A modal opened during the captured description takes input priority.
+			// Queue cancellation before filtering events against the newly
+			// published scope set, so the component can retire its gesture once.
+			_ = interaction_scope_cancel_pointer_capture(rt)
+		}
+	}
 	write := 0
 	for record in rt.interaction_events {
 		if !interaction_scope_owner_active(rt, record.owner) { continue }
@@ -335,10 +348,6 @@ interaction_scopes_publish :: proc(rt: ^Runtime) {
 	rt.interaction_current_event_owner = 0
 	rt.interaction_current_event = {}
 	rt.interaction_current_event_valid = false
-	if rt.scoped_pointer_capture_owner != 0 && !interaction_scope_owner_active(rt, rt.scoped_pointer_capture_owner) {
-		rt.scoped_pointer_capture_owner = 0
-		rt.scoped_pointer_capture_button = 0
-	}
 }
 
 @(private)

@@ -357,9 +357,10 @@ the sequence without synthesizing an `Up`. The initial Down has already passed
 through hit testing; any immediate behavior performed by the hit control on
 Down is retained. Claiming clears its built-in press/drag capture so subsequent
 motion belongs to the scope. A native cancel, focus loss, new pointer press,
-or a context menu taking ownership queues one `Cancel` event. Once claimed, the
-scoped sequence takes precedence over Alicorn's drag-source recognition, while
-modal/context-menu host arbitration remains in force.
+context-menu takeover, or a newly published modal outside the owner ends the
+capture with one `Cancel` event. Once claimed, the scoped sequence takes
+precedence over Alicorn's drag-source recognition while overlay arbitration
+remains in force.
 
 ```odin
 if event, found := ui.interaction_event_next(ctx, canvas); found && event.kind == .Pointer {

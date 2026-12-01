@@ -34,8 +34,10 @@ release ends the sequence without fabricating an Up.
 The owner must remain mounted. Native focus loss, host cancellation, another
 pointer press, and context-menu takeover use the existing cancellation
 boundary. If the owner is removed, scope retirement drops its queued events and
-ends the capture. A claimed scope capture wins over built-in drag-source
-recognition; modal and context-menu arbitration remains host-owned. Host paths
+ends the capture. Opening a modal outside the captured owner queues a Cancel
+when that new tree is published; a capture cannot start behind an existing
+modal boundary. A claimed scope capture wins over built-in drag-source
+recognition; context-menu arbitration remains host-owned. Host paths
 that also send legacy application cancellation callbacks suppress that callback
 for a scoped capture, so its queued `Cancel` is delivered once through the
 scope. No new native pointer-capture primitive is required because SDL already
