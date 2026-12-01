@@ -2,6 +2,8 @@
 
 package alicorn_sdl_gpu
 
+import "core:c"
+import "core:sync"
 import "core:testing"
 import win "core:sys/windows"
 import alicorn "../../runtime"
@@ -174,4 +176,72 @@ test_win32_menu_capture_cancel_delivers_active_drag_cancellation :: proc(t: ^tes
 	_, pending := alicorn.drag_event_take(&rt)
 	testing.expect(t, !pending && !alicorn.drag_is_active(&rt),
 		"delivering menu cancellation should consume the terminal event and end the drag")
+}
+
+@(test)
+test_win32_rebind_refreshes_default_host_accelerator_text :: proc(t: ^testing.T) {
+	sync.mutex_lock(&native_sdl_event_test_mutex)
+	defer sync.mutex_unlock(&native_sdl_event_test_mutex)
+	if !sdl3.Init(sdl3.INIT_VIDEO) { testing.expect(t, false, "SDL video initialization failed"); return }
+	defer sdl3.Quit()
+	window := sdl3.CreateWindow("Alicorn rebind regression", 320, 200, {.HIDDEN})
+	if window == nil { testing.expect(t, false, "hidden SDL window creation failed"); return }
+	defer sdl3.DestroyWindow(window)
+	submenu_items := [?]Application_Menu_Item{
+		{kind=.Command, command=Application_Command_ID(92), label="Export", state={enabled=true}, shortcut={'E', {.Primary}}},
+	}
+	items := [?]Application_Menu_Item{
+		{kind=.Command, command=Application_Command_ID(90), label="Save", state={enabled=true, checked=true}, shortcut={'S', {.Primary}}},
+		{kind=.Separator},
+		{kind=.Submenu, label="More", state={enabled=true}, items=submenu_items[:]},
+		{kind=.Command, command=Application_Command_ID(91), label="Close", state={enabled=false}},
+	}
+	menus := [?]Application_Menu{{label="File", items=items[:]}}
+	app := Application{title="Alicorn rebind regression", menus=menus[:], window_decorations=.System}
+	menu := Native_Menu_Runtime{window=window, application=&app}
+	defer native_menu_destroy(&menu)
+	if !native_menu_prepare(&menu) { testing.expect(t, false, "system menu preparation failed"); return }
+	state := cast(^Win32_Menu_State)menu.platform_data
+	file := GetSubMenu(state.root, 0)
+	more := GetSubMenu(file, 2)
+	if file == nil || more == nil { testing.expect(t, false, "native popups missing"); return }
+	testing.expect_value(t, win32_menu_test_item_text(file, 0), "Save\tCtrl+S")
+	testing.expect_value(t, win32_menu_test_item_text(more, 0), "Export\tCtrl+E")
+
+	// Remap in place: move Save, bind Close, and unbind Export.
+	items[0].shortcut = Application_Menu_Shortcut{'J', {.Primary, .Shift}}
+	items[3].shortcut = Application_Menu_Shortcut{'W', {.Primary}}
+	submenu_items[0].shortcut = {}
+	rebind := Native_Rebind_State{application=&app, menu=&menu}
+	application_request_rebind(Application_Rebind_Request{data=rawptr(&rebind), request=native_application_request_rebind})
+	testing.expect_value(t, native_application_apply_rebinds_before_wait(&rebind, nil), 1)
+	testing.expect_value(t, win32_menu_test_item_text(file, 0), "Save\tCtrl+Shift+J")
+	testing.expect_value(t, win32_menu_test_item_text(file, 3), "Close\tCtrl+W")
+	testing.expect_value(t, win32_menu_test_item_text(more, 0), "Export")
+	testing.expect_value(t, win32_menu_test_item_text(file, 2), "More")
+	save_state := GetMenuState(file, 0, WIN32_MF_BYPOSITION)
+	close_state := GetMenuState(file, 3, WIN32_MF_BYPOSITION)
+	testing.expect(t, save_state & WIN32_MF_CHECKED != 0, "a text refresh keeps the checked state")
+	testing.expect(t, close_state & WIN32_MF_GRAYED != 0, "a text refresh keeps the disabled state")
+	testing.expect_value(t, GetMenuItemCount(file), i32(4))
+	command, found := native_menu_match_shortcut(&app, int(sdl3.K_J), sdl3.KMOD_CTRL|sdl3.KMOD_SHIFT)
+	testing.expect(t, found && command == Application_Command_ID(90),
+		"dispatch and presentation read the same remapped shortcut")
+}
+
+win32_menu_test_item_text :: proc(menu: win.HMENU, position: win.UINT) -> string {
+	buffer: [256]u16
+	length := GetMenuStringW(menu, position, win.LPWSTR(&buffer[0]), c.int(len(buffer)), WIN32_MF_BYPOSITION)
+	if length <= 0 { return "" }
+	value, _ := win.utf16_to_utf8(buffer[:int(length)], context.temp_allocator)
+	return value
+}
+
+foreign import win32_menu_test_user32 "system:User32.lib"
+@(default_calling_convention="system")
+foreign win32_menu_test_user32 {
+	GetSubMenu :: proc(menu: win.HMENU, position: i32) -> win.HMENU ---
+	GetMenuItemCount :: proc(menu: win.HMENU) -> i32 ---
+	GetMenuState :: proc(menu: win.HMENU, id: win.UINT, flags: win.UINT) -> win.UINT ---
+	GetMenuStringW :: proc(menu: win.HMENU, item: win.UINT, buffer: win.LPWSTR, max: c.int, flags: win.UINT) -> c.int ---
 }

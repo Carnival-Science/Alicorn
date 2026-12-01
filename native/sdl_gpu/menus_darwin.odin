@@ -105,6 +105,43 @@ darwin_menu_shortcut_mask :: proc(modifiers: Application_Menu_Modifiers) -> NS.E
 	return mask
 }
 
+// darwin_menu_refresh_accelerators updates the title, key equivalent, and
+// modifier mask of every command item from the borrowed descriptions after a
+// runtime rebind. AppKit matches key equivalents itself, so without this the
+// startup shortcut keeps firing and the remapped one does not.
+darwin_menu_refresh_accelerators :: proc(state: ^Darwin_Menu_State) -> bool {
+	if state == nil { return false }
+	ok := true
+	for binding in state.bindings {
+		count := min(binding.item_count, len(binding.items))
+		for i in 0..<count {
+			description := &binding.items[i]
+			if description.kind != .Command { continue }
+			native_item := NS.Menu_itemAtIndex(binding.menu, NS.Integer(binding.start_index+i))
+			if native_item == nil { ok = false; continue }
+			title := darwin_menu_string(description.label)
+			key := darwin_menu_string(darwin_menu_key_string(description.shortcut.key))
+			if title == nil || key == nil {
+				if title != nil { darwin_objc_release(cast(^NS.Object)title) }
+				if key != nil { darwin_objc_release(cast(^NS.Object)key) }
+				ok = false
+				continue
+			}
+			NS.MenuItem_setTitle(native_item, title)
+			NS.MenuItem_setKeyEquivalent(native_item, key)
+			NS.MenuItem_setKeyEquivalentModifierMask(native_item, darwin_menu_shortcut_mask(description.shortcut.modifiers))
+			darwin_objc_release(cast(^NS.Object)title)
+			darwin_objc_release(cast(^NS.Object)key)
+		}
+	}
+	return ok
+}
+
+native_menu_refresh_accelerators :: proc(menu: ^Native_Menu_Runtime) -> bool {
+	if menu == nil || menu.platform_data == nil { return true }
+	return darwin_menu_refresh_accelerators(cast(^Darwin_Menu_State)menu.platform_data)
+}
+
 darwin_menu_callback :: proc "c" (unused: rawptr, selector: NS.SEL, sender: ^NS.Object) {
 	context = runtime.default_context()
 	menu := darwin_active_menu

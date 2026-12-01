@@ -314,13 +314,13 @@ plugin_editor_wndproc :: proc "system" (
 	case win.WM_SETFOCUS:
 		_ = alicorn.hosted_runtime_focus_changed(&editor.hosted, true, true)
 		if impl.accessibility_attached {
-			impl.config.accessibility.focus_changed(impl.config.accessibility.data, true)
+			plugin_accessibility_focus_changed(impl.config.accessibility, true)
 		}
 		return 0
 	case win.WM_KILLFOCUS:
 		_ = alicorn.hosted_runtime_focus_changed(&editor.hosted, false)
 		if impl.accessibility_attached {
-			impl.config.accessibility.focus_changed(impl.config.accessibility.data, false)
+			plugin_accessibility_focus_changed(impl.config.accessibility, false)
 		}
 		if impl.capture_active {
 			impl.capture_active = false

@@ -76,6 +76,8 @@ Plugin_Host_Capabilities :: struct {
 // adapter. The core package does not link AccessKit. A host that wants
 // per-editor semantics wires alicorn:host/plugin/accessibility (Windows) or
 // its own adapter here. Every callback runs on the editor's owner thread.
+// attach is required to enable the adapter; every other callback is optional
+// and a nil callback is skipped.
 Plugin_Accessibility :: struct {
 	data: rawptr,
 	// attach binds the adapter to the editor's native child window. Returning
@@ -91,6 +93,26 @@ Plugin_Accessibility :: struct {
 	drain: proc(data: rawptr, hosted: ^alicorn.Hosted_Runtime),
 	focus_changed: proc(data: rawptr, focused: bool),
 	destroy: proc(data: rawptr),
+}
+
+plugin_accessibility_sync :: proc(
+	adapter: Plugin_Accessibility,
+	rt: ^alicorn.Runtime,
+	content_inset_top, scale_x, scale_y: f32,
+) {
+	if adapter.sync != nil { adapter.sync(adapter.data, rt, content_inset_top, scale_x, scale_y) }
+}
+
+plugin_accessibility_drain :: proc(adapter: Plugin_Accessibility, hosted: ^alicorn.Hosted_Runtime) {
+	if adapter.drain != nil { adapter.drain(adapter.data, hosted) }
+}
+
+plugin_accessibility_focus_changed :: proc(adapter: Plugin_Accessibility, focused: bool) {
+	if adapter.focus_changed != nil { adapter.focus_changed(adapter.data, focused) }
+}
+
+plugin_accessibility_destroy :: proc(adapter: Plugin_Accessibility) {
+	if adapter.destroy != nil { adapter.destroy(adapter.data) }
 }
 
 Plugin_Editor_Metrics :: struct {

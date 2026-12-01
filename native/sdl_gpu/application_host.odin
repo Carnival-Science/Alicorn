@@ -1,10 +1,12 @@
 package alicorn_sdl_gpu
 
 import "base:runtime"
+import "core:fmt"
 import "core:time"
 import alicorn "../../runtime"
 import sdl_host "alicorn:host/sdl3/input"
 import "vendor:sdl3"
+import host_bindings "alicorn:host/bindings"
 
 NATIVE_DESCRIPTION_STABILIZATION_LIMIT :: 4
 
@@ -243,4 +245,60 @@ native_application_wake :: proc(data: rawptr) {
 native_application_request_quit :: proc(data: rawptr) {
 	state := cast(^bool)data
 	if state != nil { state^ = true }
+}
+
+// Native_Rebind_State backs one window's Application_Rebind_Request. A rebind
+// has two parts with different timing: resolver state is reset inside the
+// request itself, so a key transition later in the same event batch can never
+// complete a chord armed under the old table; native menu presentation is
+// refreshed at the next event-loop safe point, which always precedes the idle
+// wait. bindings is nil for secondary windows, which own no binding resolver.
+Native_Rebind_State :: struct {
+	bindings:             ^host_bindings.Binding_Service,
+	application:          ^Application,
+	menu:                 ^Native_Menu_Runtime,
+	menu_refresh_pending: bool,
+}
+
+native_application_request_rebind :: proc(data: rawptr) {
+	state := cast(^Native_Rebind_State)data
+	if state == nil { return }
+	if state.bindings != nil && state.application != nil {
+		// Safe from inside a binding dispatch: the resolver has finished with its
+		// state before it dispatches, and the epoch bump retires a stale timeout.
+		host_bindings.binding_service_update(state.bindings, state.application.bindings)
+	}
+	state.menu_refresh_pending = true
+}
+
+// native_application_apply_rebind refreshes native menu accelerators for one
+// pending rebind request. It does no work and requests no frame when nothing is
+// pending, so an idle host stays idle.
+native_application_apply_rebind :: proc(state: ^Native_Rebind_State) -> bool {
+	if state == nil || !state.menu_refresh_pending { return false }
+	state.menu_refresh_pending = false
+	menu := state.menu
+	if menu != nil && menu.platform_data != nil && !native_menu_refresh_accelerators(menu) {
+		fmt.println("menus", "native accelerator refresh after rebind was incomplete")
+	}
+	return true
+}
+
+// native_application_apply_rebinds_before_wait is the pre-wait boundary for
+// every window the primary loop drives. Callbacks of the previous iteration
+// (menu commands, dialogs, scheduled wakes, ticks, description) may have
+// requested a rebind for either window; both are applied before the host
+// blocks so no menu refresh waits for unrelated input.
+native_application_apply_rebinds_before_wait :: proc(
+	primary: ^Native_Rebind_State,
+	secondary: ^Native_Secondary_Window_Manager,
+) -> int {
+	applied := 0
+	if native_application_apply_rebind(primary) { applied += 1 }
+	if secondary != nil {
+		if child := secondary.child; child != nil && child.active {
+			if native_application_apply_rebind(&child.rebind) { applied += 1 }
+		}
+	}
+	return applied
 }

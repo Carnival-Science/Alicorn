@@ -82,4 +82,5 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test native/scroll_capture_tests "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_scroll_capture_tests"
 "$OUT_DIR/alicorn_sdl_gpu" --text-input-contract-test
+"$OUT_DIR/alicorn_sdl_gpu" --menu-rebind-contract-test
 sh "$SCRIPT_DIR/test_restoration.sh" "$ODIN"

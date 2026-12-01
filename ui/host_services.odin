@@ -27,6 +27,12 @@ UI_Host_Services :: struct {
 	windows: alicorn.Hosted_Window_Service,
 	dialogs: alicorn.Hosted_Dialog_Service,
 	quit: alicorn.Hosted_Quit_Service,
+	// rebind is the host's rebind point. After mutating the borrowed
+	// Binding_Table or menu shortcut storage in place, call ui_rebind_request:
+	// a pending chord is cancelled before it returns, and native menu
+	// accelerators follow the remap before the host next waits for input. Both
+	// native hosts supply it; browser hosts leave it empty.
+	rebind: alicorn.Hosted_Rebind_Service,
 }
 
 UI_Dialog_ID :: alicorn.Dialog_ID
@@ -50,6 +56,14 @@ ui_dialog_show_file :: proc(service: UI_Dialog_Service, request: UI_File_Dialog_
 // on_close_requested. It is a no-op when the host supplied no quit service.
 ui_quit_request :: proc(service: alicorn.Hosted_Quit_Service) {
 	alicorn.hosted_quit_request(service)
+}
+
+// ui_rebind_request applies an in-place shortcut remap. The binding resolver
+// is reset synchronously; native menu presentation is refreshed at the host's
+// next event-loop safe point, before idle. It is a no-op when the host
+// supplied no rebind service.
+ui_rebind_request :: proc(service: alicorn.Hosted_Rebind_Service) {
+	alicorn.hosted_rebind_request(service)
 }
 
 UI_Window_Description :: alicorn.Hosted_Window_Description

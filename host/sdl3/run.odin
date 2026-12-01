@@ -1167,6 +1167,12 @@ sdl3_webgpu_run :: proc(
 			hold_timeout := int(min(u64(1000), (remaining+999_999)/1_000_000))
 			if timeout_ms < 0 || hold_timeout < timeout_ms { timeout_ms = hold_timeout }
 		}
+		// Pre-wait boundary: apply any native menu refresh requested since the
+		// last safe point so it never waits for unrelated input.
+		_ = sdl3_webgpu_application_apply_rebind(&application)
+		if window_manager.child != nil {
+			_ = sdl3_webgpu_application_apply_rebind(&window_manager.child.application)
+		}
 		if timeout_ms > 0 { timeout_ms = sdl3_webgpu_run_wait_timeout_ms(timeout_ms) }
 		if timeout_ms == 0 { zero_timeout_iterations += 1; continue }
 		if timeout_ms < 0 {
