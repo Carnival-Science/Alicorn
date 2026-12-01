@@ -58,6 +58,9 @@ Application_Pointer_Proc :: proc(state: rawptr, rt: ^Runtime, event: Pointer_Eve
 // are delivered once to the next application description, where the component
 // still has access to the current application-owned data projection.
 Interaction_Key_Set :: bit_set[Application_Key; u64]
+// Pointer filters claim the initiating button-down. After a scoped owner calls
+// interaction_pointer_capture_begin while consuming that Down event, Alicorn
+// routes its complete Move/Up/Cancel stream to that owner until release.
 Interaction_Pointer_Kind :: enum { Primary_Down, Secondary_Down }
 Interaction_Pointer_Set :: bit_set[Interaction_Pointer_Kind; u8]
 
@@ -436,6 +439,10 @@ application_dispatch_pointer :: proc(
 	target: Node_ID,
 ) -> bool {
 	if rt == nil { return false }
+	if event.kind == .Cancel && rt.interaction_scope_cancel_handled_by_scope {
+		rt.interaction_scope_cancel_handled_by_scope = false
+		return true
+	}
 	handled := interaction_scope_dispatch_pointer(rt, event, target)
 	if !handled && callback != nil {
 		callback(state, rt, event, target)

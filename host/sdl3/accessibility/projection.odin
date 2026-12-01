@@ -44,6 +44,8 @@ Accessibility_Projection_Role :: enum {
 	Table_Column_Header,
 	Table_Row_Header,
 	Generic_Container,
+	Grid,
+	Grid_Cell,
 }
 
 Accessibility_Projection_Live :: enum {
@@ -391,6 +393,8 @@ accessibility_projection_role :: proc(role: alicorn.Semantic_Role) -> Accessibil
 	case .Table_Cell: return .Table_Cell
 	case .Table_Column_Header: return .Table_Column_Header
 	case .Table_Row_Header: return .Table_Row_Header
+	case .Grid: return .Grid
+	case .Grid_Cell: return .Grid_Cell
 	case .None: return .Generic_Container
 	}
 	return .Generic_Container

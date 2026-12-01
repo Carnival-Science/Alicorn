@@ -953,6 +953,7 @@ Style_Provenance :: struct {
 	accessibility_bits: u8,
 	drop_target_on: bool,
 	surface_signature: u64,
+	control_signature: u64,
 }
 
 Computed_Style_Family :: enum { Button, Checkbox, Slider, Text_Field, Scrollbar, Semantic_Surface }
@@ -1450,6 +1451,9 @@ Description :: struct {
 	scroll_axes: Scroll_Axes,
 	scroll_axis_behavior: Scroll_Axis_Behavior,
 	scrollbar_policy: Scrollbar_Policy,
+	// Optional namespaced thumb color role for this Scroll_Region. Zero uses
+	// the active theme's Scrollbar_Recipe.
+	scrollbar_thumb_role: Style_Extension_Color_Role_ID,
 	split_axis: Split_Axis,
 	split_position: f32,
 	split_min_first: f32,
@@ -1628,6 +1632,7 @@ Node :: struct {
 	scroll_axes: Scroll_Axes,
 	scroll_axis_behavior: Scroll_Axis_Behavior,
 	scrollbar_policy: Scrollbar_Policy,
+	scrollbar_thumb_role: Style_Extension_Color_Role_ID,
 	scrollbar_vertical_visible: bool,
 	scrollbar_horizontal_visible: bool,
 	scroll_viewport_bounds: Rect,
@@ -1866,6 +1871,38 @@ Notice_Action :: struct {
 	id: Action_ID,
 	label: string,
 }
+
+Notice_Presentation_Event_Kind :: enum { None, Dismiss, Action }
+
+Notice_Presentation_Event :: struct {
+	kind: Notice_Presentation_Event_Kind,
+	action: Action_ID,
+}
+
+// Notice_Presentation_View is borrowed for one synchronous presentation
+// callback. Its strings and action labels remain valid only until that callback
+// returns. The callback describes notice contents inside Alicorn's positioned
+// and semantic root; expiry, actions, and live-region announcements remain
+// owned by the notice runtime.
+Notice_Presentation_View :: struct {
+	handle: Notice_Handle,
+	id: string,
+	title: string,
+	message: string,
+	details: string,
+	severity: Notice_Severity,
+	lifetime: Notice_Lifetime,
+	placement: Notice_Placement,
+	anchor: Node_ID,
+	action_count: int,
+	actions: [NOTICE_ACTION_CAPACITY]Notice_Action,
+}
+
+Notice_Presentation_Proc :: proc(
+	state: rawptr,
+	ui: ^UI,
+	notice: Notice_Presentation_View,
+) -> Notice_Presentation_Event
 
 // Notice is a bounded, application-authored notification request. The
 // runtime copies all strings into inline storage when notice_post accepts it.
@@ -2210,6 +2247,12 @@ Runtime :: struct {
 	interaction_scopes: [dynamic]Retained_Interaction_Scope,
 	pending_interaction_scopes: [dynamic]Retained_Interaction_Scope,
 	interaction_events: [dynamic]Interaction_Event_Record,
+	interaction_current_event_owner: Node_ID,
+	interaction_current_event: Interaction_Event,
+	interaction_current_event_valid: bool,
+	scoped_pointer_capture_owner: Node_ID,
+	scoped_pointer_capture_button: int,
+	interaction_scope_cancel_handled_by_scope: bool,
 	interaction_after_frame: [dynamic]Retained_After_Frame_Callback,
 	dispatching_after_frame: [dynamic]Retained_After_Frame_Callback,
 	measure_states: map[Node_ID]Measure_State,
@@ -2282,6 +2325,12 @@ Runtime :: struct {
 	viewport:    Rect,
 	presentation_scale_x: f32,
 	presentation_scale_y: f32,
+	// Host display/text scale is distinct from presentation_scale_x/y, which
+	// maps logical coordinates to drawable pixels.
+	display_scale: f32,
+	// Most recently supplied host monotonic time in nanoseconds, in the same
+	// clock domain used by host scheduler deadlines and notice expiration.
+	monotonic_now_ns: u64,
 	style_environment: Style_Environment,
 	root_accessibility_appearance: Accessibility_Appearance_Preferences,
 	root_accessibility_appearance_known: Accessibility_Appearance_Known_Fields,
@@ -2309,6 +2358,8 @@ Runtime :: struct {
 	notice_action_read: int,
 	notice_action_write: int,
 	notice_action_count: int,
+	notice_presentation_state: rawptr,
+	notice_presentation: Notice_Presentation_Proc,
 	tooltip: Tooltip_State,
 	transient_overlay_kind: Transient_Overlay_Kind,
 	selected:    Node_ID,

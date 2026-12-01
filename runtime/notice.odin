@@ -9,6 +9,24 @@ NOTICE_CARD_MAX_HEIGHT :: f32(220)
 NOTICE_CONTEXTUAL_HEIGHT :: f32(180)
 NOTICE_TOAST_LAYER_KEY :: "alicorn-notice-toast-layer"
 
+// notice_set_presentation installs an optional synchronous renderer for the
+// contents of each notice card. Alicorn retains positioning, queue lifetime,
+// close/action validation, and live-region semantics. state is borrowed until
+// this callback is replaced or the Runtime is destroyed. Pass nil to restore
+// the built-in card.
+notice_set_presentation :: proc(
+	rt: ^Runtime,
+	state: rawptr,
+	callback: Notice_Presentation_Proc,
+) -> bool {
+	if rt == nil || rt.frame_open { return false }
+	if rt.notice_presentation == callback && rt.notice_presentation_state == state { return false }
+	rt.notice_presentation = callback
+	rt.notice_presentation_state = state if callback != nil else nil
+	invalidate_root(rt, "notice presentation changed")
+	return true
+}
+
 // notice_post copies one application notice into Alicorn's fixed-size queue.
 // An existing ID is replaced in place and refreshes a transient deadline.
 // When full, the oldest transient notice is evicted; a queue containing only
@@ -325,10 +343,65 @@ notice_describe_card :: proc(
 		announcement = .Assertive
 	}
 	_ = semantic_description(ui, semantic_role, notice_record_title(record), description=notice_record_details(record), value=notice_record_message(record))
-	semantic_pending := &rt.pending[len(rt.pending)-1].semantic
-	semantic_pending.live = announcement
-	semantic_pending.live_atomic = true
+	_ = semantic_live_region(ui, announcement, atomic=true)
 
+	event := Notice_Presentation_Event{}
+	if rt.notice_presentation != nil {
+		view := notice_presentation_view(record)
+		event = rt.notice_presentation(rt.notice_presentation_state, ui, view)
+	} else {
+		event = notice_describe_default_card_body(ui, record)
+	}
+	container_end(ui)
+	switch event.kind {
+	case .Dismiss:
+		if index := notice_find_hash(rt, record.id_hash); index >= 0 {
+			notice_remove_at(rt, index)
+			invalidate_root(rt, "notice dismissed by presentation")
+		}
+		return true
+	case .Action:
+		for index in 0..<record.action_count {
+			if record.actions[index].id != event.action { continue }
+			_ = notice_enqueue_action(rt, Notice_Action_Event{
+				notice=record.handle,
+				notice_id_hash=record.id_hash,
+				action=event.action,
+			})
+			break
+		}
+	case .None:
+	}
+	return false
+}
+
+@(private)
+notice_presentation_view :: proc(record: ^Notice_Record) -> Notice_Presentation_View {
+	if record == nil { return {} }
+	view := Notice_Presentation_View{
+		handle=record.handle,
+		id=notice_record_id(record),
+		title=notice_record_title(record),
+		message=notice_record_message(record),
+		details=notice_record_details(record),
+		severity=record.severity,
+		lifetime=record.lifetime,
+		placement=record.placement,
+		anchor=record.anchor,
+		action_count=record.action_count,
+	}
+	for index in 0..<record.action_count {
+		action := &record.actions[index]
+		view.actions[index] = Notice_Action{
+			id=action.id,
+			label=string(action.label[:action.label_length]),
+		}
+	}
+	return view
+}
+
+@(private)
+notice_describe_default_card_body :: proc(ui: ^UI, record: ^Notice_Record) -> Notice_Presentation_Event {
 	container_begin_simple(ui, .Container, label="notice-heading-row", key=key_pair(record.id_hash, u64(0x48454144)), style=layout_style(.Row, height=28, gap=6, align=.Center))
 	severity_icon, severity_color := notice_severity_icon(record.severity)
 	icon(ui, severity_icon, key=key_pair(record.id_hash, u64(0x53455645)), size=16, color_role=severity_color)
@@ -346,6 +419,8 @@ notice_describe_card :: proc(
 	if record.message_length > 0 {
 		text(ui, notice_record_message(record), key=key_pair(record.id_hash, u64(0x4D534747)), style=layout_style(.Column, height=LAYOUT_SIZE_FIT_CONTENT))
 	}
+	event := Notice_Presentation_Event{}
+	if close_clicked { event.kind = .Dismiss }
 	if record.action_count > 0 {
 		container_begin_simple(ui, .Container, label="notice-actions", key=key_pair(record.id_hash, u64(0x41435453)), style=layout_style(.Row, height=32, gap=5, align=.End))
 		for index in 0..<record.action_count {
@@ -358,21 +433,13 @@ notice_describe_card :: proc(
 				key=key_pair(record.id_hash, u64(0x100+index)),
 				style=layout_style(.Row, width=96, height=30),
 				variant=.Quiet,
-			) {
-				_ = notice_enqueue_action(rt, Notice_Action_Event{notice=record.handle, notice_id_hash=record.id_hash, action=action.id})
+			) && event.kind == .None {
+				event = Notice_Presentation_Event{kind=.Action, action=action.id}
 			}
 		}
 		container_end(ui)
 	}
-	container_end(ui)
-	if close_clicked {
-		if index := notice_find_hash(rt, record.id_hash); index >= 0 {
-			notice_remove_at(rt, index)
-			invalidate_root(rt, "notice close activated")
-		}
-		return true
-	}
-	return false
+	return event
 }
 
 @(private)
@@ -447,6 +514,9 @@ notice_string_hash :: proc(value: string) -> u64 {
 
 @(private)
 notice_record_title :: proc(record: ^Notice_Record) -> string { return string(record.title[:record.title_length]) }
+
+@(private)
+notice_record_id :: proc(record: ^Notice_Record) -> string { return string(record.id[:record.id_length]) }
 
 @(private)
 notice_record_message :: proc(record: ^Notice_Record) -> string { return string(record.message[:record.message_length]) }

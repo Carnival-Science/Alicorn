@@ -1100,7 +1100,8 @@ win32_menu_cancel_app_pointer :: proc(state: ^Win32_Menu_State) {
 	if state == nil || state.menu == nil || state.menu.runtime == nil { return }
 	menu := state.menu
 	rt := menu.runtime
-	captured := rt.captured_node
+	captured := alicorn.pointer_capture_owner(rt)
+	scope_captured := alicorn.interaction_pointer_capture_owner(rt) != 0
 	drag_was_active := alicorn.drag_is_active(rt)
 	if captured == 0 && !drag_was_active { return }
 	cancel_cause := alicorn.pointer_cause_begin(rt, .Cancel)
@@ -1114,7 +1115,7 @@ win32_menu_cancel_app_pointer :: proc(state: ^Win32_Menu_State) {
 		}
 		_ = native_dispatch_drag_event(menu.application, rt)
 	}
-	if menu.application != nil && menu.application.on_pointer != nil {
+	if menu.application != nil && menu.application.on_pointer != nil && !scope_captured {
 		cancelled := alicorn.Pointer_Event{kind=.Cancel}
 		if key, ok := alicorn.node_identity_key(rt, captured); ok { cancelled.target_key = key }
 		menu.application.on_pointer(menu.application.state, rt, cancelled, captured)

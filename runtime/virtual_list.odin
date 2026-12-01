@@ -278,6 +278,7 @@ virtual_list_begin :: proc(
 	scrollbars := Scrollbar_Policy.Auto,
 	focusable := false,
 	restore := Scroll_Restore_Request{},
+	scrollbar_thumb_role: Style_Extension_Color_Role_ID = 0,
 ) -> Virtual_List_Handle {
 	if item_count < 0 || row_height <= 0 { return {} }
 	region_style := style
@@ -300,6 +301,7 @@ virtual_list_begin :: proc(
 		scrollbars=scrollbars,
 		focusable=focusable,
 		restore=restore,
+		scrollbar_thumb_role=scrollbar_thumb_role,
 	)
 	if scroll.id == 0 { return {} }
 	metrics := virtual_list_metrics(item_count, scroll.offset_y, scroll.viewport_height, row_height)

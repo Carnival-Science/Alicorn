@@ -37,6 +37,7 @@ native_application_build_until_stable :: proc(
 	result := Native_Description_Stabilization{}
 	for rt.invalidated && (!stop_on_hard_error || !rt.hard_error) && result.passes < NATIVE_DESCRIPTION_STABILIZATION_LIMIT {
 		interaction_sequence := rt.interaction_consumption_sequence
+		_ = alicorn.runtime_set_display_scale(rt, metrics.display_scale)
 		// Intent-based motion resolves targets from the same monotonic domain as
 		// native presentation sampling. Inject it before every application
 		// description so app code never needs its own motion clock.

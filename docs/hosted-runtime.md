@@ -162,6 +162,9 @@ deadlines. `hosted_runtime_set_deadline` installs or replaces one legacy
 Frequent-class application deadline; zero cancels it. New code should use
 `Hosted_Host_Services.scheduler` instead. Both deadline paths are one-shot and
 the scheduled callback may install the next deadline from inside the callback.
+`runtime_monotonic_now_ns` exposes the latest time sample supplied through
+`step` or the hosted motion clock; it is a read-only query and never samples a
+second clock.
 There is no recurring wake except an installed `on_tick`; that callback runs at
 the native host's bounded ~60 Hz cadence and is not an idle poll.
 An application deadline remains armed while the surface is hidden; retained
@@ -657,8 +660,9 @@ to `on_text_change` is borrowed only for that callback. The value returned by
 
 On focus loss, `hosted_runtime_focus_changed` cancels active composition and
 retained pointer capture/drag, hides the keyboard focus indicator, closes
-context menus, and dismisses tooltips. The host receives the cancellation
-through its pointer/drag callbacks. On focus gain, pass
+context menus, and dismisses tooltips. Built-in controls and application
+callbacks receive their host cancellation; a captured interaction scope
+receives one queued `Pointer.Cancel` in its next description. On focus gain, pass
 `focus_visible=true` only when the platform's input modality calls for a
 visible keyboard-focus treatment.
 

@@ -334,6 +334,33 @@ if event, found := ui.interaction_event_next(ctx, list_node); found {
 }
 ```
 
+An interaction scope can explicitly capture a pointer sequence after consuming
+its `Pointer.Down` event. Call `ui.pointer_capture_begin(ctx, owner)` during
+that same description. The scope then receives the matching `Move`, `Up`, and
+`Cancel` events even when the pointer leaves its bounds; captured events name
+the scope owner as their target. `Up` and `Cancel` release capture
+automatically. Call `ui.pointer_capture_release(ctx, owner)` to stop receiving
+the sequence without synthesizing an `Up`. The initial Down has already passed
+through hit testing; any immediate behavior performed by the hit control on
+Down is retained. Claiming clears its built-in press/drag capture so subsequent
+motion belongs to the scope. A native cancel, focus loss, new pointer press,
+or a context menu taking ownership queues one `Cancel` event. Once claimed, the
+scoped sequence takes precedence over Alicorn's drag-source recognition, while
+modal/context-menu host arbitration remains in force.
+
+```odin
+if event, found := ui.interaction_event_next(ctx, canvas); found && event.kind == .Pointer {
+    switch event.pointer.kind {
+    case .Down:
+        app.dragging = ui.pointer_capture_begin(ctx, canvas)
+    case .Move:
+        if app.dragging { canvas_update(app, event.pointer.x, event.pointer.y) }
+    case .Up, .Cancel:
+        app.dragging = false
+    }
+}
+```
+
 `ui.after_frame` schedules a one-shot callback after the next completed
 description has reconciled and laid out. Keep its callback state alive until it
 runs. `ui.run` also accepts optional typed `on_key`, `on_text_change`, and
@@ -482,13 +509,30 @@ its own history navigation.
 `Runtime`'s fields are exported for Odin interoperability, but are internal
 implementation details and are not a supported application API. Use
 `node_info`, `text_field_value`, `focused_node`, `captured_node`,
-`viewport_bounds`, `runtime_scratch_allocator`, and retained text geometry
-procedures for read access. `Node_Info.parent` identifies the immediate
+`pointer_capture_owner`, `viewport_bounds`, `display_scale`,
+`runtime_monotonic_now_ns`, `focusable_descendants`,
+`runtime_scratch_allocator`, and retained text geometry procedures for read
+access. `display_scale` is host-provided UI/text scale, separate from
+presentation pixel density. `runtime_monotonic_now_ns` returns the latest
+timestamp supplied by the owning host in the same monotonic domain used by
+runtime deadlines. `focusable_descendants(runtime, root, destination)` writes
+visible, enabled focus candidates below (not including) `root` in retained
+traversal order without allocating; it returns both the number written and the
+full candidate count. Call it between descriptions, such as from an after-frame
+hook, so it observes the last completed tree. `Node_Info.parent` identifies the immediate
 retained layout parent and is zero for top-level nodes. Borrowed strings
 remain valid until the next
 mutation of the referenced value, application description, or runtime
 destruction. Scratch allocations must not outlive the next runtime scratch
 reset.
+
+`ui.display_scale(ctx)` and `ui.viewport_bounds(ctx)` expose the current host
+metrics during a normal `ui.run` render callback. The display scale is updated
+on resize and monitor changes; use it for custom surface backing resolution
+and other display-aware geometry while keeping layout in logical units.
+`ui.monotonic_now_ns(ctx)` returns the latest host clock sample for deadline
+math; outside a render callback, use the runtime-level
+`runtime_monotonic_now_ns(runtime)` query.
 
 For periodic refreshes, read `Application_Services.scheduler` in
 `on_services`. `application_schedule_after` and
@@ -1292,6 +1336,11 @@ position-based identity.
   and accessibility are unchanged. Changing the option rebuilds paint without
   triggering measurement or layout. Cached subtree reuse retains the policy;
   an explicit description that omits the option restores `Outline`.
+  `scrollbar_thumb_role` optionally selects a namespaced theme extension color
+  for that region's thumb; a missing role falls back to the theme's ordinary
+  scrollbar recipe. Hover and pressed transforms still apply. This affects
+  paint/style resolution only, not the reserved track, logical scroll width,
+  drag mapping, or layout.
 - `split_begin`, `split_first_begin/end`, `split_divider`,
   `split_second_begin/end`, and `split_end` compose a retained two-pane split.
   Nest splits for additional panes; nesting direction determines how resizing
@@ -1375,6 +1424,11 @@ unioned, so a component can add a spoken description or an extra action without
 reconstructing the Button or losing its disabled/selected contract. A requested
 `Press` action is not appended when the described control is disabled or its
 semantic state already includes `Disabled`.
+
+`semantic_live_region(ui, announcement, atomic=true)` annotates the most
+recent semantic description for screen-reader announcements without moving
+focus. Apply it immediately after describing a custom `Status` or `Alert`;
+pass `.Polite`, `.Assertive`, or `.Off` to set or clear the announcement policy.
 
 The low-level runtime `text()` description does not create a semantic entity
 by default; call `semantic_static_text(ui)` immediately after it for standalone
@@ -1469,6 +1523,14 @@ during the application wake and release an event's transferred text value with
 `semantic_request_event_destroy`. The application decides how to perform the
 operation or reveal/scroll the item and then describes the resulting state.
 
+`focusable_descendants(runtime, root, destination)` is an allocation-free
+query for dialog initial focus and focus-cycle validation. It returns active,
+enabled, visible focus candidates under the retained root in traversal order,
+filtered by the current modal boundary. The output buffer is caller-owned;
+`written` is its filled prefix and `total` reports the full count. The query
+observes the last completed description, so use it between frames (for example,
+in an after-frame callback) before choosing a focus target.
+
 The million-item tests exercise bounded retained semantics with visible-only,
 visible-plus-horizon, and current/selected/focused-pinned policies. The
 AccessKit adapter exports that bounded working set. Those tests alone do not
@@ -1477,16 +1539,21 @@ physical acceptance separately confirms representative bounded virtualized
 traversal; see the [acceptance matrix](validation/issue-103-final.md) for the
 tested scope and record limitations.
 
-#### Compound roles: radios, progress, and tables
+#### Compound roles: menus, grids, radios, progress, and tables
 
 These compound families publish explicitly; Alicorn supplies no hidden defaults
-for them. `Radio_Button` items live in a `Radio_Group` collection. `Progress`
-presents a value through the shared numeric fields. `Table` contains
-`Table_Row` collections, and each row contains `Table_Cell`,
-`Table_Column_Header`, or `Table_Row_Header` items.
+for them. `Menu_Item` items may live in a `Menu` collection. `Grid_Cell` items
+may live in a `Grid` collection and remain distinct from static-table cells.
+`Radio_Button` items live in a `Radio_Group` collection. `Progress` presents a
+value through the shared numeric fields. `Table` contains `Table_Row`
+collections, and each row contains `Table_Cell`, `Table_Column_Header`, or
+`Table_Row_Header` items.
 
 | Semantic role | AccessKit role |
 | --- | --- |
+| `Menu` | Menu |
+| `Grid` | Grid |
+| `Grid_Cell` | GridCell |
 | `Radio_Button` | RadioButton (16) |
 | `Radio_Group` | RadioGroup (102) |
 | `Progress` | ProgressIndicator (101) |
@@ -1496,8 +1563,10 @@ presents a value through the shared numeric fields. `Table` contains
 | `Table_Column_Header` | ColumnHeader (22) |
 | `Table_Row_Header` | RowHeader (21) |
 
-`Radio_Group`, `Table`, and `Table_Row` are collection owners, so
-`semantic_collection_begin` accepts them. A radio publishes its own role,
+`Menu`, `Grid`, `Radio_Group`, `Table`, and `Table_Row` are collection owners,
+so `semantic_collection_begin` accepts them. `Grid_Cell` is the interactive
+grid-cell role; use `Table_Cell` when describing static document data. A radio
+publishes its own role,
 `Checked` state, and `Press`/`Focus` actions; `semantic_action_request` routes
 `Press` through the same retained control activation as a Button. A table row is
 itself a collection, so a cell's `position_in_set` is its column coordinate and
@@ -2115,6 +2184,18 @@ The queue retains at most four notices;
 when full it evicts the oldest transient notice, and rejects a new notice when
 all retained entries are persistent. Action-bearing notices are persistent so
 an action cannot expire before the user can reach it.
+
+Applications may install `notice_set_presentation(runtime, state, callback)`
+outside a description to replace only each card's contents. The callback gets
+a synchronous borrowed `Notice_Presentation_View` with its text, severity,
+placement, handle, and bounded action list, then returns `.Dismiss`, `.Action`,
+or `.None`. Alicorn keeps the overlay placement, expiration, action validation
+and delivery, queue behavior, and the card's `Status`/`Alert` live-region
+announcement. The callback runs whenever a card is described; it should only
+describe children in the card's already-open content container and must not
+close that container. Its strings and action labels are borrowed until it
+returns. Callback state is borrowed until replacement or Runtime destruction.
+Pass a nil callback to restore the built-in card.
 
 Notices are described as independent overlay roots after the app's normal
 roots, so they do not change workspace geometry or keyboard focus. Toasts are

@@ -95,6 +95,7 @@ native_window_metrics_apply :: proc(
 	new_scale_y := f32(current.pixel_height)/f32(max(current.window_logical_height, 1))
 	metrics^ = current
 	if rt != nil {
+		_ = alicorn.runtime_set_display_scale(rt, current.display_scale)
 		if logical_changed {
 			rt.viewport.w = f32(current.logical_width)
 			rt.viewport.h = f32(current.logical_height)

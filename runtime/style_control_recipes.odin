@@ -575,6 +575,7 @@ style_scrollbar_resolve :: proc(
 	environment: Style_Environment,
 	recipe: Scrollbar_Recipe,
 	state: Scrollbar_Visual_State,
+	thumb_role: Style_Extension_Color_Role_ID = 0,
 ) -> Scrollbar_Resolved_Style {
 	resolved_recipe := recipe
 	if !style_scrollbar_recipe_is_valid(resolved_recipe) || !resolved_recipe.defined {
@@ -586,6 +587,11 @@ style_scrollbar_resolve :: proc(
 		corner=style_environment_color(rt, environment, resolved_recipe.corner_role),
 		hovered=state.hovered,
 		pressed=state.pressed,
+	}
+	if thumb_role != 0 {
+		if custom_thumb, found := style_environment_extension_color(rt, environment, thumb_role); found {
+			style.thumb = custom_thumb
+		}
 	}
 	if state.hovered { style.thumb = scrollbar_part_transform_apply(style.thumb, resolved_recipe.hovered_thumb, rt, environment) }
 	if state.pressed { style.thumb = scrollbar_part_transform_apply(style.thumb, resolved_recipe.pressed_thumb, rt, environment) }

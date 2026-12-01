@@ -161,7 +161,8 @@ cancel_pointer_capture :: proc(rt: ^Runtime) -> bool {
 	dragging := rt.scrollbar_drag_node != 0
 	drag_candidate := rt.drag.phase != .Idle
 	selection_drag := rt.text_field_selection_owner != 0
-	if captured == 0 && !dragging && !drag_candidate && !selection_drag { return false }
+	scoped_capture := rt.scoped_pointer_capture_owner != 0
+	if captured == 0 && !dragging && !drag_candidate && !selection_drag && !scoped_capture { return false }
 	if drag_candidate { drag_cancel_session(rt) }
 	if node, ok := rt.nodes[captured]; ok {
 		if node.pressed {
@@ -176,6 +177,7 @@ cancel_pointer_capture :: proc(rt: ^Runtime) -> bool {
 	rt.captured_node = 0
 	rt.scrollbar_drag_node = 0
 	rt.activation_node = 0
+	_ = interaction_scope_cancel_pointer_capture(rt)
 	if rt.last_hovered == captured {
 		if node, ok := rt.nodes[captured]; ok {
 			node.hovered = false
@@ -531,6 +533,7 @@ select :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 }
 
 process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
+	if event.kind != .Cancel { rt.interaction_scope_cancel_handled_by_scope = false }
 	rt.stats.pointer_events += 1
 	if event.kind == .Down { focus_indicator_set(rt, false) }
 	drag_event_clear(rt)
@@ -538,6 +541,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 	rt.context_menu.pointer_consumed = menu_active
 	if event.kind != .Move || menu_active { tooltip_dismiss(rt) }
 	if event.kind == .Cancel {
+		rt.interaction_scope_cancel_handled_by_scope = rt.scoped_pointer_capture_owner != 0
 		_ = cancel_pointer_capture(rt)
 		return 0
 	}
@@ -574,7 +578,8 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 		return target
 	}
 	if event.kind == .Down {
-		if rt.captured_node != 0 || rt.scrollbar_drag_node != 0 || rt.text_field_selection_owner != 0 {
+		if rt.captured_node != 0 || rt.scrollbar_drag_node != 0 || rt.text_field_selection_owner != 0 ||
+			rt.scoped_pointer_capture_owner != 0 {
 			_ = cancel_pointer_capture(rt)
 		}
 		bar_hit := scrollbar_hit_test(rt, event.x, event.y)

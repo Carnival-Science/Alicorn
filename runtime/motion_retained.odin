@@ -653,6 +653,7 @@ motion_clock_set_time :: proc(
 	rt.motion_time = at
 	rt.motion_clock_initialized = true
 	rt.motion_clock_source = source
+	rt.monotonic_now_ns = u64(max(i64(at), 0))
 	return .Ok
 }
 

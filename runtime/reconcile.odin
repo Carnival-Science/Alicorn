@@ -181,6 +181,7 @@ description_hash :: proc(
 	h = hash_mix(h, u64(d.scroll_axes))
 	h = hash_mix(h, u64(d.scroll_axis_behavior))
 	h = hash_mix(h, u64(d.scrollbar_policy))
+	h = hash_mix(h, u64(d.scrollbar_thumb_role))
 	return h
 }
 
@@ -659,6 +660,7 @@ copy_node_description :: proc(
 	node.scroll_axes = d.scroll_axes
 	node.scroll_axis_behavior = d.scroll_axis_behavior
 	node.scrollbar_policy = d.scrollbar_policy
+	node.scrollbar_thumb_role = d.scrollbar_thumb_role
 	if kind_changed && d.kind == .Split {
 		node.split_position = d.split_position
 		node.split_preferred_position = d.split_position
@@ -876,7 +878,8 @@ description_matches_retained :: proc(
 	   node.scroll_line_width != d.scroll_line_width ||
 	   node.scroll_axes != d.scroll_axes ||
 	   node.scroll_axis_behavior != d.scroll_axis_behavior ||
-	   node.scrollbar_policy != d.scrollbar_policy { return false }
+	   node.scrollbar_policy != d.scrollbar_policy ||
+	   node.scrollbar_thumb_role != d.scrollbar_thumb_role { return false }
 	if node.layout_scroll_offset_y != d.layout_scroll_offset_y ||
 	   node.layout_scroll_offset_x != d.layout_scroll_offset_x { return false }
 	if node.split_axis != d.split_axis || node.split_min_first != d.split_min_first ||

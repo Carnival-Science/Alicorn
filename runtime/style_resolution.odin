@@ -136,12 +136,17 @@ style_slider_provenance :: proc(environment: Style_Environment, state: Slider_Vi
 	}
 }
 
-style_scrollbar_provenance :: proc(environment: Style_Environment, state: Scrollbar_Visual_State) -> Style_Provenance {
+style_scrollbar_provenance :: proc(
+	environment: Style_Environment,
+	state: Scrollbar_Visual_State,
+	thumb_role: Style_Extension_Color_Role_ID = 0,
+) -> Style_Provenance {
 	return Style_Provenance{
 		theme=environment.theme,
 		accent=environment.accent,
 		state_bits=style_scrollbar_state_bits(state),
 		accessibility_bits=style_accessibility_state_bits(environment),
+		control_signature=u64(thumb_role),
 	}
 }
 
@@ -313,7 +318,7 @@ style_scrollbar_resolve_retained :: proc(
 	if rt == nil || node == nil {
 		return style_scrollbar_resolve(rt, DEFAULT_STYLE_ENVIRONMENT, DEFAULT_SCROLLBAR_RECIPE, state)
 	}
-	provenance := style_scrollbar_provenance(node.style_environment, state)
+	provenance := style_scrollbar_provenance(node.style_environment, state, node.scrollbar_thumb_role)
 	if style_computed_cache_matches(rt, node, .Scrollbar, provenance, SCROLLBAR_STYLE_DEPENDENCIES) {
 		style_computed_cache_record_hit(rt)
 		computed := rt.computed_styles[node.id]
@@ -321,7 +326,7 @@ style_scrollbar_resolve_retained :: proc(
 	}
 	style_computed_cache_record_resolution(rt)
 	recipe := style_scrollbar_recipe(rt, node.style_environment)
-	resolved := style_scrollbar_resolve(rt, node.style_environment, recipe, state)
+	resolved := style_scrollbar_resolve(rt, node.style_environment, recipe, state, node.scrollbar_thumb_role)
 	style_computed_cache_store(rt, node, Computed_Style{
 		family=.Scrollbar,
 		payload=resolved,

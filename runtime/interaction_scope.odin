@@ -28,10 +28,17 @@ interaction_scope_register :: proc(
 // Input handlers run during native event dispatch, while this call runs during
 // description so the component can use the application's current data slice.
 interaction_event_next :: proc(rt: ^Runtime, owner: Node_ID) -> (event: Interaction_Event, found: bool) {
-	if rt == nil || owner == 0 || !rt.frame_open { return }
+	if rt == nil { return }
+	rt.interaction_current_event_owner = 0
+	rt.interaction_current_event = {}
+	rt.interaction_current_event_valid = false
+	if owner == 0 || !rt.frame_open { return }
 	for index in 0..<len(rt.interaction_events) {
 		if rt.interaction_events[index].owner != owner { continue }
 		event = rt.interaction_events[index].event
+		rt.interaction_current_event_owner = owner
+		rt.interaction_current_event = event
+		rt.interaction_current_event_valid = true
 		for next in index+1..<len(rt.interaction_events) {
 			rt.interaction_events[next-1] = rt.interaction_events[next]
 		}
@@ -43,6 +50,98 @@ interaction_event_next :: proc(rt: ^Runtime, owner: Node_ID) -> (event: Interact
 		return
 	}
 	return
+}
+
+// interaction_pointer_capture_begin captures the pointer sequence from the
+// scoped Down event most recently returned by interaction_event_next. Capture
+// is therefore explicit and cannot be started by an unrelated description.
+interaction_pointer_capture_begin :: proc(rt: ^Runtime, owner: Node_ID) -> bool {
+	if rt == nil || !rt.frame_open || owner == 0 ||
+		!rt.interaction_current_event_valid || rt.interaction_current_event_owner != owner {
+		return false
+	}
+	event := rt.interaction_current_event
+	if event.kind != .Pointer || event.pointer.kind != .Down || event.pointer.button == 0 {
+		return false
+	}
+	if rt.scoped_pointer_capture_owner != 0 { return false }
+	// A scoped capture explicitly claims this press. It wins over a pending
+	// built-in drag source so a custom XY pad or drawing surface receives the
+	// complete sequence rather than being preempted after the drag threshold.
+	if rt.drag.phase != .Idle { drag_cancel_session(rt) }
+	// The Down passed through retained hit testing before the scope consumed it.
+	// Disarm that built-in press so the same sequence cannot also activate a
+	// Button or leave a text-selection drag behind.
+	if captured := rt.captured_node; captured != 0 {
+		if node, found := rt.nodes[captured]; found && node != nil && node.pressed {
+			node.pressed = false
+			invalidate_interaction_paint(rt, captured, "scoped pointer capture claimed press")
+		}
+		if node, found := rt.nodes[captured]; found && node != nil && node.kind == .Split_Handle {
+			if split_owner, owner_found := rt.nodes[node.split_owner]; owner_found && split_owner != nil {
+				split_owner.split_dragging = false
+				invalidate_interaction_paint(rt, split_owner.id, "scoped pointer capture claimed split press")
+			}
+		}
+		if rt.text_field_selection_owner == captured { text_field_pointer_selection_cancel(rt) }
+		rt.captured_node = 0
+	}
+	// Scrollbar thumbs keep their own drag owner in addition to captured_node.
+	// Clear it too, or the built-in offset update would run beside the scoped
+	// component's captured move stream.
+	if rt.scrollbar_drag_node != 0 { rt.scrollbar_drag_node = 0 }
+	rt.activation_node = 0
+	rt.scoped_pointer_capture_owner = owner
+	rt.scoped_pointer_capture_button = event.pointer.button
+	return true
+}
+
+// interaction_pointer_capture_release ends an owned pointer sequence without
+// synthesizing an Up event. Native cancellation still arrives as Cancel.
+interaction_pointer_capture_release :: proc(rt: ^Runtime, owner: Node_ID) -> bool {
+	if rt == nil || !rt.frame_open || owner == 0 || rt.scoped_pointer_capture_owner != owner { return false }
+	rt.scoped_pointer_capture_owner = 0
+	rt.scoped_pointer_capture_button = 0
+	return true
+}
+
+// interaction_pointer_capture_owner returns the scoped component currently
+// receiving captured pointer motion. Built-in slider, split, and scrollbar
+// capture is intentionally reported separately through pointer_capture_owner.
+interaction_pointer_capture_owner :: proc(rt: ^Runtime) -> Node_ID {
+	if rt == nil { return 0 }
+	return rt.scoped_pointer_capture_owner
+}
+
+@(private)
+interaction_scope_enqueue_captured_pointer :: proc(rt: ^Runtime, event: Pointer_Event, target: Node_ID) -> bool {
+	if rt == nil { return false }
+	owner := rt.scoped_pointer_capture_owner
+	if owner == 0 || !interaction_scope_owner_active(rt, owner) { return false }
+	append(&rt.interaction_events, Interaction_Event_Record{
+		owner=owner,
+		event=Interaction_Event{kind=.Pointer, pointer=event, target=target},
+	})
+	return true
+}
+
+// interaction_scope_cancel_pointer_capture queues one cancellation before
+// forgetting the owner. It is called by the same host cancellation boundary
+// that clears built-in slider, split, scrollbar and text-selection capture.
+@(private)
+interaction_scope_cancel_pointer_capture :: proc(rt: ^Runtime) -> bool {
+	if rt == nil || rt.scoped_pointer_capture_owner == 0 { return false }
+	owner := rt.scoped_pointer_capture_owner
+	button := rt.scoped_pointer_capture_button
+	queued := interaction_scope_enqueue_captured_pointer(
+		rt,
+		Pointer_Event{kind=.Cancel, button=button},
+		owner,
+	)
+	rt.scoped_pointer_capture_owner = 0
+	rt.scoped_pointer_capture_button = 0
+	if queued { invalidate_root(rt, "scoped pointer capture canceled") }
+	return true
 }
 
 // interaction_after_frame_register schedules a one-shot callback after the
@@ -168,6 +267,25 @@ interaction_scope_dispatch_pointer :: proc(
 	event: Pointer_Event,
 	target: Node_ID,
 ) -> bool {
+	if rt == nil { return false }
+	if rt.scoped_pointer_capture_owner != 0 &&
+		(event.kind == .Move || event.kind == .Up || event.kind == .Cancel) {
+		owner := rt.scoped_pointer_capture_owner
+		button_matches := event.kind != .Up || event.button == 0 || event.button == rt.scoped_pointer_capture_button
+		if button_matches && interaction_scope_enqueue_captured_pointer(rt, event, owner) {
+			if event.kind == .Up || event.kind == .Cancel {
+				rt.scoped_pointer_capture_owner = 0
+				rt.scoped_pointer_capture_button = 0
+			} else {
+				invalidate_root(rt, "scoped pointer capture moved")
+			}
+			return true
+		}
+		if !interaction_scope_owner_active(rt, owner) {
+			rt.scoped_pointer_capture_owner = 0
+			rt.scoped_pointer_capture_button = 0
+		}
+	}
 	owner, found := interaction_scope_for_pointer(rt, event, target)
 	if !found { return false }
 	append(&rt.interaction_events, Interaction_Event_Record{
@@ -214,6 +332,13 @@ interaction_scopes_publish :: proc(rt: ^Runtime) {
 		write += 1
 	}
 	for len(rt.interaction_events) > write { _ = pop(&rt.interaction_events) }
+	rt.interaction_current_event_owner = 0
+	rt.interaction_current_event = {}
+	rt.interaction_current_event_valid = false
+	if rt.scoped_pointer_capture_owner != 0 && !interaction_scope_owner_active(rt, rt.scoped_pointer_capture_owner) {
+		rt.scoped_pointer_capture_owner = 0
+		rt.scoped_pointer_capture_button = 0
+	}
 }
 
 @(private)

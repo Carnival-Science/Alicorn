@@ -68,6 +68,15 @@ captured_node :: proc(rt: ^Runtime) -> Node_ID {
 	return rt.captured_node
 }
 
+// pointer_capture_owner returns the owner of any retained pointer capture,
+// including built-in controls and opted-in interaction-scope captures. Hosts
+// use this query for coordinate clamping and cancellation handoff.
+pointer_capture_owner :: proc(rt: ^Runtime) -> Node_ID {
+	if rt == nil { return 0 }
+	if rt.scoped_pointer_capture_owner != 0 { return rt.scoped_pointer_capture_owner }
+	return rt.captured_node
+}
+
 viewport_bounds :: proc(rt: ^Runtime) -> Rect {
 	if rt == nil { return {} }
 	return rt.viewport
@@ -89,6 +98,73 @@ runtime_set_viewport :: proc(rt: ^Runtime, viewport: Rect) -> bool {
 	rt.viewport = viewport
 	invalidate_root(rt, "host logical viewport changed")
 	return true
+}
+
+// display_scale returns the host's display/text scale, independent of the
+// drawable pixel ratio used by presentation_scale_x/y. It is initialized to
+// 1 and updated by native and hosted runtimes before application descriptions.
+display_scale :: proc(rt: ^Runtime) -> f32 {
+	if rt == nil { return 1 }
+	return rt.display_scale
+}
+
+// runtime_set_display_scale publishes a host-owned display/text scale. It is
+// separate from set_presentation_scale, which maps logical coordinates to
+// drawable pixels and may have different X/Y values. A changed display scale
+// requests a fresh description so custom DPI-dependent geometry can update.
+runtime_set_display_scale :: proc(rt: ^Runtime, scale: f32) -> bool {
+	if rt == nil || rt.frame_open || !number_is_finite(scale) || scale <= 0 { return false }
+	if rt.display_scale == scale { return false }
+	rt.display_scale = scale
+	invalidate_root(rt, "host display scale changed")
+	return true
+}
+
+// runtime_monotonic_now_ns returns the latest monotonic timestamp supplied by
+// the owning host or motion test clock. Use it with APIs that accept absolute
+// deadlines, such as notice_post. The value is zero before the host publishes
+// its first clock sample; it never reads a second, unrelated clock source.
+runtime_monotonic_now_ns :: proc(rt: ^Runtime) -> u64 {
+	if rt == nil { return 0 }
+	return rt.monotonic_now_ns
+}
+
+// focusable_descendants writes eligible focus targets beneath root in retained
+// traversal order. root itself is excluded. The caller owns destination; the
+// function allocates nothing. written is capped by len(destination), while
+// total reports the full number of eligible descendants for sizing a buffer.
+// Candidates follow focus recovery policy, including visibility, enabled
+// state, presentation activity, and the active modal boundary.
+focusable_descendants :: proc(
+	rt: ^Runtime,
+	root: Node_ID,
+	destination: []Node_ID,
+) -> (written, total: int) {
+	if rt == nil || root == 0 { return }
+	if _, found := rt.nodes[root]; !found { return }
+	for id in rt.order {
+		if id == root || !focus_candidate_is_valid(rt, id) { continue }
+		current, found := rt.nodes[id]
+		if !found || current == nil { continue }
+		ancestor := current.parent
+		inside := false
+		for ancestor != 0 {
+			if ancestor == root {
+				inside = true
+				break
+			}
+			parent, parent_found := rt.nodes[ancestor]
+			if !parent_found || parent == nil { break }
+			ancestor = parent.parent
+		}
+		if !inside { continue }
+		if written < len(destination) {
+			destination[written] = id
+			written += 1
+		}
+		total += 1
+	}
+	return
 }
 
 // Paint_Display_List_View exposes the last completed composition for a host

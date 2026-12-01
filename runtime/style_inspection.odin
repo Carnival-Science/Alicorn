@@ -272,11 +272,11 @@ style_node_inspection_text_field_target :: proc(rt: ^Runtime, node: ^Node, state
 
 style_node_inspection_scrollbar_target :: proc(rt: ^Runtime, node: ^Node, state: Scrollbar_Visual_State) -> Computed_Style {
 	recipe := style_scrollbar_recipe(rt, node.style_environment)
-	resolved := style_scrollbar_resolve(rt, node.style_environment, recipe, state)
+	resolved := style_scrollbar_resolve(rt, node.style_environment, recipe, state, node.scrollbar_thumb_role)
 	return Computed_Style{
 		family=.Scrollbar, payload=resolved, dependencies=SCROLLBAR_STYLE_DEPENDENCIES,
 		generations=style_generations_snapshot(node.style_generations, SCROLLBAR_STYLE_DEPENDENCIES),
-		provenance=style_scrollbar_provenance(node.style_environment, state), valid=true,
+		provenance=style_scrollbar_provenance(node.style_environment, state, node.scrollbar_thumb_role), valid=true,
 	}
 }
 

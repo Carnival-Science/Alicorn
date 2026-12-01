@@ -1,0 +1,118 @@
+# Public interaction primitives: issues #220, #234, #239, #241, and #242
+
+Date: 2026-11-30
+Scope: public runtime/UI seams and the native SDL_GPU, hosted, SDL3 accessibility,
+and browser accessibility adapters.
+
+## Findings
+
+The five issues describe narrow gaps around existing infrastructure rather than
+requests for a new component framework:
+
+| Issue | Verified starting point | Bounded change |
+| --- | --- | --- |
+| [#220](https://github.com/Carnival-Science/Alicorn/issues/220) | Interaction scopes queued pointer-down events but did not retain an arbitrary owner's gesture. Built-in sliders, splits, text selection, and scrollbars had their own capture. | Allow a scope to claim its just-consumed `Down`; route its `Move`/`Up`/`Cancel` sequence to that stable owner. Reuse the existing host cancellation and overlay arbitration. |
+| [#234](https://github.com/Carnival-Science/Alicorn/issues/234) | `viewport_bounds` was public, and hosts already distinguished display scale from drawable-to-logical presentation scale. Ordinary render callbacks could not query that host value. | Publish display-scale and viewport queries through the Runtime and `ui` facade; update the Runtime at initial host setup and scale/resize changes. |
+| [#241](https://github.com/Carnival-Science/Alicorn/issues/241) | `.Menu` and `Menu_Item` existed, but collection validation rejected `.Menu`. Focus recovery already had a shared eligibility predicate, but no public descendant enumeration. | Accept Menu collections and expose a caller-buffer query using the existing focus-recovery policy. |
+| [#242](https://github.com/Carnival-Science/Alicorn/issues/242) | Focusable Scroll_Regions already handled line, page, and endpoint keys through `focused_scroll_region_key`; adding another key controller would duplicate behavior. Scrollbar colors were recipe-only, and semantic Grid roles were absent. | Keep the existing keyboard path. Add a per-region namespaced thumb role and Grid/Grid_Cell semantic projection. |
+| [#239](https://github.com/Carnival-Science/Alicorn/issues/239) | Notices owned a bounded queue, expiry scheduler, action queue, and Status/Alert announcements, but their card body was fixed. Applications had no public live annotation or Runtime-clock read. | Add an optional card-content callback and typed result while preserving the notice runtime's queue, position, expiry, action validation, and announcements. Expose live-region and clock queries. |
+
+The issues' acceptance boundaries were fetched from GitHub on this date. The
+code locations above were checked against this checkout before implementation.
+
+## Ownership decisions
+
+### Pointer capture
+
+Capture is interaction-scope state, not a new `Node_Kind` and not a replacement
+for built-in slider/split capture. A component first consumes a scoped
+`Pointer.Down`, then claims that sequence during the same description. The
+runtime sends later move/up events to the scope owner even when hit testing
+finds a different target. Up and cancellation retire the capture. Explicit
+release ends the sequence without fabricating an Up.
+
+The owner must remain mounted. Native focus loss, host cancellation, another
+pointer press, and context-menu takeover use the existing cancellation
+boundary. If the owner is removed, scope retirement drops its queued events and
+ends the capture. A claimed scope capture wins over built-in drag-source
+recognition; modal and context-menu arbitration remains host-owned. Host paths
+that also send legacy application cancellation callbacks suppress that callback
+for a scoped capture, so its queued `Cancel` is delivered once through the
+scope. No new native pointer-capture primitive is required because SDL already
+delivers motion for a held button to the window.
+
+Capture is claimed after the initial Down has passed through hit testing, so a
+hit control's immediate Down behavior (for example, positioning a slider thumb)
+is not rolled back. The claim clears the built-in capture/drag state before
+subsequent movement; scoped controls that overlap such primitives should
+account for any initial Down-side effect in their own state.
+
+### Metrics and time
+
+`display_scale` means host UI/text content scale. `presentation_scale_x/y`
+remain the drawable pixel ratio, and can differ. `ui.display_scale` and
+`ui.viewport_bounds` read host-updated Runtime values during ordinary render
+callbacks. `runtime_monotonic_now_ns` returns the last sample written by the
+existing motion clock; it does not sample another clock or schedule work.
+
+### Focus and semantics
+
+`focusable_descendants` uses `focus_candidate_is_valid`, so candidates follow
+the runtime's existing focus-recovery rules for visibility, enabled state,
+presentation activity, and modal containment. The root itself is excluded.
+The caller supplies the output buffer; results use retained traversal order
+and the function does not allocate. It observes the last completed tree, so
+callers query between descriptions (for example, after layout) rather than
+expecting pending nodes from the current build.
+
+`Menu` and `Grid` are collection-owner roles. `Grid_Cell` is distinct from
+`Table_Cell`; native AccessKit receives Grid/GridCell, and the browser bridge
+publishes `grid`/`gridcell`. Existing static Table behavior stays unchanged.
+
+### Scrollbar appearance
+
+`scrollbar_thumb_role` is an optional per-Scroll_Region extension-color role.
+If the active theme lacks that role, the ordinary scrollbar recipe supplies
+the thumb. Recipe hover/pressed transforms still apply to the selected base
+color. The override changes paint/style resolution, not track geometry,
+reserved logical width, scroll mapping, or keyboard behavior.
+
+### Notice presentation
+
+`Notice_Presentation_Proc` replaces only card contents. Alicorn still owns the
+positioned overlay root and accessible live Status/Alert description. The
+callback receives one synchronous borrowed view and returns `.Dismiss`,
+`.Action`, or `.None`; action IDs are checked against the current notice before
+entering the existing bounded action queue. The callback cannot alter notice
+lifetime or post arbitrary action IDs. Passing a nil callback restores the
+built-in presentation. State is borrowed until replacement or Runtime
+destruction.
+
+`semantic_live_region` annotates the last semantic description without
+changing focus. Notices now use this same public path instead of a private
+pending-descriptor mutation.
+
+## Validation status
+
+Type-checks passed with the repository's `alicorn`, `accesskit`, and
+`accesskit_c` collections:
+
+| Command | Result |
+| --- | --- |
+| `odin check runtime -no-entry-point` | Passed |
+| `odin check ui -no-entry-point` | Passed |
+| `odin check host/web -no-entry-point` | Passed |
+| `odin check host/web -target:js_wasm32 -no-entry-point` | Passed |
+| `odin check host/sdl3/accessibility -no-entry-point` | Passed |
+| `odin check examples/08_control_gallery -no-entry-point` | Passed |
+| `odin check native/sdl_gpu -no-entry-point` | Passed on macOS target |
+| `odin check native/sdl_gpu -target:windows_amd64 -no-entry-point` | Passed |
+| `git diff --check` | Passed |
+
+The Odin checks emitted existing stack-size warnings from native secondary
+window and diagnostics fixtures; they reported no errors. This pass did not add
+or execute tests. Native pointer-capture/cancellation, monitor-scale pixel
+output, AccessKit/browser role behavior, and custom-notice interaction
+acceptance still need focused runtime and platform validation before the issues
+are closed. In particular, `focusable_descendants` deliberately reports the
+last completed retained state; it is not a query over pending descriptions.

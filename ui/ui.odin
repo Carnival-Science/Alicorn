@@ -11,6 +11,7 @@ UI :: alicorn.UI
 Runtime :: alicorn.Runtime
 Application_Key :: alicorn.Application_Key
 Node_ID :: alicorn.Node_ID
+Rect :: alicorn.Rect
 Color :: alicorn.Color
 Paint_Stroke :: alicorn.Paint_Stroke
 Surface_Corner_Radii :: alicorn.Surface_Corner_Radii
@@ -28,6 +29,7 @@ Button_State :: alicorn.Button_State
 Button_Content_Style :: alicorn.Button_Content_Style
 Button_Variant :: alicorn.Button_Variant
 Style_Color_Role :: alicorn.Style_Color_Role
+Style_Extension_Color_Role_ID :: alicorn.Style_Extension_Color_Role_ID
 Icon_ID :: alicorn.Icon_ID
 Text_Buffer :: alicorn.Text_Field_Buffer
 Text_Field_Response :: alicorn.Text_Field_Response
@@ -768,7 +770,8 @@ button :: proc(
 virtual_list_end :: proc(
 	ui: ^UI, _item_count: int, _row_height: f32, _key: UI_Key,
 	_width, _height, _grow: f32, _label: string, _loc: odin_runtime.Source_Code_Location,
-	_focusable: bool, list: Virtual_List, opened: bool,
+	_focusable: bool, _scrollbar_thumb_role: Style_Extension_Color_Role_ID,
+	list: Virtual_List, opened: bool,
 ) {
 	if opened { alicorn.virtual_list_end(ui, list) }
 }
@@ -788,6 +791,7 @@ virtual_list :: proc(
 	label: string = "virtual-list",
 	loc := #caller_location,
 	focusable: bool = false,
+	scrollbar_thumb_role: Style_Extension_Color_Role_ID = 0,
 ) -> (list: Virtual_List, opened: bool) {
 	if item_count < 0 || row_height <= 0 || math.is_nan(row_height) || math.is_inf(row_height) ||
 		math.is_inf(f32(item_count)*row_height) { return }
@@ -800,6 +804,7 @@ virtual_list :: proc(
 		label=label,
 		loc=loc,
 		focusable=focusable,
+		scrollbar_thumb_role=scrollbar_thumb_role,
 	)
 	opened = list.scroll.id != 0
 	return
@@ -821,6 +826,14 @@ Application_Waker :: struct {
 Interaction_Scope_Options :: alicorn.Interaction_Scope_Options
 Interaction_Event :: alicorn.Interaction_Event
 Interaction_After_Frame_Proc :: alicorn.Interaction_After_Frame_Proc
+Semantic_Live_Announcement :: alicorn.Semantic_Live_Announcement
+Notice_Presentation_View :: alicorn.Notice_Presentation_View
+Notice_Presentation_Event :: alicorn.Notice_Presentation_Event
+Notice_Presentation_Proc :: alicorn.Notice_Presentation_Proc
+Notice_Action :: alicorn.Notice_Action
+Notice_Severity :: alicorn.Notice_Severity
+Notice_Lifetime :: alicorn.Notice_Lifetime
+Notice_Placement :: alicorn.Notice_Placement
 
 // interaction_scope associates input with a retained owner while it is being
 // described. Matching events are consumed by interaction_event_next during a
@@ -854,6 +867,62 @@ interaction_scope_current :: proc(
 interaction_event_next :: proc(ctx: ^UI, owner: Node_ID) -> (event: Interaction_Event, found: bool) {
 	if ctx == nil || ctx.runtime == nil { return }
 	return alicorn.interaction_event_next(ctx.runtime, owner)
+}
+
+// Runtime display scale is a host-owned text/UI scale, not drawable pixel
+// density. Query it during description when custom geometry is scale-aware.
+display_scale :: proc(ctx: ^UI) -> f32 {
+	if ctx == nil || ctx.runtime == nil { return 1 }
+	return alicorn.display_scale(ctx.runtime)
+}
+
+viewport_bounds :: proc(ctx: ^UI) -> Rect {
+	if ctx == nil || ctx.runtime == nil { return {} }
+	return alicorn.viewport_bounds(ctx.runtime)
+}
+
+monotonic_now_ns :: proc(ctx: ^UI) -> u64 {
+	if ctx == nil || ctx.runtime == nil { return 0 }
+	return alicorn.runtime_monotonic_now_ns(ctx.runtime)
+}
+
+focusable_descendants :: proc(
+	runtime: ^Runtime,
+	root: Node_ID,
+	destination: []Node_ID,
+) -> (written, total: int) {
+	if runtime == nil { return }
+	return alicorn.focusable_descendants(runtime, root, destination)
+}
+
+semantic_live_region :: proc(
+	ctx: ^UI,
+	announcement: Semantic_Live_Announcement,
+	atomic := true,
+) -> bool {
+	return ctx != nil && ctx.runtime != nil &&
+		alicorn.semantic_live_region(ctx, announcement, atomic)
+}
+
+notice_set_presentation :: proc(
+	runtime: ^Runtime,
+	state: rawptr,
+	callback: Notice_Presentation_Proc,
+) -> bool {
+	return runtime != nil && alicorn.notice_set_presentation(runtime, state, callback)
+}
+
+// pointer_capture_begin claims the pointer sequence from the Pointer.Down
+// event most recently consumed by interaction_event_next for owner. Call it
+// during the same description that consumes the Down.
+pointer_capture_begin :: proc(ctx: ^UI, owner: Node_ID) -> bool {
+	return ctx != nil && ctx.runtime != nil && alicorn.interaction_pointer_capture_begin(ctx.runtime, owner)
+}
+
+// pointer_capture_release relinquishes a component-owned capture without
+// synthesizing Pointer.Up. Host cancellation is delivered as Pointer.Cancel.
+pointer_capture_release :: proc(ctx: ^UI, owner: Node_ID) -> bool {
+	return ctx != nil && ctx.runtime != nil && alicorn.interaction_pointer_capture_release(ctx.runtime, owner)
 }
 
 // after_frame schedules a one-shot callback after the next description has

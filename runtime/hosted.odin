@@ -527,6 +527,9 @@ hosted_runtime_init :: proc(host: ^Hosted_Runtime, config: Hosted_Runtime_Config
 			f32(config.pixel_height)/f32(config.logical_height),
 		)
 	}
+	_ = runtime_set_display_scale(&state.runtime, config.dpi_scale)
+	initial_now := hosted_runtime_clock_now(state)
+	_ = motion_clock_set_time(&state.runtime, Motion_Time(i64(initial_now)), .Native_Monotonic)
 	wake_control := new(Hosted_Wake_Control, allocator=wake_allocator)
 	wake_control.allocator = wake_allocator
 	wake_control.data = config.post_wake_data
@@ -878,6 +881,9 @@ hosted_runtime_advance :: proc(
 	state.has_step_time = true
 	state.last_step_ns = now_ns
 	rt := &state.runtime
+	if motion_clock_set_time(rt, Motion_Time(i64(now_ns)), .Native_Monotonic) != .Ok {
+		return Hosted_Step_Result{status=.Time_Rewound}
+	}
 	if advance_status := hosted_runtime_advance_presentation(state, now_ns); advance_status != .Ok {
 		return Hosted_Step_Result{status=advance_status}
 	}
@@ -996,6 +1002,7 @@ hosted_runtime_resize :: proc(
 	state.content_inset_top = next_inset
 	state.logical_width, state.logical_height = logical_width, next_height
 	state.dpi_scale = dpi_scale
+	_ = runtime_set_display_scale(rt, dpi_scale)
 	if logical_changed || window_logical_changed {
 		rt.viewport.w = f32(logical_width)
 		rt.viewport.h = f32(next_height)
@@ -1054,7 +1061,7 @@ hosted_runtime_pointer :: proc(host: ^Hosted_Runtime, event: Pointer_Event) -> (
 		// receiving the event (clamped) until the host cancels it explicitly,
 		// matching the native host's chrome-ownership handoff.
 		if event.y < state.content_inset_top || event.y >= f32(state.window_logical_height) {
-			if rt.captured_node == 0 { return 0, .Ok }
+			if pointer_capture_owner(rt) == 0 { return 0, .Ok }
 			dispatched_event.y = 0
 		} else {
 			dispatched_event.y -= state.content_inset_top
@@ -1081,7 +1088,7 @@ hosted_runtime_pointer :: proc(host: ^Hosted_Runtime, event: Pointer_Event) -> (
 	}
 	drag_consumed := drag_event_dispatched || drag_is_active(rt)
 	blocked_by_context_menu := context_menu_pointer_consumed(rt)
-	blocked_by_drag := drag_consumed && !captured_split_move
+	blocked_by_drag := drag_consumed && !captured_split_move && interaction_pointer_capture_owner(rt) == 0
 	callback_available := state.on_pointer != nil || interaction_scope_has_input(rt)
 	if callback_available && !blocked_by_context_menu && !blocked_by_drag {
 		_ = application_dispatch_pointer(rt, state.app_state, state.on_pointer, dispatched_event, target)
@@ -1103,7 +1110,8 @@ hosted_runtime_pointer_cancel :: proc(host: ^Hosted_Runtime) -> Hosted_Runtime_S
 	state, status := hosted_runtime_get_state(host)
 	if status != .Ok { return status }
 	rt := &state.runtime
-	captured := rt.captured_node
+	captured := pointer_capture_owner(rt)
+	scope_captured := interaction_pointer_capture_owner(rt) != 0
 	drag_was_active := drag_is_active(rt)
 	if captured == 0 && !drag_was_active { return .Ok }
 	cancel_cause := pointer_cause_begin(rt, .Cancel)
@@ -1113,7 +1121,7 @@ hosted_runtime_pointer_cancel :: proc(host: ^Hosted_Runtime) -> Hosted_Runtime_S
 	if drag_event, pending := drag_event_take(rt); pending && state.on_drag != nil {
 		state.on_drag(state.app_state, rt, drag_event)
 	}
-	if state.on_pointer != nil {
+	if state.on_pointer != nil && !scope_captured {
 		cancelled := Pointer_Event{kind=.Cancel}
 		if key, ok := node_identity_key(rt, captured); ok { cancelled.target_key = key }
 		state.on_pointer(state.app_state, rt, cancelled, captured)
@@ -1447,14 +1455,15 @@ hosted_runtime_focus_changed :: proc(host: ^Hosted_Runtime, focused: bool, focus
 	focus_indicator_set(rt, false)
 	context_menu_close(rt)
 	tooltip_dismiss(rt)
-	captured := rt.captured_node
+	captured := pointer_capture_owner(rt)
+	scope_captured := interaction_pointer_capture_owner(rt) != 0
 	cancel_cause := pointer_cause_begin(rt, .Cancel)
 	_ = cancel_pointer_capture(rt)
 	state.drag_deadline_ns = 0
 	if drag_event, pending := drag_event_take(rt); pending && state.on_drag != nil {
 		state.on_drag(state.app_state, rt, drag_event)
 	}
-	if state.on_pointer != nil {
+	if state.on_pointer != nil && !scope_captured {
 		event := Pointer_Event{kind=.Cancel}
 		if key, ok := node_identity_key(rt, captured); ok { event.target_key = key }
 		state.on_pointer(state.app_state, rt, event, captured)

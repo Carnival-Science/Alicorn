@@ -184,6 +184,7 @@ scroll_region_begin :: proc(
 	restore := Scroll_Restore_Request{},
 	focus_visual := Scroll_Focus_Visual.Outline,
 	content_height_auto := false,
+	scrollbar_thumb_role: Style_Extension_Color_Role_ID = 0,
 ) -> Scroll_Region_Handle {
 	rt := ui.runtime
 	resolved_source := resolve_source(Source_Site{}, "scroll_region", loc)
@@ -233,6 +234,7 @@ scroll_region_begin :: proc(
 	if last >= 0 && rt.pending[last].kind == .Description && rt.pending[last].description.id == id {
 		rt.pending[last].description.scrollbar_policy = scrollbars
 		rt.pending[last].description.scroll_content_height_auto = content_height_auto
+		rt.pending[last].description.scrollbar_thumb_role = scrollbar_thumb_role
 		if focus_visual != .Outline {
 			if !rt.scroll_focus_visuals_initialized {
 				rt.scroll_focus_visuals = make(map[Node_ID]Scroll_Focus_Visual, allocator=rt.persistent_allocator)

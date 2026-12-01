@@ -148,6 +148,9 @@ pump_events :: proc(
 		has_event = native_event_next(&event, secondary_child, replay_secondary_events)
 	}
 	for has_event {
+		// Keep the public Runtime clock query in the host's monotonic domain
+		// for application callbacks dispatched directly from this event batch.
+		if rt != nil { _ = native_motion_clock_set_current_time(rt) }
 		if secondary_manager != nil && !replay_secondary_events && secondary_manager.child != nil {
 			event_window := native_event_window_id(event)
 			if native_secondary_window_routes_event(secondary_manager, event) {
@@ -259,7 +262,7 @@ pump_events :: proc(
 				pointer_ok = in_app
 				if in_app {
 					pointer.x, pointer.y = mapped_x, mapped_y
-				} else if rt.captured_node != 0 {
+				} else if alicorn.pointer_capture_owner(rt) != 0 {
 					// Preserve the captured interaction until native chrome takes
 					// ownership; a later nonclient event sends its explicit Cancel.
 					pointer.y = 0
@@ -362,12 +365,13 @@ pump_events :: proc(
 			// SDL releases its automatic mouse capture when focus leaves the
 			// window. Drop the matching retained press/drag state as well so a
 			// later motion cannot resume an abandoned scrollbar or split drag.
-			captured := rt.captured_node
+			captured := alicorn.pointer_capture_owner(rt)
+			scope_captured := alicorn.interaction_pointer_capture_owner(rt) != 0
 			cancel_cause := alicorn.pointer_cause_begin(rt, .Cancel)
 			if devtools_last_cause != nil { devtools_last_cause^ = cancel_cause.cause }
 			_ = alicorn.cancel_pointer_capture(rt)
 			_ = native_dispatch_drag_event(application, rt)
-			if application != nil && application.on_pointer != nil {
+			if application != nil && application.on_pointer != nil && !scope_captured {
 				cancelled_pointer := alicorn.Pointer_Event{kind=.Cancel}
 				if key, key_ok := alicorn.node_identity_key(rt, captured); key_ok {
 					cancelled_pointer.target_key = key
@@ -421,7 +425,8 @@ pump_events :: proc(
 			// A captured split must keep its app callback: virtualized/wrapped
 			// children may need their application-owned measurement refreshed as
 			// the runtime updates the retained split geometry.
-			callback_blocked_by_drag = drag_consumed && !captured_split_move
+			callback_blocked_by_drag = drag_consumed && !captured_split_move &&
+				alicorn.interaction_pointer_capture_owner(rt) == 0
 			callback_called = callback_available && !callback_blocked_by_context_menu && !callback_blocked_by_drag
 			if callback_called {
 				_ = alicorn.application_dispatch_pointer(rt, application.state, application.on_pointer, pointer, pointer_target)

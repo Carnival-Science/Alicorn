@@ -42,6 +42,10 @@ Semantic_Role :: enum {
 	Table_Cell,
 	Table_Column_Header,
 	Table_Row_Header,
+	// Grid is a collection owner; Grid_Cell identifies logical cells without
+	// claiming the stronger static-table semantics of Table/Table_Cell.
+	Grid,
+	Grid_Cell,
 }
 
 Semantic_Live_Announcement :: enum {
@@ -461,7 +465,7 @@ semantic_text_owner_role_is_valid :: proc(role: Semantic_Role) -> bool {
 @(private)
 semantic_collection_role_is_valid :: proc(role: Semantic_Role) -> bool {
 	return role == .List || role == .Tree || role == .Tab_List || role == .List_Box ||
-		role == .Radio_Group || role == .Table || role == .Table_Row
+		role == .Radio_Group || role == .Table || role == .Table_Row || role == .Menu || role == .Grid
 }
 
 @(private)
@@ -1239,6 +1243,28 @@ semantic_description :: proc(
 	pending.semantic.states = states
 	pending.semantic.actions = actions
 	if d.semantic_id.namespace == 0 { d.semantic_id = semantic_visual_id(d.id) }
+	return true
+}
+
+// semantic_live_region annotates the most recently described semantic node
+// with an accessibility announcement policy. The node must already have a
+// semantic role; Status and Alert are the conventional roles for custom live
+// announcement surfaces. This updates the pending description only and does
+// not move keyboard focus.
+semantic_live_region :: proc(
+	ui: ^UI,
+	announcement: Semantic_Live_Announcement,
+	atomic := true,
+) -> bool {
+	if ui == nil || ui.runtime == nil || len(ui.runtime.pending) == 0 { return false }
+	last := len(ui.runtime.pending)-1
+	if ui.runtime.pending[last].kind != .Description ||
+		ui.runtime.pending[last].semantic.role == .None ||
+		(announcement != .Off && announcement != .Polite && announcement != .Assertive) {
+		return false
+	}
+	ui.runtime.pending[last].semantic.live = announcement
+	ui.runtime.pending[last].semantic.live_atomic = atomic
 	return true
 }
 

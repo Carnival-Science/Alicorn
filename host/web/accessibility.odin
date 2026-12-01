@@ -129,6 +129,8 @@ browser_accessibility_role_name :: proc(role: alicorn.Semantic_Role) -> string {
 	case .Table_Cell: return "cell"
 	case .Table_Column_Header: return "columnheader"
 	case .Table_Row_Header: return "rowheader"
+	case .Grid: return "grid"
+	case .Grid_Cell: return "gridcell"
 	case .None: return "generic"
 	}
 	return "generic"
