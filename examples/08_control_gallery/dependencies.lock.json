@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "alicorn_kit": {
+    "repository": "https://github.com/samanshaiza004/alicorn-kit.git",
+    "ref": "main",
+    "revision": "58e8e0166d8e3f2fc414326ca7fc92c362cfb033",
+    "packages": [
+      "dialog",
+      "notices",
+      "progress",
+      "radio_group",
+      "segmented"
+    ]
+  }
+}

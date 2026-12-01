@@ -19,6 +19,11 @@ gallery_interaction_test_app :: proc(section: Section) -> (app: App, ok: bool) {
 		selected_order=0,
 		active_doc=0,
 		motion_choice=0,
+		kit_progress_value=64,
+		kit_segmented_value=1,
+		kit_radio_value=2,
+		kit_component_radius=10,
+		kit_notice_visible=true,
 		typed_style_active=Gallery_Typed_Style{
 			fill=alicorn.Color{0.30, 0.56, 0.82, 1},
 			radius=6,
@@ -251,4 +256,84 @@ test_gallery_dialog_escape_restores_safe_focus :: proc(t: ^testing.T) {
 	testing.expect(t, status == .Ok && !app.dialog_open && app.record_count == 2 &&
 		app.record_ids[0] == 0 && app.record_ids[1] == 2 && app.selected_record == 2,
 		"confirming should remove the selected row, preserve remaining identities, and select the next row")
+}
+
+@(test)
+test_gallery_alikit_controls_and_dialog :: proc(t: ^testing.T) {
+	app, app_ok := gallery_interaction_test_app(.AliKit)
+	if !testing.expect(t, app_ok, "the gallery fixture should initialize its text buffer") { return }
+	defer ui.text_buffer_destroy(&app.name)
+	handle, status := testui.open(
+		&app,
+		render,
+		width=960,
+		height=1400,
+		initialize=gallery_interaction_test_initialize,
+		render_overlays=gallery_render_overlays,
+	)
+	if !testing.expect(t, status == .Ok, "TestUI should render the actual AliKit section") { return }
+	defer testui.close(&handle)
+	defer gallery_stop(&app)
+
+	spectrum := testui.find(&handle, testui.Query{
+		role=.Tab,
+		name="Spectrum",
+		match_role=true,
+		match_name=true,
+	})
+	defer testui.destroy_find_result(&spectrum)
+	if !testing.expect(t, spectrum.match == .Unique && spectrum.element.has_bounds,
+		"the AliKit Segmented Control should publish its live Spectrum tab") { return }
+	status = testui.click_at(
+		&handle,
+		spectrum.element.bounds.x+spectrum.element.bounds.w*0.5,
+		spectrum.element.bounds.y+spectrum.element.bounds.h*0.5,
+	)
+	if !testing.expect(t, status == .Ok && app.kit_segmented_value == 2,
+		"activating a Segmented Control item should update application-owned selection") { return }
+
+	studio := testui.find(&handle, testui.Query{
+		role=.Radio_Button,
+		name="Studio",
+		match_role=true,
+		match_name=true,
+	})
+	defer testui.destroy_find_result(&studio)
+	if !testing.expect(t, studio.match == .Unique && studio.element.has_bounds,
+		"the AliKit Radio Group should publish its live Studio option") { return }
+	status = testui.click_at(
+		&handle,
+		studio.element.bounds.x+studio.element.bounds.w*0.5,
+		studio.element.bounds.y+studio.element.bounds.h*0.5,
+	)
+	if !testing.expect(t, status == .Ok && app.kit_radio_value == 3,
+		"activating a Radio Group option should update application-owned selection") { return }
+
+	opener := testui.find(&handle, testui.Query{
+		role=.Button,
+		name="Review export settings",
+		match_role=true,
+		match_name=true,
+	})
+	defer testui.destroy_find_result(&opener)
+	if !testing.expect(t, opener.match == .Unique && opener.element.has_bounds,
+		"the AliKit Dialog trigger should be available") { return }
+	status = testui.click_at(
+		&handle,
+		opener.element.bounds.x+opener.element.bounds.w*0.5,
+		opener.element.bounds.y+opener.element.bounds.h*0.5,
+	)
+	if !testing.expect(t, status == .Ok && app.kit_dialog_state.open,
+		fmt.tprintf("the AliKit Dialog should open from its actual trigger: status=%v open=%t bounds=(%.1f,%.1f,%.1f,%.1f)",
+			status, app.kit_dialog_state.open,
+			opener.element.bounds.x, opener.element.bounds.y,
+			opener.element.bounds.w, opener.element.bounds.h)) { return }
+	cancel, cancel_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("alikit-dialog-cancel"), .Button)
+	if !testing.expect(t, cancel_found && alicorn.focused_node(handle.runtime) == cancel,
+		"the AliKit Dialog should place configured initial focus on Cancel") { return }
+	status = testui.step(&handle, testui.Input{kind=.Key, key=.Escape})
+	testing.expect(t, status == .Ok && !app.kit_dialog_state.open,
+		"Escape should dismiss the AliKit Dialog")
+	testing.expect(t, alicorn.focused_node(handle.runtime) == opener.element.visual_node,
+		"Escape dismissal should restore focus to the Dialog trigger")
 }

@@ -9,6 +9,7 @@ OUT_DIR=$REPO_ROOT/out/examples
 . "$SCRIPT_DIR/common.sh"
 ODIN_ARG=
 SPEED=no
+ALIKIT_ROOT_ARG=
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--odin)
@@ -17,6 +18,11 @@ while [ "$#" -gt 0 ]; do
 			shift 2
 			;;
 		--speed) SPEED=yes; shift ;;
+		--alikit-root)
+			if [ "$#" -lt 2 ]; then echo "Usage: $0 [--odin PATH] [--speed] [--alikit-root PATH] EXAMPLE [APP_ARGUMENT ...]" >&2; exit 2; fi
+			ALIKIT_ROOT_ARG=$2
+			shift 2
+			;;
 		*) break ;;
 	esac
 done
@@ -39,10 +45,22 @@ EXECUTABLE=$OUT_DIR/$EXAMPLE
 cd "$REPO_ROOT"
 mkdir -p "$OUT_DIR"
 if [ "$SPEED" = yes ]; then
-	alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
-		build "examples/$EXAMPLE" "-collection:alicorn=$REPO_ROOT" -o:speed "-out:$EXECUTABLE"
+	if [ "$EXAMPLE" = '08_control_gallery' ]; then
+		ALIKIT_ROOT=$(alicorn_resolve_alikit_root "$ALIKIT_ROOT_ARG" "$REPO_ROOT")
+		alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
+			build "examples/$EXAMPLE" "-collection:alicorn=$REPO_ROOT" "-collection:alikit=$ALIKIT_ROOT" -o:speed "-out:$EXECUTABLE"
+	else
+		alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
+			build "examples/$EXAMPLE" "-collection:alicorn=$REPO_ROOT" -o:speed "-out:$EXECUTABLE"
+	fi
 else
-	alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
-		build "examples/$EXAMPLE" "-collection:alicorn=$REPO_ROOT" "-out:$EXECUTABLE"
+	if [ "$EXAMPLE" = '08_control_gallery' ]; then
+		ALIKIT_ROOT=$(alicorn_resolve_alikit_root "$ALIKIT_ROOT_ARG" "$REPO_ROOT")
+		alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
+			build "examples/$EXAMPLE" "-collection:alicorn=$REPO_ROOT" "-collection:alikit=$ALIKIT_ROOT" "-out:$EXECUTABLE"
+	else
+		alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
+			build "examples/$EXAMPLE" "-collection:alicorn=$REPO_ROOT" "-out:$EXECUTABLE"
+	fi
 fi
 exec "$EXECUTABLE" "$@"

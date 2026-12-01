@@ -7,8 +7,16 @@ on:
 jobs:
   headless:
     runs-on: windows-latest
+    env:
+      ALIKIT_ROOT: ${{ github.workspace }}/.deps/alicorn-kit
     steps:
       - uses: actions/checkout@v4
+      - name: Check out pinned AliKit source
+        uses: actions/checkout@v4
+        with:
+          repository: samanshaiza004/alicorn-kit
+          ref: 58e8e0166d8e3f2fc414326ca7fc92c362cfb033
+          path: .deps/alicorn-kit
       - name: Install Odin
         uses: laytan/setup-odin@v2
         with:

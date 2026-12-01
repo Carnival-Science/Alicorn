@@ -120,6 +120,15 @@ would catch a missing reveal request.
 The scripts accept `-Odin PATH` on PowerShell and `--odin PATH` on Unix-like
 shells. They otherwise use `ALICORN_ODIN`, then `odin` on `PATH`.
 
+The Control Gallery imports the optional AliKit packages listed in
+[`examples/08_control_gallery/dependencies.lock.json`](../examples/08_control_gallery/dependencies.lock.json).
+Check out that exact revision and pass `-AliKitRoot PATH` to PowerShell
+`run_example.ps1`, `build_examples.ps1`, `test.ps1`, or `check.ps1`; Unix-like
+scripts accept `--alikit-root PATH` where applicable. All scripts also honor
+`ALIKIT_ROOT`, and CI checks out the pinned source under `.deps/alicorn-kit`.
+This dependency is used only by the Control Gallery; Alicorn itself remains
+independent of AliKit.
+
 ### Physical window validation
 
 Two Windows runners drive real `SendInput` input against

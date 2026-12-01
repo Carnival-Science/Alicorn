@@ -99,6 +99,41 @@ Then add the Odin directory to PATH, or set ALICORN_ODIN to the compiler executa
     throw "Odin executable '$candidate' was not found (from $source)."
 }
 
+function Resolve-AliKitRoot {
+    param(
+        [AllowNull()]
+        [string]$Requested,
+        [Parameter(Mandatory=$true)]
+        [string]$RepoRoot
+    )
+
+    $Candidates = @()
+    if (-not [string]::IsNullOrWhiteSpace($Requested)) { $Candidates += $Requested }
+    if (-not [string]::IsNullOrWhiteSpace($env:ALIKIT_ROOT)) { $Candidates += $env:ALIKIT_ROOT }
+    $Candidates += (Join-Path $RepoRoot '.deps\alicorn-kit')
+    $Candidates += (Join-Path (Split-Path -Parent $RepoRoot) 'alicorn-kit')
+
+    foreach ($Candidate in $Candidates) {
+        if ([string]::IsNullOrWhiteSpace($Candidate)) { continue }
+        $CandidatePath = $Candidate
+        if (-not [IO.Path]::IsPathRooted($CandidatePath)) {
+            $CandidatePath = Join-Path $RepoRoot $CandidatePath
+        }
+        $Progress = Join-Path $CandidatePath 'progress\progress.odin'
+        $Dialog = Join-Path $CandidatePath 'dialog\dialog.odin'
+        if ((Test-Path -LiteralPath $Progress -PathType Leaf) -and
+            (Test-Path -LiteralPath $Dialog -PathType Leaf)) {
+            return (Resolve-Path -LiteralPath $CandidatePath).Path
+        }
+    }
+
+    throw @"
+AliKit source was not found. The Control Gallery imports AliKit's progress,
+segmented, radio_group, notices, and dialog packages. Pass -AliKitRoot PATH,
+set ALIKIT_ROOT, or check out the pinned dependency at .deps\alicorn-kit.
+"@
+}
+
 function Get-AlicornAccessKitBinding {
     $ErrorActionPreference = 'Stop'
     $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path

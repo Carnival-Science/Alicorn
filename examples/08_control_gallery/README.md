@@ -1,18 +1,21 @@
 # 08 · Control Gallery
 
 The Control Gallery is a native example built with `alicorn:ui`,
-`alicorn:runtime`, and the SDL_GPU host. The Signal Workbench opens first.
+`alicorn:runtime`, the pinned AliKit component packages, and the SDL_GPU host.
+The Signal Workbench opens first.
 Try a waveform preset, change the gain, and move the playhead. The Ember
 and Paper buttons switch the entire gallery's palette.
 
-Run it from the repository root:
+Run it from the repository root. Point the runner at the AliKit revision pinned
+in [`dependencies.lock.json`](dependencies.lock.json) with `-AliKitRoot`, or
+set `ALIKIT_ROOT`:
 
 ```powershell
-.\tools\run_example.ps1 -Example 08_control_gallery
+.\tools\run_example.ps1 -Example 08_control_gallery -AliKitRoot C:\path\to\alicorn-kit
 ```
 
 ```sh
-./tools/run_example.sh 08_control_gallery
+./tools/run_example.sh --alikit-root /path/to/alicorn-kit 08_control_gallery
 ```
 
 The legacy `tools/widget_gallery.ps1` / `tools/widget_gallery.sh` runner still
@@ -30,7 +33,8 @@ application code in this directory.
 | Collections | [`collections.odin`](collections.odin) | A 500-row fixed-height `ui.virtual_list`, connected document tabs with close and dirty states, a drag-reordered list with `Semantic_ID` sources and targets, and an intrinsically measured non-virtualized `scroll_region`. |
 | Layout & surfaces | [`layout_surfaces.odin`](layout_surfaces.odin) | A draggable split with two panes, a shared-track `Grid`, surface-local `positioned_text`, a two-stop gradient, circle and arc surfaces, and a retained geometry surface updated after layout. |
 | Overlays | [`overlays_themes.odin`](overlays_themes.odin) | A modal overlay with application-owned dismissal and focus restoration, a delayed tooltip, persistent notices, a single-level context menu, and native View/Help menus with accelerators. |
-| Motion & themes | [`overlays_themes.odin`](overlays_themes.odin) | Paint-only retained motion, Ember and Paper palettes registered in code, the runtime default, live JSON colors, a typed-style candidate prototype, and a scoped accent override. |
+| Styles & motion | [`overlays_themes.odin`](overlays_themes.odin) | Paint-only retained motion, Ember and Paper palettes registered in code, the runtime default, live JSON colors, a typed-style candidate prototype, and a scoped accent override. |
+| AliKit | [`alikit_showcase.odin`](alikit_showcase.odin) | Live AliKit Segmented Control, Radio Group, Progress (linear and ring), inline Notices card, and modal Dialog. The app owns accepted values; AliKit supplies component behavior and semantics. A shared app-owned corner radius styles both selection components. |
 
 `main.odin` owns the shell: state, section navigation, theme compilation worker,
 menu storage, native menus, smoke mode, and the footer.
@@ -49,7 +53,7 @@ menu storage, native menus, smoke mode, and the footer.
    the positioned ruler and retained geometry stay clipped to their owners.
 5. In **Overlays**, open the dialog and the context menu. The View and
    Help menus also expose the same sections and the About notice.
-6. In **Motion & themes**, switch to **Paper**, then edit
+6. In **Styles & motion**, switch to **Paper**, then edit
    [`theme.json`](theme.json) and choose **Reload theme.json**. Only color values
    may change; the last good palette stays active on parse or structure errors.
    Load the custom JSON theme, adjust the typed-style draft, and choose **Apply
@@ -58,6 +62,10 @@ menu storage, native menus, smoke mode, and the footer.
    description values. Invalid, stale, or unchanged candidates preserve the
    active appearance; accepted candidates update the passive snapshot and work
    counters.
+7. In **AliKit**, change the workspace view and render-quality options, adjust
+   the shared corner radius, scrub progress, dismiss and restore the inline
+   notice, then open the export dialog. Escape cancels and returns focus to its
+   opener; Save preset updates the gallery status.
 
 The gallery's regular scroll regions measure their retained content at the
 resolved viewport width. Virtualized collections continue to provide explicit
@@ -99,11 +107,11 @@ motion does not trigger descriptions just to refresh it.
 ```
 
 `--smoke` describes every section plus the modal once, prints
-`gallery_smoke sections 6 modal true ok true`, and exits with status zero.
+`gallery_smoke sections 7 modal true ok true`, and exits with status zero.
 
 For screenshots and focused review, the example also accepts:
 
-- `--section=N` where `N` is `0` through `5`, the section order above.
+- `--section=N` where `N` is `0` through `6`, the section order above.
 - `--theme=light` to start in Paper, `--theme=default` for the runtime palette,
   or `--theme=custom` for the bundled JSON palette.
 - `--dialog` to open the confirmation modal on the first frame.

@@ -39,12 +39,12 @@ gallery_showcase :: proc(app: ^App, ctx: ^ui.UI) {
 	if ui.panel(ctx, key="signal-source", padding=16, gap=8, radius=12,
 		fill=alicorn.style_color(ctx, .Editor_Background), label="Signal workbench source") {
 		if ui.row(ctx, gap=12, align=.Center, justify=.Space_Between) {
-			gallery_card_title(ctx, "From the source")
+			gallery_card_title(ctx, "One value. Retained paint.")
 			ui.text(ctx, "showcase.odin", font=.Monospace, size=11, color=alicorn.style_color(ctx, .Muted_Text))
 		}
 		ui.text(ctx, `ui.slider_f32(ctx, "Gain", &app.gain, 0, 1, step=0.01)`, font=.Monospace, size=13,
 			color=alicorn.style_color(ctx, .Text))
-		ui.text(ctx, "The slider binds to an Odin value. The chart republishes its geometry when that value changes.",
+		ui.text(ctx, "Move the playhead or shape the signal. Alicorn updates only the retained geometry that changed.",
 			size=12, color=alicorn.style_color(ctx, .Muted_Text))
 	}
 	gallery_foundations(app, ctx)
@@ -58,6 +58,8 @@ gallery_signal_chart :: proc(app: ^App, ctx: ^ui.UI, wide: bool) {
 		style=ui.layout_style(.Column, height=-1 if wide else alicorn.LAYOUT_SIZE_FIT_CONTENT, grow=1 if wide else 0,
 			padding=20, gap=12),
 		shape=alicorn.surface_shape_rounded_corners({top_left=16, top_right=16, bottom_right=16, bottom_left=16}),
+		material=app.kit_gallery_material,
+		physical_height=1.4,
 		gradient=alicorn.surface_gradient_to(alicorn.surface_core_color_role(.Surface)),
 		stroke=alicorn.Paint_Stroke{color=alicorn.style_color(ctx, .Border), width=1},
 		stroke_placement=.Inside)
@@ -116,6 +118,8 @@ gallery_signal_controls :: proc(app: ^App, ctx: ^ui.UI, wide: bool) {
 		height=-1 if wide else alicorn.LAYOUT_SIZE_FIT_CONTENT, padding=18, gap=12, radius=14,
 		justify=.Space_Between if wide else .Start,
 		fill=alicorn.style_color(ctx, .Window_Background),
+		material=app.kit_gallery_material,
+		physical_height=0.8,
 		stroke=ui.border(1, alicorn.style_color(ctx, .Border)), label="Signal controls") {
 		ui.text(ctx, "Signal controls", size=18,
 			text_style=alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_SEMIBOLD})

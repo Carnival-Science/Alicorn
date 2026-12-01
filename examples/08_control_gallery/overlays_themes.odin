@@ -371,7 +371,7 @@ gallery_overlays_section :: proc(app: ^App, ctx: ^ui.UI) {
 
 			if ui.panel(ctx, key=alicorn.key_string("overlays-menu"), padding=12, gap=8, stroke=ui.border(1, alicorn.style_color(ctx, .Border)), radius=8, label="Native menu") {
 				gallery_card_title(ctx, "Native View and Help menus")
-				ui.text(ctx, "View · sections with Primary+1 … Primary+6 shortcuts", size=12)
+				ui.text(ctx, "View · sections with Primary+1 … Primary+7 shortcuts", size=12)
 				ui.text(ctx, "View · Reload theme.json with Primary+R", size=12)
 				ui.text(ctx, "Help · About posts the persistent notice from the app", size=12)
 				ui.text(ctx, "Menu labels and structure are snapshotted by the host; app-owned Action_State is read when the menu opens.",
@@ -582,6 +582,10 @@ gallery_dialog_overlay :: proc(app: ^App, ctx: ^ui.UI) {
 
 gallery_render_overlays :: proc(app: ^App, ctx: ^ui.UI) {
 	if app == nil || ctx == nil { return }
+	if app.kit_dialog_state.open {
+		gallery_alikit_dialog_overlay(app, ctx)
+		return
+	}
 	if app.dialog_open {
 		gallery_dialog_overlay(app, ctx)
 		return

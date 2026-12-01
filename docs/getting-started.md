@@ -63,13 +63,30 @@ To try the native WebGPU host, build all examples and run the native UI
 fixture. On Windows, `build_examples` stages `SDL3.dll` and the shared
 `wgpu_native.dll` beside the executable:
 
+The build includes the Control Gallery, which uses the pinned AliKit source.
+Check it out once from the repository root:
+
+```sh
+mkdir -p .deps
+git clone https://github.com/samanshaiza004/alicorn-kit.git .deps/alicorn-kit
+git -C .deps/alicorn-kit checkout 58e8e0166d8e3f2fc414326ca7fc92c362cfb033
+```
+
+PowerShell:
+
 ```powershell
-.\tools\build_examples.ps1
+New-Item -ItemType Directory -Force .deps | Out-Null
+git clone https://github.com/samanshaiza004/alicorn-kit.git .deps/alicorn-kit
+git -C .deps/alicorn-kit checkout 58e8e0166d8e3f2fc414326ca7fc92c362cfb033
+```
+
+```powershell
+.\tools\build_examples.ps1 -AliKitRoot .deps\alicorn-kit
 .\out\examples\16_native_webgpu_ui.exe
 ```
 
 ```sh
-./tools/build_examples.sh
+ALIKIT_ROOT=.deps/alicorn-kit ./tools/build_examples.sh
 ./out/examples/16_native_webgpu_ui
 ```
 
@@ -182,23 +199,24 @@ The app source is [`examples/02_form/main.odin`](../examples/02_form/main.odin).
 
 The [Control Gallery](../examples/08_control_gallery/README.md) is the fastest
 way to see what Alicorn actually provides. It is one native SDL_GPU example with
-six sections: **Foundations**, **Controls**, **Collections**, **Layout &
-surfaces**, **Overlays & commands**, and **Motion & themes**. Every control is
-usable, and every section lists the source file to copy.
+seven sections, including a live AliKit components showcase. Every control is
+usable, and every section lists the source file to copy. The gallery's exact
+AliKit dependency revision is recorded in its `dependencies.lock.json`.
 
 ```powershell
-.\tools\run_example.ps1 -Example 08_control_gallery
+.\tools\run_example.ps1 -Example 08_control_gallery -AliKitRoot .deps\alicorn-kit
 ```
 
 ```sh
-./tools/run_example.sh 08_control_gallery
+ALIKIT_ROOT=.deps/alicorn-kit ./tools/run_example.sh 08_control_gallery
 ```
 
 Try the form validation, scroll the 500-row virtual list, close a document tab,
 drag a row to reorder it, resize the split panes, open the modal and context menu,
-then switch to the light theme. The gallery also loads
-`examples/08_control_gallery/theme.json`; edit its accent color and choose
-**Reload theme.json** to see live color replacement.
+then switch to the light theme. On **AliKit**, adjust shared component styling,
+scrub linear and ring progress, and exercise the inline notice and dialog. The
+gallery also loads `examples/08_control_gallery/theme.json`; edit its accent
+color and choose **Reload theme.json** to see live color replacement.
 
 The gallery's patterns are collected in [Component recipes](recipes.md). The
 [Retained Motion example](../examples/09_retained_motion/main.odin) focuses on a
@@ -211,11 +229,11 @@ app-owned workers through `ui.run` lifecycle hooks and a scoped virtual list.
 For a bounded check of every gallery section plus the modal, pass `--smoke`:
 
 ```powershell
-.\tools\run_example.ps1 -Example 08_control_gallery -AppArgs @('--smoke')
+.\tools\run_example.ps1 -Example 08_control_gallery -AliKitRoot .deps\alicorn-kit -AppArgs @('--smoke')
 ```
 
 ```sh
-./tools/run_example.sh 08_control_gallery --smoke
+ALIKIT_ROOT=.deps/alicorn-kit ./tools/run_example.sh 08_control_gallery --smoke
 ```
 
 ## If Odin is not on `PATH`

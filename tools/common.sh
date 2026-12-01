@@ -47,6 +47,30 @@ EOF
 	printf '%s\n' "$resolved"
 }
 
+alicorn_resolve_alikit_root() {
+	requested=${1-}
+	repo_root=${2-}
+	for candidate in "$requested" "${ALIKIT_ROOT:-}" "$repo_root/.deps/alicorn-kit" "$(dirname -- "$repo_root")/alicorn-kit"; do
+		[ -n "$candidate" ] || continue
+		case "$candidate" in
+			/*) ;;
+			*) candidate=$repo_root/$candidate ;;
+		esac
+		if [ -f "$candidate/progress/progress.odin" ] &&
+		   [ -f "$candidate/dialog/dialog.odin" ]; then
+			candidate=$(CDPATH='' cd -- "$candidate" && pwd -P) || return 1
+			printf '%s\n' "$candidate"
+			return 0
+		fi
+	done
+	cat >&2 <<'EOF'
+AliKit source was not found. The Control Gallery imports AliKit's progress,
+segmented, radio_group, notices, and dialog packages. Pass --alikit-root PATH,
+set ALIKIT_ROOT, or check out the pinned dependency at .deps/alicorn-kit.
+EOF
+	return 1
+}
+
 # AccessKit and static wgpu-native each ship a Rust runtime that defines
 # rust_eh_personality. macOS ld64 rejects the duplicate symbol, so native
 # consumers link Odin's shared wgpu-native dylib instead, matching the Windows

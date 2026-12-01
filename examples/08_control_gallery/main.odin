@@ -29,9 +29,14 @@ import "core:time"
 import alicorn "alicorn:runtime"
 import theme "alicorn:theme"
 import ui "alicorn:ui"
+import kit_dialog "alikit:dialog"
+import kit_notices "alikit:notices"
+import kit_progress "alikit:progress"
+import kit_radio "alikit:radio_group"
+import kit_segmented "alikit:segmented"
 
 GALLERY_THEME_PATH :: "examples/08_control_gallery/theme.json"
-GALLERY_SECTION_COUNT :: 6
+GALLERY_SECTION_COUNT :: 7
 GALLERY_RECORD_COUNT :: 500
 GALLERY_ROW_HEIGHT :: 28
 GALLERY_TWO_COLUMN_WIDTH :: f32(1000)
@@ -49,6 +54,7 @@ GALLERY_ACTION_LAYOUT :: alicorn.Action_ID(0x181104)
 GALLERY_ACTION_OVERLAYS :: alicorn.Action_ID(0x181105)
 GALLERY_ACTION_MOTION :: alicorn.Action_ID(0x181106)
 GALLERY_ACTION_RELOAD_THEME :: alicorn.Action_ID(0x181107)
+GALLERY_ACTION_ALIKIT :: alicorn.Action_ID(0x181108)
 GALLERY_ACTION_ABOUT :: alicorn.Action_ID(0x181201)
 GALLERY_ACTION_RENAME :: alicorn.Action_ID(0x181301)
 GALLERY_ACTION_DUPLICATE :: alicorn.Action_ID(0x181302)
@@ -61,6 +67,7 @@ Section :: enum u8 {
 	Layout,
 	Overlays,
 	Motion,
+	AliKit,
 	Count,
 }
 
@@ -139,10 +146,11 @@ GALLERY_SECTION_TITLES := [GALLERY_SECTION_COUNT]string{
 	"Collections",
 	"Layout & surfaces",
 	"Overlays",
-	"Motion & themes",
+	"Styles & motion",
+	"AliKit components",
 }
 GALLERY_SECTION_TAB_LABELS := [GALLERY_SECTION_COUNT]string{
-	"Overview", "Controls", "Lists", "Layout", "Dialogs", "Motion",
+	"Overview", "Controls", "Lists", "Layout", "Dialogs", "Styles", "AliKit",
 }
 
 GALLERY_ICONS := [15]Icon_Caption{
@@ -197,6 +205,21 @@ App :: struct {
 	button_clicks: int,
 	icon_clicks:   int,
 	search_selected: bool,
+
+	// Live AliKit component state: the application owns accepted values while
+	// each component owns its transient focus and presentation state.
+	kit_progress_bar:  kit_progress.State,
+	kit_progress_ring: kit_progress.State,
+	kit_progress_value: f32,
+	kit_segmented_state: kit_segmented.State,
+	kit_segmented_value: u64,
+	kit_radio_state: kit_radio.State,
+	kit_radio_value: u64,
+	kit_component_radius: f32,
+	kit_dialog_state: kit_dialog.State,
+	kit_notice_state: kit_notices.State,
+	kit_notice_visible: bool,
+	kit_gallery_material: alicorn.Material_ID,
 
 	selected_record: int,
 	record_count:    int,
@@ -277,7 +300,7 @@ App :: struct {
 	pending_theme_ready: bool,
 
 	// Native menu storage is borrowed for the host session.
-	menu_view_items: [8]alicorn.Menu_Item,
+	menu_view_items: [9]alicorn.Menu_Item,
 	menu_help_items: [1]alicorn.Menu_Item,
 	menus:           [2]alicorn.Menu,
 
@@ -909,6 +932,7 @@ gallery_menu_command :: proc(app: ^App, rt: ^alicorn.Runtime, command: alicorn.A
 	case GALLERY_ACTION_LAYOUT: gallery_set_section(app, rt, .Layout)
 	case GALLERY_ACTION_OVERLAYS: gallery_set_section(app, rt, .Overlays)
 	case GALLERY_ACTION_MOTION: gallery_set_section(app, rt, .Motion)
+	case GALLERY_ACTION_ALIKIT: gallery_set_section(app, rt, .AliKit)
 	case GALLERY_ACTION_RELOAD_THEME:
 		app.theme_choice_explicit = false
 		gallery_start_compile(app)
@@ -951,6 +975,7 @@ gallery_section_content :: proc(app: ^App, ctx: ^ui.UI) {
 		case .Layout: gallery_layout(app, ctx)
 		case .Overlays: gallery_overlays_section(app, ctx)
 		case .Motion: gallery_motion_themes(app, ctx)
+		case .AliKit: gallery_alikit_components(app, ctx)
 		case .Count:
 		}
 	}
@@ -1008,18 +1033,19 @@ gallery_navigation :: proc(app: ^App, ctx: ^ui.UI) {
 
 gallery_header :: proc(app: ^App, ctx: ^ui.UI) {
 	compact_height := ctx.runtime.viewport.h < GALLERY_COMPACT_HEIGHT
-	header_height := f32(62) if !compact_height else 48
+	header_height := f32(70) if !compact_height else 48
 	icon_extent := f32(42) if !compact_height else 34
-	title_size := f32(26) if !compact_height else 22
+	title_size := f32(27) if !compact_height else 22
 	if ui.row(ctx, key="gallery-header", height=header_height, gap=13, align=.Center) {
 		if ctx.runtime.viewport.w >= 460 {
-			if ui.panel(ctx, width=icon_extent, height=icon_extent, radius=10, align=.Center, justify=.Center,
-				fill=alicorn.style_color(ctx, .Subtle_Surface), label="Alicorn") {
-				_ = ui.icon(ctx, .Terminal, size=icon_extent*0.55, color_role=.Accent)
+			if ui.panel(ctx, width=icon_extent, height=icon_extent, radius=13, align=.Center, justify=.Center,
+				fill=alicorn.style_color(ctx, .Subtle_Surface), material=app.kit_gallery_material,
+				physical_height=1, label="Alicorn") {
+				_ = ui.icon(ctx, .Radio_Selected, size=icon_extent*0.55, color_role=.Accent)
 			}
 		}
 		if ui.column(ctx, grow=1, gap=1) {
-			ui.text(ctx, "Alicorn", size=12, color=alicorn.style_color(ctx, .Accent),
+			ui.text(ctx, "ALICORN  /  NATIVE UI", size=10, color=alicorn.style_color(ctx, .Accent),
 				text_style=alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_SEMIBOLD, overflow=.Ellipsis})
 			ui.text(ctx, "Control Gallery", size=title_size,
 				text_style=alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_BOLD, overflow=.Ellipsis})
@@ -1042,10 +1068,10 @@ gallery_footer :: proc(ctx: ^ui.UI, compact: bool) {
 	text_size := f32(11) if !compact else 10
 	if ui.row(ctx, height=height, gap=12, align=.Center) {
 		muted := alicorn.style_color(ctx, .Muted_Text)
-		shortcut :: "⌘1–6" when ODIN_OS == .Darwin else "Ctrl+1–6"
+		shortcut :: "⌘1–7" when ODIN_OS == .Darwin else "Ctrl+1–7"
 		ui.text(ctx, shortcut + "  Switch sections", size=text_size, color=muted,
 			style=ui.layout_style(.Row, grow=1), text_style=alicorn.Text_Style{overflow=.Ellipsis})
-		ui.text(ctx, "SDL_GPU", size=text_size, font=.Monospace, color=muted)
+		ui.text(ctx, "ODIN  ·  SDL_GPU", size=text_size, font=.Monospace, color=muted)
 	}
 }
 
@@ -1153,6 +1179,17 @@ gallery_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	}
 	app.surface_theme = alicorn.style_theme_register(rt, surface_theme)
 
+	// One subtle analytic material is reused by the hero and showcase cards.
+	// Flat controls keep their default zero-cost recipes.
+	app.kit_gallery_material = alicorn.style_material_register(rt, alicorn.Style_Material{
+		kind=.Analytic_Relief,
+		bevel_width=1.2,
+		bevel_strength=0.24,
+		inner_shadow_strength=0.08,
+		outer_shadow_strength=0.18,
+		outer_shadow_radius=5,
+	})
+
 	if app.theme_path != "" {
 		gallery_theme_status_set(app, "Preparing the custom theme from theme.json…")
 	} else {
@@ -1221,13 +1258,14 @@ gallery_stop :: proc(app: ^App) {
 }
 
 gallery_install_menus :: proc(app: ^App) {
-	app.menu_view_items = [8]alicorn.Menu_Item{
+	app.menu_view_items = [9]alicorn.Menu_Item{
 		{kind=.Command, command=GALLERY_ACTION_OVERVIEW, label="Overview", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'1', {.Primary}}},
 		{kind=.Command, command=GALLERY_ACTION_CONTROLS, label="Controls", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'2', {.Primary}}},
 		{kind=.Command, command=GALLERY_ACTION_COLLECTIONS, label="Collections", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'3', {.Primary}}},
 		{kind=.Command, command=GALLERY_ACTION_LAYOUT, label="Layout & surfaces", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'4', {.Primary}}},
 		{kind=.Command, command=GALLERY_ACTION_OVERLAYS, label="Overlays & commands", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'5', {.Primary}}},
 		{kind=.Command, command=GALLERY_ACTION_MOTION, label="Motion & themes", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'6', {.Primary}}},
+		{kind=.Command, command=GALLERY_ACTION_ALIKIT, label="AliKit components", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'7', {.Primary}}},
 		{kind=.Separator},
 		{kind=.Command, command=GALLERY_ACTION_RELOAD_THEME, label="Reload theme.json", state=alicorn.Action_State{enabled=true}, shortcut=alicorn.Menu_Shortcut{'R', {.Primary}}},
 	}
@@ -1250,6 +1288,11 @@ main :: proc() {
 		selected_order=0,
 		active_doc=0,
 		motion_choice=0,
+		kit_progress_value=64,
+		kit_segmented_value=1,
+		kit_radio_value=2,
+		kit_component_radius=10,
+		kit_notice_visible=true,
 		theme_choice=.Ember,
 		theme_choice_explicit=true,
 		typed_style_active=Gallery_Typed_Style{

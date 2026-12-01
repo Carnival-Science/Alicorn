@@ -9,14 +9,20 @@ import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 
 gallery_section_intro :: proc(ctx: ^ui.UI, title, description: string) {
-	ui.text(ctx, title, size=22, text_style=alicorn.Text_Style{
-		font_weight=alicorn.FONT_WEIGHT_SEMIBOLD,
-	})
-	ui.text(ctx, description, size=13, color=alicorn.style_color(ctx, .Muted_Text))
+	if ui.column(ctx, key=ui.key_string("gallery-section-intro"), gap=4) {
+		ui.text(ctx, "ALICORN  /  INTERACTIVE SHOWCASE", size=10,
+			color=alicorn.style_color(ctx, .Accent),
+			text_style=alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_SEMIBOLD})
+		ui.text(ctx, title, size=25, text_style=alicorn.Text_Style{
+			font_weight=alicorn.FONT_WEIGHT_BOLD,
+		})
+		ui.text(ctx, description, size=13, color=alicorn.style_color(ctx, .Muted_Text),
+			text_style=alicorn.Text_Style{overflow=.Wrap})
+	}
 }
 
 gallery_card_title :: proc(ctx: ^ui.UI, title: string) {
-	ui.text(ctx, title, size=14, text_style=alicorn.Text_Style{
+	ui.text(ctx, title, size=15, text_style=alicorn.Text_Style{
 		font_weight=alicorn.FONT_WEIGHT_SEMIBOLD,
 	})
 }
