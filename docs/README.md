@@ -3,7 +3,7 @@
 The published documentation site is
 <https://carnival-science.github.io/alicorn-website/>. It includes the guide,
 the reference, the research records, and the AliKit component catalog. The site
-is maintained in the private
+is maintained in the separate
 [Carnival-Science/alicorn-website](https://github.com/Carnival-Science/alicorn-website)
 repository; component pages are authored in `alicorn-kit` and synced there at a
 pinned revision. This repository keeps the former `/Alicorn/` Pages URL as a
@@ -21,6 +21,9 @@ since v0.2.3.
 
 - [Progressive application guide](guide.md) — build interfaces from basic
   controls through native integration and accessibility.
+- [Layout guide](layout.md) — choose Row, Column, grow, compression,
+  fit-content, Grid, Split, adaptive regions, positioned children, scrolling,
+  and virtualization by the problem you need to solve.
 - [Component recipes](recipes.md) — copyable patterns behind the live
   [Control Gallery](../examples/08_control_gallery/README.md): forms,
   virtualization, tabs, drag reorder, split/Grid layout, positioned text,
@@ -80,9 +83,9 @@ since v0.2.3.
   paint stream; a broader per-owner GPU buffer cache remains pending matched
   Scratchpad measurements.
 - [#109 typed sizing research](research/issue-109-completion-plan.md) —
-  v0.3.0 follow-up research. v0.2.x includes only the already merged fixed,
-  fit-height, and definite-parent percentage-width work; broader layout
-  resizing remains deferred.
+  v0.3.0 follow-up research. v0.2.x includes fixed sizing, bounded fit-content
+  width and height for Row/Column Containers, and definite-parent percentage
+  width; broader allocated-parent sizing relationships remain deferred.
 
 ## Platform status and validation
 

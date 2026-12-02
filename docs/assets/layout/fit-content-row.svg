@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 280" role="img" aria-labelledby="title desc">
+  <title id="title">Fit-content Row height and child stretch</title>
+  <desc id="desc">A fit-content Row measures to the tallest content at 84 units. An unspecified-height child stretches to that height, while a child explicitly set to fit-content remains 52 units tall.</desc>
+  <rect width="900" height="280" rx="18" fill="#f7f3eb"/>
+  <text x="36" y="42" fill="#29231f" font-family="system-ui, sans-serif" font-size="22" font-weight="650">The Row hugs its tallest content</text>
+  <text x="36" y="68" fill="#76675c" font-family="system-ui, sans-serif" font-size="15">Default align=.Stretch fills an unspecified child height; explicit FIT_CONTENT keeps the child's natural height.</text>
+  <rect x="105" y="98" width="690" height="142" rx="12" fill="#fffdf8" stroke="#8e77b7" stroke-width="3"/>
+  <rect x="145" y="127" width="270" height="84" rx="9" fill="#cce5d8"/>
+  <rect x="485" y="159" width="270" height="52" rx="9" fill="#f1d7bd"/>
+  <text x="280" y="153" text-anchor="middle" fill="#29231f" font-family="system-ui, sans-serif" font-size="16" font-weight="600">height = -1 · stretches to 84</text>
+  <text x="620" y="190" text-anchor="middle" fill="#29231f" font-family="system-ui, sans-serif" font-size="16" font-weight="600">FIT_CONTENT · stays 52</text>
+  <text x="72" y="153" fill="#76675c" font-family="system-ui, sans-serif" font-size="14">84</text>
+  <text x="72" y="193" fill="#76675c" font-family="system-ui, sans-serif" font-size="14">52</text>
+  <text x="36" y="263" fill="#76675c" font-family="system-ui, sans-serif" font-size="15">Positioned children and unrealized virtual rows do not contribute to fit-content measurement.</text>
+</svg>

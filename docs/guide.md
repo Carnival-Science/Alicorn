@@ -13,7 +13,8 @@ uses the same Runtime as the detailed API below.
 1. **Text, buttons, and application state:** `ui.text`, `ui.button`, and
    `ui.run`; state remains in your struct.
 2. **Containers and layout:** `ui.row`, `ui.column`, and `ui.panel` provide
-   scoped layout, while `ui.box` describes a leaf surface.
+   scoped layout, while `ui.box` describes a leaf surface. See the dedicated
+   [layout guide](layout.md) for choosing a layout model by the problem.
 3. **Repeated data:** pass stable keys for items that can move or be inserted.
 4. **Scrolling and virtual collections:** use `ui.virtual_list` for a
    fixed-height collection larger than its viewport.
@@ -955,7 +956,7 @@ if valid && ui.layout(ctx, form_style, label="Form") {
 }
 ```
 
-`ui.logical` accepts a finite nonnegative logical extent. `fit_content` is currently supported for height and maps to the existing fit-content sentinel; `expand` maps to the existing weighted main-axis grow value. Min/max slots accept fixed extents only. Invalid bounds, nonfinite values, or conflicting values in the base `Layout_Style` return `valid=false`; they are not silently normalized. Aspect ratios remain deferred.
+`ui.logical` accepts a finite nonnegative logical extent. `fit_content` maps to the existing fit-content sentinel for width or height; the supported container and parent-constraint rules are described in the [layout guide](layout.md#size-a-container-to-its-contents). `expand` maps to the existing weighted main-axis grow value. Min/max slots accept fixed extents only. Invalid bounds, nonfinite values, or conflicting values in the base `Layout_Style` return `valid=false`; they are not silently normalized. Aspect ratios remain deferred.
 
 Standard controls also have theme-provided preferred and minimum target heights. They apply when height is omitted; measured text and vertical content padding can increase the result. A deliberate `height=` still overrides the theme target; `min_height=` can enforce a stricter application minimum, and `max_height=` can cap the implicit theme target. See [theme control metrics](themes.md#control-metrics).
 

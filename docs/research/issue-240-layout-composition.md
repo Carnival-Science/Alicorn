@@ -32,9 +32,11 @@ and parent constraints still cap the measured result.
 7. Text scale and width changes are measurement inputs; shrinking, growing, and
    resizing must match a fresh runtime for the same final tree.
 
-Content-sized width remains out of scope. Leaf `Custom_Surface` products do not
-contain layout children; `surface_begin` is a semantic surface over an ordinary
-Container and participates in these rules.
+Content-sized width was out of scope for this issue's original decision. The
+[#276 follow-up](#follow-up-276) below later added bounded content width on Row
+and Column Containers; general constraint solving remains out of scope. Leaf
+`Custom_Surface` products do not contain layout children; `surface_begin` is a
+semantic surface over an ordinary Container and participates in these rules.
 
 ## Conformance matrix
 
@@ -170,6 +172,10 @@ child to its sibling. #276 adds two bounded rules in the same tree-shaped style:
 General constraint solving remains out of scope.
 
 ## Follow-up (original)
+
+This was the requested next step before #276. The bounded width behavior and
+fit-content Row stretch were added in that follow-up; the remaining consumer
+validation and general constraint-solving work stay separate.
 
 Restore access to the pinned AccessKit dependency, then run the public UI
 helper fixture and full `./tools/test.sh` suite. Exercise the same rules in

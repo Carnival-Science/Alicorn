@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 250" role="img" aria-labelledby="title desc">
+  <title id="title">Grow divides surplus space by weight</title>
+  <desc id="desc">A 590-unit row has 8 units of padding, two 8-unit gaps, a fixed 100-unit child, and two growers. The remaining 458 units are split in a 1-to-2 ratio: about 153 and 305 units.</desc>
+  <rect width="900" height="250" rx="18" fill="#f7f3eb"/>
+  <text x="36" y="42" fill="#29231f" font-family="system-ui, sans-serif" font-size="22" font-weight="650">590 units available to the Row</text>
+  <text x="36" y="68" fill="#76675c" font-family="system-ui, sans-serif" font-size="15">Padding and gaps are taken out before grow weights divide the remaining space.</text>
+  <rect x="36" y="94" width="828" height="82" rx="10" fill="#fffdf8" stroke="#c8b6a7" stroke-width="2"/>
+  <rect x="48" y="106" width="140" height="58" rx="7" fill="#d8e4f2"/>
+  <rect x="198" y="106" width="214" height="58" rx="7" fill="#cce5d8"/>
+  <rect x="422" y="106" width="430" height="58" rx="7" fill="#b8dbc9"/>
+  <text x="118" y="141" text-anchor="middle" fill="#29231f" font-family="system-ui, sans-serif" font-size="16" font-weight="600">fixed 100</text>
+  <text x="305" y="141" text-anchor="middle" fill="#29231f" font-family="system-ui, sans-serif" font-size="16" font-weight="600">grow 1 · ≈153</text>
+  <text x="637" y="141" text-anchor="middle" fill="#29231f" font-family="system-ui, sans-serif" font-size="16" font-weight="600">grow 2 · ≈305</text>
+  <text x="36" y="211" fill="#76675c" font-family="system-ui, sans-serif" font-size="15">The weights describe a ratio of surplus space, not percentages of the parent.</text>
+</svg>
