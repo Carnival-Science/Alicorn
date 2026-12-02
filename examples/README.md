@@ -30,7 +30,7 @@ Install Odin and the native prerequisites from
 | 16 | [Native WebGPU UI](16_native_webgpu_ui/main.odin) | Opt-in `webgpu.run` (`alicorn:ui/webgpu`) using SDL3 input and the shared Hosted_Runtime/WebGPU surface presenter, with an app-owned wake callback probe |
 | 17 | [Browser WebGPU UI](17_browser_webgpu_ui/main.odin) | `ui.run` on `js_wasm32` with async WebGPU bootstrap, browser input, and demand-driven frames |
 | 18 | [Composable Select Parts](18_composable_select_parts/main.odin) | A copyable userland Select: custom trigger/row parts, semantic List_Box groups, virtual reveal, modal keyboard/type-ahead input, focus restoration, and an application-owned pinned Recent group |
-| 19 | [Browser AliKit Showcase](19_browser_alikit_showcase/README.md) | Real AliKit selection, progress, notice, and dialog packages on the shared native/browser `ui.run` surface |
+| 19 | [Browser AliKit Showcase](19_browser_alikit_showcase/README.md) | Real AliKit selection, progress, notice, and dialog packages on the shared native/browser WebGPU renderer |
 
 Run a lesson from the repository root. The runner resolves Odin and native
 linker dependencies, builds the selected program, and launches it:
@@ -147,10 +147,10 @@ build. Program arguments follow the example name on the shell runner and use
 
 ## Opt-in WebGPU examples
 
-`15_webgpu_feasibility`, `16_native_webgpu_ui`, and `17_browser_webgpu_ui`
-use the WebGPU renderer. (`15_host_owned_sdl_gpu` is the SDL_GPU host-owned
-presentation lesson.) The WebGPU examples are not part of the default
-`run_example` set and need the pinned wgpu-native `v29.0.1.1` runtime described
+`15_webgpu_feasibility`, `16_native_webgpu_ui`, `17_browser_webgpu_ui`, and
+`19_browser_alikit_showcase` use the WebGPU renderer. (`15_host_owned_sdl_gpu`
+is the SDL_GPU host-owned presentation lesson.) These examples are opt-in and
+need the pinned wgpu-native `v29.0.1.1` runtime described
 in [Getting Started](../docs/getting-started.md#native-webgpu-builds-are-opt-in-and-need-wgpu-native).
 Build them with `tools/build_examples.ps1` or `tools/build_examples.sh`, which
 pass `-define:WGPU_SHARED=true` for example 16; on Windows the script also
@@ -185,8 +185,9 @@ and a hosted package build is not physical-GPU acceptance evidence.
 
 Examples 17 and 19 have browser build scripts and must be served over localhost
 because WebGPU requires a secure context. Example 19 also builds as a native
-lesson through `tools/build_examples`; its browser script compiles the same
-Odin/AliKit composition for `js_wasm32`. See the
+WebGPU lesson through `tools/build_examples`; its native entry uses
+`ui/webgpu.run`, and its browser entry compiles the same Odin/AliKit composition
+for `js_wasm32`. See the
 [`17_browser_webgpu_ui/README.md`](17_browser_webgpu_ui/README.md) and
 [`19_browser_alikit_showcase/README.md`](19_browser_alikit_showcase/README.md).
 

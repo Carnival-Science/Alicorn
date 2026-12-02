@@ -39,7 +39,7 @@ App :: struct {
 
 app: App
 
-render :: proc(state: ^App, ctx: ^ui.UI) {
+render_content :: proc(state: ^App, ctx: ^ui.UI) {
 	if ui.column(ctx, key=ui.key_string("browser-alikit-root"), padding=24, gap=14) {
 		ui.text(ctx, "AliKit · shared WebGPU", size=25,
 			text_style=alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_SEMIBOLD})
@@ -158,6 +158,23 @@ render :: proc(state: ^App, ctx: ^ui.UI) {
 	show_dialog(state, ctx)
 }
 
+// The native entry uses the same renderer content behind an application-owned
+// root because ui/webgpu.run preserves that authoring contract. The browser
+// ui.run entry supplies its root through the shared browser host.
+render_native :: proc(state: ^App, ctx: ^ui.UI) {
+	if alicorn.container_begin(
+		ctx,
+		.Root,
+		label="browser-alikit-native-root",
+		key="browser-alikit-native-root",
+		style=ui.layout_style(.Column, grow=1),
+	) == 0 {
+		return
+	}
+	render_content(state, ctx)
+	alicorn.container_end(ctx)
+}
+
 show_dialog :: proc(state: ^App, ctx: ^ui.UI) {
 	visible, event := kit_dialog.begin(
 		ctx,
@@ -229,14 +246,4 @@ quality_name :: proc(value: u64) -> string {
 	case:
 		return "Fast"
 	}
-}
-
-main :: proc() {
-	app = App{
-		view_value=1,
-		quality_value=2,
-		progress_value=58,
-		notice_visible=true,
-	}
-	ui.run(&app, render, title="AliKit · WebGPU showcase")
 }

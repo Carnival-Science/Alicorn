@@ -70,8 +70,8 @@ For focused work:
 The default checks never compile wgpu-native. WebGPU-specific work adds:
 
 ```powershell
-# Builds every example; example 16 uses -define:WGPU_SHARED=true and stages
-# SDL3.dll plus wgpu_native.dll in out\examples\.
+# Builds every example; WebGPU examples 16 and 19 use -define:WGPU_SHARED=true
+# and stage SDL3.dll plus wgpu_native.dll in out\examples\.
 .\tools\build_examples.ps1
 # Proves an SDL_GPU consumer builds and smokes when wgpu-native is unavailable.
 .\tools\test_sdl_gpu_without_wgpu_native.ps1
@@ -92,8 +92,9 @@ Browser host code is exercised with `odin check ... -target:js_wasm32` and the
 Node tests `tools/test_web_scheduler.js` and `tools/test_webgpu_ui_host.js`.
 Examples 17 and 19 have `build.ps1`/`build.sh` scripts that stage localhost
 pages; WebGPU requires a secure context. Example 19 builds against the AliKit
-revision in its shared dependencies lock and exercises AliKit controls through
-the same `ui.run` composition on native and browser hosts.
+revision in its shared dependencies lock and exercises the same AliKit
+composition through `ui/webgpu.run` on the native SDL3 WebGPU host and `ui.run`
+on the browser WebGPU host.
 
 The JS/WASM target excludes runtime test files that import `core:testing` with
 `#+build !js`. `core:testing` currently reaches native-only `core:os` code when

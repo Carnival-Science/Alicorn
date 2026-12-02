@@ -19,9 +19,10 @@ try {
 		$Output = Join-Path $OutputRoot ($Example.Name + '.exe')
 		Write-Host "Building example $($Example.Name)"
 		$ExampleArguments = @()
-		if ($Example.Name -eq '16_native_webgpu_ui') {
+		if ($Example.Name -eq '16_native_webgpu_ui' -or $Example.Name -eq '19_browser_alikit_showcase') {
 			# AccessKit's Rust static library and Odin's static wgpu-native both
-			# define rust_eh_personality. Use Odin's bundled shared WGPU library.
+			# define rust_eh_personality. WebGPU examples use Odin's bundled shared
+			# WGPU library.
 			$ExampleArguments += '-define:WGPU_SHARED=true'
 		}
 		if ($Example.Name -eq '08_control_gallery' -or $Example.Name -eq '19_browser_alikit_showcase') {
@@ -29,7 +30,7 @@ try {
 		}
 		& $Odin build (Join-Path 'examples' $Example.Name) "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) @ExampleArguments "-out:$Output"
 		if ($LASTEXITCODE -ne 0) { throw "Example build failed: $($Example.Name) (exit $LASTEXITCODE)" }
-		if ($Example.Name -eq '16_native_webgpu_ui') {
+		if ($Example.Name -eq '16_native_webgpu_ui' -or $Example.Name -eq '19_browser_alikit_showcase') {
 			$OdinRoot = Split-Path -Parent $Odin
 			$SDL3Dll = Join-Path $OdinRoot 'vendor\sdl3\SDL3.dll'
 			$WgpuDll = Join-Path $OdinRoot 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
