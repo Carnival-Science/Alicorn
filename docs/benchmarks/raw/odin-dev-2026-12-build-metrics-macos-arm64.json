@@ -1,0 +1,47 @@
+{
+  "source": {
+    "alicorn": "58bdfa085a569dee76d6620e06561bc54491c1b4",
+    "scratchpad": "3ed4b260eabe677990e48c4c1b7ad26fd22e4171",
+    "caliber": "197cd964cc7265bc60df599a6b8562eac7c75f3a"
+  },
+  "host": {
+    "platform": "macOS 27.2.1",
+    "architecture": "arm64",
+    "hardware": "Apple Silicon T8103 MacBook Air",
+    "go": "go1.27.2"
+  },
+  "compilers": {
+    "nov": "dev-2026-11:9a6991685",
+    "dec": "dev-2026-12-nightly:709b1cf"
+  },
+  "direct_builds": {
+    "ordinary_path": {
+      "nov": [
+        {"run": 1, "wall_seconds": 43.105, "odin_child_maxrss_bytes": 711196672, "output_bytes": 4106680},
+        {"run": 2, "wall_seconds": 33.640, "odin_child_maxrss_bytes": 799735808, "output_bytes": 4106680}
+      ],
+      "dec": [
+        {"run": 1, "wall_seconds": 55.015, "odin_child_maxrss_bytes": 538755072, "output_bytes": 4116296},
+        {"run": 2, "wall_seconds": 27.531, "odin_child_maxrss_bytes": 917012480, "output_bytes": 4116296},
+        {"run": 3, "wall_seconds": 26.862, "odin_child_maxrss_bytes": 907788288, "output_bytes": 4116296}
+      ]
+    },
+    "layout_composition": {
+      "nov": {"wall_seconds": 28.416, "odin_child_maxrss_bytes": 402161664, "output_bytes": 3568520},
+      "dec": {"wall_seconds": 27.708, "odin_child_maxrss_bytes": 429490176, "output_bytes": 3542008}
+    }
+  },
+  "scratchpad_release_builds": {
+    "nov_first_observed": {"wall_seconds": 289.89, "output_bytes": 9361488, "cache_state": "Go/Rust build caches were being populated"},
+    "dec_first_observed": {"wall_seconds": 107.84, "output_bytes": 9466592, "cache_state": "Go/Rust build caches were already warm"},
+    "nov_matched_warm": {"wall_seconds": 130.70, "output_bytes": 9361488},
+    "dec_matched_warm": {"wall_seconds": 124.05, "output_bytes": 9466592}
+  },
+  "measurement_notes": [
+    "Direct Odin builds used -o:speed and identical source, collections, and linker arguments.",
+    "odin_child_maxrss_bytes is RUSAGE_CHILDREN from one Python parent per direct compiler invocation.",
+    "Odin exposed no clean command or documented cache reset; first observed is not claimed as a proven cold-cache build.",
+    "Full app builds used shared GOCACHE and matched TMPDIR for the warm pair. They are one sample per compiler.",
+    "macOS /usr/bin/time -l failed to read kern.clockrate and did not emit its memory summary."
+  ]
+}

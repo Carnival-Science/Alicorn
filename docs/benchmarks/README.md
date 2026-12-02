@@ -6,6 +6,12 @@ without crowding the project’s user and contributor guides.
 
 ## Reports
 
+- [Odin dev-2026-12 performance rebaseline — macOS arm64](odin-dev-2026-12-rebaseline-macos-arm64.md)
+  — compiler-only comparison on one Alicorn source revision, covering ordinary
+  Scratchpad-shaped traces, deep constrained layouts, 10k-node retained work,
+  matched warm application builds, and executable size. Native GUI startup
+  remains unmeasured in the headless environment.
+
 - [Deferred system fallback faces — Issue #172 phase 2, Windows (2026-11-22)](native-startup-deferred-fallback-windows-2026-11-22.md)
   — paired A/B of deferring the DirectWrite/optional fallback stack to the
   first shaping miss: −117 to −119 ms fonts phase and −69 MiB runtime requested
