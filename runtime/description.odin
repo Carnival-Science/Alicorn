@@ -26,16 +26,56 @@ push_identity_scope :: proc(rt: ^Runtime, id: Node_ID, label: string, kind: u8, 
 	append(&rt.identity_key_pair, pair)
 }
 
+// identity_description_key recovers the item key of an emitted description
+// for identity diagnostics. Keyed emissions record the key kind; the plain
+// emission path records only an explicit string key.
+identity_description_key :: proc(d: ^Description) -> UI_Key {
+	switch d.identity_key_kind {
+	case 1: return d.key
+	case 2: return d.identity_key_u64
+	case 3: return d.identity_key_pair
+	}
+	if d.explicit_key { return d.key }
+	return UI_Unkeyed{}
+}
+
 // identity_first_declaration rebuilds the first declaration of a repeated
-// node identity from the duplicate's declaration (#283). A node ID hashes
-// the identity parent, the complete source site and the key, so a duplicate
-// shares all of them, and its identity parent fixes the enclosing scope state.
-// Only the label and node kind can differ, and rt.seen records exactly those.
-identity_first_declaration :: proc(duplicate: Identity_Declaration, first: Identity_First_Node) -> Identity_Declaration {
-	result := duplicate
-	result.label = first.label
-	result.node_kind = first.node_kind
-	return result
+// node identity (#283). rt.seen keeps the first node's identity parent and
+// pending index; its pending description still holds the site, label, kind
+// and key. When the identity parent, site and key all equal the repeated
+// declaration's, both declarations hashed identical inputs, so they also
+// share the scope state, and the result equals the declaration as it was
+// first made. Otherwise two different declarations produced the same 64-bit
+// hash: collision is true, the first declaration reports its own site, key,
+// label, kind and identity parent, and its scope state is unknown.
+identity_first_declaration :: proc(
+	rt: ^Runtime,
+	duplicate: Identity_Declaration,
+	first: Identity_First_Node,
+) -> (result: Identity_Declaration, collision: bool) {
+	result = duplicate
+	index := int(first.pending_index)
+	// The index is recorded when the first node is declared, and rt.pending
+	// only grows during a pass.
+	if index >= len(rt.pending) || rt.pending[index].kind != .Description {
+		return result, false
+	}
+	d := &rt.pending[index].description
+	result.label = d.label
+	result.node_kind = d.kind
+	first_key := identity_description_key(d)
+	if first.identity_parent == duplicate.parent && d.site == duplicate.source && first_key == duplicate.key {
+		return result, false
+	}
+	result.source = d.site
+	result.key = first_key
+	result.parent = first.identity_parent
+	result.scope_depth = -1
+	result.scope_key_kind = 0
+	result.scope_key_text = ""
+	result.scope_key_u64 = 0
+	result.scope_key_pair = {}
+	return result, true
 }
 
 identity_declaration :: proc(
@@ -88,6 +128,12 @@ identity_declaration_text :: proc(rt: ^Runtime, declaration: Identity_Declaratio
 		fmt.sbprintf(&sb, " node-kind=%v label=%q", declaration.node_kind, declaration.label)
 	} else if declaration.label != "" {
 		fmt.sbprintf(&sb, " label=%q", declaration.label)
+	}
+	if declaration.scope_depth < 0 {
+		// A colliding first declaration keeps no scope state (#283).
+		fmt.sbprintf(&sb, " identity-parent=%d scope-depth=unknown scope-leaf=unknown item-key=", declaration.parent)
+		append_identity_key_text(&sb, declaration.key)
+		return strings.to_string(sb)
 	}
 	fmt.sbprintf(&sb, " identity-parent=%d scope-depth=%d scope-leaf=",
 		declaration.parent, declaration.scope_depth)
@@ -178,11 +224,15 @@ layout_percent_width_resolve :: proc(ui: ^UI, fraction: f32, loc := #caller_loca
 }
 
 @(private)
-report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Identity_Declaration, explicit_key: bool, scope := false) {
+report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Identity_Declaration, explicit_key: bool, scope := false, collision := false) {
 	title := "Repeated widget identity"
 	cause := "Two widgets were created from the same call site under the same identity parent without unique keys."
 	suggestion := "Add key=item.id to the repeated widget, or wrap each repeated component in a unique ui.key_scope(ctx, item.id)."
-	if scope {
+	if collision {
+		title = "Widget identity hash collision"
+		cause = "Two different widget declarations produced the same 64-bit identity in one description pass."
+		suggestion = "Change the key of one of these widgets or wrap one of them in a ui.key_scope; the second widget was not described."
+	} else if scope {
 		title = "Repeated key scope identity"
 		cause = "Two key scopes used the same key at the same call site under the same identity parent."
 		suggestion = "Give each component instance a unique stable key in ui.key_scope(ctx, item.id)."
@@ -203,10 +253,11 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 	if explicit_key { identity_key_value = key }
 	if first, exists := rt.seen[id]; exists {
 		current_context := identity_declaration(rt, source, identity_key_value, parent_identity, .Node, kind, label)
-		report_repeated_identity(rt, id, identity_first_declaration(current_context, first), current_context, explicit_key)
+		first_context, collision := identity_first_declaration(rt, current_context, first)
+		report_repeated_identity(rt, id, first_context, current_context, explicit_key, collision=collision)
 		return 0
 	}
-	rt.seen[id] = Identity_First_Node{label=label, node_kind=kind}
+	rt.seen[id] = Identity_First_Node{identity_parent=parent_identity, pending_index=u32(len(rt.pending))}
 	identity_key := ""
 	if len(rt.identity_labels) > 0 { identity_key = rt.identity_labels[len(rt.identity_labels)-1] }
 	identity_key_u64: u64 = 0
@@ -262,10 +313,11 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 	id := identity_hash_key(parent_identity, source, key, rt.source_hash_memo)
 	if first, exists := rt.seen[id]; exists {
 		current_context := identity_declaration(rt, source, key, parent_identity, .Node, kind, label)
-		report_repeated_identity(rt, id, identity_first_declaration(current_context, first), current_context, ui_key_is_explicit(key))
+		first_context, collision := identity_first_declaration(rt, current_context, first)
+		report_repeated_identity(rt, id, first_context, current_context, ui_key_is_explicit(key), collision=collision)
 		return 0
 	}
-	rt.seen[id] = Identity_First_Node{label=label, node_kind=kind}
+	rt.seen[id] = Identity_First_Node{identity_parent=parent_identity, pending_index=u32(len(rt.pending))}
 	identity_key := ""
 	identity_key_u64: u64 = 0
 	identity_key_numeric := false

@@ -507,12 +507,14 @@ Identity_Declaration_Kind :: enum { Node, Key_Scope, Numeric_Key_Scope }
 
 // These records borrow call-site strings only until the current description
 // finishes. Formatting/allocation is deferred until an actual collision.
-// Identity_First_Node keeps the only declaration fields that can differ
-// between the first and a repeated node identity in one pass; the rest is
-// recovered from the repeated declaration when a duplicate is reported.
+// Identity_First_Node records the first node declared with an identity in
+// one description pass: its identity parent and its index in rt.pending,
+// whose description keeps the site, label, kind and key. A repeated identity
+// rebuilds the first declaration from these and verifies that both hashed the
+// same inputs before reporting a duplicate rather than a hash collision.
 Identity_First_Node :: struct {
-	label: string,
-	node_kind: Node_Kind,
+	identity_parent: Node_ID,
+	pending_index: u32,
 }
 
 Identity_Declaration :: struct {

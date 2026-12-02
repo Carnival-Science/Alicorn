@@ -99,3 +99,43 @@ test_repeated_node_identity_diagnostic_keeps_first_and_duplicate_declarations ::
 		destroy_runtime(&rt)
 	}
 }
+
+// A true 64-bit collision cannot be produced on demand, so this test plants
+// the first node's rt.seen record under the second declaration's identity.
+// The report must name a collision and show each declaration's own site,
+// key, label and identity parent rather than presenting a same-site duplicate.
+@(test)
+test_identity_hash_collision_reports_both_real_declarations :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 240})
+	defer destroy_runtime(&rt)
+	ui, build := begin_frame(&rt)
+	testing.expect(t, build, "the collision fixture should build")
+	if !build { return }
+	container_begin(&ui, .Root, key=key_string("collision-root"), style=layout_style(.Column, width=-1, height=-1))
+	first_site := Source_Site{file="collision_first.odin", line=11, column=3, component="button"}
+	second_site := Source_Site{file="collision_second.odin", line=29, column=7, component="button"}
+	first_id := emit_key(&ui, .Button, first_site, label="First control", key=key_string("alpha"))
+	testing.expect(t, first_id != 0, "the first declaration should be described")
+	parent := current_identity_parent(&ui)
+	second_id := identity_hash_key(parent, second_site, key_u64(99), rt.source_hash_memo)
+	testing.expect(t, second_id != first_id, "the fixture uses two genuinely different declarations")
+	rt.seen[second_id] = rt.seen[first_id]
+	testing.expect(t, emit_key(&ui, .Button, second_site, label="Second control", key=key_u64(99)) == 0,
+		"a colliding identity is not described twice")
+	container_end(&ui)
+	end_frame(&ui)
+	message := rt.diagnostic
+	first_at := strings.index(message, "first declaration: ")
+	duplicate_at := strings.index(message, "duplicate declaration: ")
+	testing.expectf(t, strings.contains(message, "Widget identity hash collision") && first_at >= 0 && duplicate_at > first_at,
+		"the report should name a hash collision with both declarations: %q", message)
+	if first_at < 0 || duplicate_at <= first_at { return }
+	first := message[first_at:duplicate_at]
+	duplicate := message[duplicate_at:]
+	testing.expectf(t, strings.contains(first, "collision_first.odin:11:3") && strings.contains(first, "label=\"First control\"") &&
+		strings.contains(first, "item-key=string:\"alpha\"") && strings.contains(first, "scope-depth=unknown"),
+		"the first declaration must show its own site, label and key: %q", first)
+	testing.expectf(t, strings.contains(duplicate, "collision_second.odin:29:7") && strings.contains(duplicate, "label=\"Second control\"") &&
+		strings.contains(duplicate, "item-key=u64:99"),
+		"the colliding declaration must show its own site, label and key: %q", duplicate)
+}
