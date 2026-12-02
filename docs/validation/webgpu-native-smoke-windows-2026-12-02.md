@@ -26,6 +26,7 @@ Validated 2026-12-02 from `ab31f89325a01c7c1823405282760a5ffa92871a` on
 | Same package, Vulkan | PASS | Launched and exited from a separate empty working directory using `--smoke --backend=vulkan`. |
 | `tools/test_package_windows.ps1 -Odin C:\odin\odin.exe` | PASS | Static-mode negative audit, explicit private-DLL copy/import audit for `wgpu_native.dll`, real Example 01 package launch using the default smoke argument, Windows inbox import classification, and declared VCRUNTIME prerequisite checks passed. |
 | WebGPU package build/audit command from `native-packaging.yml` with `-SkipSmokeTest` | PASS locally | Built the same package configuration used by the new CI step; import audit and manifest checks passed. Hosted CI execution remains pending. |
+| `python tools/test_package_macos.py` on Windows | PASS | All 18 platform-independent package and dependency-audit tests passed; this does not execute macOS packaging tools or launch a bundle. |
 
 The reproducible package command is:
 
@@ -101,6 +102,9 @@ SDK-only rpath, validates the bundle-relative dependency, and smoke-checks
 adapter selection plus at least one presented frame. This path has not run on
 hosted macOS yet and is not counted as platform validation. The earlier
 macOS packaging job built `01_hello`, which is an SDL_GPU consumer.
+The complete platform-independent macOS package test suite passes on Windows,
+but it does not execute the Darwin linker, Mach-O relocation, codesigning, or
+Metal first-present smoke.
 
 ## Remaining desktop-acceptance evidence
 
