@@ -1,0 +1,46 @@
+Warning: given -define:WGPU_SHARED is unused in the project
+	Suggestion: use the -show-defineables flag for an overview of the possible defines
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(17:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true, runtime=& ...
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/host/diagnostics/diagnostics_test.odin(43:2) Warning: Declaration of 'large' may cause a stack overflow due to its type '[16384]Quad' having a size of 524288 bytes
+	large: [16384]Quad
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(41:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true, window_id ...
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(85:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/command_bindings_test.odin(124:8) Warning: 'rebind^' may still refer to the stack memory of the local variable 'service' after the procedure returns
+	rebind^ = Native_Rebind_State{bindings=&service, application= ...
+	      ^
+	Suggestion: Clear it before the procedure returns, e.g. 'defer rebind^ = {}'
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/command_bindings_test.odin(125:2) Warning: 'app.bindings' may still refer to the stack memory of a compound literal after the procedure returns
+	app.bindings = bindings
+	^~^
+	Suggestion: Clear it before the procedure returns, e.g. 'defer app.bindings = nil'
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(143:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(219:3) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true}
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(237:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true}
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(254:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true, window_id ...
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(385:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true}
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(403:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true}
+	^~~~^
+Total Time        - 42866.897 ms - 100.00%
+initialization    -    11.378 ms -   0.02%
+parse files       -   564.261 ms -   1.31%
+type check        -  1311.929 ms -   3.06%
+LLVM API Code Gen - 40050.304 ms -  93.42%
+ld-link           -   928.337 ms -   2.16%

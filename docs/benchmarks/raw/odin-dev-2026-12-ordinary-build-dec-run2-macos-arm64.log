@@ -1,0 +1,57 @@
+Warning: given -define:WGPU_SHARED is unused in the project
+	Suggestion: use the -show-defineables flag for an overview of the possible defines
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(17:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true, runtime=& ...
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/host/diagnostics/diagnostics_test.odin(43:2) Warning: Declaration of 'large' may cause a stack overflow due to its type '[16384]Quad' having a size of 524288 bytes
+	large: [16384]Quad
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/menu_rebind_contract_darwin.odin(40:6) Warning: 'native_menu_prepare(&menu)' may keep a reference to the stack memory of the local variable 'menu' after the procedure returns
+	if !native_menu_prepare(&menu) { return native_validation_f ...
+	    ^~~~~~~~~~~~~~~~~~^
+	The call to 'native_menu_prepare' stores its parameter 'menu' in 'darwin_active_menu'
+	Suggestion: If this is intended, make it explicit with a conversion to 'rawptr' or 'uintptr', or a 'transmute'
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(41:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true, window_id ...
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(85:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/command_bindings_test.odin(124:8) Warning: 'rebind^' may still refer to the stack memory of the local variable 'service' after the procedure returns
+	rebind^ = Native_Rebind_State{bindings=&service, application= ...
+	      ^
+	Suggestion: Clear it before the procedure returns, e.g. 'defer rebind^ = {}'
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/command_bindings_test.odin(125:2) Warning: 'app.bindings' may still refer to the stack memory of a compound literal after the procedure returns
+	app.bindings = bindings
+	^~^
+	The compound literal is made at /Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/command_bindings_test.odin(112:14)
+	Suggestion: Clear it before the procedure returns, e.g. 'defer app.bindings = nil'
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(143:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/host/sdl3/live_resize/live_resize_test.odin(198:21) Warning: 'live_resize_start(&core, Ops{})' may keep a reference to the stack memory of the local variable 'core' after the procedure returns
+	... ect(t, !live_resize_start(&core, Ops{}), "a core without a rend ...
+	            ^~~~~~~~~~~~~~~~^
+	The call to 'live_resize_start' stores its parameter 'core' in 'global_core'
+	Suggestion: If this is intended, make it explicit with a conversion to 'rawptr' or 'uintptr', or a 'transmute'
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(219:3) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true}
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(237:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true}
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(254:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true, window_id ...
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(385:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true}
+	^~~~^
+/Users/keina/.codex/worktrees/scratchpad-visual-redesign/scratchpad/.deps/alicorn/native/sdl_gpu/secondary_window_host_test.odin(403:2) Warning: Declaration of 'child' may cause a stack overflow due to its type 'Native_Secondary_Window' having a size of 304128 bytes
+	child := Native_Secondary_Window{active=true}
+	^~~~^
+Total Time        - 27320.676 ms - 100.00%
+initialization    -    10.708 ms -   0.03%
+parse files       -   236.396 ms -   0.86%
+type check        -   694.649 ms -   2.54%
+LLVM API Code Gen - 25813.537 ms -  94.48%
+ld-link           -   565.002 ms -   2.06%
