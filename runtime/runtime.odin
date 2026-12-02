@@ -374,6 +374,11 @@ Measure_State :: struct {
 Measure_Queue_Entry :: struct {
 	node: Node_ID,
 	generation: u64,
+	// queued_size is the retained result when the node was queued. An
+	// ancestor's content measurement can re-measure the node earlier in the
+	// same drain; the drain then compares against this size to decide whether
+	// the node's parent placement is stale.
+	queued_size: Layout_Size,
 }
 
 // Target_Layout_Rect is the canonical unsnapped solver result. Finalization

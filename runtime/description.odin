@@ -213,7 +213,10 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 		resolved_color = style_environment_color(rt, rt.style_environment, .Text)
 		color_theme_resolved = true
 	}
-	description := Description{
+	append_nothing(&rt.pending)
+	item := &rt.pending[len(rt.pending)-1]
+	item.kind = .Description
+	item.description = Description{
 		id=id, parent=parent_node, site=source, key=key, explicit_key=explicit_key,
 		kind=kind, label=label, text=text, font=font, text_style=text_style,
 		style_environment=style_environment_core(rt.style_environment), style_scope_boundary=false,
@@ -232,15 +235,9 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 		scroll_content_width=scroll_content_width, scroll_viewport_width=scroll_viewport_width, scroll_line_width=scroll_line_width,
 		scroll_axes=scroll_axes, scroll_axis_behavior=scroll_axis_behavior,
 	}
-	semantic := Semantic_Descriptor{}
-	semantic_description_defaults(&description, &semantic)
-	if semantic.role != .None { rt.stats.semantic_descriptions_emitted += 1 }
-	append(&rt.pending, Pending_Item{
-		kind=.Description,
-		description=description,
-		semantic=semantic,
-		accessibility=rt.style_environment.accessibility,
-	})
+	semantic_description_defaults(&item.description, &item.semantic)
+	if item.semantic.role != .None { rt.stats.semantic_descriptions_emitted += 1 }
+	item.accessibility = rt.style_environment.accessibility
 	rt.stats.descriptions_emitted += 1
 	rt.stats.stage_visits[.Description] += 1
 	return id
@@ -295,7 +292,10 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 		resolved_color = style_environment_color(rt, rt.style_environment, .Text)
 		color_theme_resolved = true
 	}
-	description := Description{
+	append_nothing(&rt.pending)
+	item := &rt.pending[len(rt.pending)-1]
+	item.kind = .Description
+	item.description = Description{
 		id=id, parent=parent_node, site=source, key=key_string_value, explicit_key=ui_key_is_explicit(key),
 		identity_key_kind=key_kind, identity_key_pair=identity_key_pair,
 		kind=kind, label=label, text=text, font=font, text_style=text_style,
@@ -314,15 +314,9 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 		scroll_content_width=scroll_content_width, scroll_viewport_width=scroll_viewport_width, scroll_line_width=scroll_line_width,
 		scroll_axes=scroll_axes, scroll_axis_behavior=scroll_axis_behavior,
 	}
-	semantic := Semantic_Descriptor{}
-	semantic_description_defaults(&description, &semantic)
-	if semantic.role != .None { rt.stats.semantic_descriptions_emitted += 1 }
-	append(&rt.pending, Pending_Item{
-		kind=.Description,
-		description=description,
-		semantic=semantic,
-		accessibility=rt.style_environment.accessibility,
-	})
+	semantic_description_defaults(&item.description, &item.semantic)
+	if item.semantic.role != .None { rt.stats.semantic_descriptions_emitted += 1 }
+	item.accessibility = rt.style_environment.accessibility
 	rt.stats.descriptions_emitted += 1
 	rt.stats.stage_visits[.Description] += 1
 	return id

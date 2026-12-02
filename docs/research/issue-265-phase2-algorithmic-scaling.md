@@ -228,54 +228,191 @@ typography/font/structure mutation matrix, and a real Scratchpad A/B remain
 outstanding; they are not implied by these deterministic guards or the
 fixed-sequence cache replay.
 
+## Phase 2 completion — slopes, consumer acceptance, and guards (2026-12-02)
+
+This section completes the remaining Phase 2A sweeps, the real-consumer gate
+(2D), and the deferred guard rows, and records a correctness regression the
+new guards found. Local run on Apple Silicon (arm64 macOS), Odin
+`dev-2026-12-nightly:709b1cf`, `-o:speed`, headless CPU. Absolute timings are
+not comparable with the M1 / `dev-2026-11` tables above; compare within a
+table only.
+
+Raw captures:
+
+- [Slope and transition sweeps](issue-265-phase2-sweeps-dec2026-macos-arm64.txt)
+  (`out/layout_composition --phase2-sweeps`, 9 fresh runtimes per case)
+- [Scratchpad consumer A/Bs and request trace](issue-265-phase2-scratchpad-consumer-dec2026-macos-arm64.txt)
+
+### Slopes by shape
+
+`--phase2-sweeps` reuses the benchmark composition with `breadth`
+fixed-height leaves inside each level's tail. The resize is 720 → 520 after a
+retained text edit (the clamping sequence). Counts are deterministic.
+
+| Family | Mode | Depth / breadth | Nodes | Initial p50 | Resize p50 | Resize executions | Resize signature nodes |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Breadth at depth 16 | Row-heavy | 16 / 0 → 256 | 35 → 4,131 | 0.14 → 11.15 ms | 0.14 → 5.23 ms | 20 (all) | 442 (all) |
+| Depth at ~1,024 nodes | Row-heavy | 4 / 254 | 1,027 | 1.73 ms | 0.76 ms | 8 | 40 |
+| | | 16 / 62 | 1,027 | 1.90 ms | 0.86 ms | 20 | 442 |
+| | | 32 / 30 | 1,027 | 2.26 ms | 2.83 ms | 564 | 13,090 |
+| | | 64 / 14 | 1,027 | 3.42 ms | 13.87 ms | 2,147 | 95,810 |
+| Depth at ~1,024 nodes | Alternating | 32 / 30 | 1,027 | 2.29 ms | 1.14 ms | 50 | 1,650 |
+| | | 64 / 14 | 1,027 | 3.44 ms | 13.74 ms | 2,178 | 95,810 |
+| Proportional | Row-heavy | 6/9 → 30/32 → 62/64 | 69 → 1,023 → 4,095 | 0.15 → 2.11 → 12.17 ms | 0.12 → 2.52 → 18.02 ms | 10 → 499 → 2,018 | 77 → 10,912 → 87,360 |
+
+- **Breadth is not the problem.** At fixed depth, measurement and signature
+  work are independent of breadth; time grows linearly with realized nodes
+  (description and layout), as the flat guard already asserts.
+- **Depth is.** Once the wrapped text overflows the clamped height, executed
+  measurements grow roughly with depth² at a fixed node count. The alternating
+  composition, which never clamps at depth 32, does at depth 64. Edits behave
+  the same (depth 64: 1,414–2,149 executions, 9.5–13.3 ms).
+
+### Transitions
+
+- **Drag across the threshold.** Row-heavy depth 32 switches regime between
+  640 and 620 units in both directions. Every clamped step costs 563–564
+  executions (1.89–2.02 ms p50), and every unclamped step costs 36 (≈0.27 ms).
+  There is no hysteresis and no warm-up gain. Alternating depth 32 stays at
+  50 executions (≈0.29 ms) across 720 → 440 → 720.
+- **Entry.** A cold first description already at 520 with the short initial
+  text is not clamped (67 executions, 0.31 ms). An unchanged re-description of
+  a settled clamped tree does no measurement work. A text edit that makes the
+  text overflow while narrow costs 565 executions (2.06 ms). The trigger is
+  overflowing wrapped content at a narrow width, not narrowness alone.
+- **Text scale at fixed extent** (1.35 → 1.6): 66–67 executions at 720. At the
+  clamped width 520 it now costs 595 executions; see the correctness
+  regression below for why the previous 66 was wrong.
+
+### Real Scratchpad settings surface
+
+A local harness, not committed to Scratchpad, drove Scratchpad `main`
+(`4fa0723`) through its real Settings surface. It ran on one retained runtime
+per run and 15 runs per process, at text scale 1.5: initial 900×650, unchanged
+rebuild, resizes to 720×420, 480×360, 720×420 and 900×650, then text scale
+1.25 and a category switch. After the sequence it compares the retained
+runtime with a fresh one using Scratchpad's own node, style, bounds, semantics
+and paint snapshot.
+
+- **No signature work.** Every phase records zero content-signature visits
+  and at most 26 executed measurements (17 per resize).
+- **Miss classes.** Resize misses are constraint changes (15) plus a few
+  multi-input changes (2). The text-scale phase is dominated by multi-input
+  misses (17), as expected.
+- **Capacity replay.** Capacity 1 reproduces the runtime exactly in every
+  phase. Capacity 2 rescues 10 of 17 misses only when returning to a width
+  seen before (720 after 480); capacity 8 rescues 15 of 17 on both revisits.
+  No other phase has any rescues. This confirms the synthetic settings
+  fixture's pattern on the real consumer. Each resize costs only 0.16–0.29 ms
+  in total, so the rescuable share is well under 0.15 ms.
+- **Parity.** Retained and fresh snapshots matched in every run.
+
+Consumer before/after, as 7 interleaved fresh-process rounds per A/B, median
+across processes of each process's p50 (µs):
+
+| Phase | Lock `437203a5` | Pre-copy `b69c2b0b` | Master `5c4a683e` | Master + fix |
+| --- | ---: | ---: | ---: | ---: |
+| Initial 900×650 | 430.0 | 429.9 | 417.9–433.2 | 432.0 |
+| Unchanged rebuild | 20.2 | 17.2 | 14.8–15.4 | 15.4 |
+| Resize 720 | 286.5 | 290.2 | 285.2–295.3 | 289.5 |
+| Resize 480 | 209.7 | 209.5 | 205.5–213.5 | 211.9 |
+| Text scale 1.25 | 387.0 | 395.5 | 381.9–397.2 | 393.9 |
+| Category switch | 386.0 | 392.3 | 372.5–391.0 | 388.9 |
+
+The lock predates #267 and all Phase 2 work. The master column shows the range
+across its three A/Bs; each A/B is only comparable within itself. Unchanged
+rebuilds are 27% faster than the lock, and the #260 pending-copy elimination
+alone accounts for 13.5% of that (pre-copy vs master). Measurement-bound
+interactions move by 1–3%, consistent with this surface doing no signature
+work. Scratchpad's dogfood scenes' single-process p95 varied by up to ±18%
+between two builds whose warm-rebuild code path is identical, so they are not
+used as a performance claim here.
+
+Scratchpad's full suite (`go run ./cmd/alicorn-dev test`) passes all 262
+frontend tests against the lock, against master, and against master + fix.
+The three failures recorded for #260 came from a separate Scratchpad branch
+(`codex/scratchpad-expressiveness-stress-test`), not from `main`.
+
+### Correctness regression found by the guards
+
+The new text-scale guard compares the retained runtime with a fresh runtime.
+On the row-heavy depth-32 composition at width 520 with overflowing wrapped
+text, a text-scale change left the text field at its pre-scale height
+(3,911.1 against 4,667.2 fresh). A further root description did not correct
+it; only an unrelated width change did. Bisection between the Scratchpad lock
+and master identifies
+[`b0624f0a`](https://github.com/Carnival-Science/Alicorn/commit/b0624f0a) (fix(layout): compose nested fit-content heights) as
+the first bad commit. Before it, nested fit-content heights did not compose,
+so the scenario never clamped. The #260 pending-copy change is not involved:
+the divergence is identical before and after `5c4a683e`.
+
+Cause: the text-scale change marks the field's measurement dirty but not its
+layout. The retained measurement queue drains ancestors first. Measuring the
+clamped ancestors re-measures the field inside their content walk, so they
+see the larger content but still clamp to the same size. When the queue
+reaches the field it is no longer dirty and was skipped, along with the
+parent-placement invalidation that a changed result normally raises. Since
+no ancestor size changed, nothing re-placed the field.
+
+Fix: `Measure_Queue_Entry` records the node's retained size when queued. A
+queued node that was already re-measured by an ancestor in the same drain now
+compares that size with its current result and applies the same placement
+invalidation as the ordinary path. Unchanged nodes cost one size comparison.
+The clamped text-scale change now costs 595 executions instead of 66, because
+the clamped layout is actually redone. All other guarded counts, the
+Scratchpad request trace and the Scratchpad timings are unchanged (±2%).
+
+### Dispositions
+
+| Candidate | Decision | Evidence |
+| --- | --- | --- |
+| 2A diagnosis (traces, replay, slopes, transitions, consumer trace) | **Complete** | Tables above and in Phase 2A. |
+| 2B pass-local or aggregate signature reuse | **NO-GO** | The real consumer does no signature work. The synthetic hotspot is dominated by executions with distinct keys, and the earlier bottom-up prototype was slower. |
+| 2C bounded multi-entry measurement cache | **NO-GO** | Real Scratchpad confirms the capacity-2 width-revisit pattern (10 of 17 misses), but the whole resize is 0.16–0.29 ms. The memory, lifetime and invalidation cost is not justified. |
+| Algorithmic fix for deep clamped re-measurement (≈depth²) | **DEFER** | Real hazard at depth ≥ 32 with overflowing wrapped text (depth 64: ~2.1k executions, 13–18 ms). Not observed in the representative consumer. Guarded by ceilings; reopen when a consumer reaches it. |
+| Stale clamped placement after a measurement-only change | **GO (fixed)** | Regression from `b0624f0a`, fixed with fresh-runtime parity and a guard. |
+| Real-consumer acceptance (2D) | **Met for Settings** | 262 of 262 Scratchpad tests pass, zero parity failures, unchanged rebuilds 27% faster than the lock, interactions 0.16–0.43 ms p50 and below 0.9 ms p95, far inside #229's 4–5 ms CPU frame-build target. |
+
+## Acceptance matrix
+
+| Case | Guard |
+| --- | --- |
+| Shallow fixed controls + settled idle | Zero signature visits for fixed-height controls; zero settled measurement and signature work. |
+| Wide fit-content tree | 256/512/1,024 children with a per-doubling ceiling and a flat-child recursion check. The 4k breadth sweep is in the slope capture. |
+| Alternating and row-heavy depth 16/32 initial | Executed-measurement ceilings and a 4× depth-doubling ceiling on signature and scope work. |
+| Row-heavy depth-32 clamped resize | `test_phase2_clamped_row_resize_work_stays_within_measured_ceiling`: ≤600 executions (564 measured), plus signature, child and scope ceilings, settle and fresh parity. |
+| Threshold oscillation 520/720 ×7 | `test_phase2_threshold_oscillation_work_does_not_accumulate`: no repeated crossing exceeds its first crossing; fresh parity. |
+| Wrapped text edit, alternating depth 32 | `test_phase2_wrapped_text_edit_work_stays_within_measured_ceiling`: ≤40 executions (37 measured) and signature ceilings; fresh parity. |
+| Text-scale change at fixed extent | `test_phase2_text_scale_change_at_fixed_extent_stays_within_measured_ceiling`: wide and clamped ceilings, settle and fresh parity. Also guards the stale-placement fix. |
+| Structural churn (reorder, insert, remove) | `test_phase2_structural_churn_work_stays_local`: ≤4 executions and child-scan ceilings for a 256-child keyed list; fresh parity. |
+| Floor threshold and nested text edit | Existing fresh-runtime oracle tests. |
+| Ordered request trace and capacity replay | Synthetic fixtures (Phase 2A) and the real Scratchpad Settings surface (this section). |
+
+Ceilings carry about 5% headroom over today's measured work. They freeze
+current behavior so that a regression fails; they are not optimization
+targets. Timing stays in controlled benchmark runs.
+
 ## Remaining research questions
 
-1. Profile a real Scratchpad settings surface and compare its request trace
-   with the synthetic settings fixture before considering a bounded capacity-2
-   prototype. Validate a candidate dynamically against fresh runtimes and
-   measure its per-entry memory, lookup cost, and end-to-end latency.
-2. Revisit aggregate signatures only if a Scratchpad or other consumer
-   attributes material time to recursive signature work. Any candidate must
-   preserve fresh-Runtime results across edits, constraints, dependency
-   generations, and correction passes, and improve end-to-end latency rather
-   than only visit counts.
-
-## Deferred acceptance matrix
-
-The implemented subset is intentionally small and deterministic. Keep larger
-size sweeps and timing percentiles in controlled performance runs. These rows
-still need dedicated work-count assertions before broader coverage is claimed:
-
-| Case | Sequence and guard |
-| --- | --- |
-| Shallow fixed controls + settled idle | Implemented: zero signature visits for fixed-height controls; zero settled measurement/signature work. |
-| Wide fit-content tree | Implemented: 256/512/1,024 children with a per-doubling ceiling and a flat-child recursion check. A 4k timing sweep remains deferred. |
-| Alternating depth 16/32 | Implemented for initial measurement counts and signature/scope work. Separate edit/resize work-count ceilings are not frozen. |
-| Row-heavy depth-32 clamped resize | Measured and traced: 564 executions, 13,090 signature-node visits, and 52,463 scope checks; capacities 2–8 rescue zero misses on the captured resize. No CI timing threshold is set. |
-| Ordered request trace and capacity replay | Complete for the depth-32 resize, depth curve, threshold oscillation, and enlarged-text settings fixture. Fixed-sequence replay only; no production cache. |
-| Floor-threshold and nested text edit | Existing fresh-runtime oracle tests cover floor reuse and retained edits; no independent visit-count guard yet. |
-| Text-scale/font dependency change at fixed extent | No new Phase 2 guard added. Existing measure-key tests remain authoritative. |
-| Structural churn/reorder/retire | No new Phase 2 guard added. Existing reconciliation and layout tests remain authoritative. |
-
-The local measurements justify the implemented bounded work ceilings but do
-not make the full matrix a per-commit timing gate. The real Scratchpad consumer
-gate remains open until measured. [Issue #265 acceptance and guard
-requirements](https://github.com/Carnival-Science/Alicorn/issues/265).
+1. Deep clamped composition: executions grow with depth² once wrapped content
+   overflows a clamped fit-content chain. Revisit only when a consumer reaches
+   this regime; any change must keep the guards' fresh-runtime parity.
+2. The real-consumer gate covers the Settings surface and Scratchpad's dogfood
+   scenes. An editor typing, scroll and resize trace and an audio-tool-shaped
+   workload remain open under #265's overall acceptance.
+3. Independent ordinary-path follow-ups from the #260 profile: identity
+   generation (#283) and semantic-sync locality (#284).
 
 ## Validation and status
 
-- `odin test runtime`: 603 tests passed. The existing 215-byte leak warning in
-  `test_invalidation_frontier_captures_region_and_changed_outputs` remains.
-- `odin test runtime -define:ALICORN_MEASURE_REQUEST_TRACE=true`: 603 tests
-  passed with diagnostic instrumentation enabled.
-- Optimized normal and trace benchmark builds passed. The 15-sample timing
-  workload and separate trace run completed; capacity-1 replay matched Runtime
-  results across captured phases.
-- The Phase 2 cache candidate was removed; the committed Runtime retains the
-  recursive signature implementation.
-- The full `./tools/check.sh` foundation suite and native Windows/Metal A/B
-  were not run in this environment.
+- `./tools/test.sh` (Odin `dev-2026-11`): all packages pass, including 630
+  runtime tests (625 plus the five Phase 2 guards), the native SDL menu-rebind
+  contract, and the host contracts.
+- `odin test runtime` with Odin `dev-2026-12-nightly`: 630 pass, with and
+  without `-define:ALICORN_MEASURE_REQUEST_TRACE=true`.
+- Scratchpad `main` full suite: 262 of 262 frontend tests pass against the
+  lock, master, and master + fix.
+- Not run here: the native Windows/Metal A/B.
 
-#265 remains open for the real Scratchpad A/B. Phase 2A does not justify a
-production measurement cache; the synthetic settings opportunity is a reason
-to profile the actual consumer before revisiting that decision.
+Phase 2 is complete with the dispositions above. #265 stays open for its
+remaining overall acceptance (editor and audio-tool traces).

@@ -15,6 +15,24 @@ changelogs.
   `on_wake` handler. Sliders with an application-assigned semantic ID retain
   the application request-queue contract. Low-level Runtime users also retain
   that explicit queue behavior.
+- **Stale placement after a measurement-only change in clamped fit-content
+  ([#265](https://github.com/Carnival-Science/Alicorn/issues/265)).** A
+  text-scale or other dependency change could leave text inside a clamped
+  nested fit-content chain at its old height until an unrelated width change.
+  The retained measurement queue now re-places a node whose size changed when
+  an ancestor already re-measured it in the same drain. Regression since
+  nested fit-content composition (`b0624f0a`).
+
+### Performance
+
+- **Ordinary description path ([#260](https://github.com/Carnival-Science/Alicorn/issues/260)).**
+  Pending descriptions are filled in place and iterated by reference instead of
+  copied per node, about 10% faster on ordinary root rebuilds at 18k nodes and
+  13.5% faster on Scratchpad's unchanged Settings rebuilds.
+- **Phase 2 work-count guards ([#265](https://github.com/Carnival-Science/Alicorn/issues/265)).**
+  Deterministic ceilings for clamped resize, threshold oscillation, wrapped
+  text edits, text-scale changes and structural churn, each with fresh-runtime
+  parity. See the [Phase 2 record](docs/research/issue-265-phase2-algorithmic-scaling.md).
 
 ### Build
 

@@ -16,7 +16,7 @@ layout_measure_mark_dirty :: proc(rt: ^Runtime, node: ^Node) {
 	if rt.measure_queue_sequence == 0 { rt.measure_queue_sequence = 1 }
 	node.measure_queue_generation = rt.measure_queue_sequence
 	node.measure_queued = true
-	append(&rt.measure_queue, Measure_Queue_Entry{node.id, node.measure_queue_generation})
+	append(&rt.measure_queue, Measure_Queue_Entry{node.id, node.measure_queue_generation, state.result.size})
 }
 
 // Runtime text edits bypass the ordinary description comparison that advances
@@ -1059,7 +1059,20 @@ layout_measure_retained_dirty_nodes :: proc(rt: ^Runtime) {
 		id := entry.node
 		if !node.active || !node_is_presentation_active(rt, id) { continue }
 		state := rt.measure_states[id]
-		if !dirty_has(node.dirty, .Measure) || !state.cache_key.valid { continue }
+		if !state.cache_key.valid { continue }
+		if !dirty_has(node.dirty, .Measure) {
+			// An ancestor's content measurement already re-measured this node
+			// earlier in the drain. Its size is folded into that ancestor, but
+			// when the ancestor is clamped its own size does not change, so the
+			// node's placement must still be invalidated here.
+			settled_axes := layout_measure_changed_axes(Measure_Result{size=entry.queued_size}, state.result)
+			settled_placement := layout_axes_intersection(settled_axes, state.parent_layout_dependencies)
+			if settled_placement != {} {
+				mark_layout_ancestors(rt, id, settled_placement)
+				record_trace(rt, .Layout, node.parent, "child re-measured by an ancestor changed size; parent placement invalidated")
+			}
+			continue
+		}
 		old_result := state.result
 		_ = layout_measure_node(rt, node, layout_measure_retained_replay_constraints(rt, node, state.cache_key.constraints))
 		state = rt.measure_states[id]
