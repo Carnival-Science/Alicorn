@@ -1,0 +1,679 @@
+Issue #265 Phase 2D Scratchpad consumer acceptance - raw capture
+captured=2026-12-02 host=Apple Silicon arm64 macOS headless CPU
+odin=dev-2026-12-nightly:709b1cf build=-o:speed (frontend test executable, ODIN_TEST_THREADS=1)
+scratchpad=main 4fa0723 (local measurement harness frontends/alicorn/zz_phase265_consumer_test.odin, not committed to Scratchpad)
+caliber=197cd964 (Scratchpad lock)
+arms: lock=Alicorn 437203a5 (Scratchpad lock; predates #267 and all Phase 2 work), precopy=b69c2b0b, master=5c4a683e
+harness: Settings surface, one retained runtime per run, 15 runs per process: initial 900x650@1.5, unchanged rebuild, resize 720x420, 480x360, 720x420, 900x650, text scale 1.25, category switch; retained-vs-fresh snapshot parity after the sequence
+dogfood: Scratchpad test_ui_api_dogfood_before_after_harness (32 warm root rebuilds per scene), local_p95_ns
+protocol: 7 interleaved fresh-process rounds per A/B
+
+## A/B lock vs master
+arm=lock round=1 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=491917 p95_ns=12041542 max_ns=12041542 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=lock round=1 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=22125 p95_ns=27459 max_ns=27459 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=lock round=1 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=318250 p95_ns=396750 max_ns=396750 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=1 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=234625 p95_ns=320917 max_ns=320917 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=lock round=1 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=230250 p95_ns=286583 max_ns=286583 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=1 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=177500 p95_ns=221500 max_ns=221500 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=lock round=1 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=424750 p95_ns=538875 max_ns=538875 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=lock round=1 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=406417 p95_ns=585042 max_ns=585042 measure_requests=52 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=lock round=1 SP265 parity_failures=0
+arm=lock round=1 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 44875
+arm=lock round=1 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 45041
+arm=lock round=1 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 13333
+arm=lock round=1 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 18500
+arm=master round=1 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=532708 p95_ns=16046750 max_ns=16046750 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=1 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=19042 p95_ns=28875 max_ns=28875 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=1 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=363583 p95_ns=544416 max_ns=544416 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=1 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=262375 p95_ns=353625 max_ns=353625 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=1 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=252125 p95_ns=390042 max_ns=390042 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=1 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=188000 p95_ns=264333 max_ns=264333 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=1 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=466042 p95_ns=665875 max_ns=665875 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=1 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=471583 p95_ns=743792 max_ns=743792 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=1 SP265 parity_failures=0
+arm=master round=1 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 28958
+arm=master round=1 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 38292
+arm=master round=1 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11542
+arm=master round=1 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 14209
+arm=lock round=2 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=444083 p95_ns=6512333 max_ns=6512333 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=lock round=2 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=20708 p95_ns=21667 max_ns=21667 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=lock round=2 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=295500 p95_ns=318208 max_ns=318208 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=2 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=215292 p95_ns=248208 max_ns=248208 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=lock round=2 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=211250 p95_ns=233625 max_ns=233625 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=2 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=162917 p95_ns=168417 max_ns=168417 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=lock round=2 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=391042 p95_ns=442625 max_ns=442625 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=lock round=2 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=391458 p95_ns=477583 max_ns=477583 measure_requests=52 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=lock round=2 SP265 parity_failures=0
+arm=lock round=2 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 39208
+arm=lock round=2 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 44667
+arm=lock round=2 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 14750
+arm=lock round=2 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 19084
+arm=master round=2 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=417875 p95_ns=6565209 max_ns=6565209 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=2 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=14834 p95_ns=16583 max_ns=16583 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=2 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=289083 p95_ns=353000 max_ns=353000 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=2 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=207458 p95_ns=263125 max_ns=263125 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=2 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=202542 p95_ns=233333 max_ns=233333 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=2 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=154625 p95_ns=173917 max_ns=173917 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=2 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=385167 p95_ns=441542 max_ns=441542 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=2 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=372459 p95_ns=447750 max_ns=447750 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=2 SP265 parity_failures=0
+arm=master round=2 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 35125
+arm=master round=2 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32167
+arm=master round=2 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11333
+arm=master round=2 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 13458
+arm=lock round=3 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=424417 p95_ns=6657583 max_ns=6657583 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=lock round=3 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=20167 p95_ns=24917 max_ns=24917 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=lock round=3 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=285583 p95_ns=312208 max_ns=312208 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=3 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=209708 p95_ns=224833 max_ns=224833 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=lock round=3 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=206375 p95_ns=217542 max_ns=217542 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=3 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=158583 p95_ns=203083 max_ns=203083 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=lock round=3 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=386208 p95_ns=423333 max_ns=423333 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=lock round=3 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=380125 p95_ns=478291 max_ns=478291 measure_requests=52 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=lock round=3 SP265 parity_failures=0
+arm=lock round=3 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 37500
+arm=lock round=3 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 46291
+arm=lock round=3 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 13209
+arm=lock round=3 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 18250
+arm=master round=3 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=417166 p95_ns=6744584 max_ns=6744584 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=3 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=14584 p95_ns=16375 max_ns=16375 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=3 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=282917 p95_ns=339875 max_ns=339875 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=3 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=204209 p95_ns=227625 max_ns=227625 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=3 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=201500 p95_ns=220167 max_ns=220167 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=3 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=154000 p95_ns=228334 max_ns=228334 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=3 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=381750 p95_ns=441041 max_ns=441041 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=3 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=370542 p95_ns=569833 max_ns=569833 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=3 SP265 parity_failures=0
+arm=master round=3 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 27834
+arm=master round=3 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32458
+arm=master round=3 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11333
+arm=master round=3 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 13667
+arm=lock round=4 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=425959 p95_ns=6593125 max_ns=6593125 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=lock round=4 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=19958 p95_ns=21584 max_ns=21584 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=lock round=4 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=286541 p95_ns=340250 max_ns=340250 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=4 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=207334 p95_ns=265583 max_ns=265583 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=lock round=4 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=204125 p95_ns=233208 max_ns=233208 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=4 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=158375 p95_ns=177667 max_ns=177667 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=lock round=4 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=384042 p95_ns=480250 max_ns=480250 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=lock round=4 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=381834 p95_ns=430666 max_ns=430666 measure_requests=52 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=lock round=4 SP265 parity_failures=0
+arm=lock round=4 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 39292
+arm=lock round=4 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 44000
+arm=lock round=4 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 13417
+arm=lock round=4 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 18041
+arm=master round=4 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=415250 p95_ns=6500667 max_ns=6500667 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=4 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=14709 p95_ns=38292 max_ns=38292 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=4 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=284167 p95_ns=332500 max_ns=332500 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=4 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=204708 p95_ns=238416 max_ns=238416 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=4 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=200875 p95_ns=226166 max_ns=226166 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=4 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=155375 p95_ns=174875 max_ns=174875 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=4 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=381083 p95_ns=413625 max_ns=413625 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=4 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=372458 p95_ns=431917 max_ns=431917 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=4 SP265 parity_failures=0
+arm=master round=4 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 35166
+arm=master round=4 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32916
+arm=master round=4 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 12666
+arm=master round=4 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 13917
+arm=lock round=5 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=430000 p95_ns=6584833 max_ns=6584833 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=lock round=5 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=20125 p95_ns=22417 max_ns=22417 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=lock round=5 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=285583 p95_ns=319834 max_ns=319834 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=5 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=208375 p95_ns=245875 max_ns=245875 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=lock round=5 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=205000 p95_ns=223166 max_ns=223166 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=5 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=159125 p95_ns=184250 max_ns=184250 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=lock round=5 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=387000 p95_ns=429625 max_ns=429625 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=lock round=5 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=385958 p95_ns=458500 max_ns=458500 measure_requests=52 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=lock round=5 SP265 parity_failures=0
+arm=lock round=5 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 39166
+arm=lock round=5 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 46125
+arm=lock round=5 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 20666
+arm=lock round=5 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 18083
+arm=master round=5 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=415042 p95_ns=6608708 max_ns=6608708 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=5 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=14625 p95_ns=20000 max_ns=20000 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=5 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=283667 p95_ns=367958 max_ns=367958 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=5 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=209167 p95_ns=256458 max_ns=256458 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=5 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=202500 p95_ns=235459 max_ns=235459 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=5 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=154375 p95_ns=177917 max_ns=177917 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=5 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=381875 p95_ns=410792 max_ns=410792 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=5 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=372416 p95_ns=420958 max_ns=420958 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=5 SP265 parity_failures=0
+arm=master round=5 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 27958
+arm=master round=5 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 33500
+arm=master round=5 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 12250
+arm=master round=5 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 15084
+arm=lock round=6 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=432000 p95_ns=6510750 max_ns=6510750 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=lock round=6 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=20375 p95_ns=28333 max_ns=28333 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=lock round=6 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=288709 p95_ns=343291 max_ns=343291 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=6 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=211250 p95_ns=228792 max_ns=228792 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=lock round=6 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=208209 p95_ns=380958 max_ns=380958 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=6 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=159417 p95_ns=260833 max_ns=260833 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=lock round=6 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=388834 p95_ns=447000 max_ns=447000 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=lock round=6 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=386667 p95_ns=419917 max_ns=419917 measure_requests=52 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=lock round=6 SP265 parity_failures=0
+arm=lock round=6 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 49250
+arm=lock round=6 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 44167
+arm=lock round=6 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 13167
+arm=lock round=6 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 19708
+arm=master round=6 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=425667 p95_ns=6506209 max_ns=6506209 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=6 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=14833 p95_ns=15791 max_ns=15791 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=6 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=286875 p95_ns=339750 max_ns=339750 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=6 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=205500 p95_ns=239042 max_ns=239042 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=6 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=202500 p95_ns=249250 max_ns=249250 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=6 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=158041 p95_ns=213500 max_ns=213500 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=6 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=380500 p95_ns=424000 max_ns=424000 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=6 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=378167 p95_ns=425333 max_ns=425333 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=6 SP265 parity_failures=0
+arm=master round=6 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 27917
+arm=master round=6 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 33375
+arm=master round=6 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11042
+arm=master round=6 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 13625
+arm=lock round=7 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=422584 p95_ns=6547667 max_ns=6547667 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=lock round=7 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=20125 p95_ns=22583 max_ns=22583 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=lock round=7 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=285750 p95_ns=363334 max_ns=363334 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=7 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=207875 p95_ns=251917 max_ns=251917 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=lock round=7 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=203500 p95_ns=239542 max_ns=239542 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=lock round=7 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=157875 p95_ns=174791 max_ns=174791 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=lock round=7 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=383542 p95_ns=417042 max_ns=417042 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=lock round=7 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=378875 p95_ns=425625 max_ns=425625 measure_requests=52 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=lock round=7 SP265 parity_failures=0
+arm=lock round=7 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 38834
+arm=lock round=7 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 45208
+arm=lock round=7 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 14250
+arm=lock round=7 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 18792
+arm=master round=7 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=428041 p95_ns=6904375 max_ns=6904375 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=7 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=14792 p95_ns=16250 max_ns=16250 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=7 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=285167 p95_ns=313625 max_ns=313625 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=7 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=204500 p95_ns=275666 max_ns=275666 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=7 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=201542 p95_ns=236166 max_ns=236166 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=7 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=154292 p95_ns=174875 max_ns=174875 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=7 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=383292 p95_ns=402000 max_ns=402000 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=7 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=374959 p95_ns=423916 max_ns=423916 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=7 SP265 parity_failures=0
+arm=master round=7 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 28292
+arm=master round=7 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32375
+arm=master round=7 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 10917
+arm=master round=7 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 13584
+
+## A/B precopy vs master
+arm=precopy round=1 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=469042 p95_ns=9501292 max_ns=9501292 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=precopy round=1 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=17750 p95_ns=19292 max_ns=19292 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=precopy round=1 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=317083 p95_ns=395708 max_ns=395708 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=1 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=228917 p95_ns=396125 max_ns=396125 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=precopy round=1 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=232750 p95_ns=490334 max_ns=490334 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=1 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=168125 p95_ns=330666 max_ns=330666 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=precopy round=1 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=469500 p95_ns=708292 max_ns=708292 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=precopy round=1 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=442541 p95_ns=601208 max_ns=601208 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=precopy round=1 SP265 parity_failures=0
+arm=precopy round=1 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 33333
+arm=precopy round=1 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 60958
+arm=precopy round=1 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 25292
+arm=precopy round=1 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 19375
+arm=master round=1 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=463916 p95_ns=34036209 max_ns=34036209 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=1 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15708 p95_ns=30250 max_ns=30250 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=1 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=314125 p95_ns=594917 max_ns=594917 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=1 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=224125 p95_ns=649417 max_ns=649417 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=1 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=224334 p95_ns=477875 max_ns=477875 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=1 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=167125 p95_ns=558584 max_ns=558584 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=1 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=422208 p95_ns=1864834 max_ns=1864834 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=1 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=419416 p95_ns=2084000 max_ns=2084000 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=1 SP265 parity_failures=0
+arm=master round=1 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 40708
+arm=master round=1 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 34417
+arm=master round=1 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11750
+arm=master round=1 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 15250
+arm=precopy round=2 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=438583 p95_ns=8854834 max_ns=8854834 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=precopy round=2 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=17042 p95_ns=19125 max_ns=19125 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=precopy round=2 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=290250 p95_ns=528666 max_ns=528666 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=2 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=209458 p95_ns=302958 max_ns=302958 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=precopy round=2 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=208875 p95_ns=298333 max_ns=298333 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=2 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=160833 p95_ns=197084 max_ns=197084 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=precopy round=2 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=396833 p95_ns=784333 max_ns=784333 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=precopy round=2 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=398375 p95_ns=532083 max_ns=532083 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=precopy round=2 SP265 parity_failures=0
+arm=precopy round=2 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 33209
+arm=precopy round=2 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 37875
+arm=precopy round=2 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 16083
+arm=precopy round=2 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 18625
+arm=master round=2 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=445583 p95_ns=6910458 max_ns=6910458 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=2 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15333 p95_ns=18292 max_ns=18292 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=2 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=297709 p95_ns=401916 max_ns=401916 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=2 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=217042 p95_ns=278958 max_ns=278958 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=2 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=214500 p95_ns=309458 max_ns=309458 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=2 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=164167 p95_ns=193042 max_ns=193042 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=2 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=400458 p95_ns=501709 max_ns=501709 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=2 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=399708 p95_ns=480375 max_ns=480375 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=2 SP265 parity_failures=0
+arm=master round=2 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 29125
+arm=master round=2 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32125
+arm=master round=2 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11083
+arm=master round=2 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 13792
+arm=precopy round=3 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=445792 p95_ns=6880333 max_ns=6880333 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=precopy round=3 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=17334 p95_ns=19375 max_ns=19375 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=precopy round=3 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=290541 p95_ns=387417 max_ns=387417 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=3 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=211208 p95_ns=234875 max_ns=234875 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=precopy round=3 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=207208 p95_ns=254875 max_ns=254875 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=3 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=158084 p95_ns=179458 max_ns=179458 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=precopy round=3 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=399750 p95_ns=468458 max_ns=468458 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=precopy round=3 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=393500 p95_ns=520292 max_ns=520292 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=precopy round=3 SP265 parity_failures=0
+arm=precopy round=3 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32333
+arm=precopy round=3 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 59125
+arm=precopy round=3 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 13500
+arm=precopy round=3 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 15875
+arm=master round=3 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=416917 p95_ns=6668708 max_ns=6668708 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=3 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=14833 p95_ns=17000 max_ns=17000 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=3 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=285917 p95_ns=357625 max_ns=357625 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=3 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=205041 p95_ns=236708 max_ns=236708 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=3 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=200459 p95_ns=226625 max_ns=226625 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=3 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=154750 p95_ns=169417 max_ns=169417 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=3 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=383500 p95_ns=429375 max_ns=429375 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=3 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=371334 p95_ns=422458 max_ns=422458 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=3 SP265 parity_failures=0
+arm=master round=3 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 27625
+arm=master round=3 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32333
+arm=master round=3 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11792
+arm=master round=3 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 15042
+arm=precopy round=4 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=429917 p95_ns=6478042 max_ns=6478042 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=precopy round=4 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=17292 p95_ns=18708 max_ns=18708 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=precopy round=4 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=293875 p95_ns=339125 max_ns=339125 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=4 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=206708 p95_ns=250167 max_ns=250167 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=precopy round=4 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=202709 p95_ns=229916 max_ns=229916 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=4 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=156292 p95_ns=182000 max_ns=182000 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=precopy round=4 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=381958 p95_ns=441834 max_ns=441834 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=precopy round=4 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=382875 p95_ns=475209 max_ns=475209 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=precopy round=4 SP265 parity_failures=0
+arm=precopy round=4 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 31792
+arm=precopy round=4 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 36083
+arm=precopy round=4 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 14542
+arm=precopy round=4 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 15458
+arm=master round=4 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=435750 p95_ns=6718833 max_ns=6718833 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=4 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=14917 p95_ns=16166 max_ns=16166 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=4 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=287333 p95_ns=322208 max_ns=322208 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=4 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=209334 p95_ns=266417 max_ns=266417 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=4 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=205792 p95_ns=263083 max_ns=263083 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=4 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=162125 p95_ns=175417 max_ns=175417 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=4 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=397459 p95_ns=417209 max_ns=417209 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=4 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=390708 p95_ns=423708 max_ns=423708 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=4 SP265 parity_failures=0
+arm=master round=4 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 29042
+arm=master round=4 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32583
+arm=master round=4 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11000
+arm=master round=4 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 13625
+arm=precopy round=5 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=428500 p95_ns=6669500 max_ns=6669500 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=precopy round=5 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=17250 p95_ns=17708 max_ns=17708 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=precopy round=5 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=290167 p95_ns=318250 max_ns=318250 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=5 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=210042 p95_ns=264584 max_ns=264584 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=precopy round=5 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=206208 p95_ns=263459 max_ns=263459 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=5 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=160541 p95_ns=201292 max_ns=201292 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=precopy round=5 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=395542 p95_ns=469583 max_ns=469583 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=precopy round=5 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=392333 p95_ns=429250 max_ns=429250 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=precopy round=5 SP265 parity_failures=0
+arm=precopy round=5 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 39250
+arm=precopy round=5 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 36209
+arm=precopy round=5 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 13375
+arm=precopy round=5 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 15625
+arm=master round=5 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=428750 p95_ns=7001208 max_ns=7001208 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=5 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15125 p95_ns=16208 max_ns=16208 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=5 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=294834 p95_ns=332042 max_ns=332042 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=5 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=211750 p95_ns=234458 max_ns=234458 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=5 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=209500 p95_ns=226500 max_ns=226500 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=5 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=159833 p95_ns=183542 max_ns=183542 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=5 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=394334 p95_ns=493750 max_ns=493750 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=5 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=389542 p95_ns=460875 max_ns=460875 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=5 SP265 parity_failures=0
+arm=master round=5 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 29625
+arm=master round=5 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32917
+arm=master round=5 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 12625
+arm=master round=5 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 13583
+arm=precopy round=6 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=426125 p95_ns=6704000 max_ns=6704000 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=precopy round=6 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=16584 p95_ns=19250 max_ns=19250 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=precopy round=6 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=282209 p95_ns=314500 max_ns=314500 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=6 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=204458 p95_ns=253666 max_ns=253666 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=precopy round=6 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=201833 p95_ns=238041 max_ns=238041 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=6 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=155875 p95_ns=217542 max_ns=217542 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=precopy round=6 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=381625 p95_ns=426167 max_ns=426167 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=precopy round=6 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=377542 p95_ns=508541 max_ns=508541 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=precopy round=6 SP265 parity_failures=0
+arm=precopy round=6 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32041
+arm=precopy round=6 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 36000
+arm=precopy round=6 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 13875
+arm=precopy round=6 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 15166
+arm=master round=6 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=416917 p95_ns=6625500 max_ns=6625500 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=6 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=14750 p95_ns=16459 max_ns=16459 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=6 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=284959 p95_ns=379458 max_ns=379458 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=6 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=205042 p95_ns=235042 max_ns=235042 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=6 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=202375 p95_ns=225000 max_ns=225000 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=6 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=154625 p95_ns=215916 max_ns=215916 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=6 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=383417 p95_ns=457417 max_ns=457417 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=6 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=372334 p95_ns=419375 max_ns=419375 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=6 SP265 parity_failures=0
+arm=master round=6 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 27792
+arm=master round=6 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 34500
+arm=master round=6 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 12542
+arm=master round=6 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 14166
+arm=precopy round=7 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=419334 p95_ns=6573083 max_ns=6573083 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=precopy round=7 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=16625 p95_ns=18375 max_ns=18375 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=precopy round=7 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=282625 p95_ns=321916 max_ns=321916 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=7 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=205334 p95_ns=232208 max_ns=232208 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=precopy round=7 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=201500 p95_ns=295125 max_ns=295125 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=precopy round=7 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=157209 p95_ns=193667 max_ns=193667 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=precopy round=7 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=382958 p95_ns=418875 max_ns=418875 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=precopy round=7 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=374834 p95_ns=435542 max_ns=435542 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=precopy round=7 SP265 parity_failures=0
+arm=precopy round=7 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32000
+arm=precopy round=7 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 38875
+arm=precopy round=7 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 13666
+arm=precopy round=7 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 16333
+arm=master round=7 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=419875 p95_ns=6592875 max_ns=6592875 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=7 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=14750 p95_ns=15500 max_ns=15500 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=7 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=285084 p95_ns=308083 max_ns=308083 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=7 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=204250 p95_ns=302792 max_ns=302792 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=7 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=203958 p95_ns=242875 max_ns=242875 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=7 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=155666 p95_ns=178958 max_ns=178958 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=7 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=381166 p95_ns=407917 max_ns=407917 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=7 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=374459 p95_ns=415333 max_ns=415333 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=7 SP265 parity_failures=0
+arm=master round=7 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 28292
+arm=master round=7 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 34583
+arm=master round=7 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11750
+arm=master round=7 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 13958
+
+## Trace build (ALICORN_MEASURE_REQUEST_TRACE=true), master, first run
+SP265_TRACE_MISSES phase=initial_900 requesting_nodes=19 Initial=19 Constraints=3
+SP265_TRACE_MISSES phase=unchanged_900 requesting_nodes=0
+SP265_TRACE_MISSES phase=resize_720 requesting_nodes=19 Constraints=15 Multiple=2
+SP265_TRACE_MISSES phase=resize_480 requesting_nodes=19 Constraints=15 Multiple=2
+SP265_TRACE_MISSES phase=resize_720b requesting_nodes=19 Constraints=15 Multiple=2
+SP265_TRACE_MISSES phase=resize_900 requesting_nodes=19 Constraints=15 Multiple=2
+SP265_TRACE_MISSES phase=scale_1_25 requesting_nodes=19 Dependencies=2 Constraints=7 Multiple=17
+SP265_TRACE_MISSES phase=category requesting_nodes=20 Initial=16 Input=2 Content=1 Constraints=5 Multiple=1
+SP265_TRACE_CACHE capacity=1 phase=initial_900 requests=39 actual_hits=17 actual_misses=22 sim_hits=17 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=unchanged_900 requests=0 actual_hits=0 actual_misses=0 sim_hits=0 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=resize_720 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=resize_480 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=resize_720b requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=resize_900 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=scale_1_25 requests=49 actual_hits=23 actual_misses=26 sim_hits=23 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=category requests=50 actual_hits=25 actual_misses=25 sim_hits=25 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=initial_900 requests=39 actual_hits=17 actual_misses=22 sim_hits=17 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=unchanged_900 requests=0 actual_hits=0 actual_misses=0 sim_hits=0 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=resize_720 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=resize_480 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=resize_720b requests=39 actual_hits=22 actual_misses=17 sim_hits=32 rescued_misses=10 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=resize_900 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=scale_1_25 requests=49 actual_hits=23 actual_misses=26 sim_hits=23 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=category requests=50 actual_hits=25 actual_misses=25 sim_hits=25 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=initial_900 requests=39 actual_hits=17 actual_misses=22 sim_hits=17 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=unchanged_900 requests=0 actual_hits=0 actual_misses=0 sim_hits=0 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=resize_720 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=resize_480 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=resize_720b requests=39 actual_hits=22 actual_misses=17 sim_hits=32 rescued_misses=10 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=resize_900 requests=39 actual_hits=22 actual_misses=17 sim_hits=32 rescued_misses=10 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=scale_1_25 requests=49 actual_hits=23 actual_misses=26 sim_hits=23 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=category requests=50 actual_hits=25 actual_misses=25 sim_hits=25 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=initial_900 requests=39 actual_hits=17 actual_misses=22 sim_hits=17 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=unchanged_900 requests=0 actual_hits=0 actual_misses=0 sim_hits=0 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=resize_720 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=resize_480 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=resize_720b requests=39 actual_hits=22 actual_misses=17 sim_hits=37 rescued_misses=15 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=resize_900 requests=39 actual_hits=22 actual_misses=17 sim_hits=32 rescued_misses=10 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=scale_1_25 requests=49 actual_hits=23 actual_misses=26 sim_hits=23 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=category requests=50 actual_hits=25 actual_misses=25 sim_hits=25 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=initial_900 requests=39 actual_hits=17 actual_misses=22 sim_hits=17 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=unchanged_900 requests=0 actual_hits=0 actual_misses=0 sim_hits=0 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=resize_720 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=resize_480 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=resize_720b requests=39 actual_hits=22 actual_misses=17 sim_hits=37 rescued_misses=15 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=resize_900 requests=39 actual_hits=22 actual_misses=17 sim_hits=37 rescued_misses=15 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=scale_1_25 requests=49 actual_hits=23 actual_misses=26 sim_hits=23 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=category requests=50 actual_hits=25 actual_misses=25 sim_hits=25 rescued_misses=0 mismatches=0
+SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=588709 p95_ns=13526167 max_ns=13526167 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=20834 p95_ns=32583 max_ns=32583 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=443291 p95_ns=667125 max_ns=667125 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=314291 p95_ns=458666 max_ns=458666 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=295916 p95_ns=459833 max_ns=459833 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=222750 p95_ns=364541 max_ns=364541 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=537709 p95_ns=936167 max_ns=936167 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=512916 p95_ns=973792 max_ns=973792 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+SP265 parity_failures=0
+
+## A/B master vs master+fix (clamped placement fix in the working tree)
+arm=master round=1 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=433250 p95_ns=15710333 max_ns=15710333 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=1 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15375 p95_ns=18542 max_ns=18542 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=1 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=295291 p95_ns=384500 max_ns=384500 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=1 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=213500 p95_ns=263958 max_ns=263958 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=1 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=212459 p95_ns=252167 max_ns=252167 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=1 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=161166 p95_ns=192292 max_ns=192292 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=1 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=397250 p95_ns=494458 max_ns=494458 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=1 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=393291 p95_ns=663375 max_ns=663375 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=1 SP265 parity_failures=0
+arm=master round=1 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 28875
+arm=master round=1 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 33250
+arm=master round=1 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11583
+arm=master round=1 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 13875
+arm=fix round=1 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=439917 p95_ns=8883542 max_ns=8883542 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=fix round=1 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15459 p95_ns=17583 max_ns=17583 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=fix round=1 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=292750 p95_ns=329333 max_ns=329333 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=1 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=213709 p95_ns=267958 max_ns=267958 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=fix round=1 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=208916 p95_ns=227375 max_ns=227375 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=1 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=161875 p95_ns=189334 max_ns=189334 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=fix round=1 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=399667 p95_ns=515375 max_ns=515375 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=fix round=1 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=389416 p95_ns=502875 max_ns=502875 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=fix round=1 SP265 parity_failures=0
+arm=fix round=1 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 28958
+arm=fix round=1 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 40000
+arm=fix round=1 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 12958
+arm=fix round=1 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 15459
+arm=master round=2 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=439542 p95_ns=7073666 max_ns=7073666 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=2 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15375 p95_ns=16667 max_ns=16667 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=2 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=295709 p95_ns=364459 max_ns=364459 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=2 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=214208 p95_ns=235958 max_ns=235958 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=2 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=210417 p95_ns=348250 max_ns=348250 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=2 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=161417 p95_ns=194458 max_ns=194458 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=2 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=397625 p95_ns=472333 max_ns=472333 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=2 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=390958 p95_ns=436750 max_ns=436750 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=2 SP265 parity_failures=0
+arm=master round=2 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32875
+arm=master round=2 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 52583
+arm=master round=2 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 15334
+arm=master round=2 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 14375
+arm=fix round=2 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=432000 p95_ns=6725292 max_ns=6725292 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=fix round=2 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15375 p95_ns=20500 max_ns=20500 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=fix round=2 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=289500 p95_ns=317792 max_ns=317792 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=2 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=211916 p95_ns=256833 max_ns=256833 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=fix round=2 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=207125 p95_ns=287042 max_ns=287042 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=2 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=159542 p95_ns=191209 max_ns=191209 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=fix round=2 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=393875 p95_ns=465084 max_ns=465084 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=fix round=2 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=388875 p95_ns=452833 max_ns=452833 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=fix round=2 SP265 parity_failures=0
+arm=fix round=2 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 28833
+arm=fix round=2 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 36542
+arm=fix round=2 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 17750
+arm=fix round=2 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 14167
+arm=master round=3 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=495542 p95_ns=7236334 max_ns=7236334 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=3 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=16250 p95_ns=58875 max_ns=58875 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=3 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=334250 p95_ns=1914542 max_ns=1914542 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=3 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=238458 p95_ns=1364542 max_ns=1364542 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=3 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=228250 p95_ns=1073250 max_ns=1073250 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=3 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=191375 p95_ns=802084 max_ns=802084 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=3 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=475917 p95_ns=1756541 max_ns=1756541 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=3 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=501667 p95_ns=1722666 max_ns=1722666 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=3 SP265 parity_failures=0
+arm=master round=3 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 60416
+arm=master round=3 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 46459
+arm=master round=3 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 12125
+arm=master round=3 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 27000
+arm=fix round=3 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=488250 p95_ns=8776916 max_ns=8776916 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=fix round=3 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=16000 p95_ns=25667 max_ns=25667 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=fix round=3 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=317500 p95_ns=526167 max_ns=526167 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=3 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=229250 p95_ns=293583 max_ns=293583 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=fix round=3 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=223583 p95_ns=311000 max_ns=311000 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=3 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=170459 p95_ns=306875 max_ns=306875 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=fix round=3 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=430250 p95_ns=698000 max_ns=698000 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=fix round=3 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=435958 p95_ns=692417 max_ns=692417 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=fix round=3 SP265 parity_failures=0
+arm=fix round=3 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 41917
+arm=fix round=3 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 57375
+arm=fix round=3 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 14625
+arm=fix round=3 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 78417
+arm=master round=4 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=466958 p95_ns=7389125 max_ns=7389125 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=4 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=16084 p95_ns=16792 max_ns=16792 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=4 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=308417 p95_ns=426958 max_ns=426958 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=4 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=221875 p95_ns=325375 max_ns=325375 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=4 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=217375 p95_ns=408000 max_ns=408000 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=4 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=176917 p95_ns=333791 max_ns=333791 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=4 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=430333 p95_ns=834834 max_ns=834834 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=4 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=427375 p95_ns=616125 max_ns=616125 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=4 SP265 parity_failures=0
+arm=master round=4 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 118459
+arm=master round=4 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 141000
+arm=master round=4 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 66750
+arm=master round=4 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 62083
+arm=fix round=4 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=654334 p95_ns=13631541 max_ns=13631541 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=fix round=4 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=16041 p95_ns=67667 max_ns=67667 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=fix round=4 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=460625 p95_ns=1604042 max_ns=1604042 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=4 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=365750 p95_ns=938958 max_ns=938958 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=fix round=4 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=284625 p95_ns=1974458 max_ns=1974458 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=4 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=207167 p95_ns=793834 max_ns=793834 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=fix round=4 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=534375 p95_ns=1615750 max_ns=1615750 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=fix round=4 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=612667 p95_ns=2195125 max_ns=2195125 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=fix round=4 SP265 parity_failures=0
+arm=fix round=4 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 36291
+arm=fix round=4 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 98917
+arm=fix round=4 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 89292
+arm=fix round=4 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 15042
+arm=master round=5 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=425000 p95_ns=7061416 max_ns=7061416 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=5 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=14666 p95_ns=17333 max_ns=17333 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=5 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=286625 p95_ns=426125 max_ns=426125 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=5 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=208583 p95_ns=269667 max_ns=269667 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=5 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=204334 p95_ns=242375 max_ns=242375 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=5 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=155083 p95_ns=180333 max_ns=180333 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=5 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=382166 p95_ns=414125 max_ns=414125 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=5 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=373750 p95_ns=428708 max_ns=428708 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=5 SP265 parity_failures=0
+arm=master round=5 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 35208
+arm=master round=5 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 32667
+arm=master round=5 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11292
+arm=master round=5 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 13625
+arm=fix round=5 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=422292 p95_ns=6534667 max_ns=6534667 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=fix round=5 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15000 p95_ns=16084 max_ns=16084 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=fix round=5 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=287208 p95_ns=311750 max_ns=311750 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=5 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=205916 p95_ns=227750 max_ns=227750 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=fix round=5 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=205041 p95_ns=223208 max_ns=223208 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=5 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=154959 p95_ns=183666 max_ns=183666 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=fix round=5 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=393708 p95_ns=819041 max_ns=819041 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=fix round=5 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=382625 p95_ns=441292 max_ns=441292 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=fix round=5 SP265 parity_failures=0
+arm=fix round=5 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 28791
+arm=fix round=5 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 33417
+arm=fix round=5 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 13500
+arm=fix round=5 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 14958
+arm=master round=6 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=426459 p95_ns=6590500 max_ns=6590500 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=6 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15250 p95_ns=18250 max_ns=18250 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=6 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=289167 p95_ns=322375 max_ns=322375 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=6 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=209500 p95_ns=226959 max_ns=226959 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=6 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=207041 p95_ns=226459 max_ns=226459 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=6 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=158542 p95_ns=189459 max_ns=189459 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=6 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=392500 p95_ns=480959 max_ns=480959 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=6 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=378084 p95_ns=457208 max_ns=457208 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=6 SP265 parity_failures=0
+arm=master round=6 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 31375
+arm=master round=6 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 33459
+arm=master round=6 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 19917
+arm=master round=6 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 14042
+arm=fix round=6 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=429250 p95_ns=6842625 max_ns=6842625 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=fix round=6 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15209 p95_ns=16833 max_ns=16833 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=fix round=6 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=288833 p95_ns=322208 max_ns=322208 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=6 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=208500 p95_ns=230042 max_ns=230042 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=fix round=6 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=204416 p95_ns=225042 max_ns=225042 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=6 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=158833 p95_ns=176667 max_ns=176667 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=fix round=6 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=392416 p95_ns=422042 max_ns=422042 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=fix round=6 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=379250 p95_ns=486167 max_ns=486167 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=fix round=6 SP265 parity_failures=0
+arm=fix round=6 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 29083
+arm=fix round=6 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 51333
+arm=fix round=6 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 12083
+arm=fix round=6 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 16041
+arm=master round=7 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=430083 p95_ns=6702792 max_ns=6702792 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=master round=7 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15166 p95_ns=24042 max_ns=24042 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=master round=7 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=291959 p95_ns=319167 max_ns=319167 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=7 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=210958 p95_ns=233291 max_ns=233291 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=master round=7 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=208583 p95_ns=222416 max_ns=222416 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=master round=7 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=159208 p95_ns=202208 max_ns=202208 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=master round=7 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=394666 p95_ns=426167 max_ns=426167 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=master round=7 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=380500 p95_ns=428125 max_ns=428125 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=master round=7 SP265 parity_failures=0
+arm=master round=7 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 29583
+arm=master round=7 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 33833
+arm=master round=7 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11750
+arm=master round=7 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 13917
+arm=fix round=7 SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=423042 p95_ns=6671791 max_ns=6671791 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+arm=fix round=7 SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15125 p95_ns=16042 max_ns=16042 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+arm=fix round=7 SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=288292 p95_ns=344083 max_ns=344083 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=7 SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=207916 p95_ns=230084 max_ns=230084 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+arm=fix round=7 SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=204458 p95_ns=219000 max_ns=219000 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+arm=fix round=7 SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=157875 p95_ns=170750 max_ns=170750 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+arm=fix round=7 SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=391083 p95_ns=427458 max_ns=427458 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+arm=fix round=7 SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=376833 p95_ns=478875 max_ns=478875 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+arm=fix round=7 SP265 parity_failures=0
+arm=fix round=7 UI_DOGFOOD scene= settings-appearance  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 29584
+arm=fix round=7 UI_DOGFOOD scene= settings-editor  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 34375
+arm=fix round=7 UI_DOGFOOD scene= document-status  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 416  layout_visits= 0  local_p95_ns= 11584
+arm=fix round=7 UI_DOGFOOD scene= startup-recent-workspaces  warm_rebuilds= 32  persistent_live_delta= 14  persistent_alloc_calls= 160  layout_visits= 0  local_p95_ns= 14458
+
+## Trace build, master+fix, first run
+SP265_TRACE_MISSES phase=initial_900 requesting_nodes=19 Initial=19 Constraints=3
+SP265_TRACE_MISSES phase=unchanged_900 requesting_nodes=0
+SP265_TRACE_MISSES phase=resize_720 requesting_nodes=19 Constraints=15 Multiple=2
+SP265_TRACE_MISSES phase=resize_480 requesting_nodes=19 Constraints=15 Multiple=2
+SP265_TRACE_MISSES phase=resize_720b requesting_nodes=19 Constraints=15 Multiple=2
+SP265_TRACE_MISSES phase=resize_900 requesting_nodes=19 Constraints=15 Multiple=2
+SP265_TRACE_MISSES phase=scale_1_25 requesting_nodes=19 Dependencies=2 Constraints=7 Multiple=17
+SP265_TRACE_MISSES phase=category requesting_nodes=20 Initial=16 Input=2 Content=1 Constraints=5 Multiple=1
+SP265_TRACE_CACHE capacity=1 phase=initial_900 requests=39 actual_hits=17 actual_misses=22 sim_hits=17 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=unchanged_900 requests=0 actual_hits=0 actual_misses=0 sim_hits=0 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=resize_720 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=resize_480 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=resize_720b requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=resize_900 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=scale_1_25 requests=49 actual_hits=23 actual_misses=26 sim_hits=23 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=1 phase=category requests=50 actual_hits=25 actual_misses=25 sim_hits=25 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=initial_900 requests=39 actual_hits=17 actual_misses=22 sim_hits=17 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=unchanged_900 requests=0 actual_hits=0 actual_misses=0 sim_hits=0 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=resize_720 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=resize_480 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=resize_720b requests=39 actual_hits=22 actual_misses=17 sim_hits=32 rescued_misses=10 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=resize_900 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=scale_1_25 requests=49 actual_hits=23 actual_misses=26 sim_hits=23 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=2 phase=category requests=50 actual_hits=25 actual_misses=25 sim_hits=25 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=initial_900 requests=39 actual_hits=17 actual_misses=22 sim_hits=17 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=unchanged_900 requests=0 actual_hits=0 actual_misses=0 sim_hits=0 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=resize_720 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=resize_480 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=resize_720b requests=39 actual_hits=22 actual_misses=17 sim_hits=32 rescued_misses=10 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=resize_900 requests=39 actual_hits=22 actual_misses=17 sim_hits=32 rescued_misses=10 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=scale_1_25 requests=49 actual_hits=23 actual_misses=26 sim_hits=23 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=3 phase=category requests=50 actual_hits=25 actual_misses=25 sim_hits=25 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=initial_900 requests=39 actual_hits=17 actual_misses=22 sim_hits=17 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=unchanged_900 requests=0 actual_hits=0 actual_misses=0 sim_hits=0 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=resize_720 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=resize_480 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=resize_720b requests=39 actual_hits=22 actual_misses=17 sim_hits=37 rescued_misses=15 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=resize_900 requests=39 actual_hits=22 actual_misses=17 sim_hits=32 rescued_misses=10 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=scale_1_25 requests=49 actual_hits=23 actual_misses=26 sim_hits=23 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=4 phase=category requests=50 actual_hits=25 actual_misses=25 sim_hits=25 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=initial_900 requests=39 actual_hits=17 actual_misses=22 sim_hits=17 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=unchanged_900 requests=0 actual_hits=0 actual_misses=0 sim_hits=0 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=resize_720 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=resize_480 requests=39 actual_hits=22 actual_misses=17 sim_hits=22 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=resize_720b requests=39 actual_hits=22 actual_misses=17 sim_hits=37 rescued_misses=15 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=resize_900 requests=39 actual_hits=22 actual_misses=17 sim_hits=37 rescued_misses=15 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=scale_1_25 requests=49 actual_hits=23 actual_misses=26 sim_hits=23 rescued_misses=0 mismatches=0
+SP265_TRACE_CACHE capacity=8 phase=category requests=50 actual_hits=25 actual_misses=25 sim_hits=25 rescued_misses=0 mismatches=0
+SP265 phase=initial_900 viewport=900x650 scale=1.50 runs=15 p50_ns=438708 p95_ns=9304292 max_ns=9304292 measure_requests=39 measure_executed=22 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=16
+SP265 phase=unchanged_900 viewport=900x650 scale=1.50 runs=15 p50_ns=15458 p95_ns=16792 max_ns=16792 measure_requests=0 measure_executed=0 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=0 reconcile_visits=25 shapes=0
+SP265 phase=resize_720 viewport=720x420 scale=1.50 runs=15 p50_ns=291125 p95_ns=345875 max_ns=345875 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+SP265 phase=resize_480 viewport=480x360 scale=1.50 runs=15 p50_ns=212209 p95_ns=275209 max_ns=275209 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=17
+SP265 phase=resize_720b viewport=720x420 scale=1.50 runs=15 p50_ns=210167 p95_ns=231750 max_ns=231750 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=18
+SP265 phase=resize_900 viewport=900x650 scale=1.50 runs=15 p50_ns=160583 p95_ns=180666 max_ns=180666 measure_requests=39 measure_executed=17 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=48 reconcile_visits=25 shapes=11
+SP265 phase=scale_1_25 viewport=900x650 scale=1.25 runs=15 p50_ns=398666 p95_ns=436875 max_ns=436875 measure_requests=49 measure_executed=26 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=47 reconcile_visits=25 shapes=19
+SP265 phase=category viewport=900x650 scale=1.25 runs=15 p50_ns=395250 p95_ns=454084 max_ns=454084 measure_requests=50 measure_executed=25 signature_nodes=0 signature_children=0 scope_checks=0 layout_visits=53 reconcile_visits=32 shapes=16
+SP265 parity_failures=0

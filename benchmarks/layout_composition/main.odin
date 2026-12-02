@@ -328,6 +328,10 @@ main :: proc() {
 	when alicorn.MEASURE_REQUEST_TRACE_ENABLED {
 		layout_measure_trace_main()
 	} else {
+		if len(os.args) > 1 && os.args[1] == "--phase2-sweeps" {
+			layout_phase2_sweeps_main()
+			return
+		}
 		for mode in Layout_Mode {
 			for depth in DEPTHS {
 				layout_bench_case(mode, depth, SAMPLES)
