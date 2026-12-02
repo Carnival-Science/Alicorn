@@ -1707,6 +1707,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	delete(rt.scroll_visibility_requests)
 	delete(rt.seen)
 	delete(rt.identity_scopes)
+	if rt.source_hash_memo != nil { free(rt.source_hash_memo, rt.persistent_allocator); rt.source_hash_memo = nil }
 	delete(rt.grid_pending_scopes)
 	delete(rt.stack)
 	delete(rt.identity_stack)

@@ -192,7 +192,7 @@ scroll_region_begin :: proc(
 	resolved_content_height := content_height
 	if content_height_auto {
 		resolved_content_height = 0
-		identity := identity_hash_key(current_identity_parent(ui), resolved_source, key)
+		identity := identity_hash_key(current_identity_parent(ui), resolved_source, key, ui.runtime.source_hash_memo)
 		if previous, ok := rt.nodes[identity]; ok && previous.scroll_content_height_auto {
 			resolved_content_height = previous.scroll_content_height
 		}

@@ -29,6 +29,12 @@ changelogs.
   Pending descriptions are filled in place and iterated by reference instead of
   copied per node, about 10% faster on ordinary root rebuilds at 18k nodes and
   13.5% faster on Scratchpad's unchanged Settings rebuilds.
+- **Identity generation ([#283](https://github.com/Carnival-Science/Alicorn/issues/283)).**
+  Source-site file and component hashes are memoized exactly, and the
+  per-pass identity map keeps only the label and node kind of each first
+  declaration. Node IDs and duplicate diagnostics are unchanged. Unchanged
+  root rebuilds at 18k nodes are about 25% faster; Scratchpad's unchanged
+  Settings rebuild is about 32% faster.
 - **Phase 2 work-count guards ([#265](https://github.com/Carnival-Science/Alicorn/issues/265)).**
   Deterministic ceilings for clamped resize, threshold oscillation, wrapped
   text edits, text-scale changes and structural churn, each with fresh-runtime

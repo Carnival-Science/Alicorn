@@ -26,6 +26,18 @@ push_identity_scope :: proc(rt: ^Runtime, id: Node_ID, label: string, kind: u8, 
 	append(&rt.identity_key_pair, pair)
 }
 
+// identity_first_declaration rebuilds the first declaration of a repeated
+// node identity from the duplicate's declaration (#283). A node ID hashes
+// the identity parent, the complete source site and the key, so a duplicate
+// shares all of them, and its identity parent fixes the enclosing scope state.
+// Only the label and node kind can differ, and rt.seen records exactly those.
+identity_first_declaration :: proc(duplicate: Identity_Declaration, first: Identity_First_Node) -> Identity_Declaration {
+	result := duplicate
+	result.label = first.label
+	result.node_kind = first.node_kind
+	return result
+}
+
 identity_declaration :: proc(
 	rt: ^Runtime,
 	source: Source_Site,
@@ -186,15 +198,15 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 	rt := ui.runtime
 	parent_node := current_node_parent(ui)
 	parent_identity := current_identity_parent(ui)
-	id := identity_hash(parent_identity, source, key, explicit_key)
+	id := identity_hash(parent_identity, source, key, explicit_key, rt.source_hash_memo)
 	identity_key_value: UI_Key = UI_Unkeyed{}
 	if explicit_key { identity_key_value = key }
-	current_context := identity_declaration(rt, source, identity_key_value, parent_identity, .Node, kind, label)
-	if first_context, exists := rt.seen[id]; exists {
-		report_repeated_identity(rt, id, first_context, current_context, explicit_key)
+	if first, exists := rt.seen[id]; exists {
+		current_context := identity_declaration(rt, source, identity_key_value, parent_identity, .Node, kind, label)
+		report_repeated_identity(rt, id, identity_first_declaration(current_context, first), current_context, explicit_key)
 		return 0
 	}
-	rt.seen[id] = current_context
+	rt.seen[id] = Identity_First_Node{label=label, node_kind=kind}
 	identity_key := ""
 	if len(rt.identity_labels) > 0 { identity_key = rt.identity_labels[len(rt.identity_labels)-1] }
 	identity_key_u64: u64 = 0
@@ -247,13 +259,13 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 	rt := ui.runtime
 	parent_node := current_node_parent(ui)
 	parent_identity := current_identity_parent(ui)
-	id := identity_hash_key(parent_identity, source, key)
-	current_context := identity_declaration(rt, source, key, parent_identity, .Node, kind, label)
-	if first_context, exists := rt.seen[id]; exists {
-		report_repeated_identity(rt, id, first_context, current_context, ui_key_is_explicit(key))
+	id := identity_hash_key(parent_identity, source, key, rt.source_hash_memo)
+	if first, exists := rt.seen[id]; exists {
+		current_context := identity_declaration(rt, source, key, parent_identity, .Node, kind, label)
+		report_repeated_identity(rt, id, identity_first_declaration(current_context, first), current_context, ui_key_is_explicit(key))
 		return 0
 	}
-	rt.seen[id] = current_context
+	rt.seen[id] = Identity_First_Node{label=label, node_kind=kind}
 	identity_key := ""
 	identity_key_u64: u64 = 0
 	identity_key_numeric := false
@@ -332,7 +344,7 @@ key_scope_begin_ex :: proc(ui: ^UI, key: string, source := Source_Site{}, loc :=
 	rt := ui.runtime
 	resolved_source := resolve_source(source, "key_scope", loc)
 	parent := current_identity_parent(ui)
-	id := identity_hash(parent, resolved_source, key, true)
+	id := identity_hash(parent, resolved_source, key, true, rt.source_hash_memo)
 	current_context := identity_declaration(rt, resolved_source, UI_Key(key), parent, .Key_Scope, label=key)
 	if first_context, exists := rt.identity_scopes[id]; exists {
 		report_repeated_identity(rt, id, first_context, current_context, true, scope=true)
@@ -347,7 +359,7 @@ key_scope_begin_key :: proc(ui: ^UI, key: UI_Key, source := Source_Site{}, loc :
 	rt := ui.runtime
 	resolved_source := resolve_source(source, "key_scope", loc)
 	parent := current_identity_parent(ui)
-	id := identity_hash_key(parent, resolved_source, key)
+	id := identity_hash_key(parent, resolved_source, key, rt.source_hash_memo)
 	current_context := identity_declaration(rt, resolved_source, key, parent, .Key_Scope)
 	if first_context, exists := rt.identity_scopes[id]; exists {
 		report_repeated_identity(rt, id, first_context, current_context, ui_key_is_explicit(key), scope=true)
@@ -377,7 +389,7 @@ key_scope_u64 :: proc(ui: ^UI, key: u64, source := Source_Site{}, loc := #caller
 	rt := ui.runtime
 	resolved_source := resolve_source(source, "key_scope_u64", loc)
 	parent := current_identity_parent(ui)
-	id := identity_hash_u64(parent, resolved_source, key)
+	id := identity_hash_u64(parent, resolved_source, key, rt.source_hash_memo)
 	current_context := identity_declaration(rt, resolved_source, UI_Key(key), parent, .Numeric_Key_Scope)
 	if first_context, exists := rt.identity_scopes[id]; exists {
 		report_repeated_identity(rt, id, first_context, current_context, true, scope=true)
