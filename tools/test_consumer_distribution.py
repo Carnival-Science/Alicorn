@@ -37,6 +37,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             "tests/paint_reference/paint_reference.odin",
             "tools/build_consumer.sh",
             "tools/build_consumer.ps1",
+            "tools/macos_sdl.sh",
             "tools/patch_odin_wgpu_js.js",
             "assets/fonts/README.md",
             "assets/fonts/emoji/LICENSE-GRAPHICS",

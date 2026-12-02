@@ -61,6 +61,7 @@ CONSUMER_FILES = {
     "tools/build_consumer.sh",
     "tools/common.ps1",
     "tools/common.sh",
+    "tools/macos_sdl.sh",
     "tools/package_app.ps1",
     "tools/package_macos.py",
     "tools/patch_odin_wgpu_js.js",

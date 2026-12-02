@@ -56,6 +56,200 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  external-consumer:
+    needs: source-archive
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            label: macos
+          - runner: windows-latest
+            label: windows
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Download reduced consumer source archive
+        uses: actions/download-artifact@v4
+        with:
+          name: alicorn-consumer-source-${{ needs.source-archive.outputs.revision }}
+          path: ${{ runner.temp }}/consumer-download
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Extract archive without a Git checkout or dependency cache
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=$(find "$RUNNER_TEMP/consumer-download" -maxdepth 1 -name 'alicorn-consumer-source-*.tar.gz' -print -quit)
+          test -n "$archive"
+          mkdir -p "$RUNNER_TEMP/consumer-source"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/consumer-source"
+          echo "ALICORN_ROOT=$RUNNER_TEMP/consumer-source/alicorn" >> "$GITHUB_ENV"
+          test ! -e "$RUNNER_TEMP/consumer-source/alicorn/.git"
+          test ! -e "$RUNNER_TEMP/consumer-source/alicorn/.deps"
+
+      - name: Extract archive without a Git checkout or dependency cache
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $download = Join-Path $env:RUNNER_TEMP 'consumer-download'
+          $archive = Get-ChildItem -LiteralPath $download -Filter 'alicorn-consumer-source-*.tar.gz' | Select-Object -First 1
+          if (-not $archive) { throw 'Consumer source archive was not downloaded.' }
+          $source = Join-Path $env:RUNNER_TEMP 'consumer-source'
+          New-Item -ItemType Directory -Force -Path $source | Out-Null
+          tar -xzf $archive.FullName -C $source
+          $alicorn = Join-Path $source 'alicorn'
+          "ALICORN_ROOT=$alicorn" >> $env:GITHUB_ENV
+          if ((Test-Path -LiteralPath (Join-Path $alicorn '.git')) -or (Test-Path -LiteralPath (Join-Path $alicorn '.deps'))) {
+            throw 'The consumer archive unexpectedly contains repository metadata or a prepared dependency cache.'
+          }
+
+      - name: Install Odin
+        uses: laytan/setup-odin@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          release: dev-2026-12
+
+      - name: Install CMake for the pinned SDL3 build
+        if: runner.os == 'macOS'
+        run: brew install cmake
+
+      - name: Build checksum-pinned SDL3 for macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/consumer-source/alicorn/tools/macos_sdl.sh"
+          alicorn_build_pinned_macos_sdl shared "$RUNNER_TEMP/alicorn-sdl"
+          {
+            printf 'ALICORN_SDL_LINK_FLAGS=-L%s/lib -Wl,-rpath,%s/lib\n' "$ALICORN_MACOS_SDL_PREFIX" "$ALICORN_MACOS_SDL_PREFIX"
+            printf 'SDL_RUNTIME=%s\n' "$ALICORN_MACOS_SDL_RUNTIME"
+            printf 'SDL_LICENSE=%s\n' "$ALICORN_MACOS_SDL_LICENSE"
+          } >> "$GITHUB_ENV"
+
+      - name: Prepare application outside the library archive
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/external-hello"
+          mkdir -p "$app"
+          cp "$ALICORN_ROOT/examples/01_hello/main.odin" "$app/main.odin"
+          cp "$ALICORN_ROOT/examples/01_hello/package.json" "$app/package.json"
+          echo "EXTERNAL_APP=$app" >> "$GITHUB_ENV"
+
+      - name: Prepare application outside the library archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:RUNNER_TEMP 'external-hello'
+          New-Item -ItemType Directory -Force -Path $app | Out-Null
+          Copy-Item (Join-Path $env:ALICORN_ROOT 'examples/01_hello/main.odin') (Join-Path $app 'main.odin')
+          Copy-Item (Join-Path $env:ALICORN_ROOT 'examples/01_hello/package.json') (Join-Path $app 'package.json')
+          "EXTERNAL_APP=$app" >> $env:GITHUB_ENV
+
+      - name: Build external application from a clean dependency state
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e "$ALICORN_ROOT/.deps"
+          sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)"
+
+      - name: Build external application from a clean dependency state
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (Test-Path (Join-Path $env:ALICORN_ROOT '.deps')) { throw 'Unexpected prepared dependency cache.' }
+          & (Join-Path $env:ALICORN_ROOT 'tools/build_consumer.ps1') -App $env:EXTERNAL_APP -Odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Rebuild offline and check public optional packages
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
+          export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
+          sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
+          odin check "$ALICORN_ROOT/testui" "-collection:alicorn=$ALICORN_ROOT" -no-entry-point
+          odin check "$ALICORN_ROOT/emoji" "-collection:alicorn=$ALICORN_ROOT" -no-entry-point
+          odin check "$ALICORN_ROOT/ui" -target:js_wasm32 "-collection:alicorn=$ALICORN_ROOT" -no-entry-point
+
+      - name: Rebuild offline and check public optional packages
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:HTTP_PROXY = 'http://127.0.0.1:9'
+          $env:HTTPS_PROXY = 'http://127.0.0.1:9'
+          $env:ALL_PROXY = 'http://127.0.0.1:9'
+          $env:http_proxy = $env:HTTP_PROXY
+          $env:https_proxy = $env:HTTPS_PROXY
+          $env:all_proxy = $env:ALL_PROXY
+          $env:GIT_TERMINAL_PROMPT = '0'
+          & (Join-Path $env:ALICORN_ROOT 'tools/build_consumer.ps1') -App $env:EXTERNAL_APP -Odin (Get-Command odin).Source -Output (Join-Path $env:EXTERNAL_APP 'build/offline.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          odin check (Join-Path $env:ALICORN_ROOT 'testui') "-collection:alicorn=$env:ALICORN_ROOT" -no-entry-point
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          odin check (Join-Path $env:ALICORN_ROOT 'emoji') "-collection:alicorn=$env:ALICORN_ROOT" -no-entry-point
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          odin check (Join-Path $env:ALICORN_ROOT 'ui') -target:js_wasm32 "-collection:alicorn=$env:ALICORN_ROOT" -no-entry-point
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package and smoke-test external application
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          accesskit="$ALICORN_ROOT/.deps/accesskit/accesskit-c-0.23.1"
+          binding="$ALICORN_ROOT/.deps/odin-accesskit"
+          python3 "$ALICORN_ROOT/tools/package_macos.py" \
+            --executable "$EXTERNAL_APP/build/external-hello" \
+            --metadata "$EXTERNAL_APP/package.json" \
+            --linkage shared --sdl-version 3.4.20 \
+            --sdl-runtime "$SDL_RUNTIME" \
+            --sdl-runtime-provider pinned-source \
+            --sdl-license "$SDL_LICENSE" \
+            --accesskit-license-apache "$accesskit/LICENSE-APACHE" \
+            --accesskit-license-mit "$accesskit/LICENSE-MIT" \
+            --accesskit-license-chromium "$accesskit/LICENSE.chromium" \
+            --accesskit-authors "$accesskit/AUTHORS" \
+            --accesskit-binding-license "$binding/LICENSE" \
+            --output "$EXTERNAL_APP/build/package" --smoke-test
+
+      - name: Package and smoke-test external application
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $accesskit = Join-Path $env:ALICORN_ROOT '.deps\accesskit\accesskit-c-0.23.1'
+          $binding = Join-Path $env:ALICORN_ROOT '.deps\odin-accesskit'
+          $odin = (Get-Command odin).Source
+          $odinRoot = (& $odin root).Trim()
+          & (Join-Path $env:ALICORN_ROOT 'tools/package_app.ps1') `
+            -Executable (Join-Path $env:EXTERNAL_APP 'build\external-hello.exe') `
+            -Metadata (Join-Path $env:EXTERNAL_APP 'package.json') `
+            -SDLLinkage Shared -SDLVersion 3.4.20 `
+            -SDLRuntime (Join-Path $env:EXTERNAL_APP 'build\SDL3.dll') `
+            -SDLLicense (Join-Path $odinRoot 'vendor\sdl3\LICENSE.txt') `
+            -AccessKitLicenseApache (Join-Path $accesskit 'LICENSE-APACHE') `
+            -AccessKitLicenseMIT (Join-Path $accesskit 'LICENSE-MIT') `
+            -AccessKitLicenseChromium (Join-Path $accesskit 'LICENSE.chromium') `
+            -AccessKitAuthors (Join-Path $accesskit 'AUTHORS') `
+            -AccessKitBindingLicense (Join-Path $binding 'LICENSE') `
+            -OutputDirectory (Join-Path $env:EXTERNAL_APP 'build\package') -SmokeTest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload independently built application package
+        uses: actions/upload-artifact@v4
+        with:
+          name: alicorn-external-hello-${{ matrix.label }}
+          path: ${{ runner.temp }}/external-hello/build/package
+          if-no-files-found: error
+          retention-days: 14
+
   release-assets:
     if: github.event_name == 'release'
     needs: source-archive
