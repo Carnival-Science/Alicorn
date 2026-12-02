@@ -183,21 +183,33 @@ driver/OS loss or successful recovery.
 
 ### Native AccessKit linkage
 
-When a native executable links both the pinned AccessKit C library and Odin's
-default static wgpu-native library, the link fails because both Rust runtimes
-define `rust_eh_personality`. For native WebGPU consumers that also use
-AccessKit, build with `-define:WGPU_SHARED=true` and distribute Odin's matching
-`wgpu_native.dll` beside the executable. The SDL3 runtime DLL must also be
-distributed. `tools/build_examples.ps1` applies this to
-`16_native_webgpu_ui`; the native Hosted_Runtime feasibility fixtures use the
-same shared-library mode. The Unix example builder also selects it for
-`16_native_webgpu_ui` to avoid the same duplicate Rust runtime symbols.
-The native SDL_GPU consumers continue using the existing link mode. This
-workaround was validated for Windows x86-64 with Odin
-`dev-2026-11-nightly:08539cd` and its bundled wgpu-native v29.0.1.1.
+When a native executable links both the pinned AccessKit C static library and
+Odin's static wgpu-native library, the link fails because both Rust runtimes
+define `rust_eh_personality`. Windows now has two verified linkage choices for
+WebGPU consumers:
+
+- Shared wgpu-native with static AccessKit, the default for
+  `tools/build_examples.ps1` and native Hosted_Runtime fixtures. The package
+  includes Odin's hash-checked `wgpu_native.dll` and the SDL3 runtime DLL.
+- Static wgpu-native with shared AccessKit. The executable links the pinned
+  `accesskit.lib` import library and packages the matching `accesskit.dll`, so
+  the two Rust runtimes remain in separate PE images. Build and package Example
+  16 with
+  `tools/build_native_release.ps1 -WebGPU -SDLLinkage Shared -WgpuLinkage Static -AccessKitLinkage Shared`.
+
+The second mode was built and launched from an empty working directory on
+Windows x86-64 with Odin `dev-2026-11-nightly:08539cd`, the hash-checked
+wgpu-native v29.0.1.1 static library, AccessKit C 0.23.1, SDL3, and an NVIDIA
+RTX 2080 SUPER on D3D12. The package audit found `SDL3.dll` and `accesskit.dll`
+as bundled dependencies, no `wgpu_native.dll`, and `VCRUNTIME140.dll` as an
+installed prerequisite. This is physical local hardware evidence, not clean
+machine installation evidence; the matching hosted packaging check is pending.
+Static wgpu-native plus static AccessKit remains unsupported. The native SDL_GPU
+consumers continue using their existing link mode.
 
 On macOS, ld64 rejects the duplicate even for binaries that only import the
-accessibility host indirectly, so `tools/common.sh` selects
+accessibility host indirectly. Shared AccessKit has not yet been wired into
+Odin's macOS binding, so `tools/common.sh` continues to select
 `-define:WGPU_SHARED=true` for native builds made through
 `alicorn_odin_with_linker_flags` and embeds an absolute `-Wl,-rpath` to the
 installed `libwgpu_native.dylib`. `examples/15_webgpu_feasibility/build.sh`

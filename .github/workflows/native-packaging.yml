@@ -63,29 +63,34 @@ jobs:
           $row = "| Shared 01_hello package build | $seconds s |`n| Shared executable | $executableBytes bytes |`n| SDL3.dll | $sdlBytes bytes |`n| Executable + SDL3.dll | $packageBytes bytes |`n"
           Write-Host "Shared package measurements:`n$row"
           if ($env:GITHUB_STEP_SUMMARY) { [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Shared SDL baseline`n`n| Measurement | Result |`n| --- | ---: |`n$row", [Text.UTF8Encoding]::new($false)) }
-      - name: Build and audit native WebGPU package (no hosted GPU smoke)
+      - name: Build and audit static-wgpu native package (no hosted GPU smoke)
         shell: pwsh
         run: |
           .\tools\build_native_release.ps1 `
             -Odin odin `
             -Metadata examples\16_native_webgpu_ui\package.json `
             -SDLLinkage Shared `
-            -OutputDirectory out\native-package\windows-webgpu-shared-x86_64 `
+            -WgpuLinkage Static `
+            -AccessKitLinkage Shared `
+            -OutputDirectory out\native-package\windows-webgpu-static-x86_64 `
             -WebGPU `
             -SkipSmokeTest
-          $packageRoot = 'out\native-package\windows-webgpu-shared-x86_64'
+          $packageRoot = 'out\native-package\windows-webgpu-static-x86_64'
           $manifest = Get-Content (Join-Path $packageRoot 'alicorn-package.json') -Raw | ConvertFrom-Json
           $bundled = @($manifest.dependencies.bundled.name)
-          foreach ($required in @('SDL3.dll', 'wgpu_native.dll')) {
+          foreach ($required in @('SDL3.dll', 'accesskit.dll')) {
             if ($bundled -notcontains $required) { throw "WebGPU package omitted bundled dependency $required." }
+          }
+          if ($bundled -contains 'wgpu_native.dll' -or (Test-Path (Join-Path $packageRoot 'wgpu_native.dll'))) {
+            throw 'Static WebGPU package unexpectedly contains wgpu_native.dll.'
           }
           if (@($manifest.dependencies.runtimePrerequisites) -notcontains 'VCRUNTIME140.dll') {
             throw 'WebGPU package did not declare the VCRUNTIME140.dll prerequisite.'
           }
           $exe = Get-Item (Join-Path $packageRoot 'AlicornWebGPUProbe.exe')
-          $row = "| WebGPU Example 16 executable | $($exe.Length) bytes |`n| Bundled SDL3.dll | $((Get-Item (Join-Path $packageRoot 'SDL3.dll')).Length) bytes |`n| Bundled wgpu_native.dll | $((Get-Item (Join-Path $packageRoot 'wgpu_native.dll')).Length) bytes |`n"
+          $row = "| Static-wgpu Example 16 executable | $($exe.Length) bytes |`n| Bundled SDL3.dll | $((Get-Item (Join-Path $packageRoot 'SDL3.dll')).Length) bytes |`n| Bundled AccessKit DLL | $((Get-Item (Join-Path $packageRoot 'accesskit.dll')).Length) bytes |`n| Bundled wgpu_native.dll | none (static link) |`n"
           Write-Host "WebGPU package audit:`n$row"
-          if ($env:GITHUB_STEP_SUMMARY) { [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Native WebGPU package (build/audit only)`n`n| Measurement | Result |`n| --- | ---: |`n$row", [Text.UTF8Encoding]::new($false)) }
+          if ($env:GITHUB_STEP_SUMMARY) { [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Static-wgpu native package (build/audit only)`n`n| Measurement | Result |`n| --- | ---: |`n$row", [Text.UTF8Encoding]::new($false)) }
       - name: Verify the static audit rejects SDL3.dll
         shell: pwsh
         run: .\tools\test_package_windows.ps1 -Odin odin
@@ -98,7 +103,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: alicorn-example16-webgpu-windows-x86_64
-          path: out/native-package/windows-webgpu-shared-x86_64
+          path: out/native-package/windows-webgpu-static-x86_64
 
   macos-sdl:
     runs-on: macos-latest
