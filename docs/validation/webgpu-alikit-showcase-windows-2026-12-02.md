@@ -15,6 +15,8 @@ WebGPU, input, the semantic DOM, and demand-driven scheduling.
 - Native Windows build: passed and produced
   `out\webgpu-alikit-native.exe` (9,518,080 bytes). The executable was not
   launched in this build-only check.
+- `tools/build_examples.ps1 -Odin C:\odin\odin.exe` passed for the full
+  numbered native example set, including Example 19.
 - Browser build: `examples\19_browser_alikit_showcase\build.ps1` passed,
   linked `js_wasm32` with the SDK's `bin\wasm-ld.exe`, staged the Odin WebGPU
   JS, demand scheduler, accessibility projection, and WebGPU host, and patched
