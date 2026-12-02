@@ -397,6 +397,11 @@ registered is dropped, like its input.
 For a built-in slider authored with `step=0`, the reported semantic increment is
 one percent of its range, matching Alicorn's keyboard and accessibility
 Increment/Decrement behavior; numeric Set_Value remains continuous.
+Automatic handling is limited to the slider's default `semantic_visual_id`.
+When an application assigns a custom `Semantic_ID` with `semantic_describe_as`,
+slider actions keep the application-owned queue contract and are delivered to
+`on_wake` for application handling. Raw Runtime callers also retain that queue
+contract.
 
 An interaction scope can explicitly capture a pointer sequence after consuming
 its `Pointer.Down` event. Call `ui.pointer_capture_begin(ctx, owner)` during

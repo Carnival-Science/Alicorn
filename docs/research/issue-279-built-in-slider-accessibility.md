@@ -112,3 +112,25 @@ and [icon reproducibility](https://github.com/Carnival-Science/Alicorn/actions/r
 These workflows validate builds and host-level smoke paths, but do not send
 Increment, Decrement, or Set_Value from a live Windows/macOS screen reader; that
 physical assistive-technology interaction was not run.
+
+## Review follow-up
+
+The public guide and reference now state explicitly that automatic value-action
+handling requires the built-in slider's default semantic identity. When an
+application assigns a custom `Semantic_ID`, its slider actions remain
+application-owned and are delivered through `on_wake`.
+
+A mixed-action regression describes one built-in slider and a logical
+application-owned menu action in the same Runtime. It stages the slider action,
+then delivers the app-owned request through `on_wake`, and verifies the callback
+does not receive a duplicate slider action. The full 66-test UI package passed
+after this change.
+
+Two acceptance checks remain outstanding: browser-native `<input type="range">`
+normalization for between-step continuous values and non-divisible stepped
+ranges, and physical Increment/Decrement/Set_Value interaction from Windows and
+macOS screen readers. This environment's browser surface rejected the local
+test page URL before navigation; no alternate route was attempted. The prior
+browser-host DOM test uses a fake document and does not establish real browser
+range normalization. Windows screen-reader validation is also unavailable from
+this macOS environment. Keep #279 open for these checks.

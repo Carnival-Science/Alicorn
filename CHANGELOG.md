@@ -12,8 +12,9 @@ changelogs.
   `ui.run` now applies advertised Increment, Decrement, and numeric Set_Value
   actions through the controlled slider path. The next `slider_f32` description
   reports the change, and the action is not also queued for an application
-  `on_wake` handler. Low-level Runtime users retain the explicit request-queue
-  contract.
+  `on_wake` handler. Sliders with an application-assigned semantic ID retain
+  the application request-queue contract. Low-level Runtime users also retain
+  that explicit queue behavior.
 
 ## [0.2.4] - 2026-12-01
 

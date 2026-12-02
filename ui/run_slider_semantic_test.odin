@@ -5,11 +5,22 @@ package ui
 import "core:testing"
 import alicorn "alicorn:runtime"
 
+RUN_SLIDER_SEMANTIC_APP_NAMESPACE :: u64(0x52554E534C494445)
+RUN_SLIDER_SEMANTIC_APP_COLLECTION :: alicorn.Semantic_ID{
+	namespace=RUN_SLIDER_SEMANTIC_APP_NAMESPACE,
+	value=1,
+}
+RUN_SLIDER_SEMANTIC_APP_ACTION :: alicorn.Semantic_ID{
+	namespace=RUN_SLIDER_SEMANTIC_APP_NAMESPACE,
+	value=2,
+}
+
 Run_Slider_Semantic_Test_App :: struct {
 	gain: f32,
 	changes: int,
 	wakes: int,
 	queued_slider_actions: int,
+	unrelated_semantic_requests: int,
 	owns_root: bool,
 }
 
@@ -28,6 +39,21 @@ run_slider_semantic_test_render :: proc(app: ^Run_Slider_Semantic_Test_App, ctx:
 		app.gain = change.value
 		app.changes += 1
 	}
+	action_owner := alicorn.container_begin_simple(ctx, .Container,
+		label="Application actions",
+		key=alicorn.key_string("ui-run-slider-semantic-app-actions"),
+		style=alicorn.layout_style(.Column, width=180, height=24))
+	collection := alicorn.semantic_collection_begin(
+		ctx, action_owner, RUN_SLIDER_SEMANTIC_APP_COLLECTION,
+		.Menu, "Application actions", 1,
+	)
+	_ = alicorn.semantic_collection_virtual_item(ctx, collection, 0, alicorn.Semantic_Node_Description{
+		id=RUN_SLIDER_SEMANTIC_APP_ACTION,
+		role=.Menu_Item,
+		label="Application-owned action",
+		actions={.Press},
+	})
+	alicorn.container_end(ctx)
 	if app.owns_root { alicorn.container_end(ctx) }
 }
 
@@ -41,6 +67,10 @@ run_slider_semantic_test_wake :: proc(app: ^Run_Slider_Semantic_Test_App, ctx: A
 		if request.kind == .Perform && (request.action == .Increment ||
 			request.action == .Decrement || request.action == .Set_Value) {
 			app.queued_slider_actions += 1
+		}
+		if request.kind == .Perform && request.id == RUN_SLIDER_SEMANTIC_APP_ACTION &&
+			request.action == .Press {
+			app.unrelated_semantic_requests += 1
 		}
 		alicorn.semantic_request_event_destroy(rt, &request)
 	}
@@ -158,6 +188,27 @@ test_ui_run_builtin_slider_value_actions_use_control_change_without_queueing :: 
 		!idle.description_built && !idle.render_required && borrow_status == .Ok &&
 		!queued && app.wakes == 0 && app.queued_slider_actions == 0,
 		"a no-op boundary adjustment should be consumed while leaving ui.run idle")
+
+	rt, borrow_status = alicorn.hosted_runtime_borrow(&session)
+	app_action_semantic, app_action_found := alicorn.semantic_node_lookup(rt, RUN_SLIDER_SEMANTIC_APP_ACTION)
+	app_action_queued := alicorn.semantic_action_request(rt, RUN_SLIDER_SEMANTIC_APP_ACTION, .Press)
+	slider_action_handled := alicorn.semantic_action_request(rt, semantic_id, .Decrement)
+	delivery_status := alicorn.hosted_runtime_deliver_semantic_requests(&session)
+	mixed_step := alicorn.hosted_runtime_step(&session, 7)
+	_ = alicorn.hosted_runtime_frame_submission_succeeded(&session)
+	rt, borrow_status = alicorn.hosted_runtime_borrow(&session)
+	_, mixed_queue_remaining := alicorn.semantic_request_pop(rt)
+	testing.expect(t, app_action_found && alicorn.semantic_actions_has(app_action_semantic.actions, .Press),
+		"the logical application-owned menu action should remain advertised")
+	testing.expect(t, app_action_queued && slider_action_handled && delivery_status == .Ok,
+		"the mixed batch should accept both the app-owned action and built-in slider adjustment")
+	testing.expect(t, mixed_step.status == .Ok && mixed_step.description_built && borrow_status == .Ok,
+		"the mixed accessibility batch should request its next description")
+	testing.expect(t, abs(app.gain-0.9) < 0.0001 && app.changes == 6,
+		"the staged slider adjustment should be adopted by the next ui.run description")
+	testing.expect(t, app.wakes == 1 && app.unrelated_semantic_requests == 1 &&
+		app.queued_slider_actions == 0 && !mixed_queue_remaining,
+		"on_wake should receive only the unrelated app-owned request, without a duplicate slider action")
 
 	// The lower-level Runtime contract remains available to hosted applications
 	// that deliberately own domain-operation processing.

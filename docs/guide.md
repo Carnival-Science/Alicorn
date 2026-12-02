@@ -848,6 +848,13 @@ continuous slider (`step=0`), semantic metadata reports the effective one-percen
 range increment used by keyboard and accessibility Increment/Decrement; numeric
 Set_Value and pointer input remain continuous.
 
+This automatic `ui.run` handling applies only while the slider uses its default
+semantic identity. If an application assigns a custom `Semantic_ID` with
+`semantic_describe_as`, its actions remain application-owned and are delivered
+through the semantic request queue to `on_wake`, even when the visual control is
+a built-in slider. This lets applications use stable domain identities and
+retain their own operation policy.
+
 Virtual collections use `semantic_collection_begin` with
 `semantic_collection_item` for realized rows and `semantic_collection_virtual_item`
 for logical items that need description without visual realization. Pass the
