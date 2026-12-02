@@ -89,6 +89,16 @@ IME, or assistive-technology evidence.
 `tools/build_examples.ps1 -Odin C:\odin\odin.exe` also passed on the current
 feature candidate, building the numbered example set after the SDL3 host fix.
 
+Punks remains an uncompleted downstream WebGPU gate. Upstream Punks `main` is
+`4813c1a` (nine commits ahead of the clean local checkout at `0296473`); the
+latest upstream main, library, and waveform modules still import
+`alicorn:native/sdl_gpu` and use `host.Run`. A probe compile of the local
+checkout against this worktree succeeded but warned that `WGPU_SHARED` was
+unused; PE inspection confirmed SDL_GPU imports and no `wgpu_native.dll`
+dependency. This is not Punks WebGPU dogfooding. No Punks source, pin, or branch
+was changed. See the
+[Punks consumer boundary probe](validation/punks-webgpu-boundary-windows-2026-12-02.md).
+
 A five-run Windows comparison of the Scratchpad-shaped typing, scroll,
 selection, resize, tab, churn, and idle workloads also completed on SDL_GPU,
 D3D12, and Vulkan. Median per-run p95 CPU description time ranged from
