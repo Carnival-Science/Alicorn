@@ -91,9 +91,23 @@ RUNA_PROVENANCE_FILES = {
     "third_party/Runa/SECURITY.md",
 }
 
+CONSUMER_EXCLUDED_FILES = {
+    # These native readback fixtures are compiled into the SDL_GPU package but
+    # depend on Alicorn's maintainer-only paint oracle and are not app APIs.
+    "native/sdl_gpu/blend_validation.odin",
+    "native/sdl_gpu/effects_validation.odin",
+}
+
 
 def include_consumer_path(path: str) -> bool:
     """Return whether a tracked path belongs in the consumer source archive."""
+    if path in CONSUMER_EXCLUDED_FILES:
+        return False
+    parts = path.split("/")
+    if len(parts) > 1 and parts[0] == "native" and (
+        parts[1].endswith("_validation_entry") or parts[1].endswith("_fixture_entry")
+    ):
+        return False
     if path in CONSUMER_FILES or path in RUNA_PRODUCTION_DATA or path in RUNA_PROVENANCE_FILES:
         return True
     if path.startswith(CONSUMER_PREFIXES):
