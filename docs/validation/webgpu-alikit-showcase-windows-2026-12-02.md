@@ -5,8 +5,9 @@
 Example 19 is one AliKit application composition with separate host entry points:
 the browser `js_wasm32` entry uses `ui.run`, and the native SDL3 entry uses
 `ui/webgpu.run`. Both route through Alicorn's shared WebGPU renderer. The native
-entry wraps the common content in its application-owned root, as required by
-the native WebGPU API. The application uses the locked AliKit `segmented`,
+entry wraps the common content in its application-owned root and describes the
+modal through `ui/webgpu.run`'s separate overlay callback, as required by the
+native host contract. The application uses the locked AliKit `segmented`,
 `radio_group`, `progress`, `notices`, and `dialog` packages.
 
 ## Build and launch evidence
@@ -23,17 +24,18 @@ the native WebGPU API. The application uses the locked AliKit `segmented`,
   evidence.
 - `tools/build_examples.ps1 -Odin C:\odin\odin.exe` built the full numbered
   native example set, including Example 19 through its WebGPU entry.
-- Native executable: `out\examples\19_browser_alikit_showcase.exe`, 8,893,952
-  bytes, SHA-256
-  `ECA392ECDFC2A1F61FF286B0BCC461528090F8B9BB5CEBFE5EBC54685A5ABB7A`.
+- On the native window, selecting Spectrum updated the selected-view text;
+  clicking Review export settings opened the modal, and Cancel dismissed it
+  with the application reporting `Export cancelled.`
+- Native executable: `out\examples\19_browser_alikit_showcase.exe`; final size
+  and SHA-256 are recorded in the artifact summary below.
 - Browser build: `examples\19_browser_alikit_showcase\build.ps1 -Odin
   C:\odin\odin.exe` passed for `js_wasm32`, linked with the SDK's
   `bin\wasm-ld.exe`, staged the Odin WebGPU JS, demand scheduler, accessibility
   projection, and WebGPU host, and patched all eight one-shot promise callback
   chains.
-- Browser artifact: `examples\19_browser_alikit_showcase\out\web\app.wasm`,
-  6,114,283 bytes, SHA-256
-  `264D7893368332A33A66D441CB6C169D336E9567DFE0F2833C7E77F3CBC77DC4`.
+- Browser artifact: `examples\19_browser_alikit_showcase\out\web\app.wasm`; final
+  size and SHA-256 are recorded in the artifact summary below.
 - Direct Windows suites passed: `host/web` (15 tests), `renderer/webgpu` (10
   tests), and `runtime` (626 tests).
 - The runtime test process logged one 215-byte tracked allocation warning from
@@ -41,6 +43,13 @@ the native WebGPU API. The application uses the locked AliKit `segmented`,
 - `tools/check_web_ui_package.ps1 -Odin C:\odin\odin.exe` passed.
 - `node --check tools/webgpu_alikit_smoke.js`, PowerShell parsing for the
   modified PowerShell scripts, and `git diff --check` passed.
+
+### Final local artifacts
+
+- `out\examples\19_browser_alikit_showcase.exe`: 8,893,952 bytes, SHA-256
+  `B8CE6467E6E09B6F1A0ACB164A077C26D9A7C5B700A1D80C83ACEC65B1149E76`.
+- `examples\19_browser_alikit_showcase\out\web\app.wasm`: 6,114,336 bytes,
+  SHA-256 `97CDCB85533AD009CB9A282F9D6B11CC95FE6997DB43E7F0C22ECBF7095703D4`.
 
 ## Validation boundary
 

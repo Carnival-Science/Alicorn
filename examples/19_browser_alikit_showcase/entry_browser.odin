@@ -11,5 +11,5 @@ main :: proc() {
 		progress_value=58,
 		notice_visible=true,
 	}
-	ui.run(&app, render_content, title="AliKit · WebGPU showcase")
+	ui.run(&app, render_browser, title="AliKit · WebGPU showcase")
 }

@@ -18,5 +18,13 @@ main :: proc() {
 			smoke = true
 		}
 	}
-	webgpu.run(&app, render_native, title="AliKit · WebGPU showcase", width=920, height=720, smoke=smoke)
+	webgpu.run(
+		&app,
+		render_native,
+		render_overlays=render_native_overlays,
+		title="AliKit · WebGPU showcase",
+		width=920,
+		height=720,
+		smoke=smoke,
+	)
 }

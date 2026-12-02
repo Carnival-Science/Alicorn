@@ -154,13 +154,18 @@ render_content :: proc(state: ^App, ctx: ^ui.UI) {
 			ui.text(ctx, state.status, size=12, color=alicorn.style_color(ctx, .Muted_Text))
 		}
 	}
+}
 
+// The browser host provides an implicit root, so its application callback can
+// describe the shared content and modal overlay together.
+render_browser :: proc(state: ^App, ctx: ^ui.UI) {
+	render_content(state, ctx)
 	show_dialog(state, ctx)
 }
 
 // The native entry uses the same renderer content behind an application-owned
-// root because ui/webgpu.run preserves that authoring contract. The browser
-// ui.run entry supplies its root through the shared browser host.
+// root because ui/webgpu.run preserves that authoring contract. Native modal
+// overlays are described separately after the root, per the host contract.
 render_native :: proc(state: ^App, ctx: ^ui.UI) {
 	if alicorn.container_begin(
 		ctx,
@@ -173,6 +178,10 @@ render_native :: proc(state: ^App, ctx: ^ui.UI) {
 	}
 	render_content(state, ctx)
 	alicorn.container_end(ctx)
+}
+
+render_native_overlays :: proc(state: ^App, ctx: ^ui.UI) {
+	show_dialog(state, ctx)
 }
 
 show_dialog :: proc(state: ^App, ctx: ^ui.UI) {
