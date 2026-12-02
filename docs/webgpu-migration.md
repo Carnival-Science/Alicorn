@@ -8,7 +8,13 @@ package statically links wgpu-native with the shared AccessKit DLL and passed
 an empty-working-directory D3D12 smoke on the RTX 2080 SUPER. The upstream
 2026-12-02 macOS arm64 CI run also passed WebGPU readback, resize, and packaged
 empty-directory launch checks on Apple's paravirtual runner. Candidate-specific
-macOS packaging updates still need that platform's run. Sustained production
+macOS packaging updates still need that platform's run. Commit `86e3767` adds
+a macOS static-wgpu package lane by pairing static wgpu-native with a generated,
+build-only shared AccessKit binding and a bundled AccessKit dylib. The focused
+package/overlay tests, shell syntax checks, and generated-binding Odin check
+passed locally, but no Actions run is recorded for that SHA and no Darwin
+build or launch has been executed for the candidate. Treat this as implemented,
+not as a passed macOS packaging gate. Sustained production
 dogfooding, Punks, physical macOS/Linux sessions, macOS static-wgpu packaging,
 and clean-machine distribution validation remain outstanding. Phase 5
 (SDL_GPU removal) has not started.
