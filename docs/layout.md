@@ -266,6 +266,17 @@ paint, hit testing, focus and semantic bounds. Keep alternatives modest. The
 runtime does not use hysteresis or repeatedly re-describe the application to
 stabilize the selection.
 
+### See a real narrow-window result
+
+![The Control Gallery Workbench in its 520-logical-unit narrow layout.](assets/layout/control-gallery-narrow-windows.png)
+
+This is an actual native Windows SDL_GPU capture, not a diagram. At this width,
+the Gallery changes its sidebar to a compact top bar and stacks its panels. The
+image is a still from the [reproducible showcase recording](../examples/08_control_gallery/media/showcase-manifest.md),
+captured at 100% display scale with the D3D12 backend. It demonstrates the
+complete application composition; the Odin specimens below remain the source
+for individual layout behaviors.
+
 ## Place content at application-defined coordinates
 
 Flow layout is not the right fit for every interface. A waveform ruler,
@@ -376,6 +387,6 @@ virtualized list and Scroll Region. The
 [Mode Rail example](../examples/11_third_party_component/README.md) demonstrates
 a reusable component responding to its own available width.
 
-The diagrams above are explanatory geometry, not screenshots from the
-renderer. Each section links the rule to a runnable Odin pattern so you can
-adjust the constraints and inspect the real result in the Gallery.
+The SVG diagrams above are explanatory geometry. The Gallery image is actual
+native output. Each section links the rule to a runnable Odin pattern so you can
+adjust the constraints and inspect the result in the Gallery.
