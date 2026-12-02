@@ -1,5 +1,10 @@
 # SDL_GPU to WebGPU migration
 
+The binding, host, retained-rendering, lifecycle, and validation decisions are
+recorded in [the architecture decision log](webgpu-architecture-decisions.md).
+This file remains the implementation inventory, phase tracker, and evidence
+index.
+
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
 on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 — In progress.
 Windows Scratchpad interactive parity and performance are validated, and
@@ -194,6 +199,48 @@ the workload fixture, not an interactive Scratchpad process, GPU execution,
 or UI-to-visible latency measurement. See the
 [Windows Scratchpad-shaped workload record](validation/webgpu-scratchpad-workload-windows-2026-12-02.md)
 and its archived CSVs.
+
+## Upstream integration and hosted validation refresh (2026-12-02)
+
+After the `b9c48f9` CI candidate, `master` advanced from `b69c2b0` to
+`718de61` with four commits for #260/#265: pending-description copy reduction,
+clamped-ancestor child re-placement, the Phase 2 research record, and measured
+layout-work ceilings. They merged cleanly into this migration branch as
+`fffdfee`. The updated branch is 36 commits ahead of the then-current
+`origin/master`; the integration merge itself has not yet been hosted-validated.
+
+Hosted runs below are for `b9c48f9`, before that four-commit integration, and
+must not be represented as checks on `fffdfee`:
+
+- Push: Windows/macOS native packaging passed
+  ([46968359278](https://github.com/Carnival-Science/Alicorn/actions/runs/46968359278));
+  Windows foundation passed
+  ([46968359280](https://github.com/Carnival-Science/Alicorn/actions/runs/46968359280));
+  icon reproducibility passed
+  ([46968359283](https://github.com/Carnival-Science/Alicorn/actions/runs/46968359283)).
+  The macOS foundation run `46968359428` was queued at last check.
+- Pull request: Windows foundation passed
+  ([46968375395](https://github.com/Carnival-Science/Alicorn/actions/runs/46968375395));
+  Linux/lavapipe WebGPU passed
+  ([46968375440](https://github.com/Carnival-Science/Alicorn/actions/runs/46968375440));
+  Chromium/SwiftShader browser WebGPU passed
+  ([46968375397](https://github.com/Carnival-Science/Alicorn/actions/runs/46968375397));
+  icon reproducibility passed
+  ([46968375408](https://github.com/Carnival-Science/Alicorn/actions/runs/46968375408)).
+  macOS arm64 WebGPU, macOS foundation, and duplicate macOS packaging jobs
+  were queued at last check.
+
+On the integrated branch, the stock `tools/test.ps1 -Odin C:\odin\odin.exe`
+stopped in the pinned external AccessKit UIA check with `Accessible Button
+missing`, after its ABI contract and external-consumer smoke passed. With only
+that external preflight omitted from a temporary wrapper, all Alicorn-owned
+test groups completed successfully, including the 631-test Runtime suite,
+native/UI/host suites, the aggregate foundation tests, restoration recovery,
+and text-input contract. The menu-rebind contract correctly reported not
+applicable on Windows. This is useful post-merge coverage, but the stock
+wrapper remains blocked by the external UIA assertion. Fresh hosted CI for the
+merged head is still required; the run links above are for pre-merge candidate
+`b9c48f9`.
 
 ## Architecture inventory
 
