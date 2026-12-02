@@ -50,7 +50,33 @@ Validated on macOS arm64 with the official archive compiler
 
 The complete `tools/check.sh` could not finish locally because this Odin macOS
 archive does not include `wasm-ld`, and no WASM linker is installed on `PATH`.
-The browser fixture type-check and example builds passed; the final WASM link
-step remains unverified here. Windows CI and Linux hardware/runtime validation
-also remain pending. The compiler emitted existing large-stack and unused
-`WGPU_SHARED` warnings during native builds; they did not fail the checks.
+The browser fixture type-check and example builds passed; the hosted Chromium
+run below supplies the final WASM link and browser evidence. The compiler
+emitted existing large-stack and unused `WGPU_SHARED` warnings during native
+builds; they did not fail the checks.
+
+## Hosted CI for `61d88e3`
+
+All runs are complete. The applicable compiler-validation workflows passed:
+
+- [Windows foundation and D3D12](https://github.com/Carnival-Science/Alicorn/actions/runs/46918009367):
+  all three jobs passed.
+- [Native packaging](https://github.com/Carnival-Science/Alicorn/actions/runs/46918009330):
+  Windows and macOS jobs passed.
+- [Linux WebGPU and Vulkan](https://github.com/Carnival-Science/Alicorn/actions/runs/46918009368):
+  all three jobs passed.
+- [Chromium WebGPU](https://github.com/Carnival-Science/Alicorn/actions/runs/46918009261):
+  browser WASM build and headless readback passed.
+- [Icon reproducibility](https://github.com/Carnival-Science/Alicorn/actions/runs/46918009283):
+  regeneration checks passed.
+- [macOS foundation](https://github.com/Carnival-Science/Alicorn/actions/runs/46918009177):
+  the foundation/Metal headless job passed; the separate issue #248 Metal
+  effects job was cancelled.
+- [macOS WebGPU](https://github.com/Carnival-Science/Alicorn/actions/runs/46918009245):
+  its job was cancelled.
+
+The cancelled jobs provide no evidence of a compiler regression. Their cause
+was not available in the run summaries, so no reason is inferred. The migration
+is GO: Windows, Linux, browser, packaging, and the main macOS foundation/Metal
+path passed; only the separately cancelled macOS effects and WebGPU jobs lack
+their own completed result.
