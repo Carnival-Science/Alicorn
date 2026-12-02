@@ -1,0 +1,21 @@
+Issue #260 Scratchpad consumer dogfood capture
+date=2026-12-02
+host=macOS arm64
+odin=dev-2026-12-nightly:709b1cf
+scratchpad_worktree=codex/scratchpad-expressiveness-stress-test
+alicorn_candidate=00d39e9c6fb1cd8b6042291f65daf0a51061959d
+runner=go run ./cmd/alicorn-dev test --odin /private/tmp/odin-dev-2026-12/odin --alicorn-root <Alicorn checkout> --allow-alicorn-revision
+scope=Scratchpad headless UI dogfood scenes; 32 warm root rebuilds, 8 idle checks each
+
+UI_DOGFOOD scene=settings-appearance warm_rebuilds=32 persistent_live_delta=14 persistent_alloc_calls=160 layout_visits=0 local_p95_ns=113041
+UI_DOGFOOD scene=settings-editor warm_rebuilds=32 persistent_live_delta=14 persistent_alloc_calls=160 layout_visits=0 local_p95_ns=128041
+UI_DOGFOOD scene=document-status warm_rebuilds=32 persistent_live_delta=14 persistent_alloc_calls=416 layout_visits=0 local_p95_ns=91667
+UI_DOGFOOD scene=startup-recent-workspaces warm_rebuilds=32 persistent_live_delta=14 persistent_alloc_calls=160 layout_visits=0 local_p95_ns=49833
+
+frontend_suite=262 tests
+frontend_suite_result=259 passed, 3 failed
+failure=main.test_settings_navigation_and_scrolling_preserve_focus_and_page_state: scrolling must move the actual form, with the footer fixed
+failure=main.test_settings_pages_fit_large_and_narrow_windows_without_text_overlap: scroll extent, wrapped-text bounds, and child fit assertions
+failure=main.test_workbench_and_editor_use_registered_warm_palettes: inspector provenance/material/invalidation assertion
+
+limit=these dogfood scenes are small; no editor typing/scroll/resize interaction trace
