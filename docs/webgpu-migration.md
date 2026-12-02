@@ -86,6 +86,9 @@ accessibility DOM projection, and the Odin callback patch. This confirms the
 WASM build and deterministic host logic only; it adds no physical browser GPU,
 IME, or assistive-technology evidence.
 
+`tools/build_examples.ps1 -Odin C:\odin\odin.exe` also passed on the current
+feature candidate, building the numbered example set after the SDL3 host fix.
+
 ## Architecture inventory
 
 The current default path is `application -> ui -> runtime retained state and
