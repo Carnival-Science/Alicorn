@@ -208,6 +208,9 @@ if [ -n "$SDL_RUNTIME" ]; then PACKAGE_ARGS+=(--sdl-runtime "$SDL_RUNTIME"); fi
 if [ -n "$SDL_RUNTIME" ]; then PACKAGE_ARGS+=(--sdl-runtime-provider pinned-source); fi
 if [ "$WEBGPU" -eq 1 ]; then
 	PACKAGE_ARGS+=(--smoke-validation webgpu-first-present --smoke-argument=--smoke --smoke-argument=--timings)
+	WGPU_LICENSE_ROOT="$REPO_ROOT/dependencies/licenses/wgpu-native-v29.0.1.1"
+	PACKAGE_ARGS+=(--wgpu-license-apache "$WGPU_LICENSE_ROOT/LICENSE-APACHE.txt")
+	PACKAGE_ARGS+=(--wgpu-license-mit "$WGPU_LICENSE_ROOT/LICENSE-MIT.txt")
 	if [ "$WGPU_LINKAGE" = shared ]; then
 		PACKAGE_ARGS+=(--wgpu-runtime "$WGPU_RUNTIME")
 	else

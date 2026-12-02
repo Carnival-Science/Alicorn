@@ -226,6 +226,24 @@ native build defaults. Hosted macOS packaging validation for this new mode is
 pending; it will not count as physical Metal or clean-machine evidence. Other
 platform runtime linkage and redistribution behavior remain unverified.
 
+### wgpu-native package notices and provenance
+
+The native dependency is pinned to wgpu-native `v29.0.1.1`, source commit
+`6aed50955d934ac36049ba8d002034841633ae02`. That source declares `MIT OR
+Apache-2.0` and carries the corresponding upstream `LICENSE.MIT` and
+`LICENSE.APACHE` files. Their pinned copies live under
+`dependencies/licenses/wgpu-native-v29.0.1.1/` and are required inputs to both
+Windows and macOS WebGPU packaging. Packages include the two notices beside
+the Windows executable or in the macOS app's `Contents/Resources`.
+
+The package manifest records the wgpu-native version, source revision, linkage
+mode, the runtime/library artifact checksum, and each included notice's path
+and checksum. Shared packages also record the bundled runtime path and hash;
+static packages identify the hashed linker archive without copying that build
+input into the app. This records and ships the direct wgpu-native project
+notices; it is not a complete license inventory for every transitive Rust
+crate, SDL component, platform SDK, or driver dependency.
+
 A related, separate wgpu-core issue is [#9579](https://github.com/gfx-rs/wgpu/issues/9579),
 which remains open as of 2026-11-15. In the pinned v29.0.1 source, explicit
 destroy marks the device invalid at the start, while the device-lost closure

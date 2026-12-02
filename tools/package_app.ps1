@@ -12,6 +12,10 @@ param(
     [string]$AccessKitLicenseChromium,
     [string]$AccessKitAuthors,
     [string]$AccessKitBindingLicense,
+    [ValidateSet('Static', 'Shared')][string]$WgpuLinkage,
+    [string]$WgpuArtifact,
+    [string]$WgpuLicenseApache,
+    [string]$WgpuLicenseMIT,
     [switch]$SmokeTest
 )
 
@@ -36,6 +40,29 @@ foreach ($Notice in @(
     if ([string]::IsNullOrWhiteSpace($Notice.Source)) { continue }
     if ([string]::IsNullOrWhiteSpace($AccessKitLicenseApache)) { throw 'AccessKit notices require the Apache and MIT license inputs.' }
     $AccessKitNotices[$Notice.Name] = (Resolve-Path -LiteralPath $Notice.Source).Path
+}
+$WgpuNativeVersion = '29.0.1.1'
+$WgpuNativeRevision = '6aed50955d934ac36049ba8d002034841633ae02'
+$WgpuLicenseApachePath = $null
+$WgpuLicenseMITPath = $null
+if (-not [string]::IsNullOrWhiteSpace($WgpuLinkage)) {
+    if ([string]::IsNullOrWhiteSpace($WgpuArtifact)) { throw 'WebGPU packaging requires -WgpuArtifact.' }
+    $WgpuArtifact = (Resolve-Path -LiteralPath $WgpuArtifact).Path
+    $ExpectedWgpuName = if ($WgpuLinkage -eq 'Shared') { 'wgpu_native.dll' } else { 'wgpu_native.lib' }
+    if ((Split-Path -Leaf $WgpuArtifact) -ine $ExpectedWgpuName) {
+        throw "The $WgpuLinkage wgpu-native artifact must be named $ExpectedWgpuName."
+    }
+    if ([string]::IsNullOrWhiteSpace($WgpuLicenseApache) -or [string]::IsNullOrWhiteSpace($WgpuLicenseMIT)) {
+        throw 'WebGPU packaging requires both wgpu-native Apache and MIT license files.'
+    }
+    $WgpuLicenseApachePath = (Resolve-Path -LiteralPath $WgpuLicenseApache).Path
+    $WgpuLicenseMITPath = (Resolve-Path -LiteralPath $WgpuLicenseMIT).Path
+} elseif (
+    -not [string]::IsNullOrWhiteSpace($WgpuArtifact) -or
+    -not [string]::IsNullOrWhiteSpace($WgpuLicenseApache) -or
+    -not [string]::IsNullOrWhiteSpace($WgpuLicenseMIT)
+) {
+    throw 'Pass wgpu-native artifact and license inputs only for a WebGPU package.'
 }
 if ($SDLLinkage -eq 'Shared') {
     if ([string]::IsNullOrWhiteSpace($SDLRuntime)) { throw 'Shared SDL packaging requires -SDLRuntime.' }
@@ -119,6 +146,10 @@ Copy-PackageFile $Executable (Join-Path $PackageRoot ($App.executableName + '.ex
 Copy-PackageFile $SDLLicense (Join-Path $PackageRoot 'SDL-LICENSE.txt')
 Copy-PackageFile (Join-Path $RepoRoot 'assets/icons/reicon/LICENSE') (Join-Path $PackageRoot 'Reicon-LICENSE.txt')
 Copy-PackageFile (Join-Path $RepoRoot 'third_party/windows_caption/LICENSE') (Join-Path $PackageRoot 'Windows-Caption-LICENSE.txt')
+if (-not [string]::IsNullOrWhiteSpace($WgpuLinkage)) {
+    Copy-PackageFile $WgpuLicenseApachePath (Join-Path $PackageRoot 'wgpu-native-LICENSE-APACHE.txt')
+    Copy-PackageFile $WgpuLicenseMITPath (Join-Path $PackageRoot 'wgpu-native-LICENSE-MIT.txt')
+}
 if (-not [string]::IsNullOrWhiteSpace($AccessKitLicenseApache)) {
     Copy-PackageFile $AccessKitLicenseApache (Join-Path $PackageRoot 'AccessKit-LICENSE-APACHE.txt')
     Copy-PackageFile $AccessKitLicenseMIT (Join-Path $PackageRoot 'AccessKit-LICENSE-MIT.txt')
@@ -320,6 +351,28 @@ $PrivateDependencyManifest = foreach ($Library in (Get-ChildItem -LiteralPath $P
 $ResourceManifest = foreach ($Resource in (Get-ChildItem -LiteralPath $ResourcesRoot -File -ErrorAction SilentlyContinue | Sort-Object Name)) {
     [ordered]@{ name=('Resources/' + $Resource.Name); sha256=(Get-FileHash -LiteralPath $Resource.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
 }
+$WgpuNativeManifest = $null
+if (-not [string]::IsNullOrWhiteSpace($WgpuLinkage)) {
+    $WgpuNativeManifest = [ordered]@{
+        version = $WgpuNativeVersion
+        sourceRevision = $WgpuNativeRevision
+        linkage = $WgpuLinkage.ToLowerInvariant()
+        licenses = @(
+            [ordered]@{ path='wgpu-native-LICENSE-APACHE.txt'; sha256=(Get-FileHash -LiteralPath (Join-Path $PackageRoot 'wgpu-native-LICENSE-APACHE.txt') -Algorithm SHA256).Hash.ToLowerInvariant() },
+            [ordered]@{ path='wgpu-native-LICENSE-MIT.txt'; sha256=(Get-FileHash -LiteralPath (Join-Path $PackageRoot 'wgpu-native-LICENSE-MIT.txt') -Algorithm SHA256).Hash.ToLowerInvariant() }
+        )
+    }
+    if ($WgpuLinkage -eq 'Shared') {
+        $WgpuNativeManifest.path = 'wgpu_native.dll'
+        $WgpuNativeManifest.sha256 = (Get-FileHash -LiteralPath $WgpuArtifact -Algorithm SHA256).Hash.ToLowerInvariant()
+        if (-not (Test-Path -LiteralPath (Join-Path $PackageRoot 'wgpu_native.dll') -PathType Leaf)) {
+            throw 'Shared WebGPU package does not contain wgpu_native.dll.'
+        }
+    } else {
+        $WgpuNativeManifest.library = 'wgpu_native.lib'
+        $WgpuNativeManifest.sha256 = (Get-FileHash -LiteralPath $WgpuArtifact -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+}
 $AlicornRevision = (& git -C $RepoRoot rev-parse HEAD).Trim()
 $Manifest = [ordered]@{
     schema = 1
@@ -356,6 +409,7 @@ $Manifest = [ordered]@{
                 })
             }
         } else { $null })
+        wgpuNative = $WgpuNativeManifest
     }
     dependencies = [ordered]@{
         system = @($SystemImports | Sort-Object)

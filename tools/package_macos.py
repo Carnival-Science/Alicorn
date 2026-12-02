@@ -21,6 +21,7 @@ SDL_VERSION = "3.4.20"
 SDL_SOURCE = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20.tar.gz"
 SDL_SOURCE_SHA256 = "f3bb06f55bed9557227a700af2ea62e49497ebdf58037732a731a5fb3ef8581f"
 WGPU_NATIVE_VERSION = "29.0.1.1"
+WGPU_NATIVE_SOURCE_REVISION = "6aed50955d934ac36049ba8d002034841633ae02"
 
 
 def run(*args: str, capture: bool = False) -> str:
@@ -268,6 +269,22 @@ def accesskit_notice_inputs(args: argparse.Namespace) -> dict[str, pathlib.Path]
     return {name: source.resolve(strict=True) for name, source in inputs.items() if source is not None}
 
 
+def wgpu_notice_inputs(args: argparse.Namespace, required: bool) -> dict[str, pathlib.Path]:
+    apache = getattr(args, "wgpu_license_apache", None)
+    mit = getattr(args, "wgpu_license_mit", None)
+    if (apache is None) != (mit is None):
+        raise ValueError("wgpu-native distribution requires both Apache and MIT license files")
+    if required and apache is None:
+        raise ValueError("WebGPU packaging requires the pinned wgpu-native Apache and MIT licenses")
+    if not required and apache is not None:
+        raise ValueError("wgpu-native license inputs require a WebGPU package")
+    inputs = {
+        "wgpu-native-LICENSE-APACHE.txt": apache,
+        "wgpu-native-LICENSE-MIT.txt": mit,
+    }
+    return {name: source.resolve(strict=True) for name, source in inputs.items() if source is not None}
+
+
 def package(args: argparse.Namespace) -> None:
     if sys.platform != "darwin":
         raise RuntimeError("macOS app packaging must run on macOS")
@@ -280,6 +297,15 @@ def package(args: argparse.Namespace) -> None:
     license_path = args.sdl_license.resolve(strict=True)
     accesskit_notices = accesskit_notice_inputs(args)
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    wgpu_runtime_source, wgpu_static_library_source = validate_wgpu_linkage_inputs(
+        getattr(args, "wgpu_runtime", None),
+        getattr(args, "wgpu_static_library", None),
+        getattr(args, "smoke_validation", "sdl-first-frame") == "webgpu-first-present",
+    )
+    wgpu_notices = wgpu_notice_inputs(
+        args,
+        wgpu_runtime_source is not None or wgpu_static_library_source is not None,
+    )
     for field in ("name", "version", "bundleIdentifier", "executableName"):
         if not metadata.get(field):
             raise ValueError(f"Package metadata is missing {field!r}")
@@ -313,10 +339,13 @@ def package(args: argparse.Namespace) -> None:
     shutil.copy2(pathlib.Path(__file__).resolve().parents[1] / "assets/icons/reicon/LICENSE", resources / "Reicon-LICENSE.txt")
     for name, source in accesskit_notices.items():
         shutil.copy2(source, resources / name)
+    for name, source in wgpu_notices.items():
+        shutil.copy2(source, resources / name)
 
     source_dir = metadata_path.parent
     resource_names: set[str] = {"sdl-license.txt", "reicon-license.txt"}
     resource_names.update(name.casefold() for name in accesskit_notices)
+    resource_names.update(name.casefold() for name in wgpu_notices)
 
     def copy_resource(relative: str) -> None:
         source = (source_dir / relative).resolve(strict=True)
@@ -333,11 +362,6 @@ def package(args: argparse.Namespace) -> None:
     for resource in metadata.get("resources", []):
         copy_resource(resource)
 
-    wgpu_runtime_source, wgpu_static_library_source = validate_wgpu_linkage_inputs(
-        getattr(args, "wgpu_runtime", None),
-        getattr(args, "wgpu_static_library", None),
-        getattr(args, "smoke_validation", "sdl-first-frame") == "webgpu-first-present",
-    )
     private_library_sources = collect_private_libraries(
         source_dir,
         metadata.get("privateLibraries", []),
@@ -455,16 +479,26 @@ def package(args: argparse.Namespace) -> None:
         bundled_wgpu = frameworks / "libwgpu_native.dylib"
         wgpu_runtime_manifest["wgpuNative"] = {
             "version": WGPU_NATIVE_VERSION,
+            "sourceRevision": WGPU_NATIVE_SOURCE_REVISION,
             "linkage": "shared",
             "path": str(bundled_wgpu.relative_to(app)),
             "sha256": sha256(bundled_wgpu),
+            "licenses": [
+                {"path": f"Contents/Resources/{name}", "sha256": sha256(resources / name)}
+                for name in wgpu_notices
+            ],
         }
     elif wgpu_static_library_source is not None:
         wgpu_runtime_manifest["wgpuNative"] = {
             "version": WGPU_NATIVE_VERSION,
+            "sourceRevision": WGPU_NATIVE_SOURCE_REVISION,
             "linkage": "static",
             "library": wgpu_static_library_source.name,
             "sha256": sha256(wgpu_static_library_source),
+            "licenses": [
+                {"path": f"Contents/Resources/{name}", "sha256": sha256(resources / name)}
+                for name in wgpu_notices
+            ],
         }
 
     git_revision = subprocess.run(
@@ -588,6 +622,8 @@ def main() -> None:
     parser.add_argument("--private-library", type=pathlib.Path, action="append", default=[])
     parser.add_argument("--wgpu-runtime", type=pathlib.Path)
     parser.add_argument("--wgpu-static-library", type=pathlib.Path)
+    parser.add_argument("--wgpu-license-apache", type=pathlib.Path)
+    parser.add_argument("--wgpu-license-mit", type=pathlib.Path)
     parser.add_argument(
         "--smoke-validation",
         choices=("sdl-first-frame", "webgpu-first-present"),

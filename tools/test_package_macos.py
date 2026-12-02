@@ -26,6 +26,7 @@ from package_macos import (
     validate_wgpu_linkage_inputs,
     smoke_arguments,
     validate_sdl_runtime_version,
+    wgpu_notice_inputs,
 )
 
 
@@ -63,6 +64,37 @@ class PackageDependencyAuditTests(unittest.TestCase):
                 accesskit_license_apache=None, accesskit_license_mit=None,
                 accesskit_binding_license=pathlib.Path("wrapper LICENSE"),
             ))
+
+    def test_webgpu_packages_require_both_pinned_wgpu_native_licenses(self):
+        with self.assertRaisesRegex(ValueError, "requires the pinned wgpu-native"):
+            wgpu_notice_inputs(SimpleNamespace(wgpu_license_apache=None, wgpu_license_mit=None), True)
+        with self.assertRaisesRegex(ValueError, "requires both Apache and MIT"):
+            wgpu_notice_inputs(SimpleNamespace(
+                wgpu_license_apache=pathlib.Path("LICENSE-APACHE"),
+                wgpu_license_mit=None,
+            ), True)
+
+    def test_wgpu_native_notice_inputs_resolve_both_files_and_reject_non_webgpu_use(self):
+        with tempfile.TemporaryDirectory(prefix="Alicorn wgpu notices ") as directory:
+            root = pathlib.Path(directory)
+            apache = root / "LICENSE-APACHE"
+            mit = root / "LICENSE-MIT"
+            apache.write_text("Apache", encoding="utf-8")
+            mit.write_text("MIT", encoding="utf-8")
+            notices = wgpu_notice_inputs(SimpleNamespace(
+                wgpu_license_apache=apache,
+                wgpu_license_mit=mit,
+            ), True)
+            self.assertEqual(list(notices), [
+                "wgpu-native-LICENSE-APACHE.txt", "wgpu-native-LICENSE-MIT.txt",
+            ])
+            self.assertEqual(notices["wgpu-native-LICENSE-APACHE.txt"].read_text(), "Apache")
+            self.assertTrue(all(path.is_absolute() for path in notices.values()))
+            with self.assertRaisesRegex(ValueError, "require a WebGPU package"):
+                wgpu_notice_inputs(SimpleNamespace(
+                    wgpu_license_apache=apache,
+                    wgpu_license_mit=mit,
+                ), False)
 
     contents = pathlib.Path("App.app") / "Contents"
     frameworks = contents / "Frameworks"

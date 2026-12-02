@@ -102,12 +102,17 @@ try {
     $WgpuMetadataPath = Join-Path $TestRoot 'wgpu-package.json'
     $WgpuMetadata | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $WgpuMetadataPath -Encoding utf8
     $WgpuPackage = Join-Path $TestRoot 'wgpu-package'
+    $WgpuLicenseRoot = Join-Path $RepoRoot 'dependencies\licenses\wgpu-native-v29.0.1.1'
     & (Join-Path $PSScriptRoot 'package_app.ps1') `
         -Executable $WgpuConsumer `
         -Metadata $WgpuMetadataPath `
         -SDLLinkage Static `
         -OutputDirectory $WgpuPackage `
         -SDLLicense $SDLLicense `
+        -WgpuLinkage Shared `
+        -WgpuArtifact $WgpuRuntime `
+        -WgpuLicenseApache (Join-Path $WgpuLicenseRoot 'LICENSE-APACHE.txt') `
+        -WgpuLicenseMIT (Join-Path $WgpuLicenseRoot 'LICENSE-MIT.txt') `
         -PrivateLibraryPaths @($WgpuRuntime)
     if (-not (Test-Path -LiteralPath (Join-Path $WgpuPackage 'wgpu_native.dll') -PathType Leaf)) {
         throw 'The package builder did not copy an explicitly supplied private DLL.'
@@ -115,6 +120,46 @@ try {
     $WgpuManifest = Get-Content -LiteralPath (Join-Path $WgpuPackage 'alicorn-package.json') -Raw | ConvertFrom-Json
     if (@($WgpuManifest.dependencies.bundled.name) -notcontains 'wgpu_native.dll') {
         throw 'The package manifest omitted the explicitly supplied wgpu-native DLL.'
+    }
+    if ($WgpuManifest.host.wgpuNative.version -ne '29.0.1.1' -or
+        $WgpuManifest.host.wgpuNative.linkage -ne 'shared' -or
+        $WgpuManifest.host.wgpuNative.sourceRevision -ne '6aed50955d934ac36049ba8d002034841633ae02') {
+        throw 'The package manifest omitted pinned shared wgpu-native provenance.'
+    }
+    $WgpuLicenseNames = @($WgpuManifest.host.wgpuNative.licenses | ForEach-Object { $_.path })
+    if ($WgpuLicenseNames.Count -ne 2 -or
+        $WgpuLicenseNames -notcontains 'wgpu-native-LICENSE-APACHE.txt' -or
+        $WgpuLicenseNames -notcontains 'wgpu-native-LICENSE-MIT.txt') {
+        throw 'The package manifest must identify both pinned wgpu-native license notices.'
+    }
+    foreach ($License in @($WgpuManifest.host.wgpuNative.licenses)) {
+        $LicensePath = Join-Path $WgpuPackage $License.path
+        if (-not (Test-Path -LiteralPath $LicensePath -PathType Leaf)) { throw "Missing packaged wgpu-native license: $($License.path)." }
+        if ((Get-FileHash -LiteralPath $LicensePath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $License.sha256) {
+            throw "Packaged wgpu-native license hash mismatch: $($License.path)."
+        }
+    }
+
+    $WgpuStaticArtifact = Join-Path $TestRoot 'wgpu_native.lib'
+    [IO.File]::WriteAllBytes($WgpuStaticArtifact, [byte[]](1..64))
+    $WgpuStaticConsumer = Join-Path $TestRoot 'imports-static-wgpu.exe'
+    New-TestPeWithImports $WgpuStaticConsumer @()
+    $WgpuStaticPackage = Join-Path $TestRoot 'wgpu-static-package'
+    & (Join-Path $PSScriptRoot 'package_app.ps1') `
+        -Executable $WgpuStaticConsumer `
+        -Metadata $WgpuMetadataPath `
+        -SDLLinkage Static `
+        -OutputDirectory $WgpuStaticPackage `
+        -SDLLicense $SDLLicense `
+        -WgpuLinkage Static `
+        -WgpuArtifact $WgpuStaticArtifact `
+        -WgpuLicenseApache (Join-Path $WgpuLicenseRoot 'LICENSE-APACHE.txt') `
+        -WgpuLicenseMIT (Join-Path $WgpuLicenseRoot 'LICENSE-MIT.txt')
+    $WgpuStaticManifest = Get-Content -LiteralPath (Join-Path $WgpuStaticPackage 'alicorn-package.json') -Raw | ConvertFrom-Json
+    if ($WgpuStaticManifest.host.wgpuNative.linkage -ne 'static' -or
+        $WgpuStaticManifest.host.wgpuNative.library -ne 'wgpu_native.lib' -or
+        (Test-Path -LiteralPath (Join-Path $WgpuStaticPackage 'wgpu_native.lib'))) {
+        throw 'The static wgpu-native package manifest or bundle contents are incorrect.'
     }
     Write-Host 'Private library regression passed: explicit wgpu-native DLLs are bundled and audited.'
 

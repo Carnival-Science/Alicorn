@@ -137,6 +137,13 @@ try {
             AccessKitAuthors = $AccessKitAuthors
             AccessKitBindingLicense = $AccessKitBindingLicense
         }
+        if ($WebGPU) {
+            $WgpuLicenseRoot = Join-Path $RepoRoot 'dependencies\licenses\wgpu-native-v29.0.1.1'
+            $PackageArgs['WgpuLinkage'] = $WgpuLinkage
+            $PackageArgs['WgpuArtifact'] = $WgpuArtifact
+            $PackageArgs['WgpuLicenseApache'] = Join-Path $WgpuLicenseRoot 'LICENSE-APACHE.txt'
+            $PackageArgs['WgpuLicenseMIT'] = Join-Path $WgpuLicenseRoot 'LICENSE-MIT.txt'
+        }
         if ($SDLRuntime) { $PackageArgs['SDLRuntime'] = $SDLRuntime }
         $PrivateLibraryPaths = @($WgpuRuntime, $AccessKitRuntime) | Where-Object { $_ }
         if ($PrivateLibraryPaths.Count -gt 0) { $PackageArgs['PrivateLibraryPaths'] = $PrivateLibraryPaths }
