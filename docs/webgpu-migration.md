@@ -79,6 +79,13 @@ and its raw matrix artifacts. A focused D3D12 multiwindow check is now wired
 into the Windows foundation workflow; the local D3D12 and Vulkan runs pass, but
 the hosted workflow result is pending because this feature branch is not pushed.
 
+The same Windows candidate also rebuilt Example 17 for `js_wasm32`. The build
+patched all eight one-shot WebGPU promise callback chains, and 20 Node tests
+passed across demand scheduling, browser host lifecycle/clipboard/recovery,
+accessibility DOM projection, and the Odin callback patch. This confirms the
+WASM build and deterministic host logic only; it adds no physical browser GPU,
+IME, or assistive-technology evidence.
+
 ## Architecture inventory
 
 The current default path is `application -> ui -> runtime retained state and
