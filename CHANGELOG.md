@@ -24,6 +24,13 @@ changelogs.
   compiler rejects `odin test` when a package has no active `@(test)` procedure.
   See the [migration validation record](docs/validation/odin-dev-2026-12.md).
 
+### Documentation
+
+- Add a [problem-driven layout guide](docs/layout.md) with visual sizing
+  diagrams, copyable Odin patterns, a layout problem index, and links to the
+  runnable Control Gallery. The website now has a matching guide and an
+  interactive grow-allocation diagram.
+
 ## [0.2.4] - 2026-12-01
 
 Alicorn is an experimental native GUI runtime for Odin. v0.2.4 makes ordinary
