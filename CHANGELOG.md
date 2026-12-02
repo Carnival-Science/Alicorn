@@ -6,6 +6,16 @@ changelogs.
 
 ## [Unreleased]
 
+### Build
+
+- **External consumer distribution ([#281](https://github.com/Carnival-Science/Alicorn/issues/281)).**
+  Add a deterministic source archive containing Alicorn's public packages,
+  compile-time assets, dependency pins, and consumer build/packaging helpers,
+  while excluding research, validation, benchmarks, and internal test sources.
+  Add a small external-app build helper for shell and PowerShell. Native package
+  manifests now read the pinned consumer source revision when a release archive
+  has no `.git` metadata.
+
 ### Fixed
 
 - **Built-in slider accessibility actions ([#279](https://github.com/Carnival-Science/Alicorn/issues/279)).**

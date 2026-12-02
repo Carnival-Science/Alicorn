@@ -125,7 +125,9 @@ workload shapes inform Alicorn's performance work; see the
 
 ## Documentation
 
-Start with [Getting Started](docs/getting-started.md) and the
+Application developers can start from the reduced
+[consumer source archive](docs/consumer.md). Contributors should use
+[Getting Started](docs/getting-started.md) and the
 [documentation index](docs/README.md). The published site is
 <https://carnival-science.github.io/alicorn-website/>.
 

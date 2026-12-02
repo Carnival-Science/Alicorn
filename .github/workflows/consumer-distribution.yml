@@ -1,0 +1,77 @@
+name: Consumer source distribution
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  source-archive:
+    runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.archive.outputs.revision }}
+      archive: ${{ steps.archive.outputs.archive }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Test consumer selection and reproducible archive
+        run: python3 tools/test_consumer_distribution.py
+
+      - name: Create reduced source archive and checksum
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD)
+          archive="out/alicorn-consumer-source-${revision:0:12}.tar.gz"
+          mkdir -p out
+          python3 tools/package_consumer_source.py --revision "$revision" --output "$archive" | tee out/consumer-archive.json
+          python3 tools/package_consumer_source.py --revision "$revision" --output "$RUNNER_TEMP/alicorn-consumer-repeat.tar.gz" > /dev/null
+          cmp "$archive" "$RUNNER_TEMP/alicorn-consumer-repeat.tar.gz"
+          archive_name=$(basename "$archive")
+          (cd "$(dirname "$archive")" && sha256sum "$archive_name" > "$archive_name.sha256")
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Upload consumer archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: alicorn-consumer-source-${{ steps.archive.outputs.revision }}
+          path: |
+            ${{ steps.archive.outputs.archive }}
+            ${{ steps.archive.outputs.archive }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  release-assets:
+    if: github.event_name == 'release'
+    needs: source-archive
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download consumer archive
+        uses: actions/download-artifact@v4
+        with:
+          name: alicorn-consumer-source-${{ needs.source-archive.outputs.revision }}
+          path: out
+
+      - name: Attach consumer archive to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          ARCHIVE: ${{ needs.source-archive.outputs.archive }}
+        run: gh release upload "$RELEASE_TAG" "$ARCHIVE" "$ARCHIVE.sha256" --clobber

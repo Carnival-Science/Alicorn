@@ -12,6 +12,10 @@ redirect.
 Start with [Getting Started](getting-started.md) to install the toolchain, build
 Alicorn, and run the native starter.
 
+Application developers using a release archive should start with the
+[consumer guide](consumer.md); it separates ordinary app setup and packaging
+from the full contributor checkout.
+
 The current release is [Alicorn v0.2.4](../CHANGELOG.md), released 2026-12-01.
 The same changelog contains the v0.1.0 through v0.2.4 release history, and the
 [v0.2.4 commit ledger](releases/v0.2.4-commit-ledger.md) lists its commits
