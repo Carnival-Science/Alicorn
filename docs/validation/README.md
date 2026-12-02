@@ -212,6 +212,12 @@ the current project status.
 - [Linux NixOS/Mango validation](linux-nixos-mangowc-2026-10-23.md) — the
   recorded native Linux environment and its limitations.
 
+## Repository and distribution snapshots
+
+- [Repository footprint audit (2026-12-01)](repository-footprint-2026-12-01.md)
+  — confirms the v0.2.4 tracked-source total and separates the primary Windows
+  checkout's source files, `.deps`, shared Git history, and generated `out`.
+
 ## WebGPU and hosted-parity slice records
 
 Dated evidence for the opt-in WebGPU renderer and hosted scratchpad parity.
