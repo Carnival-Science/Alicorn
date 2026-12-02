@@ -9,7 +9,7 @@ Install Git and a **complete Odin distribution** from the
 [official Odin installation guide](https://odin-lang.org/docs/install/). Keep
 the compiler beside its `base`, `core`, and `vendor` directories; copying only
 `odin.exe` or `odin` is not enough. Alicorn's supported compiler baseline is
-the official Odin [`dev-2026-11` release](https://github.com/odin-lang/Odin/releases/tag/dev-2026-11).
+the official Odin [`dev-2026-12` release](https://github.com/odin-lang/Odin/releases/tag/dev-2026-12).
 
 Also install the native platform tools:
 
@@ -105,9 +105,9 @@ odin version
 ```
 
 For matching the tested toolchain, the output should identify
-`dev-2026-11`. The official Windows and Apple Silicon release archives report
-`dev-2026-11-nightly:9a69916`; the Intel macOS bootstrap builds the signed
-`dev-2026-11` source tag because Odin no longer publishes an Intel macOS binary.
+`dev-2026-12`. The official release archives report
+`dev-2026-12-nightly:709b1cf`; the Intel macOS bootstrap builds the pinned
+`dev-2026-12` source tag because Odin does not publish an Intel macOS binary.
 
 ## 2. Clone and check the project
 

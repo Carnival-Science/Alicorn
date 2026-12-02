@@ -1,12 +1,15 @@
-# WebGPU feasibility toolchain (Phase 0)
+# WebGPU toolchain
 
-This is the initial, deliberately narrow toolchain pairing for the feasibility
-fixture. It is not yet the project-wide supported-platform matrix.
+This document began as the narrow Phase 0 feasibility pairing. Its compiler
+pin now follows Alicorn's project-wide baseline; the WebGPU fixture and
+renderer/platform combination remain outside the complete supported-platform
+matrix.
 
 ## Pinned pair
 
-- Odin compiler: `dev-2026-11-nightly:08539cd` (Windows x64 installation at
-  `C:\odin\odin.exe`).
+- Odin compiler baseline: official `dev-2026-12` release, reporting
+  `dev-2026-12-nightly:709b1cf` (Windows CI via `laytan/setup-odin`; macOS
+  arm64 and Linux x64 via the verified bootstrap scripts).
 - Odin `vendor:wgpu`/`vendor:wgpu/sdl3glue`: binding revision shipped with that
   compiler; its package documentation identifies wgpu-native `v29.0.1.1`.
 - Native WebGPU implementation: wgpu-native `v29.0.1.1`, release commit
@@ -19,10 +22,10 @@ fixture. It is not yet the project-wide supported-platform matrix.
   explicitly and logs the linker version.
 - Native platform integration: Odin `vendor:sdl3` plus
   `vendor:wgpu/sdl3glue`. SDL3 remains the window/input host.
-- Linux x64 CI compiler: the official `dev-2026-11` archive, SHA-256
-  `65c9f6e97d6f8a30930e151f270ce5aeaa98fe8b2ba49fe067394e2af04f7618`,
+- Linux x64 CI compiler: the official `dev-2026-12` archive, SHA-256
+  `ba6a84b22abf05827792352b859a573ddca5c25c7fd1743ca9194609b11fec01`,
   installed by `tools/setup_linux_odin.sh` and checked for version
-  `dev-2026-11-nightly:9a69916`.
+  `dev-2026-12-nightly:709b1cf`.
 
 Official package documentation says wgpu-native supplies native platforms and
 Odin's WGPU JS wrapper calls browser WebGPU on WASM. It lists `js_wasm32` and

@@ -251,10 +251,10 @@ physical input, IME, portals, accessibility clients, monitors, or Mango
 behavior. Complete the [Linux native acceptance matrix](validation/linux-native-acceptance.md)
 for those boundaries.
 
-### Odin `dev-2026-11` toolchain
+### Odin `dev-2026-12` toolchain
 
 Alicorn's supported baseline is the official
-[Odin `dev-2026-11` release](https://github.com/odin-lang/Odin/releases/tag/dev-2026-11).
+[Odin `dev-2026-12` release](https://github.com/odin-lang/Odin/releases/tag/dev-2026-12).
 Windows CI pins that release through `laytan/setup-odin`; macOS CI uses
 `tools/setup_macos_odin.sh`, which verifies the official Apple Silicon archive
 against its pinned SHA-256 before checking the SDK directories and compiler
@@ -281,8 +281,11 @@ python3 tools/test_package_macos.py
 The destination must not already exist; the bootstrap never reuses an installed
 SDK. Other native prerequisites, including SDL3 `3.4.20`, still apply.
 
-The November migration updates Alicorn for the new Darwin framework bindings,
-escape analysis, and `core:image.Image.pixels` representation. Keep default
+The December migration preserves the November updates for new Darwin framework
+bindings, escape analysis, and `core:image.Image.pixels` representation. Odin
+now errors when `odin test` targets a package with no active `@(test)`
+procedures, so Unix runs package checks for the Windows-only SDL window-frame
+and file-drag suites instead of invoking an empty test runner. Keep default
 atomic-order analysis enabled. Run `-vet-atomic-access` separately as an
 additional audit; it is stricter and is not part of the normal build flags.
 The native SDL version guard enforces SDL 3.4.20 on macOS. The pinned shared

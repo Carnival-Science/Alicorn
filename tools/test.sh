@@ -33,6 +33,23 @@ ACCESSKIT_BINDING_ROOT=$(alicorn_accesskit_binding_root)
 ALIKIT_ROOT=$(alicorn_resolve_alikit_root "$ALIKIT_ROOT_ARG" "$REPO_ROOT")
 sh "$ACCESSKIT_BINDING_ROOT/tools/check.sh" --odin "$ODIN" --cache-root "$REPO_ROOT/.deps/accesskit"
 
+# Odin dev-2026-12 errors when `odin test` has no active @(test) procedures.
+# These packages currently contain Windows-only tests, so compile-check their
+# package on Unix instead of invoking an empty test runner.
+alicorn_test_platform_package() {
+	package=$1
+	output=$2
+	case "$(uname -s)" in
+		Darwin|Linux)
+			"$ODIN" check "$package" -no-entry-point "-collection:alicorn=$REPO_ROOT"
+			;;
+		*)
+			alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
+				test "$package" "-collection:alicorn=$REPO_ROOT" "-out:$output"
+			;;
+	esac
+}
+
 "$ODIN" build tests "-out:$OUT_DIR/alicorn_tests"
 "$OUT_DIR/alicorn_tests"
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
@@ -45,14 +62,12 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test host/sdl3/accessibility "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_sdl3_accessibility_tests"
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test host/sdl3/live_resize "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_sdl3_live_resize_tests"
-alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
-	test host/sdl3/window_frame "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_sdl3_window_frame_tests"
+alicorn_test_platform_package host/sdl3/window_frame "$OUT_DIR/alicorn_sdl3_window_frame_tests"
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test host/sdl3/input "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_sdl3_input_tests"
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test host/sdl3/clipboard "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_sdl3_clipboard_tests"
-alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
-	test host/sdl3/file_drag "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_sdl3_file_drag_tests"
+alicorn_test_platform_package host/sdl3/file_drag "$OUT_DIR/alicorn_sdl3_file_drag_tests"
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test host/sdl3/dialogs "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_sdl3_dialog_tests"
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \

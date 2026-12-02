@@ -16,6 +16,14 @@ changelogs.
   the application request-queue contract. Low-level Runtime users also retain
   that explicit queue behavior.
 
+### Build
+
+- Adopt the official Odin `dev-2026-12` toolchain across Windows CI, the
+  hash-verified macOS/Linux bootstraps, and current setup documentation. Unix
+  test runs compile-check Windows-only SDL test packages because the December
+  compiler rejects `odin test` when a package has no active `@(test)` procedure.
+  See the [migration validation record](docs/validation/odin-dev-2026-12.md).
+
 ## [0.2.4] - 2026-12-01
 
 Alicorn is an experimental native GUI runtime for Odin. v0.2.4 makes ordinary
@@ -458,7 +466,6 @@ Data_Grid pattern kinds, and the earlier gallery refresh.
 
 The complete list of the 133 non-merge commits since v0.2.3 is in the
 [v0.2.4 commit ledger](docs/releases/v0.2.4-commit-ledger.md).
-
 ## [0.2.3] - 2026-11-22
 
 Alicorn is an experimental native GUI runtime for Odin. This release collects
