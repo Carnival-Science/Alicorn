@@ -721,9 +721,9 @@ hosted_tick_deadline :: proc(state: ^Hosted_Runtime_State, now_ns: u64) -> u64 {
 @(private)
 hosted_description_root :: proc(rt: ^Runtime) -> Node_ID {
 	fallback: Node_ID
-	for item in rt.pending {
+	for &item in rt.pending {
 		if item.kind != .Description { continue }
-		description := item.description
+		description := &item.description
 		if description.parent != 0 { continue }
 		if fallback == 0 { fallback = description.id }
 		if description.kind == .Root { return description.id }

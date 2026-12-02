@@ -82,7 +82,7 @@ presentation_output_parent :: proc(rt: ^Runtime, id: Node_ID) -> Node_ID {
 	if rt == nil || id == 0 { return 0 }
 	// A root may be registered while it is being described for the first time,
 	// before reconciliation moves its pending description into the retained map.
-	for item in rt.pending {
+	for &item in rt.pending {
 		if item.kind == .Description && item.description.id == id {
 			return item.description.parent
 		}
@@ -95,7 +95,7 @@ presentation_output_parent :: proc(rt: ^Runtime, id: Node_ID) -> Node_ID {
 presentation_output_root_is_described :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	if rt == nil || id == 0 { return false }
 	if node, found := rt.nodes[id]; found && node != nil && node.active { return true }
-	for item in rt.pending {
+	for &item in rt.pending {
 		if item.kind == .Description && item.description.id == id { return true }
 	}
 	return false

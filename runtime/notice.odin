@@ -288,7 +288,7 @@ notice_overlay_is_suppressed :: proc(rt: ^Runtime) -> bool {
 	// Select shares the context-menu input machinery but has an explicit
 	// nonmodal layering policy. Other application/context menus keep precedence.
 	if (rt.context_menu.open || rt.context_menu.dismissed) && !rt.select.open { return true }
-	for item in rt.pending {
+	for &item in rt.pending {
 		if item.kind != .Description { continue }
 		if item.description.kind == .Modal_Overlay {
 			return true

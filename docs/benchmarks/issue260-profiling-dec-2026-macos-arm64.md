@@ -158,6 +158,47 @@ description-path optimization. Preserve exact retained/fresh parity and
 compare p50/p95/p99, node and pending capacity, live requested bytes, and
 consumer behavior before keeping either change.
 
+## Follow-up: pending-copy elimination
+
+This change only affects the description path, not storage. It removes value
+copies of `Pending_Item` and `Description` and changes no record layout or
+public API:
+
+- Every `for item in rt.pending` loop now iterates by reference (`for &item`),
+  and reconciliation aliases `d := &item.description` instead of copying
+  736 bytes per item. None of these loops appends to `rt.pending`, so the
+  reference cannot be invalidated by growth.
+- `emit` and `emit_key` reserve the pending slot with `append_nothing` and
+  fill the `Description`, semantic defaults, and accessibility fields in place,
+  instead of building a local `Description` and appending a composed
+  1,384-byte `Pending_Item`.
+
+The interleaved A/B used five rounds of fresh processes per binary, 24 samples
+each, at 3,000 rows (18,004 nodes), with `-o:speed` and Odin `dev-2026-11` on
+Apple Silicon. Medians are taken across processes of each process's p50:
+
+| Scenario / mode | Before | After | Change |
+| --- | ---: | ---: | ---: |
+| Identical write — root | 14.79 ms | 13.37 ms | −9.6% |
+| One label — root | 14.73 ms | 13.14 ms | −10.8% |
+| One label — region | 4.48 ms | 4.03 ms | −10.0% |
+| One label — app | 4.64 ms | 4.11 ms | −11.4% |
+
+All 90 correctness and idle checks passed. Absolute times differ from the tables
+above because the compiler differs; compare only within this A/B.
+
+Copying is therefore a real but minor share of the ordinary path. A sampling
+profile of a loop of 1,500 identical root writes (self time, after this change)
+attributes 34% to `emit_key` (identity hashing, `seen` insertion, and
+description construction are inlined there), 15% to `reconcile`, 14% to
+`semantic_sync_node` plus `semantic_node_set` for nodes that already passed
+the exact reuse gate, 7.5% to `string_eq`, and about 9% to memset/memmove.
+`hash_string` mixes one byte per multiply over the source file path, component,
+and key on every emit; its share is not yet isolated. A faster hash changes
+identity values and needs its own collision and stability review. These hot
+spots, not hot/cold node storage, are the next candidates for the ordinary
+path.
+
 ## Raw captures
 
 - [Initial mount, 24 samples](raw/issue260-dec2026-initial-mount-macos-arm64.txt)
@@ -166,6 +207,7 @@ consumer behavior before keeping either change.
 - [Initial-mount memory categories](raw/issue260-dec2026-storage-profile-macos-arm64.txt)
 - [Description, pending-item, and node field offsets](raw/issue260-record-layout-dec2026-macos-arm64.txt)
 - [Scratchpad dogfood metrics and consumer-suite outcome](raw/issue260-scratchpad-dogfood-dec2026-macos-arm64.txt)
+- [Pending-copy elimination A/B, 5 fresh processes per binary](raw/issue260-dec2026-pending-copy-ab-macos-arm64.txt)
 
 The raw files contain the complete p50/p95/p99 timings, deterministic work
 counters, and correctness/idle results for every mode and size.

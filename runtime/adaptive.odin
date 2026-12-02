@@ -113,7 +113,7 @@ adaptive_alternative_begin :: proc(
 		return 0
 	}
 	count := 0
-	for item in rt.pending {
+	for &item in rt.pending {
 		if item.kind == .Description && item.description.parent == owner_id && item.description.adaptive_alternative { count += 1 }
 	}
 	if count >= 2 {
@@ -191,7 +191,7 @@ adaptive_end :: proc(ui: ^UI) {
 	count := 0
 	first_minimum: f32 = -1
 	second_minimum: f32 = -1
-	for item in rt.pending {
+	for &item in rt.pending {
 		if item.kind != .Description || item.description.parent != owner_id || !item.description.adaptive_alternative { continue }
 		if count == 0 { first_minimum = item.description.adaptive_min_width }
 		else if count == 1 { second_minimum = item.description.adaptive_min_width }
@@ -435,7 +435,7 @@ adaptive_semantics_sync_descriptions :: proc(rt: ^Runtime) {
 	// Every item below is skipped unless it has an alternative ancestor; with
 	// no retained alternative there is nothing to visit (issue #265).
 	if rt.retained_adaptive_alternative_nodes == 0 { return }
-	for item in rt.pending {
+	for &item in rt.pending {
 		if item.kind != .Description { continue }
 		node, found := rt.nodes[item.description.id]
 		if !found || !adaptive_node_has_alternative_ancestor(rt, node.id) { continue }

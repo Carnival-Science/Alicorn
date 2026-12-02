@@ -1248,10 +1248,10 @@ reconcile :: proc(rt: ^Runtime) {
 		reused_roots = make(map[Node_ID]bool, allocator=rt.scratch_allocator)
 		buckets = make([dynamic]Desired_Children, 0, allocator=rt.scratch_allocator)
 		bucket_indices = make(map[Node_ID]int, allocator=rt.scratch_allocator)
-		for item in rt.pending {
+		for &item in rt.pending {
 			switch item.kind {
 			case .Description:
-				d := item.description
+				d := &item.description
 				if needs_desired { desired[d.id] = true }
 				index, exists := bucket_indices[d.parent]
 				if !exists {
@@ -1269,10 +1269,10 @@ reconcile :: proc(rt: ^Runtime) {
 	// Explicit descriptions are the only nodes whose application-facing
 	// description is revisited. Descendants under a reuse marker are not
 	// touched; their retained hierarchy remains authoritative.
-	for item in rt.pending {
+	for &item in rt.pending {
 		if item.kind != .Description { continue }
-		d := item.description
-		layout_percent_width_commit_description(rt, d, item)
+		d := &item.description
+		layout_percent_width_commit_description(rt, d^, item)
 		focus_visual := Scroll_Focus_Visual.Outline
 		if d.kind == .Scroll_Region { focus_visual = rt.pending_scroll_focus_visuals[d.id] }
 		rt.stats.reconcile_nodes_visited += 1
@@ -1296,21 +1296,21 @@ reconcile :: proc(rt: ^Runtime) {
 			style_changes := style_environment_changed_domains_for_node(rt, node, d.style, node.style_environment, next_style_environment)
 			perf_add_mark(rt, .Reconcile_Hash, hash_mark)
 			copy_mark := perf_mark_begin()
-			copy_node_description(rt, node, d, item.semantic, item.semantic_surface_style, item.visual_part,
+			copy_node_description(rt, node, d^, item.semantic, item.semantic_surface_style, item.visual_part,
 				next_style_environment, style_changes)
 			if d.region { region_index_add(rt, d.id, d.label) }
 			reconcile_set_pointer_hit_shape(rt, d.id, item.pointer_hit_shape)
 			grid_tracks_copy_retained(rt, node, item)
 			perf_add_mark(rt, .Reconcile_Copy, copy_mark)
 			hash_mark = perf_mark_begin()
-			node.description_hash = description_hash(d, item.semantic_surface_style, item.visual_part, item.accessibility)
-			node.layout_hash = layout_percent_width_pending_hash(rt, d, item)
+			node.description_hash = description_hash(d^, item.semantic_surface_style, item.visual_part, item.accessibility)
+			node.layout_hash = layout_percent_width_pending_hash(rt, d^, item)
 			rt.measure_states[d.id] = Measure_State{
-				input_hash=measure_input_hash(d),
+				input_hash=measure_input_hash(d^),
 				input_revision=1,
 				parent_layout_dependencies={.Width, .Height},
 			}
-			node.paint_hash = paint_hash(d, node.description_hash, focus_visual)
+			node.paint_hash = paint_hash(d^, node.description_hash, focus_visual)
 			perf_add_mark(rt, .Reconcile_Hash, hash_mark)
 			mark_dirty(node, "new retained node", true, true, true, true, rt.persistent_allocator)
 			layout_measure_mark_dirty(rt, node)
@@ -1327,16 +1327,16 @@ reconcile :: proc(rt: ^Runtime) {
 			// propagation, paint queueing, and the text-run decision would all
 			// write identical values or raise no side effect. The comparison is
 			// exact, so it cannot be defeated by a hash collision.
-			if DESCRIPTION_REUSE_ENABLED && description_matches_retained(rt, node, d, item, next_style_environment, focus_visual) {
+			if DESCRIPTION_REUSE_ENABLED && description_matches_retained(rt, node, d^, item, next_style_environment, focus_visual) {
 				perf_add_mark(rt, .Reconcile_Hash, hash_mark)
-				apply_description_reuse_tail(rt, node, d, item)
+				apply_description_reuse_tail(rt, node, d^, item)
 				rt.stats.descriptions_reused += 1
 				rt.stats.descriptions_retained_match += 1
 			} else {
-				new_desc_hash := description_hash(d, item.semantic_surface_style, item.visual_part, item.accessibility)
-				new_layout_hash := layout_percent_width_pending_hash(rt, d, item)
-				new_measure_input_hash := measure_input_hash(d)
-				new_paint_hash := paint_hash(d, new_desc_hash, focus_visual)
+				new_desc_hash := description_hash(d^, item.semantic_surface_style, item.visual_part, item.accessibility)
+				new_layout_hash := layout_percent_width_pending_hash(rt, d^, item)
+				new_measure_input_hash := measure_input_hash(d^)
+				new_paint_hash := paint_hash(d^, new_desc_hash, focus_visual)
 				was_selected := node.selected
 				description_changed := node.description_hash != new_desc_hash
 				measure_state := rt.measure_states[d.id]
@@ -1356,7 +1356,7 @@ reconcile :: proc(rt: ^Runtime) {
 				label_changed := was_region && node.label != d.label
 				old_label := node.label
 				if label_changed { old_label = owned(old_label, rt.scratch_allocator) }
-				copy_node_description(rt, node, d, item.semantic, item.semantic_surface_style, item.visual_part,
+				copy_node_description(rt, node, d^, item.semantic, item.semantic_surface_style, item.visual_part,
 					next_style_environment, style_changes)
 				if d.region {
 					region_index_add(rt, d.id, d.label)
@@ -1429,7 +1429,7 @@ reconcile :: proc(rt: ^Runtime) {
 		// A reused region is an atomic unit here, so its descendants do not enter
 		// this loop.
 		processed_parents := make(map[Node_ID]bool, allocator=rt.scratch_allocator)
-		for item in rt.pending {
+		for &item in rt.pending {
 			if item.kind != .Description { continue }
 			parent_id := item.description.id
 			if processed_parents[parent_id] || reused_roots[parent_id] { continue }
@@ -1460,7 +1460,7 @@ reconcile :: proc(rt: ^Runtime) {
 		delete(buckets)
 		// The applied sequence is the exact evidence the next pass compares.
 		clear(&rt.applied_structure)
-		for item in rt.pending {
+		for &item in rt.pending {
 			entry := Applied_Structure_Entry{kind=item.kind}
 			switch item.kind {
 			case .Description:
