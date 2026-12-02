@@ -124,6 +124,7 @@ async function runProfile(profile) {
     return { browser, profile: profile.name, state };
   } catch (error) {
     await browser.close().catch(() => {});
+    if (error && typeof error === 'object' && messages.length) error.browserDiagnostics = messages;
     throw error;
   }
 }
@@ -142,7 +143,8 @@ async function main() {
       return 0;
     } catch (error) {
       const detail = error && error.stack || String(error);
-      const diagnostics = messages.length ? `\n${messages.join('\n')}` : '';
+      const browserDiagnostics = error && error.browserDiagnostics;
+      const diagnostics = browserDiagnostics && browserDiagnostics.length ? `\n${browserDiagnostics.join('\n')}` : '';
       failures.push(`${profile.name}: ${detail}${diagnostics}`);
       process.stdout.write(`[webgpu-alikit] ${profile.name} failed: ${error && error.message || error}${diagnostics}\n`);
     }
