@@ -21,10 +21,10 @@ if [ "$(uname -s)" != Linux ] || [ "$(uname -m)" != x86_64 ]; then
 	exit 1
 fi
 
-release=dev-2026-11
-archive=odin-linux-amd64-dev-2026-11.tar.gz
-sha=65c9f6e97d6f8a30930e151f270ce5aeaa98fe8b2ba49fe067394e2af04f7618
-expected_version='dev-2026-11-nightly:9a69916'
+release=dev-2026-12
+archive=odin-linux-amd64-dev-2026-12.tar.gz
+sha=ba6a84b22abf05827792352b859a573ddca5c25c7fd1743ca9194609b11fec01
+expected_version='dev-2026-12-nightly:709b1cf'
 
 parent=$(dirname -- "$destination")
 mkdir -p "$parent"

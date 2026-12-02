@@ -119,6 +119,12 @@ def command(args, **kwargs):
     return result
 
 
+def uses_dynamic_image_pixels(version):
+    """Return whether the compiler includes Odin's November 2026 API change."""
+    match = re.search(r"dev-(\d{4})-(\d{2})", version)
+    return match is not None and (int(match.group(1)), int(match.group(2))) >= (2026, 11)
+
+
 class PROCESS_MEMORY_COUNTERS_EX(ctypes.Structure):
     _fields_ = [
         ("cb", wintypes.DWORD),
@@ -289,7 +295,7 @@ def main():
         label, ref = definition.split("=", 1)
         if not re.fullmatch(r"[A-Za-z0-9_-]+", label) or label in refs:
             parser.error("each ref needs a unique simple label")
-        commit, path, compatibility = snapshot(root, output, label, ref, "dev-2026-11" in version)
+        commit, path, compatibility = snapshot(root, output, label, ref, uses_dynamic_image_pixels(version))
         patch_sha256 = None
         if label in patches:
             patch = patches[label]

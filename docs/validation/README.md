@@ -193,9 +193,10 @@ the current project status.
   p50/p95/p99, retained-work counters, and the SDL_GPU solid re-upload finding.
 - [v0.2.1 release validation](release-v0.2.1.md) — complete v0.2.0-to-v0.2.1
   history, CI, local checks, release scope, and platform-validation boundaries.
-- [Odin dev-2026-11 migration](odin-dev-2026-11.md) — Windows validation for
-  the current compiler baseline; the record explicitly identifies checks that
-  still require another platform or local CMake installation.
+- [Odin dev-2026-12 migration](odin-dev-2026-12.md) — current compiler pin,
+  macOS test/build validation, and the local WASM linker limitation.
+- [Odin dev-2026-11 migration](odin-dev-2026-11.md) — historical Windows
+  validation for the previous compiler baseline.
 - [Issue #90 CPU paint reference](issue-90-cpu-paint-reference.md) — bounded
   CPU/GPU differential evidence for the supported test-only paint subset.
 - [Issue #144 motion diagnostics and virtual-clock replay](issue-144-motion-diagnostics.md) — completed diagnostic and replay scope; broader native acceptance remains under #146.

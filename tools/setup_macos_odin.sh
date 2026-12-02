@@ -21,18 +21,18 @@ if [ "$(uname -s)" != Darwin ]; then
 	exit 1
 fi
 
-# The November Apple Silicon archive is the November 1 nightly. The monthly
+# The December Apple Silicon archive is the December 1 nightly. The monthly
 # release does not publish an Intel macOS binary; Intel hosts build its signed
 # source tag with the prerequisites described in Odin's installation guide.
-# Digests: https://api.github.com/repos/odin-lang/Odin/releases/tags/dev-2026-11
-release=dev-2026-11
-expected_archive_version=dev-2026-11-nightly:9a69916
-expected_source_commit=e28f5d1
+# Digests: https://api.github.com/repos/odin-lang/Odin/releases/tags/dev-2026-12
+release=dev-2026-12
+expected_archive_version=dev-2026-12-nightly:709b1cf
+expected_source_commit=709b1cf
 source_build=0
 case "$(uname -m)" in
 	arm64|aarch64)
 		arch=arm64
-		sha=fa10eee280c8786758e3ff0b8fdd9355e1c9447b1f0b8c72764e25ee4ebc3e22
+		sha=bb143e9cfcab34212fe431d40d8b728d75e6d1fd6491d7c0fa91cf97e07ec1fe
 		;;
 	x86_64)
 		source_build=1
@@ -75,7 +75,7 @@ if [ "$source_build" -eq 1 ]; then
 	done
 	version=$(ODIN_ROOT="$stage/sdk" "$stage/sdk/odin" version)
 	case "$version" in
-		*"dev-2026-11"*) ;;
+		*"dev-2026-12"*) ;;
 		*) echo "Unexpected source-built Odin compiler version: $version" >&2; exit 1 ;;
 	esac
 	installed_version=$version
@@ -108,7 +108,7 @@ for directory in base core vendor shared; do
 done
 version=$(ODIN_ROOT="$stage/sdk" "$stage/sdk/odin" version)
 case "$version" in
-	*"dev-2026-11"*) ;;
+	*"dev-2026-12"*) ;;
 	*) echo "Unexpected Odin compiler version: $version" >&2; exit 1 ;;
 esac
 mv "$stage/sdk" "$destination"

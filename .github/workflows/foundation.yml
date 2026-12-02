@@ -16,7 +16,7 @@ jobs:
         uses: laytan/setup-odin@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          release: dev-2026-11
+          release: dev-2026-12
       - name: Cache AccessKit C release
         uses: actions/cache@v4
         with:
@@ -89,7 +89,7 @@ jobs:
         uses: laytan/setup-odin@v2
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
-          release: dev-2026-11
+          release: dev-2026-12
       - name: Cache AccessKit C release
         uses: actions/cache@v4
         with:
