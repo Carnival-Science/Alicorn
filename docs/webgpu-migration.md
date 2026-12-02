@@ -99,6 +99,17 @@ dependency. This is not Punks WebGPU dogfooding. No Punks source, pin, or branch
 was changed. See the
 [Punks consumer boundary probe](validation/punks-webgpu-boundary-windows-2026-12-02.md).
 
+The current Windows candidate also passed all eight cases in the controlled
+D3D12 backend-removal ladder: ordinary startup, synthetic loss notification,
+primary-device removal, three repeated primary removals, removal during active
+motion, and removal with a child window. Each induced removal delivered the
+normal WGPU `DeviceLost` callback, completed host recovery, and presented after
+recovery; the motion probe retained its active owner across reattachment. This
+uses `ID3D12Device5::RemoveDevice` through a test-only patched wgpu-native build.
+It is not an OS/driver-initiated loss or Windows TDR result. See the
+[2026-12-02 recovery record](validation/webgpu-native-backend-removal-windows-2026-12-02.md)
+and archived logs.
+
 A five-run Windows comparison of the Scratchpad-shaped typing, scroll,
 selection, resize, tab, churn, and idle workloads also completed on SDL_GPU,
 D3D12, and Vulkan. Median per-run p95 CPU description time ranged from

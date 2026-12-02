@@ -1,0 +1,17 @@
+[alicorn-webgpu] device request begin
+[alicorn-webgpu] device callback status=Success device_present=true message=
+[alicorn-webgpu] device request returned future=0
+[alicorn-webgpu] adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=
+[alicorn-webgpu] test injection: removing the live D3D12 backend device with ID3D12Device5::RemoveDevice; harness-induced backend removal, not an OS or driver-initiated loss
+[alicorn-webgpu] test removal trace: motion before-removal active_owners=0 active_properties=0 elapsed_ns=200
+[alicorn-webgpu] test removal: ID3D12Device5::RemoveDevice issued=true elapsed_ns=7200
+[alicorn-webgpu] test removal trace: device-lost callback fired reason=Unknown message=Device is lost elapsed_ns=99900
+[alicorn-webgpu] device request begin
+[alicorn-webgpu] device callback status=Success device_present=true message=
+[alicorn-webgpu] device request returned future=0
+[alicorn-webgpu] recovery attempt 1/4 started
+[alicorn-webgpu] test removal trace: replacement device and presenters reattached elapsed_ns=172060100
+[alicorn-webgpu] test removal trace: motion after-recovery-reattach active_owners=0 active_properties=0 elapsed_ns=172078200
+[alicorn-webgpu] WebGPU device recovered; retained application state preserved
+[alicorn-webgpu] test removal trace: post-recovery frame presented elapsed_ns=175042500
+webgpu_live_resize frames 0 geometry_adoptions 0 idle_ticks 0 step_failures 0 peak_logical_width 0 peak_pixel_width 0 surface_configures 1 surface_configure_total_ns 21669400 surface_configure_last_ns 21669400 present_intervals 0 present_interval_total_ns 0 present_interval_max_ns 0 present_gaps_over_frame 0 present_gaps_over_two_frames 0 geometry_to_present_max_ns 0 expose_events 0 expose_frames 0 geometry_events 0 geometry_frames 0 deferred_geometry_events 0 move_enter_messages 0 move_exit_messages 0 move_timer_wakes 0 move_position_messages 0 move_position_changed_messages 0 move_redraws 0 move_primary_redraws 0 move_secondary_redraws 0 move_skipped_ticks 0 deferred_exposes 0 deferred_timer_ticks 0
