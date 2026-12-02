@@ -40,6 +40,12 @@ function profiles() {
     args: [...commonArgs, '--use-angle=swiftshader', '--use-webgpu-adapter=swiftshader'],
     env: swiftshader ? { VK_ICD_FILENAMES: swiftshader } : {},
   });
+  const selected = process.env.ALIKIT_WEBGPU_PROFILE;
+  if (selected) {
+    const match = result.find(profile => profile.name === selected);
+    if (!match) throw new Error(`unsupported ALIKIT_WEBGPU_PROFILE: ${selected}`);
+    return [match];
+  }
   return result;
 }
 
