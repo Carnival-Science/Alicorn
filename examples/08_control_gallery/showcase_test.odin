@@ -10,6 +10,18 @@ import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
 import ui "alicorn:ui"
 
+@(test)
+test_gallery_wide_waveform_geometry_fits_surface_budget :: proc(t: ^testing.T) {
+	wide_count := gallery_signal_trace_point_count(2300, 1)
+	stroke_vertices := alicorn.GPU_Surface_Stroke_Path_Vertex_Count(wide_count)
+	fill_vertices := SIGNAL_FILL_BIN_COUNT*alicorn.GPU_SURFACE_RECTANGLE_VERTICES
+	grid_vertices := SIGNAL_GRID_SEGMENT_COUNT*alicorn.GPU_SURFACE_RECTANGLE_VERTICES
+	total_vertices := stroke_vertices+fill_vertices+grid_vertices
+	testing.expectf(t, wide_count == SIGNAL_MAX_TRACE_POINTS && total_vertices+SIGNAL_RESERVED_GEOMETRY_VERTICES <= alicorn.GPU_SURFACE_MAX_VERTICES,
+		"wide waveform should fit Alicorn's retained surface mesh budget with headroom: %d points, %d stroke + %d fill + %d grid + %d reserved = %d/%d vertices",
+		wide_count, stroke_vertices, fill_vertices, grid_vertices, SIGNAL_RESERVED_GEOMETRY_VERTICES, total_vertices+SIGNAL_RESERVED_GEOMETRY_VERTICES, alicorn.GPU_SURFACE_MAX_VERTICES)
+}
+
 gallery_showcase_open :: proc(t: ^testing.T, app: ^App, section: Section, width := 1180, height := 756) -> (handle: testui.Test_Handle(App), ok: bool) {
 	status: testui.Status
 	handle, status = testui.open(app, render, width=width, height=height,

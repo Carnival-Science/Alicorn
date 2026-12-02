@@ -15,8 +15,17 @@ GALLERY_WINDOW_MS :: f32(6.8)
 SIGNAL_PLOT_INSET :: f32(0)
 SIGNAL_FILL_BIN_COUNT :: 192
 SIGNAL_MIN_TRACE_POINTS :: 96
-SIGNAL_MAX_TRACE_POINTS :: 400
 SIGNAL_TRACE_SPACING_PIXELS :: f32(3)
+SIGNAL_VERTICAL_GRID_LINE_COUNT :: 9
+SIGNAL_HORIZONTAL_GRID_LINE_COUNT :: 3
+SIGNAL_GRID_SEGMENT_COUNT :: SIGNAL_VERTICAL_GRID_LINE_COUNT + SIGNAL_HORIZONTAL_GRID_LINE_COUNT
+// Reserve a small amount of headroom while accounting for the fill, grid, and
+// antialiased stroke geometry in Alicorn's bounded retained surface mesh.
+SIGNAL_RESERVED_GEOMETRY_VERTICES :: 128
+SIGNAL_MAX_TRACE_POINTS :: (alicorn.GPU_SURFACE_MAX_VERTICES-SIGNAL_RESERVED_GEOMETRY_VERTICES-
+	SIGNAL_FILL_BIN_COUNT*alicorn.GPU_SURFACE_RECTANGLE_VERTICES-
+	SIGNAL_GRID_SEGMENT_COUNT*alicorn.GPU_SURFACE_RECTANGLE_VERTICES-
+	alicorn.GPU_SURFACE_STROKE_PATH_CAP_VERTICES)/alicorn.GPU_SURFACE_STROKE_PATH_SEGMENT_VERTICES+1
 SIGNAL_DB_FLOOR :: f32(-36)
 
 GALLERY_DEFAULT_GAIN :: f32(0.75)
@@ -400,13 +409,13 @@ gallery_update_signal :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	plot_width := width-2*SIGNAL_PLOT_INSET
 	baseline := height*0.5
 	if plot.show_grid {
-		for i in 1..<10 {
-			x := SIGNAL_PLOT_INSET + f32(i)*plot_width/10
+		for i in 1..=SIGNAL_VERTICAL_GRID_LINE_COUNT {
+			x := SIGNAL_PLOT_INSET + f32(i)*plot_width/f32(SIGNAL_VERTICAL_GRID_LINE_COUNT+1)
 			segments[segment_count] = {{x, 0}, {x, height}, 1, plot.grid}
 			segment_count += 1
 		}
-		for i in 1..=3 {
-			y := f32(i)*height/4
+		for i in 1..=SIGNAL_HORIZONTAL_GRID_LINE_COUNT {
+			y := f32(i)*height/f32(SIGNAL_HORIZONTAL_GRID_LINE_COUNT+1)
 			segments[segment_count] = {{SIGNAL_PLOT_INSET, y}, {width-SIGNAL_PLOT_INSET, y}, 1, plot.grid}
 			segment_count += 1
 		}
@@ -416,8 +425,7 @@ gallery_update_signal :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	switch plot.preset {
 	case .Sine, .Harmonic:
 		pixel_scale := f32(surface.pixel_width)/width if surface.pixel_width > 0 else surface.dpi_scale
-		count := clamp(int(math.ceil(plot_width*pixel_scale/SIGNAL_TRACE_SPACING_PIXELS))+1,
-			SIGNAL_MIN_TRACE_POINTS, SIGNAL_MAX_TRACE_POINTS)
+		count := gallery_signal_trace_point_count(plot_width, pixel_scale)
 		for i in 0..<count {
 			t := f32(i)/f32(count-1)*GALLERY_WINDOW_MS
 			v := gallery_signal_sample(plot.preset, gallery_signal_cycles(plot.frequency, plot.phase, t))
@@ -471,6 +479,11 @@ gallery_update_signal :: proc(app: ^App, rt: ^alicorn.Runtime) {
 		app.signal_plot = plot
 		if width_changed { alicorn.invalidate_root(rt, "Place the playhead in the resized plot") }
 	}
+}
+
+gallery_signal_trace_point_count :: proc(plot_width, pixel_scale: f32) -> int {
+	return clamp(int(math.ceil(plot_width*pixel_scale/SIGNAL_TRACE_SPACING_PIXELS))+1,
+		SIGNAL_MIN_TRACE_POINTS, SIGNAL_MAX_TRACE_POINTS)
 }
 
 gallery_signal_colors :: proc(app: ^App, rt: ^alicorn.Runtime) -> (trace, grid, fill: alicorn.Color) {
