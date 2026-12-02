@@ -84,6 +84,8 @@ arguments; the runners pass them for you.
 3. **Collections.** Scroll the 500 recordings, sort presets by any column,
    close and reopen a document tab, and drag a signal-chain stage.
 4. **Surfaces.** Drag the filter pad; the spectrum and readouts follow it.
+   Switch between Ember, Paper, and Hardware to compare the split divider's
+   theme-resolved resting color.
 5. **Overlays.** Open the dialog and press Escape; focus returns to its opener.
    Post a notice, then tick **Use the treatment's notice card**.
 6. **Motion & themes.** Turn a knob in any of the three preview cards and
@@ -113,6 +115,7 @@ and Primary+R reloads `theme.json` from the native View menu.
 | Retained geometry: waveform and spectrum, republished after layout; waveform sampling accounts for the shared mesh budget | [`workbench.odin`](workbench.odin) `gallery_update_signal`, [`main.odin`](main.odin) `gallery_generate_geometry` | Stable: `gpu_geometry_surface` |
 | Positioned content: axis labels, knob parts, meter scale | [`workbench.odin`](workbench.odin), [`rotary.odin`](rotary.odin) | Stable: `ui.positioned_text`, `position_child` |
 | Circle, arc, and cubic Bezier shapes | [`rotary.odin`](rotary.odin), [`layout_surfaces.odin`](layout_surfaces.odin) | Stable: `surface_shape_*` |
+| Split divider: themed resting, hover, and drag colors | [`layout_surfaces.odin`](layout_surfaces.odin) `gallery_split_demo` | Stable: `split_divider` roles and explicit color |
 | Fit-content confirmation dialog with focus restoration | [`overlays.odin`](overlays.odin) `gallery_dialog_overlay` | Stable: `modal_overlay_begin`, fit-content layout (#240) |
 | Custom notice card | [`overlays.odin`](overlays.odin) `gallery_notice_card` | Stable: `notice_set_presentation` (#239) |
 | Context menu, tooltip, native View/Help menus | [`overlays.odin`](overlays.odin), [`main.odin`](main.odin) | Stable |
@@ -182,8 +185,6 @@ in a framework:
 
 - **Curved shapes use flat paint (#273).** Circles, arcs, and Beziers cannot
   take relief or gradients, so knob depth comes from layered flat circles.
-- **Split divider color (#272).** `split_divider` has no color input, and its
-  paint is not resolved from the active theme.
 - **Two font roles (#274).** Only UI and Monospace exist, so treatments differ
   in role, weight, size, and casing rather than font family; there is no
   italic.

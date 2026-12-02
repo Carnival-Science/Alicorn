@@ -8,6 +8,11 @@ changelogs.
 
 ### Fixed
 
+- **Themeable Split dividers ([#272](https://github.com/Carnival-Science/Alicorn/issues/272)).**
+  `split_divider` now resolves its resting color from the active theme's
+  `Border` role, with optional semantic-role or explicit-color overrides.
+  Hover and drag feedback use `Accent_Hover` and `Accent_Pressed`; the Control
+  Gallery demonstrates the default across Ember, Paper, and Hardware.
 - **Built-in slider accessibility actions ([#279](https://github.com/Carnival-Science/Alicorn/issues/279)).**
   `ui.run` now applies advertised Increment, Decrement, and numeric Set_Value
   actions through the controlled slider path. The next `slider_f32` description
