@@ -97,6 +97,37 @@ separate external application directory.
   dependencies were macOS system frameworks/libraries. The default SDL_GPU
   application had no wgpu-native runtime dependency.
 
+### Rebased current-master acceptance
+
+After the unrelated `master` updates through `bca50846` arrived, the four
+consumer-distribution commits were rebased onto that head. The final candidate
+was `a898e998b4f6b03cf21c3137b9dbd36a22083f68`.
+
+- Its deterministic source archive contained 459 payload files, 19,151,202
+  uncompressed bytes including the manifest, and 4,220,162 compressed bytes;
+  SHA-256 was
+  `f982efcee935da0dd282438b5744fb96bd9719a6a045857e0b68060b08b33e18`.
+- The external Hello build began with no `.git` or `.deps`. The cold build,
+  including the first pinned dependency download, took 22.141 s and passed.
+  With the downloaded dependency cache retained and network proxies blocked, a
+  second build took 6.167 s and passed. Public `testui`, emoji, and browser
+  `ui` checks also passed from that extracted archive.
+- The consumer workflow's pinned SDL path built SDL 3.4.20 from its 14.9 MiB
+  source archive, verified SHA-256
+  `f3bb06f55bed9557227a700af2ea62e49497ebdf58037732a731a5fb3ef8581f`, then
+  packaged the external app. The package helper's empty-directory launch
+  smoke passed with one SDL_GPU submission. Bundle plus package manifest was
+  12,247,285 bytes, with the source revision, SDL source/runtime hashes, and
+  all required notices recorded.
+- A single CoreGraphics probe saw that final package's first visible window
+  after 4.488 s. As with the earlier readings, this is not a timing
+  distribution or first-pixel measurement.
+
+The cold/warm times differ from the earlier 12.73/3.41 s observations because
+the source revision, machine state, dependency-download interval, and compiler
+cache differ. Treat them as reproducibility evidence, not a performance
+comparison.
+
 ## Reproduction
 
 From a clean Alicorn Git checkout at a committed revision:

@@ -125,7 +125,7 @@ jobs:
           . "$RUNNER_TEMP/consumer-source/alicorn/tools/macos_sdl.sh"
           alicorn_build_pinned_macos_sdl shared "$RUNNER_TEMP/alicorn-sdl"
           {
-            printf 'ALICORN_SDL_LINK_FLAGS=-L%s/lib -Wl,-rpath,%s/lib\n' "$ALICORN_MACOS_SDL_PREFIX" "$ALICORN_MACOS_SDL_PREFIX"
+            printf 'ALICORN_SDL_LINK_FLAGS=-L%s/lib\n' "$ALICORN_MACOS_SDL_PREFIX"
             printf 'SDL_RUNTIME=%s\n' "$ALICORN_MACOS_SDL_RUNTIME"
             printf 'SDL_LICENSE=%s\n' "$ALICORN_MACOS_SDL_LICENSE"
           } >> "$GITHUB_ENV"
