@@ -65,6 +65,18 @@ consumer. The 18 platform-independent tests in `tools/test_package_macos.py`
 pass on Windows, but do not exercise the Darwin linker, Mach-O relocation,
 codesigning, or Metal first-present smoke.
 
+The 2026-12-02 matched native matrix also exposed and verified a secondary
+WebGPU window first-step clock regression. Window/surface creation could take
+longer than the host timestamp sampled at the start of the loop, so the new
+child runtime was stepped with time earlier than its initialized motion clock
+and returned `Time_Rewound`. Commit `20c09ae` resamples SDL's monotonic clock
+after successful child creation. The full 120-run Windows matrix then completed:
+all WebGPU D3D12/Vulkan assertions passed, including five simultaneous-window
+runs per backend. The two matrix failures remain the known SDL_GPU solid-geometry
+re-upload findings, not WebGPU regressions. See
+[`webgpu-secondary-window-clock-windows-2026-12-02.md`](validation/webgpu-secondary-window-clock-windows-2026-12-02.md)
+and its raw matrix artifacts.
+
 ## Architecture inventory
 
 The current default path is `application -> ui -> runtime retained state and
