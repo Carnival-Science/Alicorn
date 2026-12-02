@@ -7,17 +7,29 @@ packaged WebGPU examples launch on Windows D3D12 and Vulkan. A second Windows
 package statically links wgpu-native with the shared AccessKit DLL and passed
 an empty-working-directory D3D12 smoke on the RTX 2080 SUPER. The upstream
 2026-12-02 macOS arm64 CI run also passed WebGPU readback, resize, and packaged
-empty-directory launch checks on Apple's paravirtual runner. Candidate-specific
-macOS packaging updates still need that platform's run. Commit `86e3767` adds
-a macOS static-wgpu package lane by pairing static wgpu-native with a generated,
-build-only shared AccessKit binding and a bundled AccessKit dylib. The current
-packaging follow-up also adds pinned wgpu-native license notices and manifest
-provenance on Windows and macOS. Its focused Windows packaging regression and
-22 Python packager tests passed locally; no Actions run is recorded for these
-changes, and no Darwin build or launch has been executed for the candidate.
-Treat this as implemented, not as a passed macOS packaging gate. Sustained
+empty-directory launch checks on Apple's paravirtual runner; this predates the
+current package candidate. Commit `86e3767` adds a macOS static-wgpu package lane
+by pairing static wgpu-native with a generated, build-only shared AccessKit
+binding and a bundled AccessKit dylib. Commit `dae1093` adds pinned wgpu-native
+license notices and manifest provenance on Windows and macOS. On candidate
+`5715866`, hosted Windows static-package jobs passed in runs
+[`46959640997`](https://github.com/Carnival-Science/Alicorn/actions/runs/46959640997)
+and
+[`46959660461`](https://github.com/Carnival-Science/Alicorn/actions/runs/46959660461);
+the Linux/lavapipe WebGPU suite and Chromium/SwiftShader browser suite passed in
+runs
+[`46959660451`](https://github.com/Carnival-Science/Alicorn/actions/runs/46959660451)
+and
+[`46959660524`](https://github.com/Carnival-Science/Alicorn/actions/runs/46959660524).
+The first candidate macOS package built and passed its empty-directory launch,
+but its workflow audit failed because it looked for the package-root manifest
+inside the `.app`. Commit `5715866` corrects that audit. At the latest check on
+2026-12-02, the macOS package rerun and macOS arm64 Metal job were queued, so
+this candidate's Darwin packaging gate is not yet passed. The focused Windows
+packaging regression and 22 Python packager tests passed locally. Sustained
 production dogfooding, Punks, physical macOS/Linux sessions, macOS static-wgpu
 packaging, and clean-machine distribution validation remain outstanding.
+Treat the macOS package as implemented, not accepted.
 Phase 5 (SDL_GPU removal) has not started.
 Phase 7 (release readiness) is in progress: Example 19 now uses the shared
 WebGPU renderer on both native and browser hosts. Its native Windows smoke
@@ -72,19 +84,23 @@ These results partially satisfy the Windows packaging gate; physical platform
 and production-workload gates remain, and Phase 5 SDL_GPU retirement has not
 started.
 
-The Windows native-packaging workflow now builds and audits Example 16's actual
+The Windows native-packaging workflow builds and audits Example 16's actual
 WebGPU package without requesting a hosted GPU smoke, then publishes it as an
-artifact. The same command passed locally; the hosted workflow result is not
-recorded until this branch runs in Actions.
+artifact. The package audit passed locally and in both hosted Windows jobs for
+candidate `5715866` (runs `46959640997` and `46959660461`). The local physical
+D3D12 launch smoke is recorded above; the hosted jobs deliberately do not claim
+a GPU smoke.
 
-The macOS native-packaging workflow now also has an Example 16 WebGPU path. It
-links Odin's pinned shared wgpu-native dylib, removes the SDK-only rpath,
-bundles and relocates the dylib into the app, then checks that the packaged
-process selected an adapter and presented a frame. This code path has not yet
-run on hosted macOS; the prior macOS packaging job only covered an SDL_GPU
-consumer. The 18 platform-independent tests in `tools/test_package_macos.py`
-pass on Windows, but do not exercise the Darwin linker, Mach-O relocation,
-codesigning, or Metal first-present smoke.
+The macOS native-packaging workflow also builds Example 16 with static
+wgpu-native, removes the SDK-only rpath, bundles the runtime dependencies, and
+checks that the packaged process selected an adapter and presented a frame.
+The candidate package built and passed its empty-directory launch on hosted
+macOS, but the first run's new provenance audit failed on the manifest's
+location; `5715866` fixes the audit to read the manifest beside the `.app` and
+verify notice files inside it. The corrected hosted rerun is queued. The 22
+platform-independent tests in `tools/test_package_macos.py` pass on Windows,
+but do not exercise the Darwin linker, Mach-O relocation, codesigning, or Metal
+first-present smoke.
 
 The 2026-12-02 matched native matrix also exposed and verified a secondary
 WebGPU window first-step clock regression. Window/surface creation could take
@@ -97,8 +113,9 @@ runs per backend. The two matrix failures remain the known SDL_GPU solid-geometr
 re-upload findings, not WebGPU regressions. See
 [`webgpu-secondary-window-clock-windows-2026-12-02.md`](validation/webgpu-secondary-window-clock-windows-2026-12-02.md)
 and its raw matrix artifacts. A focused D3D12 multiwindow check is now wired
-into the Windows foundation workflow; the local D3D12 and Vulkan runs pass, but
-the hosted workflow result is pending because this feature branch is not pushed.
+into the Windows foundation workflow; the local D3D12 and Vulkan runs pass, and
+the pushed candidate's Windows foundation run `46959640973` completed
+successfully, including the D3D12 multiwindow check.
 
 The same Windows candidate also rebuilt Example 17 for `js_wasm32`. The build
 patched all eight one-shot WebGPU promise callback chains, and 20 Node tests
