@@ -92,6 +92,61 @@ try {
     if (-not $Rejected) { throw 'The static package auditor accepted an unexpected SDL3.dll.' }
     Write-Host 'Negative audit regression passed: static mode rejects a bundled SDL3.dll.'
 
+    $WgpuRuntime = Join-Path $TestRoot 'wgpu_native.dll'
+    New-TestPeWithImports $WgpuRuntime @()
+    $WgpuConsumer = Join-Path $TestRoot 'imports-wgpu-native.exe'
+    New-TestPeWithImports $WgpuConsumer @('wgpu_native.dll')
+    $WgpuMetadata = Get-Content -LiteralPath (Join-Path $RepoRoot 'examples\01_hello\package.json') -Raw | ConvertFrom-Json
+    $WgpuMetadata.executableName = 'WgpuRuntimeFixture'
+    $WgpuMetadata.privateLibraries = @()
+    $WgpuMetadataPath = Join-Path $TestRoot 'wgpu-package.json'
+    $WgpuMetadata | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $WgpuMetadataPath -Encoding utf8
+    $WgpuPackage = Join-Path $TestRoot 'wgpu-package'
+    & (Join-Path $PSScriptRoot 'package_app.ps1') `
+        -Executable $WgpuConsumer `
+        -Metadata $WgpuMetadataPath `
+        -SDLLinkage Static `
+        -OutputDirectory $WgpuPackage `
+        -SDLLicense $SDLLicense `
+        -PrivateLibraryPaths @($WgpuRuntime)
+    if (-not (Test-Path -LiteralPath (Join-Path $WgpuPackage 'wgpu_native.dll') -PathType Leaf)) {
+        throw 'The package builder did not copy an explicitly supplied private DLL.'
+    }
+    $WgpuManifest = Get-Content -LiteralPath (Join-Path $WgpuPackage 'alicorn-package.json') -Raw | ConvertFrom-Json
+    if (@($WgpuManifest.dependencies.bundled.name) -notcontains 'wgpu_native.dll') {
+        throw 'The package manifest omitted the explicitly supplied wgpu-native DLL.'
+    }
+    Write-Host 'Private library regression passed: explicit wgpu-native DLLs are bundled and audited.'
+
+    $HelloMetadataPath = Join-Path $RepoRoot 'examples\01_hello\package.json'
+    $HelloMetadata = Get-Content -LiteralPath $HelloMetadataPath -Raw | ConvertFrom-Json
+    if ($null -ne $HelloMetadata.PSObject.Properties['smokeArguments']) {
+        throw 'The default-smoke regression requires Example 01 metadata to omit smokeArguments.'
+    }
+    $AccessKit = Get-AlicornAccessKit
+    $AccessKitApache = Join-Path $AccessKit.Root 'LICENSE-APACHE'
+    $AccessKitMIT = Join-Path $AccessKit.Root 'LICENSE-MIT'
+    $AccessKitChromium = Join-Path $AccessKit.Root 'LICENSE.chromium'
+    $AccessKitAuthors = Join-Path $AccessKit.Root 'AUTHORS'
+    $AccessKitBindingLicense = Join-Path $AccessKit.BindingRoot 'LICENSE'
+    $SDLVersionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($SDLRuntime)
+    $HelloSmokePackage = Join-Path $TestRoot 'hello-default-smoke'
+    & (Join-Path $PSScriptRoot 'package_app.ps1') `
+        -Executable $Executable `
+        -Metadata $HelloMetadataPath `
+        -SDLLinkage Shared `
+        -SDLRuntime $SDLRuntime `
+        -SDLVersion ('{0}.{1}.{2}' -f $SDLVersionInfo.ProductMajorPart, $SDLVersionInfo.ProductMinorPart, $SDLVersionInfo.ProductBuildPart) `
+        -OutputDirectory $HelloSmokePackage `
+        -SDLLicense $SDLLicense `
+        -AccessKitLicenseApache $AccessKitApache `
+        -AccessKitLicenseMIT $AccessKitMIT `
+        -AccessKitLicenseChromium $AccessKitChromium `
+        -AccessKitAuthors $AccessKitAuthors `
+        -AccessKitBindingLicense $AccessKitBindingLicense `
+        -SmokeTest
+    Write-Host 'Default smoke regression passed: missing smokeArguments uses the bounded idle-validation argument.'
+
     $FakeSystemRoot = Join-Path $TestRoot 'synthetic-system'
     $FakeSystem32 = Join-Path $FakeSystemRoot 'System32'
     New-Item -ItemType Directory -Path $FakeSystem32 -Force | Out-Null

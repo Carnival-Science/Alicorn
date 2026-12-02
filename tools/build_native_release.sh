@@ -1,15 +1,13 @@
 #!/bin/bash
-# Packaging path for macOS. This script deliberately selects the static
-# wgpu-native contract (ALICORN_DARWIN_STATIC_WGPU=1): bundled apps must not
-# depend on the developer-machine rpath that the shared build/test selection
-# adds. Native fixtures keep building against the shared dylib; see
-# .github/workflows/webgpu-macos.yml, which exercises both halves together.
+# Packaging path for macOS. Legacy SDL_GPU apps keep the static wgpu-native
+# contract by default. The opt-in --webgpu path bundles the SDK-matched shared
+# dylib and replaces its development rpath with a bundle-relative one.
 set -eu
 
 usage() {
 	cat >&2 <<'EOF'
 Usage: build_native_release.sh [--odin PATH] [--metadata package.json] \
-  [--sdl-linkage static|shared] [--output DIRECTORY] [--skip-smoke-test]
+  [--sdl-linkage static|shared] [--output DIRECTORY] [--webgpu] [--skip-smoke-test]
 EOF
 }
 
@@ -20,12 +18,14 @@ METADATA=examples/01_hello/package.json
 SDL_LINKAGE=static
 OUTPUT=out/native-package/macos
 SMOKE=1
+WEBGPU=0
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--odin) ODIN_ARG=$2; shift 2 ;;
 		--metadata) METADATA=$2; shift 2 ;;
 		--sdl-linkage) SDL_LINKAGE=$2; shift 2 ;;
 		--output) OUTPUT=$2; shift 2 ;;
+		--webgpu) WEBGPU=1; shift ;;
 		--skip-smoke-test) SMOKE=0; shift ;;
 		*) usage; exit 2 ;;
 	esac
@@ -41,18 +41,29 @@ APP_PACKAGE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], enc
 APP_NAME=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["executableName"])' "$METADATA_PATH")
 OUT_ROOT="$REPO_ROOT/out/native-package"
 SDL_ROOT="$OUT_ROOT/sdl-3.4.20"
-# Packages must not embed developer-machine rpaths and keep the static link
-# contract. The shared wgpu-native selection is for build/test consumers that
-# also link AccessKit.
-#
-# Evidence boundary: the default metadata packages 01_hello, an SDL_GPU
-# consumer that does not import wgpu at all. A green run here proves the
-# EXISTING packaging contract has not regressed (static SDL3, no leaked rpath).
-# It is NOT evidence that a production WebGPU application packages with static
-# wgpu-native plus AccessKit. Desktop acceptance still requires packaging and
-# launching an actual WebGPU consumer; see docs/webgpu-migration.md Phase 4.
-ALICORN_DARWIN_STATIC_WGPU=1
-export ALICORN_DARWIN_STATIC_WGPU
+WGPU_RUNTIME=
+WGPU_LIB_DIRECTORY=
+if [ "$WEBGPU" -eq 1 ]; then
+	case "$(uname -m)" in
+		arm64|aarch64) WGPU_ARCH=aarch64 ;;
+		x86_64) WGPU_ARCH=x86_64 ;;
+		*) echo "Unsupported macOS WebGPU architecture: $(uname -m)" >&2; exit 1 ;;
+	esac
+	WGPU_LIB_DIRECTORY="$(dirname -- "$ODIN")/vendor/wgpu/lib/wgpu-macos-$WGPU_ARCH-release/lib"
+	WGPU_RUNTIME="$WGPU_LIB_DIRECTORY/libwgpu_native.dylib"
+	if [ ! -s "$WGPU_RUNTIME" ]; then
+		echo "Pinned shared wgpu-native library not found: $WGPU_RUNTIME" >&2
+		exit 1
+	fi
+	# AccessKit and static wgpu-native both provide Rust runtime symbols. The
+	# package bundles Odin's pinned shared dylib and relocates its rpath below.
+	unset ALICORN_DARWIN_STATIC_WGPU
+else
+	# SDL_GPU packages keep the static-wgpu contract and do not acquire a wgpu
+	# runtime dependency merely because the SDK is installed.
+	ALICORN_DARWIN_STATIC_WGPU=1
+	export ALICORN_DARWIN_STATIC_WGPU
+fi
 alicorn_build_pinned_macos_sdl "$SDL_LINKAGE" "$SDL_ROOT"
 SOURCE=$ALICORN_MACOS_SDL_SOURCE_DIR
 PREFIX=$ALICORN_MACOS_SDL_PREFIX
@@ -92,9 +103,21 @@ fi
 ALICORN_SKIP_SDL_LINK_FLAGS=1 alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAGS" \
 	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" -o:speed
 
-# Fail fast if the shared build/test selection leaks its developer-machine
-# rpath into a package. tools/package_macos.py audits the finished bundle too;
-# checking here names the packaging contract before bundling begins.
+# A shared WebGPU development build gets an absolute Odin SDK rpath from the
+# common linker helper. The bundle stages the exact dylib into Frameworks, so
+# remove that development-only path before the package audit adds its relative
+# @executable_path/../Frameworks rpath.
+if [ "$WEBGPU" -eq 1 ]; then
+	if ! otool -l "$BUILT" | grep -F "path $WGPU_LIB_DIRECTORY " >/dev/null; then
+		echo "Expected WebGPU SDK rpath missing from packaged executable: $WGPU_LIB_DIRECTORY" >&2
+		exit 1
+	fi
+	install_name_tool -delete_rpath "$WGPU_LIB_DIRECTORY" "$BUILT"
+fi
+
+# Fail fast if a developer-machine rpath remains. tools/package_macos.py audits
+# the finished bundle too; checking here names the packaging contract before
+# bundling begins.
 if command -v otool >/dev/null 2>&1; then
 	unexpected_rpaths=$(otool -l "$BUILT" | awk '
 		$1 == "cmd" && $2 == "LC_RPATH" { expecting = 1; next }
@@ -103,7 +126,7 @@ if command -v otool >/dev/null 2>&1; then
 	if [ -n "$unexpected_rpaths" ]; then
 		echo 'Packaged executable embeds an unexpected LC_RPATH:' >&2
 		printf '%s\n' "$unexpected_rpaths" >&2
-		echo 'Packaging must keep ALICORN_DARWIN_STATIC_WGPU=1 and avoid developer-machine rpaths.' >&2
+		echo 'Packaged executables must not retain developer-machine rpaths.' >&2
 		exit 1
 	fi
 fi
@@ -127,5 +150,13 @@ case "$OUTPUT" in
 esac
 if [ -n "$SDL_RUNTIME" ]; then PACKAGE_ARGS+=(--sdl-runtime "$SDL_RUNTIME"); fi
 if [ -n "$SDL_RUNTIME" ]; then PACKAGE_ARGS+=(--sdl-runtime-provider pinned-source); fi
+if [ "$WEBGPU" -eq 1 ]; then
+	PACKAGE_ARGS+=(
+		--wgpu-runtime "$WGPU_RUNTIME"
+		--smoke-validation webgpu-first-present
+		--smoke-argument=--smoke
+		--smoke-argument=--timings
+	)
+fi
 if [ "$SMOKE" -eq 1 ]; then PACKAGE_ARGS+=(--smoke-test); fi
 python3 "${PACKAGE_ARGS[@]}"

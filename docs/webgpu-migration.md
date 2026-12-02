@@ -2,10 +2,11 @@
 
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
 on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 — In progress.
-Windows Scratchpad interactive parity and performance validated; sustained
-dogfooding, Punks, physical macOS/Linux sessions and WebGPU application
-packaging remain outstanding. Phase 5 (SDL_GPU removal) has not started, and
-Phase 7 (release readiness) remains open, so SDL_GPU is still the default,
+Windows Scratchpad interactive parity and performance are validated, and a
+packaged WebGPU example launches on Windows D3D12 and Vulkan. Sustained
+production dogfooding, Punks, physical macOS/Linux sessions, and clean-machine
+distribution validation remain outstanding. Phase 5 (SDL_GPU removal) has not
+started. Phase 7 (release readiness) remains open, so SDL_GPU is still the default,
 complete production renderer and the visual reference. The browser host
 (Phase 6) is in progress: demand-driven scheduling, input/composition,
 asynchronous clipboard, a bounded DOM/ARIA projection, and capability errors
@@ -28,6 +29,39 @@ The 2026-11-19 merge of `origin/master` into this branch, every shared-surface
 change with its blast-radius verdict, and the integration regressions found and
 fixed are recorded in
 [the integration review](validation/webgpu-integration-review-2026-11-19.md).
+
+## Latest continuation checkpoint (Windows, 2026-12-02)
+
+The exact `master` head `ab31f89325a01c7c1823405282760a5ffa92871a` passes the
+full Windows regression suite and all-example build on the RTX 2080 SUPER with
+Odin `dev-2026-11-nightly:08539cd`. The native WebGPU fixture presents and
+exits on both D3D12 and Vulkan; this is a one-frame bring-up smoke, not sustained
+performance evidence. A release package of Example 16 was PE-audited and
+launched from an empty working directory with both D3D12 and Vulkan. It bundles
+the SDK-matched `wgpu_native.dll` and `SDL3.dll`; it declares
+`VCRUNTIME140.dll` as an installed runtime prerequisite, so this is not a clean
+machine/install test. Scripted DPI transitions pass, but they do not replace a
+physical mixed-monitor drag. The UIA runner finds the native window and checks
+its semantic tree, yet this automation session cannot acquire foreground
+activation; the older 2026-11-19 physical Windows interaction evidence remains
+the applicable keyboard/secondary-window result. Full results and raw timing
+logs are in
+[the Windows continuation validation](validation/webgpu-native-smoke-windows-2026-12-02.md).
+These results partially satisfy the Windows packaging gate; physical platform
+and production-workload gates remain, and Phase 5 SDL_GPU retirement has not
+started.
+
+The Windows native-packaging workflow now builds and audits Example 16's actual
+WebGPU package without requesting a hosted GPU smoke, then publishes it as an
+artifact. The same command passed locally; the hosted workflow result is not
+recorded until this branch runs in Actions.
+
+The macOS native-packaging workflow now also has an Example 16 WebGPU path. It
+links Odin's pinned shared wgpu-native dylib, removes the SDK-only rpath,
+bundles and relocates the dylib into the app, then checks that the packaged
+process selected an adapter and presented a frame. This code path has not yet
+run on hosted macOS; the prior macOS packaging job only covered an SDL_GPU
+consumer.
 
 ## Architecture inventory
 
@@ -88,7 +122,7 @@ unvalidated; menus and titlebars are now covered by the Stage A slices. `paint_d
 | 3. GPU lifecycle | bounded asynchronous retirement, capture/readback, device loss/recreation and window teardown validated | Largely complete; genuine driver/OS loss remains open: image, custom-geometry, and backdrop resources have bounded asynchronous retirement and completion-driven release tests; async readback is exercised. Same-device compositor teardown/rebuild reproduces every RGBA pixel on Windows D3D12 and Vulkan from retained Runtime products. Browser recovery drains queue callbacks, recreates adapter/device/presenter with one immediate attempt plus three bounded retries, and requests retained repaint without UI re-description. Native SDL3 recovery now drains callbacks, preserves Hosted_Runtime/input state, abandons old device-bound renderer handles, recreates primary and secondary SDL surfaces, reacquires adapter/device, and reattaches both presenters. The synthetic `.Unknown` callback recovery smoke passes for primary and primary-plus-child windows on Windows D3D12 and Vulkan; see `docs/validation/webgpu-native-synthetic-recovery-windows-2026-11-17.md`. This exposed and fixed stale surface texture reuse and a lost-device resource-release panic. Renderer/WebGPU (6), presentation-host (6), and SDL3 host (11) tests pass; a shared reason policy routes `.Destroyed` and `.CallbackCancelled` away from automatic recovery while unexpected reasons use bounded retries. The full Windows `tools/check.ps1` also passes after fixing its SDL3 test invocation to use the pinned AccessKit compiler arguments. The fixture strict child smoke continues to pass on Windows Vulkan and D3D12. This is callback-path evidence only: it does not trigger actual driver/OS loss or validate real callback ordering. Physical keyboard/Unicode input, UIA activation, and auxiliary-window resize/close are now exercised on Windows D3D12 and Vulkan; see `docs/validation/native-webgpu-ui-interactive-windows-2026-11-19.md`. IME composition, clipboard shortcuts, genuine loss recovery, and
 device-loss resource behavior remain open; menus and titlebars moved to the
 Stage A slices. Browser callback-ordering research and the generated Odin JS correction are recorded in `dependencies/webgpu-toolchain.md`. Intentional `DeviceDestroy` callbacks remain separate and do not count as driver-loss evidence. The induced-backend-removal rung is now covered on Windows D3D12: a test-only wgpu-native export calls `ID3D12Device5::RemoveDevice()` on the live device, wgpu's DeviceLost callback fires with `.Unknown`, and the same recovery path recreates adapter/device/surfaces and presents a replacement frame in 122–164 ms; see `docs/validation/webgpu-native-backend-removal-windows-2026-11-19.md`. This is harness-induced, single-backend evidence, still not OS/driver-initiated; Windows TDR and physical macOS/Linux loss remain open |
-| 4. Desktop acceptance | full regression suite, pixel comparisons, performance, Scratchpad/Punks/AliKit dogfood, and packaging/launch evidence from an actual WebGPU application | Phase 4 — In progress. Windows Scratchpad interactive parity and performance validated; sustained dogfooding, Punks, physical macOS/Linux sessions and WebGPU application packaging remain outstanding. The physical-session runbooks are in place — `docs/validation/hardware-validation-macos.md` (physical Apple Silicon, Metal, Retina), `docs/validation/hardware-validation-linux.md` (physical GPU, Wayland and X11, fractional scaling), and `docs/validation/hardware-validation-windows-highdpi.md` (per-monitor DPI and mixed-scale drags). Each requires a maintainer-run dated record; none has been recorded yet. The Windows induced-removal result in `docs/validation/webgpu-native-backend-removal-windows-2026-11-19.md` covers rung 3 of the loss ladder but is not desktop acceptance. The macOS `tools/build_native_release.sh` static-wgpu check packages 01_hello, an SDL_GPU consumer that does not import wgpu; it only proves the existing packaging contract (static SDL3, no leaked rpath) has not regressed. Desktop acceptance must additionally package and launch an actual WebGPU application with static wgpu-native plus AccessKit, and record that evidence |
+| 4. Desktop acceptance | full regression suite, pixel comparisons, performance, Scratchpad/Punks/AliKit dogfood, and packaging/launch evidence from an actual WebGPU application | Phase 4 — In progress. Windows Scratchpad interactive parity/performance and a packaged Example 16 WebGPU app are validated. On 2026-12-02 the package was PE-audited and launched from empty working directories on D3D12 and Vulkan; it bundles the SDK-pinned shared `wgpu_native.dll` plus SDL3 and declares `VCRUNTIME140.dll` as an installed prerequisite. This is a developer-machine package smoke, not clean-machine installation evidence. Static wgpu-native currently collides with AccessKit Rust runtime symbol `rust_eh_personality`; the validated Windows package uses the matched shared DLL. A macOS Example 16 WebGPU bundle/first-present smoke was added to CI, but has not run yet. Remaining gates: sustained Scratchpad/Punks/AliKit dogfood and production-workload parity, physical Windows mixed-DPI movement, clean-machine prerequisite/install verification, physical macOS/Linux sessions and package launches, and OS/driver-initiated device-loss evidence. Physical-session runbooks are in `docs/validation/hardware-validation-macos.md`, `docs/validation/hardware-validation-linux.md`, and `docs/validation/hardware-validation-windows-highdpi.md`. The Windows induced-removal result in `docs/validation/webgpu-native-backend-removal-windows-2026-11-19.md` is harness-induced and does not satisfy OS/driver-initiated loss validation. See `docs/validation/webgpu-native-smoke-windows-2026-12-02.md` for current Windows package evidence. |
 | 5. SDL_GPU removal | delete production backend, legacy shader artifacts, switches and obsolete docs | Not started |
 | 6. Browser host | interaction, accessibility, text/IME, lifecycle and demand-driven scheduling complete | In progress: reusable demand-driven scheduling, host-side key mapping, DOM input routing, optional textarea-backed UTF-8/IME input, Hosted_Runtime surface presentation, and the reusable `Browser_Application` coordinator live in `host/web/`. Example 17's `ui.run` consumer builds for `js_wasm32`; its renderer-neutral host services now include an asynchronous Clipboard API adapter with explicit unsupported/permission/error results, an eight-request bound, a 1 MiB transfer bound, and shutdown cancellation. JS tests cover Unicode transfer, permission denial, unsupported APIs, size limits, and late promise settlement. A posted `Hosted_Waker` notification schedules one demand-driven frame and is delivered to `on_wake` on that frame's owner thread; no per-frame wake polling is used. Queued browser accessibility actions invoke `on_wake` on the owner thread, and Example 17 applies textbox `Set_Value` to its app-owned buffer; fresh browser validation confirms the semantic value updates. The clipboard adapter has not yet been exercised in a physical browser. `host/web/webgpu_run.odin` owns async browser adapter/device/surface setup and bounded recovery after unexpected loss; JS tests cover callback-driven retries without polling. Actual device loss/recovery is not physically validated. Headless tests cover the bounded DOM/ARIA model, Unicode selection, focus recovery, and secure-context/WebGPU capability errors. Physical IME and assistive-technology validation, browser clipboard permission interaction, actual device-loss recovery, and broader application dogfooding remain outstanding. A headless Chromium/SwiftShader CI job now executes the fixture's browser readback matrix from the `js_wasm32` artifact; Firefox and Safari remain untested, so multi-browser coverage is still open (see `docs/validation/webgpu-feasibility-ci-crossplatform-2026-11-19.md`) |
 | 7. Release readiness | docs, reproducible setup, CI and substantive shared-renderer web example | Not started |

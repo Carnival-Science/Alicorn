@@ -163,6 +163,23 @@ stages `SDL3.dll` and `wgpu_native.dll` beside the executable:
 ./out/examples/16_native_webgpu_ui
 ```
 
+On macOS, the release packager can bundle the SDK-matched shared wgpu-native
+library into an app bundle and smoke-check a first presented frame:
+
+```sh
+bash tools/build_native_release.sh \
+  --metadata examples/16_native_webgpu_ui/package.json \
+  --sdl-linkage static \
+  --webgpu \
+  --output out/native-package/macos-webgpu
+```
+
+The command needs the Odin `dev-2026-11` SDK with the hash-verified macOS
+arm64 wgpu-native v29.0.1.1 library installed as described in
+[`webgpu-toolchain.md`](../dependencies/webgpu-toolchain.md). The hosted
+macOS package job is configured to run this command; its result is pending,
+and a hosted package build is not physical-GPU acceptance evidence.
+
 Example 17 has its own script and must be served over localhost because WebGPU
 requires a secure context. See
 [`17_browser_webgpu_ui/README.md`](17_browser_webgpu_ui/README.md).

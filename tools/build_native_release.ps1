@@ -3,6 +3,7 @@ param(
     [string]$Metadata = 'examples/01_hello/package.json',
     [ValidateSet('Static', 'Shared')][string]$SDLLinkage = 'Static',
     [string]$OutputDirectory = 'out/native-package/windows-x86_64',
+    [switch]$WebGPU,
     [switch]$SkipSmokeTest
 )
 
@@ -17,6 +18,18 @@ if ([string]::IsNullOrWhiteSpace([string]$App.odinPackage)) { throw 'Metadata mu
 $AppPackage = Join-Path $RepoRoot ([string]$App.odinPackage)
 $OutRoot = Join-Path $RepoRoot 'out\native-package'
 New-Item -ItemType Directory -Force -Path $OutRoot | Out-Null
+$WgpuRuntime = $null
+if ($WebGPU) {
+    $WgpuRuntime = Join-Path (Split-Path -Parent $Odin) 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
+    if (-not (Test-Path -LiteralPath $WgpuRuntime -PathType Leaf) -or (Get-Item -LiteralPath $WgpuRuntime).Length -lt 100000) {
+        throw "Shared wgpu-native DLL not found at '$WgpuRuntime'. Install the pinned Windows x86-64 WebGPU runtime with Odin."
+    }
+    $ExpectedWgpuSha256 = '5E26249C40DCDAC43F5ADCA3195FCF40E4EC6C67472B38510165F411FCC198E7'
+    $ActualWgpuSha256 = (Get-FileHash -LiteralPath $WgpuRuntime -Algorithm SHA256).Hash
+    if ($ActualWgpuSha256 -ine $ExpectedWgpuSha256) {
+        throw "The Odin wgpu-native DLL does not match the pinned v29.0.1.1 artifact. Expected $ExpectedWgpuSha256; got $ActualWgpuSha256."
+    }
+}
 
 $SDLRuntime = $null
 $SDLVersion = ''
@@ -61,6 +74,11 @@ try {
     try {
         $BuiltExecutable = Join-Path $OutRoot ($App.executableName + '.exe')
         $BuildArgs = @('build', $AppPackage, "-collection:alicorn=$RepoRoot", "-out:$BuiltExecutable", '-o:speed')
+        if ($WebGPU) {
+            # AccessKit and static wgpu-native currently duplicate Rust runtime
+            # symbols. Package the SDK-matched shared wgpu-native DLL instead.
+            $BuildArgs += '-define:WGPU_SHARED=true'
+        }
         if ($SDLLinkage -eq 'Static') {
             $BuildArgs += @($NativeRecipe.odin.compilerArguments)
         } else {
@@ -83,6 +101,7 @@ try {
             AccessKitBindingLicense = $AccessKitBindingLicense
         }
         if ($SDLRuntime) { $PackageArgs['SDLRuntime'] = $SDLRuntime }
+        if ($WgpuRuntime) { $PackageArgs['PrivateLibraryPaths'] = @($WgpuRuntime) }
         if (-not $SkipSmokeTest) { $PackageArgs['SmokeTest'] = $true }
         & (Join-Path $PSScriptRoot 'package_app.ps1') @PackageArgs
         if ($LASTEXITCODE -ne 0) { throw "Package creation/verification failed (exit $LASTEXITCODE)." }

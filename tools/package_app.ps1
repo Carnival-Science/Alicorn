@@ -5,6 +5,7 @@ param(
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$SDLRuntime,
     [string]$SDLVersion,
+    [string[]]$PrivateLibraryPaths = @(),
     [Parameter(Mandatory)][string]$SDLLicense,
     [string]$AccessKitLicenseApache,
     [string]$AccessKitLicenseMIT,
@@ -145,11 +146,20 @@ foreach ($Resource in @($App.resources)) {
     Copy-PackageFile $ResourcePath (Join-Path $ResourcesRoot $ResourceName)
 }
 
+$PrivateLibrarySources = [Collections.Generic.List[string]]::new()
 foreach ($PrivateLibrary in @($App.privateLibraries)) {
     $LibraryPath = Join-Path (Split-Path -Parent $Metadata) ([string]$PrivateLibrary)
-    $LibraryPath = (Resolve-Path -LiteralPath $LibraryPath).Path
-    if ((Split-Path -Extension $LibraryPath) -ine '.dll') { throw "Windows privateLibraries entries must be DLLs: '$PrivateLibrary'." }
-    Copy-PackageFile $LibraryPath (Join-Path $PackageRoot (Split-Path -Leaf $LibraryPath))
+    $PrivateLibrarySources.Add((Resolve-Path -LiteralPath $LibraryPath).Path)
+}
+foreach ($PrivateLibraryPath in @($PrivateLibraryPaths)) {
+    if ([string]::IsNullOrWhiteSpace($PrivateLibraryPath)) { throw 'Private library paths must be non-empty file paths.' }
+    $PrivateLibrarySources.Add((Resolve-Path -LiteralPath $PrivateLibraryPath).Path)
+}
+foreach ($LibraryPath in $PrivateLibrarySources) {
+    if ((Split-Path -Extension $LibraryPath) -ine '.dll') { throw "Windows private libraries must be DLLs: '$LibraryPath'." }
+    $LibraryName = Split-Path -Leaf $LibraryPath
+    if (-not $CopiedNames.Add($LibraryName)) { throw "Duplicate package resource or private library basename '$LibraryName'." }
+    Copy-PackageFile $LibraryPath (Join-Path $PackageRoot $LibraryName)
 }
 if ($SDLLinkage -eq 'Static') {
     $UnexpectedHostLibraries = @(Get-ChildItem -LiteralPath $PackageRoot -File -Filter '*.dll' |
@@ -358,12 +368,21 @@ $Manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $ManifestPath -En
 Write-Host "System imports: $($SystemImports.Count); bundled private DLLs: $($PrivateImports.Count)"
 
 if ($SmokeTest) {
+    # A missing JSON property becomes a null pipeline item, and casting it to
+    # string yields an empty argument. Drop blanks so the bounded default is
+    # selected for metadata that omits smokeArguments.
+    $SmokeArguments = @(
+        $App.smokeArguments |
+            ForEach-Object { [string]$_ } |
+            Where-Object { -not [string]::IsNullOrWhiteSpace($_) }
+    )
+    if ($SmokeArguments.Count -eq 0) { $SmokeArguments = @('--idle-validation-seconds=2') }
     $EmptyDirectory = Join-Path ([IO.Path]::GetTempPath()) ('alicorn-package-smoke-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $EmptyDirectory | Out-Null
     $Process = $null
     try {
         $Process = Start-Process -FilePath (Join-Path $PackageRoot ($App.executableName + '.exe')) `
-            -ArgumentList '--idle-validation-seconds=2' -WorkingDirectory $EmptyDirectory -PassThru
+            -ArgumentList $SmokeArguments -WorkingDirectory $EmptyDirectory -PassThru
         if (-not $Process.WaitForExit(30000)) {
             $Process.Kill()
             throw 'Packaged application did not exit within 30 seconds from an empty working directory.'
@@ -371,8 +390,23 @@ if ($SmokeTest) {
         if ($Process.ExitCode -ne 0) { throw "Packaged application smoke test exited with code $($Process.ExitCode)." }
         Write-Host 'Empty-directory launch smoke passed.'
     } finally {
-        if ($null -ne $Process -and -not $Process.HasExited) { $Process.Kill() }
-        Remove-Item -LiteralPath $EmptyDirectory -Force
+        if ($null -ne $Process) {
+            if (-not $Process.HasExited) {
+                try { $Process.Kill() } catch { if (-not $Process.HasExited) { throw } }
+            }
+            if (-not $Process.WaitForExit(5000)) {
+                throw 'Packaged application process did not terminate after the smoke timeout; preserving its working directory.'
+            }
+        }
+        if (Test-Path -LiteralPath $EmptyDirectory -PathType Container) {
+            $ResolvedTempRoot = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar) + [IO.Path]::DirectorySeparatorChar
+            $ResolvedSmokeDirectory = [IO.Path]::GetFullPath($EmptyDirectory)
+            if (-not $ResolvedSmokeDirectory.StartsWith($ResolvedTempRoot, [StringComparison]::OrdinalIgnoreCase) -or
+                (Split-Path -Leaf $ResolvedSmokeDirectory) -notlike 'alicorn-package-smoke-*') {
+                throw "Refusing to remove a smoke working directory outside the generated temp path: '$ResolvedSmokeDirectory'."
+            }
+            Remove-Item -LiteralPath $ResolvedSmokeDirectory -Force
+        }
     }
 }
 

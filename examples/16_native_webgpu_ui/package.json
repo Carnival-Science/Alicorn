@@ -1,0 +1,17 @@
+{
+  "name": "Alicorn Native WebGPU Probe",
+  "version": "0.1.0",
+  "bundleIdentifier": "org.alicorn.native-webgpu-probe",
+  "executableName": "AlicornWebGPUProbe",
+  "odinPackage": "examples/16_native_webgpu_ui",
+  "icon": null,
+  "resources": [],
+  "privateLibraries": [],
+  "runtimePrerequisites": [
+    "VCRUNTIME140.dll"
+  ],
+  "smokeArguments": [
+    "--smoke",
+    "--backend=d3d12"
+  ]
+}

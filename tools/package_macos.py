@@ -20,6 +20,7 @@ import tempfile
 SDL_VERSION = "3.4.20"
 SDL_SOURCE = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20.tar.gz"
 SDL_SOURCE_SHA256 = "f3bb06f55bed9557227a700af2ea62e49497ebdf58037732a731a5fb3ef8581f"
+WGPU_NATIVE_VERSION = "29.0.1.1"
 
 
 def run(*args: str, capture: bool = False) -> str:
@@ -80,6 +81,50 @@ def validate_smoke_output(output: str, expected_version: str) -> None:
     submissions = re.search(r"\bsubmissions\s+(\d+)", output)
     if submissions is None or int(submissions.group(1)) < 1:
         raise RuntimeError("Launch smoke completed without a GPU frame submission")
+
+
+def validate_webgpu_smoke_output(output: str) -> None:
+    if re.search(r"\[alicorn-webgpu\] adapter backend=", output) is None:
+        raise RuntimeError("WebGPU package smoke did not report a selected adapter")
+    frames = re.search(r"\[alicorn-webgpu-workload\] frames_presented=(\d+)", output)
+    if frames is None or int(frames.group(1)) < 1:
+        raise RuntimeError("WebGPU package smoke exited without presenting a frame")
+
+
+def collect_private_libraries(
+    source_dir: pathlib.Path,
+    metadata_entries: list[str],
+    explicit_paths: list[pathlib.Path],
+    wgpu_runtime: pathlib.Path | None,
+) -> dict[str, pathlib.Path]:
+    if not isinstance(metadata_entries, list):
+        raise ValueError("privateLibraries must be a JSON array of relative dylib paths")
+    sources: dict[str, pathlib.Path] = {}
+    candidates = [source_dir / relative for relative in metadata_entries]
+    candidates.extend(explicit_paths)
+    if wgpu_runtime is not None:
+        candidates.append(wgpu_runtime)
+    for candidate in candidates:
+        source = candidate.resolve(strict=True)
+        if source.suffix.casefold() != ".dylib":
+            raise ValueError(f"macOS private libraries must be .dylib files: {source}")
+        key = source.name.casefold()
+        if key in sources:
+            raise ValueError(f"Duplicate private library basename: {source.name}")
+        sources[key] = source
+    if wgpu_runtime is not None and pathlib.Path(wgpu_runtime).name != "libwgpu_native.dylib":
+        raise ValueError("The WebGPU runtime must be Odin's libwgpu_native.dylib")
+    return sources
+
+
+def smoke_arguments(metadata: dict[str, object], overrides: list[str] | None) -> list[str]:
+    values = overrides if overrides is not None else metadata.get("smokeArguments", [])
+    if not isinstance(values, list):
+        raise ValueError("smokeArguments must be a JSON array of strings")
+    if any(not isinstance(value, str) for value in values):
+        raise ValueError("smokeArguments entries must be strings")
+    result = [value for value in values if isinstance(value, str) and value.strip()]
+    return result or ["--idle-validation-seconds=2"]
 
 
 def sdl_runtime_provenance(
@@ -268,16 +313,25 @@ def package(args: argparse.Namespace) -> None:
     for resource in metadata.get("resources", []):
         copy_resource(resource)
 
+    wgpu_runtime_source = getattr(args, "wgpu_runtime", None)
+    if (
+        getattr(args, "smoke_validation", "sdl-first-frame") == "webgpu-first-present"
+        and wgpu_runtime_source is None
+    ):
+        raise ValueError("WebGPU first-present validation requires --wgpu-runtime")
+    private_library_sources = collect_private_libraries(
+        source_dir,
+        metadata.get("privateLibraries", []),
+        getattr(args, "private_library", []) or [],
+        wgpu_runtime_source,
+    )
     private_libraries: dict[str, pathlib.Path] = {}
-    for relative in metadata.get("privateLibraries", []):
-        source = (source_dir / relative).resolve(strict=True)
-        if source.suffix != ".dylib":
-            raise ValueError(f"macOS privateLibraries entries must be .dylib files: {relative}")
+    for source in private_library_sources.values():
         destination = frameworks / source.name
-        if destination.name.casefold() in private_libraries:
-            raise ValueError(f"Duplicate private library basename: {destination.name}")
         shutil.copy2(source, destination)
         private_libraries[destination.name.casefold()] = destination
+    if wgpu_runtime_source is not None:
+        wgpu_runtime_source = wgpu_runtime_source.resolve(strict=True)
 
     sdl_runtime_manifest: dict[str, object] = {}
     if args.linkage == "shared":
@@ -369,6 +423,17 @@ def package(args: argparse.Namespace) -> None:
 
     if args.linkage == "shared" and "@rpath/SDL3.dylib" not in bundled_dependencies:
         raise RuntimeError("Shared SDL package does not resolve its bundled SDL3.dylib")
+    if wgpu_runtime_source is not None and "@rpath/libwgpu_native.dylib" not in bundled_dependencies:
+        raise RuntimeError("WebGPU package does not resolve its bundled libwgpu_native.dylib")
+
+    wgpu_runtime_manifest: dict[str, object] = {}
+    if wgpu_runtime_source is not None:
+        bundled_wgpu = frameworks / "libwgpu_native.dylib"
+        wgpu_runtime_manifest["wgpuNative"] = {
+            "version": WGPU_NATIVE_VERSION,
+            "path": str(bundled_wgpu.relative_to(app)),
+            "sha256": sha256(bundled_wgpu),
+        }
 
     git_revision = subprocess.run(
         ["git", "-C", str(pathlib.Path(__file__).resolve().parents[1]), "rev-parse", "HEAD"],
@@ -395,6 +460,7 @@ def package(args: argparse.Namespace) -> None:
             "alicornRevision": git_revision,
             "sdlVersion": sdl_version,
             "sdlLinkage": args.linkage,
+            **wgpu_runtime_manifest,
             **(
                 sdl_source_provenance()
                 if args.linkage == "static" or args.sdl_runtime_provider == "pinned-source"
@@ -445,7 +511,10 @@ def package(args: argparse.Namespace) -> None:
         try:
             with tempfile.TemporaryDirectory(prefix="alicorn-package-smoke-") as empty:
                 smoke = subprocess.run(
-                    [str(published_executable), "--idle-validation-seconds=2"],
+                    [str(published_executable), *smoke_arguments(
+                        metadata,
+                        getattr(args, "smoke_argument", None),
+                    )],
                     cwd=empty,
                     check=False,
                     capture_output=True,
@@ -460,7 +529,10 @@ def package(args: argparse.Namespace) -> None:
                         output=output,
                         stderr=smoke.stderr,
                     )
-                validate_smoke_output(output, sdl_version)
+                if getattr(args, "smoke_validation", "sdl-first-frame") == "webgpu-first-present":
+                    validate_webgpu_smoke_output(output)
+                else:
+                    validate_smoke_output(output, sdl_version)
         except Exception:
             shutil.rmtree(final_output)
             raise
@@ -481,6 +553,14 @@ def main() -> None:
     parser.add_argument("--accesskit-authors", type=pathlib.Path)
     parser.add_argument("--accesskit-binding-license", type=pathlib.Path)
     parser.add_argument("--sdl-runtime", type=pathlib.Path)
+    parser.add_argument("--private-library", type=pathlib.Path, action="append", default=[])
+    parser.add_argument("--wgpu-runtime", type=pathlib.Path)
+    parser.add_argument(
+        "--smoke-validation",
+        choices=("sdl-first-frame", "webgpu-first-present"),
+        default="sdl-first-frame",
+    )
+    parser.add_argument("--smoke-argument", action="append")
     parser.add_argument(
         "--sdl-runtime-provider",
         choices=("unknown", "homebrew", "pinned-source"),

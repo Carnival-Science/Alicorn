@@ -199,14 +199,19 @@ accessibility host indirectly, so `tools/common.sh` selects
 `alicorn_odin_with_linker_flags` and embeds an absolute `-Wl,-rpath` to the
 installed `libwgpu_native.dylib`. `examples/15_webgpu_feasibility/build.sh`
 therefore needs no platform-specific flag. `tools/build_native_release.sh`
-exports `ALICORN_DARWIN_STATIC_WGPU=1` to opt packaged apps back into the
-static contract because their binaries must not embed developer-machine
-rpaths; the packaged `01_hello` does not import wgpu. The shared selection was
+keeps the static-wgpu contract by default for legacy SDL_GPU packages, which
+do not import wgpu. Its `--webgpu` option selects the shared dylib and lets the
+package step replace the SDK rpath with a bundle-relative Frameworks rpath.
+The shared selection was
 exercised by the `WebGPU feasibility (macOS arm64)` workflow and the macOS
-foundation job; the dylib remains a runtime dependency for development
-binaries. Packaging a WebGPU consumer would need the dylib bundled and its
-rpath rewritten, which is not implemented. Other platform runtime linkage and
-redistribution behavior remain unverified.
+foundation job. The macOS release helper now has an opt-in `--webgpu` path:
+it links the shared dylib, removes the SDK-only rpath, bundles the same
+`libwgpu_native.dylib` into `Contents/Frameworks`, rewrites dependencies to
+bundle-relative names, and verifies the packaged app selected an adapter and
+presented a frame. The native-packaging workflow exercises this with Example
+16; the hosted run is pending, so packaging and launch are not yet claimed as
+validated macOS evidence. Other platform runtime linkage and redistribution
+behavior remain unverified.
 
 A related, separate wgpu-core issue is [#9579](https://github.com/gfx-rs/wgpu/issues/9579),
 which remains open as of 2026-11-15. In the pinned v29.0.1 source, explicit

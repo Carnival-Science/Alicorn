@@ -14,6 +14,7 @@ from package_macos import (
     SDL_SOURCE_SHA256,
     SDL_VERSION,
     detect_sdl_runtime_version,
+    collect_private_libraries,
     is_sdl_runtime_install_name,
     resolve_bundle_dependency,
     sdl_source_provenance,
@@ -21,6 +22,8 @@ from package_macos import (
     sdl_runtime_provenance,
     validate_bundle_rpath,
     validate_smoke_output,
+    validate_webgpu_smoke_output,
+    smoke_arguments,
     validate_sdl_runtime_version,
 )
 
@@ -166,6 +169,78 @@ class PackageDependencyAuditTests(unittest.TestCase):
                 "sdl3_version 3 4 20\nSDL application PASS submissions 0\n",
                 "3.4.20",
             )
+
+    def test_webgpu_launch_smoke_requires_adapter_and_a_presented_frame(self):
+        validate_webgpu_smoke_output(
+            "[alicorn-webgpu] adapter backend=Metal type=IntegratedGPU\n"
+            "[alicorn-webgpu-workload] frames_presented=1 wake_events=0\n"
+        )
+        with self.assertRaisesRegex(RuntimeError, "selected adapter"):
+            validate_webgpu_smoke_output(
+                "[alicorn-webgpu-workload] frames_presented=1 wake_events=0\n"
+            )
+        with self.assertRaisesRegex(RuntimeError, "without presenting a frame"):
+            validate_webgpu_smoke_output(
+                "[alicorn-webgpu] adapter backend=Metal type=IntegratedGPU\n"
+                "[alicorn-webgpu-workload] frames_presented=0 wake_events=0\n"
+            )
+
+    def test_private_library_collection_includes_explicit_paths_and_rejects_collisions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            metadata_dir = root / "metadata"
+            sdk_dir = root / "sdk"
+            metadata_dir.mkdir()
+            sdk_dir.mkdir()
+            metadata_library = metadata_dir / "libhelper.dylib"
+            wgpu_runtime = sdk_dir / "libwgpu_native.dylib"
+            metadata_library.write_bytes(b"metadata library")
+            wgpu_runtime.write_bytes(b"wgpu runtime")
+            libraries = collect_private_libraries(
+                metadata_dir,
+                ["libhelper.dylib"],
+                [],
+                wgpu_runtime,
+            )
+            self.assertEqual(
+                libraries,
+                {
+                    "libhelper.dylib": metadata_library.resolve(),
+                    "libwgpu_native.dylib": wgpu_runtime.resolve(),
+                },
+            )
+            duplicate = sdk_dir / "LIBHELPER.dylib"
+            duplicate.write_bytes(b"duplicate")
+            with self.assertRaisesRegex(ValueError, "Duplicate private library basename"):
+                collect_private_libraries(
+                    metadata_dir,
+                    ["libhelper.dylib"],
+                    [duplicate],
+                    None,
+                )
+            wrong_extension = sdk_dir / "not-a-dylib.txt"
+            wrong_extension.write_text("not a library", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "must be .dylib files"):
+                collect_private_libraries(metadata_dir, [], [wrong_extension], None)
+
+    def test_package_smoke_arguments_use_override_metadata_then_bounded_default(self):
+        self.assertEqual(
+            smoke_arguments({"smokeArguments": ["--smoke", "--timings"]}, None),
+            ["--smoke", "--timings"],
+        )
+        self.assertEqual(
+            smoke_arguments(
+                {"smokeArguments": ["--backend=d3d12"]},
+                ["--smoke", "--timings"],
+            ),
+            ["--smoke", "--timings"],
+        )
+        self.assertEqual(
+            smoke_arguments({"smokeArguments": []}, None),
+            ["--idle-validation-seconds=2"],
+        )
+        with self.assertRaisesRegex(ValueError, "entries must be strings"):
+            smoke_arguments({"smokeArguments": ["--smoke", 7]}, None)
 
     def test_recognizes_versioned_sdl_dylib_names_only(self):
         self.assertTrue(is_sdl_runtime_install_name("@rpath/libSDL3.0.dylib"))
