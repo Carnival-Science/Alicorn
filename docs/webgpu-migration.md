@@ -89,6 +89,17 @@ IME, or assistive-technology evidence.
 `tools/build_examples.ps1 -Odin C:\odin\odin.exe` also passed on the current
 feature candidate, building the numbered example set after the SDL3 host fix.
 
+A five-run Windows comparison of the Scratchpad-shaped typing, scroll,
+selection, resize, tab, churn, and idle workloads also completed on SDL_GPU,
+D3D12, and Vulkan. Median per-run p95 CPU description time ranged from
+0.301–0.869 ms on SDL_GPU, 0.306–0.825 ms on D3D12, and 0.299–0.866 ms on
+Vulkan. Scroll and tab workloads made no measure or text-shaping requests on
+either renderer family. This is retained-runtime/application CPU evidence from
+the workload fixture, not an interactive Scratchpad process, GPU execution,
+or UI-to-visible latency measurement. See the
+[Windows Scratchpad-shaped workload record](validation/webgpu-scratchpad-workload-windows-2026-12-02.md)
+and its archived CSVs.
+
 ## Architecture inventory
 
 The current default path is `application -> ui -> runtime retained state and
