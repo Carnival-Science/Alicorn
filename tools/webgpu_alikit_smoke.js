@@ -85,8 +85,9 @@ async function runProfile(profile) {
     await page.waitForFunction(() => document.querySelector('#alicorn-accessibility')?.textContent.includes('Selected quality: Studio'));
 
     await progress.waitFor({ state: 'attached', timeout: timeoutMs });
-    if (await progress.getAttribute('aria-valuenow') !== '58') {
-      throw new Error(`expected initial progress 58, got ${await progress.getAttribute('aria-valuenow')}`);
+    const initialProgress = Number(await progress.getAttribute('aria-valuenow'));
+    if (!Number.isFinite(initialProgress) || Math.abs(initialProgress - 58) > 1e-6) {
+      throw new Error(`expected initial progress near 58, got ${initialProgress}`);
     }
     const slider = page.locator('#alicorn-accessibility [role="slider"][aria-label="Progress value"]');
     await slider.evaluate(element => {
@@ -95,7 +96,8 @@ async function runProfile(profile) {
     });
     await page.waitForFunction(() => {
       const element = document.querySelector('#alicorn-accessibility [role="progressbar"][aria-label="Mixdown render progress"]');
-      return element?.getAttribute('aria-valuenow') === '72';
+      const value = Number(element?.getAttribute('aria-valuenow'));
+      return Number.isFinite(value) && Math.abs(value - 72) <= 1e-6;
     });
 
     const notice = '#alicorn-accessibility [role="status"][aria-label="Mixdown ready"]';
@@ -139,8 +141,10 @@ async function main() {
       await result.browser.close().catch(() => {});
       return 0;
     } catch (error) {
-      failures.push(`${profile.name}: ${error && error.stack || error}`);
-      process.stdout.write(`[webgpu-alikit] ${profile.name} failed: ${error && error.message || error}\n`);
+      const detail = error && error.stack || String(error);
+      const diagnostics = messages.length ? `\n${messages.join('\n')}` : '';
+      failures.push(`${profile.name}: ${detail}${diagnostics}`);
+      process.stdout.write(`[webgpu-alikit] ${profile.name} failed: ${error && error.message || error}${diagnostics}\n`);
     }
   }
   fs.writeFileSync(path.join(outDir, 'failures.txt'), failures.join('\n\n') + '\n');
