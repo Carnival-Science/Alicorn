@@ -897,11 +897,21 @@ sdl3_webgpu_run :: proc(
 				diagnostics_test_step += 1
 			}
 		}
-		if window_manager.pending && !state.device_lost && !state.recovery_active {
+		creating_child := window_manager.pending && !state.device_lost && !state.recovery_active
+		if creating_child {
 			if !sdl3_webgpu_window_create_pending(
 				&window_manager, state.configuration, clear_color,
 			) {
 				fmt.eprintln("[alicorn-webgpu] secondary window setup failed")
+			}
+		}
+		// A new Hosted_Runtime initializes its motion clock from SDL's monotonic
+		// clock. Window/surface setup can take long enough that the loop's earlier
+		// timestamp predates that clock; refresh before stepping either runtime.
+		if creating_child && window_manager.child != nil {
+			if current_ns := u64(sdl3.GetTicksNS()); current_ns > now_ns {
+				now_ns = current_ns
+				state.last_now_ns = now_ns
 			}
 		}
 		if window_manager.pending_close && window_manager.child != nil {
@@ -933,7 +943,10 @@ sdl3_webgpu_run :: proc(
 		if child_stepped {
 			child_step = sdl3_webgpu_application_step(&window_manager.child.application, now_ns)
 			if child_step.status != .Ok {
-				_ = sdl3_diagnostics_capture(&diagnostics, "secondary runtime step failed")
+				_ = sdl3_diagnostics_capture(
+					&diagnostics,
+					fmt.tprintf("secondary runtime step failed: status=%v", child_step.status),
+				)
 				return .Runtime_Failure
 			}
 			#partial switch child_step.presentation {
