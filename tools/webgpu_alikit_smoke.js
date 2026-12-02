@@ -56,63 +56,88 @@ async function runProfile(profile) {
     env: { ...process.env, ...profile.env },
   });
   const messages = [];
+  let page = null;
+  let phase = 'create page';
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
     page.setDefaultTimeout(timeoutMs);
     page.setDefaultNavigationTimeout(timeoutMs);
     page.on('pageerror', error => messages.push(`[pageerror] ${error.stack || error.message}`));
     page.on('console', message => {
       if (message.type() === 'error') messages.push(`[console.error] ${message.text()}`);
     });
+    phase = 'load showcase';
     await page.goto(url, { waitUntil: 'load', timeout: timeoutMs });
 
+    phase = 'wait for initial tab list';
     await page.locator('#alicorn-accessibility [role="tablist"][aria-label="Signal workspace view"]')
       .waitFor({ state: 'attached', timeout: timeoutMs });
+    phase = 'wait for initial quality group';
     await page.locator('#alicorn-accessibility [role="radiogroup"][aria-label="Render quality"]')
       .waitFor({ state: 'attached', timeout: timeoutMs });
     const progress = page.locator('#alicorn-accessibility [role="progressbar"][aria-label="Mixdown render progress"]');
+    phase = 'wait for initial progress';
     await progress.waitFor({ state: 'attached', timeout: timeoutMs });
+    phase = 'wait for initial selected view';
     await page.waitForFunction(() => document.querySelector('#alicorn-accessibility')?.textContent.includes('Selected view: Waveform'));
 
+    phase = 'activate Spectrum tab';
     const spectrum = page.getByRole('tab', { name: 'Spectrum' });
     await spectrum.waitFor({ state: 'attached', timeout: timeoutMs });
     await spectrum.evaluate(element => element.click());
+    phase = 'wait for Spectrum selection';
     await page.waitForFunction(() => document.querySelector('#alicorn-accessibility')?.textContent.includes('Selected view: Spectrum'));
 
+    phase = 'activate Studio quality';
     const studio = page.getByRole('radio', { name: 'Studio' });
     await studio.waitFor({ state: 'attached', timeout: timeoutMs });
     await studio.evaluate(element => element.click());
+    phase = 'wait for Studio selection';
     await page.waitForFunction(() => document.querySelector('#alicorn-accessibility')?.textContent.includes('Selected quality: Studio'));
 
+    phase = 'check initial progress value';
     await progress.waitFor({ state: 'attached', timeout: timeoutMs });
     const initialProgress = Number(await progress.getAttribute('aria-valuenow'));
     if (!Number.isFinite(initialProgress) || Math.abs(initialProgress - 58) > 1e-6) {
       throw new Error(`expected initial progress near 58, got ${initialProgress}`);
     }
+    phase = 'set progress slider';
     const slider = page.locator('#alicorn-accessibility [role="slider"][aria-label="Progress value"]');
     await slider.evaluate(element => {
       element.value = '72';
       element.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    phase = 'wait for progress update';
     await page.waitForFunction(() => {
       const element = document.querySelector('#alicorn-accessibility [role="progressbar"][aria-label="Mixdown render progress"]');
       const value = Number(element?.getAttribute('aria-valuenow'));
       return Number.isFinite(value) && Math.abs(value - 72) <= 1e-6;
     });
 
+    phase = 'wait for ready notice';
     const notice = '#alicorn-accessibility [role="status"][aria-label="Mixdown ready"]';
     await page.locator(notice).waitFor({ state: 'attached', timeout: timeoutMs });
+    phase = 'dismiss notice';
     await clickSemantic(page, '#alicorn-accessibility [aria-label="Dismiss notice"]');
+    phase = 'wait for dismissed notice';
     await page.waitForFunction(() => !document.querySelector('#alicorn-accessibility [role="status"][aria-label="Mixdown ready"]'));
+    phase = 'restore notice';
     await clickSemantic(page, '#alicorn-accessibility [aria-label="Restore notice"]');
+    phase = 'wait for restored notice';
     await page.locator(notice).waitFor({ state: 'attached', timeout: timeoutMs });
 
+    phase = 'open export dialog';
     await clickSemantic(page, '#alicorn-accessibility [aria-label="Review export settings"]');
     const dialog = page.locator('#alicorn-accessibility [role="dialog"]');
+    phase = 'wait for export dialog semantics';
     await dialog.waitFor({ state: 'attached', timeout: timeoutMs });
+    phase = 'activate Save preset';
     await clickSemantic(page, '#alicorn-accessibility [aria-label="Save preset"]');
+    phase = 'wait for saved preset status';
     await page.waitForFunction(() => document.querySelector('#alicorn-accessibility')?.textContent.includes('Export preset saved for this session.'));
+    phase = 'wait for dialog dismissal';
     await page.waitForFunction(() => document.querySelector('#alicorn-accessibility [role="dialog"]') === null);
+    phase = 'verify dialog focus restoration';
     const focusLabel = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') || '');
     if (focusLabel !== 'Review export settings') {
       throw new Error(`dialog focus did not return to its opener; active element label=${focusLabel}`);
@@ -123,8 +148,22 @@ async function runProfile(profile) {
     const state = await page.locator('#alicorn-accessibility').innerText();
     return { browser, profile: profile.name, state };
   } catch (error) {
+    const details = [`[phase] ${phase}`];
+    if (page) {
+      try {
+        details.push(`[accessibility text] ${(await page.locator('#alicorn-accessibility').innerText()).replace(/\s+/g, ' ').trim()}`);
+        details.push(`[semantic nodes] ${JSON.stringify(await page.locator('#alicorn-accessibility [id]').evaluateAll(elements => elements.map(element => ({
+          role: element.getAttribute('role'),
+          label: element.getAttribute('aria-label'),
+          text: (element.innerText || '').slice(0, 100),
+        }))))}`);
+        await page.screenshot({ path: path.join(outDir, `failure-${profile.name}.png`) });
+      } catch (diagnosticError) {
+        details.push(`[diagnostic capture failed] ${diagnosticError && diagnosticError.message || diagnosticError}`);
+      }
+    }
     await browser.close().catch(() => {});
-    if (error && typeof error === 'object' && messages.length) error.browserDiagnostics = messages;
+    if (error && typeof error === 'object') error.browserDiagnostics = [...details, ...messages];
     throw error;
   }
 }
