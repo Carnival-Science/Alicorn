@@ -24,7 +24,7 @@ try {
 			# define rust_eh_personality. Use Odin's bundled shared WGPU library.
 			$ExampleArguments += '-define:WGPU_SHARED=true'
 		}
-		if ($Example.Name -eq '08_control_gallery') {
+		if ($Example.Name -eq '08_control_gallery' -or $Example.Name -eq '19_browser_alikit_showcase') {
 			$ExampleArguments += "-collection:alikit=$AliKit"
 		}
 		& $Odin build (Join-Path 'examples' $Example.Name) "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) @ExampleArguments "-out:$Output"

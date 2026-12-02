@@ -33,7 +33,7 @@ for example in examples/*; do
 	[ -f "$example/main.odin" ] || continue
 	name=${example##*/}
 	echo "Building example $name"
-	if [ "$name" = '08_control_gallery' ]; then
+	if [ "$name" = '08_control_gallery' ] || [ "$name" = '19_browser_alikit_showcase' ]; then
 		ALIKIT_ROOT=$(alicorn_resolve_alikit_root "$ALIKIT_ROOT_ARG" "$REPO_ROOT")
 		alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 			build "$example" "-collection:alicorn=$REPO_ROOT" "-collection:alikit=$ALIKIT_ROOT" "-out:$OUT_DIR/$name"

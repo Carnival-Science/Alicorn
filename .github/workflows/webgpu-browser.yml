@@ -10,12 +10,15 @@ on:
     branches:
       - master
       - codex/webgpu-phase0-feasibility
+      - codex/webgpu-migration-continue
       - research/issue-248-retained-paint
       - research/issue-248-radial-gradient
     paths:
       - 'examples/15_webgpu_feasibility/**'
       - 'examples/16_native_webgpu_ui/**'
       - 'examples/17_browser_webgpu_ui/**'
+      - 'examples/19_browser_alikit_showcase/**'
+      - 'examples/08_control_gallery/dependencies.lock.json'
       - 'renderer/**'
       - 'host/clipboard/**'
       - 'host/sdl3/**'
@@ -31,6 +34,8 @@ on:
       - 'tools/test_odin_wgpu_js_patch.js'
       - 'tools/test_sdl_gpu_without_wgpu_native.ps1'
       - 'tools/webgpu_browser_smoke.js'
+      - 'tools/webgpu_alikit_smoke.js'
+      - 'tools/bootstrap_alikit.sh'
       - 'tools/setup_linux_odin.sh'
       - 'tools/setup_linux_wgpu_native.sh'
       - 'tools/setup_macos_odin.sh'
@@ -49,6 +54,8 @@ on:
       - 'examples/15_webgpu_feasibility/**'
       - 'examples/16_native_webgpu_ui/**'
       - 'examples/17_browser_webgpu_ui/**'
+      - 'examples/19_browser_alikit_showcase/**'
+      - 'examples/08_control_gallery/dependencies.lock.json'
       - 'renderer/**'
       - 'host/clipboard/**'
       - 'host/sdl3/**'
@@ -64,6 +71,8 @@ on:
       - 'tools/test_odin_wgpu_js_patch.js'
       - 'tools/test_sdl_gpu_without_wgpu_native.ps1'
       - 'tools/webgpu_browser_smoke.js'
+      - 'tools/webgpu_alikit_smoke.js'
+      - 'tools/bootstrap_alikit.sh'
       - 'tools/setup_linux_odin.sh'
       - 'tools/setup_linux_wgpu_native.sh'
       - 'tools/setup_macos_odin.sh'
@@ -84,6 +93,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check out the locked AliKit component source
+        run: sh tools/bootstrap_alikit.sh
 
       - name: Install wasm linker, Vulkan software driver, and static-server runtime
         run: |
@@ -118,6 +130,12 @@ jobs:
           sh examples/15_webgpu_feasibility/build.sh --web-only
           sha256sum examples/15_webgpu_feasibility/web/feasibility.wasm
 
+      - name: Build the shared-renderer AliKit browser showcase
+        shell: sh
+        run: |
+          sh examples/19_browser_alikit_showcase/build.sh --odin "$ALICORN_ODIN"
+          sha256sum examples/19_browser_alikit_showcase/out/web/app.wasm
+
       - name: Install Playwright Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/playwright" playwright@latest
@@ -146,6 +164,26 @@ jobs:
           grep -Fq 'PASS via' "$RUNNER_TEMP/webgpu-browser-run.txt"
           grep -Fq 'browser adapter classification' "$RUNNER_TEMP/webgpu-browser-run.txt"
 
+      - name: Serve and exercise the AliKit browser showcase
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8766 --bind 127.0.0.1 \
+            --directory examples/19_browser_alikit_showcase/out/web >"$RUNNER_TEMP/alikit-http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill $server_pid 2>/dev/null || true' EXIT
+          for _ in $(seq 1 50); do
+            if curl --fail --silent http://127.0.0.1:8766/ >/dev/null; then break; fi
+            sleep 0.2
+          done
+          icd_file=$(find /usr/share/vulkan/icd.d -maxdepth 1 -type f -name 'lvp_icd*.json' -print -quit)
+          export LAVAPIPE_ICD="$icd_file"
+          export ALIKIT_WEBGPU_URL="http://127.0.0.1:8766/"
+          export OUT_DIR="$PWD/out/webgpu-alikit-browser"
+          export NODE_PATH="$RUNNER_TEMP/playwright/node_modules"
+          node tools/webgpu_alikit_smoke.js | tee "$RUNNER_TEMP/webgpu-alikit-run.txt"
+          grep -Fq '[webgpu-alikit] PASS via' "$RUNNER_TEMP/webgpu-alikit-run.txt"
+
       - name: Summarize browser adapter and readback result
         if: always()
         shell: bash
@@ -156,6 +194,8 @@ jobs:
             echo '```'
             cat "$RUNNER_TEMP/webgpu-browser-run.txt" 2>/dev/null || true
             cat out/webgpu-browser/result.txt 2>/dev/null || true
+            cat "$RUNNER_TEMP/webgpu-alikit-run.txt" 2>/dev/null || true
+            cat out/webgpu-alikit-browser/result.txt 2>/dev/null || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -168,5 +208,8 @@ jobs:
             ${{ runner.temp }}/webgpu-browser-run.txt
             ${{ runner.temp }}/http.log
             out/webgpu-browser/**
+            ${{ runner.temp }}/alikit-http.log
+            ${{ runner.temp }}/webgpu-alikit-run.txt
+            out/webgpu-alikit-browser/**
           if-no-files-found: warn
           retention-days: 7

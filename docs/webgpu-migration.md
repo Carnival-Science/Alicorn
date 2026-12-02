@@ -89,6 +89,20 @@ accessibility DOM projection, and the Odin callback patch. This confirms the
 WASM build and deterministic host logic only; it adds no physical browser GPU,
 IME, or assistive-technology evidence.
 
+The browser acceptance slice now also includes Example 19, a substantive AliKit
+showcase. The same Odin application compiles natively and for `js_wasm32`, using
+the locked AliKit segmented control, radio group, progress, notice, and dialog
+packages. Its browser build produced a WASM artifact on Windows. The pinned
+AliKit test files lack a `js_wasm32` exclusion and import native-only
+`core:testing`, so the example stages only the locked package implementation
+sources (including `selection` and `theme_contract`) for the web collection;
+native builds continue to compile from the complete locked checkout. A
+Playwright smoke is wired into the Chromium WebGPU workflow to exercise the
+semantic controls and dialog focus return, but that hosted run is pending. This
+is build evidence until the browser workflow runs; it does not claim local
+browser interaction, physical-GPU, or assistive-technology validation. See the
+[AliKit browser showcase validation record](validation/webgpu-alikit-showcase-windows-2026-12-02.md).
+
 `tools/build_examples.ps1 -Odin C:\odin\odin.exe` also passed on the current
 feature candidate, building the numbered example set after the SDL3 host fix.
 

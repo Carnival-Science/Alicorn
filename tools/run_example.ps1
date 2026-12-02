@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet('01_hello', '02_form', '03_async_list', '04_custom_surface', '05_inspector', '06_secondary_windows', '07_simple_appearance', '08_control_gallery', '09_retained_motion', '11_third_party_component', '12_custom_segmented_control', '13_surface_gradients', '14_shape_primitives', '18_composable_select_parts')]
+    [ValidateSet('01_hello', '02_form', '03_async_list', '04_custom_surface', '05_inspector', '06_secondary_windows', '07_simple_appearance', '08_control_gallery', '09_retained_motion', '11_third_party_component', '12_custom_segmented_control', '13_surface_gradients', '14_shape_primitives', '18_composable_select_parts', '19_browser_alikit_showcase')]
     [string]$Example,
     [string]$Odin,
     [string]$AliKitRoot,
@@ -16,7 +16,7 @@ $OutputRoot = Join-Path $RepoRoot 'out\examples'
 $Executable = Join-Path $OutputRoot ($Example + '.exe')
 $AccessKit = Get-AlicornAccessKit
 $AliKit = $null
-if ($Example -eq '08_control_gallery') {
+if ($Example -eq '08_control_gallery' -or $Example -eq '19_browser_alikit_showcase') {
     $AliKit = Resolve-AliKitRoot -Requested $AliKitRoot -RepoRoot $RepoRoot
 }
 

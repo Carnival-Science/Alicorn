@@ -90,8 +90,10 @@ The default checks never compile wgpu-native. WebGPU-specific work adds:
 
 Browser host code is exercised with `odin check ... -target:js_wasm32` and the
 Node tests `tools/test_web_scheduler.js` and `tools/test_webgpu_ui_host.js`.
-Example 17's `build.ps1`/`build.sh` stages a localhost page; WebGPU requires a
-secure context.
+Examples 17 and 19 have `build.ps1`/`build.sh` scripts that stage localhost
+pages; WebGPU requires a secure context. Example 19 builds against the AliKit
+revision in its shared dependencies lock and exercises AliKit controls through
+the same `ui.run` composition on native and browser hosts.
 
 The JS/WASM target excludes runtime test files that import `core:testing` with
 `#+build !js`. `core:testing` currently reaches native-only `core:os` code when

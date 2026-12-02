@@ -1,0 +1,154 @@
+#!/usr/bin/env node
+
+// Exercise the browser-hosted AliKit example through its real WebGPU surface
+// and semantic DOM. This proves the shared Odin components build, render, and
+// route browser semantic actions; it is not physical-GPU or AT evidence.
+
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const url = process.env.ALIKIT_WEBGPU_URL || 'http://127.0.0.1:8766/';
+const outDir = path.resolve(process.env.OUT_DIR || 'out/webgpu-alikit-browser');
+const lavapipeIcd = process.env.LAVAPIPE_ICD || '';
+const timeoutMs = Number(process.env.ALIKIT_WEBGPU_TIMEOUT_MS || 60000);
+
+const commonArgs = [
+  '--no-sandbox', '--disable-gpu-sandbox', '--disable-dev-shm-usage',
+  '--ignore-gpu-blocklist', '--enable-unsafe-webgpu', '--enable-unsafe-swiftshader',
+  '--enable-features=Vulkan', '--disable-vulkan-surface',
+];
+
+function swiftshaderIcd() {
+  const candidate = path.join(path.dirname(chromium.executablePath()), 'vk_swiftshader_icd.json');
+  return fs.existsSync(candidate) ? candidate : '';
+}
+
+function profiles() {
+  const result = [];
+  if (lavapipeIcd) result.push({ name: 'lavapipe-vulkan', args: commonArgs, env: { VK_ICD_FILENAMES: lavapipeIcd } });
+  const swiftshader = swiftshaderIcd();
+  result.push({
+    name: 'chromium-swiftshader-vulkan',
+    args: [...commonArgs, '--use-vulkan=swiftshader'],
+    env: swiftshader ? { VK_ICD_FILENAMES: swiftshader } : {},
+  });
+  result.push({
+    name: 'chromium-angle-swiftshader',
+    args: [...commonArgs, '--use-angle=swiftshader', '--use-webgpu-adapter=swiftshader'],
+    env: swiftshader ? { VK_ICD_FILENAMES: swiftshader } : {},
+  });
+  return result;
+}
+
+async function clickSemantic(page, selector) {
+  const locator = page.locator(selector).first();
+  await locator.waitFor({ state: 'attached', timeout: timeoutMs });
+  await locator.evaluate(element => { element.focus(); element.click(); });
+}
+
+async function runProfile(profile) {
+  const browser = await chromium.launch({
+    headless: true,
+    args: profile.args,
+    env: { ...process.env, ...profile.env },
+  });
+  const messages = [];
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    page.setDefaultTimeout(timeoutMs);
+    page.setDefaultNavigationTimeout(timeoutMs);
+    page.on('pageerror', error => messages.push(`[pageerror] ${error.stack || error.message}`));
+    page.on('console', message => {
+      if (message.type() === 'error') messages.push(`[console.error] ${message.text()}`);
+    });
+    await page.goto(url, { waitUntil: 'load', timeout: timeoutMs });
+
+    await page.locator('#alicorn-accessibility [role="tablist"][aria-label="Signal workspace view"]')
+      .waitFor({ state: 'attached', timeout: timeoutMs });
+    await page.locator('#alicorn-accessibility [role="radiogroup"][aria-label="Render quality"]')
+      .waitFor({ state: 'attached', timeout: timeoutMs });
+    const progress = page.locator('#alicorn-accessibility [role="progressbar"][aria-label="Mixdown render progress"]');
+    await progress.waitFor({ state: 'attached', timeout: timeoutMs });
+    await page.waitForFunction(() => document.querySelector('#alicorn-accessibility')?.textContent.includes('Selected view: Waveform'));
+
+    const spectrum = page.getByRole('tab', { name: 'Spectrum' });
+    await spectrum.waitFor({ state: 'attached', timeout: timeoutMs });
+    await spectrum.evaluate(element => element.click());
+    await page.waitForFunction(() => document.querySelector('#alicorn-accessibility')?.textContent.includes('Selected view: Spectrum'));
+
+    const studio = page.getByRole('radio', { name: 'Studio' });
+    await studio.waitFor({ state: 'attached', timeout: timeoutMs });
+    await studio.evaluate(element => element.click());
+    await page.waitForFunction(() => document.querySelector('#alicorn-accessibility')?.textContent.includes('Selected quality: Studio'));
+
+    await progress.waitFor({ state: 'attached', timeout: timeoutMs });
+    if (await progress.getAttribute('aria-valuenow') !== '58') {
+      throw new Error(`expected initial progress 58, got ${await progress.getAttribute('aria-valuenow')}`);
+    }
+    const slider = page.locator('#alicorn-accessibility [role="slider"][aria-label="Progress value"]');
+    await slider.evaluate(element => {
+      element.value = '72';
+      element.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await page.waitForFunction(() => {
+      const element = document.querySelector('#alicorn-accessibility [role="progressbar"][aria-label="Mixdown render progress"]');
+      return element?.getAttribute('aria-valuenow') === '72';
+    });
+
+    const notice = '#alicorn-accessibility [role="status"][aria-label="Mixdown ready"]';
+    await page.locator(notice).waitFor({ state: 'attached', timeout: timeoutMs });
+    await clickSemantic(page, '#alicorn-accessibility [aria-label="Dismiss notice"]');
+    await page.waitForFunction(() => !document.querySelector('#alicorn-accessibility [role="status"][aria-label="Mixdown ready"]'));
+    await clickSemantic(page, '#alicorn-accessibility [aria-label="Restore notice"]');
+    await page.locator(notice).waitFor({ state: 'attached', timeout: timeoutMs });
+
+    await clickSemantic(page, '#alicorn-accessibility [aria-label="Review export settings"]');
+    const dialog = page.locator('#alicorn-accessibility [role="dialog"]');
+    await dialog.waitFor({ state: 'attached', timeout: timeoutMs });
+    await clickSemantic(page, '#alicorn-accessibility [aria-label="Save preset"]');
+    await page.waitForFunction(() => document.querySelector('#alicorn-accessibility')?.textContent.includes('Export preset saved for this session.'));
+    await page.waitForFunction(() => document.querySelector('#alicorn-accessibility [role="dialog"]') === null);
+    const focusLabel = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') || '');
+    if (focusLabel !== 'Review export settings') {
+      throw new Error(`dialog focus did not return to its opener; active element label=${focusLabel}`);
+    }
+
+    if (messages.length) throw new Error(messages.join('\n'));
+    await page.screenshot({ path: path.join(outDir, `screenshot-${profile.name}.png`) });
+    const state = await page.locator('#alicorn-accessibility').innerText();
+    return { browser, profile: profile.name, state };
+  } catch (error) {
+    await browser.close().catch(() => {});
+    throw error;
+  }
+}
+
+async function main() {
+  fs.mkdirSync(outDir, { recursive: true });
+  const failures = [];
+  for (const profile of profiles()) {
+    process.stdout.write(`[webgpu-alikit] trying ${profile.name}\n`);
+    try {
+      const result = await runProfile(profile);
+      fs.writeFileSync(path.join(outDir, 'result.txt'),
+        `profile=${result.profile}\nurl=${url}\nsemantic_actions=segmented,radio,slider,notice,dialog\nstate=${result.state.replace(/\s+/g, ' ').trim()}\n`);
+      process.stdout.write(`[webgpu-alikit] PASS via ${result.profile}\n`);
+      await result.browser.close().catch(() => {});
+      return 0;
+    } catch (error) {
+      failures.push(`${profile.name}: ${error && error.stack || error}`);
+      process.stdout.write(`[webgpu-alikit] ${profile.name} failed: ${error && error.message || error}\n`);
+    }
+  }
+  fs.writeFileSync(path.join(outDir, 'failures.txt'), failures.join('\n\n') + '\n');
+  process.stderr.write(`[webgpu-alikit] all Chromium profiles failed at ${url}\n`);
+  return 1;
+}
+
+main().then(code => process.exit(code)).catch(error => {
+  process.stderr.write(`[webgpu-alikit] fatal: ${error && error.stack || error}\n`);
+  process.exit(2);
+});

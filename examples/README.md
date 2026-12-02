@@ -30,6 +30,7 @@ Install Odin and the native prerequisites from
 | 16 | [Native WebGPU UI](16_native_webgpu_ui/main.odin) | Opt-in `webgpu.run` (`alicorn:ui/webgpu`) using SDL3 input and the shared Hosted_Runtime/WebGPU surface presenter, with an app-owned wake callback probe |
 | 17 | [Browser WebGPU UI](17_browser_webgpu_ui/main.odin) | `ui.run` on `js_wasm32` with async WebGPU bootstrap, browser input, and demand-driven frames |
 | 18 | [Composable Select Parts](18_composable_select_parts/main.odin) | A copyable userland Select: custom trigger/row parts, semantic List_Box groups, virtual reveal, modal keyboard/type-ahead input, focus restoration, and an application-owned pinned Recent group |
+| 19 | [Browser AliKit Showcase](19_browser_alikit_showcase/README.md) | Real AliKit selection, progress, notice, and dialog packages on the shared native/browser `ui.run` surface |
 
 Run a lesson from the repository root. The runner resolves Odin and native
 linker dependencies, builds the selected program, and launches it:
@@ -43,6 +44,7 @@ linker dependencies, builds the selected program, and launches it:
 ./tools/run_example.sh 13_surface_gradients
 ./tools/run_example.sh 14_shape_primitives
 ./tools/run_example.sh 18_composable_select_parts
+./tools/run_example.sh 19_browser_alikit_showcase
 ```
 
 ```powershell
@@ -54,6 +56,7 @@ linker dependencies, builds the selected program, and launches it:
 .\tools\run_example.ps1 -Example 13_surface_gradients
 .\tools\run_example.ps1 -Example 14_shape_primitives
 .\tools\run_example.ps1 -Example 18_composable_select_parts
+.\tools\run_example.ps1 -Example 19_browser_alikit_showcase
 ```
 
 Use `--odin PATH` on the shell runner or `-Odin PATH` on PowerShell to select
@@ -180,9 +183,12 @@ arm64 wgpu-native v29.0.1.1 library installed as described in
 macOS package job is configured to run this command; its result is pending,
 and a hosted package build is not physical-GPU acceptance evidence.
 
-Example 17 has its own script and must be served over localhost because WebGPU
-requires a secure context. See
-[`17_browser_webgpu_ui/README.md`](17_browser_webgpu_ui/README.md).
+Examples 17 and 19 have browser build scripts and must be served over localhost
+because WebGPU requires a secure context. Example 19 also builds as a native
+lesson through `tools/build_examples`; its browser script compiles the same
+Odin/AliKit composition for `js_wasm32`. See the
+[`17_browser_webgpu_ui/README.md`](17_browser_webgpu_ui/README.md) and
+[`19_browser_alikit_showcase/README.md`](19_browser_alikit_showcase/README.md).
 
 ## Build and validation
 
