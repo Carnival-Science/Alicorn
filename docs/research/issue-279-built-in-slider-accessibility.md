@@ -98,5 +98,17 @@ and 15 browser-host tests. Both JavaScript/WASM Odin package checks passed, and
 the browser accessibility DOM suite passed. The repository's `./tools/test.sh`
 preflight could not bootstrap the pinned AccessKit binding because this
 worktree's `.deps/odin-accesskit` is a non-Git dependency symlink; the script
-stopped before running its own suite. Native Windows/macOS assistive-technology
-smoke tests and hosted CI remain to be observed after push.
+stopped before running its own suite.
+
+All seven hosted workflows for code commit
+[`2c3f9501`](https://github.com/Carnival-Science/Alicorn/commit/2c3f9501a58c4264c31592e58c977f020f343f18)
+passed: [Windows foundation](https://github.com/Carnival-Science/Alicorn/actions/runs/46813523116),
+[macOS foundation](https://github.com/Carnival-Science/Alicorn/actions/runs/46813523194),
+[native packaging](https://github.com/Carnival-Science/Alicorn/actions/runs/46813523139),
+[WebGPU Linux](https://github.com/Carnival-Science/Alicorn/actions/runs/46813523130),
+[WebGPU Metal](https://github.com/Carnival-Science/Alicorn/actions/runs/46813523128),
+[WebGPU browser](https://github.com/Carnival-Science/Alicorn/actions/runs/46813523168),
+and [icon reproducibility](https://github.com/Carnival-Science/Alicorn/actions/runs/46813523099).
+These workflows validate builds and host-level smoke paths, but do not send
+Increment, Decrement, or Set_Value from a live Windows/macOS screen reader; that
+physical assistive-technology interaction was not run.
