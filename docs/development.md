@@ -80,6 +80,8 @@ The default checks never compile wgpu-native. WebGPU-specific work adds:
 .\tools\validate_native_webgpu_resize.ps1 -Executable out\examples\16_native_webgpu_ui.exe -Backend d3d12
 .\tools\validate_native_webgpu_dpi.ps1 -Executable out\examples\16_native_webgpu_ui.exe -Backend d3d12
 .\tools\validate_native_webgpu_tab_drag.ps1 -Executable out\examples\16_native_webgpu_ui.exe -Backend d3d12
+# Build and run the retained multiwindow workload; verifies independent primary/auxiliary Hosted_Runtime steps.
+.\tools\validate_webgpu_multiwindow.ps1 -Odin C:\odin\odin.exe -Backend d3d12
 # Minimal external Win32 parent hosting embedded editors (issue #121).
 .\tools\validate_plugin_host.ps1 -Backend d3d12 -HoldMs 3500 -Screenshot out\plugin-host.png
 # Test-only wgpu-native export: induce D3D12 backend removal, then recover.

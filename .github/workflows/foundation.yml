@@ -69,6 +69,17 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & ./examples/15_webgpu_feasibility/out/webgpu_feasibility_smoke.exe
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Validate native WebGPU secondary-window runtime clocks
+        shell: pwsh
+        run: ./tools/validate_webgpu_multiwindow.ps1 -Odin odin -Backend d3d12
+      - name: Upload native WebGPU multiwindow evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: webgpu-multiwindow-d3d12
+          path: out/webgpu-multiwindow/multiwindow-d3d12.txt
+          if-no-files-found: warn
+          retention-days: 7
       - name: Smoke-test example runners
         shell: pwsh
         run: |

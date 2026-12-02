@@ -75,7 +75,9 @@ all WebGPU D3D12/Vulkan assertions passed, including five simultaneous-window
 runs per backend. The two matrix failures remain the known SDL_GPU solid-geometry
 re-upload findings, not WebGPU regressions. See
 [`webgpu-secondary-window-clock-windows-2026-12-02.md`](validation/webgpu-secondary-window-clock-windows-2026-12-02.md)
-and its raw matrix artifacts.
+and its raw matrix artifacts. A focused D3D12 multiwindow check is now wired
+into the Windows foundation workflow; the local D3D12 and Vulkan runs pass, but
+the hosted workflow result is pending because this feature branch is not pushed.
 
 ## Architecture inventory
 

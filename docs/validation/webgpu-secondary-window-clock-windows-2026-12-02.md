@@ -36,6 +36,18 @@ status.
 | Multiwindow, WebGPU Vulkan | PASS, 5/5 | Primary and auxiliary each described once; one scheduled primary wake, zero auxiliary wakes; 37 primary presentations per run. |
 | Settled idle, WebGPU D3D12/Vulkan | PASS, 5/5 each | One initial presentation, no application wake, and no repeated presentation during the observation window. |
 
+The focused reproducer is `tools/validate_webgpu_multiwindow.ps1`. It builds
+the retained workload fixture, requests a specific native backend, and fails
+unless the auxiliary runtime describes once, the primary handles its scheduled
+close wake, and the WebGPU host presents multiple frames. Its local D3D12 run
+passed with 37 frames; Vulkan passed with 36. The Windows foundation workflow
+now runs the D3D12 check and uploads its output. That hosted workflow has not
+run for this unpushed branch yet. The local focused D3D12 and Vulkan runs each
+presented 36 frames. Captures from both runs are:
+
+- [`webgpu-multiwindow-d3d12-windows-2026-12-02.txt`](raw/webgpu-multiwindow-d3d12-windows-2026-12-02.txt)
+- [`webgpu-multiwindow-vulkan-windows-2026-12-02.txt`](raw/webgpu-multiwindow-vulkan-windows-2026-12-02.txt)
+
 The exact per-run metrics, assertion details, and generated summary are checked
 in at:
 
