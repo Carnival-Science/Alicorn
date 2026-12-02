@@ -12,10 +12,10 @@ redirect.
 Start with [Getting Started](getting-started.md) to install the toolchain, build
 Alicorn, and run the native starter.
 
-The current release is [Alicorn v0.2.3](../CHANGELOG.md), released 2026-11-22.
-The same changelog contains the v0.1.0, v0.2.0, v0.2.1, v0.2.2, and v0.2.3
-history, and the in-progress [v0.2.4 notes](../CHANGELOG.md#024---unreleased),
-with a [commit ledger](releases/v0.2.4-commit-ledger.md) since v0.2.3.
+The current release is [Alicorn v0.2.4](../CHANGELOG.md), released 2026-12-01.
+The same changelog contains the v0.1.0 through v0.2.4 release history, and the
+[v0.2.4 commit ledger](releases/v0.2.4-commit-ledger.md) lists its commits
+since v0.2.3.
 
 ## Use Alicorn
 

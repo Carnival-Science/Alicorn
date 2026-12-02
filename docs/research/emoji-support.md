@@ -20,7 +20,9 @@ This validates the pinned release artifact and representative sequences. It does
 
 ### Native Metal GPU readback (2026-11-30)
 
-The SDL_GPU `--emoji-validation` executable passed on a native macOS host using Cocoa and Metal. At a 2× display scale (1280×960 drawable), GPU readback found 1,585 chromatic pixels and reported `Alicorn SDL_GPU Twemoji color emoji readback: PASS`. This establishes that the selected Twemoji face reaches the native Metal color-glyph path; it is not a full visual comparison against the source SVG artwork. D3D12, native/browser WebGPU, and physical appearance review remain outstanding.
+The SDL_GPU `--emoji-validation` executable passed on a native macOS host using Cocoa and Metal. At a 2× display scale (1280×960 drawable), GPU readback found 1,585 chromatic pixels. The same fixture passed on Windows with SDL_GPU explicitly forced to `direct3d12`; at 640×480 logical pixels and 1× scale, readback also found 1,585 chromatic pixels. Both runs reported `Alicorn SDL_GPU Twemoji color emoji readback: PASS`. The fixture renders representative emoji sequences and confirms that the selected bundled Twemoji face reaches each native color-glyph path. It is not a full visual comparison against source SVG artwork or a complete Emoji 17 sequence-coverage test.
+
+The release owner also reports that fractional-DPI and live screen-reader checks passed on 2026-12-01. These physical checks were not independently repeated during the D3D12 run.
 
 ## Existing Alicorn and Runa support
 
@@ -77,11 +79,11 @@ Keep this notice adjacent to the font and in an application-visible third-party 
 
 1. **Unicode breadth:** expand coverage beyond the current representative corpus, including newly added Emoji 17 sequences. Verify intended font substitutions; do not infer complete sequence support from cmap coverage.
 2. **Text consumers:** exercise labels, Buttons, text fields and the Scratchpad editor. Check wrapping, line metrics, caret movement, grapheme deletion, selection, clipboard, syntax-style spans, and that accessibility exposes the original Unicode text.
-3. **GPU/host matrix:** Metal SDL_GPU readback is verified above. Run the same color-readback mode on D3D12, run native WebGPU and browser WebGPU with the opt-in font, and confirm the bundled face is selected rather than masked by a system fallback.
+3. **GPU/host matrix:** Metal and D3D12 SDL_GPU readback are verified above. Native WebGPU and browser WebGPU with the opt-in font remain untested; confirm the bundled face is selected rather than masked by a system fallback before claiming support there.
 4. **Cost:** record executable size delta, retained font bytes, first-use rasterization latency, color-atlas growth and settled idle.
 5. **Build reproducibility:** the asset and source commits are pinned, but the font-generation toolchain has not been reconstructed. Pin its environment/configuration and compare two clean builds before claiming bit-for-bit reproducibility.
 
-The `emoji` and `host/fonts` test suites pass, including Runa RGBA atlas inspection. The SDL_GPU validation executable built and passed native Metal color readback as recorded above. D3D12 and WebGPU validation, broader application text-consumer checks, and physical appearance review remain unverified.
+The `emoji` and `host/fonts` test suites pass, including Runa RGBA atlas inspection. The SDL_GPU validation executable passed native Metal and Windows D3D12 color readback as recorded above. Native/browser WebGPU validation, full sequence coverage, cold-load and memory profiling, broader application text-consumer checks, and a source-art visual comparison remain unverified. Keep the feature opt-in and experimental until those boundaries are addressed.
 
 ## Source references
 

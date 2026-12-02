@@ -18,7 +18,8 @@ follows what changed.
 <p align="center">
   <a href="docs/getting-started.md">Getting Started</a> ·
   <a href="https://carnival-science.github.io/alicorn-website/">Documentation</a> ·
-  <a href="CHANGELOG.md">Changelog</a>
+  <a href="CHANGELOG.md">Changelog</a> ·
+  <a href="https://github.com/Carnival-Science/Alicorn/releases/tag/v0.2.4">Latest release · v0.2.4</a>
 </p>
 
 An experimental GUI runtime for [Odin](https://odin-lang.org/). Native-first,

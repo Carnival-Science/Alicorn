@@ -4,7 +4,7 @@ All notable Alicorn releases are recorded here. The project release notes are
 consolidated in this file; vendored components retain their own upstream
 changelogs.
 
-## [0.2.4] - Unreleased
+## [0.2.4] - 2026-12-01
 
 Alicorn is an experimental native GUI runtime for Odin. v0.2.4 makes ordinary
 authoring go further without new frameworks:
@@ -24,8 +24,9 @@ authoring go further without new frameworks:
 SDL_GPU remains the default native renderer and visual reference; the hosted
 WebGPU renderer stays opt-in.
 
-Compare: [v0.2.3...master](https://github.com/Carnival-Science/Alicorn/compare/v0.2.3...master).
-This section covers every commit from the v0.2.3 tag through `d20170e`. The
+Compare: [v0.2.3...v0.2.4](https://github.com/Carnival-Science/Alicorn/compare/v0.2.3...v0.2.4).
+This section covers all 133 non-merge commits from the v0.2.3 tag through
+`80beb18`. The
 [commit ledger](docs/releases/v0.2.4-commit-ledger.md) lists them all.
 
 ### Highlights
@@ -270,7 +271,7 @@ This section covers every commit from the v0.2.3 tag through `d20170e`. The
   at carnival-science.github.io/alicorn-website. The former Pages URL redirects,
   including deep links. The AliKit component catalog was consolidated into that
   site before the move.
-- **Release history.** README and docs index entries are synced through v0.2.3.
+- **Release history.** README and docs index identify v0.2.4 as current.
 
 ### Fixed
 
@@ -367,8 +368,11 @@ This section covers every commit from the v0.2.3 tag through `d20170e`. The
   It was checked at the default size, at 836×660 and 436×600, and at 1.5× text,
   in all three treatments.
 - **Hosted acceptance:** the #248 gradients and shadows passed hosted acceptance
-  on SDL_GPU D3D12, Vulkan, and Metal and on WebGPU. Physical M1 effects
-  acceptance and native Metal emoji readback are recorded.
+  on SDL_GPU D3D12, Vulkan, and Metal and on WebGPU. Optional Twemoji color
+  emoji passed SDL_GPU GPU readback on Windows D3D12 at 1× scale (1,585
+  chromatic pixels) and on macOS Metal at 2× scale (1,585 chromatic pixels).
+  These are representative readback checks, not complete sequence coverage or
+  source-art pixel comparisons.
 - **Browser composition:** headless Chromium's ANGLE/SwiftShader path passes the
   bounded #258 readback contract in [run 46729042847](https://github.com/Carnival-Science/Alicorn/actions/runs/46729042847);
   the focused baseline is also recorded in [run 46728252923](https://github.com/Carnival-Science/Alicorn/actions/runs/46728252923).
@@ -400,8 +404,8 @@ This section covers every commit from the v0.2.3 tag through `d20170e`. The
   - the activating click on Windows ([#275](https://github.com/Carnival-Science/Alicorn/issues/275)).
 - **#248 effects:** multi-stop and radial gradients and shadows are private
   renderer capabilities, not a public API; a stable public effect API is
-  NO-GO until a consumer adopts them. Physical DPI, consumer adoption, and
-  accessibility acceptance continue under
+  NO-GO until a consumer adopts them. Consumer adoption and broader acceptance
+  continue under
   [#257](https://github.com/Carnival-Science/Alicorn/issues/257). The bounded
   Chromium ANGLE/SwiftShader composition baseline passed in
   [run 46728252923](https://github.com/Carnival-Science/Alicorn/actions/runs/46728252923);
@@ -409,8 +413,15 @@ This section covers every commit from the v0.2.3 tag through `d20170e`. The
   [#210](https://github.com/Carnival-Science/Alicorn/issues/210).
 - **#245 and #247:** public style composition (#245) and compound shapes (#247)
   are NO-GO; their research records explain why.
-- **Unverified:** fractional DPI, a live screen-reader session, and native
-  macOS/Linux visual inspection of the gallery.
+- **Physical acceptance:** the release owner reports successful fractional-DPI
+  and live screen-reader checks on 2026-12-01. This acceptance was not
+  independently repeated for this release record. Native macOS/Linux visual
+  inspection of the gallery remains unverified.
+- **Optional emoji remains experimental:** D3D12 and Metal readback passed for
+  representative sequences. Full Emoji 17 sequence coverage, cold-load and
+  memory profiling, native/browser WebGPU rendering, and cross-platform visual
+  comparison remain unverified. The host does not load the font unless an
+  application imports the optional `alicorn:emoji` package.
 
 ### Merged pull requests
 
@@ -433,7 +444,7 @@ Data_Grid pattern kinds, and the earlier gallery refresh.
 
 ### Commit ledger
 
-The complete list of the 129 non-merge commits since v0.2.3 is in the
+The complete list of the 133 non-merge commits since v0.2.3 is in the
 [v0.2.4 commit ledger](docs/releases/v0.2.4-commit-ledger.md).
 
 ## [0.2.3] - 2026-11-22
