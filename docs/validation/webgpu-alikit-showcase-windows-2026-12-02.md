@@ -12,7 +12,9 @@ native host contract. The application uses the locked AliKit `segmented`,
 
 ## Build and launch evidence
 
-- Toolchain: Odin `dev-2026-11-nightly:08539cd` at `C:\odin\odin.exe`.
+- Local toolchain: Odin `dev-2026-11-nightly:08539cd` at
+  `C:\odin\odin.exe`. Hosted browser CI uses the repository-pinned Odin
+  `dev-2026-12` Linux x64 toolchain.
 - AliKit source: revision
   `58e8e0166d8e3f2fc414326ca7fc92c362cfb033`, matching the repository lock.
 - Native build: `tools/run_example.ps1 -Example 19_browser_alikit_showcase
@@ -47,9 +49,9 @@ native host contract. The application uses the locked AliKit `segmented`,
 ### Final local artifacts
 
 - `out\examples\19_browser_alikit_showcase.exe`: 8,893,952 bytes, SHA-256
-  `B8CE6467E6E09B6F1A0ACB164A077C26D9A7C5B700A1D80C83ACEC65B1149E76`.
-- `examples\19_browser_alikit_showcase\out\web\app.wasm`: 6,114,336 bytes,
-  SHA-256 `97CDCB85533AD009CB9A282F9D6B11CC95FE6997DB43E7F0C22ECBF7095703D4`.
+  `68CEEDE2692EE56136799D6290FB51AD9910F62A42777F06F9DD3D9D2787754E`.
+- `examples\19_browser_alikit_showcase\out\web\app.wasm`: 6,114,334 bytes,
+  SHA-256 `33E8F00C48A9D7A0E9840056B35F13D1B9E9FCB257DD7F0B37F9BF7E0306D35D`.
 
 ## Validation boundary
 
@@ -66,10 +68,28 @@ were not executed locally.
 The native smoke proves a real local WebGPU device and a completed first
 presentation on Vulkan. It does not establish native D3D12 parity for Example
 19, macOS/Linux native launch, clean-machine package installation, or sustained
-AliKit interaction. The Example 19 Chromium Playwright workflow is configured
-in `.github/workflows/webgpu-browser.yml`, but has not run for this unpushed
-branch. No local browser interaction, screen-reader, physical IME, or
-assistive-technology result is claimed.
+native AliKit interaction. No local browser interaction, screen-reader,
+physical IME, or assistive-technology result is claimed.
+
+## Hosted browser validation
+
+- GitHub Actions run [46934524263](https://github.com/Carnival-Science/Alicorn/actions/runs/46934524263)
+  passed on branch commit `34c5442` using the pinned Odin `dev-2026-12` SDK.
+- The shared-renderer browser feasibility matrix passed through Chromium
+  ANGLE/SwiftShader in 615 ms. Lavapipe Vulkan and Chromium SwiftShader Vulkan
+  reported device loss on this hosted runner; the smoke selected the working
+  ANGLE/SwiftShader profile.
+- The AliKit Playwright smoke reused that selected profile and passed the
+  semantic tab change, radio selection, progress slider update, notice
+  dismiss/restore, modal open, Save preset action, and focus return to the
+  dialog opener.
+- This is headless software-WebGPU build and interaction evidence. It does not
+  claim physical browser GPU acceleration, physical IME, screen-reader, or
+  assistive-technology validation.
+- The browser dialog bug was a callback-ordering error: `modal_overlay_begin`
+  was called while the browser-owned ordinary root was open. Example 19 now
+  passes its dialog through `ui.run`'s `render_overlays` callback, after the
+  root closes, matching Alicorn's top-level modal contract.
 
 ## Browser build boundary
 
