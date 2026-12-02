@@ -2,6 +2,7 @@ package alicorn
 
 import text_selection "../text_interaction"
 
+import "core:math"
 import "core:mem"
 import "core:strings"
 
@@ -475,6 +476,45 @@ slider_stage_value :: proc(rt: ^Runtime, node: ^Node, requested: f32, reason: st
 	return true
 }
 
+// slider_apply_semantic_value_action applies an assistive-technology value
+// request using the same pending-value path as pointer and keyboard input.
+// It is enabled by ui.run, whose controlled slider description reports the
+// staged value through Control_Change_F32 on the next build.
+slider_apply_semantic_value_action :: proc(
+	rt: ^Runtime,
+	node: ^Node,
+	action: Semantic_Action,
+	numeric_value: f64,
+	has_numeric_value: bool,
+) -> (handled, changed: bool) {
+	if rt == nil || node == nil || node.kind != .Slider || node.disabled ||
+		node.control_maximum <= node.control_minimum {
+		return
+	}
+
+	current := node.control_value
+	if node.control_pending { current = node.control_pending_value }
+	#partial switch action {
+	case .Increment, .Decrement:
+		step := slider_effective_step(node.control_minimum, node.control_maximum, node.control_step)
+		direction := f32(1)
+		if action == .Decrement { direction = -1 }
+		changed = slider_stage_value(rt, node, current+direction*step,
+			"slider value changed by assistive technology")
+		handled = true
+	case .Set_Value:
+		if !has_numeric_value || math.is_nan(numeric_value) || math.is_inf(numeric_value) { return }
+		requested := numeric_value
+		if requested < f64(node.control_minimum) { requested = f64(node.control_minimum) }
+		if requested > f64(node.control_maximum) { requested = f64(node.control_maximum) }
+		changed = slider_stage_value(rt, node, f32(requested),
+			"slider value set by assistive technology")
+		handled = true
+	case:
+	}
+	return
+}
+
 slider_set_from_pointer :: proc(rt: ^Runtime, node: ^Node, x: f32) -> bool {
 	if node.kind != .Slider || node.disabled || node.control_maximum <= node.control_minimum { return false }
 	bounds := layout_node_finalized_geometry(rt, node.id).bounds
@@ -496,8 +536,7 @@ adjust_focused_slider :: proc(rt: ^Runtime, direction: int) -> bool {
 	}
 	current := node.control_value
 	if node.control_pending { current = node.control_pending_value }
-	step := node.control_step
-	if step <= 0 { step = (node.control_maximum-node.control_minimum)/100 }
+	step := slider_effective_step(node.control_minimum, node.control_maximum, node.control_step)
 	_ = slider_stage_value(rt, node, current+f32(direction)*step, "slider value changed by keyboard")
 	return true
 }

@@ -1196,7 +1196,9 @@ semantic_description_defaults :: proc(d: ^Description, semantic: ^Semantic_Descr
 		semantic.numeric_value = f64(d.control_value)
 		semantic.numeric_minimum = f64(d.control_minimum)
 		semantic.numeric_maximum = f64(d.control_maximum)
-		semantic.numeric_step = f64(d.control_step)
+		semantic.numeric_step = f64(slider_effective_step(
+			d.control_minimum, d.control_maximum, d.control_step,
+		))
 		semantic.has_numeric_value = true
 		if !d.disabled {
 			actions = semantic_actions_add(actions, .Set_Value)
@@ -1688,9 +1690,27 @@ semantic_action_request :: proc(
 				return true
 			}
 		case .Increment, .Decrement, .Set_Value:
-			// Built-in sliders keep the documented domain-operation route below:
-			// the application applies their value actions.
-			if visual.kind == .Slider { break }
+			if visual.kind == .Slider {
+				// ui.run owns the built-in slider interaction contract: stage the
+				// requested value now so its next slider_f32 description reports
+				// the change. Only its default visual identity is runtime-owned;
+				// applications may assign custom semantics to the same control.
+				is_builtin_slider := entity.node.role == .Slider &&
+					id == semantic_visual_id(visual.id)
+				if rt.ui_run_handles_slider_value_actions && is_builtin_slider {
+					handled, changed := slider_apply_semantic_value_action(
+						rt, visual, action, numeric_value, has_numeric_value,
+					)
+					if !handled { return false }
+					if changed {
+						rt.stats.accessibility_action_wakes += 1
+						record_trace(rt, .Action, visual.id,
+							"semantic slider value action staged for ui.run")
+					}
+					return true
+				}
+				break
+			}
 			// A custom control receives value actions through its interaction
 			// scope when it opted in; otherwise they reach the application queue.
 			switch interaction_scope_queue_semantic_action(rt, visual.id, action, numeric_value, has_numeric_value) {

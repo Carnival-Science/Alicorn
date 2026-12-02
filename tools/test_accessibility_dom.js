@@ -183,9 +183,49 @@ function testKeyboardFocusMarkerTracksCanvasGeometryAndModality() {
 	assert.equal(windowListeners.size, 0, "destroy removes geometry listeners");
 }
 
+function testSliderProxyUsesEffectiveStepForContinuousRanges() {
+	const document = new FakeDocument();
+	const root = document.createElement("div");
+	const canvas = document.createElement("canvas");
+	document.register("a11y-root", root);
+	document.register("alicorn-canvas", canvas);
+	document.body.appendChild(root);
+	document.body.appendChild(canvas);
+	const window = {
+		addEventListener() {},
+		removeEventListener() {},
+	};
+	vm.runInNewContext(fs.readFileSync("host/web/accessibility_dom.js", "utf8"), { window, document });
+	window.alicornAccessibilityInit("a11y-root", "alicorn-canvas");
+	const sliderNode = (id, order, minimum, maximum, step) => ({
+		...makePayload().nodes[0], id, role: "slider", label: id, order,
+		canPress: false, canSetValue: true, canIncrement: true, canDecrement: true,
+		hasNumericValue: true, numericValue: minimum, numericMinimum: minimum,
+		numericMaximum: maximum, numericStep: step,
+	});
+	window.alicornAccessibilityApply(makePayload({
+		focus: "continuous-gain",
+		nodes: [
+			sliderNode("continuous-gain", 0, 0, 1, 0),
+			sliderNode("custom-step", 1, -2, 6, 0.25),
+		],
+	}));
+	const continuous = root.children.find(element => element.id === "continuous-gain");
+	const custom = root.children.find(element => element.id === "custom-step");
+	assert.equal(continuous.localName, "input");
+	assert.equal(continuous.type, "range");
+	assert.equal(Number(continuous.step), 0.01,
+		"a zero-step 0..1 slider proxy should use Alicorn's one-percent increment");
+	assert.equal(Number(custom.step), 0.25,
+		"an authored positive slider step should pass through unchanged");
+	window.alicornAccessibilityDestroy("a11y-root");
+}
+
 try {
 	testKeyboardFocusMarkerTracksCanvasGeometryAndModality();
 	console.log("PASS testKeyboardFocusMarkerTracksCanvasGeometryAndModality");
+	testSliderProxyUsesEffectiveStepForContinuousRanges();
+	console.log("PASS testSliderProxyUsesEffectiveStepForContinuousRanges");
 } catch (error) {
 	console.error(error);
 	process.exitCode = 1;

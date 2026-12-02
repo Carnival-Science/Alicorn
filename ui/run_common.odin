@@ -72,6 +72,12 @@ Hosted_Root_Ownership :: enum {
 
 @(private)
 run_describe :: proc(state: ^Hosted_Run_State($T), ctx: ^UI) -> alicorn.Node_ID {
+	// Ordinary ui.run applications use the built-in controlled slider as their
+	// accessibility value-action consumer. Raw Runtime users keep the explicit
+	// semantic request queue contract.
+	if ctx != nil && ctx.runtime != nil {
+		ctx.runtime.ui_run_handles_slider_value_actions = true
+	}
 	root := alicorn.container_begin(
 		ctx,
 		.Root,
@@ -123,6 +129,11 @@ run_hosted_config :: proc(
 
 	describe :: proc(data: rawptr, ctx: ^alicorn.UI, _width, _height: int, _dpi: f32) {
 		state := cast(^Hosted_Run_State(T))data
+		// Application-owned roots (for example ui/webgpu.run) bypass
+		// run_describe, so establish the same ui.run slider action policy here.
+		if ctx != nil && ctx.runtime != nil {
+			ctx.runtime.ui_run_handles_slider_value_actions = true
+		}
 		if state.root_ownership == .Application {
 			// Native Application.build contract: the application opens and closes
 			// its own root. Overlays are its responsibility.

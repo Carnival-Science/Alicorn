@@ -204,9 +204,9 @@ test_interaction_scope_drops_semantic_actions_for_a_retired_scope :: proc(t: ^te
 	testing.expect(t, len(rt.interaction_semantic_actions) == 0, "no scoped semantic requests should remain queued")
 }
 
-// Built-in sliders keep their documented route: value actions are domain
-// operations for the application (test_builtin_control_semantic_roles_values_and_actions).
-// A scope on an ancestor must not divert them.
+// Raw Runtime users keep the domain-operation route for built-in sliders;
+// ui.run opts into retained value application. A scope on an ancestor must
+// not divert either route.
 @(test)
 test_builtin_slider_value_actions_keep_the_application_route :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 240, 100})
@@ -228,4 +228,33 @@ test_builtin_slider_value_actions_keep_the_application_route :: proc(t: ^testing
 		"a built-in slider's Increment should still reach the application queue")
 	semantic_request_event_destroy(&rt, &request)
 	testing.expect(t, len(rt.interaction_semantic_actions) == 0, "nothing should be routed to the scope")
+}
+
+@(test)
+test_ui_run_slider_with_custom_semantic_identity_keeps_application_route :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 240, 100})
+	defer destroy_runtime(&rt)
+	invalidate_root(&rt, "custom semantic slider identity fixture")
+	ui, should_build := begin_frame(&rt)
+	custom_id := Semantic_ID{namespace=0x435553544F4D, value=1}
+	if should_build {
+		container_begin_simple(&ui, .Root, label="custom-slider-root", key="custom-slider-root",
+			style=layout_style(.Column))
+		_ = slider_f32(&ui, "Application gain", 0.5, 0, 1, step=0.1,
+			key=key_string("custom-slider"), style=layout_style(width=160, height=24))
+		_ = semantic_describe_as(&ui, custom_id, .Slider, "Application gain",
+			actions={.Increment, .Decrement, .Set_Value})
+		_ = semantic_numeric_range(&ui, 0.5, 0, 1, 0.1)
+		container_end(&ui)
+		end_frame(&ui)
+	}
+	rt.ui_run_handles_slider_value_actions = true
+	entity, found := semantic_node_lookup(&rt, custom_id)
+	handled := semantic_action_request(&rt, custom_id, .Increment)
+	request, queued := semantic_request_pop(&rt)
+	visual, visual_found := rt.nodes[entity.visual_node]
+	testing.expect(t, found && visual_found && entity.visual_node != 0 && handled && queued &&
+		request.id == custom_id && request.action == .Increment && !visual.control_pending,
+		"custom application semantic identity should retain its queue route even when backed by a built-in Slider")
+	semantic_request_event_destroy(&rt, &request)
 }

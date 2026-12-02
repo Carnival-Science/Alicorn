@@ -2338,6 +2338,10 @@ Runtime :: struct {
 	semantic_keyboard_focus_pending: bool,
 	semantic_requests: [dynamic]Semantic_Request_Event,
 	semantic_request_read_index: int,
+	// ui.run consumes realized built-in slider value actions through the normal
+	// staged-control path. Raw Runtime users retain the semantic request queue
+	// contract and may apply those domain operations themselves.
+	ui_run_handles_slider_value_actions: bool,
 	order:       [dynamic]Node_ID,
 	top_level:   [dynamic]Node_ID,
 	pending:     [dynamic]Pending_Item,

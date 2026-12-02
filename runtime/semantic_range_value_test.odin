@@ -51,3 +51,25 @@ test_semantic_range_value_text_preserves_numeric_value :: proc(t: ^testing.T) {
 		"formatted text updates must preserve numeric bounds")
 	testing.expect(t, updated.node.numeric_step == f64(f32(0.05)), "formatted text updates must preserve numeric step")
 }
+
+@(test)
+test_continuous_slider_advertises_its_effective_navigation_step :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 120})
+	defer destroy_runtime(&rt)
+	invalidate_root(&rt, "continuous slider semantic step fixture")
+	ui, should_build := begin_frame(&rt)
+	if !should_build { return }
+	container_begin(&ui, .Root, key=key_string("continuous-slider-step-root"),
+		style=layout_style(.Column, gap=4))
+	_ = slider_f32(&ui, "Gain", 0.5, 0, 1, 0,
+		key=key_string("continuous-slider-step"))
+	container_end(&ui)
+	end_frame(&ui)
+
+	slider_id, slider_found := node_by_key(&rt, key_string("continuous-slider-step"), .Slider)
+	entity, found := rt.semantic_entities[semantic_visual_id(slider_id)]
+	// The built-in semantic contract advertises the same one-percent increment
+	// used by keyboard and assistive-technology Increment/Decrement.
+	testing.expect(t, slider_found && found && entity.node.numeric_step == f64(f32(0.01)),
+		"a continuous slider should publish its effective range/100 navigation step")
+}

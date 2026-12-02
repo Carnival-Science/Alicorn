@@ -52,10 +52,13 @@ actions. The description can therefore run again after a click: keep file I/O,
 worker submissions, and other external side effects behind consumed actions
 or explicit application transitions. Worker completions are adopted in
 `on_wake`, which explicitly requests a description with `ui.invalidate`.
-Applications using the WebGPU hosts also receive queued application-owned
-accessibility actions there; drain them with `semantic_request_pop`, apply the
-action to application state, and release each event with
-`semantic_request_event_destroy`.
+Built-in `ui.slider_f32` value actions in `ui.run` are applied through the
+slider's retained pending-value path, then returned as the ordinary
+`Control_Change_F32` result on the next description. They do not enter the
+application semantic-request queue, so an `on_wake` handler cannot apply the
+same slider action twice. Other queued application-owned accessibility actions
+remain available to WebGPU hosts through `semantic_request_pop`; apply those to
+application state and release each event with `semantic_request_event_destroy`.
 Use `host.Run` for runtime/font initialization and additional native events
 or host services.
 
@@ -834,6 +837,16 @@ If the normalized number is not meaningful to users, call
 an optional human-readable value such as a percentage, decibels, or a formatted
 frequency without replacing the numeric range. The application owns formatting
 and locale; `02_form` demonstrates this for its sliders.
+
+In `ui.run`, assistive-technology Increment, Decrement, and numeric Set_Value
+actions on built-in sliders use the same staged-value path as pointer and
+keyboard input. The next `slider_f32` call reports the normalized result through
+`Control_Change_F32`, so ordinary applications do not need an accessibility
+callback. Low-level Runtime users retain the semantic request queue contract
+and can apply slider actions themselves with `semantic_request_pop`. For a
+continuous slider (`step=0`), semantic metadata reports the effective one-percent
+range increment used by keyboard and accessibility Increment/Decrement; numeric
+Set_Value and pointer input remain continuous.
 
 Virtual collections use `semantic_collection_begin` with
 `semantic_collection_item` for realized rows and `semantic_collection_virtual_item`

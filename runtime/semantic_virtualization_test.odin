@@ -522,11 +522,11 @@ test_builtin_control_semantic_roles_values_and_actions :: proc(t: ^testing.T) {
 		semantic_actions_has(field_semantic.actions, .Focus) && semantic_actions_has(field_semantic.actions, .Set_Value),
 		"text fields should expose current value and supported semantic actions")
 	testing.expect(t, semantic_action_request(&rt, slider_semantic.id, .Set_Value, numeric_value=0.8, has_numeric_value=true),
-		"semantic slider value changes should be queued as domain operations")
+		"raw Runtime slider value changes should be queued as domain operations")
 	request, found := semantic_request_pop(&rt)
 	testing.expect(t, found && request.kind == .Perform && request.action == .Set_Value && request.numeric_value == 0.8 &&
 		request.has_numeric_value && request.id == slider_semantic.id,
-		"the app should receive the requested stable slider identity and numeric value")
+		"a raw Runtime client should receive the requested stable slider identity and numeric value")
 	semantic_request_event_destroy(&rt, &request)
 }
 

@@ -78,7 +78,14 @@
     if (node.role === "slider" && node.hasNumericValue) {
       element.min = String(node.numericMinimum);
       element.max = String(node.numericMaximum);
-      element.step = String(node.numericStep || 1);
+      const minimum = Number(node.numericMinimum);
+      const maximum = Number(node.numericMaximum);
+      const reportedStep = Number(node.numericStep);
+      const range = maximum - minimum;
+      const effectiveStep = Number.isFinite(reportedStep) && reportedStep > 0
+        ? reportedStep
+        : Number.isFinite(range) && range > 0 ? range / 100 : 1;
+      element.step = String(effectiveStep);
       element.value = String(node.numericValue);
     }
     if (node.role === "textbox") {

@@ -4,6 +4,17 @@ All notable Alicorn releases are recorded here. The project release notes are
 consolidated in this file; vendored components retain their own upstream
 changelogs.
 
+## [Unreleased]
+
+### Fixed
+
+- **Built-in slider accessibility actions ([#279](https://github.com/Carnival-Science/Alicorn/issues/279)).**
+  `ui.run` now applies advertised Increment, Decrement, and numeric Set_Value
+  actions through the controlled slider path. The next `slider_f32` description
+  reports the change, and the action is not also queued for an application
+  `on_wake` handler. Low-level Runtime users retain the explicit request-queue
+  contract.
+
 ## [0.2.4] - 2026-12-01
 
 Alicorn is an experimental native GUI runtime for Odin. v0.2.4 makes ordinary

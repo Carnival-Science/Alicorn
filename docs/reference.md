@@ -387,9 +387,16 @@ _ = alicorn.semantic_description(ctx, .Slider, "Gain", value=fmt.tprintf("%.2f",
 _ = alicorn.semantic_numeric_range(ctx, f64(app.gain), 0, 1, 0.01)
 ```
 
-Built-in sliders are unchanged: their value actions remain domain operations
-on the application queue (`semantic_request_pop`). A request for a scope that
-is no longer registered is dropped, like its input.
+In `ui.run`, built-in slider `Increment`, `Decrement`, and numeric `Set_Value`
+actions use the normal staged-value path and appear in the next
+`slider_f32` result. They are consumed before an optional application `on_wake`
+handler, so an app that drains other semantic requests cannot double-apply a
+slider action. Low-level Runtime users keep the existing domain-operation queue
+contract for built-in slider actions. A request for a scope that is no longer
+registered is dropped, like its input.
+For a built-in slider authored with `step=0`, the reported semantic increment is
+one percent of its range, matching Alicorn's keyboard and accessibility
+Increment/Decrement behavior; numeric Set_Value remains continuous.
 
 An interaction scope can explicitly capture a pointer sequence after consuming
 its `Pointer.Down` event. Call `ui.pointer_capture_begin(ctx, owner)` during

@@ -626,6 +626,22 @@ slider_normalize :: proc(value, minimum, maximum, step: f32) -> f32 {
 	return result
 }
 
+// slider_effective_step returns the advertised/navigation increment for a
+// slider. A zero authored step means continuous pointer and Set_Value input,
+// while keyboard and accessibility Increment/Decrement use one percent of the
+// range. Keep that effective step consistent across both input paths and the
+// semantic range metadata.
+slider_effective_step :: proc(minimum, maximum, step: f32) -> f32 {
+	if step > 0 { return step }
+	range := maximum-minimum
+	if range <= 0 || math.is_nan(range) || math.is_inf(range) { return 0 }
+	effective := range/100
+	// Preserve a positive step even for ranges small enough that division by
+	// 100 underflows to zero in f32.
+	if effective <= 0 { return range }
+	return effective
+}
+
 // checkbox is app-authoritative: store the returned value when changed. A
 // focused checkbox activates with Space; pointer activation uses the same
 // one-shot retained input path as button.
@@ -700,7 +716,7 @@ slider_f32 :: proc(
 	semantic.numeric_value = f64(result.value)
 	semantic.numeric_minimum = f64(minimum)
 	semantic.numeric_maximum = f64(maximum)
-	semantic.numeric_step = f64(step)
+	semantic.numeric_step = f64(slider_effective_step(minimum, maximum, step))
 	semantic.has_numeric_value = true
 	return result
 }
