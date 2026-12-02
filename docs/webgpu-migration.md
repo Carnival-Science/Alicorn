@@ -23,13 +23,16 @@ and
 [`46959660524`](https://github.com/Carnival-Science/Alicorn/actions/runs/46959660524).
 The first candidate macOS package built and passed its empty-directory launch,
 but its workflow audit failed because it looked for the package-root manifest
-inside the `.app`. Commit `5715866` corrects that audit. At the latest check on
-2026-12-02, the macOS package rerun and macOS arm64 Metal job were queued, so
-this candidate's Darwin packaging gate is not yet passed. The focused Windows
-packaging regression and 22 Python packager tests passed locally. Sustained
-production dogfooding, Punks, physical macOS/Linux sessions, macOS static-wgpu
-packaging, and clean-machine distribution validation remain outstanding.
-Treat the macOS package as implemented, not accepted.
+inside the `.app`. Commit `5715866` corrects that audit. The corrected static-
+wgpu package, empty-directory launch, provenance, and notice audit all passed in
+hosted macOS job `macos-sdl` in run
+[`46962572917`](https://github.com/Carnival-Science/Alicorn/actions/runs/46962572917).
+The separate macOS arm64 WebGPU readback and foundation Metal jobs remain
+queued; the earlier paravirtual-runner readback is recorded above and is not
+physical Mac GPU evidence. The focused Windows packaging regression and 22
+Python packager tests passed locally. Sustained production dogfooding, Punks,
+physical macOS/Linux sessions, and clean-machine distribution validation
+remain outstanding.
 Phase 5 (SDL_GPU removal) has not started.
 Phase 7 (release readiness) is in progress: Example 19 now uses the shared
 WebGPU renderer on both native and browser hosts. Its native Windows smoke
@@ -97,10 +100,12 @@ checks that the packaged process selected an adapter and presented a frame.
 The candidate package built and passed its empty-directory launch on hosted
 macOS, but the first run's new provenance audit failed on the manifest's
 location; `5715866` fixes the audit to read the manifest beside the `.app` and
-verify notice files inside it. The corrected hosted rerun is queued. The 22
+verify notice files inside it. The corrected package build, empty-directory
+launch, and manifest/notice audit passed in run `46962572917`. The separate
+macOS arm64 Metal readback and foundation jobs remain queued. The 22
 platform-independent tests in `tools/test_package_macos.py` pass on Windows,
-but do not exercise the Darwin linker, Mach-O relocation, codesigning, or Metal
-first-present smoke.
+but do not exercise the Darwin linker, Mach-O relocation, codesigning, or a
+physical Mac GPU.
 
 The 2026-12-02 matched native matrix also exposed and verified a secondary
 WebGPU window first-step clock regression. Window/surface creation could take
