@@ -43,10 +43,11 @@ phase2_guard_report :: proc(label: string, w: Phase2_Guard_Work) {
 
 phase2_guard_within :: proc(t: ^testing.T, label: string, w, ceiling: Phase2_Guard_Work) {
 	phase2_guard_report(label, w)
-	testing.expectf(t, w.executed <= ceiling.executed && w.signature_nodes <= ceiling.signature_nodes &&
+	testing.expectf(t, w.executed <= ceiling.executed && w.requests <= ceiling.requests &&
+		w.signature_nodes <= ceiling.signature_nodes &&
 		w.signature_children <= ceiling.signature_children && w.scope_checks <= ceiling.scope_checks,
-		"%s work exceeded its Phase 2 ceiling: executed %d/%d, signature nodes %d/%d, children %d/%d, scope checks %d/%d",
-		label, w.executed, ceiling.executed, w.signature_nodes, ceiling.signature_nodes,
+		"%s work exceeded its Phase 2 ceiling: executed %d/%d, requests %d/%d, signature nodes %d/%d, children %d/%d, scope checks %d/%d",
+		label, w.executed, ceiling.executed, w.requests, ceiling.requests, w.signature_nodes, ceiling.signature_nodes,
 		w.signature_children, ceiling.signature_children, w.scope_checks, ceiling.scope_checks)
 }
 
@@ -166,10 +167,10 @@ phase2_guard_settle :: proc(t: ^testing.T, rt: ^Runtime, label: string) {
 }
 
 // Row-heavy depth-32 clamped resize (720 -> 520 after a retained text edit).
-// Measured 564 executions, 13,090 signature nodes, 26,178 child entries and
+// Measured 564 executions, 1,682 requests, 13,090 signature nodes, 26,178 child entries and
 // 52,463 scope checks; ceilings carry ~5% headroom. Capacities 2-8 rescue none
 // of these executions (Phase 2A replay).
-PHASE2_GUARD_CLAMPED_RESIZE :: Phase2_Guard_Work{executed=600, signature_nodes=13_800, signature_children=27_600, scope_checks=55_200}
+PHASE2_GUARD_CLAMPED_RESIZE :: Phase2_Guard_Work{executed=600, requests=1_770, signature_nodes=13_800, signature_children=27_600, scope_checks=55_200}
 
 @(test)
 test_phase2_clamped_row_resize_work_stays_within_measured_ceiling :: proc(t: ^testing.T) {
@@ -209,18 +210,20 @@ test_phase2_threshold_oscillation_work_does_not_accumulate :: proc(t: ^testing.T
 		if phase == 0 { first_narrow = work; continue }
 		if phase == 1 { first_wide = work; continue }
 		first := first_narrow if width == 520 else first_wide
-		testing.expectf(t, work.executed <= first.executed && work.signature_nodes <= first.signature_nodes &&
-			work.scope_checks <= first.scope_checks,
-			"oscillation phase %d (width %.0f) must not exceed its first crossing: executed %d/%d, signature nodes %d/%d, scope %d/%d",
-			phase, width, work.executed, first.executed, work.signature_nodes, first.signature_nodes, work.scope_checks, first.scope_checks)
+		testing.expectf(t, work.executed <= first.executed && work.requests <= first.requests &&
+			work.signature_nodes <= first.signature_nodes && work.scope_checks <= first.scope_checks,
+			"oscillation phase %d (width %.0f) must not exceed its first crossing: executed %d/%d, requests %d/%d, signature nodes %d/%d, scope %d/%d",
+			phase, width, work.executed, first.executed, work.requests, first.requests,
+			work.signature_nodes, first.signature_nodes, work.scope_checks, first.scope_checks)
 	}
 	phase2_guard_settle(t, &rt, "oscillation")
 	phase2_guard_fresh_matches(t, &rt, &buffer, 32, .Row_Heavy, "oscillation")
 }
 
 // Wrapped text edit at depth 32 in the alternating composition. Measured 37
-// executions, 1,658 signature nodes, 3,314 child entries, 5,024 scope checks.
-PHASE2_GUARD_ALTERNATING_EDIT :: Phase2_Guard_Work{executed=40, signature_nodes=1_750, signature_children=3_500, scope_checks=5_300}
+// executions, 126 requests, 1,658 signature nodes, 3,314 child entries, 5,024
+// scope checks.
+PHASE2_GUARD_ALTERNATING_EDIT :: Phase2_Guard_Work{executed=40, requests=133, signature_nodes=1_750, signature_children=3_500, scope_checks=5_300}
 
 @(test)
 test_phase2_wrapped_text_edit_work_stays_within_measured_ceiling :: proc(t: ^testing.T) {
@@ -239,12 +242,12 @@ test_phase2_wrapped_text_edit_work_stays_within_measured_ceiling :: proc(t: ^tes
 	phase2_guard_fresh_matches(t, &rt, &buffer, 32, .Alternating, "wrapped edit")
 }
 
-// Independent text-scale change at fixed width, wide and clamped. Measured 67 /
-// 1,683 / 3,363 / 4,686 at width 720 and 595 / 13,123 / 26,243 / 52,527 at the
-// clamped width 520. The clamped case also guards the stale-placement fix: before
+// Independent text-scale change at fixed width, wide and clamped. Measured 67
+// executions, 131 requests, 1,683 / 3,363 / 4,686 signature/child/scope at width
+// 720 and 595 / 1,683 / 13,123 / 26,243 / 52,527 at the clamped width 520. The clamped case also guards the stale-placement fix: before
 // it, the text field kept its pre-scale height (66 executions, wrong geometry).
-PHASE2_GUARD_SCALE_WIDE :: Phase2_Guard_Work{executed=72, signature_nodes=1_770, signature_children=3_540, scope_checks=4_950}
-PHASE2_GUARD_SCALE_CLAMPED :: Phase2_Guard_Work{executed=630, signature_nodes=13_800, signature_children=27_600, scope_checks=55_200}
+PHASE2_GUARD_SCALE_WIDE :: Phase2_Guard_Work{executed=72, requests=138, signature_nodes=1_770, signature_children=3_540, scope_checks=4_950}
+PHASE2_GUARD_SCALE_CLAMPED :: Phase2_Guard_Work{executed=630, requests=1_770, signature_nodes=13_800, signature_children=27_600, scope_checks=55_200}
 
 @(test)
 test_phase2_text_scale_change_at_fixed_extent_stays_within_measured_ceiling :: proc(t: ^testing.T) {
@@ -290,8 +293,9 @@ phase2_guard_list_describe :: proc(rt: ^Runtime, keys: []u64) {
 	end_frame(&ui)
 }
 
-// Measured 1-2 executions, 2 signature nodes and 512-514 child entries per step.
-PHASE2_GUARD_CHURN :: Phase2_Guard_Work{executed=4, signature_nodes=4, signature_children=540, scope_checks=560}
+// Measured 1-2 executions, 257-258 requests, 2 signature nodes and 512-514
+// child entries per step.
+PHASE2_GUARD_CHURN :: Phase2_Guard_Work{executed=4, requests=270, signature_nodes=4, signature_children=540, scope_checks=560}
 
 @(test)
 test_phase2_structural_churn_work_stays_local :: proc(t: ^testing.T) {
