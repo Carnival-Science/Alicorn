@@ -157,15 +157,17 @@ validation. See the
 feature candidate, building the full numbered set with Example 19 using the
 native WebGPU host.
 
-Punks remains an uncompleted downstream WebGPU gate. Upstream Punks `main` is
-`4813c1a` (nine commits ahead of the clean local checkout at `0296473`); the
-latest upstream main, library, and waveform modules still import
-`alicorn:native/sdl_gpu` and use `host.Run`. A probe compile of the local
-checkout against this worktree succeeded but warned that `WGPU_SHARED` was
-unused; PE inspection confirmed SDL_GPU imports and no `wgpu_native.dll`
-dependency. This is not Punks WebGPU dogfooding. No Punks source, pin, or branch
-was changed. See the
-[Punks consumer boundary probe](validation/punks-webgpu-boundary-windows-2026-12-02.md).
+Punks remains an uncompleted downstream WebGPU gate, but the consumer boundary
+has advanced. On the latest upstream Punks `main` (`4813c1a`), an isolated local
+validation branch now adapts the native app to `ui/webgpu.run`. Its Odin package
+check and all 11 Punks UI tests pass, and a Windows executable imports
+`wgpu_native.dll` with no SDL_GPU entry-point imports. The GUI smoke did not
+complete within 45 seconds and returned no redirected logs, so this is not yet
+successful native Punks dogfooding. The adapter remains uncommitted and
+unpublished; it does not update Punks' upstream pin or default branch. See the
+[Punks consumer validation](validation/punks-webgpu-consumer-windows-2026-12-02.md)
+and the earlier
+[consumer boundary probe](validation/punks-webgpu-boundary-windows-2026-12-02.md).
 
 The current Windows candidate also passed all eight cases in the controlled
 D3D12 backend-removal ladder: ordinary startup, synthetic loss notification,
