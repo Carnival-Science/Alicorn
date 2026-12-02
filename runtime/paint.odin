@@ -1019,9 +1019,33 @@ update_paint :: proc(rt: ^Runtime) {
 					append_focus_outline(node, slider_style.focus, style_focus_indicator_thickness(node.style_environment))
 				}
 			} else if node.kind == .Split_Handle {
-				handle_color := Color{0.20, 0.24, 0.31, 1}
-				if node.hovered { handle_color = Color{0.35, 0.53, 0.72, 1} }
-				if node.pressed { handle_color = Color{0.42, 0.66, 0.90, 1} }
+				divider_style, found := rt.semantic_surfaces[node.id]
+				if !found {
+					divider_style = Semantic_Surface_Style{
+						defined=true,
+						role=Style_Color_Role.Border,
+						shape=Surface_Shape{kind=.Rectangle},
+						material=MATERIAL_FLAT,
+					}
+				}
+				is_dragging := node.pressed
+				if owner, owner_found := rt.nodes[node.split_owner]; owner_found && owner != nil {
+					is_dragging = is_dragging || owner.split_dragging
+				}
+				if is_dragging {
+					divider_style.role = Style_Color_Role.Accent_Pressed
+					divider_style.fill_override_set = false
+				} else if node.hovered {
+					divider_style.role = Style_Color_Role.Accent_Hover
+					divider_style.fill_override_set = false
+				}
+				resolved := style_semantic_surface_resolve_retained(rt, node, divider_style)
+				handle_color := resolved.fill
+				if !divider_style.fill_override_set {
+					if _, role_ok := semantic_surface_role_resolve(rt, node.style_environment, divider_style.role); !role_ok {
+						handle_color = style_environment_color(rt, node.style_environment, .Border)
+					}
+				}
 				append(&node.paint, paint_surface_command(node.id, node.bounds, node.clip, handle_color))
 			} else if node.kind == .Custom_Surface {
 				// Waveforms retain their backing surface as an ordinary paint

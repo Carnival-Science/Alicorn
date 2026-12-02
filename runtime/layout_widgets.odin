@@ -124,18 +124,48 @@ split_second_end :: proc(ui: ^UI, split: Split_Handle) { container_end(ui) }
 
 // split_divider inserts the runtime-owned interaction target between the two
 // panes. Visual thickness is kept narrow while hit_size makes it easy to grab.
-split_divider :: proc(ui: ^UI, split: Split_Handle, thickness: f32 = 2, hit_size: f32 = 10, loc := #caller_location) -> Node_ID {
-	if split.id == 0 { return 0 }
+// Its default paint follows the active theme's Border role, with themed hover
+// and drag colors. An explicit color overrides the resting role; hover and drag
+// feedback still use the active theme. A semantic role selects another resting
+// color from the active theme when no explicit color is supplied.
+split_divider :: proc(
+	ui: ^UI,
+	split: Split_Handle,
+	thickness: f32 = 2,
+	hit_size: f32 = 10,
+	loc := #caller_location,
+	color := NO_BACKGROUND_COLOR,
+	role: Semantic_Surface_Color_Role = Style_Color_Role.Border,
+) -> Node_ID {
+	if ui == nil || ui.runtime == nil || split.id == 0 { return 0 }
+	rt := ui.runtime
+	if !rt.frame_open { return 0 }
 	visible_thickness := clampf(thickness, SPLIT_DIVIDER_MIN_THICKNESS, SPLIT_DIVIDER_MAX_THICKNESS)
 	interaction_size := clampf(hit_size, SPLIT_DIVIDER_MIN_HIT_SIZE, SPLIT_DIVIDER_MAX_HIT_SIZE)
 	style := layout_style(width=visible_thickness, height=-1) if split.axis == .Horizontal else layout_style(width=-1, height=visible_thickness)
+	divider_style := Semantic_Surface_Style{
+		defined=true,
+		role=role,
+		fill_override=color,
+		fill_override_set=!color_equal(color, NO_BACKGROUND_COLOR),
+		shape=Surface_Shape{kind=.Rectangle},
+		material=MATERIAL_FLAT,
+	}
+	if !semantic_surface_style_is_valid(rt, rt.style_environment, divider_style) {
+		append_diagnostic(rt, "split_divider requires a valid theme role or explicit color")
+		return 0
+	}
 	id := emit_key(ui, .Split_Handle, resolve_source(Source_Site{}, "split_divider", loc), label="split-divider", key=key_string("divider"), style=style)
 	if id != 0 {
-		description := &ui.runtime.pending[len(ui.runtime.pending)-1].description
+		item := &rt.pending[len(rt.pending)-1]
+		description := &item.description
 		description.split_owner = split.id
 		description.split_axis = split.axis
 		description.split_handle_size = visible_thickness
 		description.split_hit_size = maxf(interaction_size, visible_thickness)
+		// Reuse the sparse retained surface-style sidecar; divider appearance
+		// doesn't add payload to ordinary Nodes or Paint_Commands.
+		item.semantic_surface_style = divider_style
 	}
 	return id
 }
