@@ -7,6 +7,10 @@ limitations before using a number.
 
 ## Reports
 
+- [Issue #283 — identity generation](research/issue-283-identity-generation.md): `emit_key`
+  attribution, the exact source-site hash memo and compact first-node
+  declarations (kept), a rejected single-probe map candidate, and matched
+  synthetic, #190, Scratchpad and `ordinary_path` A/Bs.
 - [Issue #265 Phase 2 — layout-signature scaling, request tracing, and regression guards](research/issue-265-phase2-algorithmic-scaling.md): local M1 work-count
   baselines for deep and wide fit-content layouts, the ordered clamped-resize
   trace and bounded-cache replay, an evaluated bottom-up signature-cache
