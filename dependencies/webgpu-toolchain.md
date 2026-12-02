@@ -208,25 +208,23 @@ Static wgpu-native plus static AccessKit remains unsupported. The native SDL_GPU
 consumers continue using their existing link mode.
 
 On macOS, ld64 rejects the duplicate even for binaries that only import the
-accessibility host indirectly. Shared AccessKit has not yet been wired into
-Odin's macOS binding, so `tools/common.sh` continues to select
-`-define:WGPU_SHARED=true` for native builds made through
-`alicorn_odin_with_linker_flags` and embeds an absolute `-Wl,-rpath` to the
-installed `libwgpu_native.dylib`. `examples/15_webgpu_feasibility/build.sh`
-therefore needs no platform-specific flag. `tools/build_native_release.sh`
-keeps the static-wgpu contract by default for legacy SDL_GPU packages, which
-do not import wgpu. Its `--webgpu` option selects the shared dylib and lets the
-package step replace the SDK rpath with a bundle-relative Frameworks rpath.
-The shared selection was
-exercised by the `WebGPU feasibility (macOS arm64)` workflow and the macOS
-foundation job. The macOS release helper now has an opt-in `--webgpu` path:
-it links the shared dylib, removes the SDK-only rpath, bundles the same
-`libwgpu_native.dylib` into `Contents/Frameworks`, rewrites dependencies to
-bundle-relative names, and verifies the packaged app selected an adapter and
-presented a frame. The native-packaging workflow exercises this with Example
-16; the hosted run is pending, so packaging and launch are not yet claimed as
-validated macOS evidence. Other platform runtime linkage and redistribution
-behavior remain unverified.
+accessibility host indirectly. `tools/common.sh` therefore defaults native
+builds to `-define:WGPU_SHARED=true` and embeds an absolute `-Wl,-rpath` to the
+installed `libwgpu_native.dylib`. The default `--webgpu` package mode bundles
+that dylib into `Contents/Frameworks`, rewrites its dependency to a
+bundle-relative name, and verifies first presentation.
+
+The release helper now also supports
+`--webgpu --wgpu-linkage static --accesskit-linkage shared`. It generates a
+temporary copy of the pinned Odin AccessKit binding whose Darwin import points
+at the C release's shared `libaccesskit.dylib`; the dependency checkout remains
+unchanged. The package bundles AccessKit, checks that the executable has no
+`libwgpu_native.dylib` dependency, records the static library checksum, and
+requires an adapter plus a presented frame. This mode addresses the same Rust
+runtime collision without adding a second renderer or changing the ordinary
+native build defaults. Hosted macOS packaging validation for this new mode is
+pending; it will not count as physical Metal or clean-machine evidence. Other
+platform runtime linkage and redistribution behavior remain unverified.
 
 A related, separate wgpu-core issue is [#9579](https://github.com/gfx-rs/wgpu/issues/9579),
 which remains open as of 2026-11-15. In the pinned v29.0.1 source, explicit

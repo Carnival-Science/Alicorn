@@ -1,13 +1,15 @@
 #!/bin/bash
-# Packaging path for macOS. Legacy SDL_GPU apps keep the static wgpu-native
-# contract by default. The opt-in --webgpu path bundles the SDK-matched shared
-# dylib and replaces its development rpath with a bundle-relative one.
+# Packaging path for macOS. SDL_GPU apps keep the static wgpu-native contract.
+# WebGPU packages default to Odin's shared runtime; static wgpu-native requires
+# a build-only shared-AccessKit binding overlay to avoid duplicate Rust symbols.
 set -eu
 
 usage() {
 	cat >&2 <<'EOF'
 Usage: build_native_release.sh [--odin PATH] [--metadata package.json] \
-  [--sdl-linkage static|shared] [--output DIRECTORY] [--webgpu] [--skip-smoke-test]
+  [--sdl-linkage static|shared] [--output DIRECTORY] [--webgpu] \
+  [--wgpu-linkage static|shared] [--accesskit-linkage static|shared] \
+  [--skip-smoke-test]
 EOF
 }
 
@@ -19,6 +21,8 @@ SDL_LINKAGE=static
 OUTPUT=out/native-package/macos
 SMOKE=1
 WEBGPU=0
+WGPU_LINKAGE=shared
+ACCESSKIT_LINKAGE=static
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--odin) ODIN_ARG=$2; shift 2 ;;
@@ -26,11 +30,23 @@ while [ "$#" -gt 0 ]; do
 		--sdl-linkage) SDL_LINKAGE=$2; shift 2 ;;
 		--output) OUTPUT=$2; shift 2 ;;
 		--webgpu) WEBGPU=1; shift ;;
+		--wgpu-linkage) WGPU_LINKAGE=$2; shift 2 ;;
+		--accesskit-linkage) ACCESSKIT_LINKAGE=$2; shift 2 ;;
 		--skip-smoke-test) SMOKE=0; shift ;;
 		*) usage; exit 2 ;;
 	esac
 done
 case "$SDL_LINKAGE" in static|shared) ;; *) usage; exit 2 ;; esac
+case "$WGPU_LINKAGE" in static|shared) ;; *) usage; exit 2 ;; esac
+case "$ACCESSKIT_LINKAGE" in static|shared) ;; *) usage; exit 2 ;; esac
+if [ "$WEBGPU" -eq 0 ] && [ "$ACCESSKIT_LINKAGE" != static ]; then
+	echo '--accesskit-linkage shared is available only for WebGPU packages.' >&2
+	exit 2
+fi
+if [ "$WEBGPU" -eq 1 ] && [ "$WGPU_LINKAGE" = static ] && [ "$ACCESSKIT_LINKAGE" != shared ]; then
+	echo 'Static wgpu-native requires --accesskit-linkage shared because both static Rust runtimes define rust_eh_personality.' >&2
+	exit 2
+fi
 
 . "$SCRIPT_DIR/common.sh"
 . "$SCRIPT_DIR/macos_sdl.sh"
@@ -42,22 +58,54 @@ APP_NAME=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encodi
 OUT_ROOT="$REPO_ROOT/out/native-package"
 SDL_ROOT="$OUT_ROOT/sdl-3.4.20"
 WGPU_RUNTIME=
+WGPU_STATIC_LIBRARY=
 WGPU_LIB_DIRECTORY=
+ALICORN_ACCESSKIT_BINDING_ROOT=
+ALICORN_ACCESSKIT_LIBRARY_DIRECTORY=
+ACCESSKIT_RUNTIME=
+ACCESSKIT_SOURCE_ROOT=$(alicorn_accesskit_binding_root)
+ACCESSKIT_BINDING_ROOT=$ACCESSKIT_SOURCE_ROOT
 if [ "$WEBGPU" -eq 1 ]; then
 	case "$(uname -m)" in
-		arm64|aarch64) WGPU_ARCH=aarch64 ;;
-		x86_64) WGPU_ARCH=x86_64 ;;
+		arm64|aarch64) WGPU_ARCH=aarch64; ACCESSKIT_ARCH=arm64 ;;
+		x86_64) WGPU_ARCH=x86_64; ACCESSKIT_ARCH=x86_64 ;;
 		*) echo "Unsupported macOS WebGPU architecture: $(uname -m)" >&2; exit 1 ;;
 	esac
 	WGPU_LIB_DIRECTORY="$(dirname -- "$ODIN")/vendor/wgpu/lib/wgpu-macos-$WGPU_ARCH-release/lib"
-	WGPU_RUNTIME="$WGPU_LIB_DIRECTORY/libwgpu_native.dylib"
-	if [ ! -s "$WGPU_RUNTIME" ]; then
-		echo "Pinned shared wgpu-native library not found: $WGPU_RUNTIME" >&2
-		exit 1
+	if [ "$WGPU_LINKAGE" = shared ]; then
+		WGPU_RUNTIME="$WGPU_LIB_DIRECTORY/libwgpu_native.dylib"
+		if [ ! -s "$WGPU_RUNTIME" ]; then
+			echo "Pinned shared wgpu-native library not found: $WGPU_RUNTIME" >&2
+			exit 1
+		fi
+		unset ALICORN_DARWIN_STATIC_WGPU
+	else
+		WGPU_STATIC_LIBRARY="$WGPU_LIB_DIRECTORY/libwgpu_native.a"
+		if [ ! -s "$WGPU_STATIC_LIBRARY" ]; then
+			echo "Pinned static wgpu-native library not found: $WGPU_STATIC_LIBRARY" >&2
+			exit 1
+		fi
+		ALICORN_DARWIN_STATIC_WGPU=1
+		export ALICORN_DARWIN_STATIC_WGPU
 	fi
-	# AccessKit and static wgpu-native both provide Rust runtime symbols. The
-	# package bundles Odin's pinned shared dylib and relocates its rpath below.
-	unset ALICORN_DARWIN_STATIC_WGPU
+	if [ "$ACCESSKIT_LINKAGE" = shared ]; then
+		# Bootstrap verifies and extracts the pinned C release; use only its
+		# architecture-matched shared image for this build.
+		alicorn_accesskit_library_directory >/dev/null
+		ACCESSKIT_RUNTIME="$REPO_ROOT/.deps/accesskit/accesskit-c-0.23.1/lib/macos/$ACCESSKIT_ARCH/shared/libaccesskit.dylib"
+		if [ ! -s "$ACCESSKIT_RUNTIME" ]; then
+			echo "Pinned shared AccessKit library not found: $ACCESSKIT_RUNTIME" >&2
+			exit 1
+		fi
+		ACCESSKIT_LIBRARY_DIRECTORY=$(dirname -- "$ACCESSKIT_RUNTIME")
+		ACCESSKIT_BINDING_OVERLAY="$OUT_ROOT/odin-accesskit-shared"
+		python3 "$SCRIPT_DIR/patch_odin_accesskit_shared.py" \
+			--source-root "$ACCESSKIT_SOURCE_ROOT" \
+			--output-root "$ACCESSKIT_BINDING_OVERLAY"
+		ACCESSKIT_BINDING_ROOT=$ACCESSKIT_BINDING_OVERLAY
+		ALICORN_ACCESSKIT_BINDING_ROOT=$ACCESSKIT_BINDING_ROOT
+		ALICORN_ACCESSKIT_LIBRARY_DIRECTORY=$ACCESSKIT_LIBRARY_DIRECTORY
+	fi
 else
 	# SDL_GPU packages keep the static-wgpu contract and do not acquire a wgpu
 	# runtime dependency merely because the SDK is installed.
@@ -70,9 +118,15 @@ PREFIX=$ALICORN_MACOS_SDL_PREFIX
 SDL_RUNTIME=$ALICORN_MACOS_SDL_RUNTIME
 SDL_LICENSE=$ALICORN_MACOS_SDL_LICENSE
 SDL_VERSION=$ALICORN_MACOS_SDL_VERSION
-ACCESSKIT_LINK_FLAGS=$(alicorn_accesskit_linker_flags)
 ACCESSKIT_ROOT="$REPO_ROOT/.deps/accesskit/accesskit-c-0.23.1"
-ACCESSKIT_BINDING_ROOT=$(alicorn_accesskit_binding_root)
+if [ "$ACCESSKIT_LINKAGE" = shared ]; then
+	ACCESSKIT_LINK_FLAGS=
+	# The dylib is loaded at process startup and is bundled into the app below.
+	# Static AccessKit linker flags would reintroduce the duplicate Rust runtime.
+else
+	ACCESSKIT_LINK_FLAGS=$(alicorn_accesskit_linker_flags)
+	ACCESSKIT_LIBRARY_DIRECTORY=$(alicorn_accesskit_library_directory)
+fi
 
 for tool in python3; do
 	command -v "$tool" >/dev/null 2>&1 || { echo "Required packaging tool not found: $tool" >&2; exit 127; }
@@ -100,6 +154,8 @@ else
 fi
 # The packaging link flags are explicit; do not let a CI-wide development
 # rpath (ALICORN_SDL_LINK_FLAGS) leak into the bundled executable.
+ALICORN_ACCESSKIT_BINDING_ROOT="$ACCESSKIT_BINDING_ROOT" \
+ALICORN_ACCESSKIT_LIBRARY_DIRECTORY="${ACCESSKIT_LIBRARY_DIRECTORY:-}" \
 ALICORN_SKIP_SDL_LINK_FLAGS=1 alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAGS" \
 	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" -o:speed
 
@@ -107,7 +163,7 @@ ALICORN_SKIP_SDL_LINK_FLAGS=1 alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAG
 # common linker helper. The bundle stages the exact dylib into Frameworks, so
 # remove that development-only path before the package audit adds its relative
 # @executable_path/../Frameworks rpath.
-if [ "$WEBGPU" -eq 1 ]; then
+if [ "$WEBGPU" -eq 1 ] && [ "$WGPU_LINKAGE" = shared ]; then
 	if ! otool -l "$BUILT" | grep -F "path $WGPU_LIB_DIRECTORY " >/dev/null; then
 		echo "Expected WebGPU SDK rpath missing from packaged executable: $WGPU_LIB_DIRECTORY" >&2
 		exit 1
@@ -142,7 +198,7 @@ PACKAGE_ARGS=(
 	--accesskit-license-mit "$ACCESSKIT_ROOT/LICENSE-MIT"
 	--accesskit-license-chromium "$ACCESSKIT_ROOT/LICENSE.chromium"
 	--accesskit-authors "$ACCESSKIT_ROOT/AUTHORS"
-	--accesskit-binding-license "$ACCESSKIT_BINDING_ROOT/LICENSE"
+	--accesskit-binding-license "$ACCESSKIT_SOURCE_ROOT/LICENSE"
 )
 case "$OUTPUT" in
 	/*) PACKAGE_ARGS+=(--output "$OUTPUT") ;;
@@ -151,12 +207,13 @@ esac
 if [ -n "$SDL_RUNTIME" ]; then PACKAGE_ARGS+=(--sdl-runtime "$SDL_RUNTIME"); fi
 if [ -n "$SDL_RUNTIME" ]; then PACKAGE_ARGS+=(--sdl-runtime-provider pinned-source); fi
 if [ "$WEBGPU" -eq 1 ]; then
-	PACKAGE_ARGS+=(
-		--wgpu-runtime "$WGPU_RUNTIME"
-		--smoke-validation webgpu-first-present
-		--smoke-argument=--smoke
-		--smoke-argument=--timings
-	)
+	PACKAGE_ARGS+=(--smoke-validation webgpu-first-present --smoke-argument=--smoke --smoke-argument=--timings)
+	if [ "$WGPU_LINKAGE" = shared ]; then
+		PACKAGE_ARGS+=(--wgpu-runtime "$WGPU_RUNTIME")
+	else
+		PACKAGE_ARGS+=(--wgpu-static-library "$WGPU_STATIC_LIBRARY")
+	fi
+	if [ "$ACCESSKIT_LINKAGE" = shared ]; then PACKAGE_ARGS+=(--private-library "$ACCESSKIT_RUNTIME"); fi
 fi
 if [ "$SMOKE" -eq 1 ]; then PACKAGE_ARGS+=(--smoke-test); fi
 python3 "${PACKAGE_ARGS[@]}"

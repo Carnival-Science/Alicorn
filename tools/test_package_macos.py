@@ -23,6 +23,7 @@ from package_macos import (
     validate_bundle_rpath,
     validate_smoke_output,
     validate_webgpu_smoke_output,
+    validate_wgpu_linkage_inputs,
     smoke_arguments,
     validate_sdl_runtime_version,
 )
@@ -184,6 +185,34 @@ class PackageDependencyAuditTests(unittest.TestCase):
                 "[alicorn-webgpu] adapter backend=Metal type=IntegratedGPU\n"
                 "[alicorn-webgpu-workload] frames_presented=0 wake_events=0\n"
             )
+
+    def test_webgpu_linkage_inputs_accept_either_pinned_library_and_require_one_for_smoke(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            shared = root / "libwgpu_native.dylib"
+            static = root / "libwgpu_native.a"
+            shared.write_bytes(b"shared")
+            static.write_bytes(b"static")
+
+            self.assertEqual(validate_wgpu_linkage_inputs(shared, None, True), (shared.resolve(), None))
+            self.assertEqual(validate_wgpu_linkage_inputs(None, static, True), (None, static.resolve()))
+            self.assertEqual(validate_wgpu_linkage_inputs(None, None, False), (None, None))
+            with self.assertRaisesRegex(ValueError, "Choose either"):
+                validate_wgpu_linkage_inputs(shared, static, True)
+            with self.assertRaisesRegex(ValueError, "requires a shared runtime or static library"):
+                validate_wgpu_linkage_inputs(None, None, True)
+
+    def test_webgpu_linkage_inputs_reject_wrong_library_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            wrong_shared = root / "wgpu.dylib"
+            wrong_static = root / "wgpu.a"
+            wrong_shared.touch()
+            wrong_static.touch()
+            with self.assertRaisesRegex(ValueError, "libwgpu_native.dylib"):
+                validate_wgpu_linkage_inputs(wrong_shared, None, False)
+            with self.assertRaisesRegex(ValueError, "libwgpu_native.a"):
+                validate_wgpu_linkage_inputs(None, wrong_static, False)
 
     def test_private_library_collection_includes_explicit_paths_and_rejects_collisions(self):
         with tempfile.TemporaryDirectory() as directory:

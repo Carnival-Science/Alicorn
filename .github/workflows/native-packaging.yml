@@ -138,7 +138,7 @@ jobs:
       - name: Build and smoke-test shared SDL package
         shell: bash
         run: bash tools/build_native_release.sh --odin "$(command -v odin)" --sdl-linkage shared --output out/native-package/macos-shared
-      - name: Build, bundle, audit, and first-present smoke-test Example 16 WebGPU
+      - name: Build and smoke-test static wgpu-native with shared AccessKit
         shell: bash
         run: |
           bash tools/build_native_release.sh \
@@ -146,10 +146,13 @@ jobs:
             --metadata examples/16_native_webgpu_ui/package.json \
             --sdl-linkage static \
             --webgpu \
-            --output out/native-package/macos-webgpu-static
+            --wgpu-linkage static \
+            --accesskit-linkage shared \
+            --output out/native-package/macos-webgpu-static-accesskit-shared
       - name: Test macOS package audits and desktop acceptance helpers
         run: |
           python3 tools/test_package_macos.py
+          python3 tools/test_odin_accesskit_shared.py
           python3 tools/test_validate_macos_package_desktop.py
       - name: Upload verified static SDL package
         uses: actions/upload-artifact@v4
@@ -161,8 +164,8 @@ jobs:
         with:
           name: alicorn-hello-macos-shared
           path: out/native-package/macos-shared
-      - name: Upload verified WebGPU macOS package
+      - name: Upload static-WebGPU macOS package
         uses: actions/upload-artifact@v4
         with:
-          name: alicorn-example16-webgpu-macos-arm64
-          path: out/native-package/macos-webgpu-static
+          name: alicorn-example16-webgpu-static-macos-arm64
+          path: out/native-package/macos-webgpu-static-accesskit-shared

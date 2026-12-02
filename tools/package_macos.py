@@ -91,6 +91,26 @@ def validate_webgpu_smoke_output(output: str) -> None:
         raise RuntimeError("WebGPU package smoke exited without presenting a frame")
 
 
+def validate_wgpu_linkage_inputs(
+    wgpu_runtime: pathlib.Path | None,
+    wgpu_static_library: pathlib.Path | None,
+    require_webgpu: bool,
+) -> tuple[pathlib.Path | None, pathlib.Path | None]:
+    if wgpu_runtime is not None and wgpu_static_library is not None:
+        raise ValueError("Choose either --wgpu-runtime or --wgpu-static-library, not both")
+    if require_webgpu and wgpu_runtime is None and wgpu_static_library is None:
+        raise ValueError("WebGPU first-present validation requires a shared runtime or static library")
+    if wgpu_runtime is not None:
+        wgpu_runtime = wgpu_runtime.resolve(strict=True)
+        if not wgpu_runtime.is_file() or wgpu_runtime.name != "libwgpu_native.dylib":
+            raise ValueError("The shared WebGPU runtime must be Odin's libwgpu_native.dylib")
+    if wgpu_static_library is not None:
+        wgpu_static_library = wgpu_static_library.resolve(strict=True)
+        if not wgpu_static_library.is_file() or wgpu_static_library.name != "libwgpu_native.a":
+            raise ValueError("The static WebGPU library must be Odin's libwgpu_native.a")
+    return wgpu_runtime, wgpu_static_library
+
+
 def collect_private_libraries(
     source_dir: pathlib.Path,
     metadata_entries: list[str],
@@ -313,12 +333,11 @@ def package(args: argparse.Namespace) -> None:
     for resource in metadata.get("resources", []):
         copy_resource(resource)
 
-    wgpu_runtime_source = getattr(args, "wgpu_runtime", None)
-    if (
-        getattr(args, "smoke_validation", "sdl-first-frame") == "webgpu-first-present"
-        and wgpu_runtime_source is None
-    ):
-        raise ValueError("WebGPU first-present validation requires --wgpu-runtime")
+    wgpu_runtime_source, wgpu_static_library_source = validate_wgpu_linkage_inputs(
+        getattr(args, "wgpu_runtime", None),
+        getattr(args, "wgpu_static_library", None),
+        getattr(args, "smoke_validation", "sdl-first-frame") == "webgpu-first-present",
+    )
     private_library_sources = collect_private_libraries(
         source_dir,
         metadata.get("privateLibraries", []),
@@ -411,6 +430,11 @@ def package(args: argparse.Namespace) -> None:
         for dependency in otool_dependencies(image):
             if args.linkage == "static" and is_sdl_runtime_install_name(dependency):
                 raise RuntimeError(f"Static app unexpectedly depends on SDL: {dependency}")
+            if (
+                wgpu_static_library_source is not None
+                and pathlib.Path(dependency).name.casefold() == "libwgpu_native.dylib"
+            ):
+                raise RuntimeError(f"Static WebGPU app still depends on shared wgpu-native: {dependency}")
             resolve(image, dependency)
         commands = run("otool", "-l", str(image), capture=True)
         lines = commands.splitlines()
@@ -431,8 +455,16 @@ def package(args: argparse.Namespace) -> None:
         bundled_wgpu = frameworks / "libwgpu_native.dylib"
         wgpu_runtime_manifest["wgpuNative"] = {
             "version": WGPU_NATIVE_VERSION,
+            "linkage": "shared",
             "path": str(bundled_wgpu.relative_to(app)),
             "sha256": sha256(bundled_wgpu),
+        }
+    elif wgpu_static_library_source is not None:
+        wgpu_runtime_manifest["wgpuNative"] = {
+            "version": WGPU_NATIVE_VERSION,
+            "linkage": "static",
+            "library": wgpu_static_library_source.name,
+            "sha256": sha256(wgpu_static_library_source),
         }
 
     git_revision = subprocess.run(
@@ -555,6 +587,7 @@ def main() -> None:
     parser.add_argument("--sdl-runtime", type=pathlib.Path)
     parser.add_argument("--private-library", type=pathlib.Path, action="append", default=[])
     parser.add_argument("--wgpu-runtime", type=pathlib.Path)
+    parser.add_argument("--wgpu-static-library", type=pathlib.Path)
     parser.add_argument(
         "--smoke-validation",
         choices=("sdl-first-frame", "webgpu-first-present"),
