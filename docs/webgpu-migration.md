@@ -61,7 +61,9 @@ links Odin's pinned shared wgpu-native dylib, removes the SDK-only rpath,
 bundles and relocates the dylib into the app, then checks that the packaged
 process selected an adapter and presented a frame. This code path has not yet
 run on hosted macOS; the prior macOS packaging job only covered an SDL_GPU
-consumer.
+consumer. The 18 platform-independent tests in `tools/test_package_macos.py`
+pass on Windows, but do not exercise the Darwin linker, Mach-O relocation,
+codesigning, or Metal first-present smoke.
 
 ## Architecture inventory
 
