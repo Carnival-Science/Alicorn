@@ -31,6 +31,9 @@ since v0.2.3.
 - [Component authoring](component-authoring.md) — the five-point standard,
   document template, exemplars, extraction rule, and verification loop for
   reusable components.
+- [Alicorn Odin UI skill](../.agents/skills/alicorn-odin-ui/SKILL.md) — a
+  version-aware route from built-in controls to complete custom components,
+  tests, and native review.
 - [API reference](reference.md) — public Odin API and runtime contracts.
 - [Choosing Alicorn](choosing-alicorn.md) — workload fit and architectural
   tradeoffs.

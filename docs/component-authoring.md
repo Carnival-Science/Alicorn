@@ -12,6 +12,11 @@ component must demonstrate, the extraction rule that keeps the architecture
 small, the verification loop for AI-assisted development, and the document
 template for publishing a component.
 
+For a task-oriented, version-aware route through the public controls, examples,
+tests, and native review, use the [Alicorn Odin UI
+skill](../.agents/skills/alicorn-odin-ui/SKILL.md). This page and the linked
+source examples remain the component contract.
+
 The opportunity is concrete: an AI agent can copy an existing component,
 radically alter its appearance and layout, and then verify that its interaction
 and accessibility contracts still hold. That works not by inventing another way
