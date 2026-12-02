@@ -22,8 +22,8 @@ Validated 2026-12-02 from `ab31f89325a01c7c1823405282760a5ffa92871a` on
 | Example 16 `--smoke --timings --backend=d3d12` | PASS | Created a D3D12 device on the RTX 2080 SUPER, presented one frame, then exited. |
 | Example 16 `--smoke --timings --backend=vulkan` | PASS | Created a Vulkan device on the RTX 2080 SUPER, presented one frame, then exited. |
 | `tools/validate_native_webgpu_ui.ps1` | PARTIAL / interaction untested in this rerun | Found the SDL window, exposed a 12-element UIA tree, reported all four buttons keyboard-focusable, and exposed ValuePattern/TextPattern for the text field. Windows did not grant foreground activation to the runner, so the script marks input and lifecycle checks `UNTESTED`, sends no keystrokes, closes the fixture, and exits nonzero. The separate 2026-11-19 physical Windows interaction record remains the evidence for keyboard and secondary-window workflows. |
-| Windows Example 16 release package, D3D12 | PASS | Built with shared SDL3 and SDK-matched shared `wgpu_native.dll`; PE import audit passed; launched and exited from an empty working directory using `--smoke --backend=d3d12`. |
-| Same package, Vulkan | PASS | Launched and exited from a separate empty working directory using `--smoke --backend=vulkan`. |
+| Windows Example 16 release package, D3D12 | PASS | Built with shared SDL3 and SDK-matched shared `wgpu_native.dll`; PE import audit passed; relaunched from an initially empty working directory using `--smoke --timings --backend=d3d12`, exited 0, and recorded `frames_presented=1`. |
+| Same package, Vulkan | PASS | Relaunched from a separate initially empty working directory using `--smoke --timings --backend=vulkan`, exited 0, selected the NVIDIA Vulkan adapter, and recorded `frames_presented=1`. |
 | `tools/test_package_windows.ps1 -Odin C:\odin\odin.exe` | PASS | Static-mode negative audit, explicit private-DLL copy/import audit for `wgpu_native.dll`, real Example 01 package launch using the default smoke argument, Windows inbox import classification, and declared VCRUNTIME prerequisite checks passed. |
 | WebGPU package build/audit command from `native-packaging.yml` with `-SkipSmokeTest` | PASS locally | Built the same package configuration used by the new CI step; import audit and manifest checks passed. Hosted CI execution remains pending. |
 | `python tools/test_package_macos.py` on Windows | PASS | All 18 platform-independent package and dependency-audit tests passed; this does not execute macOS packaging tools or launch a bundle. |
@@ -51,6 +51,15 @@ Static wgpu-native plus AccessKit currently collides on Rust's
 `rust_eh_personality` symbol, so the package uses the matched shared SDK DLL.
 Static SDL packaging was not validated in this pass because retrieving its
 pinned source archive failed at the environment's network boundary.
+
+The fresh candidate package was rebuilt after the secondary-window clock fix
+and checked on both backends with `--timings`. Its executable SHA-256 is
+`18a173d319e64438c4a1784b3c9cb19566fe1fdd27d3d478b86ddf68cdc14d5a`.
+Raw stdout and stderr from those D3D12 and Vulkan package launches are archived
+at [`raw/webgpu-package-empty-launch-windows-2026-12-02`](raw/webgpu-package-empty-launch-windows-2026-12-02/).
+The runner's `frames_presented=1` is the acceptance signal; a separate live
+resize counter in the same process is zero because this invocation is the
+one-frame startup smoke, not the live-resize scenario.
 
 ## Legacy default package smoke regression
 

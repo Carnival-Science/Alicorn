@@ -110,6 +110,17 @@ It is not an OS/driver-initiated loss or Windows TDR result. See the
 [2026-12-02 recovery record](validation/webgpu-native-backend-removal-windows-2026-12-02.md)
 and archived logs.
 
+The current packaged Example 16 candidate was also relaunched from newly empty
+working directories with frame-counting enabled. Both D3D12 and Vulkan exited
+successfully and reported `frames_presented=1` on the RTX 2080 SUPER. The
+executable SHA-256 was
+`18a173d319e64438c4a1784b3c9cb19566fe1fdd27d3d478b86ddf68cdc14d5a`.
+Captured stdout/stderr are archived under
+[`webgpu-package-empty-launch-windows-2026-12-02`](validation/raw/webgpu-package-empty-launch-windows-2026-12-02/).
+This confirms packaged first presentation on this development machine; it does
+not establish installation on a clean machine or availability of the declared
+VC++ runtime prerequisite.
+
 A five-run Windows comparison of the Scratchpad-shaped typing, scroll,
 selection, resize, tab, churn, and idle workloads also completed on SDL_GPU,
 D3D12, and Vulkan. Median per-run p95 CPU description time ranged from
