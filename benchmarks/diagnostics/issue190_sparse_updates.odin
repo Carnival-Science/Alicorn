@@ -403,6 +403,60 @@ Alloc_Delta_Accum :: struct {
 	scratch:    u64,
 }
 
+Storage_Profile :: struct {
+	persistent_live_bytes: i64,
+	tree_live_delta_bytes: i64,
+	node_record_bytes: u64,
+	pending_length: int,
+	pending_capacity: int,
+	pending_buffer_bytes: u64,
+	node_dynamic_bytes: u64,
+	children_bytes: u64,
+	text_span_bytes: u64,
+	grid_track_bytes: u64,
+	text_product_bytes: u64,
+	paint_command_bytes: u64,
+	surface_payload_bytes: u64,
+	node_string_bytes: u64,
+	other_live_bytes: i64,
+}
+
+storage_profile :: proc(rt: ^alicorn.Runtime, baseline_live_bytes: i64) -> Storage_Profile {
+	profile := Storage_Profile{
+		persistent_live_bytes=rt.allocation_stats.persistent_requested_bytes_live,
+		tree_live_delta_bytes=rt.allocation_stats.persistent_requested_bytes_live-baseline_live_bytes,
+		node_record_bytes=u64(len(rt.nodes))*u64(size_of(alicorn.Node)),
+		pending_length=len(rt.pending),
+		pending_capacity=cap(rt.pending),
+		pending_buffer_bytes=u64(cap(rt.pending))*u64(size_of(alicorn.Pending_Item)),
+	}
+	for _, node in rt.nodes {
+		if node == nil { continue }
+		profile.children_bytes += u64(cap(node.children))*u64(size_of(alicorn.Node_ID))
+		profile.text_span_bytes += u64(cap(node.text_paint_spans))*u64(size_of(alicorn.Text_Paint_Span))
+		profile.text_span_bytes += u64(cap(node.text_style_spans))*u64(size_of(alicorn.Text_Style_Span))
+		profile.grid_track_bytes += u64(cap(node.grid_columns))*u64(size_of(alicorn.Grid_Track))
+		profile.grid_track_bytes += u64(cap(node.grid_rows))*u64(size_of(alicorn.Grid_Track))
+		profile.text_product_bytes += u64(cap(node.text_run.glyphs))*u64(size_of(alicorn.Text_Glyph))
+		profile.text_product_bytes += u64(cap(node.text_run.lines))*u64(size_of(alicorn.Text_Line))
+		profile.text_product_bytes += u64(cap(node.composition_run.glyphs))*u64(size_of(alicorn.Text_Glyph))
+		profile.text_product_bytes += u64(cap(node.composition_run.lines))*u64(size_of(alicorn.Text_Line))
+		profile.paint_command_bytes += u64(cap(node.paint))*u64(size_of(alicorn.Paint_Command))
+		profile.surface_payload_bytes += u64(cap(node.surface_samples))*u64(size_of(f32))
+		profile.surface_payload_bytes += u64(cap(node.surface_segments))*u64(size_of(alicorn.GPU_Surface_Line_Segment))
+		profile.surface_payload_bytes += u64(cap(node.surface_circles))*u64(size_of(alicorn.GPU_Surface_Filled_Circle))
+		profile.surface_payload_bytes += u64(cap(node.surface_rectangles))*u64(size_of(alicorn.GPU_Surface_Filled_Rectangle))
+		profile.node_string_bytes += u64(len(node.site.file)+len(node.site.component)+len(node.key)+len(node.label)+len(node.text)+len(node.tooltip_text)+len(node.identity_key))
+		profile.node_string_bytes += u64(len(node.text_run.value)+len(node.text_run.source_value))
+		profile.node_string_bytes += u64(len(node.composition.text)+len(node.composition_run.value)+len(node.composition_run.source_value))
+	}
+	profile.node_dynamic_bytes = profile.children_bytes+profile.text_span_bytes+profile.grid_track_bytes+
+		profile.text_product_bytes+profile.paint_command_bytes+profile.surface_payload_bytes
+	profile.other_live_bytes = profile.persistent_live_bytes-i64(profile.node_record_bytes)-
+		i64(profile.pending_buffer_bytes)-i64(profile.node_dynamic_bytes)-i64(profile.node_string_bytes)
+	return profile
+}
+
 Work :: struct {
 	descriptions_emitted:       u64,
 	descriptions_reused:        u64,
@@ -775,6 +829,7 @@ Scene_Result :: struct {
 	set:              Sample_Set,
 	work:             Work,
 	alloc:            Alloc_Delta_Accum,
+	storage:          Storage_Profile,
 	retained_nodes:   int,
 	build_count:      int,
 	correctness_ok:   bool,
@@ -1403,6 +1458,18 @@ print_work :: proc(scenario: Scenario, mode: Mode, n: int, work: Work, alloc: Al
 	)
 }
 
+print_storage_profile :: proc(scenario: Scenario, mode: Mode, n: int, profile: Storage_Profile) {
+	fmt.printf(
+		"storage scene=%s n=%d mode=%s persistent_live_bytes=%d tree_live_delta_bytes=%d node_record_bytes=%d pending_length=%d pending_capacity=%d pending_buffer_bytes=%d node_dynamic_bytes=%d children_bytes=%d text_span_bytes=%d grid_track_bytes=%d text_product_bytes=%d paint_command_bytes=%d surface_payload_bytes=%d node_string_bytes=%d other_live_bytes=%d\n",
+		SCENARIO_NAMES[scenario], n, mode_name(mode), profile.persistent_live_bytes,
+		profile.tree_live_delta_bytes, profile.node_record_bytes, profile.pending_length,
+		profile.pending_capacity, profile.pending_buffer_bytes, profile.node_dynamic_bytes,
+		profile.children_bytes, profile.text_span_bytes, profile.grid_track_bytes,
+		profile.text_product_bytes, profile.paint_command_bytes, profile.surface_payload_bytes,
+		profile.node_string_bytes, profile.other_live_bytes,
+	)
+}
+
 print_timings :: proc(scenario: Scenario, mode: Mode, n, samples: int, aggregate: Aggregate) {
 	fmt.printf(
 		"timing scene=%s n=%d mode=%s samples=%d api_p50_ns=%d api_p95_ns=%d api_p99_ns=%d describe_p50_ns=%d describe_p95_ns=%d describe_p99_ns=%d frame_p50_ns=%d frame_p95_ns=%d frame_p99_ns=%d total_p50_ns=%d total_p95_ns=%d total_p99_ns=%d total_min_ns=%d total_max_ns=%d\n",
@@ -1668,6 +1735,7 @@ run_scene_sample :: proc(mode: Mode, size_index: int, scenario: Scenario, sample
 	} else {
 		mount_and_settle(&h, app)
 	}
+	baseline_live_bytes := h.stats.persistent_requested_bytes_live
 	if scenario == .Hover_Move {
 		hover_pointer(&h.rt, app, 4)
 		presentation, ready := alicorn.begin_presentation_frame(&h.rt)
@@ -1725,6 +1793,9 @@ run_scene_sample :: proc(mode: Mode, size_index: int, scenario: Scenario, sample
 			scratch=sample.alloc.scratch,
 		}
 		result.retained_nodes = len(h.rt.nodes)
+		if scenario == .Mount {
+			result.storage = storage_profile(&h.rt, baseline_live_bytes)
+		}
 		result.idle_frames, result.idle_ok = run_idle_check(&h.rt)
 		result.idle_checked = true
 		check_scene(scenario, result, app)
@@ -2062,6 +2133,7 @@ main :: proc() {
 				result := &results.scenes[mode][size_index][scenario]
 				if result.set.count == 0 { continue }
 				print_work(scenario, mode, n, result.work, result.alloc, result.retained_nodes)
+				if scenario == .Mount { print_storage_profile(scenario, mode, n, result.storage) }
 				aggregate := aggregate_samples(&result.set)
 				print_timings(scenario, mode, n, result.set.count, aggregate)
 				status := "PASS" if result.correctness_ok else "FAIL"

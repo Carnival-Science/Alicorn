@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 280" role="img" aria-labelledby="title desc">
+  <title id="title">Adaptive layout follows its assigned width</title>
+  <desc id="desc">An adaptive region with a preferred alternative requiring 380 units uses that alternative at 420 units and its zero-width compact fallback at 250 units. The decision uses the actual inner width allocated by the parent.</desc>
+  <rect width="900" height="280" rx="18" fill="#f7f3eb"/>
+  <text x="36" y="42" fill="#29231f" font-family="system-ui, sans-serif" font-size="22" font-weight="650">A component responds to its own available width</text>
+  <text x="36" y="68" fill="#76675c" font-family="system-ui, sans-serif" font-size="15">The minimum-fit threshold is evaluated after the parent allocates space, not from window size.</text>
+  <rect x="48" y="96" width="382" height="132" rx="12" fill="#fffdf8" stroke="#c8b6a7" stroke-width="2"/>
+  <rect x="470" y="96" width="382" height="132" rx="12" fill="#fffdf8" stroke="#c8b6a7" stroke-width="2"/>
+  <text x="68" y="126" fill="#76675c" font-family="system-ui, sans-serif" font-size="15">assigned inner width: 420</text>
+  <text x="490" y="126" fill="#76675c" font-family="system-ui, sans-serif" font-size="15">assigned inner width: 250</text>
+  <rect x="68" y="145" width="342" height="58" rx="8" fill="#cce5d8"/>
+  <rect x="490" y="145" width="342" height="58" rx="8" fill="#f1d7bd"/>
+  <text x="239" y="180" text-anchor="middle" fill="#29231f" font-family="system-ui, sans-serif" font-size="17" font-weight="650">preferred · minimum 380</text>
+  <text x="661" y="180" text-anchor="middle" fill="#29231f" font-family="system-ui, sans-serif" font-size="17" font-weight="650">fallback · minimum 0</text>
+  <text x="36" y="257" fill="#76675c" font-family="system-ui, sans-serif" font-size="15">Both alternatives are described and retained; only the selected branch is laid out and interactive.</text>
+</svg>

@@ -108,3 +108,29 @@ The 2026-11-21 Windows capture and its interpretation are in
 [`docs/benchmarks/issue190-sparse-updates-windows-2026-11-21.md`](../../docs/benchmarks/issue190-sparse-updates-windows-2026-11-21.md).
 It is CPU/headless, does not rank external frameworks, and does not measure
 native GPU presentation.
+
+For Issue #260, the same benchmark's `initial_mount` output also reports the
+retained persistent-live snapshot split into inline Node records, the retained
+`Pending_Item` buffer, per-node dynamic-array capacities, node string lengths,
+and an unattributed residual. These are runtime allocator requested bytes,
+not OS RSS or allocator overhead. `issue260_record_layout.odin` prints the
+current `Description`, `Pending_Item`, and `Node` field offsets and inline
+sizes; dynamic payload capacities are measured by `issue190_sparse_updates`.
+
+On macOS/Linux with the December compiler, build and capture the bounded
+3,000-row memory profile and 24-sample authoring scenarios with:
+
+```sh
+ODIN=/path/to/odin-dev-2026-12/odin
+"$ODIN" build benchmarks/diagnostics/issue190_sparse_updates.odin -file -o:speed \
+    -collection:alicorn=. -out:out/issue190_sparse_updates
+out/issue190_sparse_updates --samples=3 --sizes=3000 --scenario=initial_mount
+out/issue190_sparse_updates --samples=24 --sizes=100,1000,3000 --scenario=one_label_change
+out/issue190_sparse_updates --samples=24 --sizes=100,1000,3000 --scenario=identical_value_write
+"$ODIN" build benchmarks/diagnostics/issue260_record_layout.odin -file -o:speed \
+    -collection:alicorn=. -out:out/issue260_record_layout
+out/issue260_record_layout
+```
+
+The current captures and interpretation are in the [Issue #260 profiling
+report](../../docs/benchmarks/issue260-profiling-dec-2026-macos-arm64.md).

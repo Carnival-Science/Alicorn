@@ -11,6 +11,9 @@ without crowding the project’s user and contributor guides.
   Scratchpad-shaped traces, deep constrained layouts, 10k-node retained work,
   matched warm application builds, and executable size. Native GUI startup
   remains unmeasured in the headless environment.
+- [Issue #260 profiling — December Odin, macOS arm64](issue260-profiling-dec-2026-macos-arm64.md)
+  — description/reconciliation timings, exact record layouts, retained pending
+  and node memory categories, plus a limited Scratchpad headless consumer run.
 
 - [Deferred system fallback faces — Issue #172 phase 2, Windows (2026-11-22)](native-startup-deferred-fallback-windows-2026-11-22.md)
   — paired A/B of deferring the DirectWrite/optional fallback stack to the

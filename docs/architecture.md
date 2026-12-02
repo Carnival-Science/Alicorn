@@ -68,8 +68,10 @@ main-axis justification uses exact fixed-point shares, while baseline and
 logical writing direction affect placement. Split keeps its absolute logical
 preferred position through resize and drag, constrained by pane bounds. Text
 shaping remains in the measure stage and allocation never initiates it. These
-primitives do not make ordinary containers content-sized (#5). A bounded
-adaptive region is a separate policy: it retains exactly two ordered
+primitives alone do not make a container content-sized. Row and Column
+Containers and Scroll_Region opt into the bounded fit-content policies below;
+content-sized outer Grids remain unsupported. A bounded adaptive region is a
+separate policy: it retains exactly two ordered
 presentations and selects one during layout from the owner's actual parent-
 assigned inner width. Its fixed outer bounds prevent selection feedback; only
 the selected branch participates in geometry, paint, input, focus, and semantic
@@ -126,26 +128,28 @@ geometry comparison is the acceptance rule.
 
 The [v0.2 acceptance audit](archive/validation/layout-v0.2-acceptance.md) records the
 supported per-axis matrix, cross-axis reflow/replay and locality evidence,
-diagnostic chain, and measured benchmark comparison. FIT_CONTENT width and
-constraint-validity certificates remain deferred; the supported content policy
-below measures height under exact supplied width constraints.
+diagnostic chain, and measured benchmark comparison at that release. Later
+work added bounded fit-content width and constraint-aware content sizing for
+Row and Column Containers; fit-content width is no longer deferred.
+Constraint-validity certificates remain deferred.
 `Parent_Size_Dependencies` records the child-output-to-parent-output mapping,
-and opt-in content sizing now consumes that contract for Row and Column
-containers and Scroll_Region viewports. `LAYOUT_SIZE_FIT_CONTENT` requests a
-measured height from realized child results (or the declared virtual scroll
-extent), then applies min/max and parent constraints. A Column sums child
-heights, gaps, and padding; a Row measures children after its normal main-axis
-width allocation and uses the greatest measured child height plus vertical
-padding. The Row measurement is bounded to an intrinsic-width pass and one
-exact-assigned-width pass, so wrapped content responds to real width without a
-stabilization loop. Under an explicit fit-content boundary, nested auto-height
-Row/Column Containers also derive their natural height from direct flow
-children; outside that subtree, ordinary `-1` allocation and Row cross-axis
-stretch remain unchanged. This follows the retained description tree and does
-not introduce a general constraint solver or content-sized width. A
-content-sized Scroll_Region caps its viewport and keeps its full logical extent
-for internal scrolling. Parent size propagation remains axis-mapped; boundaries
-stop only declared stable axes.
+and opt-in content sizing consumes that contract for Row and Column Containers
+and Scroll_Region viewports. `LAYOUT_SIZE_FIT_CONTENT` requests measured
+dimensions from realized flow children (or the declared virtual scroll
+extent), then applies min/max and parent constraints. A Column takes the
+widest child for content width and sums child heights, gaps, and padding for
+content height. A Row sums child widths and gaps for content width; for height,
+it measures children after normal main-axis width allocation and takes the
+tallest resolved child plus vertical padding. Row measurement is bounded to an
+intrinsic-width pass and one exact-assigned-width pass, so wrapped content
+responds to allocated width without a stabilization loop. Under an explicit
+fit-content boundary, nested Row/Column Containers also derive natural sizes
+from direct flow children; outside that subtree, ordinary `-1` allocation and
+Row cross-axis stretch remain unchanged. Positioned children and unrealized
+virtual rows do not contribute. This follows the retained description tree
+without a general constraint solver. A content-sized Scroll_Region caps its
+viewport and keeps its full logical extent for internal scrolling. Parent size
+propagation remains axis-mapped; boundaries stop only declared stable axes.
 
 Grid (#26) is a bounded two-dimensional consumer of the same allocator. It
 uses explicit Fixed, Auto, Fraction, and MinMax tracks, direct-child cell
