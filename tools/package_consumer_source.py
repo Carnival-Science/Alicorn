@@ -53,6 +53,8 @@ CONSUMER_FILES = {
     "docs/themes.md",
     "docs/unicode-font-fallback.md",
     "docs/webgpu-migration.md",
+    "native/sdl_gpu/text_input_test.odin",
+    "tests/paint_reference/paint_reference.odin",
     "third_party/windows_caption/LICENSE",
     "tools/accesskit.sh",
     "tools/build_consumer.ps1",
@@ -91,18 +93,8 @@ RUNA_PROVENANCE_FILES = {
     "third_party/Runa/SECURITY.md",
 }
 
-CONSUMER_EXCLUDED_FILES = {
-    # These native readback fixtures are compiled into the SDL_GPU package but
-    # depend on Alicorn's maintainer-only paint oracle and are not app APIs.
-    "native/sdl_gpu/blend_validation.odin",
-    "native/sdl_gpu/effects_validation.odin",
-}
-
-
 def include_consumer_path(path: str) -> bool:
     """Return whether a tracked path belongs in the consumer source archive."""
-    if path in CONSUMER_EXCLUDED_FILES:
-        return False
     parts = path.split("/")
     if len(parts) > 1 and parts[0] == "native" and (
         parts[1].endswith("_validation_entry") or parts[1].endswith("_fixture_entry")
@@ -218,9 +210,12 @@ def build_consumer_archive(root: pathlib.Path, revision: str, output: pathlib.Pa
         ],
         "selection": {
             "retainedTestPackage": "testui",
-            "excludedTestSources": "*_test.odin",
+            "excludedTestSources": {
+                "pattern": "*_test.odin",
+                "requiredCompilerSupport": ["native/sdl_gpu/text_input_test.odin", "tests/paint_reference/paint_reference.odin"],
+            },
             "unicodeCompileData": "Only files loaded by production Runa sources",
-            "excludedMaintainerTrees": ["benchmarks", "docs/benchmarks", "docs/research", "docs/validation", "tests"],
+            "excludedMaintainerTrees": ["benchmarks", "docs/benchmarks", "docs/research", "docs/validation", "tests except paint_reference/paint_reference.odin"],
         },
     }
     manifest_data = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")

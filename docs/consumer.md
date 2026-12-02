@@ -89,8 +89,12 @@ functions directly.
 ## Test and optional packages
 
 The consumer archive retains `alicorn:testui`, the public TestUI package. An
-application test can import it normally and provide its own fixtures; internal
-Alicorn `*_test.odin` files are not shipped in the consumer archive.
+application test can import it normally and provide its own fixtures. Internal
+`*_test.odin` files are omitted except for two files currently needed to
+type-check Alicorn's shared native SDL_GPU package: the text-input contract
+helpers and their small paint-reference dependency. The archive manifest names
+these exceptions; the other internal tests and maintainer test trees are not
+shipped.
 
 Emoji is opt-in: import `alicorn:emoji` and call
 `emoji.load_twemoji_fallback` during initialization. Its 2.7 MB font and
