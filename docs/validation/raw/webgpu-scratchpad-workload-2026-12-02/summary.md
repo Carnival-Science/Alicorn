@@ -188,4 +188,3 @@ Runs per scenario and renderer: 5. Frames: 24. CPU wall time only; no GPU execut
 | idle | sdl-gpu | 156 | 156 | 156 | 1 | 156 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 4 | 19 |
 | idle | d3d12 | 153 | 153 | 153 | 1 | 153 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 8 | 19 |
 | idle | vulkan | 153 | 153 | 153 | 1 | 153 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 8 | 19 |
-
