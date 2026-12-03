@@ -50,6 +50,14 @@
 			failed: 6,
 		};
 		const clipboardLimit = 1024 * 1024;
+		const clipboardTrace = root.__ALICORN_DEBUG_CLIPBOARD__ === true
+			? (root.__alicornWebGPUClipboardTrace = [])
+			: null;
+		const traceClipboard = entry => {
+			if (!clipboardTrace) return;
+			if (clipboardTrace.length === 16) clipboardTrace.shift();
+			clipboardTrace.push(entry);
+		};
 		const clipboardFailureResult = error => {
 			const name = String(error && error.name || "");
 			if (name === "NotAllowedError" || name === "SecurityError") return clipboardResult.permissionDenied;
@@ -57,6 +65,7 @@
 			return clipboardResult.failed;
 		};
 		const clipboardComplete = (token, result, byteLength = 0) => {
+			traceClipboard({ kind: "complete", token, result, byteLength });
 			try {
 				// Odin appends its implicit context argument after declared parameters.
 				exports.alicorn_browser_clipboard_complete(token, result, byteLength, context);
@@ -93,6 +102,7 @@
 							return;
 						}
 						const pointer = exports.alicorn_browser_clipboard_read_buffer(token, encoded.written, context);
+						traceClipboard({ kind: "read-buffer", token, byteLength: encoded.written, pointer });
 						if (!pointer) {
 							clipboardComplete(token, clipboardResult.unavailable);
 							return;

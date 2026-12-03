@@ -129,6 +129,7 @@ async function main() {
 
   try {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
+    await page.addInitScript(() => { window.__ALICORN_DEBUG_CLIPBOARD__ = true; });
     await page.goto(url, { waitUntil: 'load', timeout: 60000 });
     await page.waitForFunction(
       () => document.querySelector('#status')?.textContent.includes('WebGPU UI ready'),
@@ -255,6 +256,7 @@ async function main() {
             value: 'value' in element ? element.value : undefined,
           })),
         clipboard: window.__alicornClipboardSmokeDebug || null,
+        clipboardTrace: window.__alicornWebGPUClipboardTrace || [],
       }));
       throw new Error(`Clipboard read did not update the semantic tree: ${JSON.stringify({ click: lastSemanticClick, ...diagnostic, consoleErrors })} (${error.message})`);
     });
