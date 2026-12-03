@@ -166,7 +166,7 @@ restore_release_control :: proc(rt: ^Runtime, target: Node_ID, control: Restore_
 		if restore_outcome_pending(state.outcome) {
 			restore_set_outcome(rt, target, state, .Cancelled, .Target_Retired)
 		}
-		free(state, allocator=rt.persistent_allocator)
+		persistent_free_object(rt, state)
 		delete_key(&rt.restore_controls, key)
 	}
 }

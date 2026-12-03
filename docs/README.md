@@ -9,12 +9,15 @@ repository; component pages are authored in `alicorn-kit` and synced there at a
 pinned revision. This repository keeps the former `/Alicorn/` Pages URL as a
 redirect.
 
-Start with [Getting Started](getting-started.md) to install the toolchain, build
-Alicorn, and run the native starter.
+Application developers should start with
+[Getting Started](getting-started.md): install Odin, obtain the consumer
+archive, and build an external app with the consumer helper. The detailed
+[consumer guide](consumer.md) covers offline rebuilds, TestUI, optional
+packages, and application packaging.
 
-Application developers using a release archive should start with the
-[consumer guide](consumer.md); it separates ordinary app setup and packaging
-from the full contributor checkout.
+Contributors who are changing Alicorn itself should use the
+[Development guide](development.md) for the full checkout, maintainer
+dependencies, and repository checks.
 
 The current release is [Alicorn v0.2.4](../CHANGELOG.md), released 2026-12-01.
 The same changelog contains the v0.1.0 through v0.2.4 release history, and the
@@ -38,6 +41,10 @@ since v0.2.3.
 - [Alicorn Odin UI skill](../.agents/skills/alicorn-odin-ui/SKILL.md) — a
   version-aware route from built-in controls to complete custom components,
   tests, and native review.
+- [Consumer recipes](consumer-recipes.md) and
+  [consumer component authoring](consumer-component-authoring.md) —
+  archive-contained examples and reusable component contracts for external
+  application work.
 - [API reference](reference.md) — public Odin API and runtime contracts.
 - [Choosing Alicorn](choosing-alicorn.md) — workload fit and architectural
   tradeoffs.

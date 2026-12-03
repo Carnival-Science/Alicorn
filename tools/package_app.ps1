@@ -3,10 +3,11 @@ param(
     [Parameter(Mandatory)][string]$Metadata,
     [Parameter(Mandatory)][ValidateSet('Shared', 'Static')][string]$SDLLinkage,
     [Parameter(Mandatory)][string]$OutputDirectory,
+    [string]$Odin,
     [string]$SDLRuntime,
     [string]$SDLVersion,
     [string[]]$PrivateLibraryPaths = @(),
-    [Parameter(Mandatory)][string]$SDLLicense,
+    [string]$SDLLicense,
     [string]$AccessKitLicenseApache,
     [string]$AccessKitLicenseMIT,
     [string]$AccessKitLicenseChromium,
@@ -23,24 +24,7 @@ $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
 $Metadata = (Resolve-Path -LiteralPath $Metadata).Path
-$SDLLicense = (Resolve-Path -LiteralPath $SDLLicense).Path
-if ([string]::IsNullOrWhiteSpace($AccessKitLicenseApache) -ne [string]::IsNullOrWhiteSpace($AccessKitLicenseMIT)) {
-    throw 'AccessKit distribution requires both -AccessKitLicenseApache and -AccessKitLicenseMIT.'
-}
-if (-not [string]::IsNullOrWhiteSpace($AccessKitLicenseApache)) {
-    $AccessKitLicenseApache = (Resolve-Path -LiteralPath $AccessKitLicenseApache).Path
-    $AccessKitLicenseMIT = (Resolve-Path -LiteralPath $AccessKitLicenseMIT).Path
-}
-$AccessKitNotices = [ordered]@{}
-foreach ($Notice in @(
-    @{ Source=$AccessKitLicenseChromium; Name='AccessKit-LICENSE.chromium.txt' },
-    @{ Source=$AccessKitAuthors; Name='AccessKit-AUTHORS.txt' },
-    @{ Source=$AccessKitBindingLicense; Name='odin-accesskit-LICENSE.txt' }
-)) {
-    if ([string]::IsNullOrWhiteSpace($Notice.Source)) { continue }
-    if ([string]::IsNullOrWhiteSpace($AccessKitLicenseApache)) { throw 'AccessKit notices require the Apache and MIT license inputs.' }
-    $AccessKitNotices[$Notice.Name] = (Resolve-Path -LiteralPath $Notice.Source).Path
-}
+$ExecutableDirectory = Split-Path -Parent $Executable
 $WgpuNativeVersion = '29.0.1.1'
 $WgpuNativeRevision = '6aed50955d934ac36049ba8d002034841633ae02'
 $WgpuLicenseApachePath = $null
@@ -65,8 +49,58 @@ if (-not [string]::IsNullOrWhiteSpace($WgpuLinkage)) {
     throw 'Pass wgpu-native artifact and license inputs only for a WebGPU package.'
 }
 if ($SDLLinkage -eq 'Shared') {
-    if ([string]::IsNullOrWhiteSpace($SDLRuntime)) { throw 'Shared SDL packaging requires -SDLRuntime.' }
+    if ([string]::IsNullOrWhiteSpace($SDLRuntime)) { $SDLRuntime = Join-Path $ExecutableDirectory 'SDL3.dll' }
     $SDLRuntime = (Resolve-Path -LiteralPath $SDLRuntime).Path
+}
+
+if ([string]::IsNullOrWhiteSpace($SDLLicense)) {
+    if ([string]::IsNullOrWhiteSpace($Odin)) {
+        $OdinCommand = Get-Command odin -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($OdinCommand) { $Odin = $OdinCommand.Source }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($Odin)) {
+        $Odin = (Resolve-Path -LiteralPath $Odin).Path
+        $OdinRoot = (& $Odin root).Trim()
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($OdinRoot)) { throw "Could not resolve the Odin root from '$Odin'." }
+        $SDLLicense = Join-Path $OdinRoot 'vendor\sdl3\LICENSE.txt'
+    }
+}
+if ([string]::IsNullOrWhiteSpace($SDLLicense)) { throw 'Could not locate SDL LICENSE.txt. Pass -SDLLicense or provide the matching Odin distribution with vendor/sdl3.' }
+$SDLLicense = (Resolve-Path -LiteralPath $SDLLicense).Path
+
+$AccessKitRoot = Join-Path $RepoRoot '.deps\accesskit\accesskit-c-0.23.1'
+$AccessKitBindingRoot = Join-Path $RepoRoot '.deps\odin-accesskit'
+$AccessKitSources = [ordered]@{
+    'AccessKit-LICENSE-APACHE.txt' = $AccessKitLicenseApache
+    'AccessKit-LICENSE-MIT.txt' = $AccessKitLicenseMIT
+    'AccessKit-LICENSE.chromium.txt' = $AccessKitLicenseChromium
+    'AccessKit-AUTHORS.txt' = $AccessKitAuthors
+    'odin-accesskit-LICENSE.txt' = $AccessKitBindingLicense
+}
+$AccessKitDefaults = [ordered]@{
+    'AccessKit-LICENSE-APACHE.txt' = Join-Path $AccessKitRoot 'LICENSE-APACHE'
+    'AccessKit-LICENSE-MIT.txt' = Join-Path $AccessKitRoot 'LICENSE-MIT'
+    'AccessKit-LICENSE.chromium.txt' = Join-Path $AccessKitRoot 'LICENSE.chromium'
+    'AccessKit-AUTHORS.txt' = Join-Path $AccessKitRoot 'AUTHORS'
+    'odin-accesskit-LICENSE.txt' = Join-Path $AccessKitBindingRoot 'LICENSE'
+}
+$HasExplicitAccessKit = @($AccessKitSources.Values | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) }).Count -gt 0
+$HasCachedAccessKit = Test-Path -LiteralPath $AccessKitRoot -PathType Container
+$AccessKitNotices = [ordered]@{}
+if ($HasExplicitAccessKit -or $HasCachedAccessKit) {
+    # Assign resolved paths back into the map below. Iterate a snapshot so
+    # PowerShell's OrderedDictionary enumerator is not invalidated by that.
+    foreach ($Name in @($AccessKitSources.Keys)) {
+        $Source = $AccessKitSources[$Name]
+        if ([string]::IsNullOrWhiteSpace([string]$Source)) { $Source = $AccessKitDefaults[$Name] }
+        try { $ResolvedSource = (Resolve-Path -LiteralPath $Source -ErrorAction Stop).Path }
+        catch { throw "Could not find required AccessKit package notice '$Name' at '$Source'. Build the app with this Alicorn checkout first or pass the matching notice path." }
+        if (-not (Test-Path -LiteralPath $ResolvedSource -PathType Leaf)) { throw "AccessKit package notice is not a file: '$ResolvedSource'." }
+        $AccessKitSources[$Name] = $ResolvedSource
+        if ($Name -notin @('AccessKit-LICENSE-APACHE.txt', 'AccessKit-LICENSE-MIT.txt')) { $AccessKitNotices[$Name] = $ResolvedSource }
+    }
+    $AccessKitLicenseApache = $AccessKitSources['AccessKit-LICENSE-APACHE.txt']
+    $AccessKitLicenseMIT = $AccessKitSources['AccessKit-LICENSE-MIT.txt']
 }
 if ([string]::IsNullOrWhiteSpace($SDLVersion)) {
     if ($SDLLinkage -eq 'Static') {
@@ -389,6 +423,17 @@ if (-not [string]::IsNullOrWhiteSpace($WgpuLinkage)) {
         $WgpuNativeManifest.sha256 = (Get-FileHash -LiteralPath $WgpuArtifact -Algorithm SHA256).Hash.ToLowerInvariant()
     }
 }
+$AccessKitArchivePath = Join-Path $RepoRoot '.deps\accesskit\accesskit-c-0.23.1.zip'
+$AccessKitArchiveSha256 = $null
+if (Test-Path -LiteralPath $AccessKitArchivePath -PathType Leaf) {
+    $AccessKitArchiveSha256 = (Get-FileHash -LiteralPath $AccessKitArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    $ExpectedAccessKitArchiveSha256 = '35b7ca8a6f1e038b5da35e1e9e5a0adaed9bfcf21e1496d29598fbbadcc7043f'
+    if ($AccessKitArchiveSha256 -ne $ExpectedAccessKitArchiveSha256) {
+        throw "Cached AccessKit archive failed its pinned SHA-256 check: expected $ExpectedAccessKitArchiveSha256, got $AccessKitArchiveSha256."
+    }
+}
+$AccessKitPinPath = Join-Path $RepoRoot 'dependencies\odin-accesskit.json'
+$AccessKitPin = if (Test-Path -LiteralPath $AccessKitPinPath -PathType Leaf) { Get-Content -LiteralPath $AccessKitPinPath -Raw | ConvertFrom-Json } else { $null }
 $Manifest = [ordered]@{
     schema = 1
     application = [ordered]@{
@@ -415,6 +460,15 @@ $Manifest = [ordered]@{
         accesskit = $(if (-not [string]::IsNullOrWhiteSpace($AccessKitLicenseApache)) {
             [ordered]@{
                 version='0.23.1'
+                archive=$(if ($AccessKitArchiveSha256) {
+                    [ordered]@{
+                        url='https://github.com/AccessKit/accesskit-c/releases/download/0.23.1/accesskit-c-0.23.1.zip'
+                        sha256=$AccessKitArchiveSha256
+                    }
+                } else { $null })
+                binding=$(if ($null -ne $AccessKitPin) {
+                    [ordered]@{ repository=$AccessKitPin.repository; commit=$AccessKitPin.commit }
+                } else { $null })
                 licenses=@(
                     [ordered]@{ path='AccessKit-LICENSE-APACHE.txt'; sha256=(Get-FileHash -LiteralPath (Join-Path $PackageRoot 'AccessKit-LICENSE-APACHE.txt') -Algorithm SHA256).Hash.ToLowerInvariant() },
                     [ordered]@{ path='AccessKit-LICENSE-MIT.txt'; sha256=(Get-FileHash -LiteralPath (Join-Path $PackageRoot 'AccessKit-LICENSE-MIT.txt') -Algorithm SHA256).Hash.ToLowerInvariant() }

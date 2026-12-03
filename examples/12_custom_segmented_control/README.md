@@ -4,10 +4,14 @@ This is a standalone third-party control package. It imports only
 `alicorn:runtime` and `alicorn:ui`; it does not read `Runtime` storage, call
 private layout or paint functions, or edit Alicorn source.
 
-Run it from any working directory through the repository runner:
+Build it as an external application from the Alicorn source directory:
 
 ```sh
-./tools/run_example.sh 12_custom_segmented_control
+sh tools/build_consumer.sh --app examples/12_custom_segmented_control
+```
+
+```powershell
+.\tools\build_consumer.ps1 -App examples\12_custom_segmented_control
 ```
 
 The package owns the track and segment surfaces, shapes, label styling, hover

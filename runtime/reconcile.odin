@@ -577,6 +577,7 @@ copy_node_description :: proc(
 	node.color = d.color
 	node.color_theme_resolved = d.color_theme_resolved
 	node.paint_background = d.paint_background
+	surface_presence_changed := node.has_semantic_surface != semantic_surface_style.defined
 	if semantic_surface_style.defined {
 		rt.semantic_surfaces[node.id] = semantic_surface_style
 	} else {
@@ -593,7 +594,12 @@ copy_node_description :: proc(
 		delete_key(&rt.visual_parts, node.id)
 	}
 	node.has_visual_part = visual_part.defined
-	if d.kind != .Button && d.kind != .Text_Field && d.kind != .Scroll_Region && !semantic_surface_style.defined {
+	// A computed style belongs to the family implied by the node's kind and
+	// semantic surface (#260 follow-up). Drop it only when that ownership
+	// changes; a cache hit also requires a matching family, provenance and
+	// dependency generations, so an entry kept across descriptions of the same
+	// kind cannot be reused for different inputs. Retirement drops the rest.
+	if kind_changed || surface_presence_changed {
 		delete_key(&rt.computed_styles, node.id)
 	}
 	node.paint_value = d.paint_value
@@ -990,16 +996,20 @@ apply_description_reuse_tail :: proc(
 		}
 		node.semantic_id = d.semantic_id
 		if !adaptive_node_has_alternative_ancestor(rt, node.id) {
-			semantic_sync_node(rt, node, item.semantic, previous_semantic_id)
+			rt.stats.semantic_reuse_sync_attempts += 1
+			if semantic_reuse_unchanged(rt, node, item.semantic, previous_semantic_id) {
+				rt.stats.semantic_reuse_sync_skipped += 1
+			} else {
+				semantic_sync_node(rt, node, item.semantic, previous_semantic_id)
+			}
 		}
 		node.semantic_published = item.semantic.role != .None
 	}
 	if d.region { region_index_add(rt, d.id, d.label) }
 	reconcile_set_pointer_hit_shape(rt, d.id, item.pointer_hit_shape)
 	grid_tracks_copy_retained(rt, node, item)
-	if d.kind != .Button && d.kind != .Text_Field && d.kind != .Scroll_Region && !item.semantic_surface_style.defined {
-		delete_key(&rt.computed_styles, node.id)
-	}
+	// Exact reuse proves the kind and semantic surface are unchanged, so the
+	// computed-style owner is unchanged and there is nothing to drop.
 	restore_apply_description_request(rt, node, d)
 }
 
@@ -1168,7 +1178,7 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 	text_run_destroy(&node.text_run)
 	clear_text_composition(node, rt.persistent_allocator)
 	release_node_strings(node, rt.persistent_allocator)
-	free(node, allocator=rt.persistent_allocator)
+	persistent_free_object(rt, node)
 	rt.stats.nodes_retired += 1
 	record_trace(rt, .Retire, id, "retained subtree disappeared")
 }
@@ -1233,6 +1243,9 @@ reconcile :: proc(rt: ^Runtime) {
 		}
 	}
 	if structure_match { rt.stats.structure_sequence_matches += 1 }
+	semantic_pass_start_generation := rt.semantic_publication_generation
+	rt.semantic_reuse_pass_ready = structure_match && !rt.semantic_reuse_fast_path_disabled &&
+		rt.semantic_reuse_clean_generation != 0 && rt.semantic_reuse_clean_generation == semantic_pass_start_generation
 
 	// The desired map is only read by retirement and the percentage-width
 	// prune. Both are unreachable when the sequence is exact and no percentage
@@ -1278,6 +1291,9 @@ reconcile :: proc(rt: ^Runtime) {
 		rt.stats.reconcile_nodes_visited += 1
 		rt.stats.stage_visits[.Reconcile] += 1
 		node, exists := rt.nodes[d.id]
+		// Whether the previous description made this node a region: only those
+		// nodes can own a region appearance revision to drop.
+		prior_region := exists && node.region
 		if !exists {
 			node = new(Node, allocator=rt.persistent_allocator)
 			node.id = d.id
@@ -1403,7 +1419,7 @@ reconcile :: proc(rt: ^Runtime) {
 			rt.region_appearance_revisions[d.id] = item.region_appearance_revision
 		} else {
 			node.region_cached = false
-			delete_key(&rt.region_appearance_revisions, d.id)
+			if prior_region { delete_key(&rt.region_appearance_revisions, d.id) }
 		}
 	}
 	if desired != nil { layout_percent_width_prune_explicit(rt, desired) }
@@ -1542,6 +1558,13 @@ reconcile :: proc(rt: ^Runtime) {
 	semantic_keyboard_focus_refresh(rt)
 	semantic_prune_touched_collections(rt)
 	semantic_commit(rt)
+	// A pass that changed no publication resolved every parent under one
+	// publication state; the next structure-matching pass may rely on it.
+	rt.semantic_reuse_clean_generation = 0
+	if rt.semantic_publication_generation == semantic_pass_start_generation {
+		rt.semantic_reuse_clean_generation = semantic_pass_start_generation
+	}
+	rt.semantic_reuse_pass_ready = false
 	perf_add_mark(rt, .Semantic_Sync, semantic_mark)
 	// Declarative motion is applied only after the complete current subtree has
 	// been reconciled, so Reveal can enforce its decorative-only contract and
@@ -1633,7 +1656,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 		text_run_destroy(&node.text_run)
 		clear_text_composition(node, rt.persistent_allocator)
 		release_node_strings(node, rt.persistent_allocator)
-		free(node, allocator=rt.persistent_allocator)
+		persistent_free_object(rt, node)
 	}
 	delete(rt.nodes)
 	delete(rt.region_appearance_revisions)
@@ -1650,7 +1673,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	if rt.motion_owners != nil {
 		for _, owner in rt.motion_owners {
 			if owner.style_transition != nil {
-				free(owner.style_transition, allocator=rt.persistent_allocator)
+				persistent_free_object(rt, owner.style_transition)
 			}
 		}
 		delete(rt.motion_owners)
@@ -1666,7 +1689,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	delete(rt.interaction_semantic_actions)
 	delete(rt.interaction_after_frame)
 	delete(rt.dispatching_after_frame)
-	for _, state in rt.restore_controls { free(state, allocator=rt.persistent_allocator) }
+	for _, state in rt.restore_controls { persistent_free_object(rt, state) }
 	delete(rt.restore_controls)
 	delete(rt.measure_states)
 	when MEASURE_REQUEST_TRACE_ENABLED { delete(rt.measure_request_trace.Events) }

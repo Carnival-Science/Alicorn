@@ -158,10 +158,180 @@ source archive and checksum sidecar.
 ## Follow-up boundary
 
 The source distribution is deterministic; native application binaries are
-still toolchain- and host-dependent. The AccessKit bootstrap's 350 MB expanded
-first-install cache is the clearest remaining consumer setup cost. Reduce it
-only through a separately validated upstream-aware extraction/cache change.
-Hosted Windows and macOS external-consumer jobs provide ongoing cross-platform
-acceptance; a local Windows desktop was not available for a manual launch in
-this run. WebGPU remains opt-in and is compile-checked as a browser entry
-point; no WebGPU dependency is pulled into the default SDL_GPU path.
+still toolchain- and host-dependent. The AccessKit cache follow-up below reduces
+the macOS arm64 cache while retaining the complete verified ZIP for offline
+rebuilds. Hosted Windows and macOS external-consumer jobs provide ongoing
+cross-platform acceptance; a local Windows desktop was not available for a
+manual launch in this run. WebGPU remains opt-in and is compile-checked as a
+browser entry point; no WebGPU dependency is pulled into the default SDL_GPU
+path.
+
+## M2 authoring material (2026-12-02)
+
+The independent #216 audio-control trial found that the repository skill and
+complete component examples should be available from the reduced source
+archive. The archive now includes the version-matched
+`.agents/skills/alicorn-odin-ui/SKILL.md`, `docs/component-authoring.md`, and
+the complete Alicorn-only `examples/12_custom_segmented_control` and
+`examples/18_composable_select_parts` packages. It includes their five focused
+`testui` test files as explicit exceptions to the general test-source filter;
+the file manifest names the examples and test exceptions. The reproducible
+archive at source revision `4ffc006272428448f4d2903d1406293f21e0b4ed` contains
+477 files, 19,370,375 expanded bytes and 4,275,268 compressed bytes (SHA-256
+`f1c51c981d0a2282e813eccb4bced4fc3a7fcfcbbf566c6e6b075dd7555c43b9`). Both
+example suites passed from the extracted archive: 6/6 test functions for
+example 12 and 16/16 for example 18. The Control Gallery stays in the full
+repository because it imports AliKit, which remains a separate optional
+dependency. Trial logs, acceptance harnesses, screenshots, and other
+`docs/validation` research artifacts remain outside the consumer archive.
+
+
+## M3 consumer follow-up (2026-12-02)
+
+The current worktree adds an archive-compatible Getting Started page, consumer
+recipes, a consumer component-authoring guide, and external packaging defaults.
+The repository skill and the complete example/test bundle from the independent
+#216 authoring trial landed on `master` during this work; those changes were
+preserved and rebased before continuing. The website's first-app page and
+requirements page now direct application developers to the reduced package and
+keep full maintainer setup separate. The current v0.2.4 release predates the
+archive job and has no source-package assets, so the site directs developers to
+the latest successful workflow artifact until the next release publishes the
+versioned archive.
+
+### AccessKit selective extraction
+
+A follow-up in the standalone [`odin-accesskit` binding](https://github.com/samanshaiza004/odin-accesskit/commit/c66130c1b021e175a1dc2df5352f2218dea44372) keeps downloading and SHA-256 verifying the complete upstream AccessKit C 0.23.1 ZIP, but expands only the active host library, `include/accesskit.h`, and `LICENSE-APACHE`, `LICENSE-MIT`, `LICENSE.chromium`, and `AUTHORS`. The complete archive remains in cache so offline rebuilds and later target selection continue to work. Alicorn's dependency pin now names the exact binding commit.
+
+On macOS arm64, full extraction plus the retained ZIP used 365,369,478 logical bytes. The host library/header/notices plus the same retained ZIP use 77,118,981 bytes: a 78.9% cache reduction. The extracted host-specific files are 10,158,322 bytes versus 298,408,819 bytes for all archive members. `du` block-allocated observations are recorded separately in [the AccessKit cache report](issue-281-accesskit-cache.md). The follow-up report adds exact Windows/Linux ZIP-entry sizes; native Windows and Linux allocated-disk measurements remain outstanding.
+
+The AccessKit binding's ABI check, 8 Odin tests, external consumer check, and macOS native smoke all passed against the selected extraction. A corrupted archive was rejected by its pinned digest, and a second target was extracted offline from the retained ZIP. The updated PowerShell bootstrap then passed the hosted Windows clean-consumer build. An earlier full Alicorn `tools/test.sh` run, before the final rebase onto current `master`, passed AccessKit's ABI/binding checks, the 636-test foundation binary, and the 6 host-font tests, then stopped while launching native SDL3 host tests because the optional `libwgpu_native.dylib` is absent from the installed Odin toolchain. UI, Gallery, and TestUI suites later in that run were not reached. This is an environment dependency failure, not a passing full-suite result.
+
+### Prior archive-only consumer run
+
+At source revision `4d5bf59b4b57b602c699401f0964c690cbca8bff`, rebased on the
+current `master` including the concurrent #260 work, the archive builder
+produced two identical files: 4,413,081 compressed bytes, SHA-256
+`2c4548922689d71b2aaa9f440d30dfc01391b614bde57d5ae9f46acd0431ff24`, 487
+selected source files plus the manifest, and 19,542,686 expanded member bytes.
+Extraction contained the authoring skill, the actual `grow-allocation.svg`
+layout illustration, complete component examples and tests, but neither `.git`
+nor `.deps`.
+
+A fresh Hello application was copied outside that extracted archive. Its first
+build started with no dependency cache; the cold build downloaded the pinned
+AccessKit binding and checksum-verified archive and completed in 8.47 seconds.
+The second build completed in 5.25 seconds with HTTP/HTTPS proxies pointed at
+localhost, demonstrating warm offline rebuilding. `odin check` passed for
+public TestUI, optional emoji, and browser UI (`js_wasm32`); it supplied the
+archive's pinned AccessKit and AccessKit-C Odin collection paths. The bundled
+segmented-control example's 6 tests and composable-Select example's 16 tests
+also passed. The consumer workflow now supplies those same explicit collection
+paths to its checks on macOS and Windows.
+
+The reduced-cache macOS arm64 build populated 76,792 KiB under `.deps` by
+`du -sk`: 66,204 KiB for the retained verified ZIP, 9,936 KiB for selected
+host files, and 652 KiB for the pinned binding checkout. This is disk-block
+usage, distinct from the logical-byte comparison above; the figures describe
+the active Mac target and do not include the compiler or SDL.
+
+The resulting external executable packaged into an 11-file ad-hoc-signed,
+not-notarized `.app` with 11,877,026 payload bytes. The package manifest adds
+5,392 bytes; together the package directory contains 11,882,418 file bytes.
+Automatic dependency discovery recorded Homebrew SDL 3.4.20, its runtime hash,
+the AccessKit archive hash and binding commit, and all SDL, AccessKit, binding
+and Reicon notices.
+`otool -L` showed the packaged executable linking SDL through `@rpath` and
+otherwise using system libraries. Opening the `.app` through macOS Launch
+Services displayed the Hello window, and clicking its button changed the
+accessible label from `Count: 0` to `Count: 1`. A shell-launched headless
+process cannot provide SDL with a video display in this environment, so that
+is not reported as a headless smoke pass; the app was instead interactively
+opened and checked on the desktop. A new startup-latency measurement was not
+taken.
+
+Reproduce the source archive and downstream build with:
+
+```sh
+python3 tools/package_consumer_source.py \
+  --revision 4d5bf59b4b57b602c699401f0964c690cbca8bff \
+  --output /tmp/alicorn-consumer.tar.gz
+tar -xzf /tmp/alicorn-consumer.tar.gz -C /tmp/alicorn-consumer
+mkdir -p /tmp/alicorn-hello
+cp /tmp/alicorn-consumer/alicorn/examples/01_hello/main.odin /tmp/alicorn-hello/
+cp /tmp/alicorn-consumer/alicorn/examples/01_hello/package.json /tmp/alicorn-hello/
+sh /tmp/alicorn-consumer/alicorn/tools/build_consumer.sh \
+  --app /tmp/alicorn-hello --odin /path/to/pinned/odin
+```
+
+At the preceding candidate, hosted Windows PowerShell and native package
+workflows were still pending. Those checks and a downstream application check
+are recorded below.
+
+### Final hosted and downstream acceptance (2026-12-03)
+
+The Windows package script was corrected in commit
+`a1e6bad6c1b2b231f7d0383ab9b0719c97bfacd7`. It had mutated an
+`OrderedDictionary` while enumerating its live key collection; iterating a
+snapshot fixes the Windows-only packaging exception. The source archive was
+generated twice from this revision and compared byte-for-byte:
+
+| Measure | `a1e6bad6` consumer archive |
+| --- | ---: |
+| Compressed source | 4,413,182 B / 4.21 MiB |
+| Expanded source + manifest | 19,542,840 B / 18.64 MiB |
+| Source files + manifest | 487 + 1 |
+| SHA-256 | `902c87b28a41ec7e059eb5748347f0d6bd724c817e4913c72f8848d0dde459e6` |
+| Reduction versus M0 full-master compressed source | 73.17% |
+
+The archive contains the authoring skill, included public docs and layout art,
+both complete component recipes and tests, and no `.git` or `.deps`. The
+compressed-size reduction is measured against the M0 full-master archive, not
+a local dependency cache.
+
+The [consumer distribution run](https://github.com/Carnival-Science/Alicorn/actions/runs/47045492676)
+passed its reproducible archive job and both external-consumer jobs. Windows
+and macOS extracted the archive without a source checkout or prepared
+dependency cache, built an external Hello app, rebuilt offline, checked
+public/optional entry points, and packaged/smoke-tested the app. The macOS job
+built checksum-pinned SDL 3.4.20. The [native packaging run](https://github.com/Carnival-Science/Alicorn/actions/runs/47045492686)
+passed Windows static-SDL packaging and macOS static/shared-SDL packaging,
+audits, and smoke tests. Local tests after the Windows fix passed: 5
+consumer-distribution tests and 19 macOS packager tests.
+
+An additional downstream check used the Scratchpad dogfood worktree at
+`a6959be027d354246a4bb3ba52669b559e1b04cd` (one pre-existing untracked
+research note was preserved), its exact Alicorn lock
+`d6f824592b57bd960b7fc091641b8a75c42f5d6e`, and Caliber
+`197cd964cc7265bc60df599a6b8562eac7c75f3a`, with Odin
+`dev-2026-11:9a6991685` on macOS arm64. Scratchpad's Go/backend tests, Caliber
+bridge tests, and Alicorn frontend type check passed. `alicorn-dev build
+--release` produced a 7.9 MiB arm64 Mach-O executable. Its frontend test
+package ran 240 tests, of which 5 failed in titlebar geometry, editor
+caret-placement, and button-intent expectations; this older worktree's full
+test gate is therefore not accepted. The package command built pinned SDL
+3.4.18 and then stopped while staging the Odin license: this Homebrew compiler
+path places `LICENSE` in its Cellar root, while that Scratchpad packager looked
+beside `/opt/homebrew/bin/odin`. No Scratchpad source files were changed. Its
+primary checkout has active uncommitted work and was intentionally left
+untouched. These failures are not attributed to the Alicorn source
+distribution.
+
+The current Alicorn foundation run also has a separate Windows headless
+failure in its `js_wasm32` check (`core:os` unsupported and
+`do_level_header` undeclared). The external consumer's browser entry-point
+check passed; this foundation failure is not attributed to #281. The local
+full `tools/test.sh` limitation described above also remains an environment
+failure because this Odin installation lacks `libwgpu_native.dylib`.
+
+### Remaining acceptance
+
+Keep #281 open. The clean external Hello build/offline/package path passes on
+hosted Windows and macOS. Remaining acceptance is a native Linux consumer
+build/run/test and allocated-cache measurement, plus a downstream application
+whose existing tests and packaging complete without the older Scratchpad
+worktree failures above. Target-specific AccessKit logical sizes are
+documented in [the cache report](issue-281-accesskit-cache.md); native Windows
+and Linux allocated-disk measurements remain outstanding. A local Windows
+desktop was unavailable for manual launch. The consumer archive and default
+SDL_GPU path remain independent of optional WebGPU and AliKit dependencies.

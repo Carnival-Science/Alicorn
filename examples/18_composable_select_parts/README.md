@@ -6,14 +6,14 @@ It is intentionally **not** a runtime framework change: the stock
 the opposite direction: applications can copy, edit, and extend a select with
 their own rows, icons, badges, trigger visuals, and app-specific data shaping.
 
-Run it from the repository root:
+Build it as an external application from the Alicorn source directory:
 
 ```sh
-./tools/run_example.sh 18_composable_select_parts
+sh tools/build_consumer.sh --app examples/18_composable_select_parts
 ```
 
 ```powershell
-.\tools\run_example.ps1 -Example 18_composable_select_parts
+.\tools\build_consumer.ps1 -App examples\18_composable_select_parts
 ```
 
 The package theme JSON is embedded beside the package, so the executable does
@@ -119,6 +119,7 @@ case-insensitive Unicode prefix matching, duplicate/malformed group rejection,
 stable instance/key identity, the bounded recent ring, and recipe/theme
 contract validation.
 
-`pilot_test.odin` runs the stock and parts controls through the same scripted
-turns for the GO/NO-GO measurement in
-[docs/validation/issue-218-parts-pilot-2026-11-21.md](../../docs/validation/issue-218-parts-pilot-2026-11-21.md).
+The full Alicorn checkout contains additional TestUI fixtures for stock/parts
+parity and the extraction pilot. The reduced consumer archive keeps this
+complete runnable component and public TestUI, but omits the internal pilot
+fixtures and research records.

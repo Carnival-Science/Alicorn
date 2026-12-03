@@ -14,7 +14,11 @@ changelogs.
   while excluding research, validation, benchmarks, and internal test sources.
   Add a small external-app build helper for shell and PowerShell. Native package
   manifests now read the pinned consumer source revision when a release archive
-  has no `.git` metadata.
+  has no `.git` metadata. Make consumer onboarding the primary Getting Started
+  path, include archive-compatible component guidance and recipes, and reduce
+  the pinned AccessKit cache by extracting only the current host library,
+  contract header, and required notices while retaining the verified ZIP for
+  offline builds.
 
 ### Fixed
 
@@ -25,6 +29,13 @@ changelogs.
   `on_wake` handler. Sliders with an application-assigned semantic ID retain
   the application request-queue contract. Low-level Runtime users also retain
   that explicit queue behavior.
+- **Persistent memory accounting under churn.** Retired nodes and other
+  per-object state are freed with their size, so
+  `persistent_requested_bytes_live` no longer grows with every retirement.
+- **Identity hash collisions ([#283](https://github.com/Carnival-Science/Alicorn/issues/283)).**
+  A repeated node identity is verified against the real first declaration; a
+  true 64-bit collision is reported as such with both declarations' own
+  sites, keys and labels instead of being described as a same-site duplicate.
 - **Stale placement after a measurement-only change in clamped fit-content
   ([#265](https://github.com/Carnival-Science/Alicorn/issues/265)).** A
   text-scale or other dependency change could leave text inside a clamped
@@ -39,6 +50,19 @@ changelogs.
   Pending descriptions are filled in place and iterated by reference instead of
   copied per node, about 10% faster on ordinary root rebuilds at 18k nodes and
   13.5% faster on Scratchpad's unchanged Settings rebuilds.
+- **Sidecar cleanup and pending-buffer retention ([#260](https://github.com/Carnival-Science/Alicorn/issues/260)).**
+  Computed styles and region appearance revisions are dropped on ownership
+  transitions instead of on every description, so checkbox and slider styles
+  stay cached. The pending description buffer releases growth slack and
+  capacity left by a shrunken tree after a short window: a steady 18k-node
+  tree retains 17 MB less, with unchanged peak memory and CPU.
+- **Semantic synchronization on reused descriptions ([#284](https://github.com/Carnival-Science/Alicorn/issues/284)).**
+  Unchanged ordinary controls skip re-synchronizing semantics when their
+  entity already matches and no semantic publication or structure changed;
+  entity lookups no longer copy entities. Semantic snapshots and update
+  streams are identical to the reference path. Unchanged root rebuilds at 18k
+  nodes are about 8% faster, the mixer workload 13%, and Scratchpad's
+  unchanged Settings rebuild 15%.
 - **Identity generation ([#283](https://github.com/Carnival-Science/Alicorn/issues/283)).**
   Source-site file and component hashes are memoized exactly, and the
   per-pass identity map keeps only the label and node kind of each first

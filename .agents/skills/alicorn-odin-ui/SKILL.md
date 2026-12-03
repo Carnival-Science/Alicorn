@@ -26,10 +26,10 @@ repository's versioned public docs and complete examples define the API.
 | Need | Start here |
 | --- | --- |
 | Standard control | Use Alicorn's one-call control and the matching recipe in `docs/recipes.md`. |
-| Restyle a control | Keep its built-in behavior; change its typed recipe, style, or registered theme. See Control Gallery `treatments.odin` and `motion_themes.odin`. |
+| Restyle a control | Keep its built-in behavior; change its typed recipe, style, or registered theme. Use `docs/themes.md`; the full-repository Control Gallery `treatments.odin` and `motion_themes.odin` show complete appearances. |
 | Customize anatomy | Compose public visual parts around the existing control owner. See `examples/12_custom_segmented_control/` and `examples/18_composable_select_parts/`. |
-| Add a distinct behavior | Use ordinary Odin state and public interaction scopes. Read the complete rotary/playhead implementation in `examples/08_control_gallery/rotary.odin` and `workbench.odin`. |
-| Need a higher-level reusable part | Check optional AliKit at the application's pinned revision. Start with `examples/08_control_gallery/alikit_showcase.odin` and its README for the exact source pin, then read the matching AliKit component guide and source. Alicorn does not depend on AliKit. |
+| Add a distinct behavior | Use ordinary Odin state and public interaction scopes. The complete rotary/playhead implementation is in the full-repository Control Gallery; the reduced consumer archive includes the complete custom Select and segmented-control examples. |
+| Need a higher-level reusable part | Check optional AliKit at the application's pinned revision. In a full repository checkout, start with `examples/08_control_gallery/alikit_showcase.odin` and its README for the exact source pin, then read the matching AliKit component guide and source. The reduced consumer archive omits AliKit; use the consumer application's own lock. Alicorn does not depend on AliKit. |
 
 Keep one-call controls canonical when they fit. Copy the full package when a
 recipe is an excerpt; imports, state lifetime, theme registration, teardown,
@@ -41,6 +41,10 @@ host hooks, and tests are part of a working example.
    ephemeral interaction state by pointer when the caller owns its lifetime.
    Derive retained keys and semantic IDs from stable data keys, never the
    current array position.
+   Prefer the simplest state representation that meets the contract. Separate
+   state, configuration, style, and behavior when their lifetimes or reuse
+   justify it; do not add a wrapper or parallel state store as mandatory
+   boilerplate.
 2. Compose with direct `ui.row`, `ui.column`, `ui.panel`, `ui.layout`, and
    other documented scopes. Follow `docs/layout.md`; deferred layout scopes
    must open where their children are described. Use the documented fit,
@@ -97,19 +101,26 @@ host hooks, and tests are part of a working example.
 - `docs/component-authoring.md` — responsibility split, component contract,
   extraction rule, complete Select and segmented-control examples.
 - `docs/layout.md` — problem-first layout guide and runnable specimens.
-- `examples/08_control_gallery/` — built-in controls, themes, captured custom
-  interactions, accessibility actions, motion and native review flags.
+- `examples/08_control_gallery/` — in the full repository, built-in controls,
+  themes, custom interactions, accessibility actions, motion and native review
+  flags. The reduced consumer archive omits it because the Gallery imports
+  optional AliKit; the archive includes the complete, Alicorn-only examples
+  below.
 - `examples/12_custom_segmented_control/` — complete third-party control with
-  stable semantic identity, two presentations, theme contract and tests.
+  stable semantic identity, two presentations, theme contract and tests; this
+  copyable example is included in the reduced consumer archive.
 - `examples/18_composable_select_parts/` — complete public-API Select parts
-  implementation and interaction tests.
-- `examples/08_control_gallery/alikit_showcase.odin` and its README — runnable
-  consumer usage against the pinned AliKit packages; follow the consumer lock
-  before copying any AliKit source.
+  implementation and interaction tests; this copyable example is included in
+  the reduced consumer archive.
+- `examples/08_control_gallery/alikit_showcase.odin` and its README — full
+  repository references for runnable usage against pinned AliKit packages;
+  follow the consumer app's lock before copying any AliKit source. Neither file
+  is in the reduced consumer archive.
 - `testui/README.md` and `docs/reference.md` — deterministic harness and
   semantic/pattern-check contracts.
-- `docs/validation/issue-181-control-gallery-2026-12-01.md` — native Gallery
-  screenshots and capture method; `docs/application-mutation-diagnostics.md`
-  — runtime work diagnosis.
+- `docs/application-mutation-diagnostics.md` — runtime work diagnosis, included
+  in the reduced consumer archive. The native Gallery screenshot record at
+  `docs/validation/issue-181-control-gallery-2026-12-01.md` is full-repository
+  validation material.
 - AliKit component pages and source — optional components at the consumer's
   pinned AliKit revision. Do not use a moving checkout as a version contract.

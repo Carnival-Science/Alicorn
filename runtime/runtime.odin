@@ -1699,6 +1699,10 @@ Node :: struct {
 	// removal/repair tail, because the semantic descriptor is not part of the
 	// retained visual description.
 	semantic_published: bool,
+	// semantic_parent_implicit records that the last full semantic sync
+	// resolved this node's semantic parent from its visual ancestors rather
+	// than from an explicit parent or collection (#284).
+	semantic_parent_implicit: bool,
 	// has_semantic_surface / has_visual_part mirror the optional style sidecar
 	// maps so the reuse gate can skip their lookups for the ordinary node.
 	has_semantic_surface: bool,
@@ -2170,6 +2174,14 @@ Frame_Stats :: struct {
 	hit_index_updates: u64,
 	semantic_descriptions_emitted: u64,
 	semantic_entities_resolved: u64,
+	// Pending-buffer capacity trims (#260 memory pilot).
+	pending_buffer_trims: u64,
+	// Issue #284: reuse-path semantic sync attempts, the attempts proven
+	// unchanged and skipped, and visual-ancestor steps taken while resolving
+	// implicit semantic parents.
+	semantic_reuse_sync_attempts: u64,
+	semantic_reuse_sync_skipped: u64,
+	semantic_parent_walk_steps: u64,
 	semantic_structure_changes: u64,
 	semantic_property_changes: u64,
 	semantic_projection_nodes_added: u64,
@@ -2331,6 +2343,22 @@ Runtime :: struct {
 	surface_top_edge_links: map[Node_ID]Node_ID,
 	visual_parts: map[Node_ID]Visual_Part_Style,
 	semantic_entities: map[Semantic_ID]Semantic_Entity,
+	// Pending-buffer retention window (#260 memory pilot): the largest
+	// description and the number of described frames in the current window.
+	pending_retention_peak: int,
+	pending_retention_frames: int,
+	// Issue #284 reuse-path semantic fast path. The publication generation
+	// advances whenever an entity is added, removed or bound to a different
+	// visual node, the only changes that can alter another node's implicit
+	// semantic parent. clean_generation is the generation of the last
+	// reconcile pass that changed no publication (0: none). A pass whose
+	// structure matches and that starts at the clean generation may skip
+	// re-synchronizing ordinary controls whose entity already matches.
+	semantic_publication_generation: u64,
+	semantic_reuse_clean_generation: u64,
+	semantic_reuse_pass_ready: bool,
+	// Forces every reused node through the reference semantic sync path.
+	semantic_reuse_fast_path_disabled: bool,
 	semantic_tree_orders: map[Node_ID]u64,
 	// Adaptive alternatives retain their authored semantic descriptors outside
 	// the per-frame pending buffer so retained-only constraint selection can
