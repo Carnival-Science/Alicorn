@@ -332,16 +332,56 @@ The run measured the AccessKit archive and selected extracted files separately f
 
 Current Scratchpad `main` was tested in an isolated clean clone at `4fa072334ec3b33a7bdc106e57fa0fd0530051c3`: all 262 frontend tests passed, along with the Go and Caliber bridge tests. The package attempt reproduced the Homebrew Odin license-path failure. The narrow fix resolves the Odin executable symlink and checks the resolved Cellar root; it was committed and pushed as [`a493aa8`](https://github.com/samanshaiza004/scratchpad/commit/a493aa8). Focused and full `cmd/alicorn-dev` Go tests passed, and the full macOS packaging command then produced `Scratchpad-v0.2.0-darwin-arm64` with signature verification and relocated-package smoke passing. This acceptance is separate from the older Scratchpad dogfood worktree's unrelated frontend failures described above.
 
-The standalone AccessKit binding now pins extracted cache files and repairs corruption from the verified archive. Alicorn's dependency pin is [`51b85cd3337a127eea4bad69522abc880df6b43e`](https://github.com/samanshaiza004/odin-accesskit/commit/51b85cd3337a127eea4bad69522abc880df6b43e). Binding CI passed on Windows x64, Linux x86_64, and macOS x86_64; macOS arm64 was queued when this report was updated. The independent archive-only authoring trial is still running.
+The standalone AccessKit binding now pins extracted cache files and repairs corruption from the verified archive. Alicorn's dependency pin is [`51b85cd3337a127eea4bad69522abc880df6b43e`](https://github.com/samanshaiza004/odin-accesskit/commit/51b85cd3337a127eea4bad69522abc880df6b43e). Binding CI passed on Windows x64, Linux x86_64, and macOS x86_64; its macOS arm64 job was cancelled while queued. The local macOS arm64 rerun passed the repair negative control, ABI check, all eight binding tests, external consumer and native smoke after directing Clang's module cache to a writable temporary directory.
 
-### Remaining acceptance
+### Final consumer acceptance (2026-12-03)
 
-Keep #281 open until the consumer workflow passes the macOS archive-only build,
-offline rebuild, and packaging against the updated AccessKit pin, the standalone
-binding's macOS arm64 job completes, and the independent archive-only authoring
-trial publishes its reproducible app and test results. Windows and Linux
-allocated-cache measurements and current-main downstream packaging are now
-recorded. The separate Windows foundation `js_wasm32` failure is tracked in
-[#287](https://github.com/Carnival-Science/Alicorn/issues/287). The consumer
-archive and default SDL_GPU path remain independent of optional WebGPU and
-AliKit dependencies.
+The final archive was generated from committed Alicorn revision
+`fa6a4fd0fea686f57782fc385b03e3af59733bd1`. Local generation produced 488
+members (487 selected source files plus the manifest), 19,542,971 expanded
+member bytes, and 4,413,260 compressed bytes. SHA-256:
+`fbe3e40277d86b8710f309e653988f06e08846d0cf4d89ec0a7f2c468e11c629`.
+This is a 73.2% compressed-source reduction against the measured M0 full-master
+archive. Hosted source-archive reproducibility and all three external-consumer
+jobs passed in [run 47132198059](https://github.com/Carnival-Science/Alicorn/actions/runs/47132198059): Linux built, rebuilt offline, ran its visible X11/Vulkan app; Windows built, rebuilt offline, packaged and smoke-tested; macOS built checksum-pinned SDL, rebuilt offline, packaged and smoke-tested. Each started from the uploaded consumer archive without `.git` or a prepared dependency cache.
+
+The archive-only authoring trial produced Cue Deck, a small native audio-level
+panel with a reusable `channel_strip`, caller-owned values, two visual
+treatments, built-in Slider semantics and two deterministic `testui` tests.
+The initial independent authoring used source archive revision
+`2ae6cb4011df78007f25a763adb4009e48fbf6a6`; the same external app was then
+rebuilt from the final archive above. On macOS arm64 with Odin
+`dev-2026-11:9a6991685`, the final-source cold build took 9.01 s with an empty
+app-local `.deps`; a warm rebuild with HTTP/HTTPS/ALL proxies pointed at
+localhost took 6.56 s. Both `testui` cases passed (34 ms). The current app-local
+cache used 65,708 KiB for the retained AccessKit ZIP, 9,936 KiB for selected
+files, and 668 KiB for the binding checkout (`du -sk`); these allocated values
+exclude Odin and SDL. This trial did not add AliKit as a dependency, consistent
+with AliKit remaining optional; current Scratchpad `main` separately supplies
+the real downstream AliKit consumer and its packaged application passed as
+described above.
+
+The final Cue Deck app bundle contained 11,907,501 file bytes and occupied
+11,664 KiB by `du -sk`. It was opened through macOS Launch Services and its
+Night/Paper appearance switch was exercised. A command-line package smoke
+could not run in this shell because SDL reported no video display; the
+hosted macOS consumer package smoke passed. The local installed Odin compiler
+was `dev-2026-11`, and its default link target was macOS 28.0 on a 27.2.1 host;
+the trial explicitly set `-mmacosx-version-min=13.0` through
+`ALICORN_SDL_LINK_FLAGS` before packaging so the declared 13.0 minimum matched
+the executable. This compiler-specific setting is recorded as a trial detail,
+not a new Alicorn build abstraction.
+
+The separate Windows foundation `js_wasm32` failure remains tracked in
+[#287](https://github.com/Carnival-Science/Alicorn/issues/287); it does not
+affect the passing external browser-entry-point compile or the SDL_GPU
+consumer path. Browser WebGPU failures remain in their existing workstream.
+
+### Decision
+
+The consumer distribution, target-specific AccessKit cache, external build and
+package path, current-main Scratchpad downstream check, and archive-only
+authoring trial meet #281's consumer contract. No further distribution
+infrastructure is proposed. Keep the Windows foundation WASM and browser
+WebGPU failures in their separate issues; they are not prerequisites for the
+default SDL_GPU consumer distribution.
