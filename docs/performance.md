@@ -7,6 +7,13 @@ limitations before using a number.
 
 ## Reports
 
+- [Ordinary-path campaign — cumulative report](benchmarks/ordinary-path-campaign-dec-2026-macos-arm64.md):
+  the original #260 source against the final campaign state (CPU, Scratchpad,
+  Acetate ruler and tracking-allocator memory), the full decisions ledger, and
+  the campaign conclusion.
+- [#260 sidecar cleanup and pending-buffer retention](research/issue-260-sidecar-and-pending-pilot.md):
+  ownership-tied computed-style and region-revision cleanup, the pending-buffer
+  retention window, and the sized-free accounting fix.
 - [Issue #284 — semantic synchronization locality](research/issue-284-semantic-sync.md):
   post-#283 semantic attribution, exact pointer lookups, and a reuse-path fast
   path for unchanged ordinary controls validated against the reference sync

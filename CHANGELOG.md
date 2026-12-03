@@ -25,6 +25,9 @@ changelogs.
   `on_wake` handler. Sliders with an application-assigned semantic ID retain
   the application request-queue contract. Low-level Runtime users also retain
   that explicit queue behavior.
+- **Persistent memory accounting under churn.** Retired nodes and other
+  per-object state are freed with their size, so
+  `persistent_requested_bytes_live` no longer grows with every retirement.
 - **Identity hash collisions ([#283](https://github.com/Carnival-Science/Alicorn/issues/283)).**
   A repeated node identity is verified against the real first declaration; a
   true 64-bit collision is reported as such with both declarations' own
@@ -43,6 +46,12 @@ changelogs.
   Pending descriptions are filled in place and iterated by reference instead of
   copied per node, about 10% faster on ordinary root rebuilds at 18k nodes and
   13.5% faster on Scratchpad's unchanged Settings rebuilds.
+- **Sidecar cleanup and pending-buffer retention ([#260](https://github.com/Carnival-Science/Alicorn/issues/260)).**
+  Computed styles and region appearance revisions are dropped on ownership
+  transitions instead of on every description, so checkbox and slider styles
+  stay cached. The pending description buffer releases growth slack and
+  capacity left by a shrunken tree after a short window: a steady 18k-node
+  tree retains 17 MB less, with unchanged peak memory and CPU.
 - **Semantic synchronization on reused descriptions ([#284](https://github.com/Carnival-Science/Alicorn/issues/284)).**
   Unchanged ordinary controls skip re-synchronizing semantics when their
   entity already matches and no semantic publication or structure changed;
