@@ -38,15 +38,18 @@ the smoke. The local Example 15 `js_wasm32` build and Node syntax check passed.
 Hosted execution is Chromium ANGLE/SwiftShader and does not claim physical
 browser-GPU coverage.
 
-On prior candidate `57546b0`, the local Windows
-`tools/test.ps1 -Odin C:\odin\odin.exe` suite passed with compiler
-`dev-2026-11-nightly:08539cd`, not the pinned `dev-2026-12-nightly:709b1cf`.
-On this candidate, the Example 17 `js_wasm32` build, all 15 `host/web` Odin
-tests, `tools/test_webgpu_ui_host.js`, `tools/test_accessibility_dom.js`,
-JavaScript syntax checks, and `git diff --check` passed. A full prescribed
-suite attempt stopped in AccessKit bootstrap before Alicorn tests because the
-sandbox denied .NET `File.Replace`; pinned-toolchain hosted CI supplies the
-full Windows/Linux/browser coverage recorded above.
+The local Windows `tools/test.ps1 -Odin C:\odin\odin.exe` suite passed on this
+code after rerunning with permission for AccessKit's generated-cache repair.
+The bootstrap repaired an extracted-library corruption from its verified
+archive; the ABI check, external consumer, UIA smoke, and Alicorn foundation
+suites all passed. The installed compiler is `dev-2026-11-nightly:08539cd`, not
+the pinned `dev-2026-12-nightly:709b1cf`, so hosted CI remains the pinned-
+toolchain evidence. The test runner emitted non-failing large-stack and
+memory-tracking diagnostics.
+
+The Example 17 `js_wasm32` build, all 15 `host/web` Odin tests,
+`tools/test_webgpu_ui_host.js`, `tools/test_accessibility_dom.js`, JavaScript
+syntax checks, and `git diff --check` also passed locally.
 
 ## Earlier candidate — `15525c0`
 
