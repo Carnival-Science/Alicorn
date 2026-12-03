@@ -7,16 +7,17 @@ index.
 
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
 on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 — in progress.
-The current migration branch head is `1c957e6`, which merges `master` through
-`c02042b`. Its renderer/host code candidate remains `2131773`; the merge adds
-current application tooling and integration changes. The full Windows
-`tools/test.ps1 -Odin C:\odin\odin.exe` suite passed on the merged tree,
-including the WASM package-boundary build. On this exact head, Windows
+The latest code-bearing integration checkpoint is merge commit `1c957e6`,
+which merges `master` through `c02042b`. Its renderer/host code candidate
+remains `2131773`; the merge adds current application tooling and integration
+changes. The current branch tip adds a documentation-only tracker refresh. The
+full Windows `tools/test.ps1 -Odin C:\odin\odin.exe` suite passed on the merged
+tree, including the WASM package-boundary build. On `1c957e6`, Windows
 foundation, Linux and browser WebGPU, icon reproducibility, Windows packaging,
-and Windows/Linux/source-archive consumer jobs have passed; macOS foundation,
-arm64 Metal, packaging, and consumer jobs were still queued at the latest
-check. See [PR #282](https://github.com/Carnival-Science/Alicorn/pull/282) for
-the exact run links and current statuses.
+and Windows/Linux/source-archive consumer jobs passed; macOS foundation,
+arm64 Metal, packaging, and consumer jobs were queued at the latest check.
+See [PR #282](https://github.com/Carnival-Science/Alicorn/pull/282) for the
+newest head and exact run links.
 
 The Chromium smoke validates clipboard round trips and Unicode composition.
 Its canvas resize test requires a surface reconfiguration and queue submission
