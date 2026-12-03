@@ -142,9 +142,10 @@ or text scale.
   trial. It includes the version-matched skill, component-authoring guide, and
   complete Alicorn-only examples 12 and 18 with their five focused test files.
   The extracted archive ran both suites: 6/6 tests for example 12 and 16/16
-  for example 18 passed. The archive has 477 files (19,369,814 expanded bytes;
-  4,275,126 compressed bytes; SHA-256
-  `0b4fff5a94c5909e3ac996c1344832c77d3b8b5004d62ad6890b775f19be2363`). The
+  for example 18 passed. The archive at source revision
+  `4ffc006272428448f4d2903d1406293f21e0b4ed` has 477 files (19,370,375
+  expanded bytes; 4,275,268 compressed bytes; SHA-256
+  `f1c51c981d0a2282e813eccb4bced4fc3a7fcfcbbf566c6e6b075dd7555c43b9`). The
   Control Gallery remains in the full repo because it imports optional AliKit;
   research captures and trial-only task artifacts remain excluded.
 - **#286:** Track keyboard modifier propagation as the single concrete API gap
