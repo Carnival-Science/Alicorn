@@ -162,17 +162,20 @@ async function main() {
     await page.evaluate(value => navigator.clipboard.writeText(value), clipboardInput);
     await clickSemanticButton('Read clipboard');
     await page.waitForFunction(
-      value => {
-        const text = document.querySelector('#alicorn-accessibility')?.textContent || '';
-        return text.includes('Clipboard read complete.') && text.includes(`Clipboard: ${value}`);
+      expected => {
+        const root = document.querySelector('#alicorn-accessibility');
+        const labels = [...(root?.querySelectorAll('[aria-label]') || [])]
+          .map(element => element.getAttribute('aria-label'));
+        return expected.every(label => labels.some(value => value.includes(label)));
       },
-      clipboardInput,
+      ['Clipboard read complete.', `Clipboard: ${clipboardInput}`],
       { timeout: 10000 },
     );
 
     await clickSemanticButton('Copy sample text');
     await page.waitForFunction(
-      () => document.querySelector('#alicorn-accessibility')?.textContent.includes('Clipboard write complete.'),
+      () => [...(document.querySelector('#alicorn-accessibility')?.querySelectorAll('[aria-label]') || [])]
+        .some(element => element.getAttribute('aria-label')?.includes('Clipboard write complete.')),
       null,
       { timeout: 10000 },
     );
