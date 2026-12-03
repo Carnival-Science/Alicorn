@@ -15,6 +15,9 @@ $Odin = Resolve-AlicornOdin -Requested $Odin
 $AccessKit = Get-AlicornAccessKit
 $Collections = Get-AlicornAppCollections -PackageRoot $Resolved.PackageRoot -AlicornRoot $AlicornRoot -AliKitRoot $AliKitRoot
 $RendererArgs = Get-AlicornRendererArguments -Arguments $OdinArgs -WebGPU:$WebGPU
-$CompilerArgs = @('check') + @($Resolved.OdinTarget) + $Collections + @($AccessKit.CompilerArguments) + @('-no-entry-point') + $RendererArgs
+# Odin's check command validates source and collections but does not link, so
+# it rejects the linker-only flags returned by the AccessKit bootstrap.
+$CheckAccessKitArguments = @($AccessKit.CompilerArguments | Where-Object { $_ -notlike '-extra-linker-flags:*' })
+$CompilerArgs = @('check') + @($Resolved.OdinTarget) + $Collections + $CheckAccessKitArguments + @('-no-entry-point') + $RendererArgs
 & $Odin @CompilerArgs
 exit $LASTEXITCODE

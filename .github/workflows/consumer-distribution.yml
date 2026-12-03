@@ -152,18 +152,6 @@ jobs:
           Copy-Item (Join-Path $env:ALICORN_ROOT 'examples/01_hello/package.json') (Join-Path $app 'package.json')
           "EXTERNAL_APP=$app" >> $env:GITHUB_ENV
 
-      - name: Validate public application entry points
-        if: runner.os == 'macOS'
-        shell: bash
-        run: python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
-
-      - name: Validate public application entry points
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          python (Join-Path $env:ALICORN_ROOT 'tools/test_application_tools.py') --odin (Get-Command odin).Source
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-
       - name: Build external application from a clean dependency state
         if: runner.os == 'macOS'
         shell: bash
@@ -235,6 +223,18 @@ jobs:
               }
               Write-Host "ACCESSKIT_CACHE name=$($entry.Name) files=$($files.Count) logical_bytes=$logical allocated_file_bytes=$allocated"
           }
+
+      - name: Validate public application entry points
+        if: runner.os == 'macOS'
+        shell: bash
+        run: python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
+
+      - name: Validate public application entry points
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python (Join-Path $env:ALICORN_ROOT 'tools/test_application_tools.py') --odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Rebuild offline and check public optional packages
         if: runner.os == 'macOS'
@@ -352,10 +352,6 @@ jobs:
           cp "$ALICORN_ROOT/examples/01_hello/package.json" "$app/package.json"
           echo "EXTERNAL_APP=$app" >> "$GITHUB_ENV"
 
-      - name: Validate public application entry points
-        shell: bash
-        run: python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
-
       - name: Build external application and report allocated dependency cache
         shell: bash
         run: |
@@ -373,6 +369,10 @@ jobs:
             printf ' allocated_kib='
             du -sk "$path" | awk '{ print $1 }'
           done
+
+      - name: Validate public application entry points
+        shell: bash
+        run: python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
 
       - name: Offline rebuild and public package tests
         shell: bash
