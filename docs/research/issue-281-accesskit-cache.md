@@ -1,6 +1,6 @@
 # Issue #281 — AccessKit cache reduction
 
-**Research and implementation:** 2026-12-02
+**Research and implementation:** 2026-12-02 — 2026-12-03
 **Decision:** GO — retain the verified upstream release archive and expand only files needed for the current host.
 
 ## Implementation
@@ -19,18 +19,23 @@ The source dependency is pinned by Alicorn at [`c66130c1b021e175a1dc2df5352f2218
 
 The official AccessKit C 0.23.1 archive is **66,960,659 bytes** (about 63.86 MiB) with SHA-256 `35b7ca8a6f1e038b5da35e1e9e5a0adaed9bfcf21e1496d29598fbbadcc7043f`.
 
-I enumerated and measured that exact verified archive on macOS arm64:
+I enumerated that exact verified archive and measured the host-specific file
+sets. The macOS arm64 extraction was also measured on the native filesystem:
 
-| Cache contents | Logical bytes | `du` observation |
+| Cache contents | Logical bytes | Native `du` observation |
 | --- | ---: | ---: |
 | Full expanded archive | 298,408,819 B | 291,600 KiB |
-| Host library + header + notices | 10,158,322 B | — |
-| Retained archive + selected files | 77,118,981 B | 75,328 KiB |
+| macOS arm64 library + header + notices | 10,158,322 B | — |
+| macOS archive + selected files | 77,118,981 B | 75,328 KiB |
+| Windows x64 library + header + notices | 9,369,920 B | not measured on Windows |
+| Windows archive + selected files | 76,330,579 B | not measured on Windows |
+| Linux x86_64 library + header + notices | 46,692,130 B | not measured on Linux |
+| Linux archive + selected files | 113,652,789 B | not measured on Linux |
 | Prior archive + full expansion | 365,369,478 B | — |
 
-The selected expanded payload is **96.6% smaller** than the full expanded tree. Retaining the complete archive, the cache falls from about **348.5 MiB to 73.5 MiB**, a **78.9% reduction** in logical bytes. `du` reports allocated filesystem blocks, so those figures are separately labeled rather than added to logical file sizes. These are macOS arm64 measurements; Windows and Linux target-specific disk measurements remain to be collected on their native runners.
+The selected expanded payload is 96.60% smaller on macOS arm64, 96.86% smaller on Windows x64, and 84.35% smaller on Linux x86_64 than the full expanded tree. Retaining the complete archive, the macOS cache falls from about **348.5 MiB to 73.5 MiB**, a **78.9% reduction** in logical bytes. The Windows and Linux figures are exact ZIP-entry logical sizes for the target allowlists; native extraction and allocated-disk measurements have not been run on those hosts. `du` reports allocated filesystem blocks, so its Mac observation is separately labeled rather than added to logical file sizes.
 
-The host selection is macOS arm64's `lib/macos/arm64/static/libaccesskit.a` (10,046,784 B), `include/accesskit.h` (98,896 B), and four upstream notices/authorship files (12,642 B combined).
+The host selection adds the same `include/accesskit.h` (98,896 B) and four upstream notices/authorship files (12,642 B combined) on every platform. The static libraries are `lib/macos/arm64/static/libaccesskit.a` (10,046,784 B), `lib/windows/x86_64/msvc/static/accesskit.lib` (9,258,382 B), and `lib/linux/x86_64/static/libaccesskit.a` (46,580,592 B).
 
 ## Validation performed
 
@@ -40,9 +45,11 @@ The host selection is macOS arm64's `lib/macos/arm64/static/libaccesskit.a` (10,
 - macOS host smoke passed, including one SDL_GPU submission; no VoiceOver session was part of this cache test.
 - A cached archive was used to materialize the macOS x86_64 selection offline, demonstrating that retaining the archive supports a later target extraction without another download. The cross-target payload was extracted but not linked/run on an x86_64 host.
 - A corrupted archive failed the expected SHA-256 check and did not publish a distribution.
+- The updated PowerShell selective-extraction path passed in the Windows clean external-consumer build; that job also rebuilt offline and packaged the app.
+- Windows static-SDL and macOS static/shared-SDL package workflows passed after the packaging-input discovery changes.
 - `sh -n tools/bootstrap.sh` and `git diff --check` passed.
 
-The standalone binding's Windows PowerShell bootstrap is updated to use the same allowlist and atomic file publication, but PowerShell was unavailable on this Mac. Windows hosted validation is still required before calling the cross-platform bootstrap accepted. The bootstrap does not currently verify a cached extracted library against a per-file hash; integrity relies on the full archive SHA before extraction, as before.
+Linux selection size above is derived from the archive member inventory; the Linux bootstrap has not yet been executed on a native Linux runner. The bootstrap does not currently verify a cached extracted library against a per-file hash; integrity relies on the complete archive SHA before extraction, as before.
 
 ## Reproduction
 
@@ -62,4 +69,4 @@ The bootstrap can also download the archive itself when it is absent. `tools/che
 
 This changes cache extraction only. It does not alter Alicorn's accessibility architecture, dependency pin integrity, or the default SDL_GPU path. It keeps upstream licensing files and the binding's own license/provenance separate. Optional WebGPU and emoji remain independent.
 
-Before declaring the cache change fully cross-platform accepted, run the new pinned binding through the hosted Windows PowerShell workflow and measure the selected Windows cache there. Record Linux native measurements if a Linux runner is available. Do not infer those sizes from the macOS payload or the historical Windows development-cache estimate.
+The Windows PowerShell bootstrap is accepted by the hosted consumer build and package checks. The remaining platform-specific gate is a native Linux bootstrap/build and allocated-cache measurement; the Windows and Linux logical sizes above come from exact archive entries, not inferred Mac sizes or the historical Windows development-cache estimate.

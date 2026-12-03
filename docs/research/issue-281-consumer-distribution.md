@@ -203,11 +203,11 @@ versioned archive.
 
 A follow-up in the standalone [`odin-accesskit` binding](https://github.com/samanshaiza004/odin-accesskit/commit/c66130c1b021e175a1dc2df5352f2218dea44372) keeps downloading and SHA-256 verifying the complete upstream AccessKit C 0.23.1 ZIP, but expands only the active host library, `include/accesskit.h`, and `LICENSE-APACHE`, `LICENSE-MIT`, `LICENSE.chromium`, and `AUTHORS`. The complete archive remains in cache so offline rebuilds and later target selection continue to work. Alicorn's dependency pin now names the exact binding commit.
 
-On macOS arm64, full extraction plus the retained ZIP used 365,369,478 logical bytes. The host library/header/notices plus the same retained ZIP use 77,118,981 bytes: a 78.9% cache reduction. The extracted host-specific files are 10,158,322 bytes versus 298,408,819 bytes for all archive members. `du` block-allocated observations are recorded separately in [the AccessKit cache report](issue-281-accesskit-cache.md). These figures are measured on macOS arm64; native Windows and Linux measurements remain outstanding.
+On macOS arm64, full extraction plus the retained ZIP used 365,369,478 logical bytes. The host library/header/notices plus the same retained ZIP use 77,118,981 bytes: a 78.9% cache reduction. The extracted host-specific files are 10,158,322 bytes versus 298,408,819 bytes for all archive members. `du` block-allocated observations are recorded separately in [the AccessKit cache report](issue-281-accesskit-cache.md). The follow-up report adds exact Windows/Linux ZIP-entry sizes; native Windows and Linux allocated-disk measurements remain outstanding.
 
-The AccessKit binding's ABI check, 8 Odin tests, external consumer check, and macOS native smoke all passed against the selected extraction. A corrupted archive was rejected by its pinned digest, and a second target was extracted offline from the retained ZIP. PowerShell was not available locally; hosted Windows CI must validate the updated bootstrap before cross-platform acceptance. An earlier full Alicorn `tools/test.sh` run, before the final rebase onto current `master`, passed AccessKit's ABI/binding checks, the 636-test foundation binary, and the 6 host-font tests, then stopped while launching native SDL3 host tests because the optional `libwgpu_native.dylib` is absent from the installed Odin toolchain. UI, Gallery, and TestUI suites later in that run were not reached. This is an environment dependency failure, not a passing full-suite result; hosted workflows remain the cross-platform gate.
+The AccessKit binding's ABI check, 8 Odin tests, external consumer check, and macOS native smoke all passed against the selected extraction. A corrupted archive was rejected by its pinned digest, and a second target was extracted offline from the retained ZIP. The updated PowerShell bootstrap then passed the hosted Windows clean-consumer build. An earlier full Alicorn `tools/test.sh` run, before the final rebase onto current `master`, passed AccessKit's ABI/binding checks, the 636-test foundation binary, and the 6 host-font tests, then stopped while launching native SDL3 host tests because the optional `libwgpu_native.dylib` is absent from the installed Odin toolchain. UI, Gallery, and TestUI suites later in that run were not reached. This is an environment dependency failure, not a passing full-suite result.
 
-### Final archive-only consumer run
+### Prior archive-only consumer run
 
 At source revision `4d5bf59b4b57b602c699401f0964c690cbca8bff`, rebased on the
 current `master` including the concurrent #260 work, the archive builder
@@ -264,11 +264,74 @@ sh /tmp/alicorn-consumer/alicorn/tools/build_consumer.sh \
   --app /tmp/alicorn-hello --odin /path/to/pinned/odin
 ```
 
-Hosted Windows PowerShell and native package workflows remain necessary to
-validate the selective extraction and package defaults on Windows. Native
-Linux cache measurements and an independent downstream project remain open
-acceptance items.
+At the preceding candidate, hosted Windows PowerShell and native package
+workflows were still pending. Those checks and a downstream application check
+are recorded below.
+
+### Final hosted and downstream acceptance (2026-12-03)
+
+The Windows package script was corrected in commit
+`a1e6bad6c1b2b231f7d0383ab9b0719c97bfacd7`. It had mutated an
+`OrderedDictionary` while enumerating its live key collection; iterating a
+snapshot fixes the Windows-only packaging exception. The source archive was
+generated twice from this revision and compared byte-for-byte:
+
+| Measure | `a1e6bad6` consumer archive |
+| --- | ---: |
+| Compressed source | 4,413,182 B / 4.21 MiB |
+| Expanded source + manifest | 19,542,840 B / 18.64 MiB |
+| Source files + manifest | 487 + 1 |
+| SHA-256 | `902c87b28a41ec7e059eb5748347f0d6bd724c817e4913c72f8848d0dde459e6` |
+| Reduction versus M0 full-master compressed source | 73.17% |
+
+The archive contains the authoring skill, included public docs and layout art,
+both complete component recipes and tests, and no `.git` or `.deps`. The
+compressed-size reduction is measured against the M0 full-master archive, not
+a local dependency cache.
+
+The [consumer distribution run](https://github.com/Carnival-Science/Alicorn/actions/runs/47045492676)
+passed its reproducible archive job and both external-consumer jobs. Windows
+and macOS extracted the archive without a source checkout or prepared
+dependency cache, built an external Hello app, rebuilt offline, checked
+public/optional entry points, and packaged/smoke-tested the app. The macOS job
+built checksum-pinned SDL 3.4.20. The [native packaging run](https://github.com/Carnival-Science/Alicorn/actions/runs/47045492686)
+passed Windows static-SDL packaging and macOS static/shared-SDL packaging,
+audits, and smoke tests. Local tests after the Windows fix passed: 5
+consumer-distribution tests and 19 macOS packager tests.
+
+An additional downstream check used the Scratchpad dogfood worktree at
+`a6959be027d354246a4bb3ba52669b559e1b04cd` (one pre-existing untracked
+research note was preserved), its exact Alicorn lock
+`d6f824592b57bd960b7fc091641b8a75c42f5d6e`, and Caliber
+`197cd964cc7265bc60df599a6b8562eac7c75f3a`, with Odin
+`dev-2026-11:9a6991685` on macOS arm64. Scratchpad's Go/backend tests, Caliber
+bridge tests, and Alicorn frontend type check passed. `alicorn-dev build
+--release` produced a 7.9 MiB arm64 Mach-O executable. Its frontend test
+package ran 240 tests, of which 5 failed in titlebar geometry, editor
+caret-placement, and button-intent expectations; this older worktree's full
+test gate is therefore not accepted. The package command built pinned SDL
+3.4.18 and then stopped while staging the Odin license: this Homebrew compiler
+path places `LICENSE` in its Cellar root, while that Scratchpad packager looked
+beside `/opt/homebrew/bin/odin`. No Scratchpad source files were changed. Its
+primary checkout has active uncommitted work and was intentionally left
+untouched. These failures are not attributed to the Alicorn source
+distribution.
+
+The current Alicorn foundation run also has a separate Windows headless
+failure in its `js_wasm32` check (`core:os` unsupported and
+`do_level_header` undeclared). The external consumer's browser entry-point
+check passed; this foundation failure is not attributed to #281. The local
+full `tools/test.sh` limitation described above also remains an environment
+failure because this Odin installation lacks `libwgpu_native.dylib`.
 
 ### Remaining acceptance
 
-Keep #281 open. The remaining acceptance is the hosted Windows PowerShell run and target-specific Windows/Linux cache measurements, plus the external-consumer workflow on this exact revision. A local Windows desktop was unavailable for manual launch. The consumer archive and default SDL_GPU path remain independent of optional WebGPU and AliKit dependencies.
+Keep #281 open. The clean external Hello build/offline/package path passes on
+hosted Windows and macOS. Remaining acceptance is a native Linux consumer
+build/run/test and allocated-cache measurement, plus a downstream application
+whose existing tests and packaging complete without the older Scratchpad
+worktree failures above. Target-specific AccessKit logical sizes are
+documented in [the cache report](issue-281-accesskit-cache.md); native Windows
+and Linux allocated-disk measurements remain outstanding. A local Windows
+desktop was unavailable for manual launch. The consumer archive and default
+SDL_GPU path remain independent of optional WebGPU and AliKit dependencies.
