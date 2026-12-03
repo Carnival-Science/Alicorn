@@ -141,8 +141,12 @@ or text scale.
 - **#281:** The reduced consumer archive has now been coordinated with this
   trial. It includes the version-matched skill, component-authoring guide, and
   complete Alicorn-only examples 12 and 18 with their five focused test files.
-  The Control Gallery remains in the full repo because it imports optional
-  AliKit; research captures and trial-only task artifacts remain excluded.
+  The extracted archive ran both suites: 6/6 tests for example 12 and 16/16
+  for example 18 passed. The archive has 477 files (19,369,814 expanded bytes;
+  4,275,126 compressed bytes; SHA-256
+  `0b4fff5a94c5909e3ac996c1344832c77d3b8b5004d62ad6890b775f19be2363`). The
+  Control Gallery remains in the full repo because it imports optional AliKit;
+  research captures and trial-only task artifacts remain excluded.
 - **#286:** Track keyboard modifier propagation as the single concrete API gap
   found. No framework changes are part of this experiment.
 

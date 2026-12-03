@@ -175,8 +175,12 @@ archive. The archive now includes the version-matched
 the complete Alicorn-only `examples/12_custom_segmented_control` and
 `examples/18_composable_select_parts` packages. It includes their five focused
 `testui` test files as explicit exceptions to the general test-source filter;
-the file manifest names the examples and test exceptions. The Control Gallery
-stays in the full repository because it imports AliKit, which remains a
-separate optional dependency. Trial logs, acceptance harnesses, screenshots,
-and other `docs/validation` research artifacts remain outside the consumer
-archive.
+the file manifest names the examples and test exceptions. The reproducible
+archive at source revision `65f59fd195a4cd744b79899caf57f38ef43bc2dd` contains
+477 files, 19,369,814 expanded bytes and 4,275,126 compressed bytes (SHA-256
+`0b4fff5a94c5909e3ac996c1344832c77d3b8b5004d62ad6890b775f19be2363`). Both
+example suites passed from the extracted archive: 6/6 test functions for
+example 12 and 16/16 for example 18. The Control Gallery stays in the full
+repository because it imports AliKit, which remains a separate optional
+dependency. Trial logs, acceptance harnesses, screenshots, and other
+`docs/validation` research artifacts remain outside the consumer archive.

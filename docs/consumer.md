@@ -105,6 +105,20 @@ SDL_GPU package: the text-input contract helpers and their small paint-reference
 dependency. `CONSUMER-DISTRIBUTION.json` records these exceptions; maintainer
 test trees remain excluded.
 
+Run the included component example tests from the extracted Alicorn directory
+with the `dev-2026-12` compiler and the included build helpers:
+
+```sh
+REPO_ROOT="$(pwd -P)"
+. tools/common.sh
+ODIN="$(command -v odin)"
+ACCESSKIT_LINK_FLAGS="$(alicorn_accesskit_linker_flags)"
+alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" test \
+  examples/12_custom_segmented_control -collection:alicorn="$REPO_ROOT"
+alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" test \
+  examples/18_composable_select_parts -collection:alicorn="$REPO_ROOT"
+```
+
 The reduced archive does not include the Control Gallery or maintainer
 `docs/validation` records. Some full-repository documentation links point into
 those trees; for complete source and tests available in this archive, use the
