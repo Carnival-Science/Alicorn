@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Platform-independent regression tests for macOS package path auditing."""
 
+import hashlib
 import pathlib
 import tempfile
 import unittest
@@ -10,11 +11,16 @@ from unittest.mock import Mock, patch
 import package_macos
 
 from package_macos import (
+    ACCESSKIT_ARCHIVE_URL,
+    ACCESSKIT_VERSION,
     SDL_SOURCE,
     SDL_SOURCE_SHA256,
     SDL_VERSION,
     detect_sdl_runtime_version,
     is_sdl_runtime_install_name,
+    accesskit_source_provenance,
+    accesskit_notice_inputs,
+    resolve_sdl_package_inputs,
     resolve_bundle_dependency,
     sdl_source_provenance,
     sign_local_bundle,
@@ -53,12 +59,104 @@ class PackageDependencyAuditTests(unittest.TestCase):
                     field: root / name for field, name in sources.items()
                 }))
 
-    def test_accesskit_supplemental_notices_require_core_license_inputs(self):
-        with self.assertRaisesRegex(ValueError, "require the Apache and MIT"):
-            package_macos.accesskit_notice_inputs(SimpleNamespace(
-                accesskit_license_apache=None, accesskit_license_mit=None,
-                accesskit_binding_license=pathlib.Path("wrapper LICENSE"),
-            ))
+    def test_accesskit_notices_default_to_the_build_cache(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            distribution = root / ".deps/accesskit/accesskit-c-0.23.1"
+            binding = root / ".deps/odin-accesskit"
+            distribution.mkdir(parents=True)
+            binding.mkdir(parents=True)
+            names = {
+                "AccessKit-LICENSE-APACHE.txt": distribution / "LICENSE-APACHE",
+                "AccessKit-LICENSE-MIT.txt": distribution / "LICENSE-MIT",
+                "AccessKit-LICENSE.chromium.txt": distribution / "LICENSE.chromium",
+                "AccessKit-AUTHORS.txt": distribution / "AUTHORS",
+                "odin-accesskit-LICENSE.txt": binding / "LICENSE",
+            }
+            for source in names.values():
+                source.write_text("notice", encoding="utf-8")
+
+            inputs = accesskit_notice_inputs(SimpleNamespace(), root)
+
+        self.assertEqual(set(inputs), set(names))
+        self.assertTrue(all(path.is_absolute() for path in inputs.values()))
+
+    def test_accesskit_source_provenance_checks_the_retained_archive_and_records_binding_pin(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            cache = root / ".deps/accesskit"
+            cache.mkdir(parents=True)
+            archive = cache / f"accesskit-c-{ACCESSKIT_VERSION}.zip"
+            archive.write_bytes(b"verified archive fixture")
+            expected_digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+            pin_path = root / "dependencies/odin-accesskit.json"
+            pin_path.parent.mkdir(parents=True)
+            pin_path.write_text(
+                '{"repository":"https://github.com/samanshaiza004/odin-accesskit.git",'
+                '"commit":"' + "a" * 40 + '"}\n',
+                encoding="utf-8",
+            )
+
+            with patch("package_macos.ACCESSKIT_ARCHIVE_SHA256", expected_digest):
+                provenance = accesskit_source_provenance(root)
+
+        self.assertEqual(provenance["version"], ACCESSKIT_VERSION)
+        self.assertEqual(provenance["archive"]["url"], ACCESSKIT_ARCHIVE_URL)
+        self.assertEqual(provenance["archive"]["sha256"], expected_digest)
+        self.assertEqual(provenance["binding"]["commit"], "a" * 40)
+
+    def test_homebrew_runtime_and_license_are_derived_for_simple_packaging(self):
+        with tempfile.TemporaryDirectory() as directory:
+            prefix = pathlib.Path(directory) / "sdl3"
+            runtime = prefix / "lib/libSDL3.dylib"
+            license_path = prefix / "share/licenses/SDL3/LICENSE.txt"
+            runtime.parent.mkdir(parents=True)
+            license_path.parent.mkdir(parents=True)
+            runtime.write_bytes(b"test SDL dylib")
+            license_path.write_text("SDL license", encoding="utf-8")
+            args = SimpleNamespace(
+                linkage="shared", sdl_runtime=None, sdl_version=None,
+                sdl_runtime_provider="auto", sdl_license=None,
+            )
+            with patch("package_macos.shutil.which", return_value="/usr/bin/brew"), patch(
+                "package_macos.subprocess.run",
+                return_value=SimpleNamespace(returncode=0, stdout=f"{prefix}\n"),
+            ), patch("package_macos.detect_sdl_runtime_version", return_value="3.4.20"):
+                resolved_license, resolved_runtime, provider, version = resolve_sdl_package_inputs(args)
+
+        self.assertEqual(resolved_license, license_path.resolve())
+        self.assertEqual(resolved_runtime, runtime.resolve())
+        self.assertEqual(provider, "homebrew")
+        self.assertEqual(version, "3.4.20")
+
+    def test_static_packaging_uses_explicit_license_without_runtime(self):
+        with tempfile.TemporaryDirectory() as directory:
+            license_path = pathlib.Path(directory) / "SDL-LICENSE.txt"
+            license_path.write_text("SDL", encoding="utf-8")
+            args = SimpleNamespace(
+                linkage="static", sdl_runtime=None, sdl_version=None,
+                sdl_runtime_provider="auto", sdl_license=license_path,
+            )
+            resolved_license, resolved_runtime, provider, version = resolve_sdl_package_inputs(args)
+
+        self.assertEqual(resolved_license, license_path.resolve())
+        self.assertIsNone(resolved_runtime)
+        self.assertEqual(provider, "unknown")
+        self.assertEqual(version, SDL_VERSION)
+
+    def test_partial_accesskit_notice_overrides_require_the_remaining_cache_inputs(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            apache = root / "AccessKit-LICENSE-APACHE.txt"
+            apache.write_text("Apache", encoding="utf-8")
+            with self.assertRaisesRegex(FileNotFoundError, "AccessKit-LICENSE-MIT.txt"):
+                package_macos.accesskit_notice_inputs(SimpleNamespace(
+                    accesskit_license_apache=apache,
+                    accesskit_license_mit=None,
+                    accesskit_license_chromium=None,
+                    accesskit_authors=None,
+                    accesskit_binding_license=None,
+                ), alicorn_root=root)
 
     contents = pathlib.Path("App.app") / "Contents"
     frameworks = contents / "Frameworks"
