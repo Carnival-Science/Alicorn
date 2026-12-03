@@ -5,6 +5,10 @@ runbooks. Dated investigation snapshots and superseded reports are in the
 [archive](../archive/README.md); their historical status should not be read as
 the current project status.
 
+- [WebGPU cross-platform hosted checks (2026-12-03)](webgpu-ci-crossplatform-2026-12-03.md)
+  — green Windows D3D12, macOS Metal, Chromium browser-feasibility, packaging,
+  and icon-reproducibility workflows for migration candidate `f3260f1`, with
+  the physical-device and clean-machine limits called out.
 - [WebGPU migration branch integration — Windows (2026-12-03)](webgpu-migration-merge-windows-2026-12-03.md)
   — latest `origin/master` integration, local full-suite and `js_wasm32`
   package validation, the two native-only test build guards, and remaining

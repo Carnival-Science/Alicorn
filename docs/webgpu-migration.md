@@ -7,6 +7,12 @@ index.
 
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
 on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 — In progress.
+On migration candidate `f3260f1`, hosted browser feasibility, Windows and
+macOS foundation, native packaging, and icon reproducibility workflows all
+passed on 2026-12-03. See the
+[cross-platform hosted validation](validation/webgpu-ci-crossplatform-2026-12-03.md).
+These results do not replace physical-device, clean-machine, or production
+consumer acceptance.
 Windows Scratchpad interactive parity and performance are validated, and
 packaged WebGPU examples launch on Windows D3D12 and Vulkan. A second Windows
 package statically links wgpu-native with the shared AccessKit DLL and passed
@@ -32,10 +38,12 @@ inside the `.app`. Commit `5715866` corrects that audit. The corrected static-
 wgpu package, empty-directory launch, provenance, and notice audit all passed in
 hosted macOS job `macos-sdl` in run
 [`46962572917`](https://github.com/Carnival-Science/Alicorn/actions/runs/46962572917).
-The separate macOS arm64 WebGPU readback and foundation Metal jobs remain
-queued; the earlier paravirtual-runner readback is recorded above and is not
-physical Mac GPU evidence. The focused Windows packaging regression and 22
-Python packager tests passed locally. Sustained production dogfooding, Punks,
+The macOS arm64 WebGPU readback and foundation Metal jobs were queued for that
+earlier candidate. They passed for `f3260f1` in hosted run
+[`47043482431`](https://github.com/Carnival-Science/Alicorn/actions/runs/47043482431);
+this remains hosted-runner evidence, not physical Mac GPU evidence. The focused
+Windows packaging regression and 22 Python packager tests passed locally.
+Sustained production dogfooding, Punks,
 physical macOS/Linux sessions, and clean-machine distribution validation
 remain outstanding.
 Phase 5 (SDL_GPU removal) has not started.
