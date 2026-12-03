@@ -119,6 +119,9 @@ on_clipboard_complete :: proc(
 	} else {
 		state.clipboard_status = "Clipboard request failed."
 	}
+	// Promise completions run outside ui.run's description callback. Ask the
+	// retained runtime for an application wake after adopting the result.
+	if result != .Cancelled { ui.wake(state.waker) }
 }
 
 on_stop :: proc(state: ^App) {

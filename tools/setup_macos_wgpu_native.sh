@@ -55,4 +55,8 @@ if [ ! -f "$destination/lib/libwgpu_native.a" ]; then
 	echo 'Could not install libwgpu_native.a into Odin vendor:wgpu.' >&2
 	exit 1
 fi
+if [ ! -f "$destination/lib/libwgpu_native.dylib" ]; then
+	echo 'Pinned wgpu-native archive is missing libwgpu_native.dylib required for shared WebGPU packaging.' >&2
+	exit 1
+fi
 echo "Installed verified wgpu-native $release at $destination"

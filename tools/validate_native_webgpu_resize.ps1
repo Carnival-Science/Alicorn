@@ -33,9 +33,8 @@ param(
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+Add-Type -TypeDefinition @'
 using System;
-using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -158,17 +157,24 @@ public static class NativeWebGpuResizeValidation {
         public int ClientHeight;
     }
 
+    private const int MaxCapturedLines = 32768;
     public static volatile bool DragActive;
+    public static volatile bool CaptureOverflow;
     public static volatile IntPtr Target;
     private static readonly object Gate = new object();
-    private static readonly List<string> AllLines = new List<string>();
-    private static readonly List<FrameSample> DragFrames = new List<FrameSample>();
+    private static readonly string[] AllLines = new string[MaxCapturedLines];
+    private static int AllLineCount;
+    private static readonly FrameSample[] DragFrames = new FrameSample[MaxCapturedLines];
+    private static int DragFrameCount;
 
     public static void StartTap(StreamReader reader) {
         var thread = new Thread(delegate() {
             string line;
             while ((line = reader.ReadLine()) != null) {
-                lock (Gate) { AllLines.Add(line); }
+                lock (Gate) {
+                    if (AllLineCount < AllLines.Length) AllLines[AllLineCount++] = line;
+                    else CaptureOverflow = true;
+                }
                 bool live = line.StartsWith("live_resize_frame", StringComparison.Ordinal) ||
                             line.StartsWith("reference_live_resize_frame", StringComparison.Ordinal);
                 if (!DragActive || !live) continue;
@@ -178,7 +184,10 @@ public static class NativeWebGpuResizeValidation {
                     sample.ClientWidth = client[0];
                     sample.ClientHeight = client[1];
                 }
-                lock (Gate) { DragFrames.Add(sample); }
+                lock (Gate) {
+                    if (DragFrameCount < DragFrames.Length) DragFrames[DragFrameCount++] = sample;
+                    else CaptureOverflow = true;
+                }
             }
         });
         thread.IsBackground = true;
@@ -187,22 +196,44 @@ public static class NativeWebGpuResizeValidation {
     }
 
     public static FrameSample[] TakeDragFrames() {
-        lock (Gate) { var copy = DragFrames.ToArray(); DragFrames.Clear(); return copy; }
+        lock (Gate) {
+            var copy = new FrameSample[DragFrameCount];
+            Array.Copy(DragFrames, copy, DragFrameCount);
+            Array.Clear(DragFrames, 0, DragFrameCount);
+            DragFrameCount = 0;
+            return copy;
+        }
     }
 
     public static string[] AllLinesSnapshot() {
-        lock (Gate) { return AllLines.ToArray(); }
+        lock (Gate) {
+            var copy = new string[AllLineCount];
+            Array.Copy(AllLines, copy, AllLineCount);
+            return copy;
+        }
     }
 
     public static string[] FramesLike(string prefix) {
         lock (Gate) {
-            var matches = new List<string>();
-            foreach (var line in AllLines) if (line.StartsWith(prefix, StringComparison.Ordinal)) matches.Add(line);
-            return matches.ToArray();
+            int count = 0;
+            for (int i = 0; i < AllLineCount; i++) {
+                if (AllLines[i].StartsWith(prefix, StringComparison.Ordinal)) count++;
+            }
+            var matches = new string[count];
+            int index = 0;
+            for (int i = 0; i < AllLineCount; i++) {
+                if (AllLines[i].StartsWith(prefix, StringComparison.Ordinal)) matches[index++] = AllLines[i];
+            }
+            return matches;
         }
     }
 
-    public static void ClearDragFrames() { lock (Gate) { DragFrames.Clear(); } }
+    public static void ClearDragFrames() {
+        lock (Gate) {
+            Array.Clear(DragFrames, 0, DragFrameCount);
+            DragFrameCount = 0;
+        }
+    }
 
     // Parses `pixels=<w>x<h>` out of a live_resize_frame trace line.
     public static int[] TracePixels(string line) {
@@ -453,7 +484,17 @@ try {
         Start-Sleep -Milliseconds 400
         $focused = [NativeWebGpuResizeValidation]::Focus($script:main)
     }
-    Record 'window focus' ($(if ($focused) { 'PASS' } else { 'FAIL' })) "foreground=$focused"
+    if (-not $focused) {
+        Record 'window focus' 'UNTESTED' 'Windows did not grant foreground ownership to the validation process; pointer gestures would not be reliable'
+        Record 'live move and resize gestures' 'UNTESTED' 'skipped because the app window could not be brought to the foreground'
+        [void][NativeWebGpuResizeValidation]::PostMessage($script:main, [NativeWebGpuResizeValidation]::WM_CLOSE, [UIntPtr]::Zero, [IntPtr]::Zero)
+        $focusExit = $process.WaitForExit(10000)
+        if (-not $focusExit) {
+            try { $process.Kill() } catch { }
+        }
+        throw 'live resize validation requires foreground input; no product gesture checks were run'
+    }
+    Record 'window focus' 'PASS' 'foreground=True'
 
     # Deterministic starting geometry for both drags.
     [void][NativeWebGpuResizeValidation]::SetWindowPos($script:main, [IntPtr]::Zero, 120, 120, 1100, 700, 0x0004)
@@ -584,6 +625,8 @@ try {
     }
     $exitCode = if ($exited) { $process.ExitCode } else { -1 }
     $lines = [NativeWebGpuResizeValidation]::AllLinesSnapshot()
+    $captureOverflow = [NativeWebGpuResizeValidation]::CaptureOverflow
+    Record 'bounded trace capture' ($(if ($captureOverflow) { 'FAIL' } else { 'PASS' })) "capacity=32768 overflow=$captureOverflow"
 
     $fixtureLine = $lines | Where-Object { $_ -like 'live_resize_smoke*' } | Select-Object -Last 1
     if ($Mode -eq 'fixture') {
@@ -623,7 +666,7 @@ finally {
     }
     $checks | Format-Table -AutoSize | Out-String | Add-Content -LiteralPath $logPath
     $script:log | Add-Content -LiteralPath $logPath
-    $summary = "backend=$Backend failures=$((@($checks | Where-Object { $_.Status -eq 'FAIL' })).Count) pass=$((@($checks | Where-Object { $_.Status -eq 'PASS' })).Count) hands_on=$((@($checks | Where-Object { $_.Status -eq 'HANDS-ON' })).Count)"
+    $summary = "backend=$Backend failures=$((@($checks | Where-Object { $_.Status -eq 'FAIL' })).Count) pass=$((@($checks | Where-Object { $_.Status -eq 'PASS' })).Count) untested=$((@($checks | Where-Object { $_.Status -eq 'UNTESTED' })).Count) hands_on=$((@($checks | Where-Object { $_.Status -eq 'HANDS-ON' })).Count)"
     Log $summary
     $summary | Add-Content -LiteralPath $logPath
     Log "log=$logPath"

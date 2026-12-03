@@ -5,6 +5,21 @@ runbooks. Dated investigation snapshots and superseded reports are in the
 [archive](../archive/README.md); their historical status should not be read as
 the current project status.
 
+- [WebGPU cross-platform hosted checks (2026-12-03)](webgpu-ci-crossplatform-2026-12-03.md)
+  — green Windows D3D12, macOS Metal, Chromium browser-feasibility, packaging,
+  and icon-reproducibility workflows for migration candidate `f3260f1`, with
+  the physical-device and clean-machine limits called out.
+- [WebGPU hosted checks for merged candidate (2026-12-03)](webgpu-ci-merged-candidate-2026-12-03.md)
+  — all five hosted workflows passed for `da334ba`, after integrating latest
+  master; platform and consumer limitations remain explicit.
+- [Punks WebGPU consumer follow-up — Windows (2026-12-03)](punks-webgpu-consumer-windows-2026-12-03.md)
+  — the local Punks WebGPU candidate builds with pinned Odin and its
+  fixture-backed Vulkan listing smoke passes; visible waveform rendering and
+  playback remain unverified.
+- [WebGPU migration branch integration — Windows (2026-12-03)](webgpu-migration-merge-windows-2026-12-03.md)
+  — latest `origin/master` integration, pinned-toolchain full-suite and Punks
+  smoke, and remaining hosted/physical acceptance limits.
+
 ## Current acceptance and platform limits
 
 - [Issue #216 component-authoring skill and matched trials (2026-12-02)](issue-216-authoring-trial/README.md)

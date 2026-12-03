@@ -161,9 +161,9 @@ MSG
 
 # AccessKit and static wgpu-native each ship a Rust runtime that defines
 # rust_eh_personality. macOS ld64 rejects the duplicate symbol, so native
-# consumers link Odin's shared wgpu-native dylib instead, matching the Windows
-# and Unix example policy. The absolute rpath keeps the dylib resolvable
-# without DYLD_LIBRARY_PATH.
+# consumers default to Odin's shared wgpu-native dylib. The package helper can
+# opt into static wgpu-native with a build-only shared-AccessKit binding. The
+# absolute rpath keeps shared wgpu-native resolvable without DYLD_LIBRARY_PATH.
 alicorn_macos_shared_wgpu_flags() {
 	[ "$(uname -s)" = Darwin ] || return 0
 	case "$(uname -m)" in
@@ -208,8 +208,18 @@ alicorn_odin_with_linker_flags() {
 			alicorn_linker_flags=$ALICORN_SDL_LINK_FLAGS
 		fi
 	fi
-	alicorn_binding_root=$(alicorn_accesskit_binding_root) || return $?
-	alicorn_c_library_directory=$(alicorn_accesskit_library_directory) || return $?
+	if [ -n "${ALICORN_ACCESSKIT_BINDING_ROOT:-}" ]; then
+		alicorn_binding_root=$ALICORN_ACCESSKIT_BINDING_ROOT
+		[ -d "$alicorn_binding_root" ] || { echo "AccessKit binding collection does not exist: $alicorn_binding_root" >&2; return 1; }
+	else
+		alicorn_binding_root=$(alicorn_accesskit_binding_root) || return $?
+	fi
+	if [ -n "${ALICORN_ACCESSKIT_LIBRARY_DIRECTORY:-}" ]; then
+		alicorn_c_library_directory=$ALICORN_ACCESSKIT_LIBRARY_DIRECTORY
+		[ -d "$alicorn_c_library_directory" ] || { echo "AccessKit library collection does not exist: $alicorn_c_library_directory" >&2; return 1; }
+	else
+		alicorn_c_library_directory=$(alicorn_accesskit_library_directory) || return $?
+	fi
 	if [ -n "$alicorn_linker_flags" ]; then
 		"$alicorn_odin_executable" "$@" "-collection:accesskit=$alicorn_binding_root" "-collection:accesskit_c=$alicorn_c_library_directory" "-extra-linker-flags:$alicorn_linker_flags"
 	else

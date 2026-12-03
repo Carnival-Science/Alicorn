@@ -60,6 +60,16 @@ canvas{width:min(100vw,calc((100vh - 40px)*16/9));height:auto;aspect-ratio:16/9;
  memoryInterface.setIntSize(4);
  const wgpuInterface=new odin.WebGPUInterface(memoryInterface);
  const wgpuImports=wgpuInterface.getInterface();
+ // Expose a narrow counter seam for the Playwright resize regression. Counting
+ // the real generated ABI calls proves resize is followed by a GPU submission,
+ // rather than only by a CSS size change.
+ const resizeProbe={queueSubmits:0,surfaceConfigures:0};
+ const queueSubmit=wgpuImports.wgpuQueueSubmit;
+ const surfaceConfigure=wgpuImports.wgpuSurfaceConfigure;
+ if(typeof queueSubmit!=="function"||typeof surfaceConfigure!=="function") throw new Error("WebGPU resize probe entry points are unavailable");
+ wgpuImports.wgpuQueueSubmit=(...args)=>{resizeProbe.queueSubmits++;return queueSubmit(...args)};
+ wgpuImports.wgpuSurfaceConfigure=(...args)=>{resizeProbe.surfaceConfigures++;return surfaceConfigure(...args)};
+ window.__alicornWebGPUResizeProbe=resizeProbe;
  // Odin's current JS bridge calls genericGetAdapterInfo without its info
  // object. Keep the workaround inside this feasibility host, not the installed
  // compiler SDK, and capture the exact selected adapter's fallback signal.

@@ -37,8 +37,14 @@ async function makeHost(options = {}) {
 		},
 		alicorn_browser_next_wake_ns: () => nextWakeNs,
 		alicorn_browser_resize: () => 0,
-		alicorn_browser_clipboard_read_buffer: (_context, _token, _length) => clipboardLive ? clipboardBufferPointer : 0,
-		alicorn_browser_clipboard_complete: (_context, token, result, byteLength) => {
+		alicorn_browser_clipboard_read_buffer: (token, length, context) => {
+			assert.equal(context, 7, "Odin's implicit WASM context follows declared export parameters");
+			assert.equal(token, 11, "clipboard read buffer receives the pending request token");
+			assert.equal(length, new TextEncoder().encode("Copied from browser 🐉").length);
+			return clipboardLive ? clipboardBufferPointer : 0;
+		},
+		alicorn_browser_clipboard_complete: (token, result, byteLength, context) => {
+			assert.equal(context, 7, "Odin's implicit WASM context follows declared export parameters");
 			if (!clipboardLive) return;
 			const text = result === 0 && byteLength > 0
 				? new TextDecoder().decode(new Uint8Array(wasmMemoryInterface.memory.buffer, clipboardBufferPointer, byteLength))

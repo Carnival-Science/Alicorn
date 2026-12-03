@@ -1,0 +1,13 @@
+
+Name                          Status   Detail
+----                          ------   ------
+main window created           PASS     hwnd=16384640
+window focus                  UNTESTED Windows did not grant foreground ownership to the validation process; pointer ge…
+live move and resize gestures UNTESTED skipped because the app window could not be brought to the foreground
+
+
+backend=d3d12 executable=C:\Users\saman\.codex\worktrees\alicorn-webgpu-migration\alicorn\out\examples\16_native_webgpu_ui.exe pid=17124
+[PASS] main window created: hwnd=16384640
+[UNTESTED] window focus: Windows did not grant foreground ownership to the validation process; pointer gestures would not be reliable
+[UNTESTED] live move and resize gestures: skipped because the app window could not be brought to the foreground
+backend=d3d12 failures=0 pass=1 untested=2 hands_on=0
