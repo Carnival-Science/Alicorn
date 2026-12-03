@@ -9,6 +9,10 @@ the current project status.
   — green Windows D3D12, macOS Metal, Chromium browser-feasibility, packaging,
   and icon-reproducibility workflows for migration candidate `f3260f1`, with
   the physical-device and clean-machine limits called out.
+- [Punks WebGPU consumer follow-up — Windows (2026-12-03)](punks-webgpu-consumer-windows-2026-12-03.md)
+  — current Alicorn source builds the local Punks WebGPU candidate and its
+  fixture-backed Vulkan smoke passes; visible waveform rendering and the pinned
+  Odin compiler remain unverified.
 - [WebGPU migration branch integration — Windows (2026-12-03)](webgpu-migration-merge-windows-2026-12-03.md)
   — latest `origin/master` integration, local full-suite and `js_wasm32`
   package validation, the two native-only test build guards, and remaining

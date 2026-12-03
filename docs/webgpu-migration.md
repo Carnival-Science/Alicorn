@@ -165,16 +165,22 @@ validation. See the
 feature candidate, building the full numbered set with Example 19 using the
 native WebGPU host.
 
-Punks remains an uncompleted downstream WebGPU gate, but the consumer boundary
-has advanced. On the latest upstream Punks `main` (`4813c1a`), an isolated local
-validation branch now adapts the native app to `ui/webgpu.run`. Its Odin package
-check and all 11 Punks UI tests pass, and a Windows executable imports
-`wgpu_native.dll` with no SDL_GPU entry-point imports. The GUI smoke did not
-complete within 45 seconds and returned no redirected logs, so this is not yet
-successful native Punks dogfooding. The adapter remains uncommitted and
-unpublished; it does not update Punks' upstream pin or default branch. See the
-[Punks consumer validation](validation/punks-webgpu-consumer-windows-2026-12-02.md)
-and the earlier
+Punks remains a partial downstream WebGPU gate. On 2026-12-03, the isolated
+local `codex/webgpu-validation` candidate (`4813c1a`, with three uncommitted
+Punks frontend edits) was rebuilt against this migration branch and completed
+its no-audio file-list/select/search/idle smoke on the RTX 2080 SUPER using
+Vulkan. The visible presentation and waveform path are still unverified: the
+smoke has no presented-frame assertion, and the desktop automation helper could
+not expose the app window for a screenshot. The build used local Odin
+`dev-2026-11-nightly:08539cd`, older than the migration's pinned
+`dev-2026-12-nightly:709b1cf`; repeat the consumer build with the pinned
+compiler and complete a visible run with waveform playback before counting
+Punks as accepted dogfooding. No Punks source was changed by this validation;
+the adapter remains uncommitted and does not update Punks' upstream pin or
+default branch. See the
+[Punks Windows follow-up](validation/punks-webgpu-consumer-windows-2026-12-03.md),
+the earlier [Punks consumer validation](validation/punks-webgpu-consumer-windows-2026-12-02.md),
+and the
 [consumer boundary probe](validation/punks-webgpu-boundary-windows-2026-12-02.md).
 
 The current Windows candidate also passed all eight cases in the controlled
