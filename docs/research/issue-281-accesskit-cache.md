@@ -13,7 +13,7 @@ The standalone [`odin-accesskit`](https://github.com/samanshaiza004/odin-accessk
 
 Selected files publish via same-directory temporary files and atomic rename. Concurrent bootstraps read the same checksum-verified immutable ZIP and can publish identical files. The full ZIP stays in the cache for offline rebuilding and extraction of another target later. Extraction reads explicit ZIP entries into fixed destinations; it does not expand arbitrary archive paths.
 
-The source dependency is pinned by Alicorn at [`c66130c1b021e175a1dc2df5352f2218dea44372`](https://github.com/samanshaiza004/odin-accesskit/commit/c66130c1b021e175a1dc2df5352f2218dea44372). No Alicorn runtime, accessibility API, node, identity, or reconciliation code changed.
+The source dependency is pinned by Alicorn at [`51b85cd3337a127eea4bad69522abc880df6b43e`](https://github.com/samanshaiza004/odin-accesskit/commit/51b85cd3337a127eea4bad69522abc880df6b43e). Its tracked per-file SHA-256 manifest verifies the selected host library, header, and notices on every bootstrap. Missing or corrupted files are re-extracted from the full archive, which is verified before use; a checked temporary file replaces the destination atomically. This keeps cache repair offline and prevents unverified extracted bytes from being published. No Alicorn runtime, accessibility API, node, identity, or reconciliation code changed.
 
 ## Measured artifact and cache sizes
 
@@ -22,18 +22,18 @@ The official AccessKit C 0.23.1 archive is **66,960,659 bytes** (about 63.86 MiB
 I enumerated that exact verified archive and measured the host-specific file
 sets. The macOS arm64 extraction was also measured on the native filesystem:
 
-| Cache contents | Logical bytes | Native `du` observation |
+| Cache contents | Logical bytes | Allocated disk observation |
 | --- | ---: | ---: |
 | Full expanded archive | 298,408,819 B | 291,600 KiB |
 | macOS arm64 library + header + notices | 10,158,322 B | — |
 | macOS archive + selected files | 77,118,981 B | 75,328 KiB |
-| Windows x64 library + header + notices | 9,369,920 B | not measured on Windows |
-| Windows archive + selected files | 76,330,579 B | not measured on Windows |
-| Linux x86_64 library + header + notices | 46,692,130 B | not measured on Linux |
-| Linux archive + selected files | 113,652,789 B | not measured on Linux |
+| Windows x64 library + header + notices | 9,369,920 B | 9,164 KiB |
+| Windows archive + selected files | 76,330,579 B | 74,556 KiB |
+| Linux x86_64 library + header + notices | 46,692,130 B | 45,640 KiB |
+| Linux archive + selected files | 113,652,789 B | 111,032 KiB |
 | Prior archive + full expansion | 365,369,478 B | — |
 
-The selected expanded payload is 96.60% smaller on macOS arm64, 96.86% smaller on Windows x64, and 84.35% smaller on Linux x86_64 than the full expanded tree. Retaining the complete archive, the macOS cache falls from about **348.5 MiB to 73.5 MiB**, a **78.9% reduction** in logical bytes. The Windows and Linux figures are exact ZIP-entry logical sizes for the target allowlists; native extraction and allocated-disk measurements have not been run on those hosts. `du` reports allocated filesystem blocks, so its Mac observation is separately labeled rather than added to logical file sizes.
+The selected expanded payload is 96.60% smaller on macOS arm64, 96.86% smaller on Windows x64, and 84.35% smaller on Linux x86_64 than the full expanded tree. Retaining the complete archive, the macOS cache falls from about **348.5 MiB to 73.5 MiB**, a **78.9% reduction** in logical bytes. Windows allocated bytes use `FILE_STANDARD_INFO.AllocationSize`; Linux and macOS values use `du` block accounting. These platform-specific measures are separate from logical file sizes.
 
 The host selection adds the same `include/accesskit.h` (98,896 B) and four upstream notices/authorship files (12,642 B combined) on every platform. The static libraries are `lib/macos/arm64/static/libaccesskit.a` (10,046,784 B), `lib/windows/x86_64/msvc/static/accesskit.lib` (9,258,382 B), and `lib/linux/x86_64/static/libaccesskit.a` (46,580,592 B).
 
@@ -42,14 +42,17 @@ The host selection adds the same `include/accesskit.h` (98,896 B) and four upstr
 - AccessKit C ABI header checks passed against the selected extraction.
 - All 8 Odin binding tests passed.
 - The external consumer check passed without a sibling Alicorn checkout.
-- macOS host smoke passed, including one SDL_GPU submission; no VoiceOver session was part of this cache test.
+- The original selective-extraction revision also passed macOS host smoke, including one SDL_GPU submission; no VoiceOver session was part of this cache test.
 - A cached archive was used to materialize the macOS x86_64 selection offline, demonstrating that retaining the archive supports a later target extraction without another download. The cross-target payload was extracted but not linked/run on an x86_64 host.
 - A corrupted archive failed the expected SHA-256 check and did not publish a distribution.
-- The updated PowerShell selective-extraction path passed in the Windows clean external-consumer build; that job also rebuilt offline and packaged the app.
+- A negative control corrupted the extracted host library while retaining the verified archive; bootstrap repaired it and restored the pinned file hash. Platform check scripts now run this test using disposable caches.
+- Linux x86_64 native bootstrap, archive-only consumer build, offline rebuild, public package checks, allocated-cache measurement, and visible application launch passed in hosted consumer workflow [47126146990](https://github.com/Carnival-Science/Alicorn/actions/runs/47126146990).
+- Windows x64 PowerShell selective extraction, external consumer, offline rebuild, packaging, and allocated-cache measurement passed in that hosted workflow. macOS archive-only acceptance was still queued at the time this report was updated.
+- Binding workflow [47130451973](https://github.com/samanshaiza004/odin-accesskit/actions/runs/47130451973) passed Windows x64, Linux x86_64, and macOS x86_64, including the repair regression. The macOS arm64 job remains queued; local macOS arm64 ran the corruption repair, C ABI checks, eight Odin tests, and external consumer successfully, then the native host compile was blocked when the sandbox denied writes to the system Clang module cache.
 - Windows static-SDL and macOS static/shared-SDL package workflows passed after the packaging-input discovery changes.
 - `sh -n tools/bootstrap.sh` and `git diff --check` passed.
 
-Linux selection size above is derived from the archive member inventory; the Linux bootstrap has not yet been executed on a native Linux runner. The bootstrap does not currently verify a cached extracted library against a per-file hash; integrity relies on the complete archive SHA before extraction, as before.
+Allocated measurements cover the AccessKit ZIP and selected files, excluding the Odin binding checkout. The binding checkout and compiler are separate cache entries.
 
 ## Reproduction
 
@@ -69,4 +72,4 @@ The bootstrap can also download the archive itself when it is absent. `tools/che
 
 This changes cache extraction only. It does not alter Alicorn's accessibility architecture, dependency pin integrity, or the default SDL_GPU path. It keeps upstream licensing files and the binding's own license/provenance separate. Optional WebGPU and emoji remain independent.
 
-The Windows PowerShell bootstrap is accepted by the hosted consumer build and package checks. The remaining platform-specific gate is a native Linux bootstrap/build and allocated-cache measurement; the Windows and Linux logical sizes above come from exact archive entries, not inferred Mac sizes or the historical Windows development-cache estimate.
+Hosted Windows and Linux consumer checks exercise selective extraction and the extracted-library corruption-repair negative control. The standalone binding's Windows, Linux, and macOS x86_64 CI passed; macOS arm64 hosted validation remains queued. No screen-reader session is claimed by this cache work.

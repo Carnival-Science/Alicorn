@@ -324,14 +324,24 @@ check passed; this foundation failure is not attributed to #281. The local
 full `tools/test.sh` limitation described above also remains an environment
 failure because this Odin installation lacks `libwgpu_native.dylib`.
 
+### Current-main downstream and Linux acceptance (2026-12-03)
+
+The archive-only consumer workflow [47126146990](https://github.com/Carnival-Science/Alicorn/actions/runs/47126146990) passed its reproducible source archive, Linux consumer, and Windows consumer jobs. Linux extracted the archive without `.git` or `.deps`, built an external Hello application, rebuilt it with network access disabled, passed the public package and example checks, and launched a visible window under X11 with Vulkan lavapipe. Windows also built, rebuilt offline, packaged, and smoke-tested its external application. The macOS job was cancelled while queued; it is being rerun after pinning the verified cache-integrity revision.
+
+The run measured the AccessKit archive and selected extracted files separately from the Odin binding checkout. Linux `du` reported 65,392 KiB for the archive and 45,640 KiB for selected files (111,032 KiB combined). Windows `FILE_STANDARD_INFO.AllocationSize` reported 66,961,408 B for the archive and 9,384,280 B for selected files (76,345,688 B combined, about 72.81 MiB). The logical sizes remain 66,960,659 B and 46,692,130 B on Linux, and 66,960,659 B and 9,369,920 B on Windows. The Mac `du` observation is 75,328 KiB. The binding checkout and compiler are excluded.
+
+Current Scratchpad `main` was tested in an isolated clean clone at `4fa072334ec3b33a7bdc106e57fa0fd0530051c3`: all 262 frontend tests passed, along with the Go and Caliber bridge tests. The package attempt reproduced the Homebrew Odin license-path failure. The narrow fix resolves the Odin executable symlink and checks the resolved Cellar root; it was committed and pushed as [`a493aa8`](https://github.com/samanshaiza004/scratchpad/commit/a493aa8). Focused and full `cmd/alicorn-dev` Go tests passed, and the full macOS packaging command then produced `Scratchpad-v0.2.0-darwin-arm64` with signature verification and relocated-package smoke passing. This acceptance is separate from the older Scratchpad dogfood worktree's unrelated frontend failures described above.
+
+The standalone AccessKit binding now pins extracted cache files and repairs corruption from the verified archive. Alicorn's dependency pin is [`51b85cd3337a127eea4bad69522abc880df6b43e`](https://github.com/samanshaiza004/odin-accesskit/commit/51b85cd3337a127eea4bad69522abc880df6b43e). Binding CI passed on Windows x64, Linux x86_64, and macOS x86_64; macOS arm64 was queued when this report was updated. The independent archive-only authoring trial is still running.
+
 ### Remaining acceptance
 
-Keep #281 open. The clean external Hello build/offline/package path passes on
-hosted Windows and macOS. Remaining acceptance is a native Linux consumer
-build/run/test and allocated-cache measurement, plus a downstream application
-whose existing tests and packaging complete without the older Scratchpad
-worktree failures above. Target-specific AccessKit logical sizes are
-documented in [the cache report](issue-281-accesskit-cache.md); native Windows
-and Linux allocated-disk measurements remain outstanding. A local Windows
-desktop was unavailable for manual launch. The consumer archive and default
-SDL_GPU path remain independent of optional WebGPU and AliKit dependencies.
+Keep #281 open until the consumer workflow passes the macOS archive-only build,
+offline rebuild, and packaging against the updated AccessKit pin, the standalone
+binding's macOS arm64 job completes, and the independent archive-only authoring
+trial publishes its reproducible app and test results. Windows and Linux
+allocated-cache measurements and current-main downstream packaging are now
+recorded. The separate Windows foundation `js_wasm32` failure is tracked in
+[#287](https://github.com/Carnival-Science/Alicorn/issues/287). The consumer
+archive and default SDL_GPU path remain independent of optional WebGPU and
+AliKit dependencies.
