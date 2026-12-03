@@ -34,6 +34,8 @@ builds.
 - `odin check renderer/webgpu -no-entry-point` — passed.
 - `tools/build_examples.ps1 -Odin C:\odin\odin.exe` — all numbered native
   examples built, including the WebGPU and AliKit consumers.
+- `tools/build_consumer.ps1 -App examples/01_hello -Odin C:\odin\odin.exe`
+  — passed; built an external consumer executable and staged `SDL3.dll`.
 - `python tools/test_consumer_distribution.py` — 3 tests passed. The first
   Windows run exposed that the temporary Git fixture inherited system
   `core.autocrlf=true` and Python text writes translated expected LF bytes.
