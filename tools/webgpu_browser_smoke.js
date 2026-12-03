@@ -260,6 +260,8 @@ async function main() {
         const lineCountBeforeResize = result.lines.length;
         const resizeResults = await exerciseResize(result.page, outDir, result.pageErrors, result.lines);
         const resizeElapsedMs = Date.now() - resizeStarted;
+        result.elapsedMs += resizeElapsedMs;
+        result.status = await result.page.textContent('#status') || result.status;
         fs.appendFileSync(
           logPath,
           [
