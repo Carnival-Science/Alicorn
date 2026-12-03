@@ -117,10 +117,10 @@ later; see the follow-up below.
   reported zero present intervals; its live-resize counter is zero because no
   resize interaction occurred during that smoke.
 - Vulkan visual evidence covers the WAV library, waveform selection, maximize
-  redraw, and (in the earlier review) seek/play/pause. Folder switching, longer
-  playback, audible output, D3D12 drag-resize/live-present metrics, and idle
-  shutdown remain unverified. D3D12 waveform rendering, seeking, and maximize
-  redraw are covered by the follow-up below.
+  redraw, and (in the earlier review) seek/play/pause. D3D12 waveform
+  rendering, seeking, maximize/restore, folder switching, and a brief longer
+  playback sample are now recorded below. Full-track playback, audible output,
+  D3D12 drag-resize/live-present metrics, and idle shutdown remain unverified.
 - Punks source changes remain uncommitted and outside this Alicorn branch.
 
 ## Interactive D3D12 follow-up (2026-12-03)
@@ -140,3 +140,23 @@ is not saved as a repository screenshot.
 
 This verifies D3D12 waveform presentation, seeking, and maximize redraw. It
 does not provide a total presented-frame assertion or live drag-resize metrics.
+
+## Interactive D3D12 playback and folder follow-up (2026-12-03)
+
+Continued using the same pinned D3D12 process on the RTX 2080 SUPER. In the
+`febuary` tab, selecting `dwums_2.mp3` (567.1 KB, 24.19 seconds) loaded its
+waveform and entered the `Playing` state. Successive live UI observations showed
+the playhead advancing; a later observation showed `Paused` at 10.81 seconds.
+This was an interaction smoke, not a calibrated playback-duration or audio
+output test.
+
+Navigated from `febuary` into its `march` child (which contained no matching
+audio files), then used Up to return to `febuary`. The selected track and its
+waveform remained available in the player. Maximizing changed the captured
+window from 962×752 to 2560×1400; the waveform and playhead redrew, and the
+window was restored to its previous size with the same track and paused
+playhead visible.
+
+This adds D3D12 evidence for brief playback progress, folder navigation, and
+maximize/restore redraw. Audible output, a full-track run, direct border-drag
+resize, live-present counters during resize, and idle shutdown remain open.
