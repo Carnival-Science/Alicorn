@@ -161,24 +161,62 @@ async function main() {
     const clipboardInput = 'Browser clipboard round trip ✓ 🐉';
     await page.evaluate(value => navigator.clipboard.writeText(value), clipboardInput);
     await clickSemanticButton('Read clipboard');
-    await page.waitForFunction(
-      expected => {
+    const readStatus = await page.waitForFunction(
+      () => {
         const root = document.querySelector('#alicorn-accessibility');
-        const labels = [...(root?.querySelectorAll('[aria-label]') || [])]
-          .map(element => element.getAttribute('aria-label'));
-        return expected.every(label => labels.some(value => value.includes(label)));
+        const values = [...(root?.querySelectorAll('*') || [])].flatMap(element => [
+          element.getAttribute('aria-label') || '',
+          element.textContent || '',
+          'value' in element ? element.value : '',
+        ]).join('\n');
+        const outcomes = [
+          'Clipboard read complete.',
+          'Clipboard permission was denied by the browser.',
+          'This browser does not support clipboard access here.',
+          'Browser clipboard is unavailable in this context.',
+          'Clipboard request cancelled during shutdown.',
+          'Clipboard request failed.',
+        ];
+        return outcomes.find(outcome => values.includes(outcome)) || null;
       },
-      ['Clipboard read complete.', `Clipboard: ${clipboardInput}`],
+      null,
       { timeout: 10000 },
-    );
+    ).catch(async error => {
+      const snapshot = await page.evaluate(() => [...(document.querySelector('#alicorn-accessibility')?.querySelectorAll('*') || [])]
+        .map(element => ({
+          role: element.getAttribute('role'),
+          label: element.getAttribute('aria-label'),
+          text: element.textContent,
+          value: 'value' in element ? element.value : undefined,
+        })));
+      throw new Error(`Clipboard read did not update the semantic tree: ${JSON.stringify(snapshot)} (${error.message})`);
+    });
+    if (readStatus !== 'Clipboard read complete.') {
+      throw new Error(`Clipboard read returned an application error: ${readStatus}`);
+    }
+    const readValueVisible = await page.evaluate(expected => {
+      const root = document.querySelector('#alicorn-accessibility');
+      return [...(root?.querySelectorAll('*') || [])].some(element =>
+        element.getAttribute('aria-label')?.includes(expected) || element.textContent?.includes(expected) ||
+        ('value' in element && element.value?.includes(expected)));
+    }, `Clipboard: ${clipboardInput}`);
+    if (!readValueVisible) throw new Error('Clipboard read completed but the Unicode value was not reflected in the semantic tree');
 
     await clickSemanticButton('Copy sample text');
-    await page.waitForFunction(
-      () => [...(document.querySelector('#alicorn-accessibility')?.querySelectorAll('[aria-label]') || [])]
-        .some(element => element.getAttribute('aria-label')?.includes('Clipboard write complete.')),
+    const writeStatus = await page.waitForFunction(
+      () => {
+        const root = document.querySelector('#alicorn-accessibility');
+        const values = [...(root?.querySelectorAll('*') || [])].flatMap(element => [
+          element.getAttribute('aria-label') || '',
+          element.textContent || '',
+          'value' in element ? element.value : '',
+        ]).join('\n');
+        return values.includes('Clipboard write complete.') ? 'Clipboard write complete.' : null;
+      },
       null,
       { timeout: 10000 },
     );
+    if (writeStatus !== 'Clipboard write complete.') throw new Error(`Clipboard write failed: ${writeStatus}`);
     const clipboardOutput = await page.evaluate(() => navigator.clipboard.readText());
     const expectedClipboardOutput = 'Alicorn browser clipboard sample';
     if (clipboardOutput !== expectedClipboardOutput) {
