@@ -41,6 +41,10 @@ host hooks, and tests are part of a working example.
    ephemeral interaction state by pointer when the caller owns its lifetime.
    Derive retained keys and semantic IDs from stable data keys, never the
    current array position.
+   Prefer the simplest state representation that meets the contract. Separate
+   state, configuration, style, and behavior when their lifetimes or reuse
+   justify it; do not add a wrapper or parallel state store as mandatory
+   boilerplate.
 2. Compose with direct `ui.row`, `ui.column`, `ui.panel`, `ui.layout`, and
    other documented scopes. Follow `docs/layout.md`; deferred layout scopes
    must open where their children are described. Use the documented fit,

@@ -7,11 +7,13 @@ the current project status.
 
 ## Current acceptance and platform limits
 
-- [Issue #216 component-authoring skill and matched trial (2026-12-02)](issue-216-authoring-trial/README.md)
-  — version-aware source map and complete Event Filter Bar implementations
-  compared under existing docs vs skill-led discovery, with `testui` behavior,
-  a positional semantic-ID negative control, native visual review, and explicit
-  single-author/tool-count limitations.
+- [Issue #216 component-authoring skill and matched trials (2026-12-02)](issue-216-authoring-trial/README.md)
+  — version-aware source map and Event Filter Bar skill trial, followed by a
+  fresh-session audio-control trial with an independent acceptance harness,
+  cancellation negative control, and a modifier-propagation API gap filed as
+  [#286](https://github.com/Carnival-Science/Alicorn/issues/286). The newer
+  trial remains inconclusive on skill effectiveness and records native visual
+  capture limits.
 - [Issue #198 grouped Select — Audacity Snap-to (2026-12-01)](issue-198-grouped-select-audacity-2026-12-01.md)
   — pinned source audit of Audacity's five visible categories and 25 stable
   items; a headless Alicorn regression covers key mapping, cross-group
