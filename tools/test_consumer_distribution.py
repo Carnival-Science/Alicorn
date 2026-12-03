@@ -47,7 +47,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             "docs/getting-started.md",
             "docs/consumer-component-authoring.md",
             "docs/consumer-recipes.md",
-            "docs/assets/layout/grow.svg",
+            "docs/assets/layout/grow-allocation.svg",
             "assets/fonts/emoji/Twemoji-17.0.3.ttf",
             "native/sdl_gpu/gradient_shaders.odin",
             "third_party/Runa/tools/ucd/UnicodeData.txt",
@@ -91,12 +91,12 @@ class ConsumerSelectionTests(unittest.TestCase):
         included_paths = {
             "docs/consumer.md",
             "docs/getting-started.md",
-            "docs/assets/layout/grow.svg",
+            "docs/assets/layout/grow-allocation.svg",
         }
         output_paths = {
             "docs/consumer.md": "README.md",
             "docs/getting-started.md": "docs/getting-started.md",
-            "docs/assets/layout/grow.svg": "docs/assets/layout/grow.svg",
+            "docs/assets/layout/grow-allocation.svg": "docs/assets/layout/grow-allocation.svg",
         }
         markdown = (
             b"[Start](getting-started.md) [Full guide](guide.md) "
