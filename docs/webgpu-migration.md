@@ -6,16 +6,21 @@ This file remains the implementation inventory, phase tracker, and evidence
 index.
 
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
-on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 — In progress.
-The migration branch includes `master` through `7656298`, merged as `ce2b1e8`.
-At validation snapshot `d954cd7`, the latest tested renderer/host code was
-`2131773`; later branch commits changed validation documentation only. Hosted
-Windows, Linux/lavapipe, Chromium, icon reproducibility, Windows packaging,
-and Windows/Linux consumer checks passed on that snapshot. macOS foundation,
-Metal, package, and consumer jobs were queued. The Chromium smoke
-validates clipboard round trips and Unicode composition. Its canvas resize test
-requires a surface reconfiguration and queue submission after each action, and
-rejects a blank canvas. See the
+on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 — in progress.
+The current migration branch head is `1c957e6`, which merges `master` through
+`c02042b`. Its renderer/host code candidate remains `2131773`; the merge adds
+current application tooling and integration changes. The full Windows
+`tools/test.ps1 -Odin C:\odin\odin.exe` suite passed on the merged tree,
+including the WASM package-boundary build. On this exact head, Windows
+foundation, Linux and browser WebGPU, icon reproducibility, Windows packaging,
+and Windows/Linux/source-archive consumer jobs have passed; macOS foundation,
+arm64 Metal, packaging, and consumer jobs were still queued at the latest
+check. See [PR #282](https://github.com/Carnival-Science/Alicorn/pull/282) for
+the exact run links and current statuses.
+
+The Chromium smoke validates clipboard round trips and Unicode composition.
+Its canvas resize test requires a surface reconfiguration and queue submission
+after each action, and rejects a blank canvas. See the
 [latest exact-tip CI record](validation/webgpu-ci-continuation-2026-12-03.md).
 The earlier `da334ba` merged-candidate results remain in the
 [historical CI record](validation/webgpu-ci-merged-candidate-2026-12-03.md).
