@@ -9,9 +9,12 @@ import hashlib
 import io
 import json
 import pathlib
+import posixpath
+import re
 import subprocess
 import sys
 import tarfile
+from urllib.parse import quote, unquote, urlsplit
 
 
 AUTHORING_EXAMPLE_DIRS = (
@@ -31,8 +34,10 @@ COMPONENT_AUTHORING_GUIDE = "docs/component-authoring.md"
 CONSUMER_PREFIXES = (
     "assets/fonts/",
     "assets/icons/generated/",
+    "docs/assets/layout/",
     "emoji/",
     "examples/01_hello/",
+    "examples/02_form/",
     "examples/16_native_webgpu_ui/",
     "examples/17_browser_webgpu_ui/",
     *(f"{example}/" for example in AUTHORING_EXAMPLE_DIRS),
@@ -62,8 +67,11 @@ CONSUMER_FILES = {
     "docs/choosing-alicorn.md",
     COMPONENT_AUTHORING_GUIDE,
     "docs/consumer.md",
+    "docs/consumer-component-authoring.md",
+    "docs/consumer-recipes.md",
     "docs/guide.md",
     "docs/application-mutation-diagnostics.md",
+    "docs/getting-started.md",
     "docs/layout.md",
     "docs/icon-assets.md",
     "docs/recipes.md",
@@ -137,6 +145,74 @@ def include_consumer_path(path: str) -> bool:
     return False
 
 
+MARKDOWN_LINK = re.compile(
+    r"(?P<image>!)?\[(?P<label>[^\]]*)\]\((?P<target>[^)\s]+)(?P<suffix>\s+[^)]*)?\)"
+)
+
+
+def rewrite_consumer_markdown_links(
+    source_path: str,
+    output_path: str,
+    data: bytes,
+    included_paths: set[str],
+    output_paths: dict[str, str],
+    revision: str,
+) -> bytes:
+    """Keep selected links local and pin omitted documentation links to source."""
+    try:
+        text = data.decode("utf-8")
+    except UnicodeDecodeError:
+        return data
+
+    def replace(match: re.Match[str]) -> str:
+        target = match.group("target")
+        parsed = urlsplit(target)
+        if parsed.scheme or parsed.netloc or not parsed.path:
+            return match.group(0)
+
+        source_target = posixpath.normpath(
+            posixpath.join(posixpath.dirname(source_path), unquote(parsed.path))
+        )
+        if source_target == ".":
+            return match.group(0)
+        included = source_target in included_paths or any(
+            path.startswith(source_target.rstrip("/") + "/") for path in included_paths
+        )
+        if included:
+            mapped_target = output_paths.get(source_target, source_target)
+            relative = posixpath.relpath(mapped_target, posixpath.dirname(output_path) or ".")
+            if parsed.path.endswith("/") and not relative.endswith("/"):
+                relative += "/"
+            replacement_target = quote(relative, safe="/@:+-._~")
+        else:
+            normalized = source_target
+            if normalized.startswith("../") or normalized == "..":
+                return match.group(0)
+            is_image = match.group("image") == "!"
+            is_directory = parsed.path.endswith("/") or any(
+                path.startswith(source_target.rstrip("/") + "/") for path in included_paths
+            )
+            route = "raw.githubusercontent.com" if is_image else "github.com"
+            view = "" if is_image else ("tree" if is_directory else "blob") + "/"
+            quoted = quote(normalized, safe="/@:+-._~")
+            replacement_target = (
+                f"https://{route}/Carnival-Science/Alicorn/{view}{revision}/"
+                f"{quoted}"
+            )
+        if parsed.query:
+            replacement_target += "?" + parsed.query
+        if parsed.fragment:
+            replacement_target += "#" + parsed.fragment
+        return (
+            (match.group("image") or "")
+            + "["
+            + match.group("label")
+            + "](" + replacement_target + (match.group("suffix") or "") + ")"
+        )
+
+    return MARKDOWN_LINK.sub(replace, text).encode("utf-8")
+
+
 def git_text(root: pathlib.Path, *args: str) -> str:
     return subprocess.run(
         ["git", "-C", str(root), *args],
@@ -177,19 +253,30 @@ def source_files(root: pathlib.Path, revision: str) -> dict[str, tuple[bytes, in
     return selected
 
 
-def consumer_payload(files: dict[str, tuple[bytes, int]]) -> dict[str, tuple[str, bytes, int]]:
+def consumer_payload(
+    files: dict[str, tuple[bytes, int]],
+    revision: str,
+) -> dict[str, tuple[str, bytes, int]]:
     """Map archive path to source path, data and mode; make consumer README root-level."""
     if "docs/consumer.md" not in files:
         raise RuntimeError("Consumer docs are missing from the source revision: docs/consumer.md")
     if "LICENSE" not in files:
         raise RuntimeError("Root LICENSE is missing from the source revision.")
-    payload = {
-        path: (path, data, mode)
-        for path, (data, mode) in files.items()
-        if path != "docs/consumer.md"
-    }
-    readme, mode = files["docs/consumer.md"]
-    payload["README.md"] = ("docs/consumer.md", readme, mode)
+    included_paths = set(files)
+    output_paths = {path: ("README.md" if path == "docs/consumer.md" else path) for path in files}
+    payload: dict[str, tuple[str, bytes, int]] = {}
+    for source_path, (data, mode) in files.items():
+        output_path = output_paths[source_path]
+        if source_path.endswith(".md"):
+            data = rewrite_consumer_markdown_links(
+                source_path,
+                output_path,
+                data,
+                included_paths,
+                output_paths,
+                revision,
+            )
+        payload[output_path] = (source_path, data, mode)
     return payload
 
 
@@ -214,7 +301,7 @@ def build_consumer_archive(root: pathlib.Path, revision: str, output: pathlib.Pa
 
     commit_time = int(git_text(root, "show", "-s", "--format=%ct", resolved_revision))
     files = source_files(root, resolved_revision)
-    payload = consumer_payload(files)
+    payload = consumer_payload(files, resolved_revision)
     included_authoring_examples = [
         example
         for example in AUTHORING_EXAMPLE_DIRS
@@ -249,6 +336,7 @@ def build_consumer_archive(root: pathlib.Path, revision: str, output: pathlib.Pa
                 "componentGuide": COMPONENT_AUTHORING_GUIDE if COMPONENT_AUTHORING_GUIDE in files else None,
             },
             "excludedMaintainerTrees": ["benchmarks", "docs/benchmarks", "docs/research", "docs/validation", "tests except paint_reference/paint_reference.odin"],
+            "omittedDocumentationLinks": "Links to source not included in this archive are rewritten to the exact source revision on GitHub",
         },
     }
     manifest_data = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")

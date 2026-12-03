@@ -6,11 +6,20 @@ compile-time assets, the pinned native accessibility dependency, and the small
 build/packaging helpers needed by an external Odin application. The full Git
 repository remains the contributor and maintainer environment.
 
+For the first-window path, start with [Getting Started](getting-started.md).
+For copyable controls and patterns, see [component authoring](consumer-component-authoring.md)
+and [consumer recipes](consumer-recipes.md). This page records the detailed
+dependency, test, and packaging contracts.
+
 For a released version, download the `alicorn-consumer-source-<revision>.tar.gz`
 asset and its `.sha256` file from the Alicorn GitHub release, verify the
 checksum, and extract the `alicorn/` directory. The `master` workflow publishes
-the same archive as a short-lived Actions artifact. `CONSUMER-DISTRIBUTION.json`
-records the exact source revision and SHA-256 of every packaged source file.
+the same archive as a short-lived Actions artifact. Until a release with the
+asset is published, download the artifact from the
+[Consumer source distribution workflow](https://github.com/Carnival-Science/Alicorn/actions/workflows/consumer-distribution.yml?query=branch%3Amaster);
+artifacts are retained for 30 days. Alicorn v0.2.4 predates this workflow and
+does not have the consumer archive asset. `CONSUMER-DISTRIBUTION.json` records
+the exact source revision and SHA-256 of every packaged source file.
 
 On macOS, verify a downloaded release asset with
 `shasum -a 256 -c alicorn-consumer-source-<revision>.tar.gz.sha256`; on Linux
@@ -33,10 +42,15 @@ sidecar file.
   downloads AccessKit C 0.23.1. Its archive is SHA-256 checked before use.
 
 The default application path uses SDL_GPU. It does not require wgpu-native or
-the optional WebGPU libraries. The downloaded AccessKit archive is 66,960,659
-bytes; its current upstream bootstrap expands the complete multi-platform
-release before selecting the host library. Keep the archive and `.deps`
-directory for warm offline rebuilds.
+the optional WebGPU libraries. AccessKit C 0.23.1 downloads as a 66,960,659
+byte ZIP and the bootstrap verifies the SHA-256 of the complete archive before
+extracting files. It retains that ZIP for offline rebuilds and expands only the
+current platform library, `include/accesskit.h` for the dependency ABI checks,
+and the upstream license/author notices. On macOS arm64 the selected expanded
+files total 10,158,322 bytes, compared with 298,408,819 bytes for a complete
+extraction. The archive plus selected files totaled 77,118,981 logical bytes
+in the measured cache. Keep `.deps` for warm offline rebuilds; a different
+platform library can be extracted later from the same verified ZIP.
 
 ## Build an external application
 
@@ -153,60 +167,44 @@ file.
 ## Package an application
 
 The packaging helpers accept an already-built external binary and product
-metadata. On macOS, use `tools/package_macos.py`; it audits Mach-O dependencies,
-bundles a shared SDL runtime when selected, ad-hoc signs the local `.app`, and
-can launch-smoke-test it from an empty working directory. Supply the SDL
-license and all five AccessKit notice inputs from the verified `.deps` cache
-and pinned binding checkout so the package records dependency provenance.
+metadata. Copy `examples/01_hello/package.json` into the application and edit
+its product name, version, bundle identifier, and executable name. The
+packagers derive SDL runtime/license and AccessKit notices from the ordinary
+build environment and verified `.deps` cache. Explicit input flags remain
+available for custom SDL installs or release pipelines.
 
-On Windows, `tools/package_app.ps1` audits PE imports and packages either
-shared or static SDL builds. The consumer build helper produces the shared-SDL
-development build. Copy `examples/01_hello/package.json` into the application
-and edit its product name, version, bundle identifier, and executable name.
-Supply the license inputs from the verified dependency directories used by the
-build. On macOS, for example:
+On macOS, Homebrew SDL3 is discovered automatically. The helper audits Mach-O
+dependencies, bundles the shared SDL runtime, ad-hoc signs the local `.app`, and
+can launch-smoke-test it from an empty working directory:
 
 ```sh
 ALICORN=/path/to/extracted/alicorn
-ACCESSKIT="$ALICORN/.deps/accesskit/accesskit-c-0.23.1"
-BINDING="$ALICORN/.deps/odin-accesskit"
-SDL_PREFIX="$(brew --prefix sdl3)"
 
 python3 "$ALICORN/tools/package_macos.py" \
   --executable /path/to/my-app/build/my-app \
   --metadata /path/to/my-app/package.json \
-  --linkage shared --sdl-version 3.4.20 \
-  --sdl-runtime "$SDL_PREFIX/lib/libSDL3.dylib" \
-  --sdl-runtime-provider homebrew \
-  --sdl-license "$SDL_PREFIX/share/licenses/SDL3/LICENSE.txt" \
-  --accesskit-license-apache "$ACCESSKIT/LICENSE-APACHE" \
-  --accesskit-license-mit "$ACCESSKIT/LICENSE-MIT" \
-  --accesskit-license-chromium "$ACCESSKIT/LICENSE.chromium" \
-  --accesskit-authors "$ACCESSKIT/AUTHORS" \
-  --accesskit-binding-license "$BINDING/LICENSE" \
-  --output /path/to/my-app/build/package
+  --linkage shared \
+  --output /path/to/my-app/build/package \
+  --smoke-test
 ```
 
-On Windows, pass the matching SDL runtime and license together with all five
-AccessKit notices to `tools/package_app.ps1`:
+The helper can also use `SDL_RUNTIME` and `SDL_LICENSE` from a pinned SDL
+build. Pass `--sdl-runtime`, `--sdl-license`, and `--sdl-runtime-provider`
+when those inputs are not available through the environment or Homebrew.
+
+On Windows, the build helper stages `SDL3.dll` beside the executable. The
+packager derives that runtime, its license from the selected Odin distribution,
+and AccessKit notices from `.deps`:
 
 ```powershell
 $Alicorn = 'C:\path\to\extracted\alicorn'
-$AccessKit = Join-Path $Alicorn '.deps\accesskit\accesskit-c-0.23.1'
-$Binding = Join-Path $Alicorn '.deps\odin-accesskit'
 
 & (Join-Path $Alicorn 'tools\package_app.ps1') `
   -Executable 'C:\path\to\my-app\build\my-app.exe' `
   -Metadata 'C:\path\to\my-app\package.json' `
   -SDLLinkage Shared `
-  -SDLRuntime 'C:\path\to\SDL3.dll' `
-  -SDLLicense 'C:\path\to\SDL-LICENSE.txt' `
-  -AccessKitLicenseApache (Join-Path $AccessKit 'LICENSE-APACHE') `
-  -AccessKitLicenseMIT (Join-Path $AccessKit 'LICENSE-MIT') `
-  -AccessKitLicenseChromium (Join-Path $AccessKit 'LICENSE.chromium') `
-  -AccessKitAuthors (Join-Path $AccessKit 'AUTHORS') `
-  -AccessKitBindingLicense (Join-Path $Binding 'LICENSE') `
-  -OutputDirectory 'C:\path\to\my-app\build\package'
+  -OutputDirectory 'C:\path\to\my-app\build\package' `
+  -SmokeTest
 ```
 
 The packagers produce unsigned development packages; application signing,
@@ -216,7 +214,7 @@ responsibilities.
 The packagers include an `alicorn-package.json` manifest with executable and
 bundled-library hashes, OS dependency imports, SDL provenance, Alicorn source
 revision, and required license/notice hashes. macOS packages also check
-Mach-O load paths; Windows packages audit PE imports. For an external macOS
-app, pass the verified SDL license, runtime, and AccessKit notices to
-`tools/package_macos.py`; the full command options are listed by
+Mach-O load paths; Windows packages audit PE imports. When built from this
+source distribution, the manifest also records the AccessKit archive digest
+and binding commit. The full override options are listed by
 `python3 tools/package_macos.py --help`.

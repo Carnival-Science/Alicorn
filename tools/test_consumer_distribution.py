@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import posixpath
 import pathlib
 import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
+from urllib.parse import unquote, urlsplit
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import package_consumer_source as distribution
@@ -29,6 +31,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             "examples/16_native_webgpu_ui/main.odin",
             "examples/17_browser_webgpu_ui/build.sh",
             "examples/17_browser_webgpu_ui/README.md",
+            "examples/02_form/main.odin",
             "examples/12_custom_segmented_control/README.md",
             "examples/12_custom_segmented_control/main.odin",
             "examples/12_custom_segmented_control/main_test.odin",
@@ -41,6 +44,10 @@ class ConsumerSelectionTests(unittest.TestCase):
             ".agents/skills/alicorn-odin-ui/SKILL.md",
             "docs/component-authoring.md",
             "docs/application-mutation-diagnostics.md",
+            "docs/getting-started.md",
+            "docs/consumer-component-authoring.md",
+            "docs/consumer-recipes.md",
+            "docs/assets/layout/grow.svg",
             "assets/fonts/emoji/Twemoji-17.0.3.ttf",
             "native/sdl_gpu/gradient_shaders.odin",
             "third_party/Runa/tools/ucd/UnicodeData.txt",
@@ -78,6 +85,89 @@ class ConsumerSelectionTests(unittest.TestCase):
         ):
             with self.subTest(path=path):
                 self.assertFalse(distribution.include_consumer_path(path))
+
+    def test_consumer_markdown_keeps_included_links_local_and_pins_omitted_links(self) -> None:
+        revision = "a" * 40
+        included_paths = {
+            "docs/consumer.md",
+            "docs/getting-started.md",
+            "docs/assets/layout/grow.svg",
+        }
+        output_paths = {
+            "docs/consumer.md": "README.md",
+            "docs/getting-started.md": "docs/getting-started.md",
+            "docs/assets/layout/grow.svg": "docs/assets/layout/grow.svg",
+        }
+        markdown = (
+            b"[Start](getting-started.md) [Full guide](guide.md) "
+            b"![Gallery](../examples/08_control_gallery/preview.png)\n"
+        )
+
+        rewritten = distribution.rewrite_consumer_markdown_links(
+            "docs/consumer.md",
+            "README.md",
+            markdown,
+            included_paths,
+            output_paths,
+            revision,
+        ).decode()
+
+        self.assertIn("[Start](docs/getting-started.md)", rewritten)
+        self.assertIn(
+            f"[Full guide](https://github.com/Carnival-Science/Alicorn/blob/{revision}/docs/guide.md)",
+            rewritten,
+        )
+        self.assertIn(
+            f"![Gallery](https://raw.githubusercontent.com/Carnival-Science/Alicorn/{revision}/examples/08_control_gallery/preview.png)",
+            rewritten,
+        )
+
+    def test_retained_authoring_markdown_has_no_broken_local_links(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        tracked = set(subprocess.run(
+            ["git", "-C", str(root), "ls-files"], check=True, text=True, capture_output=True
+        ).stdout.splitlines())
+        for directory in (
+            root / "docs",
+            root / ".agents/skills/alicorn-odin-ui",
+            root / "examples/01_hello",
+            root / "examples/02_form",
+            root / "examples/12_custom_segmented_control",
+            root / "examples/18_composable_select_parts",
+            root / "testui",
+        ):
+            tracked.update(str(path.relative_to(root)) for path in directory.rglob("*") if path.is_file())
+        included = {path for path in tracked if distribution.include_consumer_path(path)}
+        output_paths = {path: ("README.md" if path == "docs/consumer.md" else path) for path in included}
+        rendered_paths = set(output_paths.values())
+        revision = "a" * 40
+
+        for source_path in sorted(included):
+            if not source_path.endswith(".md"):
+                continue
+            data = (root / source_path).read_bytes()
+            rendered = distribution.rewrite_consumer_markdown_links(
+                source_path,
+                output_paths[source_path],
+                data,
+                included,
+                output_paths,
+                revision,
+            ).decode("utf-8")
+            for match in distribution.MARKDOWN_LINK.finditer(rendered):
+                target = urlsplit(match.group("target"))
+                if target.scheme or target.netloc or not target.path:
+                    continue
+                resolved = posixpath.normpath(
+                    posixpath.join(posixpath.dirname(output_paths[source_path]), unquote(target.path))
+                )
+                exists = resolved in rendered_paths or any(
+                    path.startswith(resolved.rstrip("/") + "/") for path in rendered_paths
+                )
+                self.assertTrue(
+                    exists,
+                    f"Broken local consumer link in {source_path}: {match.group('target')} -> {resolved}",
+                )
 
     def test_archive_is_reproducible_and_records_source_revision(self) -> None:
         with tempfile.TemporaryDirectory(prefix="alicorn-consumer-test-") as temp:
