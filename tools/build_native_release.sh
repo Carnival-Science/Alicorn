@@ -4,29 +4,36 @@
 # depend on the developer-machine rpath that the shared build/test selection
 # adds. Native fixtures keep building against the shared dylib; see
 # .github/workflows/webgpu-macos.yml, which exercises both halves together.
-set -eu
+set -e
 
 usage() {
 	cat >&2 <<'EOF'
 Usage: build_native_release.sh [--odin PATH] [--metadata package.json] \
-  [--sdl-linkage static|shared] [--output DIRECTORY] [--skip-smoke-test]
+  [--app DIRECTORY] [--sdl-linkage static|shared] [--output DIRECTORY] \
+  [--smoke-test|--skip-smoke-test] [-- ODIN-ARG ...]
 EOF
 }
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 REPO_ROOT=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd -P)
+CALLER_DIR=$PWD
 ODIN_ARG=
-METADATA=examples/01_hello/package.json
+APP_ARG=
+METADATA=
 SDL_LINKAGE=static
-OUTPUT=out/native-package/macos
+OUTPUT=
 SMOKE=1
+ODIN_ARGS=()
 while [ "$#" -gt 0 ]; do
 	case "$1" in
-		--odin) ODIN_ARG=$2; shift 2 ;;
-		--metadata) METADATA=$2; shift 2 ;;
-		--sdl-linkage) SDL_LINKAGE=$2; shift 2 ;;
-		--output) OUTPUT=$2; shift 2 ;;
+		--odin) [ "$#" -ge 2 ] || { usage; exit 2; }; ODIN_ARG=$2; shift 2 ;;
+		--app) [ "$#" -ge 2 ] || { usage; exit 2; }; APP_ARG=$2; shift 2 ;;
+		--metadata) [ "$#" -ge 2 ] || { usage; exit 2; }; METADATA=$2; shift 2 ;;
+		--sdl-linkage) [ "$#" -ge 2 ] || { usage; exit 2; }; SDL_LINKAGE=$2; shift 2 ;;
+		--output) [ "$#" -ge 2 ] || { usage; exit 2; }; OUTPUT=$2; shift 2 ;;
+		--smoke-test) SMOKE=1; shift ;;
 		--skip-smoke-test) SMOKE=0; shift ;;
+		--) shift; ODIN_ARGS=("$@"); break ;;
 		*) usage; exit 2 ;;
 	esac
 done
@@ -35,10 +42,25 @@ case "$SDL_LINKAGE" in static|shared) ;; *) usage; exit 2 ;; esac
 . "$SCRIPT_DIR/common.sh"
 . "$SCRIPT_DIR/macos_sdl.sh"
 ODIN=$(alicorn_resolve_odin "$ODIN_ARG")
-METADATA_PATH="$REPO_ROOT/$METADATA"
+if [ -z "$METADATA" ]; then
+	if [ -n "$APP_ARG" ]; then METADATA=$APP_ARG/package.json; else METADATA=$REPO_ROOT/examples/01_hello/package.json; fi
+fi
+case "$METADATA" in /*) METADATA_PATH=$METADATA ;; *) METADATA_PATH=$CALLER_DIR/$METADATA ;; esac
 [ -f "$METADATA_PATH" ] || { echo "Metadata file not found: $METADATA_PATH" >&2; exit 2; }
-APP_PACKAGE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["odinPackage"])' "$METADATA_PATH")
+METADATA_PATH=$(CDPATH='' cd -- "$(dirname -- "$METADATA_PATH")" && pwd -P)/$(basename -- "$METADATA_PATH")
+[ -f "$METADATA_PATH" ] || { echo "Metadata file not found: $METADATA_PATH" >&2; exit 2; }
 APP_NAME=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["executableName"])' "$METADATA_PATH")
+if [ -n "$APP_ARG" ]; then
+	case "$APP_ARG" in /*) APP_PATH=$APP_ARG ;; *) APP_PATH=$CALLER_DIR/$APP_ARG ;; esac
+	APP_PACKAGE=$(CDPATH='' cd -- "$APP_PATH" && pwd -P) || { echo "Application directory not found: $APP_ARG" >&2; exit 2; }
+	[ -f "$APP_PACKAGE/main.odin" ] || { echo "Application must contain main.odin: $APP_PACKAGE" >&2; exit 2; }
+else
+	APP_PACKAGE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["odinPackage"])' "$METADATA_PATH")
+	case "$APP_PACKAGE" in /*) ;; *) APP_PACKAGE=$REPO_ROOT/$APP_PACKAGE ;; esac
+fi
+if [ -z "$OUTPUT" ]; then
+	if [ -n "$APP_ARG" ]; then OUTPUT=$APP_PACKAGE/dist/$APP_NAME; else OUTPUT=$REPO_ROOT/out/native-package/macos; fi
+fi
 OUT_ROOT="$REPO_ROOT/out/native-package"
 SDL_ROOT="$OUT_ROOT/sdl-3.4.20"
 # Packages must not embed developer-machine rpaths and keep the static link
@@ -53,6 +75,10 @@ SDL_ROOT="$OUT_ROOT/sdl-3.4.20"
 # launching an actual WebGPU consumer; see docs/webgpu-migration.md Phase 4.
 ALICORN_DARWIN_STATIC_WGPU=1
 export ALICORN_DARWIN_STATIC_WGPU
+RELEASE_ARGS=(-o:speed)
+for argument in "${ODIN_ARGS[@]}"; do
+	case "$argument" in -o:*) RELEASE_ARGS=(); break ;; esac
+done
 alicorn_build_pinned_macos_sdl "$SDL_LINKAGE" "$SDL_ROOT"
 SOURCE=$ALICORN_MACOS_SDL_SOURCE_DIR
 PREFIX=$ALICORN_MACOS_SDL_PREFIX
@@ -90,7 +116,7 @@ fi
 # The packaging link flags are explicit; do not let a CI-wide development
 # rpath (ALICORN_SDL_LINK_FLAGS) leak into the bundled executable.
 ALICORN_SKIP_SDL_LINK_FLAGS=1 alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAGS" \
-	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" -o:speed
+	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" "${RELEASE_ARGS[@]}" "${ODIN_ARGS[@]}"
 
 # Fail fast if the shared build/test selection leaks its developer-machine
 # rpath into a package. tools/package_macos.py audits the finished bundle too;
@@ -123,7 +149,7 @@ PACKAGE_ARGS=(
 )
 case "$OUTPUT" in
 	/*) PACKAGE_ARGS+=(--output "$OUTPUT") ;;
-	*) PACKAGE_ARGS+=(--output "$REPO_ROOT/$OUTPUT") ;;
+	*) PACKAGE_ARGS+=(--output "$CALLER_DIR/$OUTPUT") ;;
 esac
 if [ -n "$SDL_RUNTIME" ]; then PACKAGE_ARGS+=(--sdl-runtime "$SDL_RUNTIME"); fi
 if [ -n "$SDL_RUNTIME" ]; then PACKAGE_ARGS+=(--sdl-runtime-provider pinned-source); fi

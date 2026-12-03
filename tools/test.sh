@@ -6,6 +6,16 @@ SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 REPO_ROOT=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd -P)
 OUT_DIR=$REPO_ROOT/out
 
+case "${1-}" in
+	''|--odin|--alikit-root) ;;
+	*) exec bash "$SCRIPT_DIR/test_package.sh" "$@" ;;
+esac
+
+if [ ! -f "$REPO_ROOT/tests/main.odin" ]; then
+	echo 'The full foundation suite requires the full Alicorn checkout. Pass a package target to run its tests.' >&2
+	exit 2
+fi
+
 . "$SCRIPT_DIR/common.sh"
 ODIN_ARG=
 ALIKIT_ROOT_ARG=

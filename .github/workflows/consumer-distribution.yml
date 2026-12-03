@@ -126,6 +126,7 @@ jobs:
           alicorn_build_pinned_macos_sdl shared "$RUNNER_TEMP/alicorn-sdl"
           {
             printf 'ALICORN_SDL_LINK_FLAGS=-L%s/lib\n' "$ALICORN_MACOS_SDL_PREFIX"
+            printf 'PKG_CONFIG_PATH=%s/lib/pkgconfig%s\n' "$ALICORN_MACOS_SDL_PREFIX" "${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
             printf 'SDL_RUNTIME=%s\n' "$ALICORN_MACOS_SDL_RUNTIME"
             printf 'SDL_LICENSE=%s\n' "$ALICORN_MACOS_SDL_LICENSE"
             printf 'ALICORN_SDL_RUNTIME_PROVIDER=pinned-source\n'
@@ -136,7 +137,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          app="$RUNNER_TEMP/external-hello"
+          app="$RUNNER_TEMP/external hello"
           mkdir -p "$app"
           cp "$ALICORN_ROOT/examples/01_hello/main.odin" "$app/main.odin"
           cp "$ALICORN_ROOT/examples/01_hello/package.json" "$app/package.json"
@@ -146,7 +147,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $app = Join-Path $env:RUNNER_TEMP 'external-hello'
+          $app = Join-Path $env:RUNNER_TEMP 'external hello'
           New-Item -ItemType Directory -Force -Path $app | Out-Null
           Copy-Item (Join-Path $env:ALICORN_ROOT 'examples/01_hello/main.odin') (Join-Path $app 'main.odin')
           Copy-Item (Join-Path $env:ALICORN_ROOT 'examples/01_hello/package.json') (Join-Path $app 'package.json')
@@ -158,14 +159,17 @@ jobs:
         run: |
           set -euo pipefail
           test ! -e "$ALICORN_ROOT/.deps"
-          sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" -define:ALICORN_CONSUMER_SMOKE=true
+          bash "$ALICORN_ROOT/tools/check.sh" "$EXTERNAL_APP" --odin "$(command -v odin)"
 
       - name: Build external application from a clean dependency state
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           if (Test-Path (Join-Path $env:ALICORN_ROOT '.deps')) { throw 'Unexpected prepared dependency cache.' }
-          & (Join-Path $env:ALICORN_ROOT 'tools/build_consumer.ps1') -App $env:EXTERNAL_APP -Odin (Get-Command odin).Source
+          & (Join-Path $env:ALICORN_ROOT 'tools/build.ps1') (Join-Path $env:EXTERNAL_APP 'main.odin') -Odin (Get-Command odin).Source -OdinArgs @('-define:ALICORN_CONSUMER_SMOKE=true')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') $env:EXTERNAL_APP -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Measure Windows AccessKit cache allocation
@@ -221,6 +225,18 @@ jobs:
               Write-Host "ACCESSKIT_CACHE name=$($entry.Name) files=$($files.Count) logical_bytes=$logical allocated_file_bytes=$allocated"
           }
 
+      - name: Validate public application entry points
+        if: runner.os == 'macOS'
+        shell: bash
+        run: python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
+
+      - name: Validate public application entry points
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python (Join-Path $env:ALICORN_ROOT 'tools/test_application_tools.py') --odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Rebuild offline and check public optional packages
         if: runner.os == 'macOS'
         shell: bash
@@ -228,14 +244,12 @@ jobs:
           set -euo pipefail
           export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
           export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
-          sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
-          REPO_ROOT=$ALICORN_ROOT
-          . "$ALICORN_ROOT/tools/common.sh"
-          ACCESSKIT_BINDING=$(alicorn_accesskit_binding_root)
-          ACCESSKIT_C=$(alicorn_accesskit_library_directory)
-          odin check "$ALICORN_ROOT/testui" "-collection:alicorn=$ALICORN_ROOT" "-collection:accesskit=$ACCESSKIT_BINDING" "-collection:accesskit_c=$ACCESSKIT_C" -no-entry-point
-          odin check "$ALICORN_ROOT/emoji" "-collection:alicorn=$ALICORN_ROOT" "-collection:accesskit=$ACCESSKIT_BINDING" "-collection:accesskit_c=$ACCESSKIT_C" -no-entry-point
-          odin check "$ALICORN_ROOT/ui" -target:js_wasm32 "-collection:alicorn=$ALICORN_ROOT" "-collection:accesskit=$ACCESSKIT_BINDING" "-collection:accesskit_c=$ACCESSKIT_C" -no-entry-point
+          bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/testui" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/emoji" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/ui" --odin "$(command -v odin)" -target:js_wasm32
+          bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/12_custom_segmented_control" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/18_composable_select_parts" --odin "$(command -v odin)"
 
       - name: Rebuild offline and check public optional packages
         if: runner.os == 'Windows'
@@ -248,20 +262,17 @@ jobs:
           $env:https_proxy = $env:HTTPS_PROXY
           $env:all_proxy = $env:ALL_PROXY
           $env:GIT_TERMINAL_PROMPT = '0'
-          & (Join-Path $env:ALICORN_ROOT 'tools/build_consumer.ps1') -App $env:EXTERNAL_APP -Odin (Get-Command odin).Source -Output (Join-Path $env:EXTERNAL_APP 'build/offline.exe')
+          & (Join-Path $env:ALICORN_ROOT 'tools/build.ps1') (Join-Path $env:EXTERNAL_APP 'main.odin') -Odin (Get-Command odin).Source -Output (Join-Path $env:EXTERNAL_APP 'build/offline.exe')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          . (Join-Path $env:ALICORN_ROOT 'tools/common.ps1')
-          $accessKit = Get-AlicornAccessKit
-          $collections = @(
-            "-collection:alicorn=$env:ALICORN_ROOT",
-            "-collection:accesskit=$($accessKit.BindingRoot)",
-            "-collection:accesskit_c=$($accessKit.LibraryDirectory)"
-          )
-          & odin check (Join-Path $env:ALICORN_ROOT 'testui') @collections -no-entry-point
+          & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') (Join-Path $env:ALICORN_ROOT 'testui') -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & odin check (Join-Path $env:ALICORN_ROOT 'emoji') @collections -no-entry-point
+          & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') (Join-Path $env:ALICORN_ROOT 'emoji') -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & odin check (Join-Path $env:ALICORN_ROOT 'ui') -target:js_wasm32 @collections -no-entry-point
+          & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') (Join-Path $env:ALICORN_ROOT 'ui') -Odin (Get-Command odin).Source -OdinArgs @('-target:js_wasm32')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/test.ps1') (Join-Path $env:ALICORN_ROOT 'examples/12_custom_segmented_control') -Odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/test.ps1') (Join-Path $env:ALICORN_ROOT 'examples/18_composable_select_parts') -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package and smoke-test external application
@@ -269,28 +280,26 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 "$ALICORN_ROOT/tools/package_macos.py" \
-            --executable "$EXTERNAL_APP/build/external-hello" \
-            --metadata "$EXTERNAL_APP/package.json" \
-            --linkage shared \
-            --output "$EXTERNAL_APP/build/package" --smoke-test
+          bash "$ALICORN_ROOT/tools/package.sh" "$EXTERNAL_APP" \
+            --metadata "$EXTERNAL_APP/package.json" --odin "$(command -v odin)" \
+            --sdl-linkage shared --output "$EXTERNAL_APP/build/package" -- -o:speed
 
       - name: Package and smoke-test external application
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          & (Join-Path $env:ALICORN_ROOT 'tools/package_app.ps1') `
-            -Executable (Join-Path $env:EXTERNAL_APP 'build\external-hello.exe') `
+          & (Join-Path $env:ALICORN_ROOT 'tools/package.ps1') $env:EXTERNAL_APP `
             -Metadata (Join-Path $env:EXTERNAL_APP 'package.json') `
-            -SDLLinkage Shared `
-            -OutputDirectory (Join-Path $env:EXTERNAL_APP 'build\package') -SmokeTest
+            -Odin (Get-Command odin).Source `
+            -OutputDirectory (Join-Path $env:EXTERNAL_APP 'build\package') -SmokeTest `
+            -OdinArgs @('-o:speed')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload independently built application package
         uses: actions/upload-artifact@v4
         with:
           name: alicorn-external-hello-${{ matrix.label }}
-          path: ${{ runner.temp }}/external-hello/build/package
+          path: ${{ runner.temp }}/external hello/build/package
           if-no-files-found: error
           retention-days: 14
 
@@ -338,7 +347,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          app="$RUNNER_TEMP/external-hello"
+          app="$RUNNER_TEMP/external hello"
           mkdir -p "$app"
           cp "$ALICORN_ROOT/examples/01_hello/main.odin" "$app/main.odin"
           cp "$ALICORN_ROOT/examples/01_hello/package.json" "$app/package.json"
@@ -349,7 +358,7 @@ jobs:
         run: |
           set -euo pipefail
           test ! -e "$ALICORN_ROOT/.deps"
-          sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)"
           cache="$ALICORN_ROOT/.deps/accesskit"
           for path in \
             "$cache/accesskit-c-0.23.1.zip" \
@@ -362,23 +371,22 @@ jobs:
             du -sk "$path" | awk '{ print $1 }'
           done
 
+      - name: Validate public application entry points
+        shell: bash
+        run: python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
+
       - name: Offline rebuild and public package tests
         shell: bash
         run: |
           set -euo pipefail
           export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
           export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
-          sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
-          REPO_ROOT=$ALICORN_ROOT
-          . "$ALICORN_ROOT/tools/common.sh"
-          ACCESSKIT_BINDING=$(alicorn_accesskit_binding_root)
-          ACCESSKIT_C=$(alicorn_accesskit_library_directory)
-          collections=("-collection:alicorn=$ALICORN_ROOT" "-collection:accesskit=$ACCESSKIT_BINDING" "-collection:accesskit_c=$ACCESSKIT_C")
-          odin check "$ALICORN_ROOT/testui" "${collections[@]}" -no-entry-point
-          odin check "$ALICORN_ROOT/emoji" "${collections[@]}" -no-entry-point
-          odin check "$ALICORN_ROOT/ui" -target:js_wasm32 "${collections[@]}" -no-entry-point
-          odin test "$ALICORN_ROOT/examples/12_custom_segmented_control" "${collections[@]}"
-          odin test "$ALICORN_ROOT/examples/18_composable_select_parts" "${collections[@]}"
+          bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/testui" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/emoji" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/ui" --odin "$(command -v odin)" -target:js_wasm32
+          bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/12_custom_segmented_control" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/18_composable_select_parts" --odin "$(command -v odin)"
 
       - name: Launch the external application with X11 and Vulkan lavapipe
         shell: bash
@@ -388,11 +396,13 @@ jobs:
           test -n "$icd_file" || { echo 'Mesa lavapipe ICD was not installed.' >&2; exit 1; }
           export VK_ICD_FILENAMES="$icd_file" SDL_VIDEO_DRIVER=x11 SDL_GPU_DRIVER=vulkan
           log="$RUNNER_TEMP/external-hello-linux.log"
+          executable="$EXTERNAL_APP/build/run executable with spaces"
           xvfb-run -a -s '-screen 0 1280x800x24' sh -c '
-            "$1" >"$2" 2>&1 &
+            bash "$1" "$2" --odin "$3" --output "$4" \
+              -define:ALICORN_CONSUMER_SMOKE=true -- --integration-argument "with spaces" >"$5" 2>&1 &
             app=$!
             attempt=0
-            while [ "$attempt" -lt 80 ]; do
+            while [ "$attempt" -lt 240 ]; do
               window=$(xdotool search --onlyvisible --name "^Alicorn starter$" 2>/dev/null | head -n 1 || true)
               if [ -n "$window" ]; then
                 echo "visible_window_id=$window"
@@ -403,26 +413,26 @@ jobs:
               if ! kill -0 "$app" 2>/dev/null; then
                 wait "$app"
                 status=$?
-                cat "$2"
+                cat "$5"
                 echo "Hello exited before its window became visible (status=$status)." >&2
                 exit 1
               fi
               attempt=$((attempt + 1))
               sleep 0.25
             done
-            cat "$2"
+            cat "$5"
             kill "$app" 2>/dev/null || true
             wait "$app" 2>/dev/null || true
             echo "Hello window did not become visible." >&2
             exit 1
-          ' sh "$EXTERNAL_APP/build/external-hello" "$log"
+          ' sh "$ALICORN_ROOT/tools/run.sh" "$EXTERNAL_APP/main.odin" "$(command -v odin)" "$executable" "$log"
 
       - name: Upload Linux consumer launch log and binary
         uses: actions/upload-artifact@v4
         with:
           name: alicorn-external-hello-linux
           path: |
-            ${{ runner.temp }}/external-hello/build/external-hello
+            ${{ runner.temp }}/external hello/build/run executable with spaces
             ${{ runner.temp }}/external-hello-linux.log
           if-no-files-found: error
           retention-days: 14

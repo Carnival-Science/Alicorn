@@ -5,8 +5,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import posixpath
 import pathlib
+import re
 import subprocess
 import sys
 import tarfile
@@ -56,6 +58,24 @@ class ConsumerSelectionTests(unittest.TestCase):
             "tests/paint_reference/paint_reference.odin",
             "tools/build_consumer.sh",
             "tools/build_consumer.ps1",
+            "tools/test_application_tools.py",
+            "tools/app_tools.sh",
+            "tools/app_tools.ps1",
+            "tools/build.sh",
+            "tools/build.ps1",
+            "tools/run.sh",
+            "tools/run.ps1",
+            "tools/test.sh",
+            "tools/test.ps1",
+            "tools/test_package.sh",
+            "tools/test_package.ps1",
+            "tools/check.sh",
+            "tools/check.ps1",
+            "tools/check_package.sh",
+            "tools/check_package.ps1",
+            "tools/package.sh",
+            "tools/package.ps1",
+            "tools/build_native_release.sh",
             "tools/macos_sdl.sh",
             "tools/patch_odin_wgpu_js.js",
             "assets/fonts/README.md",
@@ -247,6 +267,132 @@ class ConsumerSelectionTests(unittest.TestCase):
                 with self.subTest(path=item["path"]):
                     self.assertEqual(len(data), item["bytes"])
                     self.assertEqual(hashlib.sha256(data).hexdigest(), item["sha256"])
+
+
+class PublicToolingTests(unittest.TestCase):
+    def test_macos_consumer_uses_pinned_sdl_pkg_config_metadata(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/consumer-distribution.yml").read_text(encoding="utf-8")
+        self.assertIn(
+            'printf \'PKG_CONFIG_PATH=%s/lib/pkgconfig%s\\n\' "$ALICORN_MACOS_SDL_PREFIX"',
+            workflow,
+        )
+
+    def test_shared_webgpu_runtime_pin_matches_the_migration_record(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        record = (root / "dependencies/webgpu-toolchain.md").read_text(encoding="utf-8")
+        match = re.search(r"\| `wgpu_native\.dll` \| `([A-F0-9]{64})` \|", record)
+        self.assertIsNotNone(match)
+        expected = match.group(1)
+        for helper, digest in (
+            (root / "tools/app_tools.ps1", expected),
+            (root / "tools/app_tools.sh", expected.lower()),
+        ):
+            with self.subTest(helper=helper.name):
+                self.assertIn(digest, helper.read_text(encoding="utf-8"))
+
+    def test_explicit_shell_wgpu_linkage_overrides_the_renderer_switch(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        source = r'''
+source tools/app_tools.sh
+unset ALICORN_DARWIN_STATIC_WGPU
+alicorn_app_parse_args app --webgpu -define:WGPU_SHARED=false
+[[ "$ALICORN_APP_WEBGPU" == 0 ]]
+[[ "$ALICORN_DARWIN_STATIC_WGPU" == 1 ]]
+[[ "${#ALICORN_APP_ODIN_ARGS[@]}" -eq 1 ]]
+[[ "${ALICORN_APP_ODIN_ARGS[0]}" == '-define:WGPU_SHARED=false' ]]
+unset ALICORN_DARWIN_STATIC_WGPU
+alicorn_app_parse_args app -define:WGPU_SHARED=true
+[[ "$ALICORN_APP_WEBGPU" == 1 ]]
+[[ -z "${ALICORN_DARWIN_STATIC_WGPU:-}" ]]
+'''
+        subprocess.run(["bash", "-c", source], cwd=root, check=True)
+
+    def test_file_mode_preserves_paths_and_both_argument_lists(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory(prefix="alicorn app with spaces ") as temp:
+            app = pathlib.Path(temp) / "my app"
+            source = app / "src" / "main.odin"
+            source.parent.mkdir(parents=True)
+            source.write_text("package main\n", encoding="utf-8")
+            output = pathlib.Path(temp) / "build output" / "my app"
+            script = r'''
+source tools/app_tools.sh
+alicorn_app_parse_args "$@"
+alicorn_app_resolve_target
+[[ "$ALICORN_APP_PACKAGE_ROOT" == "$EXPECTED_ROOT" ]]
+[[ "${#ALICORN_APP_ODIN_TARGET[@]}" -eq 2 ]]
+[[ "${ALICORN_APP_ODIN_TARGET[0]}" == "$EXPECTED_SOURCE" ]]
+[[ "${ALICORN_APP_ODIN_TARGET[1]}" == '-file' ]]
+[[ "$ALICORN_APP_OUTPUT" == "$EXPECTED_OUTPUT" ]]
+[[ "$ALICORN_APP_TEST_OUTPUT" == "$EXPECTED_OUTPUT-tests" ]]
+[[ "$ALICORN_APP_ODIN_ARG" == "$EXPECTED_ODIN" ]]
+[[ "${#ALICORN_APP_ODIN_ARGS[@]}" -eq 2 ]]
+[[ "${ALICORN_APP_ODIN_ARGS[0]}" == '-define:TRACE_UI=true' ]]
+[[ "${#ALICORN_APP_ARGS[@]}" -eq 2 ]]
+[[ "${ALICORN_APP_ARGS[0]}" == '--debug' ]]
+[[ "${ALICORN_APP_ARGS[1]}" == 'two words' ]]
+[[ "${ALICORN_APP_ODIN_ARGS[1]}" == '-define:WGPU_SHARED=true' ]]
+'''
+            environment = os.environ.copy()
+            environment.update({
+                "EXPECTED_ROOT": str(source.parent),
+                "EXPECTED_SOURCE": str(source),
+                "EXPECTED_OUTPUT": str(output),
+                "EXPECTED_ODIN": str(pathlib.Path(temp) / "Odin SDK" / "odin"),
+            })
+            subprocess.run(
+                [
+                    "bash", "-c", script, "test-app-tools", str(source), "--file",
+                    "--output", str(output), "--odin", environment["EXPECTED_ODIN"], "--webgpu",
+                    "-define:TRACE_UI=true", "--", "--debug", "two words",
+                ],
+                cwd=root,
+                env=environment,
+                check=True,
+            )
+
+    def test_missing_sdl_has_platform_install_guidance(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory(prefix="alicorn missing sdl ") as temp:
+            fake_bin = pathlib.Path(temp) / "bin"
+            fake_bin.mkdir()
+            fake_pkg_config = fake_bin / "pkg-config"
+            fake_pkg_config.write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+            fake_pkg_config.chmod(0o755)
+            fake_uname = fake_bin / "uname"
+            fake_uname.write_text("#!/bin/sh\nprintf '%s\\n' \"$ALICORN_TEST_UNAME\"\n", encoding="utf-8")
+            fake_uname.chmod(0o755)
+            environment = os.environ.copy()
+            environment["PATH"] = f"{fake_bin}:{environment['PATH']}"
+            for platform, expected in (
+                ("Darwin", "brew install sdl3"),
+                ("Linux", "libsdl3-dev pkg-config"),
+            ):
+                with self.subTest(platform=platform):
+                    environment["ALICORN_TEST_UNAME"] = platform
+                    result = subprocess.run(
+                        ["bash", "-c", "source tools/app_tools.sh; alicorn_app_require_sdl"],
+                        cwd=root,
+                        env=environment,
+                        text=True,
+                        capture_output=True,
+                    )
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertIn(expected, result.stderr)
+
+    def test_public_shell_entrypoints_have_dependency_free_help(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        for name in ("build.sh", "run.sh", "check.sh", "test.sh"):
+            with self.subTest(script=name):
+                result = subprocess.run(
+                    ["bash", str(root / "tools" / name), "--help"],
+                    cwd=root,
+                    text=True,
+                    capture_output=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("TARGET", result.stderr)
 
 
 if __name__ == "__main__":

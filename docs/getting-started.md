@@ -69,19 +69,33 @@ main :: proc() {
 }
 ```
 
-Build from the Alicorn source directory, substituting your application path:
+The public scripts work the same way from the full repository and the reduced
+consumer archive. From your application directory, point at the vendored
+Alicorn scripts:
 
 ```sh
-sh tools/build_consumer.sh --app /path/to/my-app
+./vendor/alicorn/tools/run.sh main.odin
+./vendor/alicorn/tools/build.sh main.odin --release
+./vendor/alicorn/tools/test.sh .
+./vendor/alicorn/tools/check.sh .
 ```
 
 ```powershell
-.\tools\build_consumer.ps1 -App C:\src\my-app
+./vendor/alicorn/tools/run.ps1 ./main.odin
+./vendor/alicorn/tools/build.ps1 ./main.odin -Release
+./vendor/alicorn/tools/test.ps1 .
+./vendor/alicorn/tools/check.ps1 .
 ```
 
-The helper writes the executable under the application directory. Windows also
-stages `SDL3.dll` beside it. For the detailed cache, TestUI, optional package,
-and packaging contracts, continue to [Using Alicorn in an application](consumer.md).
+The scripts resolve Alicorn from their own location, not the current working
+directory. A source file selects its containing package; add `--file` (or
+`-File`) to ask Odin to compile just that source file. `--odin PATH` selects a
+compiler, `--output FILE` selects the executable path, and ordinary Odin
+compiler arguments pass through unchanged. `run.sh` forwards application
+arguments after `--`; PowerShell uses `-AppArgs @('--debug')`. Windows also
+stages `SDL3.dll` beside the executable. For dependency, TestUI, optional
+package, and native packaging details, continue to
+[Using Alicorn in an application](consumer.md).
 
 ## 4. Explore complete examples
 
