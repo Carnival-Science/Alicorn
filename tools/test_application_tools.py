@@ -71,7 +71,13 @@ def powershell_script(
     cwd: pathlib.Path,
     expected: int | None = 0,
 ) -> None:
-    wrapper.write_text(body.rstrip() + "\n", encoding="utf-8")
+    # A script's final native-command status is not automatically the pwsh
+    # process exit status. Make the wrapper's result explicit so this probes
+    # the public script's status all the way back to the parent process.
+    wrapper.write_text(
+        body.rstrip() + "\nif ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }\n",
+        encoding="utf-8",
+    )
     run_step(
         wrapper.stem,
         [powershell, "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(wrapper)],
