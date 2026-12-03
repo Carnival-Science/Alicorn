@@ -168,6 +168,59 @@ jobs:
           & (Join-Path $env:ALICORN_ROOT 'tools/build_consumer.ps1') -App $env:EXTERNAL_APP -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Measure Windows AccessKit cache allocation
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.ComponentModel;
+          using System.Runtime.InteropServices;
+          using Microsoft.Win32.SafeHandles;
+          public static class AlicornFileAllocation {
+              [StructLayout(LayoutKind.Sequential)]
+              private struct FileStandardInfo {
+                  public long AllocationSize;
+                  public long EndOfFile;
+                  public uint NumberOfLinks;
+                  [MarshalAs(UnmanagedType.U1)] public bool DeletePending;
+                  [MarshalAs(UnmanagedType.U1)] public bool Directory;
+              }
+              [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+              private static extern SafeFileHandle CreateFileW(string fileName, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+              [DllImport("kernel32.dll", SetLastError = true)]
+              [return: MarshalAs(UnmanagedType.Bool)]
+              private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass, out FileStandardInfo info, uint size);
+              public static ulong Get(string path) {
+                  using (SafeFileHandle file = CreateFileW(path, 0x80, 0x7, IntPtr.Zero, 3, 0, IntPtr.Zero)) {
+                      if (file.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+                      FileStandardInfo info;
+                      uint size = (uint)Marshal.SizeOf(typeof(FileStandardInfo));
+                      if (!GetFileInformationByHandleEx(file, 1, out info, size)) throw new Win32Exception(Marshal.GetLastWin32Error());
+                      return (ulong)info.AllocationSize;
+                  }
+              }
+          }
+          '@
+          $cache = Join-Path $env:ALICORN_ROOT '.deps/accesskit'
+          foreach ($entry in @(
+              @{ Name = 'verified-archive'; Path = (Join-Path $cache 'accesskit-c-0.23.1.zip') },
+              @{ Name = 'selected-host-files'; Path = (Join-Path $cache 'accesskit-c-0.23.1') }
+          )) {
+              $files = if (Test-Path -LiteralPath $entry.Path -PathType Leaf) {
+                  @(Get-Item -LiteralPath $entry.Path)
+              } else {
+                  @(Get-ChildItem -LiteralPath $entry.Path -File -Recurse)
+              }
+              [decimal]$logical = 0
+              [decimal]$allocated = 0
+              foreach ($file in $files) {
+                  $logical += $file.Length
+                  $allocated += [AlicornFileAllocation]::Get($file.FullName)
+              }
+              Write-Host "ACCESSKIT_CACHE name=$($entry.Name) files=$($files.Count) logical_bytes=$logical allocated_file_bytes=$allocated"
+          }
+
       - name: Rebuild offline and check public optional packages
         if: runner.os == 'macOS'
         shell: bash
@@ -238,6 +291,139 @@ jobs:
         with:
           name: alicorn-external-hello-${{ matrix.label }}
           path: ${{ runner.temp }}/external-hello/build/package
+          if-no-files-found: error
+          retention-days: 14
+
+  external-consumer-linux:
+    needs: source-archive
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Download reduced consumer source archive
+        uses: actions/download-artifact@v4
+        with:
+          name: alicorn-consumer-source-${{ needs.source-archive.outputs.revision }}
+          path: ${{ runner.temp }}/consumer-download
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install native Linux consumer prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            libsdl3-dev libvulkan-dev mesa-vulkan-drivers \
+            xvfb xauth xdotool lld pkg-config
+          pkg-config --modversion sdl3
+
+      - name: Extract archive without a Git checkout or dependency cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=$(find "$RUNNER_TEMP/consumer-download" -maxdepth 1 -name 'alicorn-consumer-source-*.tar.gz' -print -quit)
+          test -n "$archive"
+          mkdir -p "$RUNNER_TEMP/consumer-source"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/consumer-source"
+          echo "ALICORN_ROOT=$RUNNER_TEMP/consumer-source/alicorn" >> "$GITHUB_ENV"
+          test ! -e "$RUNNER_TEMP/consumer-source/alicorn/.git"
+          test ! -e "$RUNNER_TEMP/consumer-source/alicorn/.deps"
+
+      - name: Install Odin
+        uses: laytan/setup-odin@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          release: dev-2026-12
+
+      - name: Prepare an external Hello application
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/external-hello"
+          mkdir -p "$app"
+          cp "$ALICORN_ROOT/examples/01_hello/main.odin" "$app/main.odin"
+          cp "$ALICORN_ROOT/examples/01_hello/package.json" "$app/package.json"
+          echo "EXTERNAL_APP=$app" >> "$GITHUB_ENV"
+
+      - name: Build external application and report allocated dependency cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e "$ALICORN_ROOT/.deps"
+          sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)"
+          cache="$ALICORN_ROOT/.deps/accesskit"
+          for path in \
+            "$cache/accesskit-c-0.23.1.zip" \
+            "$cache/accesskit-c-0.23.1" \
+            "$ALICORN_ROOT/.deps/odin-accesskit"; do
+            test -e "$path"
+            printf 'ACCESSKIT_CACHE path=%s logical_bytes=' "$path"
+            find "$path" -type f -printf '%s\n' | awk '{ total += $1 } END { printf "%.0f", total }'
+            printf ' allocated_kib='
+            du -sk "$path" | awk '{ print $1 }'
+          done
+
+      - name: Offline rebuild and public package tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
+          export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
+          sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
+          REPO_ROOT=$ALICORN_ROOT
+          . "$ALICORN_ROOT/tools/common.sh"
+          ACCESSKIT_BINDING=$(alicorn_accesskit_binding_root)
+          ACCESSKIT_C=$(alicorn_accesskit_library_directory)
+          collections=("-collection:alicorn=$ALICORN_ROOT" "-collection:accesskit=$ACCESSKIT_BINDING" "-collection:accesskit_c=$ACCESSKIT_C")
+          odin check "$ALICORN_ROOT/testui" "${collections[@]}" -no-entry-point
+          odin check "$ALICORN_ROOT/emoji" "${collections[@]}" -no-entry-point
+          odin check "$ALICORN_ROOT/ui" -target:js_wasm32 "${collections[@]}" -no-entry-point
+          odin test "$ALICORN_ROOT/examples/12_custom_segmented_control" "${collections[@]}"
+          odin test "$ALICORN_ROOT/examples/18_composable_select_parts" "${collections[@]}"
+
+      - name: Launch the external application with X11 and Vulkan lavapipe
+        shell: bash
+        run: |
+          set -euo pipefail
+          icd_file=$(find /usr/share/vulkan/icd.d -maxdepth 1 -type f -name 'lvp_icd*.json' -print -quit)
+          test -n "$icd_file" || { echo 'Mesa lavapipe ICD was not installed.' >&2; exit 1; }
+          export VK_ICD_FILENAMES="$icd_file" SDL_VIDEO_DRIVER=x11 SDL_GPU_DRIVER=vulkan
+          log="$RUNNER_TEMP/external-hello-linux.log"
+          xvfb-run -a -s '-screen 0 1280x800x24' sh -c '
+            "$1" >"$2" 2>&1 &
+            app=$!
+            attempt=0
+            while [ "$attempt" -lt 80 ]; do
+              window=$(xdotool search --onlyvisible --name "^Alicorn starter$" 2>/dev/null | head -n 1 || true)
+              if [ -n "$window" ]; then
+                echo "visible_window_id=$window"
+                kill "$app" 2>/dev/null || true
+                wait "$app" 2>/dev/null || true
+                exit 0
+              fi
+              if ! kill -0 "$app" 2>/dev/null; then
+                wait "$app"
+                status=$?
+                cat "$2"
+                echo "Hello exited before its window became visible (status=$status)." >&2
+                exit 1
+              fi
+              attempt=$((attempt + 1))
+              sleep 0.25
+            done
+            cat "$2"
+            kill "$app" 2>/dev/null || true
+            wait "$app" 2>/dev/null || true
+            echo "Hello window did not become visible." >&2
+            exit 1
+          ' sh "$EXTERNAL_APP/build/external-hello" "$log"
+
+      - name: Upload Linux consumer launch log and binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: alicorn-external-hello-linux
+          path: |
+            ${{ runner.temp }}/external-hello/build/external-hello
+            ${{ runner.temp }}/external-hello-linux.log
           if-no-files-found: error
           retention-days: 14
 

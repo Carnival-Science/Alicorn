@@ -18,7 +18,8 @@ changelogs.
   path, include archive-compatible component guidance and recipes, and reduce
   the pinned AccessKit cache by extracting only the current host library,
   contract header, and required notices while retaining the verified ZIP for
-  offline builds.
+  offline builds. Verify extracted cache files against pinned per-file hashes
+  on reuse and atomically repair corruption from the retained archive.
 
 ### Fixed
 
