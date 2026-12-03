@@ -60,7 +60,9 @@ $HasExplicitAccessKit = @($AccessKitSources.Values | Where-Object { -not [string
 $HasCachedAccessKit = Test-Path -LiteralPath $AccessKitRoot -PathType Container
 $AccessKitNotices = [ordered]@{}
 if ($HasExplicitAccessKit -or $HasCachedAccessKit) {
-    foreach ($Name in $AccessKitSources.Keys) {
+    # Assign resolved paths back into the map below. Iterate a snapshot so
+    # PowerShell's OrderedDictionary enumerator is not invalidated by that.
+    foreach ($Name in @($AccessKitSources.Keys)) {
         $Source = $AccessKitSources[$Name]
         if ([string]::IsNullOrWhiteSpace([string]$Source)) { $Source = $AccessKitDefaults[$Name] }
         try { $ResolvedSource = (Resolve-Path -LiteralPath $Source -ErrorAction Stop).Path }
