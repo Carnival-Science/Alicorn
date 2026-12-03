@@ -176,9 +176,13 @@ jobs:
           export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
           export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
           sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
-          odin check "$ALICORN_ROOT/testui" "-collection:alicorn=$ALICORN_ROOT" -no-entry-point
-          odin check "$ALICORN_ROOT/emoji" "-collection:alicorn=$ALICORN_ROOT" -no-entry-point
-          odin check "$ALICORN_ROOT/ui" -target:js_wasm32 "-collection:alicorn=$ALICORN_ROOT" -no-entry-point
+          REPO_ROOT=$ALICORN_ROOT
+          . "$ALICORN_ROOT/tools/common.sh"
+          ACCESSKIT_BINDING=$(alicorn_accesskit_binding_root)
+          ACCESSKIT_C=$(alicorn_accesskit_library_directory)
+          odin check "$ALICORN_ROOT/testui" "-collection:alicorn=$ALICORN_ROOT" "-collection:accesskit=$ACCESSKIT_BINDING" "-collection:accesskit_c=$ACCESSKIT_C" -no-entry-point
+          odin check "$ALICORN_ROOT/emoji" "-collection:alicorn=$ALICORN_ROOT" "-collection:accesskit=$ACCESSKIT_BINDING" "-collection:accesskit_c=$ACCESSKIT_C" -no-entry-point
+          odin check "$ALICORN_ROOT/ui" -target:js_wasm32 "-collection:alicorn=$ALICORN_ROOT" "-collection:accesskit=$ACCESSKIT_BINDING" "-collection:accesskit_c=$ACCESSKIT_C" -no-entry-point
 
       - name: Rebuild offline and check public optional packages
         if: runner.os == 'Windows'
@@ -193,11 +197,18 @@ jobs:
           $env:GIT_TERMINAL_PROMPT = '0'
           & (Join-Path $env:ALICORN_ROOT 'tools/build_consumer.ps1') -App $env:EXTERNAL_APP -Odin (Get-Command odin).Source -Output (Join-Path $env:EXTERNAL_APP 'build/offline.exe')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          odin check (Join-Path $env:ALICORN_ROOT 'testui') "-collection:alicorn=$env:ALICORN_ROOT" -no-entry-point
+          . (Join-Path $env:ALICORN_ROOT 'tools/common.ps1')
+          $accessKit = Get-AlicornAccessKit
+          $collections = @(
+            "-collection:alicorn=$env:ALICORN_ROOT",
+            "-collection:accesskit=$($accessKit.BindingRoot)",
+            "-collection:accesskit_c=$($accessKit.LibraryDirectory)"
+          )
+          & odin check (Join-Path $env:ALICORN_ROOT 'testui') @collections -no-entry-point
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          odin check (Join-Path $env:ALICORN_ROOT 'emoji') "-collection:alicorn=$env:ALICORN_ROOT" -no-entry-point
+          & odin check (Join-Path $env:ALICORN_ROOT 'emoji') @collections -no-entry-point
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          odin check (Join-Path $env:ALICORN_ROOT 'ui') -target:js_wasm32 "-collection:alicorn=$env:ALICORN_ROOT" -no-entry-point
+          & odin check (Join-Path $env:ALICORN_ROOT 'ui') -target:js_wasm32 @collections -no-entry-point
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package and smoke-test external application
