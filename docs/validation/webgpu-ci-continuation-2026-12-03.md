@@ -32,6 +32,14 @@ input suppression. The script is
 This exercises the Chromium DOM-to-Hosted_Runtime path; it does not validate a
 physical operating-system IME, candidate window, or assistive technology.
 
+### Unicode input follow-up
+
+- Tested code commit: `bdced07efd4e31c02f86c966c3fe5c6facbd5aca`.
+- [Browser workflow run 47148127241](https://github.com/Carnival-Science/Alicorn/actions/runs/47148127241) passed on Chromium ANGLE/SwiftShader.
+- The input smoke inserted `λ` through Playwright into the focused hidden textarea, observed it in the retained textbox, and confirmed it stayed committed. It then verified Escape-canceled preedit, composition commit, and duplicate post-composition echo suppression.
+- This is software-rendered Chromium and synthetic composition-event evidence. It does not establish physical IME/candidate-window behavior or physical browser-GPU coverage.
+- The prescribed Windows `tools/test.ps1 -Odin .\out\odin-dev-2026-12\sdk\dist\odin.exe` suite passed on the same code commit, including the AccessKit ABI/external-consumer checks and Alicorn foundation suites. The first sandboxed run was denied while replacing the generated AccessKit cache; the permitted rerun completed successfully.
+
 The prescribed Windows `tools/test.ps1` suite and Example 17 `js_wasm32` build
 also passed locally using Odin `dev-2026-12-nightly:709b1cf`. The local test
 script's first sandboxed attempt was denied while replacing the generated

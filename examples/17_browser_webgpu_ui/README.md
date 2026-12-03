@@ -36,8 +36,9 @@ the buttons directly in the browser; clipboard access may be denied by browser
 policy. It does not claim assistive-technology validation or device-loss
 recovery.
 
-The browser CI also drives synthetic composition events through the example's
-real hidden textarea and retained text field. It checks composition commit,
+The browser CI first types an ordinary Unicode character through the example's
+real hidden textarea and retained text field. It then drives synthetic
+composition events through that same path, checking composition commit,
 Escape cancellation, and suppression of a duplicate post-composition input
 event. This is browser-host integration coverage, not a physical operating-
 system IME or candidate-window test.
