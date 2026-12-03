@@ -73,7 +73,7 @@ async function expectStableValue(page, expected, description) {
   }
 }
 
-async function dispatchComposition(page, text, cancel = false) {
+async function dispatchComposition(page, text, { cancel = false, echoAfter = false } = {}) {
   await page.locator('#alicorn-text-input').evaluate((element, options) => {
     element.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
     element.value = options.text;
@@ -97,7 +97,16 @@ async function dispatchComposition(page, text, cancel = false) {
       bubbles: true,
       data: options.text,
     }));
-  }, { text, cancel });
+    if (options.echoAfter) {
+      element.value = options.text;
+      element.dispatchEvent(new InputEvent('input', {
+        bubbles: true,
+        inputType: 'insertText',
+        data: options.text,
+        isComposing: false,
+      }));
+    }
+  }, { text, cancel, echoAfter });
 }
 
 async function main() {
@@ -149,7 +158,7 @@ async function main() {
     );
 
     const preedit = '仮';
-    await dispatchComposition(page, preedit, true);
+    await dispatchComposition(page, preedit, { cancel: true });
     await page.waitForFunction(
       () => document.querySelector('#alicorn-text-input')?.value === '',
       null,
@@ -158,21 +167,10 @@ async function main() {
     await expectStableValue(page, target.value, 'Escape-canceled composition changed committed text');
 
     const committed = 'かな';
-    await dispatchComposition(page, committed);
+    await dispatchComposition(page, committed, { echoAfter: true });
     const expected = target.value + committed;
     await waitForValue(page, expected, 'Composition commit did not reach the retained text field');
-
-    // Chromium can emit a final non-composing input echo after compositionend.
-    // Reproduce it immediately and require the host to suppress the duplicate.
-    await page.locator('#alicorn-text-input').evaluate((element, value) => {
-      element.value = value;
-      element.dispatchEvent(new InputEvent('input', {
-        bubbles: true,
-        inputType: 'insertText',
-        data: value,
-        isComposing: false,
-      }));
-    }, committed);
+    await expectStableValue(page, expected, 'Post-composition input echo duplicated committed text');
     await expectStableValue(page, expected, 'Post-composition input echo duplicated committed text');
 
     if (pageErrors.length) throw new Error(`Browser page errors: ${pageErrors.join('\n')}`);
