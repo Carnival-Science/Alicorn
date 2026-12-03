@@ -146,6 +146,7 @@ test_issue248_native_shadow_shader_absence_does_not_expand_cpu_reference :: proc
 	// must fail before generating the expensive CPU-per-pixel reference mesh;
 	// validators select that reference explicitly when comparing pixels.
 	renderer := Native_Solid_Renderer{runtime=&rt}
+	defer native_solid_destroy(&renderer)
 	built := native_solid_build(&renderer, view.commands, 1, 1, ISSUE248_SHADOW_WIDTH, ISSUE248_SHADOW_HEIGHT)
 	testing.expect(t, !built && len(renderer.vertices) == 0,
 		"an unavailable default shadow shader must fail without silently expanding CPU shadow geometry")
