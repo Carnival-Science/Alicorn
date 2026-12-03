@@ -157,6 +157,12 @@ async function main() {
       { timeout: 5000 },
     );
 
+    const ordinary = 'λ';
+    await page.keyboard.insertText(ordinary);
+    const afterOrdinary = target.value + ordinary;
+    await waitForValue(page, afterOrdinary, 'Ordinary Unicode text did not reach the retained text field');
+    await expectStableValue(page, afterOrdinary, 'Ordinary Unicode input did not remain committed');
+
     const preedit = '仮';
     await dispatchComposition(page, preedit, { cancel: true });
     await page.waitForFunction(
@@ -164,11 +170,11 @@ async function main() {
       null,
       { timeout: 5000 },
     );
-    await expectStableValue(page, target.value, 'Escape-canceled composition changed committed text');
+    await expectStableValue(page, afterOrdinary, 'Escape-canceled composition changed committed text');
 
     const committed = 'かな';
     await dispatchComposition(page, committed, { echoAfter: true });
-    const expected = target.value + committed;
+    const expected = afterOrdinary + committed;
     await waitForValue(page, expected, 'Composition commit did not reach the retained text field');
     await expectStableValue(page, expected, 'Post-composition input echo duplicated committed text');
     await expectStableValue(page, expected, 'Post-composition input echo duplicated committed text');
@@ -177,13 +183,14 @@ async function main() {
     await page.screenshot({ path: path.join(outDir, 'composition.png') });
     fs.writeFileSync(path.join(outDir, 'result.txt'), [
       `profile=${profile}`,
+      'ordinary_unicode_input=PASS',
       'cancel=PASS',
       'commit=PASS',
       'duplicate_echo_suppression=PASS',
       'physical_ime=NOT_TESTED',
       '',
     ].join('\n'));
-    process.stdout.write(`[webgpu-browser-input] PASS via ${profile}: cancel, commit, duplicate-echo suppression\n`);
+    process.stdout.write(`[webgpu-browser-input] PASS via ${profile}: Unicode input, cancel, commit, duplicate-echo suppression\n`);
   } catch (error) {
     if (pageErrors.length) process.stderr.write(`[webgpu-browser-input] page errors:\n${pageErrors.join('\n')}\n`);
     await page.screenshot({ path: path.join(outDir, 'failed.png') }).catch(() => {});
