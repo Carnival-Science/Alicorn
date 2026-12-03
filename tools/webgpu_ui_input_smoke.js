@@ -118,11 +118,13 @@ async function main() {
     args: options.args,
     env: { ...process.env, ...options.env },
   });
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
   const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.stack || error.message));
 
   try {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
     await page.goto(url, { waitUntil: 'load', timeout: 60000 });
     await page.waitForFunction(
       () => document.querySelector('#status')?.textContent.includes('WebGPU UI ready'),
@@ -137,6 +139,48 @@ async function main() {
       null,
       { timeout: 15000 },
     );
+
+    const clickSemanticButton = async label => {
+      const point = await page.evaluate(buttonLabel => {
+        const button = [...document.querySelectorAll('#alicorn-accessibility [role="button"]')]
+          .find(element => element.getAttribute('aria-label') === buttonLabel ||
+            element.textContent.trim() === buttonLabel);
+        if (!button?.__alicornActions?.hasBounds) return null;
+        const canvas = document.querySelector('#alicorn-canvas');
+        const rect = canvas.getBoundingClientRect();
+        const bounds = button.__alicornActions;
+        return {
+          x: rect.left + Number(bounds.boundsX) + Number(bounds.boundsWidth) / 2,
+          y: rect.top + Number(bounds.boundsY) + Number(bounds.boundsHeight) / 2,
+        };
+      }, label);
+      if (!point) throw new Error(`The browser accessibility tree did not expose button bounds for '${label}'`);
+      await page.mouse.click(point.x, point.y);
+    };
+
+    const clipboardInput = 'Browser clipboard round trip ✓ 🐉';
+    await page.evaluate(value => navigator.clipboard.writeText(value), clipboardInput);
+    await clickSemanticButton('Read clipboard');
+    await page.waitForFunction(
+      value => {
+        const text = document.querySelector('#alicorn-accessibility')?.textContent || '';
+        return text.includes('Clipboard read complete.') && text.includes(`Clipboard: ${value}`);
+      },
+      clipboardInput,
+      { timeout: 10000 },
+    );
+
+    await clickSemanticButton('Copy sample text');
+    await page.waitForFunction(
+      () => document.querySelector('#alicorn-accessibility')?.textContent.includes('Clipboard write complete.'),
+      null,
+      { timeout: 10000 },
+    );
+    const clipboardOutput = await page.evaluate(() => navigator.clipboard.readText());
+    const expectedClipboardOutput = 'Alicorn browser clipboard sample';
+    if (clipboardOutput !== expectedClipboardOutput) {
+      throw new Error(`Clipboard write mismatch: expected ${JSON.stringify(expectedClipboardOutput)}, observed ${JSON.stringify(clipboardOutput)}`);
+    }
 
     const target = await page.evaluate(() => {
       const canvas = document.querySelector('#alicorn-canvas');
@@ -187,15 +231,18 @@ async function main() {
       'cancel=PASS',
       'commit=PASS',
       'duplicate_echo_suppression=PASS',
+      'clipboard_read_round_trip=PASS',
+      'clipboard_write_round_trip=PASS',
       'physical_ime=NOT_TESTED',
       '',
     ].join('\n'));
-    process.stdout.write(`[webgpu-browser-input] PASS via ${profile}: Unicode input, cancel, commit, duplicate-echo suppression\n`);
+    process.stdout.write(`[webgpu-browser-input] PASS via ${profile}: Unicode input, composition, clipboard read/write round trips\n`);
   } catch (error) {
     if (pageErrors.length) process.stderr.write(`[webgpu-browser-input] page errors:\n${pageErrors.join('\n')}\n`);
     await page.screenshot({ path: path.join(outDir, 'failed.png') }).catch(() => {});
     throw error;
   } finally {
+    await context.close();
     await browser.close();
   }
 }

@@ -172,7 +172,7 @@ jobs:
           grep -Fq 'PASS via' "$RUNNER_TEMP/webgpu-browser-run.txt"
           grep -Fq 'browser adapter classification' "$RUNNER_TEMP/webgpu-browser-run.txt"
 
-      - name: Serve and exercise browser text composition
+      - name: Serve and exercise browser text composition and clipboard
         shell: bash
         run: |
           set -euo pipefail
