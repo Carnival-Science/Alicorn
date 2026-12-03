@@ -25,6 +25,10 @@ changelogs.
   `on_wake` handler. Sliders with an application-assigned semantic ID retain
   the application request-queue contract. Low-level Runtime users also retain
   that explicit queue behavior.
+- **Identity hash collisions ([#283](https://github.com/Carnival-Science/Alicorn/issues/283)).**
+  A repeated node identity is verified against the real first declaration; a
+  true 64-bit collision is reported as such with both declarations' own
+  sites, keys and labels instead of being described as a same-site duplicate.
 - **Stale placement after a measurement-only change in clamped fit-content
   ([#265](https://github.com/Carnival-Science/Alicorn/issues/265)).** A
   text-scale or other dependency change could leave text inside a clamped
@@ -39,6 +43,13 @@ changelogs.
   Pending descriptions are filled in place and iterated by reference instead of
   copied per node, about 10% faster on ordinary root rebuilds at 18k nodes and
   13.5% faster on Scratchpad's unchanged Settings rebuilds.
+- **Semantic synchronization on reused descriptions ([#284](https://github.com/Carnival-Science/Alicorn/issues/284)).**
+  Unchanged ordinary controls skip re-synchronizing semantics when their
+  entity already matches and no semantic publication or structure changed;
+  entity lookups no longer copy entities. Semantic snapshots and update
+  streams are identical to the reference path. Unchanged root rebuilds at 18k
+  nodes are about 8% faster, the mixer workload 13%, and Scratchpad's
+  unchanged Settings rebuild 15%.
 - **Identity generation ([#283](https://github.com/Carnival-Science/Alicorn/issues/283)).**
   Source-site file and component hashes are memoized exactly, and the
   per-pass identity map keeps only the label and node kind of each first

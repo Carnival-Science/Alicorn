@@ -990,7 +990,12 @@ apply_description_reuse_tail :: proc(
 		}
 		node.semantic_id = d.semantic_id
 		if !adaptive_node_has_alternative_ancestor(rt, node.id) {
-			semantic_sync_node(rt, node, item.semantic, previous_semantic_id)
+			rt.stats.semantic_reuse_sync_attempts += 1
+			if semantic_reuse_unchanged(rt, node, item.semantic, previous_semantic_id) {
+				rt.stats.semantic_reuse_sync_skipped += 1
+			} else {
+				semantic_sync_node(rt, node, item.semantic, previous_semantic_id)
+			}
 		}
 		node.semantic_published = item.semantic.role != .None
 	}
@@ -1233,6 +1238,9 @@ reconcile :: proc(rt: ^Runtime) {
 		}
 	}
 	if structure_match { rt.stats.structure_sequence_matches += 1 }
+	semantic_pass_start_generation := rt.semantic_publication_generation
+	rt.semantic_reuse_pass_ready = structure_match && !rt.semantic_reuse_fast_path_disabled &&
+		rt.semantic_reuse_clean_generation != 0 && rt.semantic_reuse_clean_generation == semantic_pass_start_generation
 
 	// The desired map is only read by retirement and the percentage-width
 	// prune. Both are unreachable when the sequence is exact and no percentage
@@ -1542,6 +1550,13 @@ reconcile :: proc(rt: ^Runtime) {
 	semantic_keyboard_focus_refresh(rt)
 	semantic_prune_touched_collections(rt)
 	semantic_commit(rt)
+	// A pass that changed no publication resolved every parent under one
+	// publication state; the next structure-matching pass may rely on it.
+	rt.semantic_reuse_clean_generation = 0
+	if rt.semantic_publication_generation == semantic_pass_start_generation {
+		rt.semantic_reuse_clean_generation = semantic_pass_start_generation
+	}
+	rt.semantic_reuse_pass_ready = false
 	perf_add_mark(rt, .Semantic_Sync, semantic_mark)
 	// Declarative motion is applied only after the complete current subtree has
 	// been reconciled, so Reveal can enforce its decorative-only contract and

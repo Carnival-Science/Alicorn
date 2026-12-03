@@ -510,16 +510,18 @@ semantic_node_set :: proc(rt: ^Runtime, description: Semantic_Node_Description) 
 		return false
 	}
 	next := semantic_node_from_description(description)
-	previous, found := rt.semantic_entities[description.id]
 	collection_generation: u64 = 0
 	if description.collection_id.namespace != 0 {
 		collection_generation = rt.semantic_collection_touched[description.collection_id]
 	}
-	if found && semantic_node_equal(previous.node, next) {
-		previous.collection_generation = collection_generation
-		rt.semantic_entities[description.id] = previous
+	// Compare and update an unchanged entity in place (#284): copying the
+	// entity out and storing it back cost two full entity copies per node.
+	if retained, retained_found := &rt.semantic_entities[description.id]; retained_found && semantic_node_equal(retained.node, next) {
+		retained.collection_generation = collection_generation
 		return false
 	}
+	previous, found := rt.semantic_entities[description.id]
+	if !found || previous.node.visual_node != next.visual_node { rt.semantic_publication_generation += 1 }
 	was_removed := rt.semantic_pending_removed[description.id]
 	label_copy := owned_with_allocator(next.label, rt.persistent_allocator)
 	description_copy := owned_with_allocator(next.description, rt.persistent_allocator)
@@ -597,6 +599,7 @@ semantic_node_remove :: proc(rt: ^Runtime, id: Semantic_ID) -> bool {
 	}
 	semantic_entity_strings_destroy(&entity, rt.persistent_allocator)
 	delete_key(&rt.semantic_entities, id)
+	rt.semantic_publication_generation += 1
 	delete_key(&rt.semantic_pending_changed, id)
 	delete_key(&rt.semantic_pending_structure, id)
 	if !rt.semantic_pending_added[id] { rt.semantic_pending_removed[id] = true }
@@ -1412,7 +1415,7 @@ semantic_sync_node :: proc(rt: ^Runtime, node: ^Node, semantic: Semantic_Descrip
 		}
 	}
 	if semantic.role != .Text_Field {
-		if old, found := rt.semantic_entities[id]; found && old.node.role == .Text_Field && old.node.visual_node == node.id {
+		if old, found := &rt.semantic_entities[id]; found && old.node.role == .Text_Field && old.node.visual_node == node.id {
 			_ = semantic_node_remove(rt, semantic_text_field_run_id(node.id))
 		}
 	}
@@ -1420,12 +1423,14 @@ semantic_sync_node :: proc(rt: ^Runtime, node: ^Node, semantic: Semantic_Descrip
 	if !semantic_id_is_valid(parent) && semantic_id_is_valid(semantic.collection_id) {
 		parent = semantic.collection_id
 	}
+	node.semantic_parent_implicit = !semantic_id_is_valid(parent)
 	if !semantic_id_is_valid(parent) {
 		ancestor_id := node.parent
 		for ancestor_id != 0 {
+			rt.stats.semantic_parent_walk_steps += 1
 			ancestor, found := rt.nodes[ancestor_id]
 			if !found { break }
-			if entity, semantic_found := rt.semantic_entities[ancestor.semantic_id]; semantic_found && entity.node.visual_node == ancestor_id {
+			if entity, semantic_found := &rt.semantic_entities[ancestor.semantic_id]; semantic_found && entity.node.visual_node == ancestor_id {
 				parent = ancestor.semantic_id
 				break
 			}
@@ -1434,7 +1439,7 @@ semantic_sync_node :: proc(rt: ^Runtime, node: ^Node, semantic: Semantic_Descrip
 	}
 	tree_order: u64 = 0
 	if order, found := rt.semantic_tree_orders[node.id]; found { tree_order = order }
-	if previous, found := rt.semantic_entities[id]; found && previous.node.visual_node == node.id {
+	if previous, found := &rt.semantic_entities[id]; found && previous.node.visual_node == node.id {
 		tree_order = previous.node.tree_order
 	}
 	description := Semantic_Node_Description{
@@ -1480,6 +1485,47 @@ semantic_sync_node :: proc(rt: ^Runtime, node: ^Node, semantic: Semantic_Descrip
 	if semantic.role == .Text_Field && node.kind == .Text_Field {
 		_ = semantic_text_field_accessibility_sync(rt, node)
 	}
+}
+
+// semantic_reuse_unchanged reports whether semantic_sync_node, called for an
+// exactly reused node, would leave every semantic product unchanged (#284).
+// It covers ordinary controls only: text owners and runs, collections and
+// their items, explicit parents, role removal and semantic-id changes keep the
+// reference path, and the caller excludes adaptive alternatives.
+//
+// The reference path would resolve the same id, find the entity bound to
+// this node, and compare a description built from the descriptor, the
+// resolved parent, finalized geometry and visibility. All of those are
+// compared here except the parent. The implicit parent is the first visual
+// ancestor with a bound entity; it can only change if the visual parent chain
+// changes or an entity is added, removed or rebound. structure-matching
+// passes keep the chain, and the publication generation proves that no
+// entity changed since a pass that resolved every parent under the same
+// publication state.
+semantic_reuse_unchanged :: proc(rt: ^Runtime, node: ^Node, semantic: Semantic_Descriptor, previous_id: Semantic_ID) -> bool {
+	if !rt.semantic_reuse_pass_ready || rt.semantic_publication_generation != rt.semantic_reuse_clean_generation { return false }
+	if semantic.role == .None || semantic.role == .Text_Field || semantic.role == .Text_Area || semantic.role == .Text_Run ||
+	   node.kind == .Text_Field || !node.semantic_parent_implicit { return false }
+	if semantic.is_collection || semantic_id_is_valid(semantic.collection_id) || semantic_id_is_valid(semantic.parent) ||
+	   len(semantic.text_run_character_lengths) > 0 || semantic.text_selection.valid { return false }
+	id := node.semantic_id
+	if !semantic_id_is_valid(id) { id = semantic_visual_id(node.id) }
+	if previous_id != id { return false }
+	entity, found := &rt.semantic_entities[id]
+	if !found || entity.collection_generation != 0 { return false }
+	e := &entity.node
+	if e.visual_node != node.id || e.role != semantic.role || e.is_virtual_item || e.is_collection ||
+	   semantic_id_is_valid(e.collection_id) || e.position_in_set != semantic.collection_index || e.size_of_set != 0 ||
+	   e.states != semantic.states || e.actions != semantic.actions ||
+	   e.logical_count != semantic.logical_count || e.realized_first != semantic.realized_first ||
+	   e.realized_last != semantic.realized_last || e.selected_id != semantic.selected_id || e.current_id != semantic.current_id ||
+	   e.has_numeric_value != semantic.has_numeric_value || e.numeric_value != semantic.numeric_value ||
+	   e.numeric_minimum != semantic.numeric_minimum || e.numeric_maximum != semantic.numeric_maximum ||
+	   e.numeric_step != semantic.numeric_step || e.live != semantic.live || e.live_atomic != semantic.live_atomic ||
+	   e.text_selection.valid || len(e.text_run_character_lengths) > 0 ||
+	   e.has_bounds != (node.active && node.present) { return false }
+	if e.label != semantic.label || e.description != semantic.description || e.value != semantic.value { return false }
+	return e.bounds == layout_node_finalized_geometry(rt, node.id).bounds
 }
 
 // Called from the retained preorder rebuild, where the runtime is already
