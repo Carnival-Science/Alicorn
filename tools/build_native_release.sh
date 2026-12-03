@@ -1,38 +1,45 @@
 #!/bin/bash
-# Packaging path for macOS. SDL_GPU apps keep the static wgpu-native contract.
-# WebGPU packages default to Odin's shared runtime; static wgpu-native requires
-# a build-only shared-AccessKit binding overlay to avoid duplicate Rust symbols.
-set -eu
+# macOS package path: ordinary packages keep Odin's static wgpu-native
+# selection and avoid developer-machine rpaths. Explicit --webgpu packages can
+# select the pinned shared or static runtime and stage its matching artifacts.
+set -e
 
 usage() {
 	cat >&2 <<'EOF'
 Usage: build_native_release.sh [--odin PATH] [--metadata package.json] \
-  [--sdl-linkage static|shared] [--output DIRECTORY] [--webgpu] \
-  [--wgpu-linkage static|shared] [--accesskit-linkage static|shared] \
-  [--skip-smoke-test]
+  [--app DIRECTORY] [--sdl-linkage static|shared] [--output DIRECTORY] \
+  [--webgpu] [--wgpu-linkage static|shared] \
+  [--accesskit-linkage static|shared] \
+  [--smoke-test|--skip-smoke-test] [-- ODIN-ARG ...]
 EOF
 }
 
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 REPO_ROOT=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd -P)
+CALLER_DIR=$PWD
 ODIN_ARG=
-METADATA=examples/01_hello/package.json
+APP_ARG=
+METADATA=
 SDL_LINKAGE=static
-OUTPUT=out/native-package/macos
+OUTPUT=
 SMOKE=1
 WEBGPU=0
 WGPU_LINKAGE=shared
 ACCESSKIT_LINKAGE=static
+ODIN_ARGS=()
 while [ "$#" -gt 0 ]; do
 	case "$1" in
-		--odin) ODIN_ARG=$2; shift 2 ;;
-		--metadata) METADATA=$2; shift 2 ;;
-		--sdl-linkage) SDL_LINKAGE=$2; shift 2 ;;
-		--output) OUTPUT=$2; shift 2 ;;
+		--odin) [ "$#" -ge 2 ] || { usage; exit 2; }; ODIN_ARG=$2; shift 2 ;;
+		--app) [ "$#" -ge 2 ] || { usage; exit 2; }; APP_ARG=$2; shift 2 ;;
+		--metadata) [ "$#" -ge 2 ] || { usage; exit 2; }; METADATA=$2; shift 2 ;;
+		--sdl-linkage) [ "$#" -ge 2 ] || { usage; exit 2; }; SDL_LINKAGE=$2; shift 2 ;;
+		--output) [ "$#" -ge 2 ] || { usage; exit 2; }; OUTPUT=$2; shift 2 ;;
 		--webgpu) WEBGPU=1; shift ;;
-		--wgpu-linkage) WGPU_LINKAGE=$2; shift 2 ;;
-		--accesskit-linkage) ACCESSKIT_LINKAGE=$2; shift 2 ;;
+		--wgpu-linkage) [ "$#" -ge 2 ] || { usage; exit 2; }; WGPU_LINKAGE=$2; shift 2 ;;
+		--accesskit-linkage) [ "$#" -ge 2 ] || { usage; exit 2; }; ACCESSKIT_LINKAGE=$2; shift 2 ;;
+		--smoke-test) SMOKE=1; shift ;;
 		--skip-smoke-test) SMOKE=0; shift ;;
+		--) shift; ODIN_ARGS=("$@"); break ;;
 		*) usage; exit 2 ;;
 	esac
 done
@@ -47,14 +54,33 @@ if [ "$WEBGPU" -eq 1 ] && [ "$WGPU_LINKAGE" = static ] && [ "$ACCESSKIT_LINKAGE"
 	echo 'Static wgpu-native requires --accesskit-linkage shared because both static Rust runtimes define rust_eh_personality.' >&2
 	exit 2
 fi
+if [ "$WEBGPU" -eq 1 ] && [ "$ACCESSKIT_LINKAGE" = shared ] && [ "$SDL_LINKAGE" != shared ]; then
+	echo 'Shared AccessKit packaging currently requires --sdl-linkage shared.' >&2
+	exit 2
+fi
 
 . "$SCRIPT_DIR/common.sh"
 . "$SCRIPT_DIR/macos_sdl.sh"
 ODIN=$(alicorn_resolve_odin "$ODIN_ARG")
-METADATA_PATH="$REPO_ROOT/$METADATA"
+if [ -z "$METADATA" ]; then
+	if [ -n "$APP_ARG" ]; then METADATA=$APP_ARG/package.json; else METADATA=$REPO_ROOT/examples/01_hello/package.json; fi
+fi
+case "$METADATA" in /*) METADATA_PATH=$METADATA ;; *) METADATA_PATH=$CALLER_DIR/$METADATA ;; esac
 [ -f "$METADATA_PATH" ] || { echo "Metadata file not found: $METADATA_PATH" >&2; exit 2; }
-APP_PACKAGE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["odinPackage"])' "$METADATA_PATH")
+METADATA_PATH=$(CDPATH='' cd -- "$(dirname -- "$METADATA_PATH")" && pwd -P)/$(basename -- "$METADATA_PATH")
+[ -f "$METADATA_PATH" ] || { echo "Metadata file not found: $METADATA_PATH" >&2; exit 2; }
 APP_NAME=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["executableName"])' "$METADATA_PATH")
+if [ -n "$APP_ARG" ]; then
+	case "$APP_ARG" in /*) APP_PATH=$APP_ARG ;; *) APP_PATH=$CALLER_DIR/$APP_ARG ;; esac
+	APP_PACKAGE=$(CDPATH='' cd -- "$APP_PATH" && pwd -P) || { echo "Application directory not found: $APP_ARG" >&2; exit 2; }
+	[ -f "$APP_PACKAGE/main.odin" ] || { echo "Application must contain main.odin: $APP_PACKAGE" >&2; exit 2; }
+else
+	APP_PACKAGE=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1], encoding="utf-8"))["odinPackage"])' "$METADATA_PATH")
+	case "$APP_PACKAGE" in /*) ;; *) APP_PACKAGE=$REPO_ROOT/$APP_PACKAGE ;; esac
+fi
+if [ -z "$OUTPUT" ]; then
+	if [ -n "$APP_ARG" ]; then OUTPUT=$APP_PACKAGE/dist/$APP_NAME; else OUTPUT=$REPO_ROOT/out/native-package/macos; fi
+fi
 OUT_ROOT="$REPO_ROOT/out/native-package"
 SDL_ROOT="$OUT_ROOT/sdl-3.4.20"
 WGPU_RUNTIME=
@@ -89,8 +115,6 @@ if [ "$WEBGPU" -eq 1 ]; then
 		export ALICORN_DARWIN_STATIC_WGPU
 	fi
 	if [ "$ACCESSKIT_LINKAGE" = shared ]; then
-		# Bootstrap verifies and extracts the pinned C release; use only its
-		# architecture-matched shared image for this build.
 		alicorn_accesskit_library_directory >/dev/null
 		ACCESSKIT_RUNTIME="$REPO_ROOT/.deps/accesskit/accesskit-c-0.23.1/lib/macos/$ACCESSKIT_ARCH/shared/libaccesskit.dylib"
 		if [ ! -s "$ACCESSKIT_RUNTIME" ]; then
@@ -107,11 +131,14 @@ if [ "$WEBGPU" -eq 1 ]; then
 		ALICORN_ACCESSKIT_LIBRARY_DIRECTORY=$ACCESSKIT_LIBRARY_DIRECTORY
 	fi
 else
-	# SDL_GPU packages keep the static-wgpu contract and do not acquire a wgpu
-	# runtime dependency merely because the SDK is installed.
+	# The ordinary package path retains the static release link contract.
 	ALICORN_DARWIN_STATIC_WGPU=1
 	export ALICORN_DARWIN_STATIC_WGPU
 fi
+RELEASE_ARGS=(-o:speed)
+for argument in "${ODIN_ARGS[@]}"; do
+	case "$argument" in -o:*) RELEASE_ARGS=(); break ;; esac
+done
 alicorn_build_pinned_macos_sdl "$SDL_LINKAGE" "$SDL_ROOT"
 SOURCE=$ALICORN_MACOS_SDL_SOURCE_DIR
 PREFIX=$ALICORN_MACOS_SDL_PREFIX
@@ -121,8 +148,8 @@ SDL_VERSION=$ALICORN_MACOS_SDL_VERSION
 ACCESSKIT_ROOT="$REPO_ROOT/.deps/accesskit/accesskit-c-0.23.1"
 if [ "$ACCESSKIT_LINKAGE" = shared ]; then
 	ACCESSKIT_LINK_FLAGS=
-	# The dylib is loaded at process startup and is bundled into the app below.
-	# Static AccessKit linker flags would reintroduce the duplicate Rust runtime.
+	# The dylib is loaded at process startup and bundled below. Static
+	# AccessKit linker flags would reintroduce duplicate Rust runtime symbols.
 else
 	ACCESSKIT_LINK_FLAGS=$(alicorn_accesskit_linker_flags)
 	ACCESSKIT_LIBRARY_DIRECTORY=$(alicorn_accesskit_library_directory)
@@ -157,12 +184,11 @@ fi
 ALICORN_ACCESSKIT_BINDING_ROOT="$ACCESSKIT_BINDING_ROOT" \
 ALICORN_ACCESSKIT_LIBRARY_DIRECTORY="${ACCESSKIT_LIBRARY_DIRECTORY:-}" \
 ALICORN_SKIP_SDL_LINK_FLAGS=1 alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAGS" \
-	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" -o:speed
+	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" "${RELEASE_ARGS[@]}" "${ODIN_ARGS[@]}"
 
-# A shared WebGPU development build gets an absolute Odin SDK rpath from the
-# common linker helper. The bundle stages the exact dylib into Frameworks, so
-# remove that development-only path before the package audit adds its relative
-# @executable_path/../Frameworks rpath.
+# The shared wgpu-native development link adds an absolute SDK rpath. The
+# package stages that exact dylib into Frameworks; remove the development-only
+# path before adding the bundle-relative @executable_path rpath.
 if [ "$WEBGPU" -eq 1 ] && [ "$WGPU_LINKAGE" = shared ]; then
 	if ! otool -l "$BUILT" | grep -F "path $WGPU_LIB_DIRECTORY " >/dev/null; then
 		echo "Expected WebGPU SDK rpath missing from packaged executable: $WGPU_LIB_DIRECTORY" >&2
@@ -171,9 +197,8 @@ if [ "$WEBGPU" -eq 1 ] && [ "$WGPU_LINKAGE" = shared ]; then
 	install_name_tool -delete_rpath "$WGPU_LIB_DIRECTORY" "$BUILT"
 fi
 
-# Fail fast if a developer-machine rpath remains. tools/package_macos.py audits
-# the finished bundle too; checking here names the packaging contract before
-# bundling begins.
+# Fail fast if the shared build/test selection leaks any developer-machine
+# rpath into a package. tools/package_macos.py audits the finished bundle too.
 if command -v otool >/dev/null 2>&1; then
 	unexpected_rpaths=$(otool -l "$BUILT" | awk '
 		$1 == "cmd" && $2 == "LC_RPATH" { expecting = 1; next }
@@ -202,7 +227,7 @@ PACKAGE_ARGS=(
 )
 case "$OUTPUT" in
 	/*) PACKAGE_ARGS+=(--output "$OUTPUT") ;;
-	*) PACKAGE_ARGS+=(--output "$REPO_ROOT/$OUTPUT") ;;
+	*) PACKAGE_ARGS+=(--output "$CALLER_DIR/$OUTPUT") ;;
 esac
 if [ -n "$SDL_RUNTIME" ]; then PACKAGE_ARGS+=(--sdl-runtime "$SDL_RUNTIME"); fi
 if [ -n "$SDL_RUNTIME" ]; then PACKAGE_ARGS+=(--sdl-runtime-provider pinned-source); fi

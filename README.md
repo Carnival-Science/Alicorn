@@ -104,12 +104,12 @@ Run it yourself:
 
 ```powershell
 .\tools\bootstrap_alikit.ps1
-.\tools\run_example.ps1 -Example 08_control_gallery
+.\tools\run.ps1 examples\08_control_gallery
 ```
 
 ```sh
 sh tools/bootstrap_alikit.sh
-./tools/run_example.sh 08_control_gallery
+./tools/run.sh examples/08_control_gallery
 ```
 
 ## Applications

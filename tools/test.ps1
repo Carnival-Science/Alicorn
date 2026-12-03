@@ -1,10 +1,30 @@
 param(
+    [Parameter(Position=0)][string]$Target,
     [string]$Odin,
-    [string]$AliKitRoot
+    [string]$AliKitRoot,
+    [switch]$File,
+    [switch]$WebGPU,
+    [string[]]$OdinArgs = @()
 )
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\common.ps1"
+if (-not [string]::IsNullOrWhiteSpace($Target)) {
+    $TargetedParameters = @{
+        Target = $Target
+        Odin = $Odin
+        AliKitRoot = $AliKitRoot
+        File = $File
+        WebGPU = $WebGPU
+        OdinArgs = @($OdinArgs)
+    }
+    & (Join-Path $PSScriptRoot 'test_package.ps1') @TargetedParameters
+    exit $LASTEXITCODE
+}
+$RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'tests\main.odin') -PathType Leaf)) {
+    throw 'The full foundation suite requires the full Alicorn checkout. Pass a package target to run its tests.'
+}
 $Odin = Resolve-AlicornOdin -Requested $Odin
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $AliKit = Resolve-AliKitRoot -Requested $AliKitRoot -RepoRoot $RepoRoot

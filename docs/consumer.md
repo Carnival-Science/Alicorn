@@ -82,26 +82,39 @@ main :: proc() {
 }
 ```
 
-From the Alicorn source directory, build the app without modifying its source
-or creating a checkout beside it:
+From the application directory, use the scripts in the vendored Alicorn
+folder. They follow Odin's package rules and do not require a project manifest:
 
 ```sh
-sh tools/build_consumer.sh --app /path/to/my-app --odin "$(command -v odin)"
+./vendor/alicorn/tools/run.sh main.odin
+./vendor/alicorn/tools/build.sh main.odin --release
+./vendor/alicorn/tools/test.sh .
+./vendor/alicorn/tools/check.sh .
 ```
-
-PowerShell:
 
 ```powershell
-.\tools\build_consumer.ps1 -App C:\src\my-app -Odin C:\Odin\odin.exe
+./vendor/alicorn/tools/run.ps1 ./main.odin
+./vendor/alicorn/tools/build.ps1 ./main.odin -Release
+./vendor/alicorn/tools/test.ps1 .
+./vendor/alicorn/tools/check.ps1 .
 ```
 
-The shell helper writes `APP/build/APP-NAME`. The PowerShell helper writes
-`APP\build\APP-NAME.exe` and stages the matching `SDL3.dll` beside it. Both
-helpers resolve Alicorn from their own source-distribution location, obtain the
-pinned AccessKit collections and linker arguments, and leave Odin and the
-application's working directory unchanged. Applications that need custom
-compiler flags can use the same `tools/common.sh` or `tools/common.ps1`
-functions directly.
+A source file selects its containing package by default. Add `--file` (or
+`-File`) to compile one source file as its own package. `--odin PATH`,
+`--output FILE`, `--release`, `--webgpu`, and ordinary Odin compiler arguments
+are supported. `--webgpu` selects the shared native wgpu library mode;
+`-WebGPU` does the same in PowerShell. PowerShell accepts compiler arguments with
+`-OdinArgs @('-o:speed', '-define:DEBUG_UI=true')`; `run.ps1` accepts app
+arguments in `-AppArgs @(...)`. The executable goes under `build/` for an
+external app and `out/apps/` for an Alicorn repository target. `run` starts it
+with the application's package directory as the working directory. Windows
+stages the SDK's `SDL3.dll` beside the executable. Selecting shared native
+WebGPU with `--webgpu` (or `-WebGPU` in PowerShell) also stages Odin's pinned
+`wgpu_native.dll` on Windows; the helper checks the v29.0.1.1 SHA-256 recorded in
+`dependencies/webgpu-toolchain.md`. The default SDL_GPU build does not inspect
+or copy wgpu-native. Relative `--output` paths are resolved from the command's
+working directory. The older `build_consumer` helpers remain as compatibility
+wrappers.
 
 ## Test and optional packages
 
@@ -123,17 +136,12 @@ dependency. `CONSUMER-DISTRIBUTION.json` records these exceptions; maintainer
 test trees remain excluded.
 
 Run the included component example tests from the extracted Alicorn directory
-with the `dev-2026-12` compiler and the included build helpers:
+with the `dev-2026-12` compiler and the same targeted test entry point used by
+applications:
 
 ```sh
-REPO_ROOT="$(pwd -P)"
-. tools/common.sh
-ODIN="$(command -v odin)"
-ACCESSKIT_LINK_FLAGS="$(alicorn_accesskit_linker_flags)"
-alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" test \
-  examples/12_custom_segmented_control -collection:alicorn="$REPO_ROOT"
-alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" test \
-  examples/18_composable_select_parts -collection:alicorn="$REPO_ROOT"
+./tools/test.sh examples/12_custom_segmented_control
+./tools/test.sh examples/18_composable_select_parts
 ```
 
 The reduced archive does not include the Control Gallery or maintainer
@@ -169,6 +177,18 @@ file.
 
 ## Package an application
 
+Use the platform entry point for a normal app package. The macOS wrapper builds with the pinned SDL package path; Windows builds the app, stages SDL3.dll, and delegates to the existing PE and dependency auditor. Both require the package.json metadata described below.
+
+macOS (from the application directory):
+
+    ../alicorn/tools/package.sh . --metadata package.json --smoke-test
+
+Windows PowerShell:
+
+    ../alicorn/tools/package.ps1 . -Metadata package.json -SmokeTest
+
+There is no Linux bundle contract yet; Linux applications can use build.sh and distribute with their chosen system-package format.
+
 The packaging helpers accept an already-built external binary and product
 metadata. Copy `examples/01_hello/package.json` into the application and edit
 its product name, version, bundle identifier, and executable name. The
@@ -183,30 +203,28 @@ can launch-smoke-test it from an empty working directory:
 ```sh
 ALICORN=/path/to/extracted/alicorn
 
-python3 "$ALICORN/tools/package_macos.py" \
-  --executable /path/to/my-app/build/my-app \
+"$ALICORN/tools/package.sh" /path/to/my-app \
   --metadata /path/to/my-app/package.json \
-  --linkage shared \
-  --output /path/to/my-app/build/package \
-  --smoke-test
+  --sdl-linkage shared --smoke-test
 ```
 
 The helper can also use `SDL_RUNTIME` and `SDL_LICENSE` from a pinned SDL
 build. Pass `--sdl-runtime`, `--sdl-license`, and `--sdl-runtime-provider`
 when those inputs are not available through the environment or Homebrew.
 
-On Windows, the build helper stages `SDL3.dll` beside the executable. The
-packager derives that runtime, its license from the selected Odin distribution,
-and AccessKit notices from `.deps`:
+On Windows, the default SDL_GPU package path stages `SDL3.dll` beside the
+executable. The package wrapper keeps the existing SDL_GPU packaging contract;
+WebGPU package linkage and notices are handled by the native release helpers
+coordinated with the WebGPU migration. The packager derives the SDL runtime,
+its license from the selected Odin distribution, and AccessKit notices from
+`.deps`:
 
 ```powershell
 $Alicorn = 'C:\path\to\extracted\alicorn'
 
-& (Join-Path $Alicorn 'tools\package_app.ps1') `
-  -Executable 'C:\path\to\my-app\build\my-app.exe' `
+& (Join-Path $Alicorn 'tools\package.ps1') 'C:\path\to\my-app' `
   -Metadata 'C:\path\to\my-app\package.json' `
-  -SDLLinkage Shared `
-  -OutputDirectory 'C:\path\to\my-app\build\package' `
+  -OutputDirectory 'C:\path\to\my-app\dist\my-app' `
   -SmokeTest
 ```
 

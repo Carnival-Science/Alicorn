@@ -125,6 +125,41 @@ would catch a missing reveal request.
 The scripts accept `-Odin PATH` on PowerShell and `--odin PATH` on Unix-like
 shells. They otherwise use `ALICORN_ODIN`, then `odin` on `PATH`.
 
+### Application-oriented entry points
+
+The same thin scripts work for repository examples and vendored applications:
+
+    ./tools/run.sh examples/01_hello
+    ./tools/build.sh examples/01_hello --release -define:DEBUG_UI=true
+    ./tools/check.sh examples/01_hello
+    ./tools/test.sh examples/12_custom_segmented_control
+
+    .\tools\run.ps1 examples\01_hello
+    .\tools\build.ps1 examples\01_hello -Release -OdinArgs @('-define:DEBUG_UI=true')
+    .\tools\check.ps1 examples\01_hello
+    .\tools\test.ps1 examples\12_custom_segmented_control
+
+Targets may be package directories or .odin files. A file selects its containing
+package by default; --file / -File selects Odin single-file mode. Build and run
+write repository targets under out/apps/<package-path>; external applications
+write under their package's build directory. run starts the process with the
+package directory as its working directory. Odin flags are forwarded without a
+tool-specific translation layer; PowerShell accepts them in -OdinArgs, and
+run.ps1 accepts process arguments in -AppArgs. Explicit relative output paths
+are resolved from the directory where the command was invoked.
+
+The no-target tools/test.sh and tools/test.ps1 commands retain the full
+foundation suite for compatibility with contributor scripts and CI. Supplying
+a target runs only that package's Odin tests. The no-target check scripts keep
+the full repository compile checks; supplying a target checks just that package.
+The reduced consumer archive includes the targeted entry points, not the
+maintainer-only foundation test tree.
+
+Native packaging has platform wrappers where Alicorn already has a verified
+packager: tools/package.sh on macOS and tools/package.ps1 on Windows. Linux
+applications use build.sh and a distribution-specific packaging format; Alicorn
+does not yet define a Linux bundle contract.
+
 The Control Gallery imports the optional AliKit packages listed in
 [`examples/08_control_gallery/dependencies.lock.json`](../examples/08_control_gallery/dependencies.lock.json).
 That lock is the one record of the AliKit revision. Check it out once after
