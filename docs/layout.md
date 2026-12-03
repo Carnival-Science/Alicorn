@@ -229,9 +229,20 @@ if split.id != 0 {
 }
 ```
 
-The divider's hit target can be wider than its painted line. If pane minimums
-exceed the available width or height, Alicorn preserves the minimums and
-reports/clips overflow rather than violating the constraints.
+The divider's hit target can be wider than its painted line. Its resting color
+uses the active theme's `Border` role; hover and drag use `Accent_Hover` and
+`Accent_Pressed`. Override the resting appearance with a semantic role or an
+explicit color when describing the divider:
+
+```odin
+_ = alicorn.split_divider(ctx, split, role=alicorn.Style_Color_Role.Accent)
+_ = alicorn.split_divider(ctx, split, color=alicorn.Color{0.28, 0.42, 0.58, 1})
+```
+
+An explicit color takes precedence over `role` for the resting state. Theme
+roles continue to control hover and drag feedback. If pane minimums exceed the
+available width or height, Alicorn preserves the minimums and reports/clips
+overflow rather than violating the constraints.
 
 ## Adapt composition to the space a component receives
 
