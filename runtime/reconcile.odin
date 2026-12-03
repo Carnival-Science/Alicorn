@@ -577,6 +577,7 @@ copy_node_description :: proc(
 	node.color = d.color
 	node.color_theme_resolved = d.color_theme_resolved
 	node.paint_background = d.paint_background
+	surface_presence_changed := node.has_semantic_surface != semantic_surface_style.defined
 	if semantic_surface_style.defined {
 		rt.semantic_surfaces[node.id] = semantic_surface_style
 	} else {
@@ -593,7 +594,12 @@ copy_node_description :: proc(
 		delete_key(&rt.visual_parts, node.id)
 	}
 	node.has_visual_part = visual_part.defined
-	if d.kind != .Button && d.kind != .Text_Field && d.kind != .Scroll_Region && !semantic_surface_style.defined {
+	// A computed style belongs to the family implied by the node's kind and
+	// semantic surface (#260 follow-up). Drop it only when that ownership
+	// changes; a cache hit also requires a matching family, provenance and
+	// dependency generations, so an entry kept across descriptions of the same
+	// kind cannot be reused for different inputs. Retirement drops the rest.
+	if kind_changed || surface_presence_changed {
 		delete_key(&rt.computed_styles, node.id)
 	}
 	node.paint_value = d.paint_value
@@ -1002,9 +1008,8 @@ apply_description_reuse_tail :: proc(
 	if d.region { region_index_add(rt, d.id, d.label) }
 	reconcile_set_pointer_hit_shape(rt, d.id, item.pointer_hit_shape)
 	grid_tracks_copy_retained(rt, node, item)
-	if d.kind != .Button && d.kind != .Text_Field && d.kind != .Scroll_Region && !item.semantic_surface_style.defined {
-		delete_key(&rt.computed_styles, node.id)
-	}
+	// Exact reuse proves the kind and semantic surface are unchanged, so the
+	// computed-style owner is unchanged and there is nothing to drop.
 	restore_apply_description_request(rt, node, d)
 }
 
@@ -1286,6 +1291,9 @@ reconcile :: proc(rt: ^Runtime) {
 		rt.stats.reconcile_nodes_visited += 1
 		rt.stats.stage_visits[.Reconcile] += 1
 		node, exists := rt.nodes[d.id]
+		// Whether the previous description made this node a region: only those
+		// nodes can own a region appearance revision to drop.
+		prior_region := exists && node.region
 		if !exists {
 			node = new(Node, allocator=rt.persistent_allocator)
 			node.id = d.id
@@ -1411,7 +1419,7 @@ reconcile :: proc(rt: ^Runtime) {
 			rt.region_appearance_revisions[d.id] = item.region_appearance_revision
 		} else {
 			node.region_cached = false
-			delete_key(&rt.region_appearance_revisions, d.id)
+			if prior_region { delete_key(&rt.region_appearance_revisions, d.id) }
 		}
 	}
 	if desired != nil { layout_percent_width_prune_explicit(rt, desired) }
