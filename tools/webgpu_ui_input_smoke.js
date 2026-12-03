@@ -140,6 +140,7 @@ async function main() {
       { timeout: 15000 },
     );
 
+    let lastSemanticClick = null;
     const clickSemanticButton = async label => {
       const point = await page.evaluate(buttonLabel => {
         const button = [...document.querySelectorAll('#alicorn-accessibility [role="button"]')]
@@ -152,11 +153,35 @@ async function main() {
         return {
           x: rect.left + Number(bounds.boundsX) + Number(bounds.boundsWidth) / 2,
           y: rect.top + Number(bounds.boundsY) + Number(bounds.boundsHeight) / 2,
+          canvas: { left: rect.left, top: rect.top, width: rect.width, height: rect.height,
+            backingWidth: canvas.width, backingHeight: canvas.height, devicePixelRatio: window.devicePixelRatio },
+          bounds: { x: bounds.boundsX, y: bounds.boundsY, width: bounds.boundsWidth, height: bounds.boundsHeight },
         };
       }, label);
       if (!point) throw new Error(`The browser accessibility tree did not expose button bounds for '${label}'`);
+      lastSemanticClick = { label, ...point };
       await page.mouse.click(point.x, point.y);
     };
+
+    await clickSemanticButton('Increment');
+    await page.waitForFunction(
+      () => [...(document.querySelector('#alicorn-accessibility')?.querySelectorAll('*') || [])]
+        .some(element => element.textContent?.includes('Button activations: 1')),
+      null,
+      { timeout: 5000 },
+    ).catch(async error => {
+      const diagnostic = await page.evaluate(() => ({
+        canvas: (() => {
+          const canvas = document.querySelector('#alicorn-canvas');
+          const rect = canvas.getBoundingClientRect();
+          return { left: rect.left, top: rect.top, width: rect.width, height: rect.height,
+            backingWidth: canvas.width, backingHeight: canvas.height, devicePixelRatio: window.devicePixelRatio };
+        })(),
+        buttons: [...(document.querySelector('#alicorn-accessibility')?.querySelectorAll('[role="button"]') || [])]
+          .map(element => ({ label: element.getAttribute('aria-label'), bounds: element.__alicornActions })),
+      }));
+      throw new Error(`Semantic click did not activate Increment: ${JSON.stringify({ click: lastSemanticClick, diagnostic })} (${error.message})`);
+    });
 
     const clipboardInput = 'Browser clipboard round trip ✓ 🐉';
     await page.evaluate(value => navigator.clipboard.writeText(value), clipboardInput);
@@ -189,7 +214,7 @@ async function main() {
           text: element.textContent,
           value: 'value' in element ? element.value : undefined,
         })));
-      throw new Error(`Clipboard read did not update the semantic tree: ${JSON.stringify(snapshot)} (${error.message})`);
+      throw new Error(`Clipboard read did not update the semantic tree: ${JSON.stringify({ click: lastSemanticClick, snapshot })} (${error.message})`);
     });
     if (readStatus !== 'Clipboard read complete.') {
       throw new Error(`Clipboard read returned an application error: ${readStatus}`);
