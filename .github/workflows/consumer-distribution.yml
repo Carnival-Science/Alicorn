@@ -136,7 +136,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          app="$RUNNER_TEMP/external-hello"
+          app="$RUNNER_TEMP/external hello"
           mkdir -p "$app"
           cp "$ALICORN_ROOT/examples/01_hello/main.odin" "$app/main.odin"
           cp "$ALICORN_ROOT/examples/01_hello/package.json" "$app/package.json"
@@ -146,11 +146,23 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $app = Join-Path $env:RUNNER_TEMP 'external-hello'
+          $app = Join-Path $env:RUNNER_TEMP 'external hello'
           New-Item -ItemType Directory -Force -Path $app | Out-Null
           Copy-Item (Join-Path $env:ALICORN_ROOT 'examples/01_hello/main.odin') (Join-Path $app 'main.odin')
           Copy-Item (Join-Path $env:ALICORN_ROOT 'examples/01_hello/package.json') (Join-Path $app 'package.json')
           "EXTERNAL_APP=$app" >> $env:GITHUB_ENV
+
+      - name: Validate public application entry points
+        if: runner.os == 'macOS'
+        shell: bash
+        run: python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
+
+      - name: Validate public application entry points
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python (Join-Path $env:ALICORN_ROOT 'tools/test_application_tools.py') --odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build external application from a clean dependency state
         if: runner.os == 'macOS'
@@ -269,7 +281,7 @@ jobs:
           set -euo pipefail
           bash "$ALICORN_ROOT/tools/package.sh" "$EXTERNAL_APP" \
             --metadata "$EXTERNAL_APP/package.json" --odin "$(command -v odin)" \
-            --sdl-linkage shared --output "$EXTERNAL_APP/build/package"
+            --sdl-linkage shared --output "$EXTERNAL_APP/build/package" -- -o:speed
 
       - name: Package and smoke-test external application
         if: runner.os == 'Windows'
@@ -278,14 +290,15 @@ jobs:
           & (Join-Path $env:ALICORN_ROOT 'tools/package.ps1') $env:EXTERNAL_APP `
             -Metadata (Join-Path $env:EXTERNAL_APP 'package.json') `
             -Odin (Get-Command odin).Source `
-            -OutputDirectory (Join-Path $env:EXTERNAL_APP 'build\package') -SmokeTest
+            -OutputDirectory (Join-Path $env:EXTERNAL_APP 'build\package') -SmokeTest `
+            -OdinArgs @('-o:speed')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload independently built application package
         uses: actions/upload-artifact@v4
         with:
           name: alicorn-external-hello-${{ matrix.label }}
-          path: ${{ runner.temp }}/external-hello/build/package
+          path: ${{ runner.temp }}/external hello/build/package
           if-no-files-found: error
           retention-days: 14
 
@@ -333,11 +346,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          app="$RUNNER_TEMP/external-hello"
+          app="$RUNNER_TEMP/external hello"
           mkdir -p "$app"
           cp "$ALICORN_ROOT/examples/01_hello/main.odin" "$app/main.odin"
           cp "$ALICORN_ROOT/examples/01_hello/package.json" "$app/package.json"
           echo "EXTERNAL_APP=$app" >> "$GITHUB_ENV"
+
+      - name: Validate public application entry points
+        shell: bash
+        run: python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
 
       - name: Build external application and report allocated dependency cache
         shell: bash
@@ -378,11 +395,13 @@ jobs:
           test -n "$icd_file" || { echo 'Mesa lavapipe ICD was not installed.' >&2; exit 1; }
           export VK_ICD_FILENAMES="$icd_file" SDL_VIDEO_DRIVER=x11 SDL_GPU_DRIVER=vulkan
           log="$RUNNER_TEMP/external-hello-linux.log"
+          executable="$EXTERNAL_APP/build/run executable with spaces"
           xvfb-run -a -s '-screen 0 1280x800x24' sh -c '
-            "$1" >"$2" 2>&1 &
+            bash "$1" "$2" --odin "$3" --output "$4" \
+              -define:ALICORN_CONSUMER_SMOKE=true -- --integration-argument "with spaces" >"$5" 2>&1 &
             app=$!
             attempt=0
-            while [ "$attempt" -lt 80 ]; do
+            while [ "$attempt" -lt 240 ]; do
               window=$(xdotool search --onlyvisible --name "^Alicorn starter$" 2>/dev/null | head -n 1 || true)
               if [ -n "$window" ]; then
                 echo "visible_window_id=$window"
@@ -393,26 +412,26 @@ jobs:
               if ! kill -0 "$app" 2>/dev/null; then
                 wait "$app"
                 status=$?
-                cat "$2"
+                cat "$5"
                 echo "Hello exited before its window became visible (status=$status)." >&2
                 exit 1
               fi
               attempt=$((attempt + 1))
               sleep 0.25
             done
-            cat "$2"
+            cat "$5"
             kill "$app" 2>/dev/null || true
             wait "$app" 2>/dev/null || true
             echo "Hello window did not become visible." >&2
             exit 1
-          ' sh "$EXTERNAL_APP/build/external-hello" "$log"
+          ' sh "$ALICORN_ROOT/tools/run.sh" "$EXTERNAL_APP/main.odin" "$(command -v odin)" "$executable" "$log"
 
       - name: Upload Linux consumer launch log and binary
         uses: actions/upload-artifact@v4
         with:
           name: alicorn-external-hello-linux
           path: |
-            ${{ runner.temp }}/external-hello/build/external-hello
+            ${{ runner.temp }}/external hello/build/run executable with spaces
             ${{ runner.temp }}/external-hello-linux.log
           if-no-files-found: error
           retention-days: 14

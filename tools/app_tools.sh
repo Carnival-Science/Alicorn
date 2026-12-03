@@ -64,16 +64,22 @@ alicorn_app_parse_args() {
 			*) ALICORN_APP_ODIN_ARGS+=("$1"); shift ;;
 		esac
 	done
-	if [ "$ALICORN_APP_WEBGPU" = 1 ]; then
+	local wgpu_shared_override= argument
+	for argument in "${ALICORN_APP_ODIN_ARGS[@]}"; do
+		case "$argument" in
+			-define:WGPU_SHARED=true) wgpu_shared_override=true ;;
+			-define:WGPU_SHARED=false) wgpu_shared_override=false ;;
+		esac
+	done
+	if [ "$ALICORN_APP_WEBGPU" = 1 ] && [ -z "$wgpu_shared_override" ]; then
+		ALICORN_APP_ODIN_ARGS+=(-define:WGPU_SHARED=true)
+		wgpu_shared_override=true
+	fi
+	if [ "$wgpu_shared_override" = true ] || { [ -z "$wgpu_shared_override" ] && [ "$ALICORN_APP_WEBGPU" = 1 ]; }; then
+		ALICORN_APP_WEBGPU=1
 		unset ALICORN_DARWIN_STATIC_WGPU
-		local has_wgpu_shared=0 argument
-		for argument in "${ALICORN_APP_ODIN_ARGS[@]}"; do
-			case "$argument" in -define:WGPU_SHARED=*) has_wgpu_shared=1 ;; esac
-		done
-		if [ "$has_wgpu_shared" -eq 0 ]; then
-			ALICORN_APP_ODIN_ARGS+=(-define:WGPU_SHARED=true)
-		fi
 	else
+		ALICORN_APP_WEBGPU=0
 		ALICORN_DARWIN_STATIC_WGPU=1
 		export ALICORN_DARWIN_STATIC_WGPU
 	fi
@@ -191,6 +197,23 @@ alicorn_app_stage_sdl() {
 			[ "$(wc -c < "$sdl")" -gt 100000 ] || { echo "SDL3.dll at '$sdl' appears to be a Git LFS pointer; run git lfs pull in the Odin checkout." >&2; return 1; }
 			mkdir -p "$1"
 			cp -f "$sdl" "$1/SDL3.dll"
+			if [ "$ALICORN_APP_WEBGPU" = 1 ]; then
+				local wgpu expected actual
+				wgpu=$odin_root/vendor/wgpu/lib/wgpu-windows-x86_64-msvc-release/lib/wgpu_native.dll
+				[ -s "$wgpu" ] || { echo "Shared wgpu-native DLL not found at '$wgpu'. Install Odin's pinned WebGPU runtime used by PR #282." >&2; return 1; }
+				[ "$(wc -c < "$wgpu")" -gt 100000 ] || { echo "wgpu_native.dll at '$wgpu' appears incomplete." >&2; return 1; }
+				expected=5e26249c40dcdac43f5adca3195fcf40e4ec6c67472b38510165f411fcc198e7
+				if command -v sha256sum >/dev/null 2>&1; then
+					actual=$(sha256sum "$wgpu" | awk '{print $1}')
+				elif command -v shasum >/dev/null 2>&1; then
+					actual=$(shasum -a 256 "$wgpu" | awk '{print $1}')
+				else
+					echo 'A SHA-256 utility is required to stage the pinned wgpu-native runtime.' >&2
+					return 1
+				fi
+				[ "$actual" = "$expected" ] || { echo "wgpu_native.dll does not match Odin's pinned v29.0.1.1 artifact ($actual)." >&2; return 1; }
+				cp -f "$wgpu" "$1/wgpu_native.dll"
+			fi
 			;;
 	esac
 }

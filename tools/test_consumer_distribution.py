@@ -8,6 +8,7 @@ import json
 import os
 import posixpath
 import pathlib
+import re
 import subprocess
 import sys
 import tarfile
@@ -57,6 +58,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             "tests/paint_reference/paint_reference.odin",
             "tools/build_consumer.sh",
             "tools/build_consumer.ps1",
+            "tools/test_application_tools.py",
             "tools/app_tools.sh",
             "tools/app_tools.ps1",
             "tools/build.sh",
@@ -268,6 +270,36 @@ class ConsumerSelectionTests(unittest.TestCase):
 
 
 class PublicToolingTests(unittest.TestCase):
+    def test_shared_webgpu_runtime_pin_matches_the_migration_record(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        record = (root / "dependencies/webgpu-toolchain.md").read_text(encoding="utf-8")
+        match = re.search(r"\| `wgpu_native\.dll` \| `([A-F0-9]{64})` \|", record)
+        self.assertIsNotNone(match)
+        expected = match.group(1)
+        for helper, digest in (
+            (root / "tools/app_tools.ps1", expected),
+            (root / "tools/app_tools.sh", expected.lower()),
+        ):
+            with self.subTest(helper=helper.name):
+                self.assertIn(digest, helper.read_text(encoding="utf-8"))
+
+    def test_explicit_shell_wgpu_linkage_overrides_the_renderer_switch(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        source = r'''
+source tools/app_tools.sh
+unset ALICORN_DARWIN_STATIC_WGPU
+alicorn_app_parse_args app --webgpu -define:WGPU_SHARED=false
+[[ "$ALICORN_APP_WEBGPU" == 0 ]]
+[[ "$ALICORN_DARWIN_STATIC_WGPU" == 1 ]]
+[[ "${#ALICORN_APP_ODIN_ARGS[@]}" -eq 1 ]]
+[[ "${ALICORN_APP_ODIN_ARGS[0]}" == '-define:WGPU_SHARED=false' ]]
+unset ALICORN_DARWIN_STATIC_WGPU
+alicorn_app_parse_args app -define:WGPU_SHARED=true
+[[ "$ALICORN_APP_WEBGPU" == 1 ]]
+[[ -z "${ALICORN_DARWIN_STATIC_WGPU:-}" ]]
+'''
+        subprocess.run(["bash", "-c", source], cwd=root, check=True)
+
     def test_file_mode_preserves_paths_and_both_argument_lists(self) -> None:
         root = pathlib.Path(__file__).resolve().parents[1]
         with tempfile.TemporaryDirectory(prefix="alicorn app with spaces ") as temp:

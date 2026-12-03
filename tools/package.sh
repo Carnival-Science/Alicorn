@@ -21,4 +21,12 @@ fi
 [ "$#" -ge 1 ] || { echo 'Usage: tools/package.sh APP_DIRECTORY [packaging options]' >&2; exit 2; }
 APP=$1
 shift
+for argument in "$@"; do
+	case "$argument" in
+		--webgpu|-define:WGPU_SHARED=true|-define:WGPU_SHARED=True|-define:WGPU_SHARED=TRUE)
+			echo 'The consumer package wrapper currently packages SDL_GPU applications. Use the WebGPU-aware native release helper for WebGPU packages.' >&2
+			exit 2
+			;;
+	esac
+done
 exec bash "$SCRIPT_DIR/build_native_release.sh" --app "$APP" "$@"

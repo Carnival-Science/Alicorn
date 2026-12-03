@@ -108,9 +108,13 @@ are supported. `--webgpu` selects the shared native wgpu library mode;
 arguments in `-AppArgs @(...)`. The executable goes under `build/` for an
 external app and `out/apps/` for an Alicorn repository target. `run` starts it
 with the application's package directory as the working directory. Windows
-stages the SDK's `SDL3.dll` beside the executable. Relative `--output` paths
-are resolved from the command's working directory. The older `build_consumer`
-helpers remain as compatibility wrappers.
+stages the SDK's `SDL3.dll` beside the executable. Selecting shared native
+WebGPU with `--webgpu` (or `-WebGPU` in PowerShell) also stages Odin's pinned
+`wgpu_native.dll` on Windows; the helper checks the v29.0.1.1 SHA-256 recorded in
+`dependencies/webgpu-toolchain.md`. The default SDL_GPU build does not inspect
+or copy wgpu-native. Relative `--output` paths are resolved from the command's
+working directory. The older `build_consumer` helpers remain as compatibility
+wrappers.
 
 ## Test and optional packages
 
@@ -208,9 +212,12 @@ The helper can also use `SDL_RUNTIME` and `SDL_LICENSE` from a pinned SDL
 build. Pass `--sdl-runtime`, `--sdl-license`, and `--sdl-runtime-provider`
 when those inputs are not available through the environment or Homebrew.
 
-On Windows, the build helper stages `SDL3.dll` beside the executable. The
-packager derives that runtime, its license from the selected Odin distribution,
-and AccessKit notices from `.deps`:
+On Windows, the default SDL_GPU package path stages `SDL3.dll` beside the
+executable. The package wrapper keeps the existing SDL_GPU packaging contract;
+WebGPU package linkage and notices are handled by the native release helpers
+coordinated with the WebGPU migration. The packager derives the SDL runtime,
+its license from the selected Odin distribution, and AccessKit notices from
+`.deps`:
 
 ```powershell
 $Alicorn = 'C:\path\to\extracted\alicorn'

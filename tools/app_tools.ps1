@@ -92,7 +92,39 @@ function Stage-AlicornSdlRuntime {
         [Parameter(Mandatory)][string]$Executable
     )
     $SDL3 = Assert-AlicornSdlRuntime -Odin $Odin
-    Copy-Item -LiteralPath $SDL3 -Destination (Join-Path (Split-Path -Parent $Executable) 'SDL3.dll') -Force
+    $ExecutableDirectory = Split-Path -Parent $Executable
+    New-Item -ItemType Directory -Force -Path $ExecutableDirectory | Out-Null
+    Copy-Item -LiteralPath $SDL3 -Destination (Join-Path $ExecutableDirectory 'SDL3.dll') -Force
+}
+
+function Test-AlicornWgpuShared {
+    param(
+        [string[]]$Arguments = @(),
+        [switch]$WebGPU
+    )
+    $Definitions = @($Arguments | Where-Object { $_ -match '(?i)^-define:WGPU_SHARED=(true|false)$' })
+    if ($Definitions.Count -gt 0) { return $Definitions[-1] -match '(?i)=true$' }
+    return [bool]$WebGPU
+}
+
+function Stage-AlicornWgpuRuntime {
+    param(
+        [Parameter(Mandatory)][string]$Odin,
+        [Parameter(Mandatory)][string]$Executable
+    )
+    $OdinRoot = Split-Path -Parent $Odin
+    $Wgpu = Join-Path $OdinRoot 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
+    if (-not (Test-Path -LiteralPath $Wgpu -PathType Leaf) -or (Get-Item -LiteralPath $Wgpu).Length -lt 100000) {
+        throw "Shared wgpu-native DLL not found at '$Wgpu'. Install Odin's pinned WebGPU runtime used by PR #282."
+    }
+    $ExpectedSha256 = '5E26249C40DCDAC43F5ADCA3195FCF40E4EC6C67472B38510165F411FCC198E7'
+    $ActualSha256 = (Get-FileHash -LiteralPath $Wgpu -Algorithm SHA256).Hash
+    if ($ActualSha256 -ine $ExpectedSha256) {
+        throw "Odin's wgpu-native DLL does not match the v29.0.1.1 artifact coordinated with PR #282. Expected $ExpectedSha256; got $ActualSha256."
+    }
+    $ExecutableDirectory = Split-Path -Parent $Executable
+    New-Item -ItemType Directory -Force -Path $ExecutableDirectory | Out-Null
+    Copy-Item -LiteralPath $Wgpu -Destination (Join-Path $ExecutableDirectory 'wgpu_native.dll') -Force
 }
 
 function Get-AlicornRendererArguments {

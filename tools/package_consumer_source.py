@@ -109,6 +109,7 @@ CONSUMER_FILES = {
     "tools/setup_macos_wgpu_native.sh",
     "tools/test.ps1",
     "tools/test.sh",
+    "tools/test_application_tools.py",
     "tools/test_package.ps1",
     "tools/test_package.sh",
 }

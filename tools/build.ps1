@@ -24,5 +24,10 @@ if ($Release) { $CompilerArgs += '-o:speed' }
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Resolved.Executable) | Out-Null
 & $Odin @CompilerArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-if ($env:OS -eq 'Windows_NT') { Stage-AlicornSdlRuntime -Odin $Odin -Executable $Resolved.Executable }
+if ($env:OS -eq 'Windows_NT') {
+    Stage-AlicornSdlRuntime -Odin $Odin -Executable $Resolved.Executable
+    if (Test-AlicornWgpuShared -Arguments $OdinArgs -WebGPU:$WebGPU) {
+        Stage-AlicornWgpuRuntime -Odin $Odin -Executable $Resolved.Executable
+    }
+}
 Write-Host "Built $($Resolved.Executable)"

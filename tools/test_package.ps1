@@ -17,6 +17,11 @@ $AccessKit = Get-AlicornAccessKit
 $Collections = Get-AlicornAppCollections -PackageRoot $Resolved.PackageRoot -AlicornRoot $AlicornRoot -AliKitRoot $AliKitRoot
 $RendererArgs = Get-AlicornRendererArguments -Arguments $OdinArgs -WebGPU:$WebGPU
 $CompilerArgs = @('test') + @($Resolved.OdinTarget) + $Collections + @($AccessKit.CompilerArguments) + @("-out:$($Resolved.TestExecutable)") + $RendererArgs
-if ($env:OS -eq 'Windows_NT') { Stage-AlicornSdlRuntime -Odin $Odin -Executable $Resolved.TestExecutable }
+if ($env:OS -eq 'Windows_NT') {
+    Stage-AlicornSdlRuntime -Odin $Odin -Executable $Resolved.TestExecutable
+    if (Test-AlicornWgpuShared -Arguments $OdinArgs -WebGPU:$WebGPU) {
+        Stage-AlicornWgpuRuntime -Odin $Odin -Executable $Resolved.TestExecutable
+    }
+}
 & $Odin @CompilerArgs
 exit $LASTEXITCODE

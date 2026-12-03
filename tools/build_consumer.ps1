@@ -11,9 +11,11 @@ $App = (Resolve-Path -LiteralPath $App).Path
 if (-not (Test-Path -LiteralPath (Join-Path $App 'main.odin') -PathType Leaf)) {
     throw "Application must contain main.odin: '$App'."
 }
-$BuildArgs = @($App)
-if ($Output) { $BuildArgs += @('-Output', $Output) }
-if ($Odin) { $BuildArgs += @('-Odin', $Odin) }
-if ($WebGPU) { $BuildArgs += '-WebGPU' }
-& (Join-Path $PSScriptRoot 'build.ps1') @BuildArgs
+$BuildParameters = @{
+    Target = $App
+    Output = $Output
+    Odin = $Odin
+    WebGPU = $WebGPU
+}
+& (Join-Path $PSScriptRoot 'build.ps1') @BuildParameters
 exit $LASTEXITCODE

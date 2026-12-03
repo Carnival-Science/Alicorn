@@ -10,13 +10,15 @@ param(
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\common.ps1"
 if (-not [string]::IsNullOrWhiteSpace($Target)) {
-    $TargetedArgs = @($Target)
-    if ($Odin) { $TargetedArgs += @('-Odin', $Odin) }
-    if ($AliKitRoot) { $TargetedArgs += @('-AliKitRoot', $AliKitRoot) }
-    if ($File) { $TargetedArgs += '-File' }
-    if ($WebGPU) { $TargetedArgs += '-WebGPU' }
-    if ($OdinArgs.Count -gt 0) { $TargetedArgs += @('-OdinArgs', $OdinArgs) }
-    & (Join-Path $PSScriptRoot 'test_package.ps1') @TargetedArgs
+    $TargetedParameters = @{
+        Target = $Target
+        Odin = $Odin
+        AliKitRoot = $AliKitRoot
+        File = $File
+        WebGPU = $WebGPU
+        OdinArgs = @($OdinArgs)
+    }
+    & (Join-Path $PSScriptRoot 'test_package.ps1') @TargetedParameters
     exit $LASTEXITCODE
 }
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path

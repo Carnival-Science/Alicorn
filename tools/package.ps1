@@ -12,6 +12,9 @@ param(
 $ErrorActionPreference = 'Stop'
 if ([string]::IsNullOrWhiteSpace($Target)) { throw 'Usage: .\tools\package.ps1 TARGET [-Metadata package.json] [-Odin PATH] [-OutputDirectory DIR]' }
 . "$PSScriptRoot\app_tools.ps1"
+if (Test-AlicornWgpuShared -Arguments $OdinArgs) {
+    throw 'The consumer package wrapper currently packages SDL_GPU applications. Use the WebGPU-aware native release helper for WebGPU packages.'
+}
 $AlicornRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $Resolved = Resolve-AlicornAppTarget -Target $Target -File:$File -AlicornRoot $AlicornRoot
 if ([string]::IsNullOrWhiteSpace($Metadata)) { $Metadata = Join-Path $Resolved.PackageRoot 'package.json' }
@@ -24,21 +27,25 @@ if ([string]::IsNullOrWhiteSpace($OutputDirectory)) {
 }
 $OutputDirectory = [IO.Path]::GetFullPath($OutputDirectory)
 
-$BuildArgs = @($Target, '-Output', $Resolved.Executable, '-Release')
-if ($Odin) { $BuildArgs += @('-Odin', $Odin) }
-if ($File) { $BuildArgs += '-File' }
-if ($AliKitRoot) { $BuildArgs += @('-AliKitRoot', $AliKitRoot) }
-if ($OdinArgs.Count -gt 0) { $BuildArgs += @('-OdinArgs', $OdinArgs) }
-& (Join-Path $PSScriptRoot 'build.ps1') @BuildArgs
+$BuildParameters = @{
+    Target = $Target
+    Output = $Resolved.Executable
+    Release = $true
+    Odin = $Odin
+    File = $File
+    AliKitRoot = $AliKitRoot
+    OdinArgs = @($OdinArgs)
+}
+& (Join-Path $PSScriptRoot 'build.ps1') @BuildParameters
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-$PackageArgs = @(
-    '-Executable', $Resolved.Executable,
-    '-Metadata', $Metadata,
-    '-SDLLinkage', 'Shared',
-    '-OutputDirectory', $OutputDirectory
-)
-if ($Odin) { $PackageArgs += @('-Odin', $Odin) }
-if ($SmokeTest) { $PackageArgs += '-SmokeTest' }
-& (Join-Path $PSScriptRoot 'package_app.ps1') @PackageArgs
+$PackageParameters = @{
+    Executable = $Resolved.Executable
+    Metadata = $Metadata
+    SDLLinkage = 'Shared'
+    OutputDirectory = $OutputDirectory
+    Odin = $Odin
+    SmokeTest = $SmokeTest
+}
+& (Join-Path $PSScriptRoot 'package_app.ps1') @PackageParameters
 exit $LASTEXITCODE
