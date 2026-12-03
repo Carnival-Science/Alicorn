@@ -53,6 +53,17 @@ the resize counters are zero and must not be interpreted as resize evidence.
 The run's roughly 1.2-second idle interval is a bounded fixture shutdown check,
 not a sustained application-idle measurement.
 
+## Separate live-resize fixture attempt
+
+Rebuilt Example 16 from this checkout and invoked
+`tools/validate_native_webgpu_resize.ps1 -Executable out\examples\16_native_webgpu_ui.exe -Backend d3d12`.
+The harness created the application window but Windows denied foreground
+ownership to the runner. It therefore skipped both move and resize gestures,
+reported them as `UNTESTED`, and exited nonzero because no product gesture
+checks ran. This is an automation/session limitation, not a product failure and
+not resize evidence. The exact harness output is preserved in
+[`raw/webgpu-resize-runner-focus-block-windows-2026-12-03.txt`](raw/webgpu-resize-runner-focus-block-windows-2026-12-03.txt).
+
 ## Acceptance impact
 
 This adds local Windows discrete-GPU evidence that primary and auxiliary
