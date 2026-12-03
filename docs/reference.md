@@ -233,10 +233,14 @@ previous behavior.
 `Key_Spec`, normalized `Key_Modifiers` (the native-menu vocabulary, so
 `Primary` is Ctrl on Windows/Linux and Command on macOS), repeat, composition
 and text-focus context, `produces_text`, a timestamp, and an optional
-`application_key` bridge for the legacy enum. `host/sdl3/input` owns the SDL
-normalization; the browser host maps `KeyboardEvent.code` into the same struct.
-Unknown logical keys cannot match a binding but still reach the existing host
-policy.
+`application_key` bridge for the legacy enum. `input_modifiers` separately
+preserves the physical Shift, Control, Alt, and Super/Command flags supplied by
+the host. Do not derive this snapshot from `Key_Modifiers`: browser shortcut
+normalization follows the browser's platform, which may differ from the
+`js_wasm32` compiler target. `host/sdl3/input` owns native SDL normalization;
+the browser host maps `KeyboardEvent.code` and the physical modifier booleans
+into the same struct. Unknown logical keys cannot match a binding but still
+reach the existing host policy.
 
 **Text and IME precedence.** Bindings are suppressed while a text-input owner
 has focus or a character is expected, unless the binding sets `preempt_text`.

@@ -212,6 +212,12 @@ web_key_event :: proc(
 	return alicorn.Key_Event{
 		key=key,
 		modifiers=modifiers,
+		input_modifiers=alicorn.Input_Modifiers{
+			shift=event.shift,
+			control=event.control,
+			alt=event.alt,
+			super=event.meta,
+		},
 		repeat=repeat,
 		composition_active=composition_active,
 		text_input_focused=text_input_focused,

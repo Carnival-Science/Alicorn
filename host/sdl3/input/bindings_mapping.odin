@@ -103,6 +103,7 @@ key_event_from_sdl :: proc(
 		scancode=u32(event.scancode),
 		key=key,
 		modifiers=modifiers,
+		input_modifiers=pointer_modifiers_from_sdl(event.mod),
 		repeat=event.repeat,
 		composition_active=composition_active,
 		text_input_focused=text_input_focused,

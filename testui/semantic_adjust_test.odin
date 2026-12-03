@@ -113,6 +113,20 @@ test_custom_knob_receives_semantic_adjust_actions_through_its_scope :: proc(t: ^
 		abs(app.gain-1.0) < 1e-5 && app.keyboard == 2,
 		"the scope should distinguish Shift+Right and apply its larger step, gain=%.3f modifiers=%v",
 		app.gain, app.last_modifiers)
+	physical_cases := [7]alicorn.Input_Modifiers{
+		{control=true},
+		{alt=true},
+		{super=true},
+		{shift=true, control=true},
+		{control=true, alt=true},
+		{super=true, alt=true},
+		{shift=true, control=true, alt=true, super=true},
+	}
+	for expected in physical_cases {
+		_ = step(&h, Input{kind=.Key, key=.Right, modifiers=expected})
+		testing.expect(t, app.last_modifiers == expected,
+			"TestUI should preserve Control, Alt, Command, and combined physical modifier snapshots")
+	}
 
 	// Clamped at the maximum; once settled, idle time does no work.
 	for _ in 0..<4 { _ = step(&h, Input{kind=.Semantic_Action, semantic_id=id, semantic_action=.Increment}) }

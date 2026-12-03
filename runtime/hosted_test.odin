@@ -415,17 +415,31 @@ test_hosted_key_event_delivers_normalized_modifiers_to_interaction_scope :: proc
 	rt, _ := hosted_runtime_borrow(&host)
 	if !testing.expect(t, focus(rt, state.button), "the interaction-scope target should accept focus") { return }
 
-	handled, status := hosted_runtime_key_event(&host, Key_Event{
-		key=.F,
-		modifiers={.Shift, .Primary, .Super, .Alt},
-		application_key=.Find,
-		has_application_key=true,
-	})
-	expected := Input_Modifiers{shift=true, control=true, alt=true, super=true}
-	testing.expect(t, status == .Ok && handled, "the focused interaction scope should consume its mapped key")
-	testing.expect(t, len(rt.interaction_events) == 1 &&
-		rt.interaction_events[0].event.modifiers == expected,
-		"the canonical host key path should preserve every normalized modifier in the scope event")
+	modifier_cases := [9]Input_Modifiers{
+		{},
+		{shift=true},
+		{control=true},
+		{alt=true},
+		{super=true},
+		{shift=true, control=true},
+		{control=true, alt=true},
+		{shift=true, super=true},
+		{shift=true, control=true, alt=true, super=true},
+	}
+	for expected in modifier_cases {
+		handled, status := hosted_runtime_key_event(&host, Key_Event{
+			key=.F,
+			modifiers=key_modifiers_from_input_modifiers(expected),
+			input_modifiers=expected,
+			application_key=.Find,
+			has_application_key=true,
+		})
+		testing.expect(t, status == .Ok && handled,
+			"the focused interaction scope should consume its mapped key")
+		index := len(rt.interaction_events)-1
+		testing.expect(t, index >= 0 && rt.interaction_events[index].event.modifiers == expected,
+			"the canonical host route must preserve each physical flag independently of logical shortcut modifiers")
+	}
 }
 
 @(test)

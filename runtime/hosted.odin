@@ -1217,7 +1217,7 @@ hosted_runtime_key_event :: proc(
 		key_code=u32(event.application_key),
 		pressed=true,
 		repeat=event.repeat,
-		modifiers=input_modifiers_from_key_modifiers(event.modifiers),
+		modifiers=event.input_modifiers,
 		text_input_focused=event.text_input_focused,
 		composition_active=event.composition_active,
 	}
@@ -1236,22 +1236,6 @@ hosted_dispatch_binding_command :: proc(state: ^Hosted_Runtime_State, command: A
 	invalidate_root(&state.runtime, "hosted application command binding")
 	cause_end(&state.runtime, cause)
 	return true
-}
-
-@(private)
-input_modifiers_from_key_modifiers :: proc(modifiers: Key_Modifiers) -> Input_Modifiers {
-	result := Input_Modifiers{
-		shift=Menu_Modifier.Shift in modifiers,
-		alt=Menu_Modifier.Alt in modifiers,
-	}
-	when ODIN_OS == .Darwin {
-		result.super = Menu_Modifier.Primary in modifiers
-		result.control = Menu_Modifier.Super in modifiers
-	} else {
-		result.control = Menu_Modifier.Primary in modifiers
-		result.super = Menu_Modifier.Super in modifiers
-	}
-	return result
 }
 
 @(private)
@@ -1312,6 +1296,7 @@ hosted_runtime_application_key :: proc(
 	return hosted_runtime_key_event(host, Key_Event{
 		key=.Unknown,
 		modifiers=key_modifiers_from_input_modifiers(event.modifiers),
+		input_modifiers=event.modifiers,
 		repeat=event.repeat,
 		composition_active=event.composition_active,
 		text_input_focused=event.text_input_focused,

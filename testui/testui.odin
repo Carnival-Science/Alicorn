@@ -438,6 +438,7 @@ testui_key_event :: proc(
 	return alicorn.Key_Event{
 		key=spec,
 		modifiers=modifiers,
+		input_modifiers=input.modifiers,
 		repeat=input.repeat,
 		composition_active=composing,
 		text_input_focused=text_focused,
