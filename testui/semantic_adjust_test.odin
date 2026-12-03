@@ -14,6 +14,7 @@ Adjust_Knob_App :: struct {
 	gain: f32,
 	keyboard: int,
 	semantic: int,
+	last_modifiers: alicorn.Input_Modifiers,
 }
 
 ADJUST_KNOB_STEP :: f32(0.05)
@@ -31,7 +32,12 @@ adjust_knob_render :: proc(app: ^Adjust_Knob_App, ctx: ^ui.UI) {
 		if !found { break }
 		if event.kind != .Key { continue }
 		app.keyboard += 1
-		if event.key == .Right { app.gain += ADJUST_KNOB_STEP }
+		app.last_modifiers = event.modifiers
+		if event.key == .Right {
+			step := ADJUST_KNOB_STEP
+			if event.modifiers.shift { step *= 2 }
+			app.gain += step
+		}
 		if event.key == .Left { app.gain -= ADJUST_KNOB_STEP }
 	}
 	for {
@@ -100,6 +106,13 @@ test_custom_knob_receives_semantic_adjust_actions_through_its_scope :: proc(t: ^
 	}
 	testing.expect(t, step(&h, Input{kind=.Key, key=.Right}) == .Ok, "Right should be accepted")
 	testing.expectf(t, abs(app.gain-0.9) < 1e-5 && app.keyboard == 1, "Right should still step the knob, got %.3f", app.gain)
+	testing.expect(t, app.last_modifiers == {}, "an unmodified Right event should have no modifiers")
+	testing.expect(t, step(&h, Input{kind=.Key, key=.Right, modifiers={shift=true}}) == .Ok,
+		"Shift+Right should be accepted by the same interaction scope")
+	testing.expectf(t, app.last_modifiers == alicorn.Input_Modifiers{shift=true} &&
+		abs(app.gain-1.0) < 1e-5 && app.keyboard == 2,
+		"the scope should distinguish Shift+Right and apply its larger step, gain=%.3f modifiers=%v",
+		app.gain, app.last_modifiers)
 
 	// Clamped at the maximum; once settled, idle time does no work.
 	for _ in 0..<4 { _ = step(&h, Input{kind=.Semantic_Action, semantic_id=id, semantic_action=.Increment}) }

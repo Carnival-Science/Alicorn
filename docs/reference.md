@@ -301,6 +301,14 @@ focused scopes; otherwise, keyboard input follows the focused node's ancestor
 chain and pointer input follows the hit target's ancestor chain. Native text
 composition keeps priority for keys listed in `composition_yield_keys`.
 
+For a key event, `event.modifiers` is the host-normalized `Input_Modifiers`
+snapshot from that key transition, so a scope can distinguish Right from
+Shift+Right. The flags use the same physical-key vocabulary as
+`Pointer_Event.modifiers` (on macOS, Command is `super` and Control is
+`control`). Pointer events keep their snapshot at `event.pointer.modifiers`.
+Modifiers do not change which keys a scope matches or the text/IME precedence
+described below; they are available to the component after the key has routed.
+
 A focused text-input owner (a built-in `Text_Field` or any
 `ui.text_input_target`) normally keeps editing keys even when a scope also
 declares them. `text_preempt_keys` is the opt-in exception: list the scope's

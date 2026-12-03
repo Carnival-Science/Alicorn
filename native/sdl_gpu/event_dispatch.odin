@@ -557,7 +557,10 @@ pump_events :: proc(
 			if !runtime_key_handled && event.key.key == sdl3.K_F10 &&
 				native_text_modifier(event.key.mod, sdl3.KMOD_SHIFT) && !event.key.repeat &&
 				application != nil && (application.on_key != nil || alicorn.interaction_scope_has_input(rt)) {
-				runtime_key_handled = alicorn.application_dispatch_key(rt, application.state, application.on_key, .Context_Menu)
+				runtime_key_handled = alicorn.application_dispatch_key(
+					rt, application.state, application.on_key, .Context_Menu,
+					modifiers=pointer_modifiers_from_sdl(event.key.mod),
+				)
 			}
 			// Let transient application UI intercept navigation and dismissal
 			// while a text-input owner has focus. Returning false preserves the
@@ -616,6 +619,7 @@ pump_events :: proc(
 					if mapped && alicorn.application_dispatch_key(
 						rt, application.state, application.on_key, application_key,
 						text_input_focused=true, composition_active=composition_active,
+						modifiers=pointer_modifiers_from_sdl(event.key.mod),
 					) {
 						runtime_key_handled = true
 					}
@@ -668,7 +672,7 @@ pump_events :: proc(
 				)
 			}
 			if !runtime_key_handled {
-				runtime_key_handled = native_route_focused_control_key(rt, event.key.key)
+				runtime_key_handled = native_route_focused_control_key(rt, event.key.key, event.key.mod)
 			}
 			if !runtime_key_handled && event.key.key == sdl3.K_ESCAPE {
 				if alicorn.cancel_text_composition(rt, rt.focused, "Escape canceled text composition") {
@@ -752,7 +756,10 @@ pump_events :: proc(
 					case: handled = false
 					}
 					if handled {
-						_ = alicorn.application_dispatch_key(rt, application.state, application.on_key, application_key)
+						_ = alicorn.application_dispatch_key(
+							rt, application.state, application.on_key, application_key,
+							modifiers=pointer_modifiers_from_sdl(event.key.mod),
+						)
 					}
 				}
 			}

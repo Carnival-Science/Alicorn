@@ -1277,13 +1277,18 @@ hosted_application_key_handled :: proc(
 ) -> bool {
 	if event.pressed {
 		if event.text_input_focused {
-			if interaction_scope_dispatch_key(&state.runtime, key, event.composition_active, text_input_focused=true) {
+			if interaction_scope_dispatch_key(
+				&state.runtime, key, event.composition_active,
+				text_input_focused=true, modifiers=event.modifiers,
+			) {
 				return true
 			}
 			if !application_key_can_preempt_text_field(key, event.composition_active) {
 				return false
 			}
-		} else if interaction_scope_dispatch_key(&state.runtime, key, event.composition_active) {
+		} else if interaction_scope_dispatch_key(
+			&state.runtime, key, event.composition_active, modifiers=event.modifiers,
+		) {
 			return true
 		}
 	}
