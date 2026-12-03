@@ -14,7 +14,11 @@ changelogs.
   while excluding research, validation, benchmarks, and internal test sources.
   Add a small external-app build helper for shell and PowerShell. Native package
   manifests now read the pinned consumer source revision when a release archive
-  has no `.git` metadata.
+  has no `.git` metadata. Make consumer onboarding the primary Getting Started
+  path, include archive-compatible component guidance and recipes, and reduce
+  the pinned AccessKit cache by extracting only the current host library,
+  contract header, and required notices while retaining the verified ZIP for
+  offline builds.
 
 ### Fixed
 

@@ -158,13 +158,13 @@ source archive and checksum sidecar.
 ## Follow-up boundary
 
 The source distribution is deterministic; native application binaries are
-still toolchain- and host-dependent. The AccessKit bootstrap's 350 MB expanded
-first-install cache is the clearest remaining consumer setup cost. Reduce it
-only through a separately validated upstream-aware extraction/cache change.
-Hosted Windows and macOS external-consumer jobs provide ongoing cross-platform
-acceptance; a local Windows desktop was not available for a manual launch in
-this run. WebGPU remains opt-in and is compile-checked as a browser entry
-point; no WebGPU dependency is pulled into the default SDL_GPU path.
+still toolchain- and host-dependent. The AccessKit cache follow-up below reduces
+the macOS arm64 cache while retaining the complete verified ZIP for offline
+rebuilds. Hosted Windows and macOS external-consumer jobs provide ongoing
+cross-platform acceptance; a local Windows desktop was not available for a
+manual launch in this run. WebGPU remains opt-in and is compile-checked as a
+browser entry point; no WebGPU dependency is pulled into the default SDL_GPU
+path.
 
 ## M2 authoring material (2026-12-02)
 
@@ -184,3 +184,29 @@ example 12 and 16/16 for example 18. The Control Gallery stays in the full
 repository because it imports AliKit, which remains a separate optional
 dependency. Trial logs, acceptance harnesses, screenshots, and other
 `docs/validation` research artifacts remain outside the consumer archive.
+
+
+## M3 consumer follow-up (2026-12-02)
+
+The current worktree adds an archive-compatible Getting Started page, consumer
+recipes, a consumer component-authoring guide, and external packaging defaults.
+The repository skill and the complete example/test bundle from the independent
+#216 authoring trial landed on `master` during this work; those changes were
+preserved and rebased before continuing. The website's first-app page and
+requirements page now direct application developers to the reduced package and
+keep full maintainer setup separate. The current v0.2.4 release predates the
+archive job and has no source-package assets, so the site directs developers to
+the latest successful workflow artifact until the next release publishes the
+versioned archive.
+
+### AccessKit selective extraction
+
+A follow-up in the standalone [`odin-accesskit` binding](https://github.com/samanshaiza004/odin-accesskit/commit/c66130c1b021e175a1dc2df5352f2218dea44372) keeps downloading and SHA-256 verifying the complete upstream AccessKit C 0.23.1 ZIP, but expands only the active host library, `include/accesskit.h`, and `LICENSE-APACHE`, `LICENSE-MIT`, `LICENSE.chromium`, and `AUTHORS`. The complete archive remains in cache so offline rebuilds and later target selection continue to work. Alicorn's dependency pin now names the exact binding commit.
+
+On macOS arm64, full extraction plus the retained ZIP used 365,369,478 logical bytes. The host library/header/notices plus the same retained ZIP use 77,118,981 bytes: a 78.9% cache reduction. The extracted host-specific files are 10,158,322 bytes versus 298,408,819 bytes for all archive members. `du` block-allocated observations are recorded separately in [the AccessKit cache report](issue-281-accesskit-cache.md). These figures are measured on macOS arm64; native Windows and Linux measurements remain outstanding.
+
+The AccessKit binding's ABI check, 8 Odin tests, external consumer check, and macOS native smoke all passed against the selected extraction. A corrupted archive was rejected by its pinned digest, and a second target was extracted offline from the retained ZIP. PowerShell was not available locally; hosted Windows CI must validate the updated bootstrap before cross-platform acceptance. The full Alicorn `tools/test.sh` passed AccessKit's ABI/binding checks, the 636-test foundation binary, and the 6 host-font tests, then stopped while launching native SDL3 host tests because the optional `libwgpu_native.dylib` is absent from the installed Odin toolchain. UI, Gallery, and TestUI suites later in the script were not reached. This is an environment dependency failure, not a passing full-suite result; hosted workflows remain the cross-platform gate.
+
+### Remaining acceptance
+
+Keep #281 open. The remaining acceptance is the hosted Windows PowerShell run and target-specific Windows/Linux cache measurements, plus the external-consumer workflow on this exact revision. A local Windows desktop was unavailable for manual launch. The consumer archive and default SDL_GPU path remain independent of optional WebGPU and AliKit dependencies.
