@@ -1,0 +1,201 @@
+#!/usr/bin/env node
+
+// Exercise the production browser text-input proxy through a real Chromium
+// page. Composition events are synthetic: this validates Alicorn's DOM to
+// Hosted_Runtime path, not an operating-system IME or candidate window.
+
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const url = process.env.ALICORN_WEBGPU_URL || 'http://127.0.0.1:8767/';
+const outDir = path.resolve(process.env.OUT_DIR || 'out/webgpu-browser-input');
+const resultPath = path.resolve(process.env.WEBGPU_RESULT || 'out/webgpu-browser/result.txt');
+const lavapipeIcd = process.env.LAVAPIPE_ICD || '';
+const commonArgs = [
+  '--no-sandbox',
+  '--disable-gpu-sandbox',
+  '--disable-dev-shm-usage',
+  '--ignore-gpu-blocklist',
+  '--enable-unsafe-webgpu',
+  '--enable-unsafe-swiftshader',
+  '--enable-features=Vulkan',
+  '--disable-vulkan-surface',
+];
+
+function selectedProfile() {
+  const contents = fs.readFileSync(resultPath, 'utf8');
+  const match = contents.match(/^profile=(.+)$/m);
+  if (!match) throw new Error(`No browser profile recorded in ${resultPath}`);
+  return match[1].trim();
+}
+
+function profileOptions(name) {
+  if (name === 'lavapipe-vulkan') {
+    if (!lavapipeIcd) throw new Error('The selected lavapipe profile has no ICD path');
+    return { args: commonArgs, env: { VK_ICD_FILENAMES: lavapipeIcd } };
+  }
+  if (name === 'chromium-swiftshader-vulkan') {
+    const icd = path.join(path.dirname(chromium.executablePath()), 'vk_swiftshader_icd.json');
+    return {
+      args: [...commonArgs, '--use-vulkan=swiftshader'],
+      env: fs.existsSync(icd) ? { VK_ICD_FILENAMES: icd } : {},
+    };
+  }
+  if (name === 'chromium-angle-swiftshader') {
+    const icd = path.join(path.dirname(chromium.executablePath()), 'vk_swiftshader_icd.json');
+    return {
+      args: [...commonArgs, '--use-angle=swiftshader', '--use-webgpu-adapter=swiftshader'],
+      env: fs.existsSync(icd) ? { VK_ICD_FILENAMES: icd } : {},
+    };
+  }
+  throw new Error(`Unknown browser profile '${name}'`);
+}
+
+async function waitForValue(page, expected, description) {
+  await page.waitForFunction(
+    value => document.querySelector('#alicorn-accessibility [role="textbox"]')?.value === value,
+    expected,
+    { timeout: 10000 },
+  ).catch(async error => {
+    const actual = await page.locator('#alicorn-accessibility [role="textbox"]').inputValue().catch(() => null);
+    throw new Error(`${description}: expected ${JSON.stringify(expected)}, observed ${JSON.stringify(actual)} (${error.message})`);
+  });
+}
+
+async function expectStableValue(page, expected, description) {
+  await page.waitForTimeout(120);
+  const actual = await page.locator('#alicorn-accessibility [role="textbox"]').inputValue();
+  if (actual !== expected) {
+    throw new Error(`${description}: expected ${JSON.stringify(expected)}, observed ${JSON.stringify(actual)}`);
+  }
+}
+
+async function dispatchComposition(page, text, cancel = false) {
+  await page.locator('#alicorn-text-input').evaluate((element, options) => {
+    element.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true, data: '' }));
+    element.value = options.text;
+    element.setSelectionRange(element.value.length, element.value.length);
+    element.dispatchEvent(new InputEvent('input', {
+      bubbles: true,
+      inputType: 'insertCompositionText',
+      data: options.text,
+      isComposing: true,
+    }));
+    if (options.cancel) {
+      element.dispatchEvent(new KeyboardEvent('keydown', {
+        bubbles: true,
+        cancelable: true,
+        key: 'Escape',
+        code: 'Escape',
+        isComposing: true,
+      }));
+    }
+    element.dispatchEvent(new CompositionEvent('compositionend', {
+      bubbles: true,
+      data: options.text,
+    }));
+  }, { text, cancel });
+}
+
+async function main() {
+  fs.mkdirSync(outDir, { recursive: true });
+  const profile = selectedProfile();
+  const options = profileOptions(profile);
+  const browser = await chromium.launch({
+    headless: true,
+    args: options.args,
+    env: { ...process.env, ...options.env },
+  });
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const pageErrors = [];
+  page.on('pageerror', error => pageErrors.push(error.stack || error.message));
+
+  try {
+    await page.goto(url, { waitUntil: 'load', timeout: 60000 });
+    await page.waitForFunction(
+      () => document.querySelector('#status')?.textContent.includes('WebGPU UI ready'),
+      null,
+      { timeout: 90000 },
+    );
+    await page.waitForFunction(
+      () => {
+        const field = document.querySelector('#alicorn-accessibility [role="textbox"]');
+        return field && field.__alicornActions && field.__alicornActions.hasBounds;
+      },
+      null,
+      { timeout: 15000 },
+    );
+
+    const target = await page.evaluate(() => {
+      const canvas = document.querySelector('#alicorn-canvas');
+      const field = document.querySelector('#alicorn-accessibility [role="textbox"]');
+      const bounds = field.__alicornActions;
+      const rect = canvas.getBoundingClientRect();
+      return {
+        x: rect.left + Number(bounds.boundsX) + Number(bounds.boundsWidth) - 4,
+        y: rect.top + Number(bounds.boundsY) + Number(bounds.boundsHeight) / 2,
+        value: field.value,
+      };
+    });
+    if (!target.value) throw new Error('The browser example text field did not expose its initial value');
+    await page.mouse.click(target.x, target.y);
+    await page.waitForFunction(
+      () => document.activeElement?.id === 'alicorn-text-input',
+      null,
+      { timeout: 5000 },
+    );
+
+    const preedit = '仮';
+    await dispatchComposition(page, preedit, true);
+    await page.waitForFunction(
+      () => document.querySelector('#alicorn-text-input')?.value === '',
+      null,
+      { timeout: 5000 },
+    );
+    await expectStableValue(page, target.value, 'Escape-canceled composition changed committed text');
+
+    const committed = 'かな';
+    await dispatchComposition(page, committed);
+    const expected = target.value + committed;
+    await waitForValue(page, expected, 'Composition commit did not reach the retained text field');
+
+    // Chromium can emit a final non-composing input echo after compositionend.
+    // Reproduce it immediately and require the host to suppress the duplicate.
+    await page.locator('#alicorn-text-input').evaluate((element, value) => {
+      element.value = value;
+      element.dispatchEvent(new InputEvent('input', {
+        bubbles: true,
+        inputType: 'insertText',
+        data: value,
+        isComposing: false,
+      }));
+    }, committed);
+    await expectStableValue(page, expected, 'Post-composition input echo duplicated committed text');
+
+    if (pageErrors.length) throw new Error(`Browser page errors: ${pageErrors.join('\n')}`);
+    await page.screenshot({ path: path.join(outDir, 'composition.png') });
+    fs.writeFileSync(path.join(outDir, 'result.txt'), [
+      `profile=${profile}`,
+      'cancel=PASS',
+      'commit=PASS',
+      'duplicate_echo_suppression=PASS',
+      'physical_ime=NOT_TESTED',
+      '',
+    ].join('\n'));
+    process.stdout.write(`[webgpu-browser-input] PASS via ${profile}: cancel, commit, duplicate-echo suppression\n`);
+  } catch (error) {
+    if (pageErrors.length) process.stderr.write(`[webgpu-browser-input] page errors:\n${pageErrors.join('\n')}\n`);
+    await page.screenshot({ path: path.join(outDir, 'failed.png') }).catch(() => {});
+    throw error;
+  } finally {
+    await browser.close();
+  }
+}
+
+main().catch(error => {
+  process.stderr.write(`[webgpu-browser-input] FAIL: ${error.stack || error}\n`);
+  process.exitCode = 1;
+});

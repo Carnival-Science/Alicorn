@@ -35,3 +35,9 @@ accessibility `Set_Value` requests to the application-owned text buffer. Use
 the buttons directly in the browser; clipboard access may be denied by browser
 policy. It does not claim assistive-technology validation or device-loss
 recovery.
+
+The browser CI also drives synthetic composition events through the example's
+real hidden textarea and retained text field. It checks composition commit,
+Escape cancellation, and suppression of a duplicate post-composition input
+event. This is browser-host integration coverage, not a physical operating-
+system IME or candidate-window test.

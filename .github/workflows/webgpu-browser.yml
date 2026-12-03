@@ -34,6 +34,7 @@ on:
       - 'tools/test_odin_wgpu_js_patch.js'
       - 'tools/test_sdl_gpu_without_wgpu_native.ps1'
       - 'tools/webgpu_browser_smoke.js'
+      - 'tools/webgpu_ui_input_smoke.js'
       - 'tools/webgpu_alikit_smoke.js'
       - 'tools/bootstrap_alikit.sh'
       - 'tools/setup_linux_odin.sh'
@@ -71,6 +72,7 @@ on:
       - 'tools/test_odin_wgpu_js_patch.js'
       - 'tools/test_sdl_gpu_without_wgpu_native.ps1'
       - 'tools/webgpu_browser_smoke.js'
+      - 'tools/webgpu_ui_input_smoke.js'
       - 'tools/webgpu_alikit_smoke.js'
       - 'tools/bootstrap_alikit.sh'
       - 'tools/setup_linux_odin.sh'
@@ -136,6 +138,12 @@ jobs:
           sh examples/19_browser_alikit_showcase/build.sh --odin "$ALICORN_ODIN"
           sha256sum examples/19_browser_alikit_showcase/out/web/app.wasm
 
+      - name: Build the production browser UI host example
+        shell: sh
+        run: |
+          sh examples/17_browser_webgpu_ui/build.sh --odin "$ALICORN_ODIN"
+          sha256sum examples/17_browser_webgpu_ui/out/web/app.wasm
+
       - name: Install Playwright Chromium
         run: |
           npm install --prefix "$RUNNER_TEMP/playwright" playwright@latest
@@ -163,6 +171,25 @@ jobs:
           node tools/webgpu_browser_smoke.js | tee "$RUNNER_TEMP/webgpu-browser-run.txt"
           grep -Fq 'PASS via' "$RUNNER_TEMP/webgpu-browser-run.txt"
           grep -Fq 'browser adapter classification' "$RUNNER_TEMP/webgpu-browser-run.txt"
+
+      - name: Serve and exercise browser text composition
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -m http.server 8767 --bind 127.0.0.1 \
+            --directory examples/17_browser_webgpu_ui/out/web >"$RUNNER_TEMP/webgpu-input-http.log" 2>&1 &
+          server_pid=$!
+          trap 'kill $server_pid 2>/dev/null || true' EXIT
+          for _ in $(seq 1 50); do
+            if curl --fail --silent http://127.0.0.1:8767/ >/dev/null; then break; fi
+            sleep 0.2
+          done
+          export ALICORN_WEBGPU_URL="http://127.0.0.1:8767/"
+          export WEBGPU_RESULT="$PWD/out/webgpu-browser/result.txt"
+          export OUT_DIR="$PWD/out/webgpu-browser-input"
+          export NODE_PATH="$RUNNER_TEMP/playwright/node_modules"
+          node tools/webgpu_ui_input_smoke.js | tee "$RUNNER_TEMP/webgpu-browser-input-run.txt"
+          grep -Fq '[webgpu-browser-input] PASS via' "$RUNNER_TEMP/webgpu-browser-input-run.txt"
 
       - name: Serve and exercise the AliKit browser showcase
         shell: bash
@@ -197,6 +224,8 @@ jobs:
             echo '```'
             cat "$RUNNER_TEMP/webgpu-browser-run.txt" 2>/dev/null || true
             cat out/webgpu-browser/result.txt 2>/dev/null || true
+            cat "$RUNNER_TEMP/webgpu-browser-input-run.txt" 2>/dev/null || true
+            cat out/webgpu-browser-input/result.txt 2>/dev/null || true
             cat "$RUNNER_TEMP/webgpu-alikit-run.txt" 2>/dev/null || true
             cat out/webgpu-alikit-browser/result.txt 2>/dev/null || true
             echo '```'
@@ -210,7 +239,10 @@ jobs:
           path: |
             ${{ runner.temp }}/webgpu-browser-run.txt
             ${{ runner.temp }}/http.log
+            ${{ runner.temp }}/webgpu-input-http.log
+            ${{ runner.temp }}/webgpu-browser-input-run.txt
             out/webgpu-browser/**
+            out/webgpu-browser-input/**
             ${{ runner.temp }}/alikit-http.log
             ${{ runner.temp }}/webgpu-alikit-run.txt
             out/webgpu-alikit-browser/**

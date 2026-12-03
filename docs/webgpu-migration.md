@@ -64,9 +64,12 @@ SDL_GPU is still the default,
 complete production renderer and the visual reference. The browser host
 (Phase 6) is in progress: demand-driven scheduling, input/composition,
 asynchronous clipboard, a bounded DOM/ARIA projection, and capability errors
-exist; physical IME and assistive-technology validation, clipboard permission
-interaction, multi-browser coverage, and actual device-loss recovery remain
-open.
+exist. The Chromium workflow builds Example 17 and drives synthetic composition
+commit, Escape cancellation, and duplicate-echo suppression through its actual
+hidden textarea and retained text field. This validates the browser-host event
+path, not an operating-system IME or candidate window. Physical IME and
+assistive-technology validation, clipboard permission interaction,
+multi-browser coverage, and actual device-loss recovery remain open.
 
 Hosted-runtime parity for issue #211 is complete through the recorded Windows
 slices. Stage A covers native menus, integrated chrome, dialogs, close
