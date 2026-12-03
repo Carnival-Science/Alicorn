@@ -1,12 +1,11 @@
 # WebGPU hosted checks — migration continuation, 2026-12-03
 
-## Latest tested code candidate — `57546b0`
+## Latest tested code candidate — `2131773`
 
 - Repository: `Carnival-Science/Alicorn`.
 - Branch: `codex/webgpu-migration-continue`.
 - PR: [#282](https://github.com/Carnival-Science/Alicorn/pull/282), still draft.
-- Code commit: `57546b0ed993e8286cda054033f7879bec611474` (the following
-  documentation-only update does not alter this tested code).
+- Code commit: `213177367399a67389c26f1a8b082e5ac1c1f9ea`.
 - Base `master`: `765629830450bce4cc240aa09e603dfd90abd950`, included through
   merge `ce2b1e8011878c4097c469cd732b46ec1fc3e86b`.
 
@@ -14,14 +13,18 @@
 
 | Workflow | Result | Evidence |
 | --- | --- | --- |
-| Alicorn foundation (Windows) | Passed | [PR run 47156574022](https://github.com/Carnival-Science/Alicorn/actions/runs/47156574022): foundation suite, browser package-boundary build, D3D12 checks, and shader-artifact checks passed. |
-| WebGPU feasibility (Linux) | Passed | [PR run 47156574073](https://github.com/Carnival-Science/Alicorn/actions/runs/47156574073): lavapipe WebGPU readbacks and effect checks passed; software-rendering evidence. |
-| WebGPU feasibility (browser) | Passed | [PR run 47156574183](https://github.com/Carnival-Science/Alicorn/actions/runs/47156574183): Chromium ANGLE/SwiftShader readbacks, UI input smoke, and the new canvas resize/re-present regression passed. Software WebGPU. |
-| Native packaging | Windows passed; macOS queued | [PR run 47156574018](https://github.com/Carnival-Science/Alicorn/actions/runs/47156574018). |
-| Consumer source distribution | Archive, Windows, and Linux passed; macOS queued | [PR run 47156573845](https://github.com/Carnival-Science/Alicorn/actions/runs/47156573845). |
-| Icon asset reproducibility | Passed | [PR run 47156573998](https://github.com/Carnival-Science/Alicorn/actions/runs/47156573998). |
-| Alicorn foundation (macOS) | Queued | [PR run 47156574072](https://github.com/Carnival-Science/Alicorn/actions/runs/47156574072). |
-| WebGPU feasibility (macOS arm64) | Queued | [PR run 47156573764](https://github.com/Carnival-Science/Alicorn/actions/runs/47156573764). |
+| Alicorn foundation (Windows) | Passed | [PR run 47183893215](https://github.com/Carnival-Science/Alicorn/actions/runs/47183893215): headless foundation/retained-work checks, D3D12 effects readback, and shader-artifact checks passed. |
+| WebGPU feasibility (Linux) | Passed | [PR run 47183893054](https://github.com/Carnival-Science/Alicorn/actions/runs/47183893054): native build, lavapipe readback, and Vulkan effects readback passed; software-rendering evidence. |
+| WebGPU feasibility (browser) | Passed | [PR run 47183893313](https://github.com/Carnival-Science/Alicorn/actions/runs/47183893313): Chromium ANGLE/SwiftShader readback and resize/re-present, Unicode input/composition, clipboard read/write, and AliKit browser checks passed. Software WebGPU. |
+| Native packaging | Windows passed; macOS queued | [PR run 47183893185](https://github.com/Carnival-Science/Alicorn/actions/runs/47183893185): Windows static-SDL package passed; macOS package remains queued. |
+| Consumer source distribution | Archive, Windows, and Linux passed; macOS queued | [PR run 47183893085](https://github.com/Carnival-Science/Alicorn/actions/runs/47183893085). |
+| Icon asset reproducibility | Passed | [PR run 47183893403](https://github.com/Carnival-Science/Alicorn/actions/runs/47183893403). |
+| Alicorn foundation (macOS) | Queued | [PR run 47183892935](https://github.com/Carnival-Science/Alicorn/actions/runs/47183892935). |
+| WebGPU feasibility (macOS arm64) | Queued | [PR run 47183893196](https://github.com/Carnival-Science/Alicorn/actions/runs/47183893196). |
+
+These results are for the exact source commit above. Windows D3D12 readback is
+also recorded by the same-commit push workflow in
+[run 47183880719](https://github.com/Carnival-Science/Alicorn/actions/runs/47183880719).
 
 ### Browser canvas resize regression
 
@@ -35,10 +38,15 @@ the smoke. The local Example 15 `js_wasm32` build and Node syntax check passed.
 Hosted execution is Chromium ANGLE/SwiftShader and does not claim physical
 browser-GPU coverage.
 
-The local Windows `tools/test.ps1 -Odin C:\odin\odin.exe` suite passed, but
-that installed compiler is `dev-2026-11-nightly:08539cd`, not the pinned
-`dev-2026-12-nightly:709b1cf`; pinned-toolchain evidence is supplied by hosted
-CI.
+On prior candidate `57546b0`, the local Windows
+`tools/test.ps1 -Odin C:\odin\odin.exe` suite passed with compiler
+`dev-2026-11-nightly:08539cd`, not the pinned `dev-2026-12-nightly:709b1cf`.
+On this candidate, the Example 17 `js_wasm32` build, all 15 `host/web` Odin
+tests, `tools/test_webgpu_ui_host.js`, `tools/test_accessibility_dom.js`,
+JavaScript syntax checks, and `git diff --check` passed. A full prescribed
+suite attempt stopped in AccessKit bootstrap before Alicorn tests because the
+sandbox denied .NET `File.Replace`; pinned-toolchain hosted CI supplies the
+full Windows/Linux/browser coverage recorded above.
 
 ## Earlier candidate — `15525c0`
 
@@ -90,10 +98,10 @@ successfully.
 
 ## Migration gate
 
-Phase 4 remains in progress. Hosted Windows, Linux/lavapipe, and browser checks
-pass for this exact tip; macOS hosted jobs are still queued and must be reported
-separately when they finish. These hosted results do not replace physical Mac or
-Linux application validation, clean-machine distribution acceptance, physical
-browser IME/assistive-technology checks, or genuine driver-initiated device-loss
-recovery. Phase 5 (SDL_GPU removal) has not started; SDL_GPU remains the
-production default and reference renderer.
+Phase 4 remains in progress. Hosted Windows, Linux/lavapipe, and Chromium checks
+pass for this exact source commit. The macOS foundation, Metal, package, and
+consumer jobs remain queued and are not counted as passes. These hosted results
+do not replace physical Mac or Linux application validation, clean-machine
+distribution acceptance, physical browser IME/assistive-technology checks, or
+genuine driver-initiated device-loss recovery. Phase 5 (SDL_GPU removal) has not
+started; SDL_GPU remains the production default and reference renderer.

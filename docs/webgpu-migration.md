@@ -8,11 +8,12 @@ index.
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
 on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 — In progress.
 The migration branch includes `master` through `7656298`, merged as `ce2b1e8`.
-The latest tested code commit is `57546b0`; hosted Windows, Linux/lavapipe, and Chromium checks pass;
-the macOS foundation, Metal, package, and consumer jobs remain queued. The
-Chromium smoke now also resizes and restores the browser canvas, requires a real
-surface reconfiguration and queue submission after each action, and rejects a
-blank canvas. See the
+The latest tested code commit is `2131773`; hosted Windows, Linux/lavapipe,
+Chromium, Windows packaging, and Windows/Linux consumer checks pass; macOS
+foundation, Metal, package, and consumer jobs remain queued. The Chromium smoke
+validates clipboard round trips and Unicode composition. Its canvas resize test
+requires a surface reconfiguration and queue submission after each action, and
+rejects a blank canvas. See the
 [latest exact-tip CI record](validation/webgpu-ci-continuation-2026-12-03.md).
 The earlier `da334ba` merged-candidate results remain in the
 [historical CI record](validation/webgpu-ci-merged-candidate-2026-12-03.md).
