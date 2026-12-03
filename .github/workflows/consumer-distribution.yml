@@ -158,14 +158,17 @@ jobs:
         run: |
           set -euo pipefail
           test ! -e "$ALICORN_ROOT/.deps"
-          sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" -define:ALICORN_CONSUMER_SMOKE=true
+          bash "$ALICORN_ROOT/tools/check.sh" "$EXTERNAL_APP" --odin "$(command -v odin)"
 
       - name: Build external application from a clean dependency state
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           if (Test-Path (Join-Path $env:ALICORN_ROOT '.deps')) { throw 'Unexpected prepared dependency cache.' }
-          & (Join-Path $env:ALICORN_ROOT 'tools/build_consumer.ps1') -App $env:EXTERNAL_APP -Odin (Get-Command odin).Source
+          & (Join-Path $env:ALICORN_ROOT 'tools/build.ps1') (Join-Path $env:EXTERNAL_APP 'main.odin') -Odin (Get-Command odin).Source -OdinArgs @('-define:ALICORN_CONSUMER_SMOKE=true')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') $env:EXTERNAL_APP -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Measure Windows AccessKit cache allocation
@@ -228,14 +231,12 @@ jobs:
           set -euo pipefail
           export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
           export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
-          sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
-          REPO_ROOT=$ALICORN_ROOT
-          . "$ALICORN_ROOT/tools/common.sh"
-          ACCESSKIT_BINDING=$(alicorn_accesskit_binding_root)
-          ACCESSKIT_C=$(alicorn_accesskit_library_directory)
-          odin check "$ALICORN_ROOT/testui" "-collection:alicorn=$ALICORN_ROOT" "-collection:accesskit=$ACCESSKIT_BINDING" "-collection:accesskit_c=$ACCESSKIT_C" -no-entry-point
-          odin check "$ALICORN_ROOT/emoji" "-collection:alicorn=$ALICORN_ROOT" "-collection:accesskit=$ACCESSKIT_BINDING" "-collection:accesskit_c=$ACCESSKIT_C" -no-entry-point
-          odin check "$ALICORN_ROOT/ui" -target:js_wasm32 "-collection:alicorn=$ALICORN_ROOT" "-collection:accesskit=$ACCESSKIT_BINDING" "-collection:accesskit_c=$ACCESSKIT_C" -no-entry-point
+          bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/testui" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/emoji" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/ui" --odin "$(command -v odin)" -target:js_wasm32
+          bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/12_custom_segmented_control" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/18_composable_select_parts" --odin "$(command -v odin)"
 
       - name: Rebuild offline and check public optional packages
         if: runner.os == 'Windows'
@@ -248,20 +249,17 @@ jobs:
           $env:https_proxy = $env:HTTPS_PROXY
           $env:all_proxy = $env:ALL_PROXY
           $env:GIT_TERMINAL_PROMPT = '0'
-          & (Join-Path $env:ALICORN_ROOT 'tools/build_consumer.ps1') -App $env:EXTERNAL_APP -Odin (Get-Command odin).Source -Output (Join-Path $env:EXTERNAL_APP 'build/offline.exe')
+          & (Join-Path $env:ALICORN_ROOT 'tools/build.ps1') (Join-Path $env:EXTERNAL_APP 'main.odin') -Odin (Get-Command odin).Source -Output (Join-Path $env:EXTERNAL_APP 'build/offline.exe')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          . (Join-Path $env:ALICORN_ROOT 'tools/common.ps1')
-          $accessKit = Get-AlicornAccessKit
-          $collections = @(
-            "-collection:alicorn=$env:ALICORN_ROOT",
-            "-collection:accesskit=$($accessKit.BindingRoot)",
-            "-collection:accesskit_c=$($accessKit.LibraryDirectory)"
-          )
-          & odin check (Join-Path $env:ALICORN_ROOT 'testui') @collections -no-entry-point
+          & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') (Join-Path $env:ALICORN_ROOT 'testui') -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & odin check (Join-Path $env:ALICORN_ROOT 'emoji') @collections -no-entry-point
+          & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') (Join-Path $env:ALICORN_ROOT 'emoji') -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & odin check (Join-Path $env:ALICORN_ROOT 'ui') -target:js_wasm32 @collections -no-entry-point
+          & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') (Join-Path $env:ALICORN_ROOT 'ui') -Odin (Get-Command odin).Source -OdinArgs @('-target:js_wasm32')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/test.ps1') (Join-Path $env:ALICORN_ROOT 'examples/12_custom_segmented_control') -Odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/test.ps1') (Join-Path $env:ALICORN_ROOT 'examples/18_composable_select_parts') -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package and smoke-test external application
@@ -269,20 +267,17 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python3 "$ALICORN_ROOT/tools/package_macos.py" \
-            --executable "$EXTERNAL_APP/build/external-hello" \
-            --metadata "$EXTERNAL_APP/package.json" \
-            --linkage shared \
-            --output "$EXTERNAL_APP/build/package" --smoke-test
+          bash "$ALICORN_ROOT/tools/package.sh" "$EXTERNAL_APP" \
+            --metadata "$EXTERNAL_APP/package.json" --odin "$(command -v odin)" \
+            --sdl-linkage shared --output "$EXTERNAL_APP/build/package"
 
       - name: Package and smoke-test external application
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          & (Join-Path $env:ALICORN_ROOT 'tools/package_app.ps1') `
-            -Executable (Join-Path $env:EXTERNAL_APP 'build\external-hello.exe') `
+          & (Join-Path $env:ALICORN_ROOT 'tools/package.ps1') $env:EXTERNAL_APP `
             -Metadata (Join-Path $env:EXTERNAL_APP 'package.json') `
-            -SDLLinkage Shared `
+            -Odin (Get-Command odin).Source `
             -OutputDirectory (Join-Path $env:EXTERNAL_APP 'build\package') -SmokeTest
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -349,7 +344,7 @@ jobs:
         run: |
           set -euo pipefail
           test ! -e "$ALICORN_ROOT/.deps"
-          sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)"
           cache="$ALICORN_ROOT/.deps/accesskit"
           for path in \
             "$cache/accesskit-c-0.23.1.zip" \
@@ -368,17 +363,12 @@ jobs:
           set -euo pipefail
           export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
           export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
-          sh "$ALICORN_ROOT/tools/build_consumer.sh" --app "$EXTERNAL_APP" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
-          REPO_ROOT=$ALICORN_ROOT
-          . "$ALICORN_ROOT/tools/common.sh"
-          ACCESSKIT_BINDING=$(alicorn_accesskit_binding_root)
-          ACCESSKIT_C=$(alicorn_accesskit_library_directory)
-          collections=("-collection:alicorn=$ALICORN_ROOT" "-collection:accesskit=$ACCESSKIT_BINDING" "-collection:accesskit_c=$ACCESSKIT_C")
-          odin check "$ALICORN_ROOT/testui" "${collections[@]}" -no-entry-point
-          odin check "$ALICORN_ROOT/emoji" "${collections[@]}" -no-entry-point
-          odin check "$ALICORN_ROOT/ui" -target:js_wasm32 "${collections[@]}" -no-entry-point
-          odin test "$ALICORN_ROOT/examples/12_custom_segmented_control" "${collections[@]}"
-          odin test "$ALICORN_ROOT/examples/18_composable_select_parts" "${collections[@]}"
+          bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/testui" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/emoji" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/ui" --odin "$(command -v odin)" -target:js_wasm32
+          bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/12_custom_segmented_control" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/18_composable_select_parts" --odin "$(command -v odin)"
 
       - name: Launch the external application with X11 and Vulkan lavapipe
         shell: bash

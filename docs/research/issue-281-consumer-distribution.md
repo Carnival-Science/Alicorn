@@ -385,3 +385,39 @@ authoring trial meet #281's consumer contract. No further distribution
 infrastructure is proposed. Keep the Windows foundation WASM and browser
 WebGPU failures in their separate issues; they are not prerequisites for the
 default SDL_GPU consumer distribution.
+
+### Unified package-oriented entry points (2026-12-03)
+
+The consumer archive now includes the same `run`, `build`, `test`, `check`, and
+platform `package` entry points as the full repository. The shared preparation
+helpers resolve Alicorn from their own location, accept either a package
+directory or an Odin source path, and default a source path to its containing
+package. `--file` selects Odin single-file mode. Compiler selection, output
+paths, release mode, AliKit roots, optional shared WebGPU linkage, ordinary
+Odin arguments, and application arguments are forwarded without parsing source
+imports or creating a project manifest.
+
+Package-targeted `test.sh TARGET` and `test.ps1 TARGET` run only that Odin
+package's tests. No-target `test` and `check` retain the full maintainer suites;
+the reduced source archive gives an actionable error if those full suites are
+requested without a target. Existing `build_consumer` commands remain as
+compatibility wrappers. The consumer-distribution workflow now uses the public
+scripts for clean and offline builds, package checks, example tests, and native
+packaging on its supported platforms.
+
+Validation on the local macOS checkout: all 8 consumer-distribution tests pass,
+including paths with spaces, source-file and single-file selection, compiler
+and application argument separation, renderer selection, missing-SDL install
+guidance, public-script help, and archive inclusion. `bash -n`, `sh -n`, and
+`git diff --check` pass. A real `examples/01_hello` build was attempted, but
+dependency preparation could not fetch the pinned AccessKit binding because
+this environment could not resolve `github.com`; the installed Odin is also
+`dev-2026-11` while the documented application prerequisite is `dev-2026-12`.
+PowerShell is not installed locally, so native Windows script execution is
+delegated to the hosted consumer workflow. The Mac SDL preflight found SDL
+3.4.20 installed.
+
+The public layer intentionally remains scripts over Odin rather than a project
+manifest, dependency manager, or standalone Alicorn CLI. The existing native
+packagers define macOS and Windows bundles; Linux applications build with the
+same scripts and choose their distribution-specific package format.
