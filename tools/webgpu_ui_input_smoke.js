@@ -226,7 +226,7 @@ async function main() {
       });
     });
     await clickSemanticButton('Read clipboard');
-    const readStatus = await page.waitForFunction(
+    const readStatusHandle = await page.waitForFunction(
       () => {
         const root = document.querySelector('#alicorn-accessibility');
         const values = [...(root?.querySelectorAll('*') || [])].flatMap(element => [
@@ -260,6 +260,7 @@ async function main() {
       }));
       throw new Error(`Clipboard read did not update the semantic tree: ${JSON.stringify({ click: lastSemanticClick, ...diagnostic, consoleErrors })} (${error.message})`);
     });
+    const readStatus = await readStatusHandle.jsonValue();
     if (readStatus !== 'Clipboard read complete.') {
       throw new Error(`Clipboard read returned an application error: ${readStatus}`);
     }
@@ -275,7 +276,7 @@ async function main() {
     if (!readValueVisible) throw new Error('Clipboard read completed but the Unicode value was not reflected in the semantic tree');
 
     await clickSemanticButton('Copy sample text');
-    const writeStatus = await page.waitForFunction(
+    const writeStatusHandle = await page.waitForFunction(
       () => {
         const root = document.querySelector('#alicorn-accessibility');
         const values = [...(root?.querySelectorAll('*') || [])].flatMap(element => [
@@ -288,6 +289,7 @@ async function main() {
       null,
       { timeout: 10000 },
     );
+    const writeStatus = await writeStatusHandle.jsonValue();
     if (writeStatus !== 'Clipboard write complete.') throw new Error(`Clipboard write failed: ${writeStatus}`);
     const clipboardOutput = await page.evaluate(() => navigator.clipboard.readText());
     const expectedClipboardOutput = 'Alicorn browser clipboard sample';
