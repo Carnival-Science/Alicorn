@@ -205,22 +205,23 @@ A follow-up in the standalone [`odin-accesskit` binding](https://github.com/sama
 
 On macOS arm64, full extraction plus the retained ZIP used 365,369,478 logical bytes. The host library/header/notices plus the same retained ZIP use 77,118,981 bytes: a 78.9% cache reduction. The extracted host-specific files are 10,158,322 bytes versus 298,408,819 bytes for all archive members. `du` block-allocated observations are recorded separately in [the AccessKit cache report](issue-281-accesskit-cache.md). These figures are measured on macOS arm64; native Windows and Linux measurements remain outstanding.
 
-The AccessKit binding's ABI check, 8 Odin tests, external consumer check, and macOS native smoke all passed against the selected extraction. A corrupted archive was rejected by its pinned digest, and a second target was extracted offline from the retained ZIP. PowerShell was not available locally; hosted Windows CI must validate the updated bootstrap before cross-platform acceptance. The full Alicorn `tools/test.sh` passed AccessKit's ABI/binding checks, the 636-test foundation binary, and the 6 host-font tests, then stopped while launching native SDL3 host tests because the optional `libwgpu_native.dylib` is absent from the installed Odin toolchain. UI, Gallery, and TestUI suites later in the script were not reached. This is an environment dependency failure, not a passing full-suite result; hosted workflows remain the cross-platform gate.
+The AccessKit binding's ABI check, 8 Odin tests, external consumer check, and macOS native smoke all passed against the selected extraction. A corrupted archive was rejected by its pinned digest, and a second target was extracted offline from the retained ZIP. PowerShell was not available locally; hosted Windows CI must validate the updated bootstrap before cross-platform acceptance. An earlier full Alicorn `tools/test.sh` run, before the final rebase onto current `master`, passed AccessKit's ABI/binding checks, the 636-test foundation binary, and the 6 host-font tests, then stopped while launching native SDL3 host tests because the optional `libwgpu_native.dylib` is absent from the installed Odin toolchain. UI, Gallery, and TestUI suites later in that run were not reached. This is an environment dependency failure, not a passing full-suite result; hosted workflows remain the cross-platform gate.
 
 ### Final archive-only consumer run
 
-At source revision `ab03686af344e79ce50a2dee60ec290a5d4483b4`, the archive
-builder produced two identical files: 4,411,797 compressed bytes, SHA-256
-`926c16fa72187aa58be8c0dbe80d7576d6fc4eb5b61249a7a3f643693cc321d8`, 487
-selected source files plus the manifest, and 19,539,080 expanded member bytes.
+At source revision `4d5bf59b4b57b602c699401f0964c690cbca8bff`, rebased on the
+current `master` including the concurrent #260 work, the archive builder
+produced two identical files: 4,413,081 compressed bytes, SHA-256
+`2c4548922689d71b2aaa9f440d30dfc01391b614bde57d5ae9f46acd0431ff24`, 487
+selected source files plus the manifest, and 19,542,686 expanded member bytes.
 Extraction contained the authoring skill, the actual `grow-allocation.svg`
 layout illustration, complete component examples and tests, but neither `.git`
 nor `.deps`.
 
 A fresh Hello application was copied outside that extracted archive. Its first
 build started with no dependency cache; the cold build downloaded the pinned
-AccessKit binding and checksum-verified archive and completed in 9.08 seconds.
-The second build completed in 4.17 seconds with HTTP/HTTPS proxies pointed at
+AccessKit binding and checksum-verified archive and completed in 8.47 seconds.
+The second build completed in 5.25 seconds with HTTP/HTTPS proxies pointed at
 localhost, demonstrating warm offline rebuilding. `odin check` passed for
 public TestUI, optional emoji, and browser UI (`js_wasm32`); it supplied the
 archive's pinned AccessKit and AccessKit-C Odin collection paths. The bundled
@@ -228,18 +229,18 @@ segmented-control example's 6 tests and composable-Select example's 16 tests
 also passed. The consumer workflow now supplies those same explicit collection
 paths to its checks on macOS and Windows.
 
-The reduced-cache macOS arm64 build populated 76,568 KiB under `.deps` by
-`du -sk`: 65,980 KiB for the retained verified ZIP, 9,936 KiB for selected
+The reduced-cache macOS arm64 build populated 76,792 KiB under `.deps` by
+`du -sk`: 66,204 KiB for the retained verified ZIP, 9,936 KiB for selected
 host files, and 652 KiB for the pinned binding checkout. This is disk-block
 usage, distinct from the logical-byte comparison above; the figures describe
 the active Mac target and do not include the compiler or SDL.
 
 The resulting external executable packaged into an 11-file ad-hoc-signed,
-not-notarized `.app`
-with 11,876,466 payload bytes. The package manifest adds 5,392 bytes; together
-the package directory contains 11,881,858 file bytes. Automatic dependency
-discovery recorded Homebrew SDL 3.4.20, its runtime hash, the AccessKit archive
-hash and binding commit, and all SDL, AccessKit, binding and Reicon notices.
+not-notarized `.app` with 11,877,026 payload bytes. The package manifest adds
+5,392 bytes; together the package directory contains 11,882,418 file bytes.
+Automatic dependency discovery recorded Homebrew SDL 3.4.20, its runtime hash,
+the AccessKit archive hash and binding commit, and all SDL, AccessKit, binding
+and Reicon notices.
 `otool -L` showed the packaged executable linking SDL through `@rpath` and
 otherwise using system libraries. Opening the `.app` through macOS Launch
 Services displayed the Hello window, and clicking its button changed the
@@ -253,7 +254,7 @@ Reproduce the source archive and downstream build with:
 
 ```sh
 python3 tools/package_consumer_source.py \
-  --revision ab03686af344e79ce50a2dee60ec290a5d4483b4 \
+  --revision 4d5bf59b4b57b602c699401f0964c690cbca8bff \
   --output /tmp/alicorn-consumer.tar.gz
 tar -xzf /tmp/alicorn-consumer.tar.gz -C /tmp/alicorn-consumer
 mkdir -p /tmp/alicorn-hello
