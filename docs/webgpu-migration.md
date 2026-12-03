@@ -8,9 +8,10 @@ index.
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
 on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 — In progress.
 The migration branch includes `master` through `7656298`, merged as `ce2b1e8`.
-The latest tested code commit is `2131773`; hosted Windows, Linux/lavapipe,
-Chromium, Windows packaging, and Windows/Linux consumer checks pass; macOS
-foundation, Metal, package, and consumer jobs remain queued. The Chromium smoke
+The current branch head is `598966e`, a documentation-only update; the latest
+tested renderer/host code is `2131773`. On exact-tip runs, hosted Windows,
+Linux/lavapipe, Chromium, Windows packaging, and Windows/Linux consumer checks
+pass; macOS foundation, Metal, package, and consumer jobs remain queued. The Chromium smoke
 validates clipboard round trips and Unicode composition. Its canvas resize test
 requires a surface reconfiguration and queue submission after each action, and
 rejects a blank canvas. See the
@@ -185,11 +186,14 @@ native WebGPU host.
 Punks remains a partial downstream WebGPU gate. On 2026-12-03, the isolated
 local `codex/webgpu-validation` candidate (`4813c1a`, with three uncommitted
 Punks frontend edits) was rebuilt against merged Alicorn `a601ef4` using the
-pinned Odin `dev-2026-12-nightly:709b1cf`. Its no-audio listing smoke passed on
-the RTX 2080 SUPER using Vulkan. The visible presentation, waveform playback,
-and audio-backed update path remain unverified: the smoke has no presented-frame
-assertion, and the desktop automation helper could not expose the app window
-for a screenshot. No Punks source was changed by this validation; it does not
+pinned Odin `dev-2026-12-nightly:709b1cf`. A live Vulkan review on Windows
+showed the 13-item WAV library, a selected waveform, and correct redraw after
+maximizing the window. The earlier Vulkan validation also exercised playback,
+seek, and pause/resume. An explicit no-audio D3D12 smoke selected the RTX 2080
+SUPER and completed enumeration, but reported no presented frames. A separate
+interactive launch intended to select D3D12 was not exposed by the desktop
+automation bridge, so D3D12 visual behavior remains unverified. Audible output
+is not confirmed. No Punks source was changed by this validation; it does not
 update Punks' upstream pin or default branch. See the
 [Punks Windows follow-up](validation/punks-webgpu-consumer-windows-2026-12-03.md),
 the earlier [Punks consumer validation](validation/punks-webgpu-consumer-windows-2026-12-02.md),

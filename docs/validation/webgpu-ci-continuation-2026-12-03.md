@@ -1,5 +1,27 @@
 # WebGPU hosted checks — migration continuation, 2026-12-03
 
+## Documentation-only branch head — `598966e`
+
+The current branch head `598966effcbc5dcd7cd3d2be521c56cff2411f31` changes
+validation documentation only. The latest tested renderer/host code remains
+`213177367399a67389c26f1a8b082e5ac1c1f9ea`.
+
+Exact-tip hosted status checked on 2026-12-03:
+
+| Workflow | Result | Evidence |
+| --- | --- | --- |
+| Alicorn foundation (Windows) | Passed | [PR run 47190214484](https://github.com/Carnival-Science/Alicorn/actions/runs/47190214484). |
+| WebGPU feasibility (Linux) | Passed | [PR run 47190214845](https://github.com/Carnival-Science/Alicorn/actions/runs/47190214845), including native/lavapipe checks. |
+| WebGPU feasibility (browser) | Passed | [PR run 47190214662](https://github.com/Carnival-Science/Alicorn/actions/runs/47190214662) on Chromium ANGLE/SwiftShader (software WebGPU). |
+| Icon asset reproducibility | Passed | [PR run 47190214625](https://github.com/Carnival-Science/Alicorn/actions/runs/47190214625). |
+| Native packaging | Windows passed; macOS queued | [PR run 47190214506](https://github.com/Carnival-Science/Alicorn/actions/runs/47190214506). |
+| Consumer source distribution | Archive, Windows, Linux passed; macOS queued | [PR run 47190214736](https://github.com/Carnival-Science/Alicorn/actions/runs/47190214736). |
+| Alicorn foundation (macOS) | Queued | [PR run 47190214491](https://github.com/Carnival-Science/Alicorn/actions/runs/47190214491). |
+| WebGPU feasibility (macOS arm64) | Queued | [PR run 47190214698](https://github.com/Carnival-Science/Alicorn/actions/runs/47190214698). |
+
+The macOS jobs are not counted as passes. These documentation-only commits do
+not change the renderer or host implementation.
+
 ## Latest tested code candidate — `2131773`
 
 - Repository: `Carnival-Science/Alicorn`.

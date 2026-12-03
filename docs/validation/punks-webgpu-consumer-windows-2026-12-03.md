@@ -81,6 +81,16 @@ interaction for the pinned consumer build. The screenshot was inspected live
 but was not saved as a repository artifact. Audible output was not independently
 confirmed.
 
+## Additional Vulkan resize review (2026-12-03)
+
+The preserved `punks-d3d12-visual.exe` was launched without a backend argument.
+Its console reported `backend=Vulkan`, so this run is Vulkan evidence despite
+the executable's filename. The window showed the 13-item `Audio` library. I
+selected `bass (consolidated)_5.wav`; its 6.53-second waveform rendered, and
+maximizing the window caused a full-size redraw without a blank or stale
+surface. Playback and audible output were not tested in this pass. The screenshot
+was inspected live and was not saved to the repository.
+
 ## Explicit D3D12 consumer smoke (2026-12-03)
 
 Ran the same executable with an explicit D3D12 request:
@@ -98,17 +108,18 @@ the seven-result directory enumeration, and reported
 
 This establishes consumer initialization and directory enumeration on D3D12,
 not visible presentation. The D3D12 smoke reported zero present intervals; the
-only live waveform visual review so far used Vulkan. A second interactive
-D3D12 process was created, but the computer-use window bridge could not expose
-it for visual inspection.
+live waveform reviews used Vulkan. A separate `punks.exe --backend=d3d12`
+interactive launch was requested, but the computer-use window bridge did not
+expose its window or runtime output. Its backend selection and presentation
+were therefore not confirmed.
 
 ## Remaining acceptance
 
 - Neither smoke log has a total presented-frame assertion. The D3D12 run
   reported zero present intervals; its live-resize counter is zero because no
-  resize interaction occurred. The separate Vulkan visual review above
-  provides visible-frame evidence only for Vulkan.
-- The visual review used an already-open library and one short MP3. Folder
-  switching, longer playback, audible output, D3D12 visual rendering, resize,
-  and idle shutdown remain unverified.
+  resize interaction occurred on that backend.
+- Vulkan visual evidence covers the WAV library, waveform selection, maximize
+  redraw, and (in the earlier review) seek/play/pause. Folder switching, longer
+  playback, audible output, D3D12 visual rendering/resize, and idle shutdown
+  remain unverified.
 - Punks source changes remain uncommitted and outside this Alicorn branch.
