@@ -6,6 +6,16 @@ changelogs.
 
 ## [Unreleased]
 
+### Added
+
+- **Theme-bound typography ([#274](https://github.com/Carnival-Science/Alicorn/issues/274)).**
+  Add the semantic `.Display` font role, Runtime-local immutable font families,
+  theme role bindings, authentic italic and oblique faces, and ordered
+  grapheme-safe fallback. Theme family replacement requests the required
+  retained description/measurement pass and reshapes only text nodes using the
+  changed role without resetting the shared shaping cache. Existing built-in
+  UI and Monospace defaults remain unchanged.
+
 ### Build
 
 - **External consumer distribution ([#281](https://github.com/Carnival-Science/Alicorn/issues/281)).**

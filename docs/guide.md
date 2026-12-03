@@ -221,10 +221,59 @@ initialize :: proc(state: rawptr, rt: ^alicorn.Runtime) {
 ```
 
 Use `.Monospace` for code-oriented text. Optional italic and fallback faces
-can be installed with `font_load_italic_bytes` and
-`font_load_fallback_bytes`. Individual faces can also be registered with
-`font_file_load_bytes` and `font_face_load`, then appended to a role's ordered
-fallback stack with `font_face_add_fallback`.
+for these built-in roles can be installed with `font_load_italic_bytes` and
+`font_load_fallback_bytes`. Those convenience loaders accept `.UI` and
+`.Monospace`.
+
+For a distinct type family, register its faces and bind the resulting immutable
+family ID to a theme role. `.Display` defaults to the same face as `.UI` until a
+theme supplies a family. Load the family during `on_initialize`, before the
+first description:
+
+```odin
+Display_App :: struct { theme: alicorn.Style_Theme_ID }
+
+DISPLAY_FONT :: #load("assets/StudioSans.ttf")
+DISPLAY_ITALIC_FONT :: #load("assets/StudioSans-Italic.ttf")
+
+initialize :: proc(app: ^Display_App, rt: ^alicorn.Runtime) {
+	file := alicorn.font_file_load_bytes(rt, DISPLAY_FONT)
+	italic_file := alicorn.font_file_load_bytes(rt, DISPLAY_ITALIC_FONT)
+	regular := alicorn.font_face_load(rt, file, 0)
+	italic := alicorn.font_face_load(rt, italic_file, 0)
+	family := alicorn.font_family_register(rt, alicorn.Font_Family{
+		regular=regular,
+		italic=italic,
+	})
+	if family == 0 { return }
+	theme := alicorn.DEFAULT_STYLE_THEME
+	theme.font_families[.Display] = family
+	app.theme = alicorn.style_theme_register(rt, theme)
+}
+
+// Inside render, after opening a container:
+scope := alicorn.style_environment_push(ctx, alicorn.Style_Environment{theme=app.theme})
+ui.text(ctx, "Studio", font=.Display,
+	text_style=ui.Text_Style{font_size=30, font_weight=600, slant=.Italic})
+alicorn.style_environment_pop(ctx, scope)
+```
+
+`Font_Family` takes one required regular face, optional authentic italic and
+oblique faces, and an optional ordered `fallbacks` slice of registered face
+IDs. Registration copies that slice; font files, faces, and families remain
+owned by the Runtime until it is destroyed. Each extended grapheme cluster is
+resolved on one face. The family fallback slice is tried before role-level
+fallbacks; `.Display` also inherits the host's `.UI` fallback registrations. A
+missing style face stays upright, and a style face that does not cover a
+cluster falls through to the regular fallback stack; Alicorn does not
+synthesize slant. Applications are responsible for font licensing and
+redistribution rights.
+
+Replacing a theme's family mapping requests the next description so retained
+text is reshaped and measured with the new face. Alicorn invalidates only text
+nodes using a changed role; it does not clear the shared shaping cache. The
+legacy `font_load_bytes` face replacement path remains global because it
+replaces a built-in role's font resource.
 
 Fallback resolves one face per extended grapheme cluster. Combining sequences,
 variation selectors, modifiers, keycaps, flags, and ZWJ text stay on one face,

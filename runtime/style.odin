@@ -59,6 +59,10 @@ style_environment_changed_domains_for_node :: proc(
 			style_theme_control_metrics(rt, previous.theme).text_field != style_theme_control_metrics(rt, next.theme).text_field) ||
 			style_text_field_horizontal_inset(rt, previous) != style_text_field_horizontal_inset(rt, next)
 	}
+	if node_has_text_product(node.kind, node.button_presentation) &&
+		style_theme_font_family(rt, previous.theme, node.font) != style_theme_font_family(rt, next.theme, node.font) {
+		changed += {.Typography}
+	}
 	if control_metrics_changed {
 		changed += {.Metrics}
 	}
@@ -524,7 +528,24 @@ style_theme_change_domains :: proc(previous, next: Style_Theme) -> Style_Domains
 	if previous.motion_policy != next.motion_policy { paint_changed = true }
 	if paint_changed { changed += {.Paint} }
 	if metrics_changed { changed += {.Metrics} }
+	if previous.font_families != next.font_families { changed += {.Typography} }
 	return changed
+}
+
+style_theme_font_family :: proc(rt: ^Runtime, theme_id: Style_Theme_ID, role: Font_Role) -> Font_Family_ID {
+	if rt == nil { return 0 }
+	index := u64(u32(theme_id))
+	if index == 0 || index > u64(len(rt.style_themes)) { return 0 }
+	return rt.style_themes[index-1].font_families[role]
+}
+
+style_theme_font_families_valid :: proc(rt: ^Runtime, theme: Style_Theme) -> bool {
+	if rt == nil { return false }
+	for role in Font_Role {
+		family := theme.font_families[role]
+		if family != 0 && !text_engine_font_family_has(&rt.text_engine, family) { return false }
+	}
+	return true
 }
 
 style_theme_material_references_valid :: proc(rt: ^Runtime, theme: Style_Theme) -> bool {
@@ -544,6 +565,10 @@ style_theme_material_references_valid :: proc(rt: ^Runtime, theme: Style_Theme) 
 style_theme_register :: proc(rt: ^Runtime, theme: Style_Theme) -> Style_Theme_ID {
 	if rt == nil || !style_theme_is_valid(theme) {
 		if rt != nil { append_diagnostic(rt, "style theme contains invalid colors, token bindings, logical lengths, or control recipes") }
+		return 0
+	}
+	if !style_theme_font_families_valid(rt, theme) {
+		append_diagnostic(rt, "style theme references a font family not registered in this Runtime")
 		return 0
 	}
 	if !style_theme_material_references_valid(rt, theme) {
@@ -590,7 +615,7 @@ style_theme_replace_prepare :: proc(
 	id: Style_Theme_ID,
 	theme: Style_Theme,
 ) -> (prepared: Style_Theme_Prepared_Replacement, result: Style_Theme_Replace_Prepare_Result) {
-	if rt == nil || rt.frame_open || id == 0 || id == DEFAULT_STYLE_THEME_ID || !style_theme_is_valid(theme) ||
+	if rt == nil || rt.frame_open || id == 0 || id == DEFAULT_STYLE_THEME_ID || !style_theme_is_valid(theme) || !style_theme_font_families_valid(rt, theme) ||
 		!style_theme_material_references_valid(rt, theme) { return {}, .Rejected }
 	index := int(u32(id))-1
 	if index < 0 || index >= len(rt.style_themes) { return {}, .Rejected }
@@ -617,7 +642,7 @@ style_theme_replace_commit :: proc(
 ) -> Style_Theme_Replace_Result {
 	if prepared == nil || !prepared.valid { return .Rejected }
 	if rt == nil || rt != prepared.runtime || rt.frame_open || prepared.id == 0 || prepared.id == DEFAULT_STYLE_THEME_ID ||
-		!style_theme_is_valid(prepared.replacement) || !style_theme_material_references_valid(rt, prepared.replacement) {
+		!style_theme_is_valid(prepared.replacement) || !style_theme_font_families_valid(rt, prepared.replacement) || !style_theme_material_references_valid(rt, prepared.replacement) {
 		style_theme_replace_abort(prepared)
 		return .Rejected
 	}
@@ -636,6 +661,7 @@ style_theme_replace_commit :: proc(
 	// Invalidate application code when motion policy changes: declarative motion
 	// requests are reconciled from the next complete description.
 	motion_policy_changed := previous.motion_policy != prepared.replacement.motion_policy
+	next_font_families := prepared.replacement.font_families
 	rt.style_themes[index] = prepared.replacement
 	appearance_generation_wrapped := style_theme_appearance_generation_advance(rt, id)
 	prepared.replacement = {}
@@ -648,9 +674,21 @@ style_theme_replace_commit :: proc(
 			break
 		}
 	}
+	typography_requires_description := false
 	for node_id, node in rt.nodes {
 		if node == nil || node.style_environment.theme != id { continue }
-		style_generations_advance(&node.style_generations, domains)
+		node_domains := domains
+		if Style_Domain.Typography in node_domains &&
+			(!node_has_text_product(node.kind, node.button_presentation) ||
+			 previous.font_families[node.font] == next_font_families[node.font]) {
+			node_domains -= {.Typography}
+		}
+		if node_domains == {} { continue }
+		if Style_Domain.Typography in node_domains && node.active && node.present &&
+			node_is_presentation_active(rt, node_id) {
+			typography_requires_description = true
+		}
+		style_generations_advance(&node.style_generations, node_domains)
 		style_computed_cache_invalidate(rt, node_id)
 		// Theme-role colors resolved during description are baked into node.color
 		// with no computed-style cache behind them. Refresh text ink or an implicit
@@ -661,14 +699,17 @@ style_theme_replace_commit :: proc(
 			if node.kind == .Root { role = .Window_Background }
 			node.color = style_environment_color(rt, node.style_environment, role)
 		}
-		stages := style_domains_dirty_stages(domains)
+		stages := style_domains_dirty_stages(node_domains)
 		for stage in Dirty_Stage { if stage in stages { dirty_set(&node.dirty, stage, true) } }
 		if Dirty_Stage.Measure in stages { layout_measure_mark_dirty(rt, node) }
-		if Style_Domain.Metrics in domains { mark_layout_ancestors(rt, node_id) }
+		if Style_Domain.Metrics in node_domains { mark_layout_ancestors(rt, node_id) }
 		if node.active && node.present { queue_paint(rt, node_id) }
 	}
-	if Style_Domain.Metrics in domains || motion_policy_changed || region_was_described_under_theme || appearance_generation_wrapped {
+	if Style_Domain.Metrics in domains || typography_requires_description || motion_policy_changed || region_was_described_under_theme || appearance_generation_wrapped {
 		reason := "live style theme replacement requires application description"
+		if typography_requires_description && Style_Domain.Metrics not_in domains && !motion_policy_changed {
+			reason = "live style theme replacement changes a text font family and requires measurement"
+		}
 		if region_was_described_under_theme && Style_Domain.Metrics not_in domains && !motion_policy_changed {
 			reason = "live style theme replacement may affect a cached region described under this theme"
 		}
