@@ -7,10 +7,12 @@ index.
 
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
 on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 — In progress.
-The migration branch now includes latest `master` through merge `a601ef4`
-(`8d5221d`); the hosted checks for merged candidate `da334ba` all passed on
-2026-12-03. See the
-[merged-candidate CI record](validation/webgpu-ci-merged-candidate-2026-12-03.md).
+The migration branch includes `master` through `fa6a4fd`, merged as `20603f0`.
+At PR head `15525c0`, hosted Windows, Linux/lavapipe, and Chromium checks pass;
+the macOS foundation, Metal, package, and consumer jobs remain queued. See the
+[latest exact-tip CI record](validation/webgpu-ci-continuation-2026-12-03.md).
+The earlier `da334ba` merged-candidate results remain in the
+[historical CI record](validation/webgpu-ci-merged-candidate-2026-12-03.md).
 The previous green cross-platform run was on candidate `f3260f1`, where hosted browser feasibility, Windows and
 macOS foundation, native packaging, and icon reproducibility workflows all
 passed on 2026-12-03. See the
