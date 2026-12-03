@@ -199,6 +199,101 @@ identity values and needs its own collision and stability review. These hot
 spots, not hot/cold node storage, are the next candidates for the ordinary
 path.
 
+## Refresh after #265 Phase 2, #283 and #284 (2026-12-03)
+
+This refresh re-measures the original #260 source (`00d39e9c`) and current
+master (`b2a61e98`) side by side: same compiler (`dev-2026-12-nightly:709b1cf`),
+`-o:speed`, equal-length clone paths, and master's copy of the #190 benchmark
+for both. The machine was busier than during the original profile, so compare
+within this section only. Master includes:
+
+- the #260 pending-copy elimination;
+- the #265 clamped-placement fix and guards;
+- the #283 source-hash memo and compact identity records;
+- the #284 semantic reuse fast path.
+
+### CPU at 18,004 nodes
+
+Medians of 6 interleaved fresh processes, alternating order:
+
+| Scenario / mode | Description | End of frame | Total p50 | Change | Total p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Identical write — root | 8.82 → 3.08 ms | 7.61 → 6.89 ms | 16.56 → 10.11 ms | −38.9% | 21.13 → 13.45 ms |
+| One label — root | 8.90 → 3.09 ms | 7.64 → 7.07 ms | 16.76 → 10.38 ms | −38.1% | 19.79 → 12.14 ms |
+| One label — region | 2.32 → 1.31 ms | 2.67 → 2.12 ms | 4.98 → 3.44 ms | −31.1% | 6.25 → 4.75 ms |
+| One label — app | 2.36 → 1.41 ms | 2.89 → 2.19 ms | 5.18 → 3.59 ms | −30.7% | 7.56 → 4.61 ms |
+| Initial mount — root / region / app | 15.1 → 9.6 ms | 94–98 → 94–96 ms | 109–113 → 105–106 ms | −4 to −7% | noisy (+10%) |
+
+All 108 correctness and idle checks passed. Work counters for the identical
+root write are unchanged: 18,004 emitted and reused, no measurement, layout or
+paint, 5 allocation calls, and a 2,085-byte live delta.
+
+### Scratchpad
+
+Scratchpad `main`, Settings sequence and dogfood scenes, 6 rounds:
+
+| Phase | #260 source | Master | Change |
+| --- | ---: | ---: | ---: |
+| Settings unchanged rebuild | 17.3 µs | 8.7 µs | −49.8% |
+| Dogfood (4 scenes) | 15.4–39.3 µs | 8.5–23.0 µs | −41 to −47% |
+| Settings resize / text scale / category | 162–393 µs | 150–382 µs | −3 to −7% |
+
+All 12 runs report zero parity failures.
+
+### Retained memory (3,000-row root mount)
+
+| Category | #260 source | Master |
+| --- | ---: | ---: |
+| Persistent live bytes | 163,956,994 | 158,206,930 (−5.75 MB) |
+| `Pending_Item` buffer (18,004 of 32,768 capacity) | 45,350,912 | 45,350,912 |
+| Fixed `Node` records | 36,872,192 | 36,872,192 |
+| Node-owned dynamic arrays (text 16.7 MB, paint 18.4 MB) | 35,945,472 | 35,945,472 |
+| Node-owned strings | 3,564,583 | 3,564,583 |
+| Other tracked allocations | 42,223,835 | 36,473,771 (−5.75 MB) |
+
+The reduction comes from the per-pass identity map (#283: 168-byte
+declarations replaced by a 16-byte first-node record). Record sizes are
+unchanged: `Description` 736 bytes, `Pending_Item` 1,384 bytes, and `Node`
+2,048 bytes (169 fields, including the #284 flag in existing padding).
+
+### What remains
+
+Unchanged-root self time on master (2,000-frame loop, 18,004 nodes):
+
+| Symbol | Self |
+| --- | ---: |
+| `reconcile` (reuse-gate field comparison, per-node map lookups) | 30.9% |
+| `emit_key` (description construction, remaining identity work) | 13.4% |
+| `string_eq` (label/text comparisons) | 9.6% |
+| `layout_node_finalized_geometry` | 7.0% |
+| `delete_key` on `computed_styles` / `region_appearance_revisions` for reused nodes | 6.4% / 1.4% |
+| memmove / memset | 5.1% / 3.4% |
+| semantic entity / semantic surface map reads | 3.4% / 1.7% |
+
+### Decisions for storage work
+
+- **CPU:** no evidence that node-record size or header locality dominates.
+  The remaining unchanged-path cost is map operations (including deletes of
+  keys that are usually absent), field comparisons and description
+  construction. A hot/cold `Node` split is **not justified on CPU grounds**
+  by this evidence.
+- **Pending-buffer compaction:** **GO for a bounded memory pilot.** The
+  buffer is the largest single retained category (45.35 MB, 29% of the
+  158 MB tree) and holds its full capacity after the frame settles. A pilot
+  should measure retained bytes, allocation traffic and CPU parity, for
+  example by right-sizing retained capacity or moving the 648 bytes of
+  non-`Description` metadata out of line. There is no CPU target.
+- **Typed cold `Node` storage:** **DEFER** until after the pending pilot. The
+  fixed records hold 36.9 MB, including 456 inline bytes of text-composition
+  state and four GPU-surface array headers per node with zero payload in this
+  fixture. That is a memory candidate of roughly a few MB at 18k nodes with
+  no measured CPU benefit.
+- **Next CPU candidate (not storage):** avoidable per-node map deletes for
+  absent keys (about 8% of unchanged-root self time). This is a small,
+  equivalence-checkable change, worth trying before any storage pilot.
+
+No broad storage rewrite is warranted by this baseline.
+
 ## Raw captures
 
 - [Initial mount, 24 samples](raw/issue260-dec2026-initial-mount-macos-arm64.txt)
@@ -208,6 +303,7 @@ path.
 - [Description, pending-item, and node field offsets](raw/issue260-record-layout-dec2026-macos-arm64.txt)
 - [Scratchpad dogfood metrics and consumer-suite outcome](raw/issue260-scratchpad-dogfood-dec2026-macos-arm64.txt)
 - [Pending-copy elimination A/B, 5 fresh processes per binary](raw/issue260-dec2026-pending-copy-ab-macos-arm64.txt)
+- [Refresh after #265 Phase 2, #283 and #284: full runs, interleaved A/B, storage, record layout, Scratchpad and profile](raw/issue260-dec2026-refresh-after-283-284-macos-arm64.txt)
 
 The raw files contain the complete p50/p95/p99 timings, deterministic work
 counters, and correctness/idle results for every mode and size.
