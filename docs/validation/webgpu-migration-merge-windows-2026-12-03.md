@@ -94,10 +94,11 @@ Validation on the merged tree:
   tests. Existing compiler stack-size and test-allocation warnings were
   reported; they did not fail the suite.
 - Punks built against merged Alicorn with the pinned compiler, passed the
-  no-audio Vulkan listing smoke, and then passed a live Windows visual check of
-  waveform rendering, seeking, and play/pause on the RTX 2080 SUPER. Audible
-  output, folder switching, resize, and idle shutdown remain unverified; details
-  are in the [Punks Windows follow-up](punks-webgpu-consumer-windows-2026-12-03.md).
+  no-audio Vulkan and explicit D3D12 listing smokes, then passed a live Windows
+  visual check of waveform rendering, seeking, and play/pause on Vulkan on the
+  RTX 2080 SUPER. D3D12 visual rendering, audible output, folder switching,
+  resize, and idle shutdown remain unverified; details are in the
+  [Punks Windows follow-up](punks-webgpu-consumer-windows-2026-12-03.md).
 - All five hosted workflows passed on merged candidate `da334ba` (2026-12-03):
   Windows and macOS foundation, native packaging, browser Chromium feasibility,
   and icon reproducibility. See the

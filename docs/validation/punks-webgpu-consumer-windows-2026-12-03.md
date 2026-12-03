@@ -81,13 +81,34 @@ interaction for the pinned consumer build. The screenshot was inspected live
 but was not saved as a repository artifact. Audible output was not independently
 confirmed.
 
+## Explicit D3D12 consumer smoke (2026-12-03)
+
+Ran the same executable with an explicit D3D12 request:
+
+```powershell
+out\punks-webgpu-pinned-2026-12-03\punks.exe --smoke --no-audio `
+  --folder out\punks-webgpu-pinned-2026-12-03\smoke-media --backend=d3d12
+```
+
+It exited 0, reported `device callback status=Success`, selected
+`backend=D3D12 type=DiscreteGPU` on the NVIDIA GeForce RTX 2080 SUPER, completed
+the seven-result directory enumeration, and reported
+`punks_smoke complete true audio false builds 7 revision 6`. The log is
+`out/punks-webgpu-pinned-2026-12-03/punks-smoke-d3d12.log`.
+
+This establishes consumer initialization and directory enumeration on D3D12,
+not visible presentation. The D3D12 smoke reported zero present intervals; the
+only live waveform visual review so far used Vulkan. A second interactive
+D3D12 process was created, but the computer-use window bridge could not expose
+it for visual inspection.
+
 ## Remaining acceptance
 
-- The smoke log has no total presented-frame assertion. Its live-resize counter
-  is zero because no resize interaction occurred, so it is not pixel or
-  presentation evidence; the separate visual review above provides the visible
-  frame evidence.
+- Neither smoke log has a total presented-frame assertion. The D3D12 run
+  reported zero present intervals; its live-resize counter is zero because no
+  resize interaction occurred. The separate Vulkan visual review above
+  provides visible-frame evidence only for Vulkan.
 - The visual review used an already-open library and one short MP3. Folder
-  switching, longer playback, audible output, resize, and idle shutdown remain
-  unverified.
+  switching, longer playback, audible output, D3D12 visual rendering, resize,
+  and idle shutdown remain unverified.
 - Punks source changes remain uncommitted and outside this Alicorn branch.
