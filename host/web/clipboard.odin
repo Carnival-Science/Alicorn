@@ -32,14 +32,22 @@ Browser_Clipboard :: struct {
 	closed: bool,
 }
 
+@(private)
+browser_clipboard_application_wake :: proc(data: rawptr) {
+	_ = browser_application_post_wake(data)
+}
+
 browser_webgpu_run_clipboard_service :: proc(host: ^Browser_WebGPU_Run) -> clipboard.Clipboard_Service {
 	if host == nil || !host.initialized || host.destroy_requested { return {} }
 	state := &host.clipboard
 	if !state.active {
 		state^ = Browser_Clipboard{
 			allocator=host.ctx.allocator,
-			wake_data=host.wake_data,
-			wake=host.wake,
+			// Completion changes application-owned state. Deliver an application
+			// wake so the next frame describes and projects that new state; waking
+			// only the JS scheduler would leave retained UI and semantics stale.
+			wake_data=rawptr(&host.application),
+			wake=browser_clipboard_application_wake,
 			next_token=1,
 			active=true,
 		}

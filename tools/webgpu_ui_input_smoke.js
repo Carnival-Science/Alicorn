@@ -263,6 +263,9 @@ async function main() {
     if (readStatus !== 'Clipboard read complete.') {
       throw new Error(`Clipboard read returned an application error: ${readStatus}`);
     }
+    const wakeDelivered = await page.evaluate(() => [...(document.querySelector('#alicorn-accessibility')?.querySelectorAll('*') || [])]
+      .some(element => /Application wake callbacks: [1-9]\d*/.test(element.textContent || '')));
+    if (!wakeDelivered) throw new Error('Clipboard completion did not deliver an application wake');
     const readValueVisible = await page.evaluate(expected => {
       const root = document.querySelector('#alicorn-accessibility');
       return [...(root?.querySelectorAll('*') || [])].some(element =>
