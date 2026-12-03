@@ -7,6 +7,10 @@ limitations before using a number.
 
 ## Reports
 
+- [Issue #284 — semantic synchronization locality](research/issue-284-semantic-sync.md):
+  post-#283 semantic attribution, exact pointer lookups, and a reuse-path fast
+  path for unchanged ordinary controls validated against the reference sync
+  with adversarial semantic-only changes.
 - [Issue #283 — identity generation](research/issue-283-identity-generation.md): `emit_key`
   attribution, the exact source-site hash memo and compact first-node
   declarations (kept), a rejected single-probe map candidate, and matched

@@ -311,6 +311,10 @@ main :: proc() {
 	flavor_name := parse_name_flag("flavor")
 	scenario_name := parse_name_flag("scenario")
 	loop := parse_int_flag("loop", 0)
+	if parse_name_flag("semantic-stats") != "" {
+		semantic_stats_main(rows)
+		return
+	}
 	if parse_name_flag("ids") == "checksum" {
 		// Node IDs must be identical across identity candidates (#283).
 		for flavor in Flavor {
@@ -356,6 +360,47 @@ main :: proc() {
 				percentile(describe_samples[:samples], 50), percentile(frame_samples[:samples], 50),
 				percentile(total_samples[:samples], 50), percentile(total_samples[:samples], 95), percentile(total_samples[:samples], 99))
 			free_all(context.temp_allocator)
+		}
+	}
+}
+
+// --semantic-stats=1 (#284): deterministic semantic-sync work for each flavor
+// and scenario, on the fast path and with it disabled (reference path).
+semantic_stats_main :: proc(rows: int) {
+	for reference in ([2]bool{false, true}) {
+		for flavor in Flavor {
+			for scenario in Scenario {
+				model: Model
+				model_init(&model, rows)
+				stats: alicorn.Runtime_Allocation_Stats
+				rt := alicorn.new_runtime(alicorn.Rect{0, 0, 960, 720}, alicorn.Runtime_Config{allocation_stats=&stats})
+				rt.semantic_reuse_fast_path_disabled = reference
+				_ = alicorn.text_engine_load_font(&rt.text_engine, FONT_DATA)
+				if scenario != .Mount {
+					_ = describe(&rt, flavor, &model)
+					settle(&rt, flavor, &model)
+					// A second unchanged pass leaves the runtime publication-stable.
+					alicorn.invalidate_root(&rt, "issue283 semantic stats warm pass")
+					_ = describe(&rt, flavor, &model)
+					model_apply(&model, scenario)
+				}
+				alicorn.invalidate_root(&rt, "issue283 semantic stats")
+				before := rt.stats
+				alloc_before := stats
+				_ = describe(&rt, flavor, &model)
+				fmt.printf("SEMANTIC_STATS path=%s flavor=%s scenario=%s attempts=%d skipped=%d parent_walk_steps=%d entity_changes=%d emitted=%d persistent_alloc_calls=%d persistent_live_delta=%d semantic_entities=%d\n",
+					"reference" if reference else "fast", FLAVOR_NAMES[flavor], SCENARIO_NAMES[scenario],
+					rt.stats.semantic_reuse_sync_attempts-before.semantic_reuse_sync_attempts,
+					rt.stats.semantic_reuse_sync_skipped-before.semantic_reuse_sync_skipped,
+					rt.stats.semantic_parent_walk_steps-before.semantic_parent_walk_steps,
+					rt.stats.semantic_entities_resolved-before.semantic_entities_resolved,
+					rt.stats.descriptions_emitted-before.descriptions_emitted,
+					stats.persistent_alloc_calls-alloc_before.persistent_alloc_calls,
+					stats.persistent_requested_bytes_live-alloc_before.persistent_requested_bytes_live,
+					len(rt.semantic_entities))
+				alicorn.destroy_runtime(&rt)
+				model_destroy(&model)
+			}
 		}
 	}
 }
