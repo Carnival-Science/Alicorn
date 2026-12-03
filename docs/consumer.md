@@ -46,11 +46,14 @@ the optional WebGPU libraries. AccessKit C 0.23.1 downloads as a 66,960,659
 byte ZIP and the bootstrap verifies the SHA-256 of the complete archive before
 extracting files. It retains that ZIP for offline rebuilds and expands only the
 current platform library, `include/accesskit.h` for the dependency ABI checks,
-and the upstream license/author notices. On macOS arm64 the selected expanded
-files total 10,158,322 bytes, compared with 298,408,819 bytes for a complete
-extraction. The archive plus selected files totaled 77,118,981 logical bytes
-in the measured cache. Keep `.deps` for warm offline rebuilds; a different
-platform library can be extracted later from the same verified ZIP.
+and the upstream license/author notices. Every extracted file is checked
+against the binding's pinned per-file SHA-256 manifest. If a selected file is
+missing or damaged, the bootstrap repairs it from the retained, verified ZIP
+and verifies the replacement before publishing it. On macOS arm64 the selected
+expanded files total 10,158,322 bytes, compared with 298,408,819 bytes for a
+complete extraction. The archive plus selected files totaled 77,118,981
+logical bytes in the measured cache. Keep `.deps` for warm offline rebuilds; a
+different platform library can be extracted later from the same verified ZIP.
 
 ## Build an external application
 
