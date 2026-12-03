@@ -121,7 +121,11 @@ async function main() {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
   const pageErrors = [];
+  const consoleErrors = [];
   page.on('pageerror', error => pageErrors.push(error.stack || error.message));
+  page.on('console', message => {
+    if (message.type() === 'error') consoleErrors.push(message.text());
+  });
 
   try {
     await context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(url).origin });
@@ -185,6 +189,41 @@ async function main() {
 
     const clipboardInput = 'Browser clipboard round trip ✓ 🐉';
     await page.evaluate(value => navigator.clipboard.writeText(value), clipboardInput);
+    await page.evaluate(() => {
+      const clipboard = navigator.clipboard;
+      const originalReadText = clipboard.readText.bind(clipboard);
+      const debug = { calls: [], permission: 'unknown' };
+      window.__alicornClipboardSmokeDebug = debug;
+      navigator.permissions.query({ name: 'clipboard-read' }).then(permission => {
+        debug.permission = permission.state;
+      }, error => {
+        debug.permission = `${error.name}: ${error.message}`;
+      });
+      Object.defineProperty(clipboard, 'readText', {
+        configurable: true,
+        value() {
+          const call = { userActivation: navigator.userActivation?.isActive === true, outcome: 'pending' };
+          debug.calls.push(call);
+          let pending;
+          try {
+            pending = originalReadText();
+          } catch (error) {
+            call.outcome = 'threw';
+            call.error = `${error.name}: ${error.message}`;
+            throw error;
+          }
+          return Promise.resolve(pending).then(value => {
+            call.outcome = 'resolved';
+            call.characters = String(value).length;
+            return value;
+          }, error => {
+            call.outcome = 'rejected';
+            call.error = `${error.name}: ${error.message}`;
+            throw error;
+          });
+        },
+      });
+    });
     await clickSemanticButton('Read clipboard');
     const readStatus = await page.waitForFunction(
       () => {
@@ -207,14 +246,17 @@ async function main() {
       null,
       { timeout: 10000 },
     ).catch(async error => {
-      const snapshot = await page.evaluate(() => [...(document.querySelector('#alicorn-accessibility')?.querySelectorAll('*') || [])]
-        .map(element => ({
-          role: element.getAttribute('role'),
-          label: element.getAttribute('aria-label'),
-          text: element.textContent,
-          value: 'value' in element ? element.value : undefined,
-        })));
-      throw new Error(`Clipboard read did not update the semantic tree: ${JSON.stringify({ click: lastSemanticClick, snapshot })} (${error.message})`);
+      const diagnostic = await page.evaluate(() => ({
+        snapshot: [...(document.querySelector('#alicorn-accessibility')?.querySelectorAll('*') || [])]
+          .map(element => ({
+            role: element.getAttribute('role'),
+            label: element.getAttribute('aria-label'),
+            text: element.textContent,
+            value: 'value' in element ? element.value : undefined,
+          })),
+        clipboard: window.__alicornClipboardSmokeDebug || null,
+      }));
+      throw new Error(`Clipboard read did not update the semantic tree: ${JSON.stringify({ click: lastSemanticClick, ...diagnostic, consoleErrors })} (${error.message})`);
     });
     if (readStatus !== 'Clipboard read complete.') {
       throw new Error(`Clipboard read returned an application error: ${readStatus}`);
