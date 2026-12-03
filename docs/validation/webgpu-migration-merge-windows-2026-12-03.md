@@ -97,8 +97,10 @@ Validation on the merged tree:
   no-audio Vulkan listing smoke on the RTX 2080 SUPER. This is not visual or
   waveform-playback acceptance; details are in the
   [Punks Windows follow-up](punks-webgpu-consumer-windows-2026-12-03.md).
-- Hosted validation for the exact merged head is being refreshed separately;
-  earlier green runs remain evidence for their recorded candidate only.
+- All five hosted workflows passed on merged candidate `da334ba` (2026-12-03):
+  Windows and macOS foundation, native packaging, browser Chromium feasibility,
+  and icon reproducibility. See the
+  [workflow record](webgpu-ci-merged-candidate-2026-12-03.md).
 
 Phase 4 remains in progress, Phase 5 has not started, and visible Punks
 rendering plus physical macOS/Linux and clean-machine acceptance remain open.
