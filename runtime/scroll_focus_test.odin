@@ -350,6 +350,32 @@ test_scroll_wheel_chains_from_nested_edges :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_scroll_fractional_deltas_accumulate_at_a_fixed_nested_pointer :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 220})
+	defer destroy_runtime(&rt)
+	_, inner := scroll_nested_test_render(&rt)
+	if !testing.expect(t, inner != 0, "the nested scroll region should be retained") { return }
+	node := rt.nodes[inner]
+	x, y := node.bounds.x+20, node.bounds.y+20
+	initial_offset := node.scroll_offset_y
+
+	for _ in 0..<10 {
+		if !testing.expect(t, process_scroll(&rt, Scroll_Event{
+			delta_y=-0.01,
+			ticks_y=0,
+			x=x,
+			y=y,
+		}), "each precise fractional scroll event should be consumed by the nested region") { return }
+	}
+
+	expected_delta := 10*0.01*node.scroll_line_height
+	actual_delta := scroll_region_offset(&rt, inner)-initial_offset
+	testing.expect(t,
+		abs(actual_delta-expected_delta) < 0.001 && scroll_region_hit_test(&rt, x, y) == inner,
+		"subtick motion should accumulate without rounding, while a fixed pointer remains owned by the same nested viewport as its content moves")
+}
+
+@(test)
 test_scroll_region_measures_realized_content_and_keeps_input :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 320, 160})
 	defer destroy_runtime(&rt)

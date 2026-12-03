@@ -665,13 +665,15 @@ POINTER_BUTTON_SECONDARY :: 3
 POINTER_BUTTON_BACK :: 4
 POINTER_BUTTON_FORWARD :: 5
 
-// Scroll_Event preserves both precise device deltas and whole wheel ticks.
+// Scroll_Event is one input delta, not a gesture: it preserves both precise
+// device deltas and whole wheel ticks but carries no source or phase fields.
 // Positive deltas describe content motion right/down, decreasing the viewport
 // offset on that axis. Hosts translate platform axes while respecting the
 // user's scroll direction setting; ticks use the same signs as precise deltas.
 // The precise deltas are authoritative for scrolling. Whole ticks remain
 // available to diagnostics and applications that explicitly need coarse
-// wheel semantics.
+// wheel semantics. Gesture ownership and native momentum remain host concerns;
+// the runtime does not synthesize inertia or latch owners across events.
 Scroll_Event :: struct {
 	delta_x: f32,
 	delta_y: f32,
