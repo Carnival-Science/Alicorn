@@ -2174,6 +2174,8 @@ Frame_Stats :: struct {
 	hit_index_updates: u64,
 	semantic_descriptions_emitted: u64,
 	semantic_entities_resolved: u64,
+	// Pending-buffer capacity trims (#260 memory pilot).
+	pending_buffer_trims: u64,
 	// Issue #284: reuse-path semantic sync attempts, the attempts proven
 	// unchanged and skipped, and visual-ancestor steps taken while resolving
 	// implicit semantic parents.
@@ -2341,6 +2343,10 @@ Runtime :: struct {
 	surface_top_edge_links: map[Node_ID]Node_ID,
 	visual_parts: map[Node_ID]Visual_Part_Style,
 	semantic_entities: map[Semantic_ID]Semantic_Entity,
+	// Pending-buffer retention window (#260 memory pilot): the largest
+	// description and the number of described frames in the current window.
+	pending_retention_peak: int,
+	pending_retention_frames: int,
 	// Issue #284 reuse-path semantic fast path. The publication generation
 	// advances whenever an entity is added, removed or bound to a different
 	// visual node, the only changes that can alter another node's implicit

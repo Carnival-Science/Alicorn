@@ -1,5 +1,6 @@
 package alicorn
 import "core:fmt"
+import "core:mem"
 
 trace_current_cause :: proc(rt: ^Runtime) -> Cause_Context {
 	if rt.active_cause.id != 0 { return rt.active_cause }
@@ -662,7 +663,7 @@ begin_frame :: proc(rt: ^Runtime) -> (ui: UI, should_build: bool) {
 	rt.context_menu.described = false
 	layout_percent_width_pending_clear(rt)
 	clear(&rt.pending_scroll_focus_visuals)
-	clear(&rt.pending)
+	pending_buffer_begin_description(rt)
 	clear(&rt.motion_intent_requests)
 	clear(&rt.motion_intent_request_indices)
 	clear(&rt.scroll_visibility_requests)
@@ -717,3 +718,33 @@ begin_presentation_frame :: proc(rt: ^Runtime) -> (ui: UI, ready: bool) {
 	return ui, true
 }
 
+
+// Pending-buffer retention (#260 memory pilot). The buffer keeps its capacity
+// between descriptions so a steady tree appends without reallocating, but
+// doubling growth leaves up to half of that capacity unused, and a tree that
+// shrinks never released it. Over a window of described frames this records
+// the largest description; when the retained capacity exceeds that peak plus
+// one eighth by more than a quarter, the empty buffer is replaced with one
+// sized to the peak plus one eighth. Growth within a frame is unchanged, and a
+// tree that alternates between sizes keeps its larger capacity.
+PENDING_RETENTION_WINDOW_FRAMES :: 8
+PENDING_RETENTION_MIN_CAPACITY :: 64
+
+pending_buffer_begin_description :: proc(rt: ^Runtime) {
+	previous := len(rt.pending)
+	clear(&rt.pending)
+	if previous > rt.pending_retention_peak { rt.pending_retention_peak = previous }
+	rt.pending_retention_frames += 1
+	if rt.pending_retention_frames < PENDING_RETENTION_WINDOW_FRAMES { return }
+	target := max(rt.pending_retention_peak + rt.pending_retention_peak/8, PENDING_RETENTION_MIN_CAPACITY)
+	rt.pending_retention_peak = 0
+	rt.pending_retention_frames = 0
+	if cap(rt.pending) <= target + target/4 { return }
+	// Release the old buffer before allocating its replacement so a trim never
+	// raises the peak; the buffer is empty, so nothing is copied.
+	delete(rt.pending)
+	err: mem.Allocator_Error
+	rt.pending, err = make([dynamic]Pending_Item, 0, target, allocator=rt.persistent_allocator)
+	if err != nil { rt.pending = make([dynamic]Pending_Item, 0, allocator=rt.persistent_allocator) }
+	rt.stats.pending_buffer_trims += 1
+}
