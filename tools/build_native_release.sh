@@ -75,6 +75,10 @@ SDL_ROOT="$OUT_ROOT/sdl-3.4.20"
 # launching an actual WebGPU consumer; see docs/webgpu-migration.md Phase 4.
 ALICORN_DARWIN_STATIC_WGPU=1
 export ALICORN_DARWIN_STATIC_WGPU
+RELEASE_ARGS=(-o:speed)
+for argument in "${ODIN_ARGS[@]}"; do
+	case "$argument" in -o:*) RELEASE_ARGS=(); break ;; esac
+done
 alicorn_build_pinned_macos_sdl "$SDL_LINKAGE" "$SDL_ROOT"
 SOURCE=$ALICORN_MACOS_SDL_SOURCE_DIR
 PREFIX=$ALICORN_MACOS_SDL_PREFIX
@@ -112,7 +116,7 @@ fi
 # The packaging link flags are explicit; do not let a CI-wide development
 # rpath (ALICORN_SDL_LINK_FLAGS) leak into the bundled executable.
 ALICORN_SKIP_SDL_LINK_FLAGS=1 alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAGS" \
-	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" -o:speed "${ODIN_ARGS[@]}"
+	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" "${RELEASE_ARGS[@]}" "${ODIN_ARGS[@]}"
 
 # Fail fast if the shared build/test selection leaks its developer-machine
 # rpath into a package. tools/package_macos.py audits the finished bundle too;

@@ -178,6 +178,15 @@ def main() -> int:
             powershell_script(powershell, temp / "compatibility build.ps1", legacy_command, unrelated)
             if not legacy_output.is_file():
                 raise RuntimeError("The build_consumer compatibility wrapper did not create its output.")
+            release_output = temp / "release output with spaces" / "probe.exe"
+            release_command = (
+                f"& {powershell_literal(str(root / 'tools' / 'build.ps1'))} {powershell_literal(str(source))} "
+                f"-Odin {powershell_literal(odin)} -Release -Output {powershell_literal(str(release_output))} "
+                "-OdinArgs @('-o:speed', '-define:TOOLING_PROBE_COMPILER_ARGUMENT=true')"
+            )
+            powershell_script(powershell, temp / "release build.ps1", release_command, unrelated)
+            if not release_output.is_file():
+                raise RuntimeError("The release build did not create its output with an explicit optimization argument.")
             powershell_script(powershell, temp / "run target.ps1", run_command, unrelated, expected=23)
             powershell_script(
                 powershell,
@@ -215,6 +224,14 @@ def main() -> int:
             run_step("build_consumer compatibility", legacy_command, unrelated)
             if not legacy_output.is_file():
                 raise RuntimeError("The build_consumer compatibility wrapper did not create its output.")
+            release_output = temp / "release output with spaces" / "probe"
+            release_command = [
+                str(root / "tools" / "build.sh"), str(source), "--odin", odin, "--release",
+                "--output", str(release_output), "-o:speed", "-define:TOOLING_PROBE_COMPILER_ARGUMENT=true",
+            ]
+            run_step("release build with explicit optimization", release_command, unrelated)
+            if not release_output.is_file():
+                raise RuntimeError("The release build did not create its output with an explicit optimization argument.")
             run_step("run target", run_command, unrelated, expected=23)
             run_step("invalid compiler argument propagation", invalid_compiler_argument, unrelated, expected=None)
 

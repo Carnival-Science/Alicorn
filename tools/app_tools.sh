@@ -174,7 +174,13 @@ EOF
 		ALICORN_APP_COLLECTION_ARGS+=("-collection:alikit=$alikit")
 	fi
 	if [ "$ALICORN_APP_RELEASE" -eq 1 ]; then
-		ALICORN_APP_ODIN_ARGS+=(-o:speed)
+		local has_optimization_argument=0 argument
+		for argument in "${ALICORN_APP_ODIN_ARGS[@]}"; do
+			case "$argument" in -o:*) has_optimization_argument=1; break ;; esac
+		done
+		if [ "$has_optimization_argument" -eq 0 ]; then
+			ALICORN_APP_ODIN_ARGS+=(-o:speed)
+		fi
 	fi
 }
 

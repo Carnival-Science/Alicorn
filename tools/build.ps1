@@ -20,7 +20,8 @@ $AccessKit = Get-AlicornAccessKit
 $Collections = Get-AlicornAppCollections -PackageRoot $Resolved.PackageRoot -AlicornRoot $AlicornRoot -AliKitRoot $AliKitRoot
 $RendererArgs = Get-AlicornRendererArguments -Arguments $OdinArgs -WebGPU:$WebGPU
 $CompilerArgs = @('build') + @($Resolved.OdinTarget) + $Collections + @($AccessKit.CompilerArguments) + @("-out:$($Resolved.Executable)") + $RendererArgs
-if ($Release) { $CompilerArgs += '-o:speed' }
+$HasOptimizationArgument = @($OdinArgs | Where-Object { $_ -match '^-o:' }).Count -gt 0
+if ($Release -and -not $HasOptimizationArgument) { $CompilerArgs += '-o:speed' }
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Resolved.Executable) | Out-Null
 & $Odin @CompilerArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
