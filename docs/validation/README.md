@@ -5,8 +5,18 @@ runbooks. Dated investigation snapshots and superseded reports are in the
 [archive](../archive/README.md); their historical status should not be read as
 the current project status.
 
+- [WebGPU migration branch integration — Windows (2026-12-03)](webgpu-migration-merge-windows-2026-12-03.md)
+  — latest `origin/master` integration, local full-suite and `js_wasm32`
+  package validation, the two native-only test build guards, and remaining
+  hosted/physical acceptance limits.
+
 ## Current acceptance and platform limits
 
+- [Issue #216 component-authoring skill and matched trial (2026-12-02)](issue-216-authoring-trial/README.md)
+  — version-aware source map and complete Event Filter Bar implementations
+  compared under existing docs vs skill-led discovery, with `testui` behavior,
+  a positional semantic-ID negative control, native visual review, and explicit
+  single-author/tool-count limitations.
 - [Issue #198 grouped Select — Audacity Snap-to (2026-12-01)](issue-198-grouped-select-audacity-2026-12-01.md)
   — pinned source audit of Audacity's five visible categories and 25 stable
   items; a headless Alicorn regression covers key mapping, cross-group

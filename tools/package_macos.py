@@ -501,12 +501,21 @@ def package(args: argparse.Namespace) -> None:
             ],
         }
 
-    git_revision = subprocess.run(
+    git_result = subprocess.run(
         ["git", "-C", str(pathlib.Path(__file__).resolve().parents[1]), "rev-parse", "HEAD"],
         text=True,
         capture_output=True,
         check=False,
-    ).stdout.strip() or "unknown"
+    )
+    git_revision = git_result.stdout.strip() if git_result.returncode == 0 else ""
+    if not git_revision:
+        distribution_manifest = pathlib.Path(__file__).resolve().parents[1] / "CONSUMER-DISTRIBUTION.json"
+        if distribution_manifest.is_file():
+            try:
+                git_revision = json.loads(distribution_manifest.read_text(encoding="utf-8")).get("sourceRevision", "")
+            except (OSError, json.JSONDecodeError):
+                git_revision = ""
+    git_revision = git_revision or "unknown"
     manifest = {
         "schema": 1,
         "application": {

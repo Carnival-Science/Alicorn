@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Create a deterministic, reduced Alicorn source archive for consumers."""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import hashlib
+import io
+import json
+import pathlib
+import subprocess
+import sys
+import tarfile
+
+
+CONSUMER_PREFIXES = (
+    "assets/fonts/",
+    "assets/icons/generated/",
+    "emoji/",
+    "examples/01_hello/",
+    "examples/16_native_webgpu_ui/",
+    "examples/17_browser_webgpu_ui/",
+    "host/",
+    "native/",
+    "renderer/",
+    "runtime/",
+    "testui/",
+    "text_interaction/",
+    "theme/",
+    "third_party/Runa/",
+    "ui/",
+)
+
+CONSUMER_FILES = {
+    "CHANGELOG.md",
+    "LICENSE",
+    "assets/icons/reicon/LICENSE",
+    "assets/icons/reicon/sources.json",
+    "dependencies/README.md",
+    "dependencies/odin-accesskit.json",
+    "dependencies/patches/wgpu-native-v29.0.1.1-device-loss-routing.patch",
+    "dependencies/patches/wgpu-native-v29.0.1.1-device-lost-callback.patch",
+    "dependencies/patches/wgpu-native-v29.0.1.1-test-remove-d3d12-device.patch",
+    "dependencies/webgpu-toolchain.md",
+    "docs/choosing-alicorn.md",
+    "docs/consumer.md",
+    "docs/guide.md",
+    "docs/layout.md",
+    "docs/icon-assets.md",
+    "docs/recipes.md",
+    "docs/reference.md",
+    "docs/themes.md",
+    "docs/unicode-font-fallback.md",
+    "docs/webgpu-migration.md",
+    "native/sdl_gpu/text_input_test.odin",
+    "tests/paint_reference/paint_reference.odin",
+    "third_party/windows_caption/LICENSE",
+    "tools/accesskit.sh",
+    "tools/build_consumer.ps1",
+    "tools/build_consumer.sh",
+    "tools/common.ps1",
+    "tools/common.sh",
+    "tools/macos_sdl.sh",
+    "tools/package_app.ps1",
+    "tools/package_macos.py",
+    "tools/patch_odin_wgpu_js.js",
+    "tools/setup_linux_wgpu_native.sh",
+    "tools/setup_macos_wgpu_native.sh",
+}
+
+RUNA_PRODUCTION_DATA = {
+    "third_party/Runa/tools/ucd/ArabicShaping.txt",
+    "third_party/Runa/tools/ucd/DerivedBidiClass.txt",
+    "third_party/Runa/tools/ucd/DerivedCoreProperties.txt",
+    "third_party/Runa/tools/ucd/DerivedNormalizationProps.txt",
+    "third_party/Runa/tools/ucd/GraphemeBreakProperty.txt",
+    "third_party/Runa/tools/ucd/IndicPositionalCategory.txt",
+    "third_party/Runa/tools/ucd/IndicSyllabicCategory.txt",
+    "third_party/Runa/tools/ucd/LineBreak.txt",
+    "third_party/Runa/tools/ucd/Scripts.txt",
+    "third_party/Runa/tools/ucd/SentenceBreakProperty.txt",
+    "third_party/Runa/tools/ucd/UnicodeData.txt",
+    "third_party/Runa/tools/ucd/WordBreakProperty.txt",
+    "third_party/Runa/tools/ucd/emoji-data.txt",
+    "third_party/Runa/tools/ucd/thai_words.txt",
+}
+
+RUNA_PROVENANCE_FILES = {
+    "third_party/Runa/API.md",
+    "third_party/Runa/CHANGELOG.md",
+    "third_party/Runa/LICENSE",
+    "third_party/Runa/README.md",
+    "third_party/Runa/SECURITY.md",
+}
+
+def include_consumer_path(path: str) -> bool:
+    """Return whether a tracked path belongs in the consumer source archive."""
+    parts = path.split("/")
+    if len(parts) > 1 and parts[0] == "native" and (
+        parts[1].endswith("_validation_entry") or parts[1].endswith("_fixture_entry")
+    ):
+        return False
+    if path in CONSUMER_FILES or path in RUNA_PRODUCTION_DATA or path in RUNA_PROVENANCE_FILES:
+        return True
+    if path.startswith(CONSUMER_PREFIXES):
+        if path.endswith("_test.odin"):
+            return False
+        if path == "assets/icons/generated/contact_sheet.png":
+            return False
+        if path.startswith("assets/icons/reicon/"):
+            return path in {"assets/icons/reicon/LICENSE", "assets/icons/reicon/sources.json"}
+        if path.startswith("third_party/Runa/tools/"):
+            return path in RUNA_PRODUCTION_DATA
+        if path.startswith("third_party/Runa/"):
+            return path in RUNA_PROVENANCE_FILES or (path.endswith(".odin") and not path.endswith("_test.odin"))
+        return True
+    return False
+
+
+def git_text(root: pathlib.Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(root), *args],
+        check=True,
+        text=True,
+        capture_output=True,
+    ).stdout.strip()
+
+
+def source_files(root: pathlib.Path, revision: str) -> dict[str, tuple[bytes, int]]:
+    archive = subprocess.Popen(
+        ["git", "-C", str(root), "archive", "--format=tar", revision],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    assert archive.stdout is not None
+    assert archive.stderr is not None
+    selected: dict[str, tuple[bytes, int]] = {}
+    try:
+        with tarfile.open(fileobj=archive.stdout, mode="r|") as source_tar:
+            for member in source_tar:
+                if not member.isfile():
+                    continue
+                path = member.name
+                if not include_consumer_path(path):
+                    continue
+                stream = source_tar.extractfile(member)
+                if stream is None:
+                    raise RuntimeError(f"Could not read tracked source file: {path}")
+                selected[path] = (stream.read(), member.mode & 0o777)
+    finally:
+        archive.stdout.close()
+    stderr = archive.stderr.read().decode("utf-8", errors="replace")
+    archive.stderr.close()
+    result = archive.wait()
+    if result != 0:
+        raise RuntimeError(f"git archive failed with exit code {result}: {stderr.strip()}")
+    return selected
+
+
+def consumer_payload(files: dict[str, tuple[bytes, int]]) -> dict[str, tuple[str, bytes, int]]:
+    """Map archive path to source path, data and mode; make consumer README root-level."""
+    if "docs/consumer.md" not in files:
+        raise RuntimeError("Consumer docs are missing from the source revision: docs/consumer.md")
+    if "LICENSE" not in files:
+        raise RuntimeError("Root LICENSE is missing from the source revision.")
+    payload = {
+        path: (path, data, mode)
+        for path, (data, mode) in files.items()
+        if path != "docs/consumer.md"
+    }
+    readme, mode = files["docs/consumer.md"]
+    payload["README.md"] = ("docs/consumer.md", readme, mode)
+    return payload
+
+
+def add_file(archive: tarfile.TarFile, path: str, data: bytes, mode: int, mtime: int) -> None:
+    info = tarfile.TarInfo(path)
+    info.size = len(data)
+    info.mode = mode
+    info.mtime = mtime
+    info.uid = 0
+    info.gid = 0
+    info.uname = ""
+    info.gname = ""
+    archive.addfile(info, io.BytesIO(data))
+
+
+def build_consumer_archive(root: pathlib.Path, revision: str, output: pathlib.Path) -> dict[str, object]:
+    root = root.resolve(strict=True)
+    resolved_revision = git_text(root, "rev-parse", "--verify", f"{revision}^{{commit}}")
+    changes = git_text(root, "status", "--porcelain=v1", "--untracked-files=all")
+    if changes:
+        raise RuntimeError("Refusing to package a dirty source checkout; commit the intended revision first.")
+
+    commit_time = int(git_text(root, "show", "-s", "--format=%ct", resolved_revision))
+    files = source_files(root, resolved_revision)
+    payload = consumer_payload(files)
+    manifest = {
+        "schema": 1,
+        "distribution": "alicorn-consumer-source",
+        "sourceRevision": resolved_revision,
+        "files": [
+            {
+                "path": path,
+                "sourcePath": payload[path][0],
+                "bytes": len(payload[path][1]),
+                "sha256": hashlib.sha256(payload[path][1]).hexdigest(),
+            }
+            for path in sorted(payload)
+        ],
+        "selection": {
+            "retainedTestPackage": "testui",
+            "excludedTestSources": {
+                "pattern": "*_test.odin",
+                "requiredCompilerSupport": ["native/sdl_gpu/text_input_test.odin", "tests/paint_reference/paint_reference.odin"],
+            },
+            "unicodeCompileData": "Only files loaded by production Runa sources",
+            "excludedMaintainerTrees": ["benchmarks", "docs/benchmarks", "docs/research", "docs/validation", "tests except paint_reference/paint_reference.odin"],
+        },
+    }
+    manifest_data = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode("utf-8")
+
+    output = output.absolute()
+    if output.exists():
+        raise FileExistsError(f"Refusing to overwrite existing output: {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("wb") as raw_output:
+        with gzip.GzipFile(filename="", fileobj=raw_output, mode="wb", compresslevel=9, mtime=0) as compressed:
+            with tarfile.open(fileobj=compressed, mode="w", format=tarfile.PAX_FORMAT) as result_tar:
+                for path in sorted(payload):
+                    _, data, mode = payload[path]
+                    add_file(result_tar, f"alicorn/{path}", data, mode, commit_time)
+                add_file(result_tar, "alicorn/CONSUMER-DISTRIBUTION.json", manifest_data, 0o644, commit_time)
+
+    return {
+        "output": str(output),
+        "sourceRevision": resolved_revision,
+        "files": len(payload),
+        "uncompressedBytes": sum(len(entry[1]) for entry in payload.values()) + len(manifest_data),
+        "archiveBytes": output.stat().st_size,
+        "sha256": hashlib.sha256(output.read_bytes()).hexdigest(),
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--revision", default="HEAD", help="Committed Git revision to package (default: HEAD)")
+    parser.add_argument("--output", type=pathlib.Path, required=True)
+    args = parser.parse_args()
+    root = pathlib.Path(__file__).resolve().parents[1]
+    print(json.dumps(build_consumer_archive(root, args.revision, args.output), sort_keys=True))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+        print(f"package_consumer_source: {error}", file=sys.stderr)
+        sys.exit(1)

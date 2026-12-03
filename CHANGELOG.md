@@ -6,6 +6,16 @@ changelogs.
 
 ## [Unreleased]
 
+### Build
+
+- **External consumer distribution ([#281](https://github.com/Carnival-Science/Alicorn/issues/281)).**
+  Add a deterministic source archive containing Alicorn's public packages,
+  compile-time assets, dependency pins, and consumer build/packaging helpers,
+  while excluding research, validation, benchmarks, and internal test sources.
+  Add a small external-app build helper for shell and PowerShell. Native package
+  manifests now read the pinned consumer source revision when a release archive
+  has no `.git` metadata.
+
 ### Fixed
 
 - **Built-in slider accessibility actions ([#279](https://github.com/Carnival-Science/Alicorn/issues/279)).**
@@ -29,6 +39,12 @@ changelogs.
   Pending descriptions are filled in place and iterated by reference instead of
   copied per node, about 10% faster on ordinary root rebuilds at 18k nodes and
   13.5% faster on Scratchpad's unchanged Settings rebuilds.
+- **Identity generation ([#283](https://github.com/Carnival-Science/Alicorn/issues/283)).**
+  Source-site file and component hashes are memoized exactly, and the
+  per-pass identity map keeps only the label and node kind of each first
+  declaration. Node IDs and duplicate diagnostics are unchanged. Unchanged
+  root rebuilds at 18k nodes are about 25% faster; Scratchpad's unchanged
+  Settings rebuild is about 32% faster.
 - **Phase 2 work-count guards ([#265](https://github.com/Carnival-Science/Alicorn/issues/265)).**
   Deterministic ceilings for clamped resize, threshold oscillation, wrapped
   text edits, text-scale changes and structural churn, each with fresh-runtime

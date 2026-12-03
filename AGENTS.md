@@ -13,6 +13,11 @@ implementation, composable parts, styling and motion, keyboard/accessibility
 contracts, and `testui` conformance. Apply the two-consumer rule before
 extracting shared behavior, and do not add a component framework.
 
+For Alicorn UI implementation tasks, use
+[`.agents/skills/alicorn-odin-ui/SKILL.md`](.agents/skills/alicorn-odin-ui/SKILL.md)
+as the version-aware source map. Verify its pinned compiler and repository
+revision against the consumer before using examples.
+
 ## Layout scopes
 
 `ui.row`, `ui.column`, `ui.panel`, and other deferred-scope helpers must be

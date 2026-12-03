@@ -202,6 +202,30 @@ or UI-to-visible latency measurement. See the
 [Windows Scratchpad-shaped workload record](validation/webgpu-scratchpad-workload-windows-2026-12-02.md)
 and its archived CSVs.
 
+## Migration continuation checkpoint (Windows, 2026-12-03)
+
+The migration branch now integrates `origin/master` at
+`5934eaae0831f5900e5683bff3aeb909b6a33665`. The merge preserves the consumer
+distribution revision fallback and the WebGPU package provenance manifest.
+Two newly merged native runtime tests now carry `#+build !js`, keeping the
+browser package boundary valid with Odin's November nightly while preserving
+their native test coverage. `tools/check_web_ui_package.ps1` and the complete
+Alicorn Windows test suite passed locally; the WebGPU renderer check and all
+numbered native example builds also passed. The consumer-distribution tests
+now pass on Windows after making their temporary Git fixture independent of
+the machine's `core.autocrlf` setting. The suite used a one-shot copy to skip
+only the external AccessKit sample's flaky interactive UIA smoke. Details and
+warnings are in the
+[December 3 integration validation](validation/webgpu-migration-merge-windows-2026-12-03.md).
+
+This integration check is source/build/test evidence, not a new physical GPU,
+browser interaction, or consumer visual run. The local compiler is
+`dev-2026-11-nightly:08539cd`, while current CI pins `dev-2026-12`; push the
+merged branch for hosted validation before treating the candidate as current.
+The migration remains in desktop acceptance (Phase 4), SDL_GPU retirement
+(Phase 5) has not started, and the Punks visible Windows smoke remains
+incomplete.
+
 ## Upstream integration and hosted validation refresh (2026-12-02)
 
 After the `b9c48f9` CI candidate, `master` advanced from `b69c2b0` to

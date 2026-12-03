@@ -507,6 +507,16 @@ Identity_Declaration_Kind :: enum { Node, Key_Scope, Numeric_Key_Scope }
 
 // These records borrow call-site strings only until the current description
 // finishes. Formatting/allocation is deferred until an actual collision.
+// Identity_First_Node records the first node declared with an identity in
+// one description pass: its identity parent and its index in rt.pending,
+// whose description keeps the site, label, kind and key. A repeated identity
+// rebuilds the first declaration from these and verifies that both hashed the
+// same inputs before reporting a duplicate rather than a hash collision.
+Identity_First_Node :: struct {
+	identity_parent: Node_ID,
+	pending_index: u32,
+}
+
 Identity_Declaration :: struct {
 	source:          Source_Site,
 	parent:          Node_ID,
@@ -2360,8 +2370,11 @@ Runtime :: struct {
 	pending_scroll_focus_visuals: map[Node_ID]Scroll_Focus_Visual,
 	scroll_focus_visuals_initialized: bool,
 	scroll_visibility_requests: [dynamic]Scroll_Visibility_Request,
-	seen:        map[Node_ID]Identity_Declaration,
+	// seen records each node identity declared in this description pass.
+	seen:        map[Node_ID]Identity_First_Node,
 	identity_scopes: map[Node_ID]Identity_Declaration,
+	// source_hash_memo caches source-site string hashes for identity (#283).
+	source_hash_memo: ^Source_Hash_Memo,
 	grid_pending_scopes: map[Node_ID]bool,
 	stack:       [dynamic]Node_ID,
 	identity_stack: [dynamic]Node_ID,

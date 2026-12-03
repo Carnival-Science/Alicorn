@@ -351,6 +351,22 @@ $PrivateDependencyManifest = foreach ($Library in (Get-ChildItem -LiteralPath $P
 $ResourceManifest = foreach ($Resource in (Get-ChildItem -LiteralPath $ResourcesRoot -File -ErrorAction SilentlyContinue | Sort-Object Name)) {
     [ordered]@{ name=('Resources/' + $Resource.Name); sha256=(Get-FileHash -LiteralPath $Resource.FullName -Algorithm SHA256).Hash.ToLowerInvariant() }
 }
+$AlicornRevision = 'unknown'
+if (Test-Path -LiteralPath (Join-Path $RepoRoot '.git')) {
+    $GitRevision = & git -C $RepoRoot rev-parse HEAD 2>$null
+    if ($LASTEXITCODE -eq 0 -and -not [string]::IsNullOrWhiteSpace([string]$GitRevision)) {
+        $AlicornRevision = ([string]$GitRevision).Trim()
+    }
+}
+if ($AlicornRevision -eq 'unknown') {
+    $DistributionManifest = Join-Path $RepoRoot 'CONSUMER-DISTRIBUTION.json'
+    if (Test-Path -LiteralPath $DistributionManifest -PathType Leaf) {
+        $DistributionIdentity = Get-Content -LiteralPath $DistributionManifest -Raw | ConvertFrom-Json
+        if (-not [string]::IsNullOrWhiteSpace([string]$DistributionIdentity.sourceRevision)) {
+            $AlicornRevision = [string]$DistributionIdentity.sourceRevision
+        }
+    }
+}
 $WgpuNativeManifest = $null
 if (-not [string]::IsNullOrWhiteSpace($WgpuLinkage)) {
     $WgpuNativeManifest = [ordered]@{
@@ -373,7 +389,6 @@ if (-not [string]::IsNullOrWhiteSpace($WgpuLinkage)) {
         $WgpuNativeManifest.sha256 = (Get-FileHash -LiteralPath $WgpuArtifact -Algorithm SHA256).Hash.ToLowerInvariant()
     }
 }
-$AlicornRevision = (& git -C $RepoRoot rev-parse HEAD).Trim()
 $Manifest = [ordered]@{
     schema = 1
     application = [ordered]@{

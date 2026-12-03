@@ -372,7 +372,7 @@ select_control_grouped :: proc(
 	rt := ui.runtime
 	state := &rt.select
 	source := resolve_source(Source_Site{}, "select", loc)
-	expected_trigger := identity_hash_key(current_identity_parent(ui), source, key)
+	expected_trigger := identity_hash_key(current_identity_parent(ui), source, key, ui.runtime.source_hash_memo)
 	valid := select_groups_valid(groups)
 	option_count := select_groups_option_count(groups)
 	selected_index := select_groups_option_index(groups, selected_key)

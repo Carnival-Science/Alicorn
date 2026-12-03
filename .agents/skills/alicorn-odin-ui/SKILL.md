@@ -1,0 +1,115 @@
+---
+name: alicorn-odin-ui
+description: Build or modify native Odin interfaces with Alicorn, including built-in controls, custom component parts, interaction behavior, styling, accessibility, deterministic tests, and native visual review.
+---
+
+# Alicorn UI authoring
+
+Use this skill for Alicorn application UI and reusable component work. The
+repository's versioned public docs and complete examples define the API.
+
+## Check the version first
+
+1. Read `odin version` and the Alicorn source revision or package pin used by
+   the application. For an external consumer, work against that exact checkout,
+   not whichever repository docs happen to be nearby.
+2. Read `docs/getting-started.md` for the compiler baseline and consumer setup.
+   This skill was checked against Odin `dev-2026-12` and Alicorn
+   `d190977c8a438eb259bc13ef4df86d9e1c430271`; verify current docs when either
+   pin differs.
+3. Read `docs/reference.md` for exact signatures and public contracts. Treat
+   research and prototype pages as non-contractual unless the app's pinned
+   source exports the API and its docs mark it stable.
+
+## Choose the smallest authoring path
+
+| Need | Start here |
+| --- | --- |
+| Standard control | Use Alicorn's one-call control and the matching recipe in `docs/recipes.md`. |
+| Restyle a control | Keep its built-in behavior; change its typed recipe, style, or registered theme. See Control Gallery `treatments.odin` and `motion_themes.odin`. |
+| Customize anatomy | Compose public visual parts around the existing control owner. See `examples/12_custom_segmented_control/` and `examples/18_composable_select_parts/`. |
+| Add a distinct behavior | Use ordinary Odin state and public interaction scopes. Read the complete rotary/playhead implementation in `examples/08_control_gallery/rotary.odin` and `workbench.odin`. |
+| Need a higher-level reusable part | Check optional AliKit at the application's pinned revision. Start with `examples/08_control_gallery/alikit_showcase.odin` and its README for the exact source pin, then read the matching AliKit component guide and source. Alicorn does not depend on AliKit. |
+
+Keep one-call controls canonical when they fit. Copy the full package when a
+recipe is an excerpt; imports, state lifetime, theme registration, teardown,
+host hooks, and tests are part of a working example.
+
+## Author the component
+
+1. Put domain values and stable identities in application-owned state. Pass
+   ephemeral interaction state by pointer when the caller owns its lifetime.
+   Derive retained keys and semantic IDs from stable data keys, never the
+   current array position.
+2. Compose with direct `ui.row`, `ui.column`, `ui.panel`, `ui.layout`, and
+   other documented scopes. Follow `docs/layout.md`; deferred layout scopes
+   must open where their children are described. Use the documented fit,
+   grow, compression, grid, split, adaptive, and scroll tools before estimating
+   geometry yourself.
+3. Keep input owners, visual parts, and app policy distinct. Reuse Button,
+   Select, text, pointer-capture, focus, and semantic facilities where they
+   match the contract. Route app commands back to app-owned state and return a
+   clear `changed` result.
+4. Give a reusable component typed style/recipe values. Use namespaced theme
+   roles when a registered theme is needed; validate required roles at setup.
+   Make selection and disabled state legible without color alone. Keep focus
+   visible and independent from hover and selection.
+5. Use `ui.motion` for decorative retained presentation. Keep layout, hit
+   geometry, and semantics authoritative; make motion settle and honor reduced
+   motion. Do not animate values that should respond immediately to direct
+   manipulation.
+6. Publish the role, accessible name, value, states, parent/collection
+   relationship, and actions the interaction actually supports. Do not label a
+   Button group as a Radio group or advertise keys/actions it does not handle.
+   Treat IME and text-input focus as explicit owners when text entry is involved.
+7. Follow `docs/component-authoring.md` before publishing a component: full
+   copyable source, replaceable parts, appearance/motion contract, keyboard and
+   accessibility contract, tests, and a named negative control. Extract shared
+   interaction policy only after two independent consumers need it.
+
+## Verify it
+
+1. Run `odin check`/`odin build` and `odin test` with the app's pinned Odin,
+   Alicorn and optional AliKit collections. Use the repository runner where it
+   applies; never silently substitute a different compiler or checkout.
+2. Use `alicorn:testui` for deterministic input and semantic/layout checks.
+   Cover pointer and keyboard paths, disabled behavior, focus, reorder/removal,
+   stable identities, selection semantics, narrow layout, text scale, and idle
+   settlement. Add a seeded regression and verify it fails before its fix.
+   Use `testui.pattern_check` only when the published semantic contract matches
+   a supported pattern.
+3. Use native screenshots for visual judgments. Inspect the actual window in
+   light and dark appearance, compact and desktop sizes, focus, disabled state,
+   and increased text scale. TestUI geometry and paint checks do not prove GPU
+   rasterization, native DPI, platform focus, IME, or a physical screen reader.
+4. When performance or unexpected work matters, capture existing frame/runtime
+   diagnostics and explain description, layout, paint, allocation, and idle
+   behavior. Do not add counters or runtime APIs just to make an example look
+   measurable.
+5. Record concrete API or documentation gaps with the smallest reproduction.
+   Keep consumer code on public APIs; do not reach into runtime storage or add a
+   second event loop, component lifecycle, theme engine, or framework.
+
+## Complete source map
+
+- `docs/recipes.md` — control, layout, overlay, theme, motion and interaction
+  recipes, with links to runnable source.
+- `docs/component-authoring.md` — responsibility split, component contract,
+  extraction rule, complete Select and segmented-control examples.
+- `docs/layout.md` — problem-first layout guide and runnable specimens.
+- `examples/08_control_gallery/` — built-in controls, themes, captured custom
+  interactions, accessibility actions, motion and native review flags.
+- `examples/12_custom_segmented_control/` — complete third-party control with
+  stable semantic identity, two presentations, theme contract and tests.
+- `examples/18_composable_select_parts/` — complete public-API Select parts
+  implementation and interaction tests.
+- `examples/08_control_gallery/alikit_showcase.odin` and its README — runnable
+  consumer usage against the pinned AliKit packages; follow the consumer lock
+  before copying any AliKit source.
+- `testui/README.md` and `docs/reference.md` — deterministic harness and
+  semantic/pattern-check contracts.
+- `docs/validation/issue-181-control-gallery-2026-12-01.md` — native Gallery
+  screenshots and capture method; `docs/application-mutation-diagnostics.md`
+  — runtime work diagnosis.
+- AliKit component pages and source — optional components at the consumer's
+  pinned AliKit revision. Do not use a moving checkout as a version contract.
