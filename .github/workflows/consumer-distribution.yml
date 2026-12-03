@@ -126,6 +126,7 @@ jobs:
           alicorn_build_pinned_macos_sdl shared "$RUNNER_TEMP/alicorn-sdl"
           {
             printf 'ALICORN_SDL_LINK_FLAGS=-L%s/lib\n' "$ALICORN_MACOS_SDL_PREFIX"
+            printf 'PKG_CONFIG_PATH=%s/lib/pkgconfig%s\n' "$ALICORN_MACOS_SDL_PREFIX" "${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
             printf 'SDL_RUNTIME=%s\n' "$ALICORN_MACOS_SDL_RUNTIME"
             printf 'SDL_LICENSE=%s\n' "$ALICORN_MACOS_SDL_LICENSE"
             printf 'ALICORN_SDL_RUNTIME_PROVIDER=pinned-source\n'

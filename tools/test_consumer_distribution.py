@@ -270,6 +270,14 @@ class ConsumerSelectionTests(unittest.TestCase):
 
 
 class PublicToolingTests(unittest.TestCase):
+    def test_macos_consumer_uses_pinned_sdl_pkg_config_metadata(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        workflow = (root / ".github/workflows/consumer-distribution.yml").read_text(encoding="utf-8")
+        self.assertIn(
+            'printf \'PKG_CONFIG_PATH=%s/lib/pkgconfig%s\\n\' "$ALICORN_MACOS_SDL_PREFIX"',
+            workflow,
+        )
+
     def test_shared_webgpu_runtime_pin_matches_the_migration_record(self) -> None:
         root = pathlib.Path(__file__).resolve().parents[1]
         record = (root / "dependencies/webgpu-toolchain.md").read_text(encoding="utf-8")
