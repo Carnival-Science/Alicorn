@@ -93,14 +93,15 @@ Validation on the merged tree:
   test/build stages, including the 642-test runtime suite and native host/UI
   tests. Existing compiler stack-size and test-allocation warnings were
   reported; they did not fail the suite.
-- Punks built against merged Alicorn with the pinned compiler and completed a
-  no-audio Vulkan listing smoke on the RTX 2080 SUPER. This is not visual or
-  waveform-playback acceptance; details are in the
-  [Punks Windows follow-up](punks-webgpu-consumer-windows-2026-12-03.md).
+- Punks built against merged Alicorn with the pinned compiler, passed the
+  no-audio Vulkan listing smoke, and then passed a live Windows visual check of
+  waveform rendering, seeking, and play/pause on the RTX 2080 SUPER. Audible
+  output, folder switching, resize, and idle shutdown remain unverified; details
+  are in the [Punks Windows follow-up](punks-webgpu-consumer-windows-2026-12-03.md).
 - All five hosted workflows passed on merged candidate `da334ba` (2026-12-03):
   Windows and macOS foundation, native packaging, browser Chromium feasibility,
   and icon reproducibility. See the
   [workflow record](webgpu-ci-merged-candidate-2026-12-03.md).
 
-Phase 4 remains in progress, Phase 5 has not started, and visible Punks
-rendering plus physical macOS/Linux and clean-machine acceptance remain open.
+Phase 4 remains in progress and Phase 5 has not started. Physical macOS/Linux,
+audible Punks output, and clean-machine acceptance remain open.

@@ -64,21 +64,30 @@ the older December 2 executable.
   `punks_smoke complete true audio false builds 7 revision 6`. The captured
   log is `out/punks-webgpu-pinned-2026-12-03/punks-smoke-no-audio.log`.
 
-This completes the pinned-compiler build and consumer smoke. It still does not
-validate visible presentation: the smoke reports no present intervals or
-presented-frame count, and no screenshot was obtained. Waveform rendering,
-audio playback/update, interactive file browsing, and visual review remain open.
+The no-audio smoke itself does not validate presentation. A separate native
+visual review of this pinned executable was completed on Windows:
+
+- The runtime selected Vulkan `DiscreteGPU` on the NVIDIA GeForce RTX 2080 SUPER
+  (driver 595.97).
+- The existing `december 2022` library opened with seven results. Selecting
+  `monster_cat_2.mp3` rendered its 12.55-second waveform and the player showed
+  `Playing` while its playhead advanced.
+- Clicking the waveform moved the playhead and paused the player; Play resumed
+  from that position, and Pause stopped it again. The application remained
+  responsive, and the window was left open paused for review.
+
+This verifies visible Vulkan presentation and the basic waveform/transport
+interaction for the pinned consumer build. The screenshot was inspected live
+but was not saved as a repository artifact. Audible output was not independently
+confirmed.
 
 ## Remaining acceptance
 
 - The smoke log has no total presented-frame assertion. Its live-resize counter
   is zero because no resize interaction occurred, so it is not pixel or
-  presentation evidence.
-- A normal interactive launch created a native `Punks` window, but the Windows
-  Computer Use helper did not expose it through its targetable window list; no
-  screenshot or visual review was obtained.
-- The no-audio smoke does not validate waveform playback or audio-backed
-  waveform updates.
-- Complete a visible D3D12/Vulkan run that verifies file browsing, waveform
-  rendering/playback, interaction, and idle shutdown. Punks source changes
-  remain uncommitted and outside this Alicorn branch.
+  presentation evidence; the separate visual review above provides the visible
+  frame evidence.
+- The visual review used an already-open library and one short MP3. Folder
+  switching, longer playback, audible output, resize, and idle shutdown remain
+  unverified.
+- Punks source changes remain uncommitted and outside this Alicorn branch.

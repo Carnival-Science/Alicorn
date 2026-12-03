@@ -21,6 +21,9 @@ Windows Scratchpad interactive parity and performance are validated, and
 packaged WebGPU examples launch on Windows D3D12 and Vulkan. A second Windows
 package statically links wgpu-native with the shared AccessKit DLL and passed
 an empty-working-directory D3D12 smoke on the RTX 2080 SUPER. The upstream
+Punks' pinned Windows build now also visibly rendered a waveform on Vulkan and
+responded to seek and play/pause on the RTX 2080 SUPER; audible output is not
+confirmed. The dated consumer record describes remaining checks. The upstream
 2026-12-02 macOS arm64 CI run also passed WebGPU readback, resize, and packaged
 empty-directory launch checks on Apple's paravirtual runner; this predates the
 current package candidate. Commit `86e3767` adds a macOS static-wgpu package lane

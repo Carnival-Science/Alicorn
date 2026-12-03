@@ -13,14 +13,17 @@ candidate completed successfully:
 | WebGPU feasibility (browser) | Passed; Chromium headless browser readback and shared-renderer showcase | [47122402154](https://github.com/Carnival-Science/Alicorn/actions/runs/47122402154) |
 | Icon asset reproducibility | Passed | [47122402050](https://github.com/Carnival-Science/Alicorn/actions/runs/47122402050) |
 
-These are hosted workflow results for this source candidate. They do not replace
-interactive visual review of Punks, physical-device validation on every
-supported platform, assistive-technology and browser IME checks, device-loss
-recovery, or clean-machine packaging acceptance.
+The pinned Windows Punks consumer was also reviewed live on Vulkan: its
+waveform rendered, seek moved the playhead, and play/pause responded. The review
+did not confirm audible output. Hosted workflow results and this single
+consumer session do not replace physical-device validation on every supported
+platform, assistive-technology and browser IME checks, device-loss recovery,
+or clean-machine packaging acceptance.
 
 ## Migration gate
 
-Phase 4 remains in progress. The pinned Odin Windows Punks build and Vulkan
-directory-listing smoke pass, but no visible presentation or audio-backed
-waveform review was captured. Phase 5 (removing SDL_GPU as the supported
-renderer) has not started; SDL_GPU remains the production reference/default.
+Phase 4 remains in progress. The pinned Odin Windows Punks build, Vulkan
+directory-listing smoke, and visible waveform/transport review pass; audible
+output and the remaining platform/packaging gates are open. Phase 5 (removing
+SDL_GPU as the supported renderer) has not started; SDL_GPU remains the
+production reference/default.
