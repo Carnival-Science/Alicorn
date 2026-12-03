@@ -108,18 +108,35 @@ the seven-result directory enumeration, and reported
 
 This establishes consumer initialization and directory enumeration on D3D12,
 not visible presentation. The D3D12 smoke reported zero present intervals; the
-live waveform reviews used Vulkan. A separate `punks.exe --backend=d3d12`
-interactive launch was requested, but the computer-use window bridge did not
-expose its window or runtime output. Its backend selection and presentation
-were therefore not confirmed.
+live waveform reviews used Vulkan. Interactive D3D12 presentation was verified
+later; see the follow-up below.
 
 ## Remaining acceptance
 
 - Neither smoke log has a total presented-frame assertion. The D3D12 run
   reported zero present intervals; its live-resize counter is zero because no
-  resize interaction occurred on that backend.
+  resize interaction occurred during that smoke.
 - Vulkan visual evidence covers the WAV library, waveform selection, maximize
   redraw, and (in the earlier review) seek/play/pause. Folder switching, longer
-  playback, audible output, D3D12 visual rendering/resize, and idle shutdown
-  remain unverified.
+  playback, audible output, D3D12 drag-resize/live-present metrics, and idle
+  shutdown remain unverified. D3D12 waveform rendering, seeking, and maximize
+  redraw are covered by the follow-up below.
 - Punks source changes remain uncommitted and outside this Alicorn branch.
+
+## Interactive D3D12 follow-up (2026-12-03)
+
+The earlier statement that the interactive D3D12 window could not be inspected
+has been superseded. Launched the pinned consumer executable with an explicit
+D3D12 request and the generated `smoke-media` fixture. Its console reported a
+successful device callback and `backend=D3D12 type=DiscreteGPU` on the NVIDIA
+GeForce RTX 2080 SUPER, driver 595.97; directory enumeration completed.
+
+The targetable Punks window displayed `tone.wav` (47.0 KB, 0.50 seconds).
+Selecting it rendered a visible waveform. Clicking the waveform moved the
+paused playhead to 0.35 seconds, and maximizing the window redrew the waveform
+and seek marker at the new size. No playback was started, so audible output and
+sustained playback remain unverified. The visual result was inspected live and
+is not saved as a repository screenshot.
+
+This verifies D3D12 waveform presentation, seeking, and maximize redraw. It
+does not provide a total presented-frame assertion or live drag-resize metrics.
