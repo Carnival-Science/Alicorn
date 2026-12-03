@@ -32,6 +32,11 @@ matrix.
   `ba6a84b22abf05827792352b859a573ddca5c25c7fd1743ca9194609b11fec01`,
   installed by `tools/setup_linux_odin.sh` and checked for version
   `dev-2026-12-nightly:709b1cf`.
+- Browser CI automation: Playwright `1.65.2`. The browser workflow installs
+  this exact package version; its Chromium install is therefore tied to the
+  corresponding Playwright browser revision rather than a moving `latest`.
+  The 2026-12-03 hosted run used Chromium revision `1255` / Chrome for Testing
+  `159.0.8154.6`.
 
 Official package documentation says wgpu-native supplies native platforms and
 Odin's WGPU JS wrapper calls browser WebGPU on WASM. It lists `js_wasm32` and

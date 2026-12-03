@@ -146,7 +146,7 @@ jobs:
 
       - name: Install Playwright Chromium
         run: |
-          npm install --prefix "$RUNNER_TEMP/playwright" playwright@latest
+          npm install --prefix "$RUNNER_TEMP/playwright" playwright@1.65.2
           "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" --version
           "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
 
