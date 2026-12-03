@@ -138,12 +138,11 @@ or text scale.
 - **#261:** Continue external consumer acceptance. A fresh consumer should
   verify the pinned skill/docs bundle and a fully delivered modifier-aware
   interaction path before the skill's impact is treated as established.
-- **#281:** No source consumer archive or inclusion manifest exists in this
-  checkout, so no package contents could be updated. When #281 defines that
-  bundle, include the version-matched skill, public reference, recipes,
-  component-authoring and layout guides, complete examples, and their tests;
-  leave research captures and trial-only task artifacts out of the consumer
-  payload.
+- **#281:** The reduced consumer archive has now been coordinated with this
+  trial. It includes the version-matched skill, component-authoring guide, and
+  complete Alicorn-only examples 12 and 18 with their five focused test files.
+  The Control Gallery remains in the full repo because it imports optional
+  AliKit; research captures and trial-only task artifacts remain excluded.
 - **#286:** Track keyboard modifier propagation as the single concrete API gap
   found. No framework changes are part of this experiment.
 

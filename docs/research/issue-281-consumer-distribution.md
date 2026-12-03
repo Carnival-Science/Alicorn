@@ -165,3 +165,18 @@ Hosted Windows and macOS external-consumer jobs provide ongoing cross-platform
 acceptance; a local Windows desktop was not available for a manual launch in
 this run. WebGPU remains opt-in and is compile-checked as a browser entry
 point; no WebGPU dependency is pulled into the default SDL_GPU path.
+
+## M2 authoring material (2026-12-02)
+
+The independent #216 audio-control trial found that the repository skill and
+complete component examples should be available from the reduced source
+archive. The archive now includes the version-matched
+`.agents/skills/alicorn-odin-ui/SKILL.md`, `docs/component-authoring.md`, and
+the complete Alicorn-only `examples/12_custom_segmented_control` and
+`examples/18_composable_select_parts` packages. It includes their five focused
+`testui` test files as explicit exceptions to the general test-source filter;
+the file manifest names the examples and test exceptions. The Control Gallery
+stays in the full repository because it imports AliKit, which remains a
+separate optional dependency. Trial logs, acceptance harnesses, screenshots,
+and other `docs/validation` research artifacts remain outside the consumer
+archive.

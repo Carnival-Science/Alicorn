@@ -12,6 +12,11 @@ standard](component-authoring.md): complete copyable source, composable parts,
 styling and motion, keyboard/accessibility contracts, and `testui` conformance.
 The excerpts below are not standalone programs. Use this source map when you
 need complete imports, state, initialization, teardown, host hooks, and tests.
+The reduced consumer archive includes the complete copyable examples 12 and
+18, plus the Hello and WebGPU entry examples. Rows that point into the Control
+Gallery, other maintainer examples, or `docs/validation` describe sources in a
+full repository checkout; those files are deliberately omitted from the
+reduced archive. See [`docs/consumer.md`](consumer.md) for the exact bundle.
 
 ## Complete source map
 

@@ -14,6 +14,20 @@ import sys
 import tarfile
 
 
+AUTHORING_EXAMPLE_DIRS = (
+    "examples/12_custom_segmented_control",
+    "examples/18_composable_select_parts",
+)
+AUTHORING_EXAMPLE_TESTS = (
+    "examples/12_custom_segmented_control/main_test.odin",
+    "examples/18_composable_select_parts/main_test.odin",
+    "examples/18_composable_select_parts/pilot_test.odin",
+    "examples/18_composable_select_parts/roving_pattern_test.odin",
+    "examples/18_composable_select_parts/select_parts/select_parts_test.odin",
+)
+AUTHORING_SKILL = ".agents/skills/alicorn-odin-ui/SKILL.md"
+COMPONENT_AUTHORING_GUIDE = "docs/component-authoring.md"
+
 CONSUMER_PREFIXES = (
     "assets/fonts/",
     "assets/icons/generated/",
@@ -21,6 +35,7 @@ CONSUMER_PREFIXES = (
     "examples/01_hello/",
     "examples/16_native_webgpu_ui/",
     "examples/17_browser_webgpu_ui/",
+    *(f"{example}/" for example in AUTHORING_EXAMPLE_DIRS),
     "host/",
     "native/",
     "renderer/",
@@ -33,6 +48,7 @@ CONSUMER_PREFIXES = (
 )
 
 CONSUMER_FILES = {
+    AUTHORING_SKILL,
     "CHANGELOG.md",
     "LICENSE",
     "assets/icons/reicon/LICENSE",
@@ -44,8 +60,10 @@ CONSUMER_FILES = {
     "dependencies/patches/wgpu-native-v29.0.1.1-test-remove-d3d12-device.patch",
     "dependencies/webgpu-toolchain.md",
     "docs/choosing-alicorn.md",
+    COMPONENT_AUTHORING_GUIDE,
     "docs/consumer.md",
     "docs/guide.md",
+    "docs/application-mutation-diagnostics.md",
     "docs/layout.md",
     "docs/icon-assets.md",
     "docs/recipes.md",
@@ -53,6 +71,7 @@ CONSUMER_FILES = {
     "docs/themes.md",
     "docs/unicode-font-fallback.md",
     "docs/webgpu-migration.md",
+    *AUTHORING_EXAMPLE_TESTS,
     "native/sdl_gpu/text_input_test.odin",
     "tests/paint_reference/paint_reference.odin",
     "third_party/windows_caption/LICENSE",
@@ -196,6 +215,12 @@ def build_consumer_archive(root: pathlib.Path, revision: str, output: pathlib.Pa
     commit_time = int(git_text(root, "show", "-s", "--format=%ct", resolved_revision))
     files = source_files(root, resolved_revision)
     payload = consumer_payload(files)
+    included_authoring_examples = [
+        example
+        for example in AUTHORING_EXAMPLE_DIRS
+        if any(path.startswith(f"{example}/") for path in files)
+    ]
+    included_authoring_tests = [path for path in AUTHORING_EXAMPLE_TESTS if path in files]
     manifest = {
         "schema": 1,
         "distribution": "alicorn-consumer-source",
@@ -214,8 +239,15 @@ def build_consumer_archive(root: pathlib.Path, revision: str, output: pathlib.Pa
             "excludedTestSources": {
                 "pattern": "*_test.odin",
                 "requiredCompilerSupport": ["native/sdl_gpu/text_input_test.odin", "tests/paint_reference/paint_reference.odin"],
+                "includedAuthoringExampleTests": included_authoring_tests,
             },
             "unicodeCompileData": "Only files loaded by production Runa sources",
+            "includedAuthoringExamples": {
+                "directories": included_authoring_examples,
+                "testFiles": included_authoring_tests,
+                "skill": AUTHORING_SKILL if AUTHORING_SKILL in files else None,
+                "componentGuide": COMPONENT_AUTHORING_GUIDE if COMPONENT_AUTHORING_GUIDE in files else None,
+            },
             "excludedMaintainerTrees": ["benchmarks", "docs/benchmarks", "docs/research", "docs/validation", "tests except paint_reference/paint_reference.odin"],
         },
     }
