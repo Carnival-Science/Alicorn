@@ -8,10 +8,11 @@ index.
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
 on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 — In progress.
 The migration branch includes `master` through `7656298`, merged as `ce2b1e8`.
-The current branch head is `598966e`, a documentation-only update; the latest
-tested renderer/host code is `2131773`. On exact-tip runs, hosted Windows,
-Linux/lavapipe, Chromium, Windows packaging, and Windows/Linux consumer checks
-pass; macOS foundation, Metal, package, and consumer jobs remain queued. The Chromium smoke
+At validation snapshot `d954cd7`, the latest tested renderer/host code was
+`2131773`; later branch commits changed validation documentation only. Hosted
+Windows, Linux/lavapipe, Chromium, icon reproducibility, Windows packaging,
+and Windows/Linux consumer checks passed on that snapshot. macOS foundation,
+Metal, package, and consumer jobs were queued. The Chromium smoke
 validates clipboard round trips and Unicode composition. Its canvas resize test
 requires a surface reconfiguration and queue submission after each action, and
 rejects a blank canvas. See the

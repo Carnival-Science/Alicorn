@@ -1,9 +1,33 @@
 # WebGPU hosted checks — migration continuation, 2026-12-03
 
-## Documentation-only branch head — `598966e`
+## Latest validation snapshot — `d954cd7`
 
-The current branch head `598966effcbc5dcd7cd3d2be521c56cff2411f31` changes
-validation documentation only. The latest tested renderer/host code remains
+Branch head at the time of the check:
+`d954cd70daa9f5ca97ff71db2e3c17791a42374d`. This commit only updated
+validation documentation; the latest tested renderer/host code remained
+`213177367399a67389c26f1a8b082e5ac1c1f9ea`.
+
+Hosted checks checked on 2026-12-03:
+
+| Workflow | Result | Evidence |
+| --- | --- | --- |
+| Alicorn foundation (Windows) | Passed | [PR run 47195970911](https://github.com/Carnival-Science/Alicorn/actions/runs/47195970911), including D3D12 readbacks and native WebGPU/multiwindow steps. |
+| WebGPU feasibility (Linux) | Passed | [PR run 47195970801](https://github.com/Carnival-Science/Alicorn/actions/runs/47195970801), including lavapipe and native WebGPU readbacks. |
+| WebGPU feasibility (browser) | Passed | [PR run 47195970598](https://github.com/Carnival-Science/Alicorn/actions/runs/47195970598) on Chromium ANGLE/SwiftShader (software WebGPU). |
+| Icon asset reproducibility | Passed | [PR run 47195970732](https://github.com/Carnival-Science/Alicorn/actions/runs/47195970732). |
+| Native packaging | Windows passed; macOS queued | [PR run 47195970807](https://github.com/Carnival-Science/Alicorn/actions/runs/47195970807). |
+| Consumer source distribution | Archive, Windows, Linux passed; macOS queued | [PR run 47195970802](https://github.com/Carnival-Science/Alicorn/actions/runs/47195970802). |
+| Alicorn foundation (macOS) | Queued | [PR run 47195970666](https://github.com/Carnival-Science/Alicorn/actions/runs/47195970666). |
+| WebGPU feasibility (macOS arm64) | Queued | [PR run 47195970626](https://github.com/Carnival-Science/Alicorn/actions/runs/47195970626). |
+
+The queued macOS jobs are not counted as passes. No renderer or host code
+changed after the tested code candidate.
+
+## Earlier documentation-only snapshot — `598966e`
+
+At that earlier snapshot, branch head
+`598966effcbc5dcd7cd3d2be521c56cff2411f31` changed validation documentation
+only. The latest tested renderer/host code was
 `213177367399a67389c26f1a8b082e5ac1c1f9ea`.
 
 Exact-tip hosted status checked on 2026-12-03:
