@@ -67,3 +67,38 @@ completion: SDL_GPU remains the default renderer; the browser/desktop parity,
 physical-platform, device-loss, and Punks visible-smoke gates remain open. The
 local compiler is older than the supported CI pin, so hosted results on the
 current `dev-2026-12` toolchain are the next integration check.
+
+## Latest master refresh and pinned consumer smoke (2026-12-03)
+
+The previous section records the first integration at `5934eaa` and is
+historical. Alicorn `master` later advanced by 19 commits through
+`8d5221d1800c44cfab9dccb7cc22b9cc7e46a168`, including runtime retention and
+semantic-sync work, AccessKit distribution changes, consumer onboarding, and
+new validation records. They were merged into the migration branch as
+`a601ef4dc5a9f216b0d21dcde93954dec6ebbe4c`. Three packaging conflicts were
+resolved by retaining both the migration's WebGPU manifest/linkage logic and
+master's newer AccessKit extraction/provenance handling. The deterministic
+consumer archive fixture keeps byte-exact writes while covering the newly
+included authoring skill and example files.
+
+Validation on the merged tree:
+
+- `python -m unittest tools.test_consumer_distribution tools.test_package_macos`
+  — 31 tests passed. The sandbox denied Python's private Windows tempfile ACL,
+  so this focused run used normal test-process permissions after sandboxed
+  attempts failed during temporary-directory setup.
+- `tools/test.ps1 -Odin out/odin-dev-2026-12/sdk/dist/odin.exe` — passed with
+  exit code 0. The run used pinned Odin `dev-2026-12-nightly:709b1cf`, verified
+  the AccessKit C ABI and external consumer, and completed all Alicorn
+  test/build stages, including the 642-test runtime suite and native host/UI
+  tests. Existing compiler stack-size and test-allocation warnings were
+  reported; they did not fail the suite.
+- Punks built against merged Alicorn with the pinned compiler and completed a
+  no-audio Vulkan listing smoke on the RTX 2080 SUPER. This is not visual or
+  waveform-playback acceptance; details are in the
+  [Punks Windows follow-up](punks-webgpu-consumer-windows-2026-12-03.md).
+- Hosted validation for the exact merged head is being refreshed separately;
+  earlier green runs remain evidence for their recorded candidate only.
+
+Phase 4 remains in progress, Phase 5 has not started, and visible Punks
+rendering plus physical macOS/Linux and clean-machine acceptance remain open.

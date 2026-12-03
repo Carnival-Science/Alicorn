@@ -10,6 +10,12 @@ matrix.
 - Odin compiler baseline: official `dev-2026-12` release, reporting
   `dev-2026-12-nightly:709b1cf` (Windows CI via `laytan/setup-odin`; macOS
   arm64 and Linux x64 via the verified bootstrap scripts).
+- Official Windows x64 compiler archive:
+  [`odin-windows-amd64-dev-2026-12.zip`](https://github.com/odin-lang/Odin/releases/tag/dev-2026-12),
+  SHA-256 `d2eb99e47200927217e45a7be8de807178bf635111ff43041795290fa2ddaea8`.
+  This archive was downloaded and hash-verified locally on 2026-12-03, then
+  installed side-by-side under `out/`; the existing `C:\odin` installation was
+  not replaced.
 - Odin `vendor:wgpu`/`vendor:wgpu/sdl3glue`: binding revision shipped with that
   compiler; its package documentation identifies wgpu-native `v29.0.1.1`.
 - Native WebGPU implementation: wgpu-native `v29.0.1.1`, release commit

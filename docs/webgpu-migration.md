@@ -7,7 +7,9 @@ index.
 
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
 on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 — In progress.
-On migration candidate `f3260f1`, hosted browser feasibility, Windows and
+The migration branch now includes latest `master` through merge `a601ef4`
+(`8d5221d`); hosted checks for that exact merged head are being refreshed.
+The previous green cross-platform run was on candidate `f3260f1`, where hosted browser feasibility, Windows and
 macOS foundation, native packaging, and icon reproducibility workflows all
 passed on 2026-12-03. See the
 [cross-platform hosted validation](validation/webgpu-ci-crossplatform-2026-12-03.md).
@@ -43,7 +45,7 @@ earlier candidate. They passed for `f3260f1` in hosted run
 [`47043482431`](https://github.com/Carnival-Science/Alicorn/actions/runs/47043482431);
 this remains hosted-runner evidence, not physical Mac GPU evidence. The focused
 Windows packaging regression and 22 Python packager tests passed locally.
-Sustained production dogfooding, Punks,
+Sustained production dogfooding, Punks visual/waveform acceptance,
 physical macOS/Linux sessions, and clean-machine distribution validation
 remain outstanding.
 Phase 5 (SDL_GPU removal) has not started.
@@ -167,17 +169,13 @@ native WebGPU host.
 
 Punks remains a partial downstream WebGPU gate. On 2026-12-03, the isolated
 local `codex/webgpu-validation` candidate (`4813c1a`, with three uncommitted
-Punks frontend edits) was rebuilt against this migration branch and completed
-its no-audio file-list/select/search/idle smoke on the RTX 2080 SUPER using
-Vulkan. The visible presentation and waveform path are still unverified: the
-smoke has no presented-frame assertion, and the desktop automation helper could
-not expose the app window for a screenshot. The build used local Odin
-`dev-2026-11-nightly:08539cd`, older than the migration's pinned
-`dev-2026-12-nightly:709b1cf`; repeat the consumer build with the pinned
-compiler and complete a visible run with waveform playback before counting
-Punks as accepted dogfooding. No Punks source was changed by this validation;
-the adapter remains uncommitted and does not update Punks' upstream pin or
-default branch. See the
+Punks frontend edits) was rebuilt against merged Alicorn `a601ef4` using the
+pinned Odin `dev-2026-12-nightly:709b1cf`. Its no-audio listing smoke passed on
+the RTX 2080 SUPER using Vulkan. The visible presentation, waveform playback,
+and audio-backed update path remain unverified: the smoke has no presented-frame
+assertion, and the desktop automation helper could not expose the app window
+for a screenshot. No Punks source was changed by this validation; it does not
+update Punks' upstream pin or default branch. See the
 [Punks Windows follow-up](validation/punks-webgpu-consumer-windows-2026-12-03.md),
 the earlier [Punks consumer validation](validation/punks-webgpu-consumer-windows-2026-12-02.md),
 and the

@@ -39,6 +39,36 @@ returned an incomplete-smoke result. The corrected invocation above passes.
 This does not by itself explain the separate 45-second timeout recorded for
 the older December 2 executable.
 
+## Pinned compiler follow-up against latest master (2026-12-03)
+
+- Alicorn migration source: merge commit `a601ef4dc5a9f216b0d21dcde93954dec6ebbe4c`,
+  which integrates the latest `master` commit
+  `8d5221d1800c44cfab9dccb7cc22b9cc7e46a168`.
+- Odin: official `dev-2026-12-nightly:709b1cf`; the Windows x64 archive
+  SHA-256 was verified as
+  `d2eb99e47200927217e45a7be8de807178bf635111ff43041795290fa2ddaea8`.
+- Punks source remains `codex/webgpu-validation` at
+  `4813c1adcfabfa65d68aa3d7954f23c12a891e27`. Three pre-existing uncommitted
+  Punks frontend edits were preserved; this work did not modify or commit the
+  Punks checkout.
+- The pinned compiler built the Punks Odin frontend against this Alicorn
+  checkout, Punks' `vendor/alicorn-kit`, the pinned AccessKit arguments, and
+  Punks' existing `target/debug/punks_caliber.dll`, with
+  `-define:WGPU_SHARED=true`.
+- Output: `out/punks-webgpu-pinned-2026-12-03/punks.exe` (10,028,544 bytes),
+  SHA-256 `fcd6f20be7963fe16ae3e2615b7007880bdeee4dfc23e2f12fb989a59feeb1d8`,
+  alongside `SDL3.dll`, `wgpu_native.dll`, and `punks_caliber.dll`.
+- `punks.exe --smoke --no-audio --folder <smoke-media>` exited 0 on the
+  NVIDIA GeForce RTX 2080 SUPER (driver 595.97), selecting Vulkan DiscreteGPU.
+  The WAV directory enumeration completed and the app reported
+  `punks_smoke complete true audio false builds 7 revision 6`. The captured
+  log is `out/punks-webgpu-pinned-2026-12-03/punks-smoke-no-audio.log`.
+
+This completes the pinned-compiler build and consumer smoke. It still does not
+validate visible presentation: the smoke reports no present intervals or
+presented-frame count, and no screenshot was obtained. Waveform rendering,
+audio playback/update, interactive file browsing, and visual review remain open.
+
 ## Remaining acceptance
 
 - The smoke log has no total presented-frame assertion. Its live-resize counter
@@ -49,7 +79,6 @@ the older December 2 executable.
   screenshot or visual review was obtained.
 - The no-audio smoke does not validate waveform playback or audio-backed
   waveform updates.
-- Rebuild with the migration-pinned Odin compiler, then complete a visible
-  D3D12/Vulkan run that verifies file browsing, waveform rendering/playback,
-  interaction, and idle shutdown. Punks source changes remain uncommitted and
-  outside this Alicorn branch.
+- Complete a visible D3D12/Vulkan run that verifies file browsing, waveform
+  rendering/playback, interaction, and idle shutdown. Punks source changes
+  remain uncommitted and outside this Alicorn branch.

@@ -10,13 +10,12 @@ the current project status.
   and icon-reproducibility workflows for migration candidate `f3260f1`, with
   the physical-device and clean-machine limits called out.
 - [Punks WebGPU consumer follow-up — Windows (2026-12-03)](punks-webgpu-consumer-windows-2026-12-03.md)
-  — current Alicorn source builds the local Punks WebGPU candidate and its
-  fixture-backed Vulkan smoke passes; visible waveform rendering and the pinned
-  Odin compiler remain unverified.
+  — the local Punks WebGPU candidate builds with pinned Odin and its
+  fixture-backed Vulkan listing smoke passes; visible waveform rendering and
+  playback remain unverified.
 - [WebGPU migration branch integration — Windows (2026-12-03)](webgpu-migration-merge-windows-2026-12-03.md)
-  — latest `origin/master` integration, local full-suite and `js_wasm32`
-  package validation, the two native-only test build guards, and remaining
-  hosted/physical acceptance limits.
+  — latest `origin/master` integration, pinned-toolchain full-suite and Punks
+  smoke, and remaining hosted/physical acceptance limits.
 
 ## Current acceptance and platform limits
 
