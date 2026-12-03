@@ -97,3 +97,13 @@ runtime_scratch_reset :: proc(rt: ^Runtime) {
 	rt.allocation_stats.scratch_requested_bytes_epoch = 0
 	rt.allocation_stats.scratch_resets += 1
 }
+
+// persistent_free_object frees one object allocated with new(T) from the
+// persistent allocator and reports its size. A plain free passes no size, so
+// the tracking allocator counted the call but never subtracted the object's
+// bytes from persistent_requested_bytes_live, which then grew with every
+// retired node even though the memory was released.
+persistent_free_object :: proc(rt: ^Runtime, object: ^$T) {
+	if rt == nil || object == nil { return }
+	mem.free_with_size(object, size_of(T), rt.persistent_allocator)
+}

@@ -1173,7 +1173,7 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 	text_run_destroy(&node.text_run)
 	clear_text_composition(node, rt.persistent_allocator)
 	release_node_strings(node, rt.persistent_allocator)
-	free(node, allocator=rt.persistent_allocator)
+	persistent_free_object(rt, node)
 	rt.stats.nodes_retired += 1
 	record_trace(rt, .Retire, id, "retained subtree disappeared")
 }
@@ -1648,7 +1648,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 		text_run_destroy(&node.text_run)
 		clear_text_composition(node, rt.persistent_allocator)
 		release_node_strings(node, rt.persistent_allocator)
-		free(node, allocator=rt.persistent_allocator)
+		persistent_free_object(rt, node)
 	}
 	delete(rt.nodes)
 	delete(rt.region_appearance_revisions)
@@ -1665,7 +1665,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	if rt.motion_owners != nil {
 		for _, owner in rt.motion_owners {
 			if owner.style_transition != nil {
-				free(owner.style_transition, allocator=rt.persistent_allocator)
+				persistent_free_object(rt, owner.style_transition)
 			}
 		}
 		delete(rt.motion_owners)
@@ -1681,7 +1681,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	delete(rt.interaction_semantic_actions)
 	delete(rt.interaction_after_frame)
 	delete(rt.dispatching_after_frame)
-	for _, state in rt.restore_controls { free(state, allocator=rt.persistent_allocator) }
+	for _, state in rt.restore_controls { persistent_free_object(rt, state) }
 	delete(rt.restore_controls)
 	delete(rt.measure_states)
 	when MEASURE_REQUEST_TRACE_ENABLED { delete(rt.measure_request_trace.Events) }

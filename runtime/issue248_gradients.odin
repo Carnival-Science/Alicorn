@@ -315,7 +315,7 @@ issue248_gradients_destroy :: proc(rt: ^Runtime) {
 	delete(state.definitions)
 	delete(state.reference_counts)
 	delete(state.owners)
-	free(state, allocator=rt.persistent_allocator)
+	persistent_free_object(rt, state)
 	rt.issue248_gradients = nil
 }
 
