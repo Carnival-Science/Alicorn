@@ -95,7 +95,33 @@ def main() -> int:
     odin = args.odin or shutil.which("odin")
     if not odin:
         parser.error("Odin was not found; pass --odin PATH")
+    odin_requested_path = str(pathlib.Path(odin).absolute())
     odin = str(pathlib.Path(odin).resolve())
+
+    if sys.platform == "darwin":
+        # Homebrew commonly exposes Odin as a symlink from bin/ while the
+        # compiler's vendored dylibs live under Cellar/libexec/. The WebGPU
+        # RPATH must be based on Odin's reported root, not the symlink parent.
+        common = root / "tools" / "common.sh"
+        rpath_script = (
+            f'. "{common}"; '
+            'alicorn_macos_shared_wgpu_flags "$1"'
+        )
+        rpath = subprocess.run(
+            ["bash", "-c", rpath_script, "alicorn-wgpu-rpath-test", odin_requested_path],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        if rpath.returncode != 0:
+            raise RuntimeError(f"Could not resolve Odin's WebGPU RPATH:\n{rpath.stderr}")
+        expected_wgpu_root = pathlib.Path(
+            subprocess.run([odin_requested_path, "root"], text=True, capture_output=True, check=True).stdout.strip()
+        ) / "vendor" / "wgpu" / "lib"
+        if str(expected_wgpu_root) not in rpath.stdout:
+            raise RuntimeError(
+                f"Odin's WebGPU RPATH does not use its distribution root: {rpath.stdout.strip()}"
+            )
 
     is_windows = os.name == "nt"
     if is_windows:
