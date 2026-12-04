@@ -87,8 +87,11 @@ arguments; the runners pass them for you.
 5. **Overlays.** Open the dialog and press Escape; focus returns to its opener.
    Post a notice, then tick **Use the treatment's notice card**.
 6. **Motion & themes.** Turn a knob in any of the three preview cards and
-   watch the others follow, then choose **Use**. Tick **Reduce motion** to see
-   indicators snap.
+   watch the others follow, then choose **Use**. On the Motion & themes page,
+   switch between Ember's inherited sans-serif, Paper's Newsreader display and
+   italic caption, and Hardware's Atkinson Mono treatment. The text identity,
+   focus, semantics, and application values remain stable. Tick **Reduce
+   motion** to see indicators snap.
 7. **Components.** The AliKit Segmented Control, Radio Group, Progress, Notices
    card and Dialog, restyled by the active treatment.
 
@@ -100,6 +103,7 @@ and Primary+R reloads `theme.json` from the native View menu.
 
 | Capability | Where | API status |
 |---|---|---|
+| Theme-bound Display family and authentic italic specimen (Paper: Newsreader; Hardware: Atkinson Mono) | [`treatments.odin`](treatments.odin), [`motion_themes.odin`](motion_themes.odin), [`assets/fonts/newsreader/`](assets/fonts/newsreader/) | Stable: `Font_Family`, `Style_Theme.font_families`, `Text_Style.slant` |
 | Treatment themes: palette, Button recipes, control metrics, motion policy | [`treatments.odin`](treatments.odin) `gallery_treatment_theme` | Stable: `Style_Theme`, `style_theme_register` |
 | Typed treatment specs: type roles, density, corners, anatomy | [`treatments.odin`](treatments.odin) `Treatment_Spec` | Application code (plain Odin struct) |
 | State transitions: eased (Ember), immediate (Paper), spring press (Hardware) | [`treatments.odin`](treatments.odin) | Stable: `Button_State_Transitions`, `Button_State_Visuals` |
@@ -123,6 +127,13 @@ and Primary+R reloads `theme.json` from the native View menu.
 | Appearance editor and its inspector | [`appearance_editor.odin`](appearance_editor.odin) | **Experimental**: #252 typed-style candidate prototype; diagnostics are behind the **Inspector** toggle |
 | AliKit components | [`alikit_showcase.odin`](alikit_showcase.odin) | External packages pinned in `dependencies.lock.json` |
 
+The Gallery embeds Newsreader regular and italic only as optional demonstration
+assets (947,348 font bytes, plus the upstream OFL license and provenance). The
+family is registered with each Runtime and remains resident until that Runtime
+is destroyed; switching away from Paper changes the theme binding but does not
+unload the registered faces. Ordinary Alicorn applications do not include these
+Gallery assets, and the reduced consumer-source archive omits the Gallery.
+
 `main.odin` owns application state, the theme compilation worker, native menus,
 smoke mode, and the after-frame hook. `shell.odin` owns the sidebar, compact
 top bar, and per-section scroll regions.
@@ -144,8 +155,9 @@ The tests cover narrow stacking, nested scrolling, the dialog's Escape and
 focus restoration, record deletion, the typed-style candidate, theme path
 resolution, the compact and sidebar shells, knob keyboard/capture/cancel,
 playhead scrubbing, XY pad capture and cancellation, identity and focus kept
-across treatment switches, and zero work once the Workbench settles. Two tests
-check that one shared value reads the same everywhere: after keyboard or drag
+across treatment switches, live Display-family changes with stable static-text
+semantics, and zero work once the Workbench settles. Two tests check that one
+shared value reads the same everywhere: after keyboard or drag
 input on any treatment card, every card's knob indicator, caption, and published
 `Slider` value agree once the frame settles, with no idle work afterwards; and
 dragging a knob through narrower and wider values never wraps a caption.
@@ -184,9 +196,6 @@ in a framework:
   take relief or gradients, so knob depth comes from layered flat circles.
 - **Split divider color (#272).** `split_divider` has no color input, and its
   paint is not resolved from the active theme.
-- **Two font roles (#274).** Only UI and Monospace exist, so treatments differ
-  in role, weight, size, and casing rather than font family; there is no
-  italic.
 - **Activation click (#275).** On Windows, the click that activates an inactive
   gallery window is not delivered to the control under the pointer.
 - **Static preset grid semantics.** The preset grid is a layout `Grid` with

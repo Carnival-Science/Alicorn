@@ -33,12 +33,64 @@ font_family_test_describe :: proc(rt: ^Runtime, theme_id: Style_Theme_ID) -> (ui
 	return
 }
 
+font_family_test_describe_weighted_italic :: proc(rt: ^Runtime, theme_id: Style_Theme_ID, weight: f32) -> (display_id: Node_ID) {
+	if !rt.invalidated { invalidate_root(rt, "font family weight regression description") }
+	ui, build := begin_frame(rt)
+	if !build { return }
+	container_begin(&ui, .Root, key=key_string("font-family-weight-root"), style=layout_style(.Column, width=360, height=80))
+	scope := style_environment_push(&ui, Style_Environment{theme=theme_id})
+	display_id = text_simple(
+		&ui, "Studio", key=key_string("font-family-weight-display"),
+		style=layout_style(width=300, height=36), font=.Display,
+		text_style=Text_Style{font_size=24, font_weight=weight, slant=.Italic},
+	)
+	style_environment_pop(&ui, scope)
+	container_end(&ui)
+	end_frame(&ui)
+	return
+}
+
 font_family_test_settle :: proc(rt: ^Runtime) {
 	for _ in 0..<5 {
 		presentation, work := begin_presentation_frame(rt)
 		if !work { break }
 		end_presentation_frame(&presentation)
 	}
+}
+
+@(test)
+test_font_family_resolves_weight_per_slant_and_settles :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0,0,400,100})
+	defer destroy_runtime(&rt)
+	if !testing.expect(t, text_engine_load_default_fonts(&rt), "built-in UI and monospace faces should load") { return }
+	static_regular := font_family_test_face(&rt, FONT_FAMILY_TEST_EMOJI)
+	variable_italic := font_family_test_face(&rt, FONT_FAMILY_TEST_UI_ITALIC)
+	static_face, static_found := text_engine_font_face(&rt.text_engine, static_regular)
+	italic_face, italic_found := text_engine_font_face(&rt.text_engine, variable_italic)
+	if !testing.expect(t, static_found && italic_found && static_face != nil && italic_face != nil &&
+		!static_face.weight_axis.available && italic_face.weight_axis.available,
+		"the fixture should pair a static regular face with a variable italic face") { return }
+	family_id := font_family_register(&rt, Font_Family{regular=static_regular, italic=variable_italic})
+	if !testing.expect(t, family_id != 0, "the static/variable faces should register as a family") { return }
+	theme := DEFAULT_STYLE_THEME
+	theme.font_families[.Display] = family_id
+	theme_id := style_theme_register(&rt, theme)
+	if !testing.expect(t, theme_id != 0, "the Display family should bind to a theme") { return }
+
+	display_id := font_family_test_describe_weighted_italic(&rt, theme_id, 600)
+	display, found := rt.nodes[display_id]
+	if !testing.expect(t, found && display != nil && display.text_run_valid,
+		"the italic Display text should produce a retained shaped run") { return }
+	if !testing.expect(t, len(display.text_run.glyphs) > 0 && display.text_run.glyphs[0].font_face == variable_italic &&
+		display.text_run.glyphs[0].font_weight == 600 && display.text_run.font_weight == 600,
+		"the variable italic face should receive the requested semibold weight even when regular is static") { return }
+	generation := display.text_run_generation
+	shape_calls := rt.text_engine.shape_calls
+	reused_id := font_family_test_describe_weighted_italic(&rt, theme_id, 600)
+	_, retained := rt.nodes[reused_id]
+	testing.expect(t, reused_id == display_id && retained && display.text_run_generation == generation &&
+		rt.text_engine.shape_calls == shape_calls,
+		"an unchanged clamped-weight description should reuse its settled shaped run")
 }
 
 @(test)

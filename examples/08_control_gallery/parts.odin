@@ -87,6 +87,7 @@ gallery_label_text :: proc(spec: Treatment_Spec, value: string) -> string {
 
 gallery_title :: proc(ctx: ^ui.UI, spec: Treatment_Spec, value: string, key: alicorn.UI_Key = alicorn.UI_Unkeyed{}) -> alicorn.Node_ID {
 	return ui.text(ctx, value, key=key, size=spec.title_size,
+		font=spec.title_font,
 		text_style=alicorn.Text_Style{font_weight=spec.title_weight, overflow=.Ellipsis})
 }
 
@@ -106,8 +107,9 @@ gallery_label :: proc(ctx: ^ui.UI, spec: Treatment_Spec, value: string, key: ali
 }
 
 gallery_caption :: proc(ctx: ^ui.UI, spec: Treatment_Spec, value: string, key: alicorn.UI_Key = alicorn.UI_Unkeyed{}) -> alicorn.Node_ID {
-	return ui.text(ctx, value, key=key, size=spec.caption_size, color=alicorn.style_color(ctx, .Muted_Text),
-		text_style=alicorn.Text_Style{overflow=.Wrap})
+	return ui.text(ctx, value, key=key, size=spec.caption_size, font=spec.caption_font,
+		color=alicorn.style_color(ctx, .Muted_Text),
+		text_style=alicorn.Text_Style{slant=spec.caption_slant, overflow=.Wrap})
 }
 
 gallery_value :: proc(ctx: ^ui.UI, spec: Treatment_Spec, value: string, key: alicorn.UI_Key = alicorn.UI_Unkeyed{},

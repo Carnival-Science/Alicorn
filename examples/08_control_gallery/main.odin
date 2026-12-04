@@ -263,6 +263,10 @@ App :: struct {
 	// Treatments: three registered themes plus their typed layout specs.
 	roles:             Gallery_Roles,
 	materials:         [3]alicorn.Material_ID,
+	display_families:  [Treatment]alicorn.Font_Family_ID,
+	newsreader_source_bytes: int,
+	newsreader_retained_bytes: i64,
+	newsreader_registered_faces: int,
 	treatment_themes:  [Treatment]alicorn.Style_Theme_ID,
 	reduce_motion:     bool,
 	text_scale:        f32, // 0 inherits the host; --text-scale= overrides for review

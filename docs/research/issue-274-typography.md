@@ -88,8 +88,8 @@ This keeps shaping invalidation and measurement invalidation aligned: only nodes
 | Theme remap reshapes and remeasures only changed role, without global font-generation reset | Passed |
 | Reused description preserves node identity while refreshing shaped metrics | Passed |
 | Retained `Node` and `Description` size budgets | Passed: 2,024 B and 728 B, respectively |
-| Full local validation | `odin test runtime`: 643 passed. Native and JS/WASM runtime checks and the UI JS/WASM check passed. `git diff --check` passed. |
-| Foundation script | `./tools/test.sh` stopped during AccessKit bootstrap: pinned `odin-accesskit` source was not present and GitHub DNS was unavailable. Native UI/host checks and hosted CI were therefore not independently run here. |
+| Full local validation at initial implementation | `odin test runtime`: 643 passed. Native and JS/WASM runtime checks and the UI JS/WASM check passed. `git diff --check` passed. |
+| Foundation script | See the review follow-up below for the exact current pin and offline-checkout mismatch. |
 
 The regression is in [`runtime/font_family_test.odin`](../../runtime/font_family_test.odin).
 The guide and API reference document the public setup sequence and ownership
@@ -100,3 +100,94 @@ runtime suite passed locally after the final family-weight and default-face
 identity regressions were added. The suite reports one existing 215-byte test
 builder leak in `test_invalidation_frontier_captures_region_and_changed_outputs`;
 that test is unrelated to typography.
+
+## Review follow-up — 2026-12-03
+
+The review identified two weight-path concerns, and the first was reproduced
+with a static regular face paired with a variable italic face. A `.Display`
+italic run requested at weight 600 had its request clamped through the static
+regular face before italic-face resolution. The retained run also recorded the
+clamped weight, so the next identical description reshaped it. The fix keeps
+the normalized requested weight as run identity and resolves each span against
+its selected face. The regression now confirms the italic variable face gets
+weight 600 and the settled identical description does not call shaping again.
+
+The Control Gallery now demonstrates actual theme consumption: Ember leaves
+`.Display` on Alicorn's built-in sans-serif face, Paper binds it to Newsreader,
+and Hardware binds it to Atkinson Hyperlegible Mono. Paper and Hardware use
+their real italic faces for the caption. Switching through all three treatments
+preserves both retained text node IDs, picker focus, static-text semantics, and
+application-owned values.
+
+### Gallery footprint and switching measurement
+
+The optional Newsreader font files are pinned with source revision, byte sizes,
+SHA-256 values, and the OFL 1.1 license in
+[`examples/08_control_gallery/assets/fonts/newsreader/README.md`](../../examples/08_control_gallery/assets/fonts/newsreader/README.md).
+Their combined embedded source payload is 947,348 bytes. They are compiled
+into the Gallery example only; they do not increase Alicorn Runtime applications
+that do not import the Gallery. The reduced consumer-source archive also omits
+the Gallery directory, so these assets do not increase its size.
+
+The Gallery records a **964,672-byte net increase in Runtime persistent
+requested allocations** while registering the two font files, two parsed faces,
+and family. Of that, 947,348 bytes are the retained font-file copies; the
+remaining 17,324 bytes are the net allocation delta for parsed face and
+registration structures. This is allocator-requested live memory, not process
+RSS or an isolated measurement of parser internals. Registered faces remain
+owned by the Runtime until destruction; changing a theme binding does not
+unload them.
+
+An optimized TestUI specimen produced seven Newsreader shape-cache entries on
+first use and remained at seven when the same family was selected again. The
+test explicitly rasterized 28 specimen glyphs through the CPU raster path,
+which allocated one 1024×1024 alpha atlas page (1,048,576 bytes) and no color
+atlas page. This is a bounded sample, not total font atlas residency. TestUI
+does not submit atlas textures to a GPU, so upload size and first presented
+frame cost remain unmeasured.
+
+Fifty-one optimized TestUI treatment-switch samples measured 14.24 ms median
+and 19.54 ms p95 for the complete Gallery description step. This includes
+application description and retained processing; it excludes native GPU
+submission, synchronization, and presentation. It is not a native frame-latency
+claim.
+
+### Follow-up validation
+
+| Check | Result |
+| --- | --- |
+| `odin test runtime` | Passed: 645 tests, including the weight/slant regression |
+| Full Control Gallery TestUI suite | Passed: 22 tests, including the family-switch and footprint fixture |
+| Optimized Gallery switch fixture | Passed: 51 samples; results above |
+| Native Gallery build | Passed with the locally cached `odin-accesskit` checkout |
+| Full `./tools/test.sh` entry point | Could not start: its dependency guard attempted to fetch pinned `odin-accesskit` revision `51b85cd3337a127eea4bad69522abc880df6b43e`, but GitHub DNS was unavailable. The local cached binding checkout is at `c66130c1b021e175a1dc2df5352f2218dea44372`, so the native build is not evidence against the exact locked dependency revision. |
+| Physical native appearance review | Unavailable: the SDL process reported `SDL_Init failed ... The video driver did not add any displays`; no native window or screenshot was produced. |
+
+The relevant test commands from the repository root were:
+
+```sh
+odin test runtime
+odin test examples/08_control_gallery \
+  -collection:alicorn="$PWD" \
+  -collection:alikit="$PWD/.deps/alicorn-kit" \
+  -collection:accesskit="$PWD/.deps/odin-accesskit" \
+  -collection:accesskit_c="$PWD/.deps/accesskit/accesskit-c-0.23.1"
+odin test examples/08_control_gallery -o:speed \
+  -collection:alicorn="$PWD" \
+  -collection:alikit="$PWD/.deps/alicorn-kit" \
+  -collection:accesskit="$PWD/.deps/odin-accesskit" \
+  -collection:accesskit_c="$PWD/.deps/accesskit/accesskit-c-0.23.1" \
+  -define:ODIN_TEST_NAMES=main.test_gallery_theme_bound_display_families_preserve_identity_focus_and_semantics
+```
+
+The native Gallery build used these Alicorn and AliKit collections, the local
+SDL3 linker flags from `pkg-config --libs sdl3`, and AccessKit's macOS static
+library from `.deps/accesskit/accesskit-c-0.23.1/lib/macos/arm64/static`. The
+tool runner could not validate the exact AccessKit source pin because it was
+not present locally and GitHub DNS was unavailable; repeating the native
+build against the exact pin remains outstanding.
+
+The native build and successful TestUI checks establish consumer integration and
+face selection. Hosted CI, an exact-pin native run, and a visual review of the
+Paper and Hardware treatments remain acceptance follow-ups; no additional
+typography API is proposed.

@@ -278,6 +278,8 @@ Text_Run :: struct {
 	font_generation: u64,
 	font:           Font_Role,
 	font_source:    Text_Font_Source,
+	// Normalized requested weight, independent of face-axis clamping. This is
+	// retained input identity; each shaped Text_Glyph stores its resolved weight.
 	font_weight:    f32,
 	style_hash:     u64,
 	overflow:       Text_Overflow,
@@ -1371,7 +1373,8 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 	font_stack_storage := text_engine_font_stack(engine, font_role, scratch_allocator, family_id)
 	if len(font_stack_storage) == 0 || size <= 0 { return }
 	font := font_stack_storage[0]
-	resolved_font_weight := text_engine_resolve_font_weight_for_font(engine, font_role, font, font_weight)
+	requested_font_weight := effective_font_weight(font_weight)
+	resolved_font_weight := text_engine_resolve_font_weight_for_font(engine, font_role, font, requested_font_weight)
 	features: []runa.Feature_Setting
 	if editable {
 		// Follow the code-editor convention: keep discretionary ligatures off
@@ -1385,7 +1388,7 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 	defer { delete(source_spans) }
 	resolved_style_spans := text_style_spans_for_run(
 		engine, normalized_value, source_spans[:], len(value), text_style_spans,
-		font_role, font_source, family_id, slant, resolved_font_weight, scratch_allocator,
+		font_role, font_source, family_id, slant, requested_font_weight, scratch_allocator,
 	)
 	defer { delete(resolved_style_spans) }
 	opts := runa.Paragraph_Opts{size=size, direction=.Auto, align=.Start, max_width=wrap_width, features=features}
@@ -1433,7 +1436,7 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 	run.font_generation = text_run_font_generation_key(engine, font_role, false)
 	run.font = font_role
 	run.font_source = font_source
-	run.font_weight = resolved_font_weight
+	run.font_weight = requested_font_weight
 	run.style_hash = text_run_style_hash(text_style_spans, family_id, slant)
 	run.overflow = overflow
 	run.ligatures_disabled = editable
