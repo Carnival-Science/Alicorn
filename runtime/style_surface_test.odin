@@ -311,6 +311,43 @@ test_semantic_surface_rejects_invalid_recipes_before_opening_container :: proc(t
 }
 
 @(test)
+test_circle_accepts_semantic_gradient_but_other_curve_paint_remains_flat :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 120, 80})
+	defer destroy_runtime(&rt)
+	material := style_material_register(&rt, Style_Material{
+		kind=.Analytic_Relief,
+		bevel_width=1,
+		bevel_strength=0.12,
+	})
+	environment := rt.style_environment
+	circle_gradient := Semantic_Surface_Style{
+		defined=true,
+		role=surface_core_color_role(.Surface),
+		shape=surface_shape_circle(),
+		gradient=surface_gradient_to(surface_core_color_role(.Accent), .Horizontal),
+	}
+	testing.expect(t, semantic_surface_style_is_valid(&rt, environment, circle_gradient),
+		"filled circles should accept the existing semantic two-stop linear gradient")
+
+	circle_relief := circle_gradient
+	circle_relief.material = material
+	testing.expect(t, !semantic_surface_style_is_valid(&rt, environment, circle_relief),
+		"circle gradients should not imply material-relief support")
+
+	arc_gradient := circle_gradient
+	arc_gradient.shape = surface_shape_arc(0, 3.14, radius=0.4)
+	arc_gradient.stroke = Paint_Stroke{color={0.8, 0.4, 0.2, 1}, width=2}
+	testing.expect(t, !semantic_surface_style_is_valid(&rt, environment, arc_gradient),
+		"an open arc stroke should reject fill-gradient semantics")
+
+	bezier_gradient := circle_gradient
+	bezier_gradient.shape = surface_shape_cubic_bezier({{0.1, 0.8}, {0.3, 0.1}, {0.7, 0.9}, {0.9, 0.2}})
+	bezier_gradient.stroke = Paint_Stroke{color={0.8, 0.4, 0.2, 1}, width=2}
+	testing.expect(t, !semantic_surface_style_is_valid(&rt, environment, bezier_gradient),
+		"an open cubic Bezier stroke should reject fill-gradient semantics")
+}
+
+@(test)
 test_semantic_surface_sidecar_is_retired_with_its_node :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 120, 80})
 	defer destroy_runtime(&rt)

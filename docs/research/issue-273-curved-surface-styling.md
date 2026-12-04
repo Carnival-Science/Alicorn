@@ -17,11 +17,12 @@ as a fill-and-stroke surface. Arc and Cubic Bezier are open, centered strokes;
 their fill is ignored. At the time of that report, all three required flat
 paint, and no extra texture, shader, pass, or scheduler was introduced.
 
-The style validator currently enforces that limit: `surface_shape_uses_flat_paint`
-returns true for Circle, Arc, and Cubic Bezier, and
-`semantic_surface_style_is_valid` rejects a gradient, material, nonzero
-physical height, or backdrop effect for those shapes. `surface_begin` records a
-diagnostic when the style is unsupported. See
+Before the bounded implementation below, the style validator enforced that
+limit: the former `surface_shape_uses_flat_paint` helper returned true for Circle, Arc, and Cubic
+Bezier, and `semantic_surface_style_is_valid` rejects a gradient, material,
+nonzero physical height, or backdrop effect for those shapes. The implementation
+relaxes only the Circle fill-gradient check; the other restrictions remain.
+`surface_begin` records a diagnostic when a style is unsupported. See
 [`paint_types.odin`](https://github.com/Carnival-Science/Alicorn/blob/0d0dd8048cbb07556887fe3493ce8e94a4c912d5/runtime/paint_types.odin#L262-L268)
 and
 [`style_surface.odin`](https://github.com/Carnival-Science/Alicorn/blob/0d0dd8048cbb07556887fe3493ce8e94a4c912d5/runtime/style_surface.odin#L120-L153).
@@ -113,13 +114,41 @@ This is a bounded extension of an existing paint contract and shared mesh path.
 Each requires additional semantics or renderer work; none should be silently
 accepted before it is actually rendered.
 
-Do not close #273 after the code change alone. Acceptance should include CPU
-mesh checks for horizontal and vertical ramps and antialias fringe, plus GPU
-readback through SDL_GPU and WebGPU at representative scales. Verify that
-gradient coordinates remain stable under clipping and owner movement, that the
-stroke stays solid, and that the ordinary flat Circle retains its existing
-vertex count and paint output. Compare retained paint locality and upload/draw
-counts against the flat Circle baseline. A Gallery knob is a useful consumer
-specimen, but should not make relief a prerequisite for the gradient phase.
+## Bounded implementation follow-up
 
-No runtime or renderer source was changed in this research pass.
+The first implementation now passes the existing two-stop semantic gradient
+through Circle's existing CPU triangle fan. It samples the fill at the current
+fan and antialias-fringe vertices, leaves tessellation and vertex count
+unchanged, and keeps the independently authored stroke solid. The style
+validator accepts gradients only for the filled Circle among curved shapes;
+Circle relief and backdrop effects remain rejected, as do Arc and Bezier
+gradients. No public API, paint-command layout, shader, or render pass was
+added.
+
+CPU mesh and style-validation tests pass. The mesh test confirms horizontal
+and vertical sampling, fringe coverage, unchanged geometry positions and
+vertex counts, and an independently colored stroke.
+
+### Validation recorded
+
+- `./tools/test.sh` passes with the repository's pinned Odin `dev-2026-12`
+  compiler and verified dependencies. This includes the Runtime, UI,
+  Control Gallery, TestUI, CPU renderer, and native host suites.
+- `./tools/validate_blending.sh` passes on the SDL_GPU Metal backend. The
+  existing 348 source-over and per-corner readbacks pass, and the new Circle
+  gradient reads back correctly at 1×, 1.25×, 1.5×, and 2×. The Circle probe
+  is translated and clipped; sampled colors confirm the gradient remains
+  anchored to the translated, unclipped surface bounds. Its solid stroke and
+  antialiased fill edge also pass.
+- The CPU reference reports zero mismatched pixels for the existing gradient
+  fixture. The Circle CPU test confirms gradient interpolation adds no
+  vertices or changes to tessellation positions.
+
+### Remaining acceptance
+
+Keep #273 open for WebGPU and D3D12 pixel validation, a consumer specimen, and
+retained locality evidence. The equal Circle vertex counts establish that the
+gradient path does not increase geometry uploads, but a retained locality and
+upload/draw comparison has not yet been recorded. A Gallery knob is a useful
+consumer specimen, but should not make relief a prerequisite for the gradient
+phase.

@@ -8,6 +8,11 @@ changelogs.
 
 ### Added
 
+- **Two-stop gradients on Circle surfaces ([#273](https://github.com/Carnival-Science/Alicorn/issues/273)).**
+  Filled Circles can use the existing horizontal or vertical semantic gradient.
+  The renderer samples the field at its existing fan and antialias-fringe
+  vertices, preserving geometry size and keeping strokes solid. Arc and Bezier
+  strokes, Circle relief, and backdrop effects remain explicitly unsupported.
 - **Theme-bound typography ([#274](https://github.com/Carnival-Science/Alicorn/issues/274)).**
   Add the semantic `.Display` font role, Runtime-local immutable font families,
   theme role bindings, authentic italic and oblique faces, and ordered

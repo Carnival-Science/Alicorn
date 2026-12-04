@@ -134,6 +134,38 @@ append_circle_ring :: proc(
 	}
 }
 
+append_circle_gradient_ring :: proc(
+	vertices: ^[dynamic]Vertex,
+	cx, cy, rx, ry, inner_radius, outer_radius: f32,
+	bounds: alicorn.Rect,
+	start, end: alicorn.Color,
+	axis: alicorn.Surface_Gradient_Axis,
+	opacity, inverse_extent: f32,
+	segments: int,
+) {
+	if segments < 3 || rx <= 0 || ry <= 0 || outer_radius <= inner_radius { return }
+	for index in 0..<segments {
+		a0 := 6.2831853*f32(index)/f32(segments)
+		a1 := 6.2831853*f32(index+1)/f32(segments)
+		inner_a := [2]f32{cx+math.cos(a0)*rx*inner_radius, cy+math.sin(a0)*ry*inner_radius}
+		inner_b := [2]f32{cx+math.cos(a1)*rx*inner_radius, cy+math.sin(a1)*ry*inner_radius}
+		outer_a := [2]f32{cx+math.cos(a0)*rx*outer_radius, cy+math.sin(a0)*ry*outer_radius}
+		outer_b := [2]f32{cx+math.cos(a1)*rx*outer_radius, cy+math.sin(a1)*ry*outer_radius}
+		inner_a_color := Gradient_Color_At(start, end, axis, bounds,
+			inner_a[0], inner_a[1], opacity, inverse_extent)
+		inner_b_color := Gradient_Color_At(start, end, axis, bounds,
+			inner_b[0], inner_b[1], opacity, inverse_extent)
+		outer_a_color := Gradient_Color_At(start, end, axis, bounds,
+			outer_a[0], outer_a[1], opacity, inverse_extent)
+		outer_b_color := Gradient_Color_At(start, end, axis, bounds,
+			outer_b[0], outer_b[1], opacity, inverse_extent)
+		outer_a_color[3] = 0
+		outer_b_color[3] = 0
+		append_triangle(vertices, inner_a, inner_b, outer_b, inner_a_color, inner_b_color, outer_b_color)
+		append_triangle(vertices, inner_a, outer_b, outer_a, inner_a_color, outer_b_color, outer_a_color)
+	}
+}
+
 Append_Circle_Surface :: proc(
 	vertices: ^[dynamic]Vertex,
 	bounds: alicorn.Rect,
@@ -142,6 +174,7 @@ Append_Circle_Surface :: proc(
 	placement: alicorn.Paint_Stroke_Placement,
 	opacity, scale_x, scale_y: f32,
 	segments: int,
+	gradient: alicorn.Surface_Gradient = alicorn.SURFACE_GRADIENT_NONE,
 ) {
 	if bounds.w <= 0 || bounds.h <= 0 || segments < 3 { return }
 	cx, cy := bounds.x+bounds.w*0.5, bounds.y+bounds.h*0.5
@@ -155,17 +188,37 @@ Append_Circle_Surface :: proc(
 		core_scale := max(1-fringe/max(radius*max(scale_x, scale_y), 0.001), 0)
 		pixel_cx, pixel_cy := cx*scale_x, cy*scale_y
 		center := [2]f32{pixel_cx, pixel_cy}
+		gradient_enabled := gradient.axis != .None && alicorn.Surface_Gradient_Is_Valid(fill, gradient)
+		center_color := fill_color
+		inverse_extent := f32(1)/bounds.w
+		if gradient.axis == .Vertical { inverse_extent = f32(1)/bounds.h }
+		if gradient_enabled {
+			center_color = Gradient_Color_At(fill, gradient.end, gradient.axis, bounds,
+				center[0], center[1], opacity, inverse_extent)
+		}
 		for index in 0..<segments {
 			a0 := 6.2831853*f32(index)/f32(segments)
 			a1 := 6.2831853*f32(index+1)/f32(segments)
 			p0 := [2]f32{pixel_cx+math.cos(a0)*rx*core_scale, pixel_cy+math.sin(a0)*ry*core_scale}
 			p1 := [2]f32{pixel_cx+math.cos(a1)*rx*core_scale, pixel_cy+math.sin(a1)*ry*core_scale}
-			append_triangle(vertices, center, p0, p1, fill_color, fill_color, fill_color)
+			p0_color, p1_color := fill_color, fill_color
+			if gradient_enabled {
+				p0_color = Gradient_Color_At(fill, gradient.end, gradient.axis, bounds,
+					p0[0], p0[1], opacity, inverse_extent)
+				p1_color = Gradient_Color_At(fill, gradient.end, gradient.axis, bounds,
+					p1[0], p1[1], opacity, inverse_extent)
+			}
+			append_triangle(vertices, center, p0, p1, center_color, p0_color, p1_color)
 		}
 		inner_scale := core_scale
 		outer_scale := 1+fringe/max(radius*max(scale_x, scale_y), 0.001)
-		append_circle_ring(vertices, pixel_cx, pixel_cy, rx, ry,
-			inner_scale, outer_scale, fill_color, transparent_fill, segments)
+		if gradient_enabled {
+			append_circle_gradient_ring(vertices, pixel_cx, pixel_cy, rx, ry,
+				inner_scale, outer_scale, bounds, fill, gradient.end, gradient.axis, opacity, inverse_extent, segments)
+		} else {
+			append_circle_ring(vertices, pixel_cx, pixel_cy, rx, ry,
+				inner_scale, outer_scale, fill_color, transparent_fill, segments)
+		}
 	}
 	if stroke.width <= 0 { return }
 	stroke_color := [4]f32{stroke.color.r, stroke.color.g, stroke.color.b, stroke.color.a*opacity}
