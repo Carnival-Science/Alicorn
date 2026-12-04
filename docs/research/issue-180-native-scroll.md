@@ -108,3 +108,57 @@ available, then confirm the runtime goes idle after the native stream settles.
 
 This checkout did not independently verify physical pointer ownership,
 momentum-tail routing, display presentation latency, or post-settle wakeups.
+
+## Timeline Lab acceptance harness (2026-12-03)
+
+Added Example 19, a small Acetate-inspired native timeline editor for physical
+scroll-feel review. It uses only the public Alicorn UI/runtime entry points and
+does not change runtime gesture ownership or add synthetic inertia.
+
+The deterministic session includes a 100,000-row virtualized track list with
+nested horizontal parameter strips, a 30-minute horizontal waveform timeline,
+and a large two-dimensional session map. The map can switch between the
+existing per-event `Auto_Lock` policy and free two-axis scrolling. Control- or
+Command-scroll zooms the timeline around the pointer; its content is generated
+from fixed formulas, with only the visible time/map ranges described.
+
+Optional tracing is off by default and uses a fixed 2,048-record buffer. It
+exports raw deltas, offsets before and after routing, the hit target, the region
+whose offset changed, changed axes, and a runtime monotonic callback time. The
+SDL `Scroll_Event` has no device/source or gesture-phase timestamp, so the
+trace cannot separate direct input from OS momentum. `frame_ready` is recorded
+after description and before native presentation; it is not GPU completion or
+display presentation timing. The app does not print per-event records or
+refresh a diagnostics panel during motion.
+
+### Automated acceptance
+
+- `./tools/check.sh examples/19_timeline_lab --odin /opt/homebrew/bin/odin`:
+  passed.
+- `./tools/test.sh examples/19_timeline_lab --odin /opt/homebrew/bin/odin`:
+  **2/2 passed**. The tests cover fractional list and horizontal deltas,
+  auto-locked and free diagonal movement, nested axis handoff, trace recipient
+  identification, and pointer-anchored zoom.
+- `python3 tools/test_application_tools.py --odin /opt/homebrew/bin/odin`:
+  passed, including the macOS WebGPU RPATH check for a Homebrew-symlinked Odin
+  executable.
+- `./tools/run_example.sh --odin /opt/homebrew/bin/odin 19_timeline_lab
+  --renderer=sdl_gpu`: the app compiled with both SDL_GPU and WebGPU choices.
+  Launch could not initialize SDL because this execution environment has no
+  display (`The video driver did not add any displays`).
+- Full `./tools/test.sh` ran the AccessKit checks, foundation tests, and the
+  package suites reached before its final native menu smoke. Those completed
+  suites passed. The script stopped when the native menu-rebind smoke also
+  found no SDL display. The native display-dependent tail therefore remains
+  unverified here.
+
+### Physical acceptance remains open
+
+The lab is a harness, not a physical-scroll verdict. Compare SDL_GPU and
+WebGPU against Safari, Finder, VS Code, and a preferred DAW on the same Mac.
+Exercise slow fractional input, fast flick and reversal, diagonal movement,
+pointer motion during momentum, nested handoff, and pointer-centered zoom. Run
+at 60 Hz and 120 Hz where available, then confirm motion reaches visual rest
+and the runtime returns to idle. Issue #180 remains open pending that session;
+no physical gesture feel or display cadence is claimed by TestUI or this
+headless build environment.
