@@ -64,6 +64,11 @@ test_output_gain_keyboard_semantics_range_and_readout :: proc(t: ^testing.T) {
     testing.expect(t, audio_test_key(&handle, .Right) == .Ok && app.gain == 1,
         "Right should increase by 1 dB")
     audio_test_readout(t, &handle, "+1.0 dB")
+    testing.expect(t, audio_test_key(&handle, .Right, alicorn.Input_Modifiers{shift=true}) == .Ok &&
+        abs(app.gain-1.1) < 0.001, "Shift+Right should increase by 0.1 dB")
+    audio_test_readout(t, &handle, "+1.1 dB")
+    testing.expect(t, audio_test_key(&handle, .Left, alicorn.Input_Modifiers{shift=true}) == .Ok &&
+        app.gain == 1, "Shift+Left should decrease by 0.1 dB")
     testing.expect(t, audio_test_key(&handle, .Down) == .Ok && app.gain == 0,
         "Down should decrease by 1 dB")
     testing.expect(t, audio_test_key(&handle, .Home) == .Ok && app.gain == 0,

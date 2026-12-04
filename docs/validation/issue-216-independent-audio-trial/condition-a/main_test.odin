@@ -6,8 +6,7 @@ import testui "alicorn:testui"
 import ui "alicorn:ui"
 
 audio_test_open :: proc(app: ^Audio_App) -> (handle: testui.Test_Handle(Audio_App), status: testui.Status) {
-	handle, status = testui.open(app, audio_render, width=320, height=240,
-		bindings=AUDIO_BINDINGS, on_command=audio_on_command)
+	handle, status = testui.open(app, audio_render, width=320, height=240)
 	return
 }
 
@@ -34,21 +33,16 @@ test_audio_keyboard_and_semantic_value_actions :: proc(t: ^testing.T) {
 	handle, status := audio_test_open(&app)
 	if !testing.expect(t, status == .Ok, "the compact app should render in TestUI") { return }
 	defer testui.close(&handle)
-	if !testing.expectf(t, len(handle.bindings.bindings) == 2, "TestUI should retain both Shift bindings, got %d", len(handle.bindings.bindings)) { return }
 	if !testing.expect(t, alicorn.focus(handle.runtime, app.slider_node), "the Output gain Slider should accept focus") { return }
 
 	status = testui.step(&handle, testui.Input{kind=.Key, key=.Right})
 	testing.expect(t, status == .Ok && app.gain == 1, "Right should adjust by one dB")
-	state: alicorn.Binding_State
-	alicorn.binding_state_init(&state, AUDIO_BINDINGS)
-	shift_right := alicorn.Key_Event{key=.Right, modifiers={.Shift}}
-	binding_result := alicorn.binding_state_resolve(&state, shift_right, 1)
-	if !testing.expect(t, binding_result.dispatched && binding_result.command == AUDIO_FINE_INCREMENT,
-		"the modifier-aware binding should resolve Shift+Right as a fine increment") { return }
-	audio_on_command(&app, handle.runtime, binding_result.command)
-	testing.expect(t, abs(app.gain-1.1) < 0.001, "the fine command should adjust by 0.1 dB")
-	audio_on_command(&app, handle.runtime, AUDIO_FINE_DECREMENT)
-	testing.expect(t, app.gain == 1, "the fine decrement command should reduce by 0.1 dB")
+	status = testui.step(&handle, testui.Input{kind=.Key, key=.Right, modifiers={shift=true}})
+	testing.expect(t, status == .Ok && abs(app.gain-1.1) < 0.001,
+		"Shift+Right should adjust by 0.1 dB through the focused interaction scope")
+	status = testui.step(&handle, testui.Input{kind=.Key, key=.Left, modifiers={shift=true}})
+	testing.expect(t, status == .Ok && app.gain == 1,
+		"Shift+Left should adjust by −0.1 dB through the focused interaction scope")
 	_ = testui.step(&handle, testui.Input{kind=.Key, key=.Home})
 	testing.expect(t, app.gain == 0, "Home should reset to 0 dB")
 	_ = testui.step(&handle, testui.Input{kind=.Key, key=.Left})

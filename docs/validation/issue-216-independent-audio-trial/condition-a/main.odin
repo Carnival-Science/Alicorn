@@ -145,7 +145,7 @@ audio_render :: proc(app: ^Audio_App, ctx: ^ui.UI) {
 				if !found { break }
 				if event.kind == .Key {
 					step := f32(1)
-					
+					if event.modifiers.shift { step = GAIN_STEP }
 					#partial switch event.key {
 					case .Right, .Up: app.gain += step
 					case .Left, .Down: app.gain -= step
@@ -254,6 +254,7 @@ audio_render :: proc(app: ^Audio_App, ctx: ^ui.UI) {
 				if event.kind == .Key && event.key == .Escape {
 					app.edit_invalid = false
 					_ = ui.text_buffer_set(&app.edit, audio_edit_text(app.gain))
+					alicorn.invalidate_root(ctx.runtime, "restore applied output gain after Escape")
 				}
 			}
 			if app.edit_invalid {
@@ -279,44 +280,9 @@ audio_commit_entry :: proc(app: ^Audio_App) {
 	audio_apply_gain(app, value)
 }
 
-AUDIO_FINE_INCREMENT :: alicorn.Action_ID(21601)
-AUDIO_FINE_DECREMENT :: alicorn.Action_ID(21602)
-
-AUDIO_BINDINGS :: alicorn.Binding_Table{
-	bindings=[]alicorn.Command_Binding{
-		{
-			command=AUDIO_FINE_INCREMENT,
-			strokes=[][]alicorn.Binding_Key{
-				{{key=.Up, modifiers={.Shift}}},
-				{{key=.Right, modifiers={.Shift}}},
-			},
-			scope="Global",
-			description="Fine increment output gain",
-		},
-		{
-			command=AUDIO_FINE_DECREMENT,
-			strokes=[][]alicorn.Binding_Key{
-				{{key=.Down, modifiers={.Shift}}},
-				{{key=.Left, modifiers={.Shift}}},
-			},
-			scope="Global",
-			description="Fine decrement output gain",
-		},
-	},
-}
-
-audio_on_command :: proc(app: ^Audio_App, rt: ^alicorn.Runtime, command: alicorn.Action_ID) {
-	if app.slider_node == 0 || alicorn.focused_node(rt) != app.slider_node { return }
-	switch command {
-	case AUDIO_FINE_INCREMENT: audio_apply_gain(app, app.gain+GAIN_STEP)
-	case AUDIO_FINE_DECREMENT: audio_apply_gain(app, app.gain-GAIN_STEP)
-	}
-}
-
 main :: proc() {
 	app: Audio_App
 	if !audio_app_init(&app) { return }
 	defer audio_app_destroy(&app)
-	ui.run(&app, audio_render, title="Output Gain", width=960, height=680,
-		bindings=AUDIO_BINDINGS, on_command=audio_on_command)
+	ui.run(&app, audio_render, title="Output Gain", width=960, height=680)
 }

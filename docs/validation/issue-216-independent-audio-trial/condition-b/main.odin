@@ -125,13 +125,16 @@ audio_dial :: proc(app: ^Audio_App, ctx: ^ui.UI, size: f32) {
         pointers={.Primary_Down},
         semantic_actions={.Increment, .Decrement, .Set_Value},
     })
+    before := app.gain
     for {
         event, found := ui.interaction_event_next(ctx, owner)
         if !found { break }
         if event.kind == .Key {
-             #partial switch event.key {
-            case .Right, .Up: app.gain += 1
-            case .Left, .Down: app.gain -= 1
+            step := f32(1)
+            if event.modifiers.shift { step = GAIN_STEP }
+            #partial switch event.key {
+            case .Right, .Up: app.gain += step
+            case .Left, .Down: app.gain -= step
             case .Home: app.gain = 0
             }
         } else {
@@ -165,6 +168,10 @@ audio_dial :: proc(app: ^Audio_App, ctx: ^ui.UI, size: f32) {
         }
     }
     app.gain = audio_normalize_gain(app.gain)
+    if app.gain != before {
+        app.entry_invalid = false
+        audio_sync_entry(app)
+    }
     _ = alicorn.semantic_description(ctx, .Slider, "Output gain",
         description="Master output level in decibels. Up and Right raise gain; Down and Left lower it; Home resets to zero.",
         value=audio_format_gain(app.gain), actions={.Focus})
@@ -227,20 +234,23 @@ audio_render :: proc(app: ^Audio_App, ctx: ^ui.UI) {
                 ui.text(ctx, "MASTER BUS  ·  dB", size=10, color=ui.rgb(0x889B9F))
             }
         }
-        if ui.row(ctx, gap=8, align=.Center) {
+        if ui.row(ctx, width=-1, gap=8, align=.Center) {
             ui.text(ctx, "GAIN", size=10, color=ui.rgb(0x9AADB0))
             field := alicorn.text_field_controlled(ctx, &app.entry,
                 key=ui.key_string("gain-entry"),
                 style=ui.layout_style(.Row, height=34, grow=1, padding=8))
             if field.node != 0 {
                 _ = alicorn.semantic_text_field_label(ctx, "Manual gain in decibels")
-                _ = ui.interaction_scope(ctx, field.node, rawptr(app), alicorn.Interaction_Scope_Options{keys={.Escape}})
+                _ = ui.interaction_scope(ctx, field.node, rawptr(app), alicorn.Interaction_Scope_Options{
+                    keys={.Escape}, text_preempt_keys={.Escape},
+                })
                 for {
                     event, found := ui.interaction_event_next(ctx, field.node)
                     if !found { break }
                     if event.kind == .Key && event.key == .Escape {
                         audio_sync_entry(app)
                         app.entry_invalid = false
+                        alicorn.invalidate_root(ctx.runtime, "restore applied output gain after Escape")
                     }
                 }
                 if field.changed { app.entry_invalid = false }
@@ -251,7 +261,7 @@ audio_render :: proc(app: ^Audio_App, ctx: ^ui.UI) {
                         states_add=alicorn.semantic_states_add({}, .Invalid))
                 }
             }
-            if ui.button(ctx, "Reset gain", key=ui.key_string("reset-gain"), width=84, height=34) {
+            if ui.button(ctx, "Reset gain", key=ui.key_string("reset-gain"), width=112, height=34) {
                 changed := app.gain != 0
                 app.gain = 0
                 app.entry_invalid = false

@@ -12,8 +12,7 @@ audio_accept_open :: proc(
 	height: int = 480,
 ) -> (handle: testui.Test_Handle(Audio_App), ok: bool) {
 	if !audio_app_init(app) { return {}, false }
-	opened, status := testui.open(app, audio_render, width=width, height=height,
-		bindings=audio_accept_bindings(), on_command=audio_accept_command)
+	opened, status := testui.open(app, audio_render, width=width, height=height)
 	handle = opened
 	return handle, status == .Ok
 }
@@ -240,6 +239,8 @@ test_audio_acceptance_text_entry_reset_and_focus_order :: proc(t: ^testing.T) {
 			strings.contains(field_now.value, "12.5"),
 			"Escape should restore the last applied numeric text and clear Invalid; value=%q states=%v",
 			field_now.value, field_now.states)
+		visible := testui.expect_visible_text(&handle, &field_now, field_now.value)
+		testing.expect(t, visible.ok, testui.visible_text_diagnostic(visible))
 		testui.destroy_element(&field_now)
 	}
 	testui.destroy_element(&slider)
