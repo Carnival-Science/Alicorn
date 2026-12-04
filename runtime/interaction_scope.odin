@@ -420,12 +420,13 @@ interaction_scope_dispatch_key :: proc(
 	key: Application_Key,
 	composition_active := false,
 	text_input_focused := false,
+	modifiers: Input_Modifiers = {},
 ) -> bool {
 	owner, found := interaction_scope_for_key(rt, key, composition_active, text_input_focused)
 	if !found { return false }
 	append(&rt.interaction_events, Interaction_Event_Record{
 		owner=owner,
-		event=Interaction_Event{kind=.Key, key=key},
+		event=Interaction_Event{kind=.Key, key=key, modifiers=modifiers},
 	})
 	invalidate_root(rt, "scoped component keyboard input")
 	return true

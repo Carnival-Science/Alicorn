@@ -636,6 +636,9 @@ typed value. The typed route applies the shared interaction-scope preemption
 policy and the text-field/IME guard; if neither consumes the key, the
 accompanying event, whose `key_code` remains opaque, reaches the application
 callback. The SDL3 native host uses this route for its translated shortcuts.
+The canonical `Key_Event` route keeps platform-normalized shortcut modifiers
+separate from its host-provided physical `input_modifiers` snapshot; the latter
+is forwarded unchanged to focused interaction scopes.
 The callback receives the current focused owner and whether the event is
 pressed or repeating. It should return `true` when it consumes the event;
 Alicorn then invalidates the application description. For Tab and activation

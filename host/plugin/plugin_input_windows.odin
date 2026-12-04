@@ -197,6 +197,7 @@ plugin_editor_key_down :: proc(editor: ^Plugin_Editor, vk: u32, repeat: bool) {
 		scancode=vk,
 		key=key,
 		modifiers=plugin_key_modifiers(modifiers),
+		input_modifiers=modifiers,
 		repeat=repeat,
 		composition_active=false,
 		text_input_focused=text_focused,

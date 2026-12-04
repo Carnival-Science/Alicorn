@@ -233,10 +233,14 @@ previous behavior.
 `Key_Spec`, normalized `Key_Modifiers` (the native-menu vocabulary, so
 `Primary` is Ctrl on Windows/Linux and Command on macOS), repeat, composition
 and text-focus context, `produces_text`, a timestamp, and an optional
-`application_key` bridge for the legacy enum. `host/sdl3/input` owns the SDL
-normalization; the browser host maps `KeyboardEvent.code` into the same struct.
-Unknown logical keys cannot match a binding but still reach the existing host
-policy.
+`application_key` bridge for the legacy enum. `input_modifiers` separately
+preserves the physical Shift, Control, Alt, and Super/Command flags supplied by
+the host. Do not derive this snapshot from `Key_Modifiers`: browser shortcut
+normalization follows the browser's platform, which may differ from the
+`js_wasm32` compiler target. `host/sdl3/input` owns native SDL normalization;
+the browser host maps `KeyboardEvent.code` and the physical modifier booleans
+into the same struct. Unknown logical keys cannot match a binding but still
+reach the existing host policy.
 
 **Text and IME precedence.** Bindings are suppressed while a text-input owner
 has focus or a character is expected, unless the binding sets `preempt_text`.
@@ -300,6 +304,14 @@ the application's current data projection. A modal scope takes priority over
 focused scopes; otherwise, keyboard input follows the focused node's ancestor
 chain and pointer input follows the hit target's ancestor chain. Native text
 composition keeps priority for keys listed in `composition_yield_keys`.
+
+For a key event, `event.modifiers` is the host-normalized `Input_Modifiers`
+snapshot from that key transition, so a scope can distinguish Right from
+Shift+Right. The flags use the same physical-key vocabulary as
+`Pointer_Event.modifiers` (on macOS, Command is `super` and Control is
+`control`). Pointer events keep their snapshot at `event.pointer.modifiers`.
+Modifiers do not change which keys a scope matches or the text/IME precedence
+described below; they are available to the component after the key has routed.
 
 A focused text-input owner (a built-in `Text_Field` or any
 `ui.text_input_target`) normally keeps editing keys even when a scope also
