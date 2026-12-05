@@ -156,13 +156,13 @@ jobs:
       - name: Build and smoke-test shared SDL package
         shell: bash
         run: bash tools/build_native_release.sh --odin "$(command -v odin)" --sdl-linkage shared --output out/native-package/macos-shared
-      - name: Build and smoke-test static wgpu-native with shared AccessKit
+      - name: Build and smoke-test static wgpu-native with shared SDL and AccessKit
         shell: bash
         run: |
           bash tools/build_native_release.sh \
             --odin "$(command -v odin)" \
             --metadata examples/16_native_webgpu_ui/package.json \
-            --sdl-linkage static \
+            --sdl-linkage shared \
             --webgpu \
             --wgpu-linkage static \
             --accesskit-linkage shared \
@@ -182,6 +182,15 @@ jobs:
           app = apps[0].resolve()
           manifest_path = package / "alicorn-package.json"
           manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          if manifest["host"].get("sdlLinkage") != "shared":
+              raise SystemExit("The macOS WebGPU package must use shared SDL")
+          bundled = {item["name"] for item in manifest["dependencies"]["bundled"]}
+          for name in ("SDL3.dylib", "libaccesskit.dylib"):
+              path = f"Contents/Frameworks/{name}"
+              if path not in bundled or not (app / path).is_file():
+                  raise SystemExit(f"Missing bundled dependency: {path}")
+          if any(Path(path).name == "libwgpu_native.dylib" for path in bundled):
+              raise SystemExit("The static WebGPU package must not bundle libwgpu_native.dylib")
           wgpu = manifest["host"].get("wgpuNative")
           if not wgpu or wgpu.get("version") != "29.0.1.1" or wgpu.get("linkage") != "static":
               raise SystemExit("The macOS package manifest omitted pinned static wgpu-native provenance")

@@ -10,6 +10,7 @@ on:
     branches:
       - master
       - codex/webgpu-phase0-feasibility
+      - codex/webgpu-migration-continue
       - research/issue-248-retained-paint
       - research/issue-248-radial-gradient
     paths:
