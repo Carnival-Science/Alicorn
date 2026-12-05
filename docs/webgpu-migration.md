@@ -6,20 +6,17 @@ This file remains the implementation inventory, phase tracker, and evidence
 index.
 
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
-on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 — in progress.
-The latest code-bearing integration checkpoint is merge commit `1c957e6`,
-which merges `master` through `c02042b`. Its renderer/host code candidate
-remains `2131773`; the merge adds current application tooling and integration
-changes. Later branch commits add documentation-only tracker and validation
-updates, including local D3D12/Vulkan multiwindow evidence in
-`docs/validation/webgpu-multiwindow-windows-2026-12-03.md`. The full Windows
-`tools/test.ps1 -Odin C:\odin\odin.exe` suite passed on the merged
-tree, including the WASM package-boundary build. On `1c957e6`, Windows
-foundation, Linux and browser WebGPU, icon reproducibility, Windows packaging,
-and Windows/Linux/source-archive consumer jobs passed; macOS foundation,
-arm64 Metal, packaging, and consumer jobs were queued at the latest check.
-See [PR #282](https://github.com/Carnival-Science/Alicorn/pull/282) for the
-newest head and exact run links.
+on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 remains in
+progress. The latest local integration checkpoint is `cd1e7bc`, merging the
+WebGPU continuation with `master` at `d3ccc03`. Its full Windows test suite,
+all 21 example builds, AliKit native Vulkan smoke, and relocated Example 16
+first-present package smokes on D3D12 and Vulkan passed. These are local
+Windows results on an RTX 2080 SUPER; they are not exact-head hosted checks or
+clean-machine installation evidence. PR #282 still reports the prior `0aa708d`
+head, so its hosted results do not validate `cd1e7bc`. The corrected macOS
+package workflow has not yet run on the integrated candidate. See the
+[latest validation record](validation/webgpu-ci-continuation-2026-12-03.md)
+for exact evidence and remaining Phase 4 gates.
 
 The Chromium smoke validates clipboard round trips and Unicode composition.
 Its canvas resize test requires a surface reconfiguration and queue submission

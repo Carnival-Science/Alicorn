@@ -1,5 +1,59 @@
 # WebGPU hosted checks — migration continuation, 2026-12-03
 
+## Integrated Windows acceptance checkpoint — `cd1e7bc` (2026-12-05)
+
+The local integration candidate is `cd1e7bc046ba42e0e352f72f3cc2f24105cb1621`.
+It merges the PR continuation candidate `49bc5f9` with Alicorn `master` at
+`d3ccc0387cb4f136bc31978bec8cf98f347befe8`. The GitHub PR branch is still at
+`0aa708ddb8ffe5cc0de8a55aebdb867853614258`; hosted results below that line are
+for the old head and do not count as checks of this integration commit.
+
+The merge reconciles Timeline Lab with the AliKit showcase in
+`examples/README.md`, `tools/build_examples.ps1`, `tools/run_example.ps1`, and
+`tools/run_example.sh`. Both examples keep distinct full-name output paths and
+use the same pinned wgpu-native dependency; the AliKit showcase retains its
+collection argument. The Linux runner script remains executable.
+
+### Windows validation on the integrated tree
+
+- The prescribed `tools/test.ps1` full suite passed with the hash-verified
+  Odin `dev-2026-12-nightly:709b1cf` SDK. The focused `renderer/webgpu` and
+  `host/presentation` suites passed 10/10 and 7/7. Existing compiler
+  large-stack and memory-tracking diagnostics were non-failing.
+- Web host scheduler tests, JavaScript syntax checks, and Git Bash runner
+  syntax checks passed. All 21 examples built. The AliKit showcase completed
+  its native Vulkan `--smoke` on an NVIDIA RTX 2080 SUPER.
+- The Example 16 Windows package was built with static wgpu-native and shared
+  SDL3/AccessKit. The package audit found 29 system imports and two bundled
+  private DLLs; the manifest declares `VCRUNTIME140.dll` as a system
+  prerequisite. The packager's empty-working-directory smoke passed.
+- A copy of that package was launched from a separate output directory while
+  its current working directory was empty. Both
+  `--smoke --backend=d3d12` and `--smoke --backend=vulkan` exited 0 and logged
+  the NVIDIA GeForce RTX 2080 SUPER as a discrete adapter. The host's bounded
+  smoke exits only after a successful presented frame and after in-flight work
+  drains. This is first-present evidence on the development machine, not a
+  clean-machine installation test. Logs are under
+  `out/package-relocation-review-8698a9cc0f0b420d9f53b36b06416891/`.
+
+### Hosted status and gate
+
+The latest fetched PR metadata still reports the old `0aa708d` head as draft
+and unmergeable. On that head, Windows foundation, Linux/lavapipe, Chromium,
+macOS foundation, arm64 Metal, icon reproducibility, and consumer distribution
+passed. The macOS packaging job failed before the WebGPU package build because
+the workflow combined static SDL with shared AccessKit. The integrated local
+workflow selects shared SDL and AccessKit while retaining static wgpu-native;
+that corrected macOS package has not yet run in hosted CI.
+
+Phase 4 remains open. The exact integrated commit still needs hosted checks.
+Windows live border-resize and mixed-DPI movement remain unverified because
+the automation could not acquire foreground ownership. Physical Mac/Linux
+application validation, clean-machine package installation, Punks full-track
+audible playback, genuine OS/driver-initiated device loss, and physical browser
+IME/accessibility checks also remain open. SDL_GPU remains the production
+default; Phase 5 remains gated on Phase 4 acceptance.
+
 ## Local pinned-toolchain rerun — exact PR head `0aa708d` (2026-12-03)
 
 On Windows, reran the complete suite and the WebGPU-specific native packages
