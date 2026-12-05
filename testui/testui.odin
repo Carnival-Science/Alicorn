@@ -438,6 +438,7 @@ testui_key_event :: proc(
 	return alicorn.Key_Event{
 		key=spec,
 		modifiers=modifiers,
+		input_modifiers=input.modifiers,
 		repeat=input.repeat,
 		composition_active=composing,
 		text_input_focused=text_focused,
@@ -803,6 +804,7 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 				application_key_offered = true
 				handled = alicorn.application_dispatch_key(
 					rt, rawptr(handle.state), handle.on_key, app_key, true, composing,
+					modifiers=input.modifiers,
 				)
 			}
 			if !handled {
@@ -848,10 +850,12 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 			// Native routing offers focused controls first when no text input
 			// owner has focus. Only then does the application see the key.
 			if !handled && !text_focused && mapped {
-				handled = alicorn.application_route_focused_control_key(rt, app_key)
+				handled = alicorn.application_route_focused_control_key(rt, app_key, input.modifiers)
 			}
 			if !handled && mapped && !application_key_offered {
-				handled = alicorn.application_dispatch_key(rt, rawptr(handle.state), handle.on_key, app_key)
+				handled = alicorn.application_dispatch_key(
+					rt, rawptr(handle.state), handle.on_key, app_key, modifiers=input.modifiers,
+				)
 			}
 			}
 		}

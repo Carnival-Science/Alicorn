@@ -86,14 +86,15 @@ Text_Engine :: struct {
 	monospace_italic_font_loaded: bool,
 	cache_initialized:    bool,
 	font_generation:      u64,
-	font_fallback_generation: [2]u64,
-	font_preferred_fallback_generation: [2]u64,
+	font_fallback_generation: [3]u64,
+	font_preferred_fallback_generation: [3]u64,
 	font_files:           map[Font_File_ID]^Text_Font_File,
 	font_file_order:      [dynamic]Font_File_ID,
 	font_faces:           map[Font_Face_ID]^Text_Font_Face,
 	font_face_order:      [dynamic]Font_Face_ID,
 	font_face_ids_by_pointer: map[rawptr]Font_Face_ID,
-	fallback_faces_by_role: [2]Text_Font_Fallback_List,
+	fallback_faces_by_role: [3]Text_Font_Fallback_List,
+	font_families:         [dynamic]Text_Font_Family,
 	// Platform fallbacks can be resolved lazily. A host arms a loader before
 	// the first frame; shaping calls it once, synchronously, on the first run
 	// whose clusters no loaded face covers.
@@ -128,6 +129,14 @@ Text_Font_Face :: struct {
 
 Text_Font_Fallback_List :: struct {
 	ids: [dynamic]Font_Face_ID,
+}
+
+Text_Font_Family :: struct {
+	id: Font_Family_ID,
+	regular: Font_Face_ID,
+	italic: Font_Face_ID,
+	oblique: Font_Face_ID,
+	fallbacks: [dynamic]Font_Face_ID,
 }
 
 // Text_System_Fallback_Loader is the host-owned platform font resolver. It is
@@ -269,6 +278,8 @@ Text_Run :: struct {
 	font_generation: u64,
 	font:           Font_Role,
 	font_source:    Text_Font_Source,
+	// Normalized requested weight, independent of face-axis clamping. This is
+	// retained input identity; each shaped Text_Glyph stores its resolved weight.
 	font_weight:    f32,
 	style_hash:     u64,
 	overflow:       Text_Overflow,
@@ -291,7 +302,9 @@ new_text_engine :: proc(name := "unconfigured", available := false, allocator :=
 	fallback_faces_by_role={
 		Text_Font_Fallback_List{ids=make([dynamic]Font_Face_ID, 0, 4, allocator)},
 		Text_Font_Fallback_List{ids=make([dynamic]Font_Face_ID, 0, 4, allocator)},
+		Text_Font_Fallback_List{ids=make([dynamic]Font_Face_ID, 0, 4, allocator)},
 	},
+	font_families=make([dynamic]Text_Font_Family, 0, 4, allocator),
 		next_font_file_id=1,
 		next_font_face_id=1,
 	}
@@ -408,7 +421,55 @@ text_engine_font_face :: proc(engine: ^Text_Engine, id: Font_Face_ID) -> (face: 
 }
 
 text_font_role_index :: proc(role: Font_Role) -> int {
-	return 0 if role == .UI else 1
+	switch role {
+	case .UI: return 0
+	case .Monospace: return 1
+	case .Display: return 2
+	}
+	return 0
+}
+
+text_engine_font_family :: proc(engine: ^Text_Engine, id: Font_Family_ID) -> (family: ^Text_Font_Family, found: bool) {
+	if engine == nil || id == 0 { return }
+	index := int(u32(id))-1
+	if index < 0 || index >= len(engine.font_families) { return }
+	family = &engine.font_families[index]
+	return family, family.id == id
+}
+
+text_engine_font_family_register :: proc(engine: ^Text_Engine, spec: Font_Family) -> Font_Family_ID {
+	if engine == nil || spec.regular == 0 { return 0 }
+	if _, found := text_engine_font_face(engine, spec.regular); !found { return 0 }
+	for id in ([3]Font_Face_ID{spec.italic, spec.oblique, 0}) {
+		if id == 0 { continue }
+		if _, found := text_engine_font_face(engine, id); !found { return 0 }
+		if id == spec.regular { return 0 }
+	}
+	if spec.italic != 0 && spec.italic == spec.oblique { return 0 }
+	for fallback, i in spec.fallbacks {
+		if fallback == 0 || fallback == spec.regular || fallback == spec.italic || fallback == spec.oblique { return 0 }
+		if _, found := text_engine_font_face(engine, fallback); !found { return 0 }
+		for previous in 0..<i { if spec.fallbacks[previous] == fallback { return 0 } }
+	}
+	for existing in engine.font_families {
+		if existing.regular != spec.regular || existing.italic != spec.italic || existing.oblique != spec.oblique || len(existing.fallbacks) != len(spec.fallbacks) { continue }
+		equal := true
+		for i in 0..<len(spec.fallbacks) { if existing.fallbacks[i] != spec.fallbacks[i] { equal = false; break } }
+		if equal { return existing.id }
+	}
+	if len(engine.font_families) >= 1024 { return 0 }
+	fallbacks := make([dynamic]Font_Face_ID, 0, len(spec.fallbacks), engine.allocator)
+	for id in spec.fallbacks { append(&fallbacks, id) }
+	id := Font_Family_ID(len(engine.font_families)+1)
+	append(&engine.font_families, Text_Font_Family{
+		id=id, regular=spec.regular, italic=spec.italic, oblique=spec.oblique, fallbacks=fallbacks,
+	})
+	return id
+}
+
+text_engine_font_family_has :: proc(engine: ^Text_Engine, id: Font_Family_ID) -> bool {
+	_, found := text_engine_font_family(engine, id)
+	return found
 }
 
 text_engine_font_face_add_fallback :: proc(
@@ -445,16 +506,43 @@ text_engine_font_face_add_fallback :: proc(
 	return true
 }
 
-text_engine_font_stack :: proc(engine: ^Text_Engine, role: Font_Role, allocator := context.temp_allocator) -> []^runa.Font {
-	primary, loaded := text_engine_font(engine, role)
-	if !loaded { return nil }
+text_engine_font_stack :: proc(engine: ^Text_Engine, role: Font_Role, allocator := context.temp_allocator, family_id := Font_Family_ID(0)) -> []^runa.Font {
+	family: ^Text_Font_Family
+	if family_id != 0 {
+		found: bool
+		family, found = text_engine_font_family(engine, family_id)
+		if !found { return nil }
+	}
+	primary: ^runa.Font
+	if family != nil {
+		face, found := text_engine_font_face(engine, family.regular)
+		if !found || face == nil { return nil }
+		primary = &face.font
+	} else {
+		loaded: bool
+		primary, loaded = text_engine_font(engine, role)
+		if !loaded { return nil }
+	}
 	stack := make([dynamic]^runa.Font, 0, 4, allocator)
 	append(&stack, primary)
-	index := text_font_role_index(role)
-	for id in engine.fallback_faces_by_role[index].ids {
-		face, found := text_engine_font_face(engine, id)
-		if !found || face == nil { continue }
-		append(&stack, &face.font)
+	fallback_roles := [2]Font_Role{role, .UI}
+	fallback_role_count := 1
+	if role == .Display { fallback_role_count = 2 }
+	if family != nil {
+		for id in family.fallbacks {
+			face, found := text_engine_font_face(engine, id)
+			if !found || face == nil { continue }
+			append(&stack, &face.font)
+		}
+	}
+	for fallback_role in fallback_roles[:fallback_role_count] {
+		for id in engine.fallback_faces_by_role[text_font_role_index(fallback_role)].ids {
+			face, found := text_engine_font_face(engine, id)
+			if !found || face == nil { continue }
+			already_present := false
+			for existing in stack { if existing == &face.font { already_present = true; break } }
+			if !already_present { append(&stack, &face.font) }
+		}
 	}
 	if fallback, fallback_loaded := text_engine_fallback_font(engine, role); fallback_loaded {
 		already_present := false
@@ -588,6 +676,55 @@ text_engine_font_for_glyph :: proc(engine: ^Text_Engine, role: Font_Role, source
 	return text_engine_font_for_source(engine, role, source)
 }
 
+text_engine_font_for_slant :: proc(
+	engine: ^Text_Engine,
+	role: Font_Role,
+	source: Text_Font_Source,
+	slant: Text_Slant,
+	family_id: Font_Family_ID,
+) -> (font: ^runa.Font, loaded: bool) {
+	if family_id != 0 {
+		family, found := text_engine_font_family(engine, family_id)
+		if !found { return nil, false }
+		face_id := family.italic if slant == .Italic else family.oblique if slant == .Oblique else family.regular
+		if face_id == 0 { return nil, false }
+		face, face_found := text_engine_font_face(engine, face_id)
+		if face_found && face != nil { return &face.font, true }
+		return nil, false
+	}
+	if slant == .Italic { return text_engine_italic_font(engine, role, source) }
+	return nil, false
+}
+
+text_engine_resolve_font_weight_for_slant :: proc(
+	engine: ^Text_Engine,
+	role: Font_Role,
+	source: Text_Font_Source,
+	slant: Text_Slant,
+	family_id: Font_Family_ID,
+	weight: f32,
+) -> f32 {
+	if family_id != 0 {
+		family, found := text_engine_font_family(engine, family_id)
+		if !found || family == nil { return FONT_WEIGHT_REGULAR }
+		face_id := family.regular
+		if slant == .Italic && family.italic != 0 { face_id = family.italic }
+		if slant == .Oblique && family.oblique != 0 { face_id = family.oblique }
+		face, face_found := text_engine_font_face(engine, face_id)
+		if !face_found || face == nil { return FONT_WEIGHT_REGULAR }
+		return text_engine_resolve_font_weight_for_font(engine, role, &face.font, weight)
+	}
+	if font, loaded := text_engine_font_for_slant(engine, role, source, slant, family_id); loaded {
+		return text_engine_resolve_font_weight_for_font(engine, role, font, weight)
+	}
+	return text_engine_resolve_font_weight(engine, role, source, slant == .Italic, weight)
+}
+
+text_run_style_hash :: proc(spans: []Text_Style_Span, family_id: Font_Family_ID, slant: Text_Slant) -> u64 {
+	h := hash_mix(hash_text_style_spans(spans), u64(family_id))
+	return hash_mix(h, u64(slant))
+}
+
 text_engine_font_source_for_font :: proc(engine: ^Text_Engine, role: Font_Role, font: ^runa.Font) -> Text_Font_Source {
 	fallback, loaded := text_engine_fallback_font(engine, role)
 	if loaded && font == fallback { return .Fallback }
@@ -599,12 +736,13 @@ text_engine_font_source_for_font :: proc(engine: ^Text_Engine, role: Font_Role, 
 
 text_engine_font_face_id_for_font :: proc(engine: ^Text_Engine, role: Font_Role, font: ^runa.Font) -> Font_Face_ID {
 	if engine == nil || font == nil { return 0 }
-	primary, primary_loaded := text_engine_font(engine, role)
-	if primary_loaded && font == primary { return engine.primary_face_ids[role] }
-	italic, italic_loaded := text_engine_italic_font(engine, role, .Primary)
-	if italic_loaded && font == italic { return engine.italic_face_ids[role] }
-	fallback, fallback_loaded := text_engine_fallback_font(engine, role)
-	if fallback_loaded && font == fallback { return engine.fallback_face_ids[role] }
+	identity_role := Font_Role.UI if role == .Display else role
+	primary, primary_loaded := text_engine_font(engine, identity_role)
+	if primary_loaded && font == primary { return engine.primary_face_ids[identity_role] }
+	italic, italic_loaded := text_engine_italic_font(engine, identity_role, .Primary)
+	if italic_loaded && font == italic { return engine.italic_face_ids[identity_role] }
+	fallback, fallback_loaded := text_engine_fallback_font(engine, identity_role)
+	if fallback_loaded && font == fallback { return engine.fallback_face_ids[identity_role] }
 	if id, found := engine.font_face_ids_by_pointer[rawptr(font)]; found { return id }
 	return 0
 }
@@ -625,7 +763,7 @@ text_engine_font_for_face_id :: proc(
 	id: Font_Face_ID,
 ) -> (font: ^runa.Font, axis: Font_Weight_Axis, role: Font_Role, source: Text_Font_Source, italic, loaded: bool) {
 	if engine == nil || id == 0 { return }
-	for candidate in ([2]Font_Role{Font_Role.UI, Font_Role.Monospace}) {
+	for candidate in ([3]Font_Role{Font_Role.UI, Font_Role.Monospace, Font_Role.Display}) {
 		if id == engine.primary_face_ids[candidate] {
 			font, loaded = text_engine_font(engine, candidate)
 			axis, role, source = text_engine_weight_axis(engine, candidate, .Primary), candidate, .Primary
@@ -690,7 +828,7 @@ text_engine_reset_font_resources :: proc(engine: ^Text_Engine) {
 // font clears shared Runa caches and atlas slots before destroying the old
 // font, so no cached shaping product can retain a dead font pointer.
 text_engine_load_font_role :: proc(engine: ^Text_Engine, role: Font_Role, data: []u8) -> bool {
-	if len(data) == 0 { return false }
+	if role == .Display || len(data) == 0 { return false }
 	copy_data := make([]u8, len(data), engine.allocator)
 	copy(copy_data, data)
 	font, err := runa.font_load(copy_data, engine.allocator)
@@ -700,7 +838,7 @@ text_engine_load_font_role :: proc(engine: ^Text_Engine, role: Font_Role, data: 
 	}
 	weight_axis := text_engine_weight_axis_for_font(&font)
 	text_engine_reset_font_resources(engine)
-	switch role {
+	#partial switch role {
 	case .UI:
 		if engine.italic_font_loaded {
 			runa.font_destroy(&engine.italic_font)
@@ -741,7 +879,7 @@ text_engine_load_font_role :: proc(engine: ^Text_Engine, role: Font_Role, data: 
 // a role. Italic is a separate face in the bundled Atkinson families, not a
 // synthetic shear. A missing optional italic face leaves that text upright.
 text_engine_load_italic_font_role :: proc(engine: ^Text_Engine, role: Font_Role, data: []u8) -> bool {
-	if len(data) == 0 { return false }
+	if role == .Display || len(data) == 0 { return false }
 	copy_data := make([]u8, len(data), engine.allocator)
 	copy(copy_data, data)
 	font, err := runa.font_load(copy_data, engine.allocator)
@@ -751,7 +889,7 @@ text_engine_load_italic_font_role :: proc(engine: ^Text_Engine, role: Font_Role,
 	}
 	weight_axis := text_engine_weight_axis_for_font(&font)
 	text_engine_reset_font_resources(engine)
-	switch role {
+	#partial switch role {
 	case .UI:
 		if engine.italic_font_loaded { runa.font_destroy(&engine.italic_font) }
 		delete(engine.italic_font_data, engine.allocator)
@@ -778,7 +916,7 @@ text_engine_load_italic_font_role :: proc(engine: ^Text_Engine, role: Font_Role,
 // Fallbacks are deliberately separate from the bundled primary faces so apps
 // can provide only the script coverage they need.
 text_engine_load_fallback_font_role :: proc(engine: ^Text_Engine, role: Font_Role, data: []u8) -> bool {
-	if len(data) == 0 { return false }
+	if role == .Display || len(data) == 0 { return false }
 	copy_data := make([]u8, len(data), engine.allocator)
 	copy(copy_data, data)
 	font, err := runa.font_load(copy_data, engine.allocator)
@@ -788,7 +926,7 @@ text_engine_load_fallback_font_role :: proc(engine: ^Text_Engine, role: Font_Rol
 	}
 	weight_axis := text_engine_weight_axis_for_font(&font)
 	text_engine_reset_font_resources(engine)
-	switch role {
+	#partial switch role {
 	case .UI:
 		if engine.fallback_font_loaded { runa.font_destroy(&engine.fallback_font) }
 		delete(engine.fallback_font_data, engine.allocator)
@@ -854,6 +992,8 @@ text_engine_destroy :: proc(engine: ^Text_Engine) {
 	delete(engine.font_face_order)
 	delete(engine.font_face_ids_by_pointer)
 	for &list in engine.fallback_faces_by_role { delete(list.ids) }
+	for &family in engine.font_families { delete(family.fallbacks) }
+	delete(engine.font_families)
 	delete(engine.font_files)
 	delete(engine.font_file_order)
 	delete(engine.font_data, engine.allocator)
@@ -1085,9 +1225,9 @@ text_style_tree_set :: proc(tree: []int, leaf_count, index, value: int) {
 // Convert potentially nested application style ranges into ordered, disjoint
 // Runa font spans. Start/end event chains and max-index trees preserve the
 // documented last-setter-wins rule in O(bytes + spans log spans) work.
-text_style_font_run_append :: proc(out: ^[dynamic]runa.Font_Style_Span, start, end: int, weight, base_weight: f32, italic: bool, italic_face: ^runa.Font) {
-	if start >= end || (!italic && weight == base_weight) { return }
-	font := italic_face if italic else nil
+text_style_font_run_append :: proc(out: ^[dynamic]runa.Font_Style_Span, start, end: int, weight, base_weight: f32, slant: Text_Slant, style_face: ^runa.Font) {
+	if start < 0 || start >= end || (slant == .Upright && weight == base_weight) { return }
+	font := style_face
 	if len(out^) > 0 {
 		last := &out^[len(out^)-1]
 		if last.end == start && last.font == font && last.variation_value == weight {
@@ -1109,11 +1249,13 @@ text_style_spans_for_run :: proc(
 	spans: []Text_Style_Span,
 	font_role: Font_Role,
 	font_source: Text_Font_Source,
+	family_id: Font_Family_ID,
+	base_slant: Text_Slant,
 	base_weight: f32,
 	scratch_allocator: mem.Allocator,
 ) -> [dynamic]runa.Font_Style_Span {
 	result := make([dynamic]runa.Font_Style_Span, 0, min(len(spans), 16), scratch_allocator)
-	if len(value) == 0 || len(spans) == 0 { return result }
+	if len(value) == 0 || (len(spans) == 0 && base_slant == .Upright) { return result }
 	boundaries := make([dynamic]int, 0, len(value)+1, scratch_allocator)
 	append(&boundaries, 0)
 	iter := runa.grapheme_iter_make(value)
@@ -1141,12 +1283,12 @@ text_style_spans_for_run :: proc(
 	leaf_count := 1
 	for leaf_count < len(spans) { leaf_count *= 2 }
 	weight_tree := make([]int, leaf_count*2, scratch_allocator)
-	italic_tree := make([]int, leaf_count*2, scratch_allocator)
+	slant_tree := make([]int, leaf_count*2, scratch_allocator)
 	defer {
 		delete(weight_tree, scratch_allocator)
-		delete(italic_tree, scratch_allocator)
+		delete(slant_tree, scratch_allocator)
 	}
-	for i in 0..<len(weight_tree) { weight_tree[i], italic_tree[i] = -1, -1 }
+	for i in 0..<len(weight_tree) { weight_tree[i], slant_tree[i] = -1, -1 }
 	for span, i in spans {
 		if !text_style_span_has_effect(span) { continue }
 		start := text_style_source_to_output(source_spans, span.start, source_length, false)
@@ -1160,39 +1302,39 @@ text_style_spans_for_run :: proc(
 		end_next[i] = end_head[end]
 		end_head[end] = i
 	}
-	italic_font: ^runa.Font
-	if font_source == .Primary {
-		font, loaded := text_engine_italic_font(engine, font_role, font_source)
-		if loaded { italic_font = font }
-	}
 	current_start := -1
 	current_end := -1
 	current_weight := base_weight
-	current_italic := false
+	current_slant := base_slant
 	for position in 0..<byte_count {
 		for index := end_head[position]; index >= 0; index = end_next[index] {
 			span := spans[index]
 			if span.font_weight_set { text_style_tree_set(weight_tree[:], leaf_count, index, -1) }
-			if span.italic_set { text_style_tree_set(italic_tree[:], leaf_count, index, -1) }
+			if span.italic_set || span.slant_set { text_style_tree_set(slant_tree[:], leaf_count, index, -1) }
 		}
 		for index := start_head[position]; index >= 0; index = start_next[index] {
 			span := spans[index]
 			if span.font_weight_set { text_style_tree_set(weight_tree[:], leaf_count, index, index) }
-			if span.italic_set { text_style_tree_set(italic_tree[:], leaf_count, index, index) }
+			if span.italic_set || span.slant_set { text_style_tree_set(slant_tree[:], leaf_count, index, index) }
 		}
-		weight_index, italic_index := weight_tree[1], italic_tree[1]
+		weight_index, slant_index := weight_tree[1], slant_tree[1]
 		weight := base_weight
 		if weight_index >= 0 { weight = effective_font_weight(spans[weight_index].font_weight) }
-		italic := italic_index >= 0 && spans[italic_index].italic
-		weight = text_engine_resolve_font_weight(engine, font_role, font_source, italic, weight)
-		boundary := position == 0 || weight != current_weight || italic != current_italic
+		slant := base_slant
+		if slant_index >= 0 { slant = text_style_span_requested_slant(spans[slant_index]) }
+		weight = text_engine_resolve_font_weight_for_slant(engine, font_role, font_source, slant, family_id, weight)
+		boundary := position == 0 || weight != current_weight || slant != current_slant
 		if boundary {
-			text_style_font_run_append(&result, current_start, position, current_weight, base_weight, current_italic, italic_font)
-			current_start, current_weight, current_italic = position, weight, italic
+			style_face, style_face_loaded := text_engine_font_for_slant(engine, font_role, font_source, current_slant, family_id)
+			if !style_face_loaded { style_face = nil }
+			text_style_font_run_append(&result, current_start, position, current_weight, base_weight, current_slant, style_face)
+			current_start, current_weight, current_slant = position, weight, slant
 		}
 		current_end = position+1
 	}
-	text_style_font_run_append(&result, current_start, current_end, current_weight, base_weight, current_italic, italic_font)
+	style_face, style_face_loaded := text_engine_font_for_slant(engine, font_role, font_source, current_slant, family_id)
+	if !style_face_loaded { style_face = nil }
+	text_style_font_run_append(&result, current_start, current_end, current_weight, base_weight, current_slant, style_face)
 	return result
 }
 
@@ -1226,12 +1368,13 @@ text_lines_have_unresolved_fallback :: proc(lines: []runa.Line) -> bool {
 // size. Physical glyph rasterization is deliberately deferred to the native
 // renderer so a window can move between DPI scales without changing logical
 // layout.
-text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width: f32 = 0, editable: bool = false, allocator := context.allocator, scratch_allocator := context.temp_allocator, font_role := Font_Role.UI, font_weight: f32 = FONT_WEIGHT_REGULAR, overflow := Text_Overflow.Wrap, text_style_spans: []Text_Style_Span = nil) -> (run: Text_Run, ok: bool) {
+text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width: f32 = 0, editable: bool = false, allocator := context.allocator, scratch_allocator := context.temp_allocator, font_role := Font_Role.UI, font_weight: f32 = FONT_WEIGHT_REGULAR, overflow := Text_Overflow.Wrap, text_style_spans: []Text_Style_Span = nil, family_id := Font_Family_ID(0), slant := Text_Slant.Upright) -> (run: Text_Run, ok: bool) {
 	font_source := Text_Font_Source.Primary
-	font_stack_storage := text_engine_font_stack(engine, font_role, scratch_allocator)
+	font_stack_storage := text_engine_font_stack(engine, font_role, scratch_allocator, family_id)
 	if len(font_stack_storage) == 0 || size <= 0 { return }
 	font := font_stack_storage[0]
-	resolved_font_weight := text_engine_resolve_font_weight(engine, font_role, font_source, false, font_weight)
+	requested_font_weight := effective_font_weight(font_weight)
+	resolved_font_weight := text_engine_resolve_font_weight_for_font(engine, font_role, font, requested_font_weight)
 	features: []runa.Feature_Setting
 	if editable {
 		// Follow the code-editor convention: keep discretionary ligatures off
@@ -1245,7 +1388,7 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 	defer { delete(source_spans) }
 	resolved_style_spans := text_style_spans_for_run(
 		engine, normalized_value, source_spans[:], len(value), text_style_spans,
-		font_role, font_source, resolved_font_weight, scratch_allocator,
+		font_role, font_source, family_id, slant, requested_font_weight, scratch_allocator,
 	)
 	defer { delete(resolved_style_spans) }
 	opts := runa.Paragraph_Opts{size=size, direction=.Auto, align=.Start, max_width=wrap_width, features=features}
@@ -1256,7 +1399,7 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 	// widened stack. A host that loads platform faces eagerly leaves the loader
 	// unarmed and this loop runs exactly once.
 	for attempt in 0..=1 {
-		_ = text_engine_apply_font_weight(font, text_engine_weight_axis(engine, font_role, font_source), resolved_font_weight)
+		_ = text_engine_apply_font_weight(font, text_engine_role_weight_axis_for_font(engine, font_role, font), resolved_font_weight)
 		for candidate in font_stack_storage[1:] {
 			candidate_weight := text_engine_resolve_font_weight_for_font(engine, font_role, candidate, font_weight)
 			_ = text_engine_apply_font_weight(candidate, text_engine_role_weight_axis_for_font(engine, font_role, candidate), candidate_weight)
@@ -1273,7 +1416,7 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 		for i := 0; i < len(lines); i += 1 { runa.line_destroy(&lines[i], allocator) }
 		delete(lines, allocator)
 		for candidate in font_stack_storage { runa.font_reset_variations(candidate) }
-		font_stack_storage = text_engine_font_stack(engine, font_role, scratch_allocator)
+		font_stack_storage = text_engine_font_stack(engine, font_role, scratch_allocator, family_id)
 		if len(font_stack_storage) == 0 { return }
 	}
 	defer {
@@ -1293,8 +1436,8 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 	run.font_generation = text_run_font_generation_key(engine, font_role, false)
 	run.font = font_role
 	run.font_source = font_source
-	run.font_weight = resolved_font_weight
-	run.style_hash = hash_text_style_spans(text_style_spans)
+	run.font_weight = requested_font_weight
+	run.style_hash = text_run_style_hash(text_style_spans, family_id, slant)
 	run.overflow = overflow
 	run.ligatures_disabled = editable
 	run.allocator = allocator
@@ -1434,6 +1577,8 @@ text_ellipsis_candidate_fits :: proc(
 	scratch_allocator: mem.Allocator,
 	editable: bool = false,
 	text_style_spans: []Text_Style_Span = nil,
+	family_id := Font_Family_ID(0),
+	slant := Text_Slant.Upright,
 ) -> bool {
 	candidate := text_ellipsis_candidate(value, prefix_end, scratch_allocator)
 	defer { delete(candidate, scratch_allocator) }
@@ -1448,6 +1593,8 @@ text_ellipsis_candidate_fits :: proc(
 		font_weight=font_weight,
 		overflow=.Clip,
 		text_style_spans=candidate_styles[:],
+		family_id=family_id,
+		slant=slant,
 	)
 	if !ok { return false }
 	fits := run.width <= max_width
@@ -1466,6 +1613,8 @@ text_run_build_with_overflow :: proc(
 	overflow: Text_Overflow,
 	editable: bool = false,
 	text_style_spans: []Text_Style_Span = nil,
+	family_id := Font_Family_ID(0),
+	slant := Text_Slant.Upright,
 ) -> (run: Text_Run, ok: bool) {
 	if overflow != .Ellipsis {
 		return text_run_build(
@@ -1477,6 +1626,8 @@ text_run_build_with_overflow :: proc(
 			font_weight=font_weight,
 			overflow=overflow,
 			text_style_spans=text_style_spans,
+			family_id=family_id,
+			slant=slant,
 		)
 	}
 
@@ -1500,11 +1651,13 @@ text_run_build_with_overflow :: proc(
 		font_weight=font_weight,
 		overflow=.Clip,
 		text_style_spans=line_styles[:],
+		family_id=family_id,
+		slant=slant,
 	)
 	if !full_ok { return }
 	if line_end == len(value) && (max_width <= 0 || full.width <= max_width) {
 		full.overflow = .Ellipsis
-		full.style_hash = hash_text_style_spans(text_style_spans)
+		full.style_hash = text_run_style_hash(text_style_spans, family_id, slant)
 		return full, true
 	}
 	text_run_destroy(&full)
@@ -1531,6 +1684,8 @@ text_run_build_with_overflow :: proc(
 			engine, line_value, ends[mid], max_width, size,
 			font_role, font_weight, scratch_allocator, editable,
 			line_styles[:],
+			family_id,
+			slant,
 		) {
 			best = mid
 			low = mid
@@ -1550,10 +1705,12 @@ text_run_build_with_overflow :: proc(
 		font_weight=font_weight,
 		overflow=.Clip,
 		text_style_spans=line_styles[:],
+		family_id=family_id,
+		slant=slant,
 	)
 	if !ok { return }
 	run.overflow = .Ellipsis
-	run.style_hash = hash_text_style_spans(text_style_spans)
+	run.style_hash = text_run_style_hash(text_style_spans, family_id, slant)
 	source_copy, err := strings.clone(value, allocator)
 	if err != nil {
 		text_run_destroy(&run)
@@ -1577,12 +1734,21 @@ text_run_font_generation_key :: proc(engine: ^Text_Engine, role: Font_Role, unre
 	role_index := text_font_role_index(role)
 	primary_generation := engine.font_generation & TEXT_RUN_FONT_GENERATION_MASK
 	key := primary_generation << TEXT_RUN_FONT_GENERATION_SHIFT
-	preferred_generation := engine.font_preferred_fallback_generation[role_index] & TEXT_RUN_PREFERRED_GENERATION_MASK
+	preferred_generation := engine.font_preferred_fallback_generation[role_index]
+	fallback_generation := engine.font_fallback_generation[role_index]
+	if role == .Display {
+		// .Display uses its local fallback additions and inherits the same host
+		// fallback stack as .UI, so either stack's edits affect this run.
+		ui_index := text_font_role_index(.UI)
+		preferred_generation += engine.font_preferred_fallback_generation[ui_index]
+		fallback_generation += engine.font_fallback_generation[ui_index]
+	}
+	preferred_generation &= TEXT_RUN_PREFERRED_GENERATION_MASK
 	key |= preferred_generation << TEXT_RUN_PREFERRED_GENERATION_SHIFT
 	if unresolved_fallback {
 		// A Runtime can register at most 32 distinct faces, so the low byte can
 		// encode this bounded fallback epoch plus a nonzero unresolved marker.
-		key |= (engine.font_fallback_generation[role_index] & TEXT_RUN_FALLBACK_GENERATION_MASK) + 1
+		key |= (fallback_generation & TEXT_RUN_FALLBACK_GENERATION_MASK) + 1
 	}
 	return key
 }
@@ -1620,7 +1786,16 @@ prepare_text_run_node :: proc(rt: ^Runtime, node: ^Node, max_width: f32 = -1, fo
 		node.text_run_generation += 1
 		node.text_run_handle_generation = 0
 	}
-	_, role_loaded := text_engine_font(&rt.text_engine, node.font)
+	family_id := style_theme_font_family(rt, node.style_environment.theme, node.font)
+	role_loaded := false
+	if family_id != 0 {
+		family, found := text_engine_font_family(&rt.text_engine, family_id)
+		if found && family != nil {
+			_, role_loaded = text_engine_font_face(&rt.text_engine, family.regular)
+		}
+	} else {
+		_, role_loaded = text_engine_font(&rt.text_engine, node.font)
+	}
 	if !role_loaded {
 		if node.text_run_valid {
 			text_run_destroy(&node.text_run)
@@ -1631,8 +1806,9 @@ prepare_text_run_node :: proc(rt: ^Runtime, node: ^Node, max_width: f32 = -1, fo
 	}
 	requested_width := max_width
 	font_weight := effective_font_weight(node.text_style.font_weight)
+	slant := node.text_style.slant
 	requested_size := text_style_requested_size(node.text_style, node.style_environment)
-	style_hash := hash_text_style_spans(node.text_style_spans[:])
+	style_hash := text_run_style_hash(node.text_style_spans[:], family_id, slant)
 	if requested_width < 0 {
 		// For auto-width text, the parent layout pass owns the real wrapping
 		// constraint. Once that pass has produced a valid run, do not rebuild it
@@ -1669,6 +1845,8 @@ prepare_text_run_node :: proc(rt: ^Runtime, node: ^Node, max_width: f32 = -1, fo
 		rt.persistent_allocator, rt.scratch_allocator,
 		node.font, font_weight, text_overflow, editable=node.kind == .Text_Field,
 		text_style_spans=node.text_style_spans[:],
+		family_id=family_id,
+		slant=slant,
 	)
 	if built {
 		node.text_run = run

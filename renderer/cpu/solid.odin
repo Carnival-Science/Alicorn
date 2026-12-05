@@ -267,7 +267,8 @@ Append_Surface_Mesh :: proc(
 		stroke := surface.stroke
 		stroke.width *= max(scale_x, scale_y)
 		segments := Vector_Segments(shape, draw.bounds, scale_x, scale_y)
-		Append_Circle_Surface(vertices, base, surface.fill, stroke, draw.stroke_placement, draw.opacity, 1, 1, segments)
+		Append_Circle_Surface(vertices, base, surface.fill, stroke, draw.stroke_placement,
+			draw.opacity, 1, 1, segments, gradient=gradient)
 		return Solid_Draw{first, len(vertices^)-first, scissor, true}
 	} else if shape.kind == .Arc || shape.kind == .Cubic_Bezier {
 		segments := Vector_Segments(shape, draw.bounds, scale_x, scale_y)

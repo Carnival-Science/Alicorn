@@ -423,10 +423,18 @@ Text_Style_Span :: struct {
 	font_weight_set: bool,
 	italic: bool,
 	italic_set: bool,
+	slant: Text_Slant,
+	slant_set: bool,
 }
 
 text_style_span_has_effect :: proc(span: Text_Style_Span) -> bool {
-	return span.font_weight_set || span.italic_set
+	return span.font_weight_set || span.italic_set || span.slant_set
+}
+
+text_style_span_requested_slant :: proc(span: Text_Style_Span) -> Text_Slant {
+	if span.slant_set { return span.slant }
+	if span.italic_set && span.italic { return .Italic }
+	return .Upright
 }
 
 text_paint_span_has_effect :: proc(span: Text_Paint_Span) -> bool {
@@ -665,13 +673,15 @@ POINTER_BUTTON_SECONDARY :: 3
 POINTER_BUTTON_BACK :: 4
 POINTER_BUTTON_FORWARD :: 5
 
-// Scroll_Event preserves both precise device deltas and whole wheel ticks.
+// Scroll_Event is one input delta, not a gesture: it preserves both precise
+// device deltas and whole wheel ticks but carries no source or phase fields.
 // Positive deltas describe content motion right/down, decreasing the viewport
 // offset on that axis. Hosts translate platform axes while respecting the
 // user's scroll direction setting; ticks use the same signs as precise deltas.
 // The precise deltas are authoritative for scrolling. Whole ticks remain
 // available to diagnostics and applications that explicitly need coarse
-// wheel semantics.
+// wheel semantics. Gesture ownership and native momentum remain host concerns;
+// the runtime does not synthesize inertia or latch owners across events.
 Scroll_Event :: struct {
 	delta_x: f32,
 	delta_y: f32,
@@ -726,6 +736,21 @@ Text_Edit :: struct {
 Font_Role :: enum u8 {
 	UI,
 	Monospace,
+	Display,
+}
+
+// Font_Family_ID is a Runtime-local immutable family registration. Themes may
+// bind semantic roles to these families without owning font files or faces.
+Font_Family_ID :: distinct u32
+
+// Font_Family describes already-registered faces. The regular face is
+// required; italic and oblique are authentic optional faces. Fallback faces
+// are tried in order and remain cluster-atomic during shaping.
+Font_Family :: struct {
+	regular: Font_Face_ID,
+	italic: Font_Face_ID,
+	oblique: Font_Face_ID,
+	fallbacks: []Font_Face_ID,
 }
 
 // Image_Load_Error is intentionally small and format-independent. Alicorn's
@@ -758,7 +783,7 @@ Image_Decoded :: struct {
 	allocator: mem.Allocator,
 }
 
-Text_Overflow :: enum {
+Text_Overflow :: enum u8 {
 	Wrap,
 	Clip,
 	Ellipsis,
@@ -1096,6 +1121,7 @@ DEFAULT_CONTROL_METRICS :: Control_Metrics{
 
 Style_Theme :: struct {
 	colors:                 [STYLE_COLOR_ROLE_COUNT]Color,
+	font_families:          [Font_Role]Font_Family_ID,
 	button_recipes:         Button_Recipe_Set,
 	checkbox_recipe:        Checkbox_Recipe,
 	slider_recipe:          Slider_Recipe,
@@ -1218,6 +1244,16 @@ Text_Style :: struct {
 	// size; Style_Environment.text_scale is applied to either value.
 	font_size:   f32,
 	overflow:    Text_Overflow,
+	slant:       Text_Slant,
+}
+
+// Text_Slant requests an authentic face from the selected family. Missing
+// style faces fall back to the family's upright stack; Alicorn does not fake
+// italic or oblique glyphs.
+Text_Slant :: enum u8 {
+	Upright,
+	Italic,
+	Oblique,
 }
 
 // Text_Selection_Background controls the vertical extent of retained text

@@ -556,7 +556,12 @@ browser_input_key_down :: proc(event: js.Event) {
 
 	key, mapped := app_key, app_mapped
 	if !mapped || (text_input_focused && !alicorn.application_key_can_preempt_text_field(key, composition_active)) { return }
-	if alicorn.application_route_focused_control_key(rt, key) {
+	if alicorn.application_route_focused_control_key(rt, key, alicorn.Input_Modifiers{
+		shift=key_event.shift,
+		control=key_event.control,
+		alt=key_event.alt,
+		super=key_event.meta,
+	}) {
 		js.event_prevent_default()
 		browser_input_sync_focus_target(input)
 		input.wake(input.wake_data)

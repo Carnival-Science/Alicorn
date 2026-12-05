@@ -72,7 +72,6 @@ gallery_wordmark :: proc(app: ^App, ctx: ^ui.UI) {
 	treatment := gallery_treatment(app)
 	size := f32(22)
 	weight := alicorn.FONT_WEIGHT_SEMIBOLD
-	font := alicorn.Font_Role.UI
 	switch treatment {
 	case .Ember:
 	case .Paper:
@@ -81,9 +80,8 @@ gallery_wordmark :: proc(app: ^App, ctx: ^ui.UI) {
 	case .Hardware:
 		size = 15
 		weight = alicorn.FONT_WEIGHT_BOLD
-		font = .Monospace
 	}
-	ui.text(ctx, gallery_label_text(spec, "Alicorn"), key="gallery-wordmark", size=size, font=font,
+	ui.text(ctx, gallery_label_text(spec, "Alicorn"), key="gallery-wordmark", size=size, font=spec.title_font,
 		text_style=alicorn.Text_Style{font_weight=weight})
 }
 

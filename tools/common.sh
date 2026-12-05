@@ -171,7 +171,12 @@ alicorn_macos_shared_wgpu_flags() {
 		x86_64) alicorn_wgpu_arch=x86_64 ;;
 		*) echo "Unsupported macOS architecture: $(uname -m)" >&2; return 1 ;;
 	esac
-	alicorn_wgpu_lib_directory=$(dirname -- "$1")/vendor/wgpu/lib/wgpu-macos-$alicorn_wgpu_arch-release/lib
+	# The compiler executable may be a Homebrew symlink under bin/ while the
+	# Odin distribution root (and its vendored dylib) lives in Cellar/libexec/.
+	# Ask Odin for its own root instead of deriving it from the executable path.
+	alicorn_odin_root=$("$1" root) || return $?
+	alicorn_odin_root=${alicorn_odin_root%/}
+	alicorn_wgpu_lib_directory=$alicorn_odin_root/vendor/wgpu/lib/wgpu-macos-$alicorn_wgpu_arch-release/lib
 	printf '%s\n' "-Wl,-rpath,$alicorn_wgpu_lib_directory"
 }
 

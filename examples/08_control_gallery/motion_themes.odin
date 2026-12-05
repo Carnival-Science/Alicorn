@@ -61,6 +61,22 @@ gallery_motion_demo :: proc(app: ^App, ctx: ^ui.UI) {
 	}
 }
 
+gallery_typography_demo :: proc(app: ^App, ctx: ^ui.UI) {
+	spec := gallery_spec(app)
+	if gallery_panel(app, ctx, "themes-typography", "Typography") {
+		gallery_heading(ctx, spec, "Theme-bound display")
+		ui.text(ctx, "A considered sound", key="gallery-typography-display",
+			size=spec.title_size, font=spec.title_font,
+			text_style=alicorn.Text_Style{font_weight=spec.title_weight, overflow=.Wrap})
+		ui.text(ctx, "Every detail has room to breathe.", key="gallery-typography-caption",
+			size=spec.body_size, font=spec.caption_font, color=alicorn.style_color(ctx, .Muted_Text),
+			text_style=alicorn.Text_Style{slant=spec.caption_slant, overflow=.Wrap})
+		gallery_caption(ctx, spec,
+			"The Display role follows the active treatment. Labels and controls keep their own semantic roles.",
+			key="gallery-typography-description")
+	}
+}
+
 // gallery_treatment_card renders the same Signal controls under one
 // treatment. The knobs, slider, and buttons are bound to the same App fields
 // as the Workbench, so changing one card changes all three.
@@ -154,6 +170,7 @@ gallery_motion_themes :: proc(app: ^App, ctx: ^ui.UI) {
 				gallery_motion_demo(app, ctx)
 				_ = ui.checkbox(ctx, "Reduce motion in this window", &app.reduce_motion, key="themes-reduce-motion")
 			}
+			gallery_typography_demo(app, ctx)
 			if gallery_panel(app, ctx, "themes-accent", "Scoped accent") {
 				gallery_heading(ctx, spec, "Scoped accent")
 				gallery_accent_demo(app, ctx)

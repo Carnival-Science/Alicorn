@@ -15,6 +15,13 @@ import ui "alicorn:ui"
 
 GALLERY_ROLE_NAMESPACE :: "app.gallery"
 
+// Display families are optional Gallery assets; ordinary applications do not
+// embed these fonts unless they choose to use them.
+GALLERY_NEWSREADER_REGULAR :: #load("assets/fonts/newsreader/Newsreader-Variable.ttf")
+GALLERY_NEWSREADER_ITALIC :: #load("assets/fonts/newsreader/Newsreader-Italic-Variable.ttf")
+GALLERY_HARDWARE_REGULAR :: #load("../../assets/fonts/AtkinsonHyperlegibleMono-Variable.ttf")
+GALLERY_HARDWARE_ITALIC :: #load("../../assets/fonts/AtkinsonHyperlegibleMono-Italic-Variable.ttf")
+
 Treatment :: enum u8 { Ember, Paper, Hardware }
 
 // Indicator anatomy differs per treatment: the selected navigation item,
@@ -29,11 +36,12 @@ Knob_Anatomy :: enum u8 { Value_Arc, Hairline_Dot, Skirted_Pointer }
 Treatment_Spec :: struct {
 	name, summary: string,
 
-	// Typography. Only the UI and Monospace roles exist, so treatments differ
-	// by role choice, weight, size, and casing rather than by family.
+	// Display is theme-bound: Ember inherits the default UI face, Paper uses
+	// Newsreader, and Hardware uses an authentic monospace family.
 	title_size, heading_size, body_size, label_size, caption_size: f32,
 	title_weight, heading_weight, label_weight: f32,
-	label_font, numeric_font: alicorn.Font_Role,
+	title_font, label_font, caption_font, numeric_font: alicorn.Font_Role,
+	caption_slant: alicorn.Text_Slant,
 	uppercase_labels: bool,
 
 	// Density and corners.
@@ -167,7 +175,8 @@ gallery_treatment_spec :: proc(treatment: Treatment, materials: [3]alicorn.Mater
 			title_size=24, heading_size=15, body_size=13, label_size=12, caption_size=11,
 			title_weight=alicorn.FONT_WEIGHT_SEMIBOLD, heading_weight=alicorn.FONT_WEIGHT_SEMIBOLD,
 			label_weight=alicorn.FONT_WEIGHT_MEDIUM,
-			label_font=.UI, numeric_font=.Monospace,
+			title_font=.Display, label_font=.UI, caption_font=.Display, numeric_font=.Monospace,
+			caption_slant=.Upright,
 			page_padding=22, section_gap=14, panel_padding=16, panel_gap=12,
 			nav_width=184, nav_item_height=36,
 			panel_radius=10, control_radius=6, plot_radius=8, panel_stroke=1,
@@ -182,7 +191,8 @@ gallery_treatment_spec :: proc(treatment: Treatment, materials: [3]alicorn.Mater
 			title_size=30, heading_size=13, body_size=14, label_size=12, caption_size=11,
 			title_weight=380, heading_weight=alicorn.FONT_WEIGHT_MEDIUM,
 			label_weight=alicorn.FONT_WEIGHT_REGULAR,
-			label_font=.UI, numeric_font=.UI,
+			title_font=.Display, label_font=.UI, caption_font=.Display, numeric_font=.UI,
+			caption_slant=.Italic,
 			page_padding=32, section_gap=24, panel_padding=22, panel_gap=16,
 			nav_width=196, nav_item_height=34,
 			panel_radius=2, control_radius=2, plot_radius=0, panel_stroke=1,
@@ -199,7 +209,8 @@ gallery_treatment_spec :: proc(treatment: Treatment, materials: [3]alicorn.Mater
 			title_size=20, heading_size=12, body_size=13, label_size=11, caption_size=11,
 			title_weight=alicorn.FONT_WEIGHT_BOLD, heading_weight=alicorn.FONT_WEIGHT_BOLD,
 			label_weight=alicorn.FONT_WEIGHT_SEMIBOLD,
-			label_font=.Monospace, numeric_font=.Monospace, uppercase_labels=true,
+			title_font=.Display, label_font=.Monospace, caption_font=.Display, numeric_font=.Monospace,
+			caption_slant=.Italic, uppercase_labels=true,
 			page_padding=16, section_gap=10, panel_padding=12, panel_gap=10,
 			nav_width=188, nav_item_height=32,
 			panel_radius=6, control_radius=4, plot_radius=4, panel_stroke=1,
@@ -227,12 +238,14 @@ gallery_treatment_theme :: proc(
 	treatment: Treatment,
 	roles: Gallery_Roles,
 	materials: [3]alicorn.Material_ID,
+	display_families: [Treatment]alicorn.Font_Family_ID,
 	tokens: ^[GALLERY_ROLE_COUNT]alicorn.Color,
 	bindings: ^[GALLERY_ROLE_COUNT]alicorn.Style_Extension_Color_Role_Binding,
 ) -> alicorn.Style_Theme {
 	palette := gallery_treatment_palette(treatment)
 	spec := gallery_treatment_spec(treatment, materials)
 	result := alicorn.DEFAULT_STYLE_THEME
+	result.font_families[.Display] = display_families[treatment]
 	for hex, role in palette.core { result.colors[role] = ui.rgb(hex) }
 
 	role_ids := [GALLERY_ROLE_COUNT]alicorn.Style_Extension_Color_Role_ID{
@@ -306,8 +319,26 @@ gallery_treatment_theme :: proc(
 	return result
 }
 
+gallery_display_family_register :: proc(rt: ^alicorn.Runtime, regular_data, italic_data: []u8) -> alicorn.Font_Family_ID {
+	regular_file := alicorn.font_file_load_bytes(rt, regular_data)
+	italic_file := alicorn.font_file_load_bytes(rt, italic_data)
+	if regular_file == 0 || italic_file == 0 { return 0 }
+	regular := alicorn.font_face_load(rt, regular_file, 0)
+	italic := alicorn.font_face_load(rt, italic_file, 0)
+	if regular == 0 || italic == 0 { return 0 }
+	return alicorn.font_family_register(rt, alicorn.Font_Family{regular=regular, italic=italic})
+}
+
 gallery_register_treatments :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	app.roles = gallery_roles_make()
+	font_bytes_before := rt.text_engine.font_file_bytes
+	font_faces_before := len(rt.text_engine.font_faces)
+	retained_bytes_before := rt.allocation_stats.persistent_requested_bytes_live
+	app.display_families[.Paper] = gallery_display_family_register(rt, GALLERY_NEWSREADER_REGULAR, GALLERY_NEWSREADER_ITALIC)
+	app.newsreader_source_bytes = rt.text_engine.font_file_bytes-font_bytes_before
+	app.newsreader_registered_faces = len(rt.text_engine.font_faces)-font_faces_before
+	app.newsreader_retained_bytes = rt.allocation_stats.persistent_requested_bytes_live-retained_bytes_before
+	app.display_families[.Hardware] = gallery_display_family_register(rt, GALLERY_HARDWARE_REGULAR, GALLERY_HARDWARE_ITALIC)
 	app.materials[0] = alicorn.style_material_register(rt, alicorn.Style_Material{
 		kind=.Analytic_Relief, bevel_width=1, bevel_strength=0.10, inner_shadow_strength=0.35,
 	})
@@ -321,7 +352,7 @@ gallery_register_treatments :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	for treatment in Treatment {
 		tokens: [GALLERY_ROLE_COUNT]alicorn.Color
 		bindings: [GALLERY_ROLE_COUNT]alicorn.Style_Extension_Color_Role_Binding
-		theme_value := gallery_treatment_theme(treatment, app.roles, app.materials, &tokens, &bindings)
+		theme_value := gallery_treatment_theme(treatment, app.roles, app.materials, app.display_families, &tokens, &bindings)
 		app.treatment_themes[treatment] = alicorn.style_theme_register(rt, theme_value)
 	}
 }

@@ -38,6 +38,7 @@ Scope_Text_App :: struct {
 	scope_events: int,
 	last_key:     alicorn.Application_Key,
 	have_key:     bool,
+	last_modifiers: alicorn.Input_Modifiers,
 
 	inner_events:              int,
 	last_inner_key:            alicorn.Application_Key,
@@ -98,6 +99,7 @@ scope_text_drain_scope :: proc(
 			app.inner_events += 1
 			app.last_inner_key = event.key
 			app.have_inner_key = true
+			app.last_modifiers = event.modifiers
 			// The inner scope only declares Left; still apply the key so the
 			// outer scope cannot also observe it.
 			scope_text_apply_key(app, event.key)
@@ -105,6 +107,7 @@ scope_text_drain_scope :: proc(
 			app.scope_events += 1
 			app.last_key = event.key
 			app.have_key = true
+			app.last_modifiers = event.modifiers
 			scope_text_apply_key(app, event.key)
 		}
 		alicorn.invalidate_root(rt, "scope text fixture consumed a grid key")
@@ -410,6 +413,26 @@ test_scope_text_field_configured_yield_navigates_and_activates :: proc(t: ^testi
 	testing.expect(t, step(&h, Input{kind=.Key, key=.Right}) == .Ok && app.scope_events == events+1 &&
 		app.active == 1,
 		"after composition the declared yield should route to the scope again")
+}
+
+@(test)
+test_scope_text_preemption_preserves_key_modifiers :: proc(t: ^testing.T) {
+	app := Scope_Text_App{preempt=true}
+	if !testing.expect(t, scope_text_app_init(&app, ""), "the fixture should own a text buffer") { return }
+	defer scope_text_app_destroy(&app)
+	h, status := open(&app, scope_text_render, width=420, height=320,
+		render_overlays=scope_text_overlays,
+		on_text_key=scope_text_on_text_key,
+		on_text_input=scope_text_on_text_input)
+	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&h)) { return }
+	defer close(&h)
+
+	if !testing.expect(t, step(&h, Input{kind=.Key, key=.Tab}) == .Ok &&
+		alicorn.focused_node(h.runtime) == app.search,
+		"Tab should focus the text field before the scoped grid") { return }
+	testing.expect(t, step(&h, Input{kind=.Key, key=.Right, modifiers={shift=true}}) == .Ok &&
+		app.have_key && app.last_key == .Right && app.last_modifiers == alicorn.Input_Modifiers{shift=true},
+		"a text-preempted scope event should preserve Shift from the key transition")
 }
 
 // ---------------------------------------------------------------------------

@@ -114,6 +114,9 @@ Interaction_Event_Kind :: enum { Key, Pointer }
 Interaction_Event :: struct {
 	kind: Interaction_Event_Kind,
 	key: Application_Key,
+	// Host-normalized physical modifiers for key events. Pointer events keep
+	// their modifier snapshot in pointer.modifiers.
+	modifiers: Input_Modifiers,
 	pointer: Pointer_Event,
 	target: Node_ID,
 }
@@ -173,14 +176,17 @@ application_dispatch_key :: proc(
 	key: Application_Key,
 	text_input_focused := false,
 	composition_active := false,
+	modifiers: Input_Modifiers = {},
 ) -> bool {
 	if rt == nil { return false }
 	if text_input_focused {
-		if interaction_scope_dispatch_key(rt, key, composition_active, text_input_focused=true) {
+		if interaction_scope_dispatch_key(
+			rt, key, composition_active, text_input_focused=true, modifiers=modifiers,
+		) {
 			return true
 		}
 		if !application_key_can_preempt_text_field(key, composition_active) { return false }
-	} else if interaction_scope_dispatch_key(rt, key, composition_active) {
+	} else if interaction_scope_dispatch_key(rt, key, composition_active, modifiers=modifiers) {
 		return true
 	}
 	if callback == nil { return false }
@@ -306,11 +312,15 @@ focused_scroll_region_key :: proc(rt: ^Runtime, key: Application_Key) -> bool {
 
 // application_route_focused_control_key is shared by native and headless
 // hosts after text and transient overlay routing has declined the key.
-application_route_focused_control_key :: proc(rt: ^Runtime, key: Application_Key) -> bool {
+application_route_focused_control_key :: proc(
+	rt: ^Runtime,
+	key: Application_Key,
+	modifiers: Input_Modifiers = {},
+) -> bool {
 	// Give retained component scopes first refusal before default behavior on
 	// focused controls. A focusable virtual list is also a Scroll_Region, but
 	// its owning component may use the same arrows for roving selection.
-	if interaction_scope_dispatch_key(rt, key) { return true }
+	if interaction_scope_dispatch_key(rt, key, modifiers=modifiers) { return true }
 	if focused_scroll_region_key(rt, key) { return true }
 	#partial switch key {
 	case .Toggle: return activate_focused(rt, .Space)

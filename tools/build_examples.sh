@@ -45,9 +45,10 @@ for example in examples/*; do
 			build "$example" "-collection:alicorn=$REPO_ROOT" "-collection:alikit=$ALIKIT_ROOT" "-out:$OUT_DIR/$name"
 		continue
 	fi
-	if [ "$name" = '16_native_webgpu_ui' ]; then
+	if [ "$name" = '16_native_webgpu_ui' ] || [ "$name" = '19_timeline_lab' ]; then
 		# Avoid duplicate Rust runtime symbols from static AccessKit and static
-		# wgpu-native on Unix, matching the Windows example build policy.
+		# wgpu-native on Unix. Timeline Lab embeds both renderer choices in one
+		# executable, so it uses the same shared runtime policy.
 		alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 			build "$example" "-collection:alicorn=$REPO_ROOT" -define:WGPU_SHARED=true "-out:$OUT_DIR/$name"
 	else

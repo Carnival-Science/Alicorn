@@ -144,9 +144,13 @@ semantic_surface_style_is_valid :: proc(rt: ^Runtime, environment: Style_Environ
 	if !backdrop_effect_is_valid(style.backdrop_effect) { return false }
 	_, material_ok := style_material_resolve(rt, style.material)
 	if !material_ok { return false }
-	if surface_shape_uses_flat_paint(style.shape.kind) {
-		if style.material != MATERIAL_FLAT || style.physical_height != 0 || style.gradient.axis != .None ||
-		   style.backdrop_effect.kind != .None { return false }
+	if surface_shape_requires_flat_material(style.shape.kind) {
+		if style.material != MATERIAL_FLAT || style.physical_height != 0 || style.backdrop_effect.kind != .None {
+			return false
+		}
+	}
+	if (style.shape.kind == .Arc || style.shape.kind == .Cubic_Bezier) && style.gradient.axis != .None {
+		return false
 	}
 	if (style.shape.kind == .Arc || style.shape.kind == .Cubic_Bezier) &&
 	   (style.stroke.width <= 0 || style.stroke_placement != .Centered) { return false }

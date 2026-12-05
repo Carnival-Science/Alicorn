@@ -80,6 +80,89 @@ test_solid_surface_mesh_assembly_is_backend_neutral :: proc(t: ^testing.T) {
 		"an ordinary flat surface should keep the existing no-scissor fast path")
 }
 
+circle_gradient_test_color_near :: proc(a, b: [4]f32) -> bool {
+	for index in 0..<4 {
+		if abs(a[index]-b[index]) > 0.00001 { return false }
+	}
+	return true
+}
+
+@(test)
+test_circle_two_stop_gradient_colors_fill_fringe_and_keeps_solid_stroke :: proc(t: ^testing.T) {
+	segments :: 32
+	bounds := alicorn.Rect{10, 20, 40, 40}
+	start := alicorn.Color{0.12, 0.24, 0.36, 0.5}
+	end := alicorn.Color{0.84, 0.62, 0.28, 0.5}
+	opacity := f32(0.4)
+	flat := make([dynamic]Vertex, 0, segments*27, allocator=context.temp_allocator)
+	defer delete(flat)
+	horizontal := make([dynamic]Vertex, 0, segments*27, allocator=context.temp_allocator)
+	defer delete(horizontal)
+	vertical := make([dynamic]Vertex, 0, segments*27, allocator=context.temp_allocator)
+	defer delete(vertical)
+	Append_Circle_Surface(&flat, bounds, start, {}, .Centered, opacity, 1, 1, segments)
+	Append_Circle_Surface(&horizontal, bounds, start, {}, .Centered, opacity, 1, 1, segments,
+		gradient=alicorn.Surface_Gradient{axis=.Horizontal, end=end})
+	Append_Circle_Surface(&vertical, bounds, start, {}, .Centered, opacity, 1, 1, segments,
+		gradient=alicorn.Surface_Gradient{axis=.Vertical, end=end})
+
+	fill_vertex_count := segments*9
+	testing.expect(t, len(flat) == fill_vertex_count && len(horizontal) == len(flat) && len(vertical) == len(flat),
+		"circle gradients should preserve the flat circle's fan and antialias-fringe vertex count")
+	same_positions := len(horizontal) == len(flat) && len(vertical) == len(flat)
+	for index in 0..<min(len(flat), min(len(horizontal), len(vertical))) {
+		if flat[index].position != horizontal[index].position || flat[index].position != vertical[index].position {
+			same_positions = false
+			break
+		}
+	}
+	testing.expect(t, same_positions,
+		"adding a gradient should not alter circle tessellation or geometry positions")
+
+	center := [2]f32{bounds.x+bounds.w*0.5, bounds.y+bounds.h*0.5}
+	horizontal_center := Gradient_Color_At(start, end, .Horizontal, bounds,
+		center[0], center[1], opacity, 1/bounds.w)
+	vertical_center := Gradient_Color_At(start, end, .Vertical, bounds,
+		center[0], center[1], opacity, 1/bounds.h)
+	vertical_end_index := (segments/4)*3+1
+	horizontal_edge_color, vertical_edge_color: [4]f32
+	if len(horizontal) > 1 {
+		horizontal_edge := horizontal[1].position
+		horizontal_edge_color = Gradient_Color_At(start, end, .Horizontal, bounds,
+			horizontal_edge[0], horizontal_edge[1], opacity, 1/bounds.w)
+	}
+	if len(vertical) > vertical_end_index {
+		vertical_edge := vertical[vertical_end_index].position
+		vertical_edge_color = Gradient_Color_At(start, end, .Vertical, bounds,
+			vertical_edge[0], vertical_edge[1], opacity, 1/bounds.h)
+	}
+	testing.expect(t, len(horizontal) > 2 && len(vertical) > vertical_end_index &&
+		circle_gradient_test_color_near(horizontal[0].color, horizontal_center) &&
+		circle_gradient_test_color_near(vertical[0].color, vertical_center) &&
+		circle_gradient_test_color_near(horizontal[1].color, horizontal_edge_color) &&
+		circle_gradient_test_color_near(vertical[vertical_end_index].color, vertical_edge_color),
+		"fan vertices should sample both gradient axes in unclipped surface coordinates")
+	if len(horizontal) > fill_vertex_count+2 {
+		inner_position := horizontal[fill_vertex_count].position
+		outer_color := horizontal[fill_vertex_count+2].color
+		inner_expected := Gradient_Color_At(start, end, .Horizontal, bounds,
+			inner_position[0], inner_position[1], opacity, 1/bounds.w)
+		testing.expect(t, circle_gradient_test_color_near(horizontal[fill_vertex_count].color, inner_expected) &&
+			outer_color[3] == 0,
+			"the antialias fringe should carry the local gradient to its opaque edge and fade to transparent")
+	}
+
+	stroke := alicorn.Paint_Stroke{color={0.92, 0.16, 0.08, 0.8}, width=2}
+	stroked := make([dynamic]Vertex, 0, segments*27, allocator=context.temp_allocator)
+	defer delete(stroked)
+	Append_Circle_Surface(&stroked, bounds, start, stroke, .Centered, opacity, 1, 1, segments,
+		gradient=alicorn.Surface_Gradient{axis=.Horizontal, end=end})
+	stroke_color := [4]f32{stroke.color.r, stroke.color.g, stroke.color.b, stroke.color.a*opacity}
+	testing.expect(t, len(stroked) == fill_vertex_count+segments*18 &&
+		len(stroked) > fill_vertex_count && circle_gradient_test_color_near(stroked[fill_vertex_count].color, stroke_color),
+		"circle stroke geometry should remain the same size and retain its independently authored solid color")
+}
+
 @(test)
 test_solid_surface_mesh_leaves_non_surface_commands_empty :: proc(t: ^testing.T) {
 	rt := alicorn.new_runtime({0, 0, 80, 60})

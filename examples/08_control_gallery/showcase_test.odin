@@ -6,6 +6,7 @@ package main
 import "core:fmt"
 import "core:math"
 import "core:testing"
+import "core:time"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
 import ui "alicorn:ui"
@@ -42,6 +43,29 @@ gallery_pointer :: proc(handle: ^testui.Test_Handle(App), kind: alicorn.Pointer_
 	return testui.step(handle, testui.Input{kind=.Pointer, pointer=alicorn.Pointer_Event{
 		kind=kind, x=x, y=y, button=alicorn.POINTER_BUTTON_PRIMARY,
 	}})
+}
+
+gallery_static_text_semantic_matches :: proc(rt: ^alicorn.Runtime, visual_node: alicorn.Node_ID, value: string) -> bool {
+	snapshot := alicorn.semantic_snapshot(rt)
+	defer alicorn.semantic_snapshot_destroy(&snapshot)
+	for semantic in snapshot.nodes {
+		if semantic.visual_node == visual_node && semantic.role == .Static_Text && semantic.value == value { return true }
+	}
+	return false
+}
+
+gallery_font_shape_cache_entries :: proc(rt: ^alicorn.Runtime, family_id: alicorn.Font_Family_ID) -> int {
+	family, family_found := alicorn.text_engine_font_family(&rt.text_engine, family_id)
+	if !family_found || family == nil { return 0 }
+	regular, regular_found := alicorn.text_engine_font_face(&rt.text_engine, family.regular)
+	italic, italic_found := alicorn.text_engine_font_face(&rt.text_engine, family.italic)
+	if !regular_found || !italic_found { return 0 }
+	regular_ptr, italic_ptr := rawptr(&regular.font), rawptr(&italic.font)
+	count := 0
+	for key, _ in rt.text_engine.cache.index {
+		if key.font_ptr == regular_ptr || key.font_ptr == italic_ptr { count += 1 }
+	}
+	return count
 }
 
 @(test)
@@ -128,6 +152,138 @@ test_gallery_xy_pad_capture :: proc(t: ^testing.T) {
 	testing.expect(t, !app.pad_dragging && app.pad_cancelled == 1, "Cancel should end the pad gesture once")
 	_ = testui.step(&handle, testui.Input{kind=.Key, key=.Home})
 	testing.expect(t, app.pad_x == 0.5 && app.pad_y == 0.5, "Home should recenter the focused pad")
+}
+
+@(test)
+test_gallery_theme_bound_display_families_preserve_identity_focus_and_semantics :: proc(t: ^testing.T) {
+	app, app_ok := gallery_interaction_test_app(.Motion)
+	if !testing.expect(t, app_ok) { return }
+	defer ui.text_buffer_destroy(&app.name)
+	handle, ok := gallery_showcase_open(t, &app, .Motion)
+	if !ok { return }
+	defer testui.close(&handle)
+	defer gallery_stop(&app)
+
+	display_id, display_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("gallery-typography-display"), .Text)
+	caption_id, caption_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("gallery-typography-caption"), .Text)
+	if !testing.expect(t, display_found && caption_found, "the display specimen should expose both text nodes semantically") { return }
+	if !testing.expect(t, gallery_static_text_semantic_matches(handle.runtime, display_id, "A considered sound") &&
+		gallery_static_text_semantic_matches(handle.runtime, caption_id, "Every detail has room to breathe."),
+		"both typography specimens should be exported as static text") { return }
+	picker_id, picker_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("gallery-treatment"), .Button)
+	if !testing.expect(t, picker_found && alicorn.focus(handle.runtime, picker_id),
+		"the treatment picker should accept focus before a live font-family switch") { return }
+
+	initial_gain := app.gain
+	seen_faces: [Treatment]alicorn.Font_Face_ID
+	switch_samples: [51]i64
+	newsreader_family_id := app.display_families[.Paper]
+	newsreader_shape_entries_before := gallery_font_shape_cache_entries(handle.runtime, newsreader_family_id)
+	newsreader_shape_entries_after_first_use := 0
+	newsreader_shape_entries_after_reuse := 0
+	newsreader_rasterizations_before := u64(0)
+	newsreader_rasterizations_after := u64(0)
+	newsreader_atlas_alpha_bytes := 0
+	newsreader_atlas_color_bytes := 0
+	choices := [3]Theme_Choice{.Paper, .Hardware, .Ember}
+	for index in 0..<len(switch_samples) {
+		choice := choices[index%len(choices)]
+		treatment := Treatment(choice)
+		display := handle.runtime.nodes[display_id]
+		generation_before := display.text_run_generation
+		started := time.now()
+		app.theme_choice = choice
+		alicorn.invalidate_root(handle.runtime, "gallery typography family switch test")
+		status := testui.advance_time(&handle, 16_000_000)
+		switch_samples[index] = i64(time.duration_nanoseconds(time.since(started)))
+		if !testing.expect(t, status == .Ok, "the Gallery should describe after a typography theme switch") { return }
+
+		display_after, display_still := handle.runtime.nodes[display_id]
+		caption_after, caption_still := handle.runtime.nodes[caption_id]
+		theme_id := app.treatment_themes[treatment]
+		family_id := alicorn.style_theme_font_family(handle.runtime, theme_id, .Display)
+		if !testing.expect(t, display_still && caption_still && display_after.text_run_valid && caption_after.text_run_valid,
+			"theme replacement should reshape both retained Display-role runs") { return }
+		if !testing.expect(t, display_after.id == display_id && caption_after.id == caption_id &&
+			alicorn.focused_node(handle.runtime) == picker_id && app.gain == initial_gain,
+			"changing the Display family should preserve text identity, picker focus, and application-owned values") { return }
+		if !testing.expect(t, display_after.style_environment.theme == theme_id &&
+			(family_id != 0) == (choice != .Ember),
+			"Paper and Hardware should bind a family while Ember inherits the built-in Display face") { return }
+		seen_faces[treatment] = display_after.text_run.glyphs[0].font_face
+		if choice == .Paper && newsreader_shape_entries_after_first_use == 0 {
+			newsreader_shape_entries_after_first_use = gallery_font_shape_cache_entries(handle.runtime, newsreader_family_id)
+			newsreader_rasterizations_before = handle.runtime.text_engine.glyph_rasterizations
+			// TestUI deliberately does not rasterize glyphs. Explicitly rasterize
+			// this specimen to measure CPU atlas allocation without claiming a GPU
+			// upload or presentation measurement.
+			for glyph in display_after.text_run.glyphs {
+				_, _, glyph_ok := alicorn.text_engine_glyph(&handle.runtime.text_engine,
+					glyph.glyph_id, display_after.text_run.size,
+					font_weight=glyph.font_weight, face_id=glyph.font_face)
+				if !testing.expect(t, glyph_ok, "Newsreader display glyphs should rasterize into the CPU atlas") { return }
+			}
+			for glyph in caption_after.text_run.glyphs {
+				_, _, glyph_ok := alicorn.text_engine_glyph(&handle.runtime.text_engine,
+					glyph.glyph_id, caption_after.text_run.size,
+					font_weight=glyph.font_weight, face_id=glyph.font_face)
+				if !testing.expect(t, glyph_ok, "Newsreader italic caption glyphs should rasterize into the CPU atlas") { return }
+			}
+			newsreader_rasterizations_after = handle.runtime.text_engine.glyph_rasterizations
+			for page in handle.runtime.text_engine.atlas.pages_alpha {
+				newsreader_atlas_alpha_bytes += len(page.pixels)
+			}
+			for page in handle.runtime.text_engine.atlas.pages_color {
+				newsreader_atlas_color_bytes += len(page.pixels)
+			}
+		}
+		if choice == .Paper || choice == .Hardware {
+			if !testing.expect(t, caption_after.text_run.glyphs[0].font_face != display_after.text_run.glyphs[0].font_face,
+				"Paper and Hardware captions should resolve to their distinct authentic italic face") { return }
+		} else if !testing.expect(t, caption_after.text_run.glyphs[0].font_face == display_after.text_run.glyphs[0].font_face,
+			"Ember should retain its upright sans-serif face") { return }
+
+		if !testing.expect(t,
+			gallery_static_text_semantic_matches(handle.runtime, display_id, "A considered sound") &&
+			gallery_static_text_semantic_matches(handle.runtime, caption_id, "Every detail has room to breathe."),
+			"assistive text semantics should remain stable across live family remapping") { return }
+		if !testing.expect(t, display_after.text_run_generation > generation_before,
+			"the active Display family change should rebuild its shaped product without replacing the node") { return }
+		if choice == .Paper && index >= 3 {
+			newsreader_shape_entries_after_reuse = gallery_font_shape_cache_entries(handle.runtime, newsreader_family_id)
+		}
+	}
+	if !testing.expect(t, seen_faces[.Paper] != seen_faces[.Hardware] && seen_faces[.Paper] != seen_faces[.Ember] &&
+		seen_faces[.Hardware] != seen_faces[.Ember],
+		"Paper, Hardware, and Ember should resolve Display to three distinct font faces") { return }
+	if !testing.expect(t, app.newsreader_source_bytes == len(GALLERY_NEWSREADER_REGULAR)+len(GALLERY_NEWSREADER_ITALIC) &&
+		app.newsreader_registered_faces == 2 && app.newsreader_retained_bytes >= i64(app.newsreader_source_bytes),
+		"the Gallery should report the exact optional font payload and Runtime-owned registration allocation") { return }
+	if !testing.expect(t, newsreader_shape_entries_after_first_use > newsreader_shape_entries_before &&
+		newsreader_shape_entries_after_reuse == newsreader_shape_entries_after_first_use,
+		"reusing the already shaped Newsreader specimen should not grow the shaping cache") { return }
+	if !testing.expect(t, newsreader_rasterizations_after > newsreader_rasterizations_before &&
+		newsreader_atlas_alpha_bytes > 0 && newsreader_atlas_color_bytes == 0,
+		"the monochrome Newsreader sample should allocate alpha atlas pages without color pages") { return }
+
+	for i := 1; i < len(switch_samples); i += 1 {
+		value := switch_samples[i]
+		j := i-1
+		for j >= 0 && switch_samples[j] > value {
+			switch_samples[j+1] = switch_samples[j]
+			j -= 1
+		}
+		switch_samples[j+1] = value
+	}
+	p95_index := (len(switch_samples)*95+99)/100-1
+	fmt.printf("GALLERY_TYPOGRAPHY_SWITCH testui_wall_samples=%d median_ns=%d p95_ns=%d newsreader_source_bytes=%d registration_live_bytes=%d registration_nonfile_bytes=%d registered_faces=%d shaping_cache_before=%d after_first=%d after_reuse=%d rasterizations=%d alpha_atlas_bytes=%d color_atlas_bytes=%d\n",
+		len(switch_samples), switch_samples[len(switch_samples)/2], switch_samples[p95_index],
+		app.newsreader_source_bytes, app.newsreader_retained_bytes,
+		app.newsreader_retained_bytes-i64(app.newsreader_source_bytes), app.newsreader_registered_faces,
+		newsreader_shape_entries_before, newsreader_shape_entries_after_first_use,
+		newsreader_shape_entries_after_reuse,
+		newsreader_rasterizations_after-newsreader_rasterizations_before,
+		newsreader_atlas_alpha_bytes, newsreader_atlas_color_bytes)
 }
 
 @(test)

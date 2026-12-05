@@ -6,10 +6,14 @@ import sdl_host "alicorn:host/sdl3/input"
 
 // native_route_focused_control_key is kept separate from the event loop so the
 // platform key convention for retained controls can be verified headlessly.
-native_route_focused_control_key :: proc(rt: ^alicorn.Runtime, key: sdl3.Keycode) -> bool {
+native_route_focused_control_key :: proc(
+	rt: ^alicorn.Runtime,
+	key: sdl3.Keycode,
+	mod: sdl3.Keymod = {},
+) -> bool {
 	key_action, mapped := sdl_host.focused_control_key_from_sdl(key)
 	if !mapped { return false }
-	return alicorn.application_route_focused_control_key(rt, key_action)
+	return alicorn.application_route_focused_control_key(rt, key_action, sdl_host.pointer_modifiers_from_sdl(mod))
 }
 
 pointer_modifiers_from_sdl :: proc(mod: sdl3.Keymod) -> alicorn.Input_Modifiers {

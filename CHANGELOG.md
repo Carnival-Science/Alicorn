@@ -6,6 +6,24 @@ changelogs.
 
 ## [Unreleased]
 
+### Added
+
+- **Two-stop gradients on Circle surfaces ([#273](https://github.com/Carnival-Science/Alicorn/issues/273)).**
+  Filled Circles can use the existing horizontal or vertical semantic gradient.
+  The renderer samples the field at its existing fan and antialias-fringe
+  vertices, preserving geometry size and keeping strokes solid. Arc and Bezier
+  strokes, Circle relief, and backdrop effects remain explicitly unsupported.
+- **Theme-bound typography ([#274](https://github.com/Carnival-Science/Alicorn/issues/274)).**
+  Add the semantic `.Display` font role, Runtime-local immutable font families,
+  theme role bindings, authentic italic and oblique faces, and ordered
+  grapheme-safe fallback. Theme family replacement requests the required
+  retained description/measurement pass and reshapes only text nodes using the
+  changed role without resetting the shared shaping cache. Existing built-in
+  UI and Monospace defaults remain unchanged. The Control Gallery now maps
+  Paper's Display role to Newsreader and Hardware's to Atkinson Hyperlegible
+  Mono; both use real italic faces for their captions. The optional Gallery
+  Newsreader payload is 947,348 bytes and is not part of ordinary Runtime apps.
+
 ### Build
 
 - **External consumer distribution ([#281](https://github.com/Carnival-Science/Alicorn/issues/281)).**
@@ -23,6 +41,11 @@ changelogs.
 
 ### Fixed
 
+- **Theme-bound font weight resolution ([#274](https://github.com/Carnival-Science/Alicorn/issues/274)).**
+  Resolve the requested weight against the selected slant face instead of
+  clamping it first to the regular face. Retained text runs now keep the
+  normalized requested weight as their identity, so unchanged requests do not
+  reshape when a static face clamps its glyph weight.
 - **Built-in slider accessibility actions ([#279](https://github.com/Carnival-Science/Alicorn/issues/279)).**
   `ui.run` now applies advertised Increment, Decrement, and numeric Set_Value
   actions through the controlled slider path. The next `slider_f32` description

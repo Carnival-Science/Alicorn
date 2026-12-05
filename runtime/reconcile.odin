@@ -81,6 +81,8 @@ hash_text_style_spans :: proc(spans: []Text_Style_Span) -> u64 {
 		h = hash_mix(h, u64(transmute(u32)effective_font_weight(span.font_weight)))
 		h = hash_mix(h, u64(span.italic ? 1 : 0))
 		h = hash_mix(h, u64(span.italic_set ? 1 : 0))
+		h = hash_mix(h, u64(span.slant))
+		h = hash_mix(h, u64(span.slant_set ? 1 : 0))
 	}
 	return h
 }
@@ -129,6 +131,7 @@ description_hash :: proc(
 		h = hash_mix(h, u64(transmute(u32)effective_font_weight(d.text_style.font_weight)))
 		h = hash_mix(h, u64(transmute(u32)text_style_requested_size(d.text_style, DEFAULT_STYLE_ENVIRONMENT)))
 		h = hash_mix(h, u64(d.text_style.overflow))
+		h = hash_mix(h, u64(d.text_style.slant))
 	}
 	h = hash_mix(h, hash_style_environment(d.style_environment))
 	h = hash_mix(h, hash_accessibility_appearance(accessibility))
@@ -209,6 +212,7 @@ measure_input_hash_base :: proc(d: Description) -> (u64, bool) {
 	h = hash_mix(h, u64(transmute(u32)effective_font_weight(d.text_style.font_weight)))
 	h = hash_mix(h, u64(transmute(u32)text_style_requested_size(d.text_style, DEFAULT_STYLE_ENVIRONMENT)))
 	h = hash_mix(h, u64(d.text_style.overflow))
+	h = hash_mix(h, u64(d.text_style.slant))
 	// Local layout inputs are fingerprinted together with text because they
 	// affect the measured product. Inherited metric/typography changes are
 	// represented by typed dependency generations, not duplicated here.
@@ -484,12 +488,13 @@ copy_node_description :: proc(
 	font_size_changed := text_style_requested_size(node.text_style, DEFAULT_STYLE_ENVIRONMENT) != text_style_requested_size(d.text_style, DEFAULT_STYLE_ENVIRONMENT)
 	style_spans_changed := hash_text_style_spans(node.text_style_spans[:]) != hash_text_style_spans(d.text_style_spans)
 	overflow_changed := node.text_style.overflow != d.text_style.overflow
+	slant_changed := node.text_style.slant != d.text_style.slant
 	kind_changed := node.kind != d.kind
 	if kind_changed { style_transition_owner_cancel(rt, node.id) }
 	if kind_changed && node.kind == .Text_Field {
 		controlled_text_field_state_clear(rt, node.id)
 	}
-	if node.text_run_valid && (text_changed || typography_changed || font_changed || weight_changed || font_size_changed || overflow_changed || style_spans_changed || kind_changed || !node_has_text_product(d.kind, d.button_presentation)) {
+	if node.text_run_valid && (text_changed || typography_changed || font_changed || weight_changed || font_size_changed || overflow_changed || slant_changed || style_spans_changed || kind_changed || !node_has_text_product(d.kind, d.button_presentation)) {
 		text_run_destroy(&node.text_run)
 		node.text_run_valid = false
 	}
