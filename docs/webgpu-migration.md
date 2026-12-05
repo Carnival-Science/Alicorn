@@ -7,16 +7,16 @@ index.
 
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
 on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 remains in
-progress. The latest local integration checkpoint is `cd1e7bc`, merging the
-WebGPU continuation with `master` at `d3ccc03`. Its full Windows test suite,
-all 21 example builds, AliKit native Vulkan smoke, and relocated Example 16
-first-present package smokes on D3D12 and Vulkan passed. These are local
-Windows results on an RTX 2080 SUPER; they are not exact-head hosted checks or
-clean-machine installation evidence. PR #282 still reports the prior `0aa708d`
-head, so its hosted results do not validate `cd1e7bc`. The corrected macOS
-package workflow has not yet run on the integrated candidate. See the
+progress. PR #282 is at `526ff44`, integrating the WebGPU continuation with
+`master` at `d3ccc03`. The pinned Windows full suite, all 21 example builds,
+AliKit's native Vulkan smoke, and relocated Example 16 first-present package
+smokes on D3D12 and Vulkan passed locally on an RTX 2080 SUPER. All required
+hosted checks for `526ff44` also passed, including corrected macOS packaging,
+macOS arm64 Metal, Linux/lavapipe, Chromium, and independent Windows/Linux/macOS
+consumers. These hosted results do not replace physical platform acceptance or
+clean-machine installation evidence. See the
 [latest validation record](validation/webgpu-ci-continuation-2026-12-03.md)
-for exact evidence and remaining Phase 4 gates.
+for exact run links and remaining Phase 4 gates.
 
 The Chromium smoke validates clipboard round trips and Unicode composition.
 Its canvas resize test requires a surface reconfiguration and queue submission

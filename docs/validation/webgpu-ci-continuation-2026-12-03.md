@@ -1,12 +1,42 @@
 # WebGPU hosted checks — migration continuation, 2026-12-03
 
+## Exact-head hosted validation — `526ff44` (2026-12-05)
+
+PR #282 head `526ff442768e8c64bed6bb618038c0cafc5462b4` integrates the
+WebGPU continuation with `master` at `d3ccc0387cb4f136bc31978bec8cf98f347befe8`.
+All required PR-triggered hosted workflows completed successfully on this
+exact head:
+
+| Workflow | Result | Evidence |
+| --- | --- | --- |
+| Alicorn foundation (Windows) | Passed | [Run 47572347101](https://github.com/Carnival-Science/Alicorn/actions/runs/47572347101), including D3D12 effects readback and shader artifact checks. |
+| Alicorn foundation (macOS) | Passed | [Run 47572347087](https://github.com/Carnival-Science/Alicorn/actions/runs/47572347087), including Metal readbacks, surface resize, device-destroy callback validation, and retained-motion checks. The device-destroy case is not driver-initiated loss. |
+| WebGPU feasibility (Linux) | Passed | [Run 47572347083](https://github.com/Carnival-Science/Alicorn/actions/runs/47572347083) on lavapipe/software Vulkan. |
+| WebGPU feasibility (browser) | Passed | [Run 47572347048](https://github.com/Carnival-Science/Alicorn/actions/runs/47572347048) on Chromium; this is hosted browser evidence, not physical browser-GPU or OS-IME validation. |
+| WebGPU feasibility (macOS arm64) | Passed | [Run 47572347023](https://github.com/Carnival-Science/Alicorn/actions/runs/47572347023), including Metal readback and resize. |
+| Native packaging | Passed | [Run 47572347150](https://github.com/Carnival-Science/Alicorn/actions/runs/47572347150). Windows and macOS package audits passed; the macOS static-wgpu package uses shared SDL/AccessKit and passed its published-bundle empty-directory launch smoke. |
+| Consumer source distribution | Passed | [Run 47572347090](https://github.com/Carnival-Science/Alicorn/actions/runs/47572347090): source archive and independent Windows, Linux, and macOS consumers passed. |
+| Icon asset reproducibility | Passed | [Run 47572347046](https://github.com/Carnival-Science/Alicorn/actions/runs/47572347046). |
+
+The release-assets job was skipped by workflow conditions; it is not counted
+as a pass or a failure. The prior macOS packaging blocker on `0aa708d` is
+resolved by the shared-SDL/shared-AccessKit package lane while wgpu-native
+remains statically linked.
+
+These hosted checks complete the code/CI integration gate for this candidate.
+They do not close Phase 4: physical Windows border resize and mixed-DPI
+movement, physical Mac/Linux application validation, clean-machine package
+installation, Punks full-track audible playback, genuine OS/driver-initiated
+device loss, and physical browser IME/accessibility validation remain open.
+SDL_GPU remains the production default and Phase 5 removal remains gated.
+
 ## Integrated Windows acceptance checkpoint — `cd1e7bc` (2026-12-05)
 
 The local integration candidate is `cd1e7bc046ba42e0e352f72f3cc2f24105cb1621`.
 It merges the PR continuation candidate `49bc5f9` with Alicorn `master` at
-`d3ccc0387cb4f136bc31978bec8cf98f347befe8`. The GitHub PR branch is still at
-`0aa708ddb8ffe5cc0de8a55aebdb867853614258`; hosted results below that line are
-for the old head and do not count as checks of this integration commit.
+`d3ccc0387cb4f136bc31978bec8cf98f347befe8`. The PR branch was pushed to
+`526ff442768e8c64bed6bb618038c0cafc5462b4`; the exact-head hosted results are
+recorded above. Earlier hosted sections below describe previous heads.
 
 The merge reconciles Timeline Lab with the AliKit showcase in
 `examples/README.md`, `tools/build_examples.ps1`, `tools/run_example.ps1`, and
@@ -36,18 +66,18 @@ collection argument. The Linux runner script remains executable.
   clean-machine installation test. Logs are under
   `out/package-relocation-review-8698a9cc0f0b420d9f53b36b06416891/`.
 
-### Hosted status and gate
+### Hosted status before integration — `0aa708d`
 
-The latest fetched PR metadata still reports the old `0aa708d` head as draft
-and unmergeable. On that head, Windows foundation, Linux/lavapipe, Chromium,
-macOS foundation, arm64 Metal, icon reproducibility, and consumer distribution
-passed. The macOS packaging job failed before the WebGPU package build because
-the workflow combined static SDL with shared AccessKit. The integrated local
-workflow selects shared SDL and AccessKit while retaining static wgpu-native;
-that corrected macOS package has not yet run in hosted CI.
+At that pre-integration check, GitHub reported the `0aa708d` PR head as draft
+and unmergeable. Windows foundation, Linux/lavapipe, Chromium, macOS foundation,
+arm64 Metal, icon reproducibility, and consumer distribution passed on that
+head. Its macOS packaging job failed before the WebGPU package build because
+the workflow combined static SDL with shared AccessKit. The integration
+selected shared SDL and AccessKit while retaining static wgpu-native; its
+successful hosted package result is recorded in the exact-head section above.
 
-Phase 4 remains open. The exact integrated commit still needs hosted checks.
-Windows live border-resize and mixed-DPI movement remain unverified because
+Phase 4 remains open despite the green hosted gate. Windows live border-resize
+and mixed-DPI movement remain unverified because
 the automation could not acquire foreground ownership. Physical Mac/Linux
 application validation, clean-machine package installation, Punks full-track
 audible playback, genuine OS/driver-initiated device loss, and physical browser
