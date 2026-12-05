@@ -111,6 +111,26 @@ function testDeadlineUsesBoundedTimerAndRechecksEarlyWake() {
 	scheduler.dispose();
 }
 
+function testDeadlineThatElapsedDuringFrameSchedulesNextFrame() {
+	const host = fakeHost();
+	let steps = 0;
+	const scheduler = schedulerFor(host, nowNs => {
+		if (++steps === 1) {
+			host.advance(20_000_000n);
+			return { hasMoreWork: false, nextWakeNs: nowNs + 16_000_000n };
+		}
+		return { hasMoreWork: false, nextWakeNs: 0n };
+	});
+	scheduler.wake();
+	host.runFrame();
+	assert.equal(host.frames.size, 1, "a due deadline must request a follow-up frame");
+	assert.equal(host.timers.size, 0);
+	host.runFrame();
+	assert.equal(steps, 2);
+	assert.equal(host.frames.size, 0, "a cleared deadline must return to idle");
+	scheduler.dispose();
+}
+
 function testVisibilitySuspendsAndResumesFromNow() {
 	const host = fakeHost();
 	const scheduler = schedulerFor(host, () => ({ hasMoreWork: false, nextWakeNs: 30_000_000n }));
@@ -182,6 +202,7 @@ for (const test of [
 	testWakeCoalescesAndIdleQuiesces,
 	testWorkRequestsOnlyTheNextFrame,
 	testDeadlineUsesBoundedTimerAndRechecksEarlyWake,
+	testDeadlineThatElapsedDuringFrameSchedulesNextFrame,
 	testVisibilitySuspendsAndResumesFromNow,
 	testWakeDuringStepIsNotLost,
 	testLongDeadlineUsesClampedTimeoutAndRearms,

@@ -102,8 +102,11 @@
 				return;
 			}
 			const deadline = result ? asNs(result.nextWakeNs) : 0n;
-			if (deadline > asNs(this._nowNs())) {
-				this._armDeadline(deadline);
+			if (deadline > 0n) {
+				// The frame can cross the deadline that Runtime computed at its
+				// start. Schedule a sample on the next rAF instead of going idle.
+				if (deadline <= asNs(this._nowNs())) this.wake();
+				else this._armDeadline(deadline);
 				return;
 			}
 			this._deadlineNs = 0n;
