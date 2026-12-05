@@ -9,7 +9,10 @@ param(
     # drags and frame accounting are identical, but the fixture's caption-band
     # and live_resize_smoke checks do not apply.
     [ValidateSet('fixture', 'application')][string]$Mode = 'fixture',
-    [string[]]$ExtraArguments = @()
+    [string[]]$ExtraArguments = @(),
+    # Increase for desktop automation that must explicitly activate the native
+    # window after launch; the default keeps the existing unattended behavior.
+    [int]$FocusTimeoutMs = 8000
 )
 
 # Drives examples/16_native_webgpu_ui --live-resize-smoke through real Windows
@@ -45,6 +48,7 @@ public static class NativeWebGpuResizeValidation {
     private delegate bool EnumWindowProc(IntPtr hwnd, IntPtr data);
     [DllImport("user32.dll")] private static extern bool EnumWindows(EnumWindowProc callback, IntPtr data);
     [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
+    [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint attach, uint attachTo, bool value);
     [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr hwnd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int count);
@@ -105,9 +109,19 @@ public static class NativeWebGpuResizeValidation {
     }
 
     public static bool Focus(IntPtr hwnd) {
+        // SetForegroundWindow is cooperative. Temporarily attach the runner's
+        // foreground input queue to the SDL window queue, then detach before
+        // returning so this helper does not keep the UI threads joined.
+        IntPtr foreground = GetForegroundWindow();
+        uint foregroundPid, targetPid;
+        uint foregroundThread = foreground != IntPtr.Zero ? GetWindowThreadProcessId(foreground, out foregroundPid) : 0;
+        uint targetThread = hwnd != IntPtr.Zero ? GetWindowThreadProcessId(hwnd, out targetPid) : 0;
+        bool attached = foregroundThread != 0 && targetThread != 0 && foregroundThread != targetThread &&
+            AttachThreadInput(foregroundThread, targetThread, true);
         ShowWindow(hwnd, 9);
         BringWindowToTop(hwnd);
         SetForegroundWindow(hwnd);
+        if (attached) { AttachThreadInput(foregroundThread, targetThread, false); }
         return GetForegroundWindow() == hwnd;
     }
 
@@ -477,7 +491,7 @@ try {
     [NativeWebGpuResizeValidation]::Target = $script:main
     Record 'main window created' 'PASS' "hwnd=$script:main"
 
-    $focused = Wait-Until { [void][NativeWebGpuResizeValidation]::Focus($script:main); [NativeWebGpuResizeValidation]::GetForegroundWindow() -eq $script:main } 8000
+    $focused = Wait-Until { [void][NativeWebGpuResizeValidation]::Focus($script:main); [NativeWebGpuResizeValidation]::GetForegroundWindow() -eq $script:main } $FocusTimeoutMs
     if (-not $focused) {
         $focusRect = [NativeWebGpuResizeValidation]::Rect($script:main)
         [void][NativeWebGpuResizeValidation]::Click($focusRect[0] + [int]($focusRect[2] / 2), $focusRect[1] + 120)

@@ -31,8 +31,9 @@ $runMatrix = $Matrix
 function Median([double[]]$values) {
     if ($values.Count -eq 0) { return $null }
     $sorted = @($values | Sort-Object)
-    if ($sorted.Count % 2 -eq 1) { return $sorted[[int]($sorted.Count / 2)] }
-    return ($sorted[$sorted.Count / 2 - 1] + $sorted[$sorted.Count / 2]) / 2
+    $middle = [int][Math]::Floor($sorted.Count / 2)
+    if ($sorted.Count % 2 -eq 1) { return $sorted[$middle] }
+    return ($sorted[$middle - 1] + $sorted[$middle]) / 2
 }
 
 function Percentile([double[]]$values, [double]$fraction) {

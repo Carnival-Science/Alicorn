@@ -1,5 +1,219 @@
 # WebGPU hosted checks — migration continuation, 2026-12-03
 
+## Local pinned-toolchain rerun — exact PR head `0aa708d` (2026-12-03)
+
+On Windows, reran the complete suite and the WebGPU-specific native packages
+against the exact PR head using Odin `dev-2026-12-nightly:709b1cf` from the
+hash-verified SDK installed under `out/`:
+
+```powershell
+.\tools\test.ps1 -Odin .\out\odin-dev-2026-12\sdk\dist\odin.exe
+.\tools\test.ps1 renderer\webgpu -Odin .\out\odin-dev-2026-12\sdk\dist\odin.exe -WebGPU
+.\tools\test.ps1 host\presentation -Odin .\out\odin-dev-2026-12\sdk\dist\odin.exe -WebGPU
+```
+
+All three commands passed. The focused packages ran 10/10 renderer tests and
+7/7 presentation tests. The full runner repaired an extracted AccessKit library
+from its verified archive, passed the AccessKit ABI and external-consumer/UIA
+checks, all Alicorn suites, and the WASM package-boundary build. It exited 0;
+Odin emitted existing large-stack and memory-tracking diagnostics that did not
+fail the run. The first sandboxed invocation stopped before tests because
+`File.Replace` on the generated AccessKit cache was denied; the successful run
+was retried with permission for that cache repair.
+
+The PR branch still records `c02042b` as its base snapshot. At 2026-12-04
+00:49 UTC, live `master` points to `4803d5b91914a5eb652144091e962648383b80ed`;
+GitHub reports PR #282 as not mergeable. The comparison from the recorded merge
+base shows three master-only commits touching 25 files, including runtime text
+and style, build/run tooling, `examples/README.md`, and the new Timeline Lab.
+Integrate that base and rerun hosted checks before treating this candidate as
+current. The results below are for `0aa708d` before that integration.
+
+At 2026-12-04 00:49 UTC, exact-head hosted checks showed Windows foundation,
+Linux/lavapipe, Chromium, icon reproducibility, and Windows/Linux/source-archive
+consumer jobs passing. The Windows job in native packaging also passed. The
+macOS foundation, arm64 Metal, macOS packaging and macOS consumer jobs remained
+queued; those are not passes. See [PR #282 checks](https://github.com/Carnival-Science/Alicorn/pull/282/checks).
+
+### Hosted macOS results (2026-12-05)
+
+For `0aa708d`, [foundation and Metal effects](https://github.com/Carnival-Science/Alicorn/actions/runs/47223663840),
+[arm64 WebGPU](https://github.com/Carnival-Science/Alicorn/actions/runs/47223664017),
+and [consumer source distribution](https://github.com/Carnival-Science/Alicorn/actions/runs/47223663958)
+passed. The [macOS packaging job](https://github.com/Carnival-Science/Alicorn/actions/runs/47223664049/job/144672172617)
+passed both SDL package launches, then stopped before building Example 16.
+The workflow requested static SDL with shared AccessKit, a combination the
+macOS packager rejects explicitly. The local workflow correction requests
+shared SDL and AccessKit while retaining static wgpu-native and its provenance
+and license audits. YAML validation passed, and the packager accepted the
+corrected linkage flags and reached metadata validation. The full Windows suite
+with Odin `dev-2026-12-nightly:709b1cf` exited 0 on the local tree. The corrected
+WebGPU package still needs a hosted macOS build and launch smoke.
+
+The Metal feasibility job's packaged launch used the default Hello example
+without `--webgpu`. The local workflow labels it as the SDL_GPU reference.
+The separate native packaging job builds Example 16 with `--webgpu` and
+requires first-present evidence. Its audit also checks that SDL and AccessKit
+are bundled and that no shared wgpu-native library is bundled. Both workflow
+files parsed successfully. A synthetic bundle passed the audit, and removing
+its AccessKit dylib caused the audit to fail.
+
+On December 5, GitHub still reported [PR #282](https://github.com/Carnival-Science/Alicorn/pull/282)
+as unmergeable. Compared with current `master` at `d3ccc03`, the PR head
+was 81 commits ahead and nine behind. The results above apply to
+`0aa708d` before integration with that base.
+
+The branches both changed the example build and run scripts, the example
+index, and `tools/common.sh`. Timeline Lab and the AliKit showcase use
+different full directory names, so the build-all output paths are distinct.
+When resolving the example script conflicts, retain shared wgpu-native for
+both examples and retain the AliKit collection argument for the showcase.
+Rerun both example entry points on the integrated tree. The local Linux and
+macOS WebGPU workflows now include the continuation branch in their push
+filters, matching the browser workflow.
+
+### Windows live-resize runner handoff (2026-12-03)
+
+The runner now accepts an optional `-FocusTimeoutMs` (default 8 seconds) and
+temporarily attaches the foreground and SDL window input queues during its
+foreground request, following the native UI runner's activation method.
+PowerShell parsing passed. Runs with both 30-second and default 8-second focus
+windows still reported focus and gestures as `UNTESTED`: the runner created its
+SDL window, but Windows withheld foreground ownership. No drag,
+frame-continuity sample, or latency measurement was produced. The resize
+acceptance gate remains open.
+
+The full prescribed Windows suite was rerun after this runner change with the
+pinned Odin SDK and exited 0. The default sandbox again denied `File.Replace`
+while repairing the generated AccessKit cache; the permitted rerun repaired
+the extracted library from its verified archive and passed ABI,
+external-consumer/UIA, Alicorn, and WASM package-boundary checks. Existing
+compiler stack and memory-tracking warnings were non-failing.
+
+## Windows matched workload rerun — `0aa708d` (2026-12-05)
+
+Ran the existing eight-scenario matrix with three repeats per backend, 32
+frames for the description workloads, and a 1,200 ms idle hold. The fixture
+used 720×480 logical windows on Windows 10 build 19045, the pinned Odin
+`dev-2026-12-nightly:709b1cf`, SDL 3.4.20, and an NVIDIA RTX 2080 SUPER
+(driver 595.97). D3D12 and Vulkan both reported a discrete GPU.
+
+The harness completed 72 runs. Correcting the PowerShell median index and
+recomputing from the original CSV yielded 129 passes and two failures. Both
+failures reproduce SDL_GPU's geometry reuploads on identical descriptions
+and transform-only animation. All WebGPU expectations passed. One SDL_GPU
+multi-window run still produced three primary descriptions, compared with
+two in its other two runs and one in all six WebGPU runs.
+
+For the 10,000-item scroll, all backends reported 32 submissions, 33
+descriptions, and 31 wakes. Median run-level CPU encode p50/p95/p99 in
+microseconds was 120.6/846.4/2,114.4 for SDL_GPU, 222.2/318.9/375.7 for
+WebGPU D3D12, and 148.7/247.4/397.9 for WebGPU Vulkan. WebGPU had higher
+median encode cost and lower tail encode cost in this sample. Each settled
+run reported one submission and zero app wakes over the idle hold.
+
+The per-run logs, raw CSV, corrected expectations, and corrected summary live
+under `out/webgpu-phase4-workload-0aa708d/matrix/`. The first strict run exited
+1. The median calculation rounded an odd-length midpoint instead of
+truncating it, selecting the largest of three samples. Checks with empty,
+one-, three-, and four-sample inputs passed after correction. The two
+SDL_GPU upload expectations still fail with the corrected calculation.
+The matrix measures CPU stages in a synthetic workload. It leaves GPU
+execution time, end-to-end latency, and sustained downstream acceptance open.
+
+### Windows process working set
+
+Repeated the settled and 10,000-item scroll workloads four times per backend
+with the same binary (SHA-256
+`f3910c4a92f2ef0964c6ed7332db5792e6a7dd14fe477c49d3c1e16842f47a16`).
+An external PowerShell runner refreshed the Windows process counters and read
+`PeakWorkingSet64` approximately every 20 ms until exit. The table gives the
+median and range of the last observed OS high-water values in MiB.
+
+| Workload | SDL_GPU D3D12 | WebGPU D3D12 | WebGPU Vulkan |
+| --- | ---: | ---: | ---: |
+| Settled | 255.4 (255.3–255.6) | 349.9 (349.9–350.0) | 307.4 (307.4–307.7) |
+| Scroll, 10,000 items | 265.6 (265.3–265.7) | 351.4 (351.3–353.0) | 309.2 (309.1–309.3) |
+
+All 24 processes exited successfully. Three scroll runs presented 31 of 32
+planned frames (two SDL_GPU D3D12, one WebGPU D3D12). The table includes
+those runs. An initial run also logged a WebGPU D3D12 scroll with 32 builds
+and 31 presents. The lower-count runs leave frame-count repeatability open.
+
+Runtime persistent allocations were within 4 KiB across backends for each
+workload. WebGPU's higher process working set was already visible in the
+settled workload. These OS counters include mapped and driver pages and
+cannot attribute the increase or measure GPU residency. The difference
+needs checking under sustained downstream workloads before desktop acceptance.
+The runner is `out/webgpu-phase4-working-set.ps1`. It uses the instrumented
+binary built by `tools/bench_webgpu_vs_sdlgpu.ps1 -Matrix`. Raw measurements and process logs are
+in `out/webgpu-phase4-workload-0aa708d/working-set-repeat/`.
+
+## Windows browser hardware fixture — `0aa708d` (2026-12-05)
+
+Built Example 15 for `js_wasm32` with pinned Odin
+`dev-2026-12-nightly:709b1cf` and the canvas presenter enabled. Staged the
+matching Odin JavaScript runtime and wgpu bridge and applied the eight
+one-shot callback patches. Served the build at loopback port 8769.
+
+The in-app browser reported a non-fallback NVIDIA Turing adapter. Its
+asynchronous core, compositor, effects, accessibility-material, and
+controlled text field readbacks passed. The issue #248 composition comparison
+reported zero pixels with channel delta greater than one.
+
+Two shrink/restore cycles returned to demand-driven idle. The observed
+backing sizes in the measured cycle were 1208×679, 870×489, and 1208×679.
+The restored canvas showed the rendered controls. Clicking the rendered
+button after resize displayed “Button input reached the Hosted_Runtime.”
+No browser console errors were observed in this run. The semantic proxy
+pointer click did not change the visible content, so this run only verifies
+the canvas pointer path for activation.
+
+The staged files are under `out/webgpu-phase4-browser-0aa708d/`. This
+fixture run establishes browser hardware rendering and resize recovery.
+Physical IME, assistive technology, driver loss, and browser performance
+remain separate acceptance items.
+
+### AliKit browser showcase
+
+Built Example 19 with the locked AliKit and Odin revisions and opened it in the
+same in-app browser. Keyboard activation selected Spectrum and Studio, moved
+progress from 58 to 59, dismissed and restored the notice, and saved the
+in-memory export preset. Dialog dismissal restored focus to its opener.
+
+The segmented control still painted the blue selection under Waveform after
+the semantic selection and visible status changed to Spectrum or Timeline.
+Both keyboard and canvas pointer selection reproduced this. Browser visual
+parity for the indicator remains open.
+
+The investigation found an independent browser scheduler error. A deadline
+that elapsed during a frame could be dropped, leaving the scheduler idle.
+The scheduler now queues one animation frame for an overdue deadline and
+returns to idle when the runtime clears it. The fake-clock regression failed
+before the fix and passed afterward. The browser host JavaScript suite also
+passed. A browser retest with a fresh scheduler asset still reproduced the
+segmented indicator mismatch.
+
+The next trace localized the mismatch to AliKit
+`58e8e0166d8e3f2fc414326ca7fc92c362cfb033`. After Timeline became selected,
+the component still queued a zero translation with status `.Ok`. The
+indicator was reading the roving focus index, which can stay on Waveform
+when the app accepts a pointer or semantic selection. The staged AliKit
+patch uses the accepted selection index and hides the indicator when there
+is no selected item. A regression failed on the old component and all six
+segmented tests passed with the patch. The rebuilt browser showcase painted
+the indicator under Timeline after keyboard activation and under Spectrum
+after a canvas click. The pinned checkout and lock remain unchanged. The
+reviewable patch is
+`out/alikit-motion-trace-0aa708d/alikit-segmented-selection.patch`.
+
+The fix is now on the separate [AliKit review branch](https://github.com/samanshaiza004/alicorn-kit/tree/codex/segmented-selection-indicator)
+at `c9fb7950ff36e100e363d1006e909f19d2043de0`. AliKit's full Windows suite
+exited 0 against its exact Alicorn `83e64c0` and AccessKit `e290e5f` pins.
+The native segmented example smoke presented one SDL_GPU D3D12 frame and
+exited 0. AliKit's default branch still needs to take the fix before updating
+the standard Alicorn showcase pin.
+
 ## Latest validation snapshot — `d954cd7`
 
 Branch head at the time of the check:
