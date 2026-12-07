@@ -58,7 +58,8 @@
 		};
 		const clipboardComplete = (token, result, byteLength = 0) => {
 			try {
-				exports.alicorn_browser_clipboard_complete(context, token, result, byteLength);
+				// Odin takes its context as the last argument.
+				exports.alicorn_browser_clipboard_complete(token, result, byteLength, context);
 			} catch (error) {
 				root.console.error("[alicorn-webgpu] clipboard completion failed", error);
 			}
@@ -91,7 +92,7 @@
 							clipboardComplete(token, clipboardResult.success);
 							return;
 						}
-						const pointer = exports.alicorn_browser_clipboard_read_buffer(context, token, encoded.written);
+						const pointer = exports.alicorn_browser_clipboard_read_buffer(token, encoded.written, context);
 						if (!pointer) {
 							clipboardComplete(token, clipboardResult.unavailable);
 							return;
