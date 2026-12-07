@@ -112,6 +112,33 @@ test_web_keypress_filter_preserves_text_and_ime_ownership :: proc(t: ^testing.T)
 }
 
 @(test)
+test_web_key_event_keeps_physical_modifiers_independent_of_platform_shortcuts :: proc(t: ^testing.T) {
+	cases := [8]struct {
+		event: Browser_Key_Event,
+		physical: alicorn.Input_Modifiers,
+		mac: alicorn.Key_Modifiers,
+		other: alicorn.Key_Modifiers,
+	}{
+		{Browser_Key_Event{code="ArrowRight", meta=true}, {super=true}, {.Primary}, {.Super}},
+		{Browser_Key_Event{code="ArrowRight", control=true}, {control=true}, {.Super}, {.Primary}},
+		{Browser_Key_Event{code="ArrowRight", alt=true}, {alt=true}, {.Alt}, {.Alt}},
+		{Browser_Key_Event{code="ArrowRight", shift=true}, {shift=true}, {.Shift}, {.Shift}},
+		{Browser_Key_Event{code="ArrowRight", meta=true, shift=true}, {super=true, shift=true}, {.Primary, .Shift}, {.Super, .Shift}},
+		{Browser_Key_Event{code="ArrowRight", control=true, alt=true}, {control=true, alt=true}, {.Super, .Alt}, {.Primary, .Alt}},
+		{Browser_Key_Event{code="ArrowRight", control=true, shift=true}, {control=true, shift=true}, {.Super, .Shift}, {.Primary, .Shift}},
+		{Browser_Key_Event{code="ArrowRight", meta=true, alt=true, shift=true}, {super=true, alt=true, shift=true}, {.Primary, .Alt, .Shift}, {.Super, .Alt, .Shift}},
+	}
+	for c in cases {
+		mac_event := web_key_event(c.event, .MacOS, false, false)
+		other_event := web_key_event(c.event, .Windows, false, false)
+		testing.expect(t, mac_event.input_modifiers == c.physical && other_event.input_modifiers == c.physical,
+			"browser physical modifiers must be identical for macOS and Windows platform mappings")
+		testing.expect(t, mac_event.modifiers == c.mac && other_event.modifiers == c.other,
+			"logical Primary/Super shortcut mapping must follow the browser platform")
+	}
+}
+
+@(test)
 test_browser_utf16_selection_offsets_map_to_utf8_characters :: proc(t: ^testing.T) {
 	value := "aé字😀z"
 	testing.expect(t, browser_utf16_offset_to_character_index(value, 0) == 0)

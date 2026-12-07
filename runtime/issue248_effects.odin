@@ -309,7 +309,7 @@ issue248_surface_effects_destroy :: proc(rt: ^Runtime) {
 	state := rt.issue248_surface_effects
 	delete(state.entries)
 	delete(state.cleanup_owners)
-	free(state, allocator=rt.persistent_allocator)
+	persistent_free_object(rt, state)
 	rt.issue248_surface_effects = nil
 }
 

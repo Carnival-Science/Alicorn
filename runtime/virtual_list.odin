@@ -255,6 +255,8 @@ Virtual_List_Handle :: struct {
 	scroll: Scroll_Region_Handle,
 	first:  int,
 	last:   int,
+	// content is the container whose direct children are the realized rows.
+	content: Node_ID,
 }
 
 // virtual_list_begin composes the common retained scroll-region and
@@ -311,7 +313,7 @@ virtual_list_begin :: proc(
 	// taller rows differently across displays with different pixel densities.
 	content_style := layout_style(width=-1, height=scroll.viewport_height, clip=true)
 	if content_width > 0 { content_style.width = content_width }
-	container_begin(
+	content := container_begin(
 		ui,
 		.Virtual_List,
 		label=label,
@@ -322,7 +324,7 @@ virtual_list_begin :: proc(
 		scroll_offset_x=scroll.offset_x,
 		layout_scroll_offset_x=scroll.offset_x,
 	)
-	return Virtual_List_Handle{scroll=scroll, first=metrics.first, last=metrics.last}
+	return Virtual_List_Handle{scroll=scroll, first=metrics.first, last=metrics.last, content=content}
 }
 
 // virtual_list_begin_variable composes the same retained scroll/clip boundary
@@ -371,7 +373,7 @@ virtual_list_begin_variable :: proc(
 	metrics := virtual_list_variable_metrics(index, scroll.offset_y, scroll.viewport_height)
 	content_style := layout_style(width=-1, height=scroll.viewport_height, clip=true)
 	if content_width > 0 { content_style.width = content_width }
-	container_begin(
+	content := container_begin(
 		ui,
 		.Virtual_List,
 		label=label,
@@ -382,7 +384,7 @@ virtual_list_begin_variable :: proc(
 		scroll_offset_x=scroll.offset_x,
 		layout_scroll_offset_x=scroll.offset_x,
 	)
-	return Virtual_List_Handle{scroll=scroll, first=metrics.first, last=metrics.last}
+	return Virtual_List_Handle{scroll=scroll, first=metrics.first, last=metrics.last, content=content}
 }
 
 virtual_list_end :: proc(ui: ^UI, list: Virtual_List_Handle) {

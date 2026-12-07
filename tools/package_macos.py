@@ -20,6 +20,9 @@ import tempfile
 SDL_VERSION = "3.4.20"
 SDL_SOURCE = "https://github.com/libsdl-org/SDL/releases/download/release-3.4.20/SDL3-3.4.20.tar.gz"
 SDL_SOURCE_SHA256 = "f3bb06f55bed9557227a700af2ea62e49497ebdf58037732a731a5fb3ef8581f"
+ACCESSKIT_VERSION = "0.23.1"
+ACCESSKIT_ARCHIVE_URL = "https://github.com/AccessKit/accesskit-c/releases/download/0.23.1/accesskit-c-0.23.1.zip"
+ACCESSKIT_ARCHIVE_SHA256 = "35b7ca8a6f1e038b5da35e1e9e5a0adaed9bfcf21e1496d29598fbbadcc7043f"
 
 
 def run(*args: str, capture: bool = False) -> str:
@@ -186,21 +189,153 @@ def validate_bundle_rpath(
 
 
 
-def accesskit_notice_inputs(args: argparse.Namespace) -> dict[str, pathlib.Path]:
-    apache = args.accesskit_license_apache
-    mit = args.accesskit_license_mit
-    if (apache is None) != (mit is None):
-        raise ValueError("AccessKit distribution requires both --accesskit-license-apache and --accesskit-license-mit")
-    inputs = {
-        "AccessKit-LICENSE-APACHE.txt": apache,
-        "AccessKit-LICENSE-MIT.txt": mit,
+def accesskit_notice_inputs(
+    args: argparse.Namespace,
+    alicorn_root: pathlib.Path | None = None,
+) -> dict[str, pathlib.Path]:
+    """Resolve notices from the verified build cache, with explicit overrides."""
+    root = (alicorn_root or getattr(args, "alicorn_root", pathlib.Path(__file__).resolve().parents[1])).resolve()
+    cache_root = pathlib.Path(os.environ.get("ACCESSKIT_CACHE_ROOT", root / ".deps/accesskit"))
+    distribution = cache_root / f"accesskit-c-{ACCESSKIT_VERSION}"
+    binding = root / ".deps/odin-accesskit"
+    explicit = {
+        "AccessKit-LICENSE-APACHE.txt": getattr(args, "accesskit_license_apache", None),
+        "AccessKit-LICENSE-MIT.txt": getattr(args, "accesskit_license_mit", None),
         "AccessKit-LICENSE.chromium.txt": getattr(args, "accesskit_license_chromium", None),
         "AccessKit-AUTHORS.txt": getattr(args, "accesskit_authors", None),
         "odin-accesskit-LICENSE.txt": getattr(args, "accesskit_binding_license", None),
     }
-    if apache is None and any(value is not None for value in inputs.values()):
-        raise ValueError("AccessKit notices require the Apache and MIT license inputs")
-    return {name: source.resolve(strict=True) for name, source in inputs.items() if source is not None}
+    defaults = {
+        "AccessKit-LICENSE-APACHE.txt": distribution / "LICENSE-APACHE",
+        "AccessKit-LICENSE-MIT.txt": distribution / "LICENSE-MIT",
+        "AccessKit-LICENSE.chromium.txt": distribution / "LICENSE.chromium",
+        "AccessKit-AUTHORS.txt": distribution / "AUTHORS",
+        "odin-accesskit-LICENSE.txt": binding / "LICENSE",
+    }
+    any_explicit = any(source is not None for source in explicit.values())
+    any_default = any(source.is_file() for source in defaults.values())
+    if not any_explicit and not any_default:
+        return {}
+
+    resolved: dict[str, pathlib.Path] = {}
+    for name, override in explicit.items():
+        source = override if override is not None else defaults[name]
+        try:
+            resolved[name] = source.resolve(strict=True)
+        except FileNotFoundError as error:
+            raise FileNotFoundError(
+                f"Missing AccessKit package notice {name}; build through this Alicorn checkout first "
+                "or pass the corresponding --accesskit-* path."
+            ) from error
+        if not resolved[name].is_file():
+            raise ValueError(f"AccessKit package notice is not a file: {resolved[name]}")
+    return resolved
+
+
+def homebrew_sdl_prefix() -> pathlib.Path | None:
+    brew = shutil.which("brew")
+    if brew is None:
+        return None
+    result = subprocess.run([brew, "--prefix", "sdl3"], text=True, capture_output=True, check=False)
+    if result.returncode != 0 or not result.stdout.strip():
+        return None
+    return pathlib.Path(result.stdout.strip())
+
+
+def resolve_sdl_package_inputs(
+    args: argparse.Namespace,
+    alicorn_root: pathlib.Path | None = None,
+) -> tuple[pathlib.Path, pathlib.Path | None, str, str]:
+    """Fill common SDL package inputs from the build environment or Homebrew."""
+    linkage = args.linkage
+    runtime = getattr(args, "sdl_runtime", None)
+    provider = getattr(args, "sdl_runtime_provider", "auto")
+    prefix: pathlib.Path | None = None
+
+    if runtime is None and linkage == "shared":
+        for variable in ("ALICORN_SDL3_RUNTIME", "SDL_RUNTIME"):
+            value = os.environ.get(variable)
+            if value:
+                runtime = pathlib.Path(value)
+                provider = os.environ.get("ALICORN_SDL_RUNTIME_PROVIDER", provider)
+                break
+        if runtime is None:
+            prefix = homebrew_sdl_prefix()
+            if prefix is not None:
+                candidates = (prefix / "lib/libSDL3.dylib", prefix / "lib/libSDL3.0.dylib")
+                runtime = next((candidate for candidate in candidates if candidate.exists()), None)
+                if runtime is not None and provider == "auto":
+                    provider = "homebrew"
+        if runtime is None:
+            raise ValueError(
+                "Could not find shared SDL3. Install the pinned Homebrew sdl3 formula, "
+                "set SDL_RUNTIME, or pass --sdl-runtime."
+            )
+
+    license_path = getattr(args, "sdl_license", None)
+    if license_path is None:
+        for variable in ("ALICORN_SDL_LICENSE", "SDL_LICENSE"):
+            value = os.environ.get(variable)
+            if value:
+                license_path = pathlib.Path(value)
+                break
+    if license_path is None and runtime is not None:
+        if prefix is None:
+            prefix = homebrew_sdl_prefix()
+        if prefix is not None:
+            candidates = (
+                prefix / "share/licenses/SDL3/LICENSE.txt",
+                prefix / "share/licenses/sdl3/LICENSE.txt",
+                prefix / "share/licenses/SDL/LICENSE.txt",
+                prefix / "LICENSE.txt",
+            )
+            license_path = next((candidate for candidate in candidates if candidate.is_file()), None)
+    if license_path is None:
+        raise ValueError(
+            "Could not locate SDL's license. Pass --sdl-license or set SDL_LICENSE; "
+            "static SDL packaging requires this input explicitly."
+        )
+    license_path = pathlib.Path(license_path).resolve(strict=True)
+
+    runtime_path = pathlib.Path(runtime).resolve(strict=True) if runtime is not None else None
+    if provider == "auto":
+        provider = "unknown"
+    if linkage == "shared":
+        if runtime_path is None:
+            raise ValueError("Shared SDL packaging requires a runtime library.")
+        detected = detect_sdl_runtime_version(runtime_path)
+        version = getattr(args, "sdl_version", None) or detected
+        validate_sdl_runtime_version(detected, version)
+    else:
+        version = getattr(args, "sdl_version", None) or SDL_VERSION
+    return license_path, runtime_path, provider, version
+
+
+def accesskit_source_provenance(alicorn_root: pathlib.Path) -> dict[str, object] | None:
+    """Record the retained archive and binding pin when package inputs came from this build."""
+    cache_root = pathlib.Path(os.environ.get("ACCESSKIT_CACHE_ROOT", alicorn_root / ".deps/accesskit"))
+    archive = cache_root / f"accesskit-c-{ACCESSKIT_VERSION}.zip"
+    pin_path = alicorn_root / "dependencies/odin-accesskit.json"
+    if not archive.is_file() or not pin_path.is_file():
+        return None
+    archive_sha256 = sha256(archive)
+    if archive_sha256 != ACCESSKIT_ARCHIVE_SHA256:
+        raise RuntimeError(
+            f"Cached AccessKit {ACCESSKIT_VERSION} archive failed its pinned SHA-256 check: "
+            f"expected {ACCESSKIT_ARCHIVE_SHA256}, got {archive_sha256}"
+        )
+    pin = json.loads(pin_path.read_text(encoding="utf-8"))
+    return {
+        "version": ACCESSKIT_VERSION,
+        "archive": {
+            "url": ACCESSKIT_ARCHIVE_URL,
+            "sha256": archive_sha256,
+        },
+        "binding": {
+            "repository": pin["repository"],
+            "commit": pin["commit"],
+        },
+    }
 
 
 def package(args: argparse.Namespace) -> None:
@@ -210,10 +345,14 @@ def package(args: argparse.Namespace) -> None:
         if shutil.which(tool) is None:
             raise RuntimeError(f"Required macOS packaging tool not found: {tool}")
 
+    alicorn_root = pathlib.Path(__file__).resolve().parents[1]
     executable = args.executable.resolve(strict=True)
     metadata_path = args.metadata.resolve(strict=True)
-    license_path = args.sdl_license.resolve(strict=True)
-    accesskit_notices = accesskit_notice_inputs(args)
+    license_path, args.sdl_runtime, args.sdl_runtime_provider, sdl_version = resolve_sdl_package_inputs(
+        args,
+        alicorn_root,
+    )
+    accesskit_notices = accesskit_notice_inputs(args, alicorn_root)
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     for field in ("name", "version", "bundleIdentifier", "executableName"):
         if not metadata.get(field):
@@ -223,9 +362,6 @@ def package(args: argparse.Namespace) -> None:
     executable_name = metadata["executableName"]
     if any(character in executable_name for character in ("/", "\\", ":", "\0")):
         raise ValueError("executableName must be a filename, not a path")
-    sdl_version = args.sdl_version or SDL_VERSION
-    if args.linkage == "shared" and args.sdl_version is None:
-        raise ValueError("Shared SDL packaging requires --sdl-version")
     if len(sdl_version.split(".")) != 3 or not all(part.isdecimal() for part in sdl_version.split(".")):
         raise ValueError(f"SDL version must use major.minor.patch form: {sdl_version!r}")
 
@@ -370,12 +506,21 @@ def package(args: argparse.Namespace) -> None:
     if args.linkage == "shared" and "@rpath/SDL3.dylib" not in bundled_dependencies:
         raise RuntimeError("Shared SDL package does not resolve its bundled SDL3.dylib")
 
-    git_revision = subprocess.run(
+    git_result = subprocess.run(
         ["git", "-C", str(pathlib.Path(__file__).resolve().parents[1]), "rev-parse", "HEAD"],
         text=True,
         capture_output=True,
         check=False,
-    ).stdout.strip() or "unknown"
+    )
+    git_revision = git_result.stdout.strip() if git_result.returncode == 0 else ""
+    if not git_revision:
+        distribution_manifest = pathlib.Path(__file__).resolve().parents[1] / "CONSUMER-DISTRIBUTION.json"
+        if distribution_manifest.is_file():
+            try:
+                git_revision = json.loads(distribution_manifest.read_text(encoding="utf-8")).get("sourceRevision", "")
+            except (OSError, json.JSONDecodeError):
+                git_revision = ""
+    git_revision = git_revision or "unknown"
     manifest = {
         "schema": 1,
         "application": {
@@ -410,9 +555,9 @@ def package(args: argparse.Namespace) -> None:
                 "sourceRevision": json.loads((pathlib.Path(__file__).resolve().parents[1] / "assets/icons/reicon/sources.json").read_text())["revision"],
                 "license": {"path": "Contents/Resources/Reicon-LICENSE.txt", "sha256": sha256(resources / "Reicon-LICENSE.txt")},
             },
-            "accesskit": (
+        "accesskit": (
                 {
-                    "version": "0.23.1",
+                **(accesskit_source_provenance(alicorn_root) or {"version": "0.23.1"}),
                     "licenses": [
                         {"path": f"Contents/Resources/{name}", "sha256": sha256(resources / name)}
                         for name in ("AccessKit-LICENSE-APACHE.txt", "AccessKit-LICENSE-MIT.txt")
@@ -473,8 +618,8 @@ def main() -> None:
     parser.add_argument("--executable", type=pathlib.Path, required=True)
     parser.add_argument("--metadata", type=pathlib.Path, required=True)
     parser.add_argument("--linkage", choices=("static", "shared"), required=True)
-    parser.add_argument("--sdl-version", help="SDL major.minor.patch version (required for shared linkage)")
-    parser.add_argument("--sdl-license", type=pathlib.Path, required=True)
+    parser.add_argument("--sdl-version", help="SDL major.minor.patch version (detected from shared runtime when omitted)")
+    parser.add_argument("--sdl-license", type=pathlib.Path, help="SDL license; defaults to build environment/Homebrew")
     parser.add_argument("--accesskit-license-apache", type=pathlib.Path)
     parser.add_argument("--accesskit-license-mit", type=pathlib.Path)
     parser.add_argument("--accesskit-license-chromium", type=pathlib.Path)
@@ -483,8 +628,8 @@ def main() -> None:
     parser.add_argument("--sdl-runtime", type=pathlib.Path)
     parser.add_argument(
         "--sdl-runtime-provider",
-        choices=("unknown", "homebrew", "pinned-source"),
-        default="unknown",
+        choices=("auto", "unknown", "homebrew", "pinned-source"),
+        default="auto",
         help="Declared origin of the shared SDL input; pinned-source also records the verified source archive.",
     )
     parser.add_argument("--output", type=pathlib.Path, required=True)

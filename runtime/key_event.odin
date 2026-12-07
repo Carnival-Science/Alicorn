@@ -11,6 +11,9 @@ package alicorn
 //   - key is the host-neutral logical key used by bindings.
 //   - modifiers use the same platform-neutral vocabulary as native menus, so
 //     Primary means Ctrl on Windows/Linux and Command on macOS.
+//   - input_modifiers preserves the host's physical modifier snapshot. It is
+//     separate because shortcut normalization can use the browser platform,
+//     which may differ from the compiler target.
 //   - composition_active and text_input_focused describe the host's text
 //     precedence. produces_text reports that a committed character is expected
 //     from this transition.
@@ -19,8 +22,9 @@ package alicorn
 //     false; the binding resolver still sees the logical key.
 //
 // Binding matching is exact: a binding key matches only when both Key_Spec and
-// the complete modifier set are equal. A host must normalize platform modifier
-// state before constructing the event.
+// the complete Key_Modifiers set are equal. A host must normalize that
+// shortcut set for its platform and separately populate input_modifiers from
+// the physical event snapshot.
 
 // Key_Spec is the bounded, host-neutral logical key vocabulary. It carries the
 // printable and command keys a binding editor needs without exposing platform
@@ -47,6 +51,7 @@ Key_Event :: struct {
 	scancode:             u32,
 	key:                  Key_Spec,
 	modifiers:            Key_Modifiers,
+	input_modifiers:      Input_Modifiers,
 	repeat:               bool,
 	composition_active:   bool,
 	text_input_focused:   bool,

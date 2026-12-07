@@ -58,3 +58,27 @@ test_sdl_key_event_normalizes_one_contract :: proc(t: ^testing.T) {
 	testing.expect(t, bridged.has_application_key)
 	testing.expect_value(t, bridged.application_key, alicorn.Application_Key.Find)
 }
+
+@(test)
+test_sdl_key_event_preserves_each_physical_modifier_and_combinations :: proc(t: ^testing.T) {
+	cases := [9]struct {
+		bits: sdl3.Keymod,
+		want: alicorn.Input_Modifiers,
+	}{
+		{{}, {}},
+		{sdl3.KMOD_GUI, {super=true}},
+		{sdl3.KMOD_CTRL, {control=true}},
+		{sdl3.KMOD_ALT, {alt=true}},
+		{sdl3.KMOD_SHIFT, {shift=true}},
+		{sdl3.KMOD_GUI | sdl3.KMOD_SHIFT, {super=true, shift=true}},
+		{sdl3.KMOD_CTRL | sdl3.KMOD_ALT, {control=true, alt=true}},
+		{sdl3.KMOD_CTRL | sdl3.KMOD_SHIFT, {control=true, shift=true}},
+		{sdl3.KMOD_GUI | sdl3.KMOD_CTRL | sdl3.KMOD_ALT | sdl3.KMOD_SHIFT,
+			{super=true, control=true, alt=true, shift=true}},
+	}
+	for c in cases {
+		event := key_event_from_sdl(sdl3.KeyboardEvent{key=sdl3.K_RIGHT, mod=c.bits}, false, false)
+		testing.expect(t, event.input_modifiers == c.want,
+			"native SDL Key_Event should preserve the physical modifier snapshot independently")
+	}
+}

@@ -113,7 +113,7 @@ style_transition_owner_storage_release :: proc(rt: ^Runtime, owner: Node_ID) {
 	if rt == nil || rt.motion_owners == nil { return }
 	state, found := rt.motion_owners[owner]
 	if !found || state.style_transition == nil { return }
-	free(state.style_transition, allocator=rt.persistent_allocator)
+	persistent_free_object(rt, state.style_transition)
 	state.style_transition = nil
 	rt.motion_owners[owner] = state
 }

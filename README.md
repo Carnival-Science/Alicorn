@@ -49,17 +49,13 @@ main :: proc() {
 ```
 
 `ui` lowers into the same retained Runtime as the lower-level API; it adds no
-application state store and no second widget tree. With a complete Odin
-distribution and the platform prerequisites in
-[Getting Started](docs/getting-started.md), build and run the native starter:
-
-```powershell
-.\tools\native_hello.ps1
-```
-
-```sh
-./tools/native_hello.sh
-```
+application state store and no second widget tree. Application developers
+should obtain the reduced source package from
+[Alicorn Releases](https://github.com/Carnival-Science/Alicorn/releases) and
+follow [Getting Started](docs/getting-started.md). The package contains the
+public source and build helpers without Alicorn's maintainer environment.
+Contributors working on Alicorn itself should follow the
+[Development guide](docs/development.md).
 
 ## What it provides
 
@@ -108,12 +104,12 @@ Run it yourself:
 
 ```powershell
 .\tools\bootstrap_alikit.ps1
-.\tools\run_example.ps1 -Example 08_control_gallery
+.\tools\run.ps1 examples\08_control_gallery
 ```
 
 ```sh
 sh tools/bootstrap_alikit.sh
-./tools/run_example.sh 08_control_gallery
+./tools/run.sh examples/08_control_gallery
 ```
 
 ## Applications
@@ -125,7 +121,10 @@ workload shapes inform Alicorn's performance work; see the
 
 ## Documentation
 
-Start with [Getting Started](docs/getting-started.md) and the
+Application developers can start from the reduced
+[consumer source archive](docs/consumer.md) and
+[consumer-first Getting Started](docs/getting-started.md). Contributors should
+use the [Development guide](docs/development.md) and
 [documentation index](docs/README.md). The published site is
 <https://carnival-science.github.io/alicorn-website/>.
 

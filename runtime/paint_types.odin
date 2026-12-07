@@ -263,7 +263,7 @@ surface_shape_uses_retained_geometry :: proc(kind: Surface_Shape_Kind) -> bool {
 	return kind == .Rounded_Rectangle_Per_Corner || kind == .Arc || kind == .Cubic_Bezier
 }
 
-surface_shape_uses_flat_paint :: proc(kind: Surface_Shape_Kind) -> bool {
+surface_shape_requires_flat_material :: proc(kind: Surface_Shape_Kind) -> bool {
 	return kind == .Circle || kind == .Arc || kind == .Cubic_Bezier
 }
 

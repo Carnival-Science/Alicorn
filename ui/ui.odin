@@ -24,7 +24,14 @@ UI_Key_Pair :: alicorn.UI_Key_Pair
 Layout_Direction :: alicorn.Layout_Direction
 Layout_Style :: alicorn.Layout_Style
 Text_Style :: alicorn.Text_Style
+Text_Slant :: alicorn.Text_Slant
 Font_Role :: alicorn.Font_Role
+Font_File_ID :: alicorn.Font_File_ID
+Font_Face_ID :: alicorn.Font_Face_ID
+Font_Family_ID :: alicorn.Font_Family_ID
+Font_Family :: alicorn.Font_Family
+Style_Theme :: alicorn.Style_Theme
+Style_Theme_ID :: alicorn.Style_Theme_ID
 Button_State :: alicorn.Button_State
 Button_Content_Style :: alicorn.Button_Content_Style
 Button_Variant :: alicorn.Button_Variant
@@ -78,6 +85,28 @@ key_string :: proc(value: string) -> UI_Key { return alicorn.key_string(value) }
 key_u64 :: proc(value: u64) -> UI_Key { return alicorn.key_u64(value) }
 key_pair :: proc(first, second: u64) -> UI_Key { return alicorn.key_pair(first, second) }
 
+// Font files and faces are Runtime-owned. Registering a family is immutable;
+// a theme opts into it by assigning the resulting ID to a semantic role.
+font_file_load_bytes :: proc(rt: ^Runtime, data: []u8) -> Font_File_ID {
+	return alicorn.font_file_load_bytes(rt, data)
+}
+
+font_face_load :: proc(rt: ^Runtime, file: Font_File_ID, face_index: int) -> Font_Face_ID {
+	return alicorn.font_face_load(rt, file, face_index)
+}
+
+font_family_register :: proc(rt: ^Runtime, family: Font_Family) -> Font_Family_ID {
+	return alicorn.font_family_register(rt, family)
+}
+
+style_theme_register :: proc(rt: ^Runtime, theme: Style_Theme) -> Style_Theme_ID {
+	return alicorn.style_theme_register(rt, theme)
+}
+
+style_theme_replace :: proc(rt: ^Runtime, id: Style_Theme_ID, theme: Style_Theme) -> alicorn.Style_Theme_Replace_Result {
+	return alicorn.style_theme_replace(rt, id, theme)
+}
+
 @(private)
 key_scope_end :: proc(ui: ^UI, _key: UI_Key, _loc: odin_runtime.Source_Code_Location, opened: bool) {
 	if opened { alicorn.key_scope_end(ui) }
@@ -117,6 +146,17 @@ motion :: proc(
 ) -> Motion_Runtime_Status {
 	if ctx == nil || ctx.runtime == nil { return .Invalid_Runtime }
 	return alicorn.motion_intent_queue(ctx.runtime, owner, target, intent, reveal_offset, loc=loc)
+}
+
+// motion_continuity opts a container's direct keyed children into layout
+// continuity: when a new description moves a child without resizing it, paint
+// slides from the previous position to the new one. Layout, input and
+// accessibility use the new position immediately. Declare it each time the
+// container is described. Resizes, new children, retained-only layout, viewport
+// changes, active splitter, slider or scrollbar drags and reduced motion snap.
+motion_continuity :: proc(ctx: ^UI, container: Node_ID, loc := #caller_location) -> Motion_Runtime_Status {
+	if ctx == nil || ctx.runtime == nil { return .Invalid_Runtime }
+	return alicorn.motion_continuity_declare(ctx.runtime, container, loc=loc)
 }
 
 // motion_owner_release cancels an owner's motion and releases its sparse

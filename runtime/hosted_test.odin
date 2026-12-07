@@ -388,16 +388,58 @@ test_hosted_runtime_opaque_key_code_never_preempts_application_keys :: proc(t: ^
 	testing.expect(t, state.key_events == 2 && state.last_code == u32(Application_Key.Find),
 		"both opaque events should still reach the application key callback")
 
+	modifiers := Input_Modifiers{shift=true, control=true, alt=true, super=true}
 	handled, status := hosted_runtime_application_key(&host, .Find, Hosted_Key_Event{
-		key_code=0x000F_0000, pressed=true,
+		key_code=0x000F_0000, pressed=true, modifiers=modifiers,
 	})
 	testing.expect(t, status == .Ok && handled,
 		"the typed application-key route should consume the registered key")
 	testing.expect(t, len(rt.interaction_events) == 1 &&
-		rt.interaction_events[0].event.key == .Find,
-		"the typed route should queue the key for the focused scope")
+		rt.interaction_events[0].event.key == .Find &&
+		rt.interaction_events[0].event.modifiers == modifiers,
+		"the typed route should preserve normalized modifiers in the focused scope event")
 	testing.expect(t, state.key_events == 2,
 		"a consumed scope key should not also reach the application callback")
+}
+
+@(test)
+test_hosted_key_event_delivers_normalized_modifiers_to_interaction_scope :: proc(t: ^testing.T) {
+	host: Hosted_Runtime
+	state: Hosted_Key_Route_Test_State
+	if hosted_key_route_open(&host, &state) != .Ok {
+		testing.expect(t, false, "open failed")
+		return
+	}
+	defer hosted_runtime_destroy(&host)
+	_ = hosted_runtime_step(&host, 1)
+	rt, _ := hosted_runtime_borrow(&host)
+	if !testing.expect(t, focus(rt, state.button), "the interaction-scope target should accept focus") { return }
+
+	modifier_cases := [9]Input_Modifiers{
+		{},
+		{shift=true},
+		{control=true},
+		{alt=true},
+		{super=true},
+		{shift=true, control=true},
+		{control=true, alt=true},
+		{shift=true, super=true},
+		{shift=true, control=true, alt=true, super=true},
+	}
+	for expected in modifier_cases {
+		handled, status := hosted_runtime_key_event(&host, Key_Event{
+			key=.F,
+			modifiers=key_modifiers_from_input_modifiers(expected),
+			input_modifiers=expected,
+			application_key=.Find,
+			has_application_key=true,
+		})
+		testing.expect(t, status == .Ok && handled,
+			"the focused interaction scope should consume its mapped key")
+		index := len(rt.interaction_events)-1
+		testing.expect(t, index >= 0 && rt.interaction_events[index].event.modifiers == expected,
+			"the canonical host route must preserve each physical flag independently of logical shortcut modifiers")
+	}
 }
 
 @(test)

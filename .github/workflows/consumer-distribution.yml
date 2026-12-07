@@ -1,0 +1,458 @@
+name: Consumer source distribution
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  source-archive:
+    runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.archive.outputs.revision }}
+      archive: ${{ steps.archive.outputs.archive }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || github.sha }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Test consumer selection and reproducible archive
+        run: python3 tools/test_consumer_distribution.py
+
+      - name: Create reduced source archive and checksum
+        id: archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          revision=$(git rev-parse HEAD)
+          archive="out/alicorn-consumer-source-${revision:0:12}.tar.gz"
+          mkdir -p out
+          python3 tools/package_consumer_source.py --revision "$revision" --output "$archive" | tee out/consumer-archive.json
+          python3 tools/package_consumer_source.py --revision "$revision" --output "$RUNNER_TEMP/alicorn-consumer-repeat.tar.gz" > /dev/null
+          cmp "$archive" "$RUNNER_TEMP/alicorn-consumer-repeat.tar.gz"
+          archive_name=$(basename "$archive")
+          (cd "$(dirname "$archive")" && sha256sum "$archive_name" > "$archive_name.sha256")
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          echo "archive=$archive" >> "$GITHUB_OUTPUT"
+
+      - name: Upload consumer archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: alicorn-consumer-source-${{ steps.archive.outputs.revision }}
+          path: |
+            ${{ steps.archive.outputs.archive }}
+            ${{ steps.archive.outputs.archive }}.sha256
+          if-no-files-found: error
+          retention-days: 30
+
+  external-consumer:
+    needs: source-archive
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-latest
+            label: macos
+          - runner: windows-latest
+            label: windows
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Download reduced consumer source archive
+        uses: actions/download-artifact@v4
+        with:
+          name: alicorn-consumer-source-${{ needs.source-archive.outputs.revision }}
+          path: ${{ runner.temp }}/consumer-download
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Extract archive without a Git checkout or dependency cache
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=$(find "$RUNNER_TEMP/consumer-download" -maxdepth 1 -name 'alicorn-consumer-source-*.tar.gz' -print -quit)
+          test -n "$archive"
+          mkdir -p "$RUNNER_TEMP/consumer-source"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/consumer-source"
+          echo "ALICORN_ROOT=$RUNNER_TEMP/consumer-source/alicorn" >> "$GITHUB_ENV"
+          test ! -e "$RUNNER_TEMP/consumer-source/alicorn/.git"
+          test ! -e "$RUNNER_TEMP/consumer-source/alicorn/.deps"
+
+      - name: Extract archive without a Git checkout or dependency cache
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $download = Join-Path $env:RUNNER_TEMP 'consumer-download'
+          $archive = Get-ChildItem -LiteralPath $download -Filter 'alicorn-consumer-source-*.tar.gz' | Select-Object -First 1
+          if (-not $archive) { throw 'Consumer source archive was not downloaded.' }
+          $source = Join-Path $env:RUNNER_TEMP 'consumer-source'
+          New-Item -ItemType Directory -Force -Path $source | Out-Null
+          tar -xzf $archive.FullName -C $source
+          $alicorn = Join-Path $source 'alicorn'
+          "ALICORN_ROOT=$alicorn" >> $env:GITHUB_ENV
+          if ((Test-Path -LiteralPath (Join-Path $alicorn '.git')) -or (Test-Path -LiteralPath (Join-Path $alicorn '.deps'))) {
+            throw 'The consumer archive unexpectedly contains repository metadata or a prepared dependency cache.'
+          }
+
+      - name: Install Odin
+        uses: laytan/setup-odin@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          release: dev-2026-12
+
+      - name: Install CMake for the pinned SDL3 build
+        if: runner.os == 'macOS'
+        run: brew install cmake
+
+      - name: Build checksum-pinned SDL3 for macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          . "$RUNNER_TEMP/consumer-source/alicorn/tools/macos_sdl.sh"
+          alicorn_build_pinned_macos_sdl shared "$RUNNER_TEMP/alicorn-sdl"
+          {
+            printf 'ALICORN_SDL_LINK_FLAGS=-L%s/lib\n' "$ALICORN_MACOS_SDL_PREFIX"
+            printf 'PKG_CONFIG_PATH=%s/lib/pkgconfig%s\n' "$ALICORN_MACOS_SDL_PREFIX" "${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}"
+            printf 'SDL_RUNTIME=%s\n' "$ALICORN_MACOS_SDL_RUNTIME"
+            printf 'SDL_LICENSE=%s\n' "$ALICORN_MACOS_SDL_LICENSE"
+            printf 'ALICORN_SDL_RUNTIME_PROVIDER=pinned-source\n'
+          } >> "$GITHUB_ENV"
+
+      - name: Prepare application outside the library archive
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/external hello"
+          mkdir -p "$app"
+          cp "$ALICORN_ROOT/examples/01_hello/main.odin" "$app/main.odin"
+          cp "$ALICORN_ROOT/examples/01_hello/package.json" "$app/package.json"
+          echo "EXTERNAL_APP=$app" >> "$GITHUB_ENV"
+
+      - name: Prepare application outside the library archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $app = Join-Path $env:RUNNER_TEMP 'external hello'
+          New-Item -ItemType Directory -Force -Path $app | Out-Null
+          Copy-Item (Join-Path $env:ALICORN_ROOT 'examples/01_hello/main.odin') (Join-Path $app 'main.odin')
+          Copy-Item (Join-Path $env:ALICORN_ROOT 'examples/01_hello/package.json') (Join-Path $app 'package.json')
+          "EXTERNAL_APP=$app" >> $env:GITHUB_ENV
+
+      - name: Build external application from a clean dependency state
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e "$ALICORN_ROOT/.deps"
+          bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" -define:ALICORN_CONSUMER_SMOKE=true
+          bash "$ALICORN_ROOT/tools/check.sh" "$EXTERNAL_APP" --odin "$(command -v odin)"
+
+      - name: Build external application from a clean dependency state
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (Test-Path (Join-Path $env:ALICORN_ROOT '.deps')) { throw 'Unexpected prepared dependency cache.' }
+          & (Join-Path $env:ALICORN_ROOT 'tools/build.ps1') (Join-Path $env:EXTERNAL_APP 'main.odin') -Odin (Get-Command odin).Source -OdinArgs @('-define:ALICORN_CONSUMER_SMOKE=true')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') $env:EXTERNAL_APP -Odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Measure Windows AccessKit cache allocation
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Add-Type -TypeDefinition @'
+          using System;
+          using System.ComponentModel;
+          using System.Runtime.InteropServices;
+          using Microsoft.Win32.SafeHandles;
+          public static class AlicornFileAllocation {
+              [StructLayout(LayoutKind.Sequential)]
+              private struct FileStandardInfo {
+                  public long AllocationSize;
+                  public long EndOfFile;
+                  public uint NumberOfLinks;
+                  [MarshalAs(UnmanagedType.U1)] public bool DeletePending;
+                  [MarshalAs(UnmanagedType.U1)] public bool Directory;
+              }
+              [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+              private static extern SafeFileHandle CreateFileW(string fileName, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+              [DllImport("kernel32.dll", SetLastError = true)]
+              [return: MarshalAs(UnmanagedType.Bool)]
+              private static extern bool GetFileInformationByHandleEx(SafeFileHandle file, int infoClass, out FileStandardInfo info, uint size);
+              public static ulong Get(string path) {
+                  using (SafeFileHandle file = CreateFileW(path, 0x80, 0x7, IntPtr.Zero, 3, 0, IntPtr.Zero)) {
+                      if (file.IsInvalid) throw new Win32Exception(Marshal.GetLastWin32Error());
+                      FileStandardInfo info;
+                      uint size = (uint)Marshal.SizeOf(typeof(FileStandardInfo));
+                      if (!GetFileInformationByHandleEx(file, 1, out info, size)) throw new Win32Exception(Marshal.GetLastWin32Error());
+                      return (ulong)info.AllocationSize;
+                  }
+              }
+          }
+          '@
+          $cache = Join-Path $env:ALICORN_ROOT '.deps/accesskit'
+          foreach ($entry in @(
+              @{ Name = 'verified-archive'; Path = (Join-Path $cache 'accesskit-c-0.23.1.zip') },
+              @{ Name = 'selected-host-files'; Path = (Join-Path $cache 'accesskit-c-0.23.1') }
+          )) {
+              $files = if (Test-Path -LiteralPath $entry.Path -PathType Leaf) {
+                  @(Get-Item -LiteralPath $entry.Path)
+              } else {
+                  @(Get-ChildItem -LiteralPath $entry.Path -File -Recurse)
+              }
+              [decimal]$logical = 0
+              [decimal]$allocated = 0
+              foreach ($file in $files) {
+                  $logical += $file.Length
+                  $allocated += [AlicornFileAllocation]::Get($file.FullName)
+              }
+              Write-Host "ACCESSKIT_CACHE name=$($entry.Name) files=$($files.Count) logical_bytes=$logical allocated_file_bytes=$allocated"
+          }
+
+      - name: Validate public application entry points
+        if: runner.os == 'macOS'
+        shell: bash
+        run: python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
+
+      - name: Validate public application entry points
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          python (Join-Path $env:ALICORN_ROOT 'tools/test_application_tools.py') --odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Rebuild offline and check public optional packages
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
+          export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
+          bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/testui" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/emoji" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/ui" --odin "$(command -v odin)" -target:js_wasm32
+          bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/12_custom_segmented_control" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/18_composable_select_parts" --odin "$(command -v odin)"
+
+      - name: Rebuild offline and check public optional packages
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:HTTP_PROXY = 'http://127.0.0.1:9'
+          $env:HTTPS_PROXY = 'http://127.0.0.1:9'
+          $env:ALL_PROXY = 'http://127.0.0.1:9'
+          $env:http_proxy = $env:HTTP_PROXY
+          $env:https_proxy = $env:HTTPS_PROXY
+          $env:all_proxy = $env:ALL_PROXY
+          $env:GIT_TERMINAL_PROMPT = '0'
+          & (Join-Path $env:ALICORN_ROOT 'tools/build.ps1') (Join-Path $env:EXTERNAL_APP 'main.odin') -Odin (Get-Command odin).Source -Output (Join-Path $env:EXTERNAL_APP 'build/offline.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') (Join-Path $env:ALICORN_ROOT 'testui') -Odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') (Join-Path $env:ALICORN_ROOT 'emoji') -Odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') (Join-Path $env:ALICORN_ROOT 'ui') -Odin (Get-Command odin).Source -OdinArgs @('-target:js_wasm32')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/test.ps1') (Join-Path $env:ALICORN_ROOT 'examples/12_custom_segmented_control') -Odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/test.ps1') (Join-Path $env:ALICORN_ROOT 'examples/18_composable_select_parts') -Odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package and smoke-test external application
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash "$ALICORN_ROOT/tools/package.sh" "$EXTERNAL_APP" \
+            --metadata "$EXTERNAL_APP/package.json" --odin "$(command -v odin)" \
+            --sdl-linkage shared --output "$EXTERNAL_APP/build/package" -- -o:speed
+
+      - name: Package and smoke-test external application
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & (Join-Path $env:ALICORN_ROOT 'tools/package.ps1') $env:EXTERNAL_APP `
+            -Metadata (Join-Path $env:EXTERNAL_APP 'package.json') `
+            -Odin (Get-Command odin).Source `
+            -OutputDirectory (Join-Path $env:EXTERNAL_APP 'build\package') -SmokeTest `
+            -OdinArgs @('-o:speed')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Upload independently built application package
+        uses: actions/upload-artifact@v4
+        with:
+          name: alicorn-external-hello-${{ matrix.label }}
+          path: ${{ runner.temp }}/external hello/build/package
+          if-no-files-found: error
+          retention-days: 14
+
+  external-consumer-linux:
+    needs: source-archive
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Download reduced consumer source archive
+        uses: actions/download-artifact@v4
+        with:
+          name: alicorn-consumer-source-${{ needs.source-archive.outputs.revision }}
+          path: ${{ runner.temp }}/consumer-download
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install native Linux consumer prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y \
+            libsdl3-dev libvulkan-dev mesa-vulkan-drivers \
+            xvfb xauth xdotool lld pkg-config
+          pkg-config --modversion sdl3
+
+      - name: Extract archive without a Git checkout or dependency cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive=$(find "$RUNNER_TEMP/consumer-download" -maxdepth 1 -name 'alicorn-consumer-source-*.tar.gz' -print -quit)
+          test -n "$archive"
+          mkdir -p "$RUNNER_TEMP/consumer-source"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/consumer-source"
+          echo "ALICORN_ROOT=$RUNNER_TEMP/consumer-source/alicorn" >> "$GITHUB_ENV"
+          test ! -e "$RUNNER_TEMP/consumer-source/alicorn/.git"
+          test ! -e "$RUNNER_TEMP/consumer-source/alicorn/.deps"
+
+      - name: Install Odin
+        uses: laytan/setup-odin@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          release: dev-2026-12
+
+      - name: Prepare an external Hello application
+        shell: bash
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/external hello"
+          mkdir -p "$app"
+          cp "$ALICORN_ROOT/examples/01_hello/main.odin" "$app/main.odin"
+          cp "$ALICORN_ROOT/examples/01_hello/package.json" "$app/package.json"
+          echo "EXTERNAL_APP=$app" >> "$GITHUB_ENV"
+
+      - name: Build external application and report allocated dependency cache
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -e "$ALICORN_ROOT/.deps"
+          bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)"
+          cache="$ALICORN_ROOT/.deps/accesskit"
+          for path in \
+            "$cache/accesskit-c-0.23.1.zip" \
+            "$cache/accesskit-c-0.23.1" \
+            "$ALICORN_ROOT/.deps/odin-accesskit"; do
+            test -e "$path"
+            printf 'ACCESSKIT_CACHE path=%s logical_bytes=' "$path"
+            find "$path" -type f -printf '%s\n' | awk '{ total += $1 } END { printf "%.0f", total }'
+            printf ' allocated_kib='
+            du -sk "$path" | awk '{ print $1 }'
+          done
+
+      - name: Validate public application entry points
+        shell: bash
+        run: python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
+
+      - name: Offline rebuild and public package tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
+          export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
+          bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/testui" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/emoji" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/ui" --odin "$(command -v odin)" -target:js_wasm32
+          bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/12_custom_segmented_control" --odin "$(command -v odin)"
+          bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/18_composable_select_parts" --odin "$(command -v odin)"
+
+      - name: Launch the external application with X11 and Vulkan lavapipe
+        shell: bash
+        run: |
+          set -euo pipefail
+          icd_file=$(find /usr/share/vulkan/icd.d -maxdepth 1 -type f -name 'lvp_icd*.json' -print -quit)
+          test -n "$icd_file" || { echo 'Mesa lavapipe ICD was not installed.' >&2; exit 1; }
+          export VK_ICD_FILENAMES="$icd_file" SDL_VIDEO_DRIVER=x11 SDL_GPU_DRIVER=vulkan
+          log="$RUNNER_TEMP/external-hello-linux.log"
+          executable="$EXTERNAL_APP/build/run executable with spaces"
+          xvfb-run -a -s '-screen 0 1280x800x24' sh -c '
+            bash "$1" "$2" --odin "$3" --output "$4" \
+              -define:ALICORN_CONSUMER_SMOKE=true -- --integration-argument "with spaces" >"$5" 2>&1 &
+            app=$!
+            attempt=0
+            while [ "$attempt" -lt 240 ]; do
+              window=$(xdotool search --onlyvisible --name "^Alicorn starter$" 2>/dev/null | head -n 1 || true)
+              if [ -n "$window" ]; then
+                echo "visible_window_id=$window"
+                kill "$app" 2>/dev/null || true
+                wait "$app" 2>/dev/null || true
+                exit 0
+              fi
+              if ! kill -0 "$app" 2>/dev/null; then
+                wait "$app"
+                status=$?
+                cat "$5"
+                echo "Hello exited before its window became visible (status=$status)." >&2
+                exit 1
+              fi
+              attempt=$((attempt + 1))
+              sleep 0.25
+            done
+            cat "$5"
+            kill "$app" 2>/dev/null || true
+            wait "$app" 2>/dev/null || true
+            echo "Hello window did not become visible." >&2
+            exit 1
+          ' sh "$ALICORN_ROOT/tools/run.sh" "$EXTERNAL_APP/main.odin" "$(command -v odin)" "$executable" "$log"
+
+      - name: Upload Linux consumer launch log and binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: alicorn-external-hello-linux
+          path: |
+            ${{ runner.temp }}/external hello/build/run executable with spaces
+            ${{ runner.temp }}/external-hello-linux.log
+          if-no-files-found: error
+          retention-days: 14
+
+  release-assets:
+    if: github.event_name == 'release'
+    needs: source-archive
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download consumer archive
+        uses: actions/download-artifact@v4
+        with:
+          name: alicorn-consumer-source-${{ needs.source-archive.outputs.revision }}
+          path: out
+
+      - name: Attach consumer archive to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          ARCHIVE: ${{ needs.source-archive.outputs.archive }}
+        run: gh release upload "$RELEASE_TAG" "$ARCHIVE" "$ARCHIVE.sha256" --clobber

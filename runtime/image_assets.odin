@@ -200,6 +200,14 @@ font_face_load :: proc(rt: ^Runtime, file: Font_File_ID, face_index: int) -> Fon
 	return text_engine_font_face_load(&rt.text_engine, file, face_index)
 }
 
+// font_family_register creates an immutable Runtime-local family from
+// registered faces. The caller may discard `family.fallbacks` after return;
+// Alicorn copies the ordered face IDs. Themes bind roles to the returned ID.
+font_family_register :: proc(rt: ^Runtime, family: Font_Family) -> Font_Family_ID {
+	if rt == nil { return 0 }
+	return text_engine_font_family_register(&rt.text_engine, family)
+}
+
 // font_face_add_fallback adds an already registered face to one role's
 // ordered fallback stack. Appending a face only re-resolves retained text runs
 // that previously contained an unresolved cluster. Prepending a face also

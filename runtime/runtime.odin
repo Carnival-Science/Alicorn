@@ -423,10 +423,18 @@ Text_Style_Span :: struct {
 	font_weight_set: bool,
 	italic: bool,
 	italic_set: bool,
+	slant: Text_Slant,
+	slant_set: bool,
 }
 
 text_style_span_has_effect :: proc(span: Text_Style_Span) -> bool {
-	return span.font_weight_set || span.italic_set
+	return span.font_weight_set || span.italic_set || span.slant_set
+}
+
+text_style_span_requested_slant :: proc(span: Text_Style_Span) -> Text_Slant {
+	if span.slant_set { return span.slant }
+	if span.italic_set && span.italic { return .Italic }
+	return .Upright
 }
 
 text_paint_span_has_effect :: proc(span: Text_Paint_Span) -> bool {
@@ -507,6 +515,16 @@ Identity_Declaration_Kind :: enum { Node, Key_Scope, Numeric_Key_Scope }
 
 // These records borrow call-site strings only until the current description
 // finishes. Formatting/allocation is deferred until an actual collision.
+// Identity_First_Node records the first node declared with an identity in
+// one description pass: its identity parent and its index in rt.pending,
+// whose description keeps the site, label, kind and key. A repeated identity
+// rebuilds the first declaration from these and verifies that both hashed the
+// same inputs before reporting a duplicate rather than a hash collision.
+Identity_First_Node :: struct {
+	identity_parent: Node_ID,
+	pending_index: u32,
+}
+
 Identity_Declaration :: struct {
 	source:          Source_Site,
 	parent:          Node_ID,
@@ -655,13 +673,15 @@ POINTER_BUTTON_SECONDARY :: 3
 POINTER_BUTTON_BACK :: 4
 POINTER_BUTTON_FORWARD :: 5
 
-// Scroll_Event preserves both precise device deltas and whole wheel ticks.
+// Scroll_Event is one input delta, not a gesture: it preserves both precise
+// device deltas and whole wheel ticks but carries no source or phase fields.
 // Positive deltas describe content motion right/down, decreasing the viewport
 // offset on that axis. Hosts translate platform axes while respecting the
 // user's scroll direction setting; ticks use the same signs as precise deltas.
 // The precise deltas are authoritative for scrolling. Whole ticks remain
 // available to diagnostics and applications that explicitly need coarse
-// wheel semantics.
+// wheel semantics. Gesture ownership and native momentum remain host concerns;
+// the runtime does not synthesize inertia or latch owners across events.
 Scroll_Event :: struct {
 	delta_x: f32,
 	delta_y: f32,
@@ -716,6 +736,21 @@ Text_Edit :: struct {
 Font_Role :: enum u8 {
 	UI,
 	Monospace,
+	Display,
+}
+
+// Font_Family_ID is a Runtime-local immutable family registration. Themes may
+// bind semantic roles to these families without owning font files or faces.
+Font_Family_ID :: distinct u32
+
+// Font_Family describes already-registered faces. The regular face is
+// required; italic and oblique are authentic optional faces. Fallback faces
+// are tried in order and remain cluster-atomic during shaping.
+Font_Family :: struct {
+	regular: Font_Face_ID,
+	italic: Font_Face_ID,
+	oblique: Font_Face_ID,
+	fallbacks: []Font_Face_ID,
 }
 
 // Image_Load_Error is intentionally small and format-independent. Alicorn's
@@ -748,7 +783,7 @@ Image_Decoded :: struct {
 	allocator: mem.Allocator,
 }
 
-Text_Overflow :: enum {
+Text_Overflow :: enum u8 {
 	Wrap,
 	Clip,
 	Ellipsis,
@@ -1086,6 +1121,7 @@ DEFAULT_CONTROL_METRICS :: Control_Metrics{
 
 Style_Theme :: struct {
 	colors:                 [STYLE_COLOR_ROLE_COUNT]Color,
+	font_families:          [Font_Role]Font_Family_ID,
 	button_recipes:         Button_Recipe_Set,
 	checkbox_recipe:        Checkbox_Recipe,
 	slider_recipe:          Slider_Recipe,
@@ -1208,6 +1244,16 @@ Text_Style :: struct {
 	// size; Style_Environment.text_scale is applied to either value.
 	font_size:   f32,
 	overflow:    Text_Overflow,
+	slant:       Text_Slant,
+}
+
+// Text_Slant requests an authentic face from the selected family. Missing
+// style faces fall back to the family's upright stack; Alicorn does not fake
+// italic or oblique glyphs.
+Text_Slant :: enum u8 {
+	Upright,
+	Italic,
+	Oblique,
 }
 
 // Text_Selection_Background controls the vertical extent of retained text
@@ -1689,6 +1735,10 @@ Node :: struct {
 	// removal/repair tail, because the semantic descriptor is not part of the
 	// retained visual description.
 	semantic_published: bool,
+	// semantic_parent_implicit records that the last full semantic sync
+	// resolved this node's semantic parent from its visual ancestors rather
+	// than from an explicit parent or collection (#284).
+	semantic_parent_implicit: bool,
 	// has_semantic_surface / has_visual_part mirror the optional style sidecar
 	// maps so the reuse gate can skip their lookups for the ordinary node.
 	has_semantic_surface: bool,
@@ -2160,6 +2210,14 @@ Frame_Stats :: struct {
 	hit_index_updates: u64,
 	semantic_descriptions_emitted: u64,
 	semantic_entities_resolved: u64,
+	// Pending-buffer capacity trims (#260 memory pilot).
+	pending_buffer_trims: u64,
+	// Issue #284: reuse-path semantic sync attempts, the attempts proven
+	// unchanged and skipped, and visual-ancestor steps taken while resolving
+	// implicit semantic parents.
+	semantic_reuse_sync_attempts: u64,
+	semantic_reuse_sync_skipped: u64,
+	semantic_parent_walk_steps: u64,
 	semantic_structure_changes: u64,
 	semantic_property_changes: u64,
 	semantic_projection_nodes_added: u64,
@@ -2268,10 +2326,14 @@ Runtime :: struct {
 	// application opts in; they are applied after each description reconciles.
 	motion_intent_requests: [dynamic]Motion_Intent_Request,
 	motion_intent_request_indices: map[Node_ID]int,
+	motion_continuity: ^Motion_Continuity_State,
 	motion_runtime_identity: u64,
 	motion_generation_sequence: u64,
 	motion_time: Motion_Time,
 	motion_clock_initialized: bool,
+	// The newest timestamp at which every retained response was sampled.
+	motion_sampled: bool,
+	motion_sampled_at: Motion_Time,
 	motion_clock_source: Motion_Clock_Source,
 	controlled_text_fields: map[Node_ID]Controlled_Text_Field_State,
 	// Interaction scopes are replaced atomically at description boundaries.
@@ -2321,6 +2383,22 @@ Runtime :: struct {
 	surface_top_edge_links: map[Node_ID]Node_ID,
 	visual_parts: map[Node_ID]Visual_Part_Style,
 	semantic_entities: map[Semantic_ID]Semantic_Entity,
+	// Pending-buffer retention window (#260 memory pilot): the largest
+	// description and the number of described frames in the current window.
+	pending_retention_peak: int,
+	pending_retention_frames: int,
+	// Issue #284 reuse-path semantic fast path. The publication generation
+	// advances whenever an entity is added, removed or bound to a different
+	// visual node, the only changes that can alter another node's implicit
+	// semantic parent. clean_generation is the generation of the last
+	// reconcile pass that changed no publication (0: none). A pass whose
+	// structure matches and that starts at the clean generation may skip
+	// re-synchronizing ordinary controls whose entity already matches.
+	semantic_publication_generation: u64,
+	semantic_reuse_clean_generation: u64,
+	semantic_reuse_pass_ready: bool,
+	// Forces every reused node through the reference semantic sync path.
+	semantic_reuse_fast_path_disabled: bool,
 	semantic_tree_orders: map[Node_ID]u64,
 	// Adaptive alternatives retain their authored semantic descriptors outside
 	// the per-frame pending buffer so retained-only constraint selection can
@@ -2360,8 +2438,11 @@ Runtime :: struct {
 	pending_scroll_focus_visuals: map[Node_ID]Scroll_Focus_Visual,
 	scroll_focus_visuals_initialized: bool,
 	scroll_visibility_requests: [dynamic]Scroll_Visibility_Request,
-	seen:        map[Node_ID]Identity_Declaration,
+	// seen records each node identity declared in this description pass.
+	seen:        map[Node_ID]Identity_First_Node,
 	identity_scopes: map[Node_ID]Identity_Declaration,
+	// source_hash_memo caches source-site string hashes for identity (#283).
+	source_hash_memo: ^Source_Hash_Memo,
 	grid_pending_scopes: map[Node_ID]bool,
 	stack:       [dynamic]Node_ID,
 	identity_stack: [dynamic]Node_ID,

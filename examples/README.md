@@ -19,7 +19,7 @@ Install Odin and the native prerequisites from
 | 6 | [Secondary Windows](06_secondary_windows/main.odin) | Opening and closing a tool window with independent application state |
 | 7 | [Appearance](07_simple_appearance/main.odin) | Direct colors, panels, borders, rounded surfaces, and fixed-size boxes |
 | 8 | [Control Gallery](08_control_gallery/README.md) | The complete public surface: controls and validation, virtualized collections, tabs, drag reorder, split/Grid layout, positioned text, surfaces, overlays, menus, notices, motion, and themes |
-| 9 | [Retained Motion](09_retained_motion/main.odin) | Native per-window demand scheduling and paint-only analytic translation |
+| 9 | [Retained Motion](09_retained_motion/main.odin) | Native per-window demand scheduling, paint-only analytic translation, and opt-in layout continuity |
 | 10 | [Live Theme](10_live_theme/main.odin) | Compiled theme loading, validation, and live replacement |
 | 11 | [Third-Party Component](11_third_party_component/main.odin) | A reusable public-API compound control with a typed theme contract, unusual per-instance styling, adaptive focus identity, accessible Button behavior, and interruptible motion |
 | 12 | [Custom Segmented Control](12_custom_segmented_control/main.odin) | A third-party control that owns its complete visual presentation while public Button owners provide hit testing, focus, semantics, and activation |
@@ -30,6 +30,7 @@ Install Odin and the native prerequisites from
 | 16 | [Native WebGPU UI](16_native_webgpu_ui/main.odin) | Opt-in `webgpu.run` (`alicorn:ui/webgpu`) using SDL3 input and the shared Hosted_Runtime/WebGPU surface presenter, with an app-owned wake callback probe |
 | 17 | [Browser WebGPU UI](17_browser_webgpu_ui/main.odin) | `ui.run` on `js_wasm32` with async WebGPU bootstrap, browser input, and demand-driven frames |
 | 18 | [Composable Select Parts](18_composable_select_parts/main.odin) | A copyable userland Select: custom trigger/row parts, semantic List_Box groups, virtual reveal, modal keyboard/type-ahead input, focus restoration, and an application-owned pinned Recent group |
+| 19 | [Timeline Lab](19_timeline_lab/main.odin) | Native scroll feel across a 100,000-row virtual list, horizontal waveform, nested controls, and pannable 2D session map; optional buffered trace; SDL_GPU and WebGPU |
 
 Run a lesson from the repository root. The runner resolves Odin and native
 linker dependencies, builds the selected program, and launches it:
@@ -43,6 +44,8 @@ linker dependencies, builds the selected program, and launches it:
 ./tools/run_example.sh 13_surface_gradients
 ./tools/run_example.sh 14_shape_primitives
 ./tools/run_example.sh 18_composable_select_parts
+./tools/run_example.sh 19_timeline_lab --renderer=sdl_gpu
+./tools/run_example.sh 19_timeline_lab --renderer=webgpu
 ```
 
 ```powershell
@@ -54,6 +57,7 @@ linker dependencies, builds the selected program, and launches it:
 .\tools\run_example.ps1 -Example 13_surface_gradients
 .\tools\run_example.ps1 -Example 14_shape_primitives
 .\tools\run_example.ps1 -Example 18_composable_select_parts
+.\tools\run_example.ps1 -Example 19_timeline_lab -AppArgs @('--renderer=webgpu')
 ```
 
 Use `--odin PATH` on the shell runner or `-Odin PATH` on PowerShell to select
@@ -108,7 +112,9 @@ build. Program arguments follow the example name on the shell runner and use
    verify that restore samples the current position once without replaying
    missed frames. Run `--motion-validation --diagnostics` for an initial
    selection retarget, a bounded smoke exit, and an automatic diagnostics
-   capture after the marker has settled.
+   capture after the marker has settled. Select **Rotate documents** repeatedly,
+   including mid-movement: buttons slide to their new slots and are clickable
+   there at once.
 11. In `11_third_party_component`, select options quickly, focus **Balanced**,
     then resize below the wide-layout threshold and back. The third instance
     keeps the same recipe while using its own purple token, pill geometry, larger
@@ -141,6 +147,12 @@ build. Program arguments follow the example name on the shell runner and use
     visual-part, semantic-collection, virtual-list, modal-overlay,
     interaction-scope, after-frame, and theme facilities without changing the
     stock Select. See its [authoring notes](18_composable_select_parts/README.md).
+19. In [Timeline Lab](19_timeline_lab/README.md), compare SDL_GPU and WebGPU.
+    Try slow fractional movement, a fast flick and reversal, diagonal panning,
+    pointer movement during momentum, nested handoff, and pointer-centered
+    zoom. Leave the app untouched after motion settles. The optional trace is
+    buffered and exported only when requested; it records pre-presentation
+    frame readiness, not GPU or display completion.
 
 ## Opt-in WebGPU examples
 

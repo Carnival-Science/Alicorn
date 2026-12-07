@@ -78,9 +78,12 @@ test_hosted_key_event_dispatches_binding_outside_application_key_vocabulary :: p
 	defer hosted_runtime_destroy(&host)
 	_ = hosted_runtime_step(&host, 1_000)
 
+	physical := Input_Modifiers{control=true}
+	when ODIN_OS == .Darwin { physical = Input_Modifiers{super=true} }
 	handled, status := hosted_runtime_key_event(&host, Key_Event{
 		key=.S,
 		modifiers={.Primary},
+		input_modifiers=physical,
 		application_key=.Find,
 		has_application_key=true,
 	})

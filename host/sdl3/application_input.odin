@@ -223,7 +223,9 @@ sdl3_webgpu_application_key_down :: proc(
 	}
 
 	if key, mapped := focused_control_key_from_sdl(event.key); mapped {
-		handled := alicorn.application_route_focused_control_key(rt, key)
+		handled := alicorn.application_route_focused_control_key(
+			rt, key, pointer_modifiers_from_sdl(event.mod),
+		)
 		if handled { return .Handled }
 	}
 	if event.key == sdl3.K_RETURN || event.key == sdl3.K_KP_ENTER {

@@ -688,7 +688,7 @@ blend_validation_reference_scenes :: proc(
 }
 
 blend_validation_gradient_fixture :: proc(rt: ^alicorn.Runtime) -> (
-	horizontal, vertical: alicorn.Paint_Command,
+	horizontal, vertical, circle: alicorn.Paint_Command,
 	ok: bool,
 ) {
 	start_role := alicorn.style_extension_color_role_id("app.validation", "gradient_start")
@@ -731,15 +731,24 @@ blend_validation_gradient_fixture :: proc(rt: ^alicorn.Runtime) -> (
 		shape=alicorn.surface_shape_rounded_corners({top_left=6, top_right=6, bottom_right=6, bottom_left=6}),
 		gradient=alicorn.surface_gradient_to(alicorn.surface_extension_color_role(vertical_end_role), .Vertical))
 	alicorn.surface_end(&ui)
+	circle_id := alicorn.surface_begin(&ui, alicorn.surface_extension_color_role(start_role),
+		key=alicorn.key_string("gradient-validation-circle"),
+		style=alicorn.layout_style(width=40, height=40),
+		shape=alicorn.surface_shape_circle(),
+		gradient=alicorn.surface_gradient_to(alicorn.surface_extension_color_role(end_role), .Horizontal))
+	alicorn.surface_end(&ui)
 	alicorn.style_environment_pop(&ui, scope)
 	alicorn.container_end(&ui)
 	alicorn.end_frame(&ui)
 	horizontal_node, horizontal_found := rt.nodes[horizontal_id]
 	vertical_node, vertical_found := rt.nodes[vertical_id]
-	if !horizontal_found || !vertical_found || len(horizontal_node.paint) != 1 || len(vertical_node.paint) != 1 {
+	circle_node, circle_found := rt.nodes[circle_id]
+	if !horizontal_found || !vertical_found || !circle_found || len(horizontal_node.paint) != 1 ||
+	   len(vertical_node.paint) != 1 || len(circle_node.paint) != 1 {
 		fmt.println("surface_gradient_fixture_nodes_invalid", "horizontal_found", horizontal_found,
-			"vertical_found", vertical_found, "horizontal_paint_count", len(horizontal_node.paint),
-			"vertical_paint_count", len(vertical_node.paint))
+			"vertical_found", vertical_found, "circle_found", circle_found,
+			"horizontal_paint_count", len(horizontal_node.paint), "vertical_paint_count", len(vertical_node.paint),
+			"circle_paint_count", len(circle_node.paint))
 		return
 	}
 	horizontal = horizontal_node.paint[0]
@@ -758,12 +767,26 @@ blend_validation_gradient_fixture :: proc(rt: ^alicorn.Runtime) -> (
 	vertical.bounds = {16, 8, 48, 48}
 	vertical.clip = {16, 20, 48, 36}
 	vertical.opacity = 0.75
-	if !horizontal.semantic_surface_gradient || !vertical.semantic_surface_gradient {
-		fmt.println("surface_gradient_fixture_gradient_semantics_invalid",
-			"horizontal", horizontal.semantic_surface_gradient, "vertical", vertical.semantic_surface_gradient)
+	circle = circle_node.paint[0]
+	circle.bounds = {8, 8, 40, 40}
+	circle.translation = {4, 0}
+	circle.clip = {20, 8, 32, 40}
+	circle.opacity = 0.75
+	circle.stroke_placement = .Inside
+	circle_surface, circle_surface_ok := circle.payload.(alicorn.Surface_Paint)
+	if !circle_surface_ok {
+		fmt.println("surface_gradient_fixture_circle_payload_invalid")
 		return
 	}
-	return horizontal, vertical, true
+	circle_surface.stroke = alicorn.Paint_Stroke{color={0.12, 0.92, 0.35, 1}, width=2}
+	circle.payload = circle_surface
+	if !horizontal.semantic_surface_gradient || !vertical.semantic_surface_gradient || !circle.semantic_surface_gradient {
+		fmt.println("surface_gradient_fixture_gradient_semantics_invalid",
+			"horizontal", horizontal.semantic_surface_gradient, "vertical", vertical.semantic_surface_gradient,
+			"circle", circle.semantic_surface_gradient)
+		return
+	}
+	return horizontal, vertical, circle, true
 }
 
 blend_validation_gradient_interpolate :: proc(start, end: alicorn.Color, t: f32) -> alicorn.Color {
@@ -884,7 +907,7 @@ blend_validation_gradient_readbacks :: proc(
 	target: ^sdl3.GPUTexture,
 	download: ^sdl3.GPUTransferBuffer,
 	pixels: []u8,
-	horizontal, vertical: alicorn.Paint_Command,
+	horizontal, vertical, circle: alicorn.Paint_Command,
 ) -> bool {
 	previous_runtime := renderers.solid.runtime
 	renderers.solid.runtime = rt
@@ -895,6 +918,8 @@ blend_validation_gradient_readbacks :: proc(
 	horizontal_end := alicorn.Color{0.08, 0.34, 0.92, 0.5}
 	vertical_start := alicorn.Color{0.08, 0.74, 0.2, 0.6}
 	vertical_end := alicorn.Color{0.76, 0.12, 0.4, 0.6}
+	circle_start := horizontal_start
+	circle_end := horizontal_end
 	for scale in ([4]f32{1, 1.25, 1.5, 2}) {
 		horizontal_display := [1]alicorn.Paint_Command{horizontal}
 		if !blend_validation_readback(renderers, target, download, horizontal_display[:], scale, background, pixels) {
@@ -998,8 +1023,43 @@ blend_validation_gradient_readbacks :: proc(
 			fmt.println("surface_gradient_rounded_corner_failed", "scale", scale)
 			return false
 		}
+
+		circle_display := [1]alicorn.Paint_Command{circle}
+		if !blend_validation_readback(renderers, target, download, circle_display[:], scale, background, pixels) {
+			fmt.println("surface_gradient_circle_readback_failed", "scale", scale, "SDL_error", sdl3.GetError())
+			return false
+		}
+		for logical_x in ([2]int{22, 46}) {
+			pixel_x := int(f32(logical_x)*scale)
+			pixel_y := int(28*scale)
+			t := (f32(pixel_x)+0.5-12*scale)/(40*scale)
+			source := blend_validation_gradient_interpolate(circle_start, circle_end, t)
+			expected := blend_validation_over(background_rgba, source, circle.opacity)
+			if !blend_validation_expect("surface_gradient_circle_fill", scale, background, pixels,
+				pixel_x, pixel_y, expected) {
+				fmt.println("surface_gradient_circle_fill_failed", "scale", scale, "logical_x", logical_x)
+				return false
+			}
+		}
+		circle_stroke := alicorn.Color{0.12, 0.92, 0.35, 1}
+		circle_stroke_pixel_x := int(32*scale)
+		circle_stroke_pixel_y := int(9*scale)
+		circle_stroke_t := (f32(circle_stroke_pixel_x)+0.5-12*scale)/(40*scale)
+		stroke_under_fill := blend_validation_over(background_rgba,
+			blend_validation_gradient_interpolate(circle_start, circle_end, circle_stroke_t), circle.opacity)
+		if !blend_validation_expect("surface_gradient_circle_solid_stroke", scale, background, pixels,
+			circle_stroke_pixel_x, circle_stroke_pixel_y,
+			blend_validation_over(stroke_under_fill, circle_stroke, circle.opacity)) {
+			fmt.println("surface_gradient_circle_solid_stroke_failed", "scale", scale)
+			return false
+		}
+		if !blend_validation_expect("surface_gradient_circle_corner", scale, background, pixels,
+			int(8*scale), int(8*scale), background_rgba) {
+			fmt.println("surface_gradient_circle_corner_failed", "scale", scale)
+			return false
+		}
 	}
-	fmt.println("surface_gradient_gpu_readback", "scales", "1,1.25,1.5,2", "horizontal_vertical_stops_midpoints", "PASS", "rounded", "PASS", "stroke", "PASS", "clipping", "PASS", "source_over", "PASS")
+	fmt.println("surface_gradient_gpu_readback", "scales", "1,1.25,1.5,2", "horizontal_vertical_stops_midpoints", "PASS", "rounded", "PASS", "circle", "PASS", "stroke", "PASS", "clipping", "PASS", "source_over", "PASS")
 	return true
 }
 
@@ -1511,10 +1571,10 @@ blend_validation_device :: proc() -> bool {
 	pixels := make([]u8, BLEND_VALIDATION_SIZE*BLEND_VALIDATION_SIZE*4)
 	defer delete(pixels)
 	if !blend_validation_cases(&renderers, &rt, target, download, pixels) { return false }
-	gradient_horizontal, gradient_vertical, fixture_ok := blend_validation_gradient_fixture(&rt)
+	gradient_horizontal, gradient_vertical, gradient_circle, fixture_ok := blend_validation_gradient_fixture(&rt)
 	if !fixture_ok { return false }
 	if !blend_validation_gradient_readbacks(&renderers, &rt, target, download, pixels,
-		gradient_horizontal, gradient_vertical) { return false }
+		gradient_horizontal, gradient_vertical, gradient_circle) { return false }
 	if !blend_validation_gradient_reference(&renderers, &rt, target, download, pixels,
 		gradient_horizontal, gradient_vertical) { return false }
 	shape_circle, shape_arc, shape_bezier, shape_clipped, shape_overlap_a, shape_overlap_b, shapes_ok :=

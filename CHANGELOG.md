@@ -6,6 +6,39 @@ changelogs.
 
 ## [Unreleased]
 
+### Added
+
+- **Two-stop gradients on Circle surfaces ([#273](https://github.com/Carnival-Science/Alicorn/issues/273)).**
+  Filled Circles can use the existing horizontal or vertical semantic gradient.
+  The renderer samples the field at its existing fan and antialias-fringe
+  vertices, preserving geometry size and keeping strokes solid. Arc and Bezier
+  strokes, Circle relief, and backdrop effects remain explicitly unsupported.
+- **Theme-bound typography ([#274](https://github.com/Carnival-Science/Alicorn/issues/274)).**
+  Add the semantic `.Display` font role, Runtime-local immutable font families,
+  theme role bindings, authentic italic and oblique faces, and ordered
+  grapheme-safe fallback. Theme family replacement requests the required
+  retained description/measurement pass and reshapes only text nodes using the
+  changed role without resetting the shared shaping cache. Existing built-in
+  UI and Monospace defaults remain unchanged. The Control Gallery now maps
+  Paper's Display role to Newsreader and Hardware's to Atkinson Hyperlegible
+  Mono; both use real italic faces for their captions. The optional Gallery
+  Newsreader payload is 947,348 bytes and is not part of ordinary Runtime apps.
+
+### Build
+
+- **External consumer distribution ([#281](https://github.com/Carnival-Science/Alicorn/issues/281)).**
+  Add a deterministic source archive containing Alicorn's public packages,
+  compile-time assets, dependency pins, and consumer build/packaging helpers,
+  while excluding research, validation, benchmarks, and internal test sources.
+  Add a small external-app build helper for shell and PowerShell. Native package
+  manifests now read the pinned consumer source revision when a release archive
+  has no `.git` metadata. Make consumer onboarding the primary Getting Started
+  path, include archive-compatible component guidance and recipes, and reduce
+  the pinned AccessKit cache by extracting only the current host library,
+  contract header, and required notices while retaining the verified ZIP for
+  offline builds. Verify extracted cache files against pinned per-file hashes
+  on reuse and atomically repair corruption from the retained archive.
+
 ### Fixed
 
 - **Themeable Split dividers ([#272](https://github.com/Carnival-Science/Alicorn/issues/272)).**
@@ -13,6 +46,11 @@ changelogs.
   `Border` role, with optional semantic-role or explicit-color overrides.
   Hover and drag feedback use `Accent_Hover` and `Accent_Pressed`; the Control
   Gallery demonstrates the default across Ember, Paper, and Hardware.
+- **Theme-bound font weight resolution ([#274](https://github.com/Carnival-Science/Alicorn/issues/274)).**
+  Resolve the requested weight against the selected slant face instead of
+  clamping it first to the regular face. Retained text runs now keep the
+  normalized requested weight as their identity, so unchanged requests do not
+  reshape when a static face clamps its glyph weight.
 - **Built-in slider accessibility actions ([#279](https://github.com/Carnival-Science/Alicorn/issues/279)).**
   `ui.run` now applies advertised Increment, Decrement, and numeric Set_Value
   actions through the controlled slider path. The next `slider_f32` description
@@ -20,6 +58,13 @@ changelogs.
   `on_wake` handler. Sliders with an application-assigned semantic ID retain
   the application request-queue contract. Low-level Runtime users also retain
   that explicit queue behavior.
+- **Persistent memory accounting under churn.** Retired nodes and other
+  per-object state are freed with their size, so
+  `persistent_requested_bytes_live` no longer grows with every retirement.
+- **Identity hash collisions ([#283](https://github.com/Carnival-Science/Alicorn/issues/283)).**
+  A repeated node identity is verified against the real first declaration; a
+  true 64-bit collision is reported as such with both declarations' own
+  sites, keys and labels instead of being described as a same-site duplicate.
 - **Stale placement after a measurement-only change in clamped fit-content
   ([#265](https://github.com/Carnival-Science/Alicorn/issues/265)).** A
   text-scale or other dependency change could leave text inside a clamped
@@ -34,6 +79,25 @@ changelogs.
   Pending descriptions are filled in place and iterated by reference instead of
   copied per node, about 10% faster on ordinary root rebuilds at 18k nodes and
   13.5% faster on Scratchpad's unchanged Settings rebuilds.
+- **Sidecar cleanup and pending-buffer retention ([#260](https://github.com/Carnival-Science/Alicorn/issues/260)).**
+  Computed styles and region appearance revisions are dropped on ownership
+  transitions instead of on every description, so checkbox and slider styles
+  stay cached. The pending description buffer releases growth slack and
+  capacity left by a shrunken tree after a short window: a steady 18k-node
+  tree retains 17 MB less, with unchanged peak memory and CPU.
+- **Semantic synchronization on reused descriptions ([#284](https://github.com/Carnival-Science/Alicorn/issues/284)).**
+  Unchanged ordinary controls skip re-synchronizing semantics when their
+  entity already matches and no semantic publication or structure changed;
+  entity lookups no longer copy entities. Semantic snapshots and update
+  streams are identical to the reference path. Unchanged root rebuilds at 18k
+  nodes are about 8% faster, the mixer workload 13%, and Scratchpad's
+  unchanged Settings rebuild 15%.
+- **Identity generation ([#283](https://github.com/Carnival-Science/Alicorn/issues/283)).**
+  Source-site file and component hashes are memoized exactly, and the
+  per-pass identity map keeps only the label and node kind of each first
+  declaration. Node IDs and duplicate diagnostics are unchanged. Unchanged
+  root rebuilds at 18k nodes are about 25% faster; Scratchpad's unchanged
+  Settings rebuild is about 32% faster.
 - **Phase 2 work-count guards ([#265](https://github.com/Carnival-Science/Alicorn/issues/265)).**
   Deterministic ceilings for clamped resize, threshold oscillation, wrapped
   text edits, text-scale changes and structural churn, each with fresh-runtime

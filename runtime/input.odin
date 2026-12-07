@@ -311,8 +311,11 @@ scroll_region_hit_test :: proc(rt: ^Runtime, x, y: f32) -> Node_ID {
 	return 0
 }
 
-// process_scroll routes wheel input to the retained scroll region under the
-// pointer. Applications only receive scroll events that do not belong to an
+// process_scroll routes this event to the retained scroll region under its
+// current pointer. SDL's portable wheel event has no gesture phase/source, so
+// owner and Auto_Lock axis selection remain event-local; gesture-scoped state
+// requires a host adapter with native lifecycle and cancellation information.
+// Applications only receive scroll events that do not belong to an
 // Alicorn-owned region.
 process_scroll :: proc(rt: ^Runtime, event: Scroll_Event) -> bool {
 	id := scroll_region_hit_test(rt, event.x, event.y)

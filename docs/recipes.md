@@ -10,23 +10,41 @@ A recipe is an excerpt, not a complete component contract. When a recipe grows
 into a reusable component, follow the [component authoring
 standard](component-authoring.md): complete copyable source, composable parts,
 styling and motion, keyboard/accessibility contracts, and `testui` conformance.
+The excerpts below are not standalone programs. Use this source map when you
+need complete imports, state, initialization, teardown, host hooks, and tests.
+The reduced consumer archive includes the complete copyable examples 12 and
+18, plus the Hello and WebGPU entry examples. Rows that point into the Control
+Gallery, other maintainer examples, or `docs/validation` describe sources in a
+full repository checkout; those files are deliberately omitted from the
+reduced archive. See [`docs/consumer.md`](consumer.md) for the exact bundle.
 
-Start any recipe from the ordinary application shape:
+## Complete source map
 
-```odin
-import ui "alicorn:ui"
+| Task | Complete implementation | Tests and reference |
+| --- | --- | --- |
+| Use built-in Button, Checkbox, Slider, Select, text, and overlays | [`examples/08_control_gallery/controls.odin`](../examples/08_control_gallery/controls.odin) | [`interaction_test.odin`](../examples/08_control_gallery/interaction_test.odin), [`showcase_test.odin`](../examples/08_control_gallery/showcase_test.odin), [reference](reference.md) |
+| Restyle built-in and composed controls | [`treatments.odin`](../examples/08_control_gallery/treatments.odin), [`motion_themes.odin`](../examples/08_control_gallery/motion_themes.odin), [`theme.json`](../examples/08_control_gallery/theme.json) | [`theme_path_test.odin`](../examples/08_control_gallery/theme_path_test.odin), [typed themes](themes.md) |
+| Compose public parts while retaining built-in behavior | [`examples/12_custom_segmented_control/`](../examples/12_custom_segmented_control/README.md) | [`main_test.odin`](../examples/12_custom_segmented_control/main_test.odin); Button group contract and explicit non-claims |
+| Compose a larger control from public parts | [`examples/18_composable_select_parts/select_parts/`](../examples/18_composable_select_parts/README.md) | [`main_test.odin`](../examples/18_composable_select_parts/main_test.odin), [`select_parts_test.odin`](../examples/18_composable_select_parts/select_parts/select_parts_test.odin) |
+| Author pointer capture, keyboard, and value actions | [`rotary.odin`](../examples/08_control_gallery/rotary.odin), [`workbench.odin`](../examples/08_control_gallery/workbench.odin) | [`showcase_test.odin`](../examples/08_control_gallery/showcase_test.odin); [scoped input](reference.md#scoped-component-input) |
+| Preserve app state, stable keys, and semantic IDs across reorder | [`segmented.odin`](../examples/12_custom_segmented_control/segmented/segmented.odin), [`select_parts.odin`](../examples/18_composable_select_parts/select_parts/select_parts.odin) | Their `main_test.odin` files exercise reorder, focus, and identity |
+| Build a compact multi-select filter with stable semantics | [Issue #216 Event Filter Bar](validation/issue-216-authoring-trial/condition-b/main.odin) | [Complete `testui` suite](validation/issue-216-authoring-trial/condition-b/main_test.odin), [matched trial report](validation/issue-216-authoring-trial/README.md) |
+| Choose natural, constrained, or scrolling layout | [Problem-first layout guide](layout.md) | Runnable specimens are linked from the guide and gallery README |
+| Add settling motion and reduced-motion behavior | [`segmented.odin`](../examples/12_custom_segmented_control/segmented/segmented.odin), [`09_retained_motion/main.odin`](../examples/09_retained_motion/main.odin) | [`12_custom_segmented_control/main_test.odin`](../examples/12_custom_segmented_control/main_test.odin), [motion recipe](#retained-motion-for-a-decorative-marker) |
+| Publish semantics and validate deterministic interaction | [`testui/README.md`](../testui/README.md), [component authoring standard](component-authoring.md) | [pattern checks](reference.md#pattern-conformance-checks-testui), [gallery test suite](../examples/08_control_gallery/showcase_test.odin) |
+| Review a real native window and diagnose runtime work | [Control Gallery run and review flags](../examples/08_control_gallery/README.md#smoke-tests-and-review-flags) | [#181 screenshots and capture method](validation/issue-181-control-gallery-2026-12-01.md), [mutation diagnostics](application-mutation-diagnostics.md) |
 
-App :: struct { /* application-owned state */ }
+For optional higher-level source components, start with the Gallery's
+[`alikit_showcase.odin`](../examples/08_control_gallery/alikit_showcase.odin)
+and [run instructions](../examples/08_control_gallery/README.md), then consult
+the [AliKit component catalog](https://github.com/samanshaiza004/alicorn-kit/blob/58e8e0166d8e3f2fc414326ca7fc92c362cfb033/docs/components.md)
+and the matching component guide/source at the consumer's pinned revision. The
+catalog and Alicorn Gallery are separate sources; Alicorn never imports AliKit.
 
-render :: proc(app: ^App, ctx: ^ui.UI) {
-	// describe the UI here
-}
-
-main :: proc() {
-	app := App{}
-	ui.run(&app, render, title="My app", width=960, height=720)
-}
-```
+For a complete application shell, compile
+[`examples/01_hello/main.odin`](../examples/01_hello/main.odin). The code blocks
+below are scoped recipe excerpts; each task above links to complete source and
+tests where a runnable implementation exists.
 
 The gallery's shell adds a sidebar (a top bar in narrow windows), an
 appearance picker, and one scrollable page per section. See `shell.odin`

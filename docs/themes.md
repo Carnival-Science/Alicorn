@@ -243,13 +243,13 @@ alicorn.surface_end(&ui)
 
 Gradient roles must resolve in the active theme when the surface is described;
 otherwise `surface_begin` reports a diagnostic and rejects the surface. The
-native renderer evaluates the color at existing rectangle or rounded-fill
-vertices. A rectangle remains six vertices, and rounded fills retain their
-bounded contour and antialias fringe. Gradient coordinates follow the
-translated, unclipped surface bounds; the existing clip/scissor is applied
+renderer evaluates the color at existing rectangle, rounded-fill, or Circle
+fan vertices. Rectangles remain six vertices; rounded and Circle fills retain
+their existing tessellation and antialias fringe. Gradient coordinates follow
+the translated, unclipped surface bounds; the existing clip/scissor is applied
 afterward. The stroke remains an independent solid color. If an analytic
-material is also enabled, its existing relief decoration is derived from the
-first stop.
+material is enabled on a rectangular or rounded surface, its existing relief
+decoration is derived from the first stop.
 
 Stop RGB values interpolate linearly in Alicorn's linear-sRGB channel space.
 Both stops must have exactly equal alpha; command opacity multiplies that
@@ -299,12 +299,15 @@ theme scope, then paints its resolved container bounds and clip. This
 high-level helper supports rectangles, rounded rectangles, circles, open arcs,
 and cubic Bezier strokes. Curved shape coordinates are normalized to the
 surface bounds. Circle fills and strokes, and centered Arc/Bezier strokes,
-lower to bounded CPU tessellation in the existing solid-surface batch. These
-three curved shapes currently require flat paint: no gradient, analytic
-relief, or backdrop effect. Existing rectangular and rounded surfaces retain
-their current material paths; an ordinary rectangle remains the six-vertex
-fast path. Registered material and optical height describe appearance only;
-optical height does not affect layout or ordering.
+lower to bounded CPU tessellation in the existing solid-surface batch. Circle
+fills also accept the existing two-stop horizontal or vertical gradient; its
+stroke remains solid, and Circle still requires flat material with no backdrop
+effect. Arc and Bezier are open strokes rather than filled surfaces, so they
+remain flat-only and reject gradients, relief, and backdrop requests. Existing
+rectangular and rounded surfaces retain their current material paths; an
+ordinary rectangle remains the six-vertex fast path. Registered material and
+optical height describe appearance only; optical height does not affect layout
+or ordering.
 
 ```odin
 alicorn.surface_begin(

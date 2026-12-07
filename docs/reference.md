@@ -233,10 +233,14 @@ previous behavior.
 `Key_Spec`, normalized `Key_Modifiers` (the native-menu vocabulary, so
 `Primary` is Ctrl on Windows/Linux and Command on macOS), repeat, composition
 and text-focus context, `produces_text`, a timestamp, and an optional
-`application_key` bridge for the legacy enum. `host/sdl3/input` owns the SDL
-normalization; the browser host maps `KeyboardEvent.code` into the same struct.
-Unknown logical keys cannot match a binding but still reach the existing host
-policy.
+`application_key` bridge for the legacy enum. `input_modifiers` separately
+preserves the physical Shift, Control, Alt, and Super/Command flags supplied by
+the host. Do not derive this snapshot from `Key_Modifiers`: browser shortcut
+normalization follows the browser's platform, which may differ from the
+`js_wasm32` compiler target. `host/sdl3/input` owns native SDL normalization;
+the browser host maps `KeyboardEvent.code` and the physical modifier booleans
+into the same struct. Unknown logical keys cannot match a binding but still
+reach the existing host policy.
 
 **Text and IME precedence.** Bindings are suppressed while a text-input owner
 has focus or a character is expected, unless the binding sets `preempt_text`.
@@ -300,6 +304,14 @@ the application's current data projection. A modal scope takes priority over
 focused scopes; otherwise, keyboard input follows the focused node's ancestor
 chain and pointer input follows the hit target's ancestor chain. Native text
 composition keeps priority for keys listed in `composition_yield_keys`.
+
+For a key event, `event.modifiers` is the host-normalized `Input_Modifiers`
+snapshot from that key transition, so a scope can distinguish Right from
+Shift+Right. The flags use the same physical-key vocabulary as
+`Pointer_Event.modifiers` (on macOS, Command is `super` and Control is
+`control`). Pointer events keep their snapshot at `event.pointer.modifiers`.
+Modifiers do not change which keys a scope matches or the text/IME precedence
+described below; they are available to the component after the key has routed.
 
 A focused text-input owner (a built-in `Text_Field` or any
 `ui.text_input_target`) normally keeps editing keys even when a scope also
@@ -711,8 +723,11 @@ checker verifies only the mutation scopes the application explicitly reports.
 | `image_load_bytes` / `image_release` | Decode PNG or QOI into Runtime-owned RGBA8 pixels, then release a Runtime-local handle after its widgets or surface layers are removed. |
 | `GPU_Surface_Image` / `gpu_surface_image` / `gpu_surface_update_images` | Retain up to 256 Runtime-owned image handles as surface-local layers above the background and below custom geometry. |
 | `Image_Handle` / `Image_Load_Error` | Identify a retained image resource and report bounded decode failures. |
-| `font_load_bytes` / `font_load_italic_bytes` / `font_load_fallback_bytes` | Install app-owned fonts by `Font_Role`; the host keeps defaults for faces not supplied. |
-| `font_file_load_bytes` / `font_face_load` / `font_face_add_fallback` | Register a bounded, Runtime-owned SFNT/TTC file and parse one face by collection index, returning stable `Font_File_ID` / `Font_Face_ID` values. `font_face_add_fallback` appends a registered face to one role's ordered fallback stack; a candidate must cover every non-ignorable scalar in an extended grapheme cluster, and only unresolved retained runs for that role are reshaped. |
+| `font_load_bytes` / `font_load_italic_bytes` / `font_load_fallback_bytes` | Install app-owned `.UI` or `.Monospace` fonts; the host keeps defaults for faces not supplied. Use registered families for `.Display`. |
+| `font_file_load_bytes` / `font_face_load` | Register a bounded, Runtime-owned SFNT/TTC file and parse one face by collection index, returning stable `Font_File_ID` / `Font_Face_ID` values. |
+| `Font_Family` / `font_family_register` | Register an immutable family from a regular face, optional authentic italic/oblique faces, and an ordered fallback slice. The Runtime copies fallback IDs and owns all font resources until destruction. Family fallbacks precede role fallbacks; `.Display` inherits host `.UI` fallbacks. |
+| `Style_Theme.font_families` | Bind a registered family to `.UI`, `.Monospace`, or `.Display`. Unbound roles keep their existing built-in font behavior; `.Display` defaults to `.UI`. |
+| `font_face_add_fallback` | Append a registered face to a built-in role's ordered fallback stack; a candidate must cover every non-ignorable scalar in an extended grapheme cluster, and only unresolved retained runs for that role are reshaped. |
 | `button` | Emit an interactive button; returns `bool` when activated. |
 | `checkbox` | Emit a controlled checkbox; returns `{value, changed}`. |
 | `slider_f32` | Emit a controlled horizontal `f32` slider; returns `{value, changed}`. |
@@ -737,7 +752,7 @@ checker verifies only the mutation scopes the application explicitly reports.
 | `grid_cell` | Assign an already-emitted direct Grid child to a row/column and optional spans/alignment. |
 | `LAYOUT_SIZE_FIT_CONTENT` | Opt a Row or Column `Container` into measured height or width, or a `Scroll_Region` into a content-sized, max-capped viewport. |
 | `button_content_style` | Set label alignment and padding inside a button. |
-| `Text_Style` | Select weight, overflow behavior, and text presentation options. `font_size` is a logical-unit override; the active text scale still applies. |
+| `Text_Style` / `Text_Slant` | Select weight, overflow, and upright/italic/oblique presentation. `font_size` is a logical-unit override; the active text scale still applies. Slant uses an authentic registered face when available and otherwise remains upright. |
 | `Style_Appearance_Revision` / `style_appearance_revision` | Read an exact equality snapshot of the active resolved style environment for application-owned appearance caches; it is not an ordered revision counter. |
 | `Style_Theme` / `style_theme_register` / `style_theme_replace` | Register a typed theme, then replace a non-default runtime theme between frames; changed style domains determine paint, layout, and description invalidation. |
 | `style_theme_replace_prepare` / `style_theme_replace_commit` / `style_theme_replace_abort` | Stage fallible theme snapshots across runtimes before committing each between frames; abort prepared snapshots if any target rejects its candidate. |
@@ -987,7 +1002,8 @@ Grid traversal work units.
 packed accent override (`style_accent` quantizes RGB to 8 bits per channel), and
 `Accessibility_Appearance_Preferences`. Register an immutable `Style_Theme`
 with `style_theme_register`; its typed `Style_Color_Role` entries provide
-semantic colors. `style_color` resolves a role in the current scope, and
+semantic colors, and `font_families` binds semantic font roles to Runtime-local
+families. `style_color` resolves a role in the current scope, and
 `style_metric` scales a logical metric by the active density. The application
 still chooses which app-authored dimensions and paint surfaces use those
 values.
@@ -1387,6 +1403,11 @@ scroll viewport and window bounds, remain fixed. The slice is valid only
 through the current frame and should not be retained. Ordinary tab bars
 allocate and return no item-node slice.
 
+`layout_continuity = true` declares [layout continuity](#layout-continuity) on
+the tab strip, so tabs that keep their width slide to their new slot when the
+items are reordered, inserted or removed. A change that also resizes the tabs
+snaps. Use it or your own `animate_drag_reorder` translations, not both.
+
 `tab_bar_navigate(item_count, selected_index, navigation) -> (index, found)`
 computes a navigation target using `Next`, `Previous`, `Index_1` through
 `Index_8`, or `Last`. When `found` is true, `index` identifies the target in
@@ -1443,8 +1464,10 @@ position-based identity.
   is valid). `width=-1`, `height=-1`, `grow=1` are the defaults; `label` and caller
   location preserve diagnostic context. The `ui.Virtual_List` handle aliases
   the runtime's `Virtual_List_Handle` and is borrowed for this description.
-  Use the call directly in the `if` initializer and let its deferred cleanup
-  close the scopes.
+  `list.content` is the container whose direct children are the realized rows,
+  for example to declare [layout continuity](#layout-continuity). Use the call
+  directly in the `if` initializer and let its deferred cleanup close the
+  scopes.
 - `virtual_list_begin` / `virtual_list_end` return the visible row range for a
   fixed-height list. Emit only those rows, and key each row by its data identity.
 - `virtual_list_ensure_visible` scrolls a fixed-row item into view.
@@ -2386,8 +2409,13 @@ system file drops or arbitrary MIME payloads.
 
 ## Text, runtime, and presentation
 
-- `Text_Style` and `Font_Role` choose text weight, overflow, and UI/monospace
-  roles. `Text_Style.font_size` can set a control-specific logical size without
+- `Text_Style` and `Font_Role` choose text weight, overflow, slant, and the
+  `.UI`, `.Monospace`, or `.Display` semantic role. A `Style_Theme` can bind
+  roles to Runtime-local `Font_Family` registrations with authentic regular,
+  italic, and oblique faces plus ordered cluster-safe fallback faces. Missing
+  style faces remain upright; Alicorn does not synthesize slant. A family
+  replacement reshapes and measures only retained text using changed roles.
+  `Text_Style.font_size` can set a control-specific logical size without
   changing the default for labels and buttons; the active accessibility text
   scale multiplies either size. Text fields use a theme-recipe horizontal
   inset and center the shaped run vertically, while their declared height
@@ -2396,12 +2424,15 @@ system file drops or arbitrary MIME payloads.
   [`assets/fonts/README.md`](../assets/fonts/README.md).
 - `text_style_spans(ui, id, spans)` applies shaping-aware typography to the
   just-described `.Text` node. Each `Text_Style_Span` uses a half-open UTF-8
-  byte range. Weight and italic are independently optional; later spans that
-  set an attribute win. These styles participate in shaping and can change
-  glyph advances or line metrics, so they invalidate text layout and editor
-  geometry. The bundled faces use real variable weights and separate italic
-  fonts. Keep color, backgrounds, underline, and strikethrough in
-  `Text_Paint_Span` when geometry must remain unchanged.
+  byte range. Weight and slant are independently optional; the legacy
+  `italic`/`italic_set` fields remain supported, and later spans that set an
+  attribute win. These styles participate in shaping and can change glyph
+  advances or line metrics, so they invalidate text layout and editor
+  geometry. Registered families can provide authentic italic and oblique
+  faces; a missing style face remains upright. The bundled faces use real
+  variable weights and separate italic fonts. Keep color, backgrounds,
+  underline, and strikethrough in `Text_Paint_Span` when geometry must remain
+  unchanged.
 - `text_paint_spans(ui, id, spans)` decorates the just-described `.Text` node.
   Each `Text_Paint_Span` uses a half-open UTF-8 byte range (`start`, `end`) in
   the displayed `Text_Run.value`. Set `color_set` to use `color`; set
@@ -2493,6 +2524,39 @@ system file drops or arbitrary MIME payloads.
   A repeated `ui.motion` declaration for the same node in one description uses
   the last target. Failed deferred applications are reported in runtime
   diagnostics.
+- <a id="layout-continuity"></a>`ui.motion_continuity(ctx, container)` opts the
+  direct children of one container into layout continuity. Layout solves the
+  new order once; a child that kept its identity, parent and size but moved is
+  painted from its previous position and settles onto the new one with the
+  theme's translation response. Moving it again mid-flight preserves position
+  and velocity.
+
+  ```odin
+  if ui.row(ctx, height=32, gap=8) {
+      row := ctx.runtime.stack[len(ctx.runtime.stack)-1]
+      ui.motion_continuity(ctx, row)
+      for document in documents {
+          ui.button(ctx, document.name, key=ui.key_u64(document.id), width=120)
+      }
+  }
+  ```
+
+  Declare it each time the container is described. Describing the container
+  without it ends the scope and snaps; a memoized subtree that is not
+  re-described keeps its declaration. Hit testing, focus, clips outside the
+  child and accessibility bounds use the new layout immediately
+  (`Target_Static`). Positions are parent-local and content-space, so scrolling
+  the container or moving the container itself is not movement; a
+  right-to-left container anchors to its right edge.
+
+  These snap instead: a changed size, a new, newly virtualized or reparented
+  child, layout without an application description, a viewport change, an
+  active splitter, slider or scrollbar drag, Reduced Motion, a disabled child,
+  and a runtime without a motion clock. Each is recorded as a
+  `Continuity_Snap` diagnostic where it drops movement. Crossing siblings
+  overlap in ordinary paint order, and nothing animates a removed child. The
+  supported class and its known defects are in the
+  [#143 record](research/issue-143-layout-continuity.md).
 - `Style_Theme.motion_policy` controls default settling responses separately
   for translation, opacity, and semantic-surface color. An unset policy
   resolves to the library default without animating any node implicitly;

@@ -83,8 +83,10 @@ new_runtime :: proc(viewport: Rect, config := Runtime_Config{}) -> Runtime {
 	rt.applied_structure = make([dynamic]Applied_Structure_Entry, 0, allocator=rt.persistent_allocator)
 	rt.motion_intent_requests = make([dynamic]Motion_Intent_Request, 0, allocator=rt.persistent_allocator)
 	rt.scroll_visibility_requests = make([dynamic]Scroll_Visibility_Request, 0, allocator=rt.persistent_allocator)
-	rt.seen = make(map[Node_ID]Identity_Declaration, allocator=rt.persistent_allocator)
+	rt.seen = make(map[Node_ID]Identity_First_Node, allocator=rt.persistent_allocator)
 	rt.identity_scopes = make(map[Node_ID]Identity_Declaration, allocator=rt.persistent_allocator)
+	rt.semantic_publication_generation = 1
+	rt.source_hash_memo = new(Source_Hash_Memo, rt.persistent_allocator)
 	rt.grid_pending_scopes = make(map[Node_ID]bool, allocator=rt.persistent_allocator)
 	rt.stack = make([dynamic]Node_ID, 0, allocator=rt.persistent_allocator)
 	rt.identity_stack = make([dynamic]Node_ID, 0, allocator=rt.persistent_allocator)

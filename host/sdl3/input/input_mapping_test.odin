@@ -93,6 +93,21 @@ test_sdl_scroll_mapping_preserves_content_direction_and_metadata :: proc(t: ^tes
 }
 
 @(test)
+test_sdl_scroll_mapping_keeps_subtick_precise_deltas :: proc(t: ^testing.T) {
+	wheel := sdl3.MouseWheelEvent{
+		x=0.125,
+		y=-0.0625,
+		integer_x=0,
+		integer_y=0,
+	}
+	scroll := scroll_event_from_sdl(wheel, {})
+	testing.expect(t,
+		scroll.delta_x == -0.125 && scroll.delta_y == -0.0625 &&
+		scroll.ticks_x == 0 && scroll.ticks_y == 0,
+		"subtick SDL trackpad values remain available even when accumulated integer ticks are zero")
+}
+
+@(test)
 test_sdl_pointer_modifier_cache_clears_on_focus_loss :: proc(t: ^testing.T) {
 	modifiers := sdl3.Keymod{}
 	event := sdl3.Event{}

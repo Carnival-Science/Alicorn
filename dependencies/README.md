@@ -1,5 +1,11 @@
 # Standalone AccessKit binding
 
+Application developers should start with the
+[consumer guide](../docs/consumer.md). A deterministic consumer source
+archive includes the public `testui` package and only the source data needed by
+the runtime; contributor checks and benchmark assets remain in the full
+repository.
+
 [`odin-accesskit.json`](odin-accesskit.json) records the repository and full
 commit SHA of [odin-accesskit](https://github.com/samanshaiza004/odin-accesskit).
 The helpers reject incomplete pins and never resolve a branch or fetch a latest

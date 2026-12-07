@@ -340,7 +340,7 @@ native_inspector_route_event :: proc(
 				direction: alicorn.Focus_Direction = .Previous if native_text_modifier(event.key.mod, sdl3.KMOD_SHIFT) else .Next
 				_ = alicorn.focus_traverse(&overlay.runtime, direction)
 			} else {
-				_ = native_route_focused_control_key(&overlay.runtime, event.key.key)
+				_ = native_route_focused_control_key(&overlay.runtime, event.key.key, event.key.mod)
 			}
 		}
 		// Diagnostics remain available while the overlay owns keyboard input.
