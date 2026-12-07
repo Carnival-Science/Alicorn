@@ -41,6 +41,11 @@ changelogs.
 
 ### Fixed
 
+- **Themeable Split dividers ([#272](https://github.com/Carnival-Science/Alicorn/issues/272)).**
+  `split_divider` now resolves its resting color from the active theme's
+  `Border` role, with optional semantic-role or explicit-color overrides.
+  Hover and drag feedback use `Accent_Hover` and `Accent_Pressed`; the Control
+  Gallery demonstrates the default across Ember, Paper, and Hardware.
 - **Theme-bound font weight resolution ([#274](https://github.com/Carnival-Science/Alicorn/issues/274)).**
   Resolve the requested weight against the selected slant face instead of
   clamping it first to the regular face. Retained text runs now keep the

@@ -34,6 +34,8 @@ gallery_split_demo :: proc(app: ^App, ctx: ^ui.UI) {
 		}
 		alicorn.split_first_end(ctx, split)
 	}
+	// Leave appearance on the semantic defaults so this divider demonstrates
+	// Ember, Paper, and Hardware theme resolution in the Gallery.
 	_ = alicorn.split_divider(ctx, split, 1, 10)
 	if alicorn.split_second_begin(ctx, split) != 0 {
 		if ui.column(ctx, padding=10, gap=8) {
