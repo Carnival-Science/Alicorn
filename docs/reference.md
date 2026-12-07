@@ -731,7 +731,7 @@ checker verifies only the mutation scopes the application explicitly reports.
 | `button` | Emit an interactive button; returns `bool` when activated. |
 | `checkbox` | Emit a controlled checkbox; returns `{value, changed}`. |
 | `slider_f32` | Emit a controlled horizontal `f32` slider; returns `{value, changed}`. |
-| `text_field` | Emit an editable text field. It supports caret placement, Shift-click, grapheme drag selection, double-click word selection, triple-click logical-line selection, and word/line-granularity dragging. The host reports committed edits through `on_text_change`. |
+| `text_field` | Emit an editable text field. It supports caret placement, Shift-click, grapheme drag selection, double-click word selection, triple-click logical-line selection, and word/line-granularity dragging. Keyboard editing follows the platform: Option (macOS) or Control moves and deletes by word, Command moves and deletes to line edges on macOS, and the primary modifier selects all, copies, cuts and pastes. Pasted line breaks become spaces. The host reports committed edits through `on_text_change`, including cut and paste. |
 | `Text_Field_Buffer` | App-owned committed text with an explicit allocator. Initialize and destroy it with the matching helpers; keep one owner and do not copy the owning struct. |
 | `text_field_buffer_init` / `text_field_buffer_destroy` | Copy initial text into the chosen allocator and release the owned text when the application is done with the buffer. The allocator must outlive the buffer. |
 | `text_field_controlled` | Bind a retained text field to a `Text_Field_Buffer`. The buffer pointer is borrowed only during the call; committed input is adopted on the next description, while IME preedit remains transient. Returns `changed` and one-shot `submitted` flags. |
@@ -2468,9 +2468,11 @@ system file drops or arbitrary MIME payloads.
   ```
 - A generic `text_input_target` receives `Application_Text_Key_Event` values
   whose key is a normalized editing intent (`Word_Left`, `Line_Start`,
-  `Document_End`, and so on), not an SDL keycode/modifier combination. The SDL
-  host applies platform conventions (Ctrl/Option word movement, Command line
-  movement, and platform document-edge keys). A focused generic text owner gets
+  `Document_End`, `Select_All`, `Copy`, `Cut`, `Paste`, and so on), not an SDL
+  keycode/modifier combination. The SDL and browser hosts apply platform
+  conventions (Ctrl/Option word movement, Command line movement, platform
+  document-edge keys and clipboard shortcuts). A browser paste into a generic
+  target arrives as committed text. A focused generic text owner gets
   first refusal on Tab; declining it preserves normal focus traversal. Global
   menu shortcuts are checked before generic text keys. `ui.run` applications
   can handle these events through its optional `on_text_key` callback; the

@@ -1,5 +1,7 @@
 package alicorn
 
+import text_selection "../text_interaction"
+
 // Application_Key is Alicorn's platform-neutral command vocabulary. Native
 // hosts translate platform events into these values; headless hosts can use
 // the same dispatch policy without importing a windowing backend.
@@ -73,7 +75,9 @@ Interaction_After_Frame_Proc :: proc(state: rawptr, rt: ^Runtime)
 // yield key remains with the native text host while IME composition is active.
 //
 // text_preempt_keys opt a scope into keys that a focused text-input owner would
-// otherwise keep. A listed key must also appear in keys. Empty by default,
+// otherwise keep. A built-in Text_Field still keeps Left, Right, Home and End
+// chords with Control, Alt or Super, which are its word and line movement. A
+// listed key must also appear in keys. Empty by default,
 // which preserves Alicorn's command-vocabulary precedence. IME composition
 // always wins: composition-active keys only reach the scope when they are
 // absent from composition_yield_keys and are preemptable by the existing
@@ -130,6 +134,7 @@ Application_Text_Navigation_Key :: enum {
 	Left, Right, Home, End, Up, Down, Page_Up, Page_Down, Backspace, Delete, Tab,
 	Word_Left, Word_Right, Line_Start, Line_End, Document_Start, Document_End,
 	Delete_Word_Backward, Delete_Word_Forward, Delete_Line_Backward, Delete_Line_Forward,
+	Select_All, Copy, Cut, Paste,
 }
 
 Application_Text_Key_Event :: struct {
@@ -371,12 +376,29 @@ application_route_text_field_key :: proc(
 	case .Delete: command = .Delete_Forward
 	case .Delete_Word_Backward: command = .Delete_Word_Backward
 	case .Delete_Word_Forward: command = .Delete_Word_Forward
+	case .Delete_Line_Backward: command = .Delete_Line_Backward
+	case .Delete_Line_Forward: command = .Delete_Line_Forward
 	case:
 		command = .Move_Left
 	}
 	#partial switch event.key {
-	case .Backspace, .Delete, .Delete_Word_Backward, .Delete_Word_Forward:
+	case .Backspace, .Delete, .Delete_Word_Backward, .Delete_Word_Forward,
+	     .Delete_Line_Backward, .Delete_Line_Forward:
 		return .Edit, process_text_command(rt, owner, command)
+	case .Select_All:
+		_ = set_text_selection(rt, owner, 0, len(field.text))
+		return .Navigation, {}
+	// Clipboard edits reach the application through the bound change sink, so
+	// they report no change for the caller to deliver a second time.
+	case .Copy:
+		if !text_field_copy(rt, owner) { return .Unhandled, {} }
+		return .Navigation, {}
+	case .Cut:
+		if !text_field_cut(rt, owner) { return .Unhandled, {} }
+		return .Navigation, {}
+	case .Paste:
+		if !text_field_paste(rt, owner) { return .Unhandled, {} }
+		return .Navigation, {}
 	case:
 	}
 
@@ -408,8 +430,8 @@ application_route_text_field_key :: proc(
 			target_position := text_move_logical(field.text, Text_Position{target, .Leading}, direction)
 			target = target_position.byte
 		}
-	case .Line_Start: target = 0
-	case .Line_End: target = len(field.text)
+	case .Line_Start: target = text_selection.text_selection_line_range_at(field.text, target).start
+	case .Line_End: target = text_selection.text_selection_line_range_at(field.text, target).end
 	case .Home, .Document_Start: target = 0
 	case .End, .Document_End: target = len(field.text)
 	case:

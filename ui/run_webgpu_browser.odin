@@ -135,7 +135,7 @@ run :: proc(
 		&browser_ui_run.runner,
 		hosted,
 		"alicorn-canvas",
-		.Other,
+		host.browser_platform_detect("alicorn-canvas"),
 		rawptr(&browser_ui_run),
 		browser_ui_run_wake,
 		"alicorn-text-input",

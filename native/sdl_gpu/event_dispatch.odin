@@ -685,16 +685,7 @@ pump_events :: proc(
 				}
 			} else if !runtime_key_handled {
 				if node, ok := rt.nodes[rt.focused]; ok && node.active && node.kind == .Text_Field && !node.composition.active {
-					handled := true
-					word_modifier := native_text_word_modifier(event.key.mod)
-					switch event.key.key {
-					case sdl3.K_BACKSPACE:
-						native_text_apply_key_edit(rt, rt.focused, .Backspace, word_modifier, app_text, application, telemetry)
-					case sdl3.K_DELETE:
-						native_text_apply_key_edit(rt, rt.focused, .Delete, word_modifier, app_text, application, telemetry)
-					case:
-						handled = native_text_apply_key_navigation(rt, rt.focused, event.key.key, event.key.mod, telemetry)
-					}
+					handled := native_text_apply_key(rt, rt.focused, event.key.key, event.key.mod, app_text, application, telemetry)
 					if manual_log && handled {
 						fmt.println("alicorn_key_handled", "key", event.key.key, "text", app_text^)
 					}

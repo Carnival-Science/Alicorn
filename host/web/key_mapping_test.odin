@@ -158,3 +158,50 @@ test_browser_utf16_selection_offsets_map_to_utf8_characters :: proc(t: ^testing.
 	testing.expect(t, browser_utf16_offset_to_character_index(value, 99) == 5,
 		"out-of-range DOM offsets clamp to the end of the string")
 }
+
+@(test)
+test_web_editing_chords_follow_platform_and_layout :: proc(t: ^testing.T) {
+	cases := [?]struct {
+		event: Browser_Key_Event,
+		platform: Browser_Platform,
+		expected: alicorn.Application_Text_Navigation_Key,
+		mapped: bool,
+	}{
+		{{code="KeyA", key="a", meta=true}, .MacOS, .Select_All, true},
+		{{code="KeyA", key="a", control=true}, .MacOS, {}, false},
+		{{code="KeyA", key="a", control=true}, .Windows, .Select_All, true},
+		{{code="KeyA", key="a", meta=true}, .Linux, {}, false},
+		// AZERTY's A sits on the physical Q key.
+		{{code="KeyQ", key="a", meta=true}, .MacOS, .Select_All, true},
+		// A non-Latin layout falls back to the physical key.
+		{{code="KeyC", key="с", control=true}, .Windows, .Copy, true},
+		{{code="KeyX", key="x", meta=true}, .MacOS, .Cut, true},
+		{{code="KeyV", key="v", control=true}, .Linux, .Paste, true},
+		// Ctrl+Alt is AltGr; shifted chords belong to the application.
+		{{code="KeyA", key="ą", control=true, alt=true}, .Windows, {}, false},
+		{{code="KeyV", key="V", control=true, shift=true}, .Windows, {}, false},
+		{{code="Insert", control=true}, .Windows, .Copy, true},
+		{{code="Insert", shift=true}, .Linux, .Paste, true},
+		{{code="Backspace", meta=true}, .MacOS, .Delete_Line_Backward, true},
+		{{code="Backspace", alt=true}, .MacOS, .Delete_Word_Backward, true},
+		{{code="Backspace", control=true}, .Windows, .Delete_Word_Backward, true},
+	}
+	for c in cases {
+		mapped, ok := web_text_navigation_key(c.event, c.platform)
+		testing.expectf(t, ok == c.mapped && (!ok || mapped.key == c.expected),
+			"%v on %v: got %v %v", c.event, c.platform, mapped.key, ok)
+	}
+}
+
+@(test)
+test_browser_platform_classification :: proc(t: ^testing.T) {
+	cases := [?]struct { value: string, expected: Browser_Platform }{
+		{"macOS", .MacOS}, {"MacIntel", .MacOS}, {"iPad", .MacOS}, {"iOS", .MacOS},
+		{"Windows", .Windows}, {"Win32", .Windows},
+		{"Linux x86_64", .Linux}, {"Android", .Linux}, {"Chrome OS", .Linux},
+		{"", .Other}, {"FreeBSD", .Other},
+	}
+	for c in cases {
+		testing.expectf(t, browser_platform_from_string(c.value) == c.expected, "%q", c.value)
+	}
+}

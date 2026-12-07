@@ -69,6 +69,8 @@ Key :: enum {
 	N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
 	Digit_0, Digit_1, Digit_2, Digit_3, Digit_4, Digit_5, Digit_6, Digit_7, Digit_8, Digit_9,
 	F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+	// Text_Field editing intents, as a host normalizes them.
+	Select_All, Copy, Cut, Paste,
 }
 
 Input_Kind :: enum {
@@ -658,7 +660,7 @@ map_application_key :: proc(key: Key) -> (mapped: alicorn.Application_Key, ok: b
 	case .Return: return .Return, true
 	case .Backspace, .Delete, .Word_Left, .Word_Right, .Line_Start, .Line_End,
 	     .Document_Start, .Document_End, .Delete_Word_Backward, .Delete_Word_Forward,
-	     .Delete_Line_Backward, .Delete_Line_Forward:
+	     .Delete_Line_Backward, .Delete_Line_Forward, .Select_All, .Copy, .Cut, .Paste:
 		return {}, false
 	case .Tab:
 		return {}, false
@@ -705,6 +707,10 @@ application_text_key_event :: proc(
 	case .Delete_Word_Forward: event.key = .Delete_Word_Forward
 	case .Delete_Line_Backward: event.key = .Delete_Line_Backward
 	case .Delete_Line_Forward: event.key = .Delete_Line_Forward
+	case .Select_All: event.key = .Select_All
+	case .Copy: event.key = .Copy
+	case .Cut: event.key = .Cut
+	case .Paste: event.key = .Paste
 	case:
 		return {}, false
 	}

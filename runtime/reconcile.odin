@@ -1651,6 +1651,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 }
 
 destroy_runtime :: proc(rt: ^Runtime) {
+	text_field_clipboard_cancel(rt)
 	if rt.drag_preview.ready { text_run_destroy(&rt.drag_preview.run) }
 	if len(rt.drag_preview.commands) > 0 { delete(rt.drag_preview.commands) }
 	if len(rt.drag_preview.spans) > 0 { delete(rt.drag_preview.spans) }

@@ -293,6 +293,7 @@ native_secondary_window_create :: proc(manager: ^Native_Secondary_Window_Manager
 	child.application_waker = Application_Waker{data=rawptr(&child.wake_state), wake=native_application_wake}
 	child.native_menu.host_waker = &child.host_wake_state
 	child.native_menu.runtime = child.runtime
+	alicorn.text_field_clipboard_bind_native(child.runtime, native_clipboard_service(), rawptr(&child.application), native_text_clipboard_change)
 	when ODIN_OS == .Windows {
 		if child.native_menu.application != nil &&
 		   !native_menu_prepare_gpu(&child.native_menu, child.runtime, &child.text_renderer) {
