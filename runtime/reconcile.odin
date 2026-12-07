@@ -1123,6 +1123,7 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 	issue248_surface_effect_forget_owner(rt, id)
 	issue248_gradient_forget_owner(rt, id)
 	motion_retire_owner(rt, id)
+	motion_continuity_retire_node(rt, id)
 	restore_release_node(rt, id)
 	if rt.semantic_focus.owner == id {
 		_ = restore_cancel_pending(rt, .Semantic_Focus, id, .Target_Retired)
@@ -1571,6 +1572,9 @@ reconcile :: proc(rt: ^Runtime) {
 	}
 	rt.semantic_reuse_pass_ready = false
 	perf_add_mark(rt, .Semantic_Sync, semantic_mark)
+	// Continuity compares this solve with the previous one before explicit
+	// intents, which may then retarget from the displaced presentation.
+	motion_continuity_sync(rt, commit=true)
 	// Declarative motion is applied only after the complete current subtree has
 	// been reconciled, so Reveal can enforce its decorative-only contract and
 	// initial presentation is included in this frame's paint output.
@@ -1616,6 +1620,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 	if rt.layout_pending {
 		layout_mark := perf_mark_begin()
 		layout_tree(rt)
+		motion_continuity_sync(rt, commit=false)
 		perf_add_mark(rt, .Layout, layout_mark)
 	}
 	// Retained layout can change the selected adaptive branch. Publish those
@@ -1732,6 +1737,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	delete(rt.pending_scroll_focus_visuals)
 	delete(rt.motion_intent_requests)
 	delete(rt.motion_intent_request_indices)
+	motion_continuity_destroy(rt)
 	delete(rt.scroll_visibility_requests)
 	delete(rt.seen)
 	delete(rt.identity_scopes)

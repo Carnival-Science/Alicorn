@@ -1403,6 +1403,11 @@ scroll viewport and window bounds, remain fixed. The slice is valid only
 through the current frame and should not be retained. Ordinary tab bars
 allocate and return no item-node slice.
 
+`layout_continuity = true` declares [layout continuity](#layout-continuity) on
+the tab strip, so tabs that keep their width slide to their new slot when the
+items are reordered, inserted or removed. A change that also resizes the tabs
+snaps. Use it or your own `animate_drag_reorder` translations, not both.
+
 `tab_bar_navigate(item_count, selected_index, navigation) -> (index, found)`
 computes a navigation target using `Next`, `Previous`, `Index_1` through
 `Index_8`, or `Last`. When `found` is true, `index` identifies the target in
@@ -1459,8 +1464,10 @@ position-based identity.
   is valid). `width=-1`, `height=-1`, `grow=1` are the defaults; `label` and caller
   location preserve diagnostic context. The `ui.Virtual_List` handle aliases
   the runtime's `Virtual_List_Handle` and is borrowed for this description.
-  Use the call directly in the `if` initializer and let its deferred cleanup
-  close the scopes.
+  `list.content` is the container whose direct children are the realized rows,
+  for example to declare [layout continuity](#layout-continuity). Use the call
+  directly in the `if` initializer and let its deferred cleanup close the
+  scopes.
 - `virtual_list_begin` / `virtual_list_end` return the visible row range for a
   fixed-height list. Emit only those rows, and key each row by its data identity.
 - `virtual_list_ensure_visible` scrolls a fixed-row item into view.
@@ -2517,6 +2524,39 @@ system file drops or arbitrary MIME payloads.
   A repeated `ui.motion` declaration for the same node in one description uses
   the last target. Failed deferred applications are reported in runtime
   diagnostics.
+- <a id="layout-continuity"></a>`ui.motion_continuity(ctx, container)` opts the
+  direct children of one container into layout continuity. Layout solves the
+  new order once; a child that kept its identity, parent and size but moved is
+  painted from its previous position and settles onto the new one with the
+  theme's translation response. Moving it again mid-flight preserves position
+  and velocity.
+
+  ```odin
+  if ui.row(ctx, height=32, gap=8) {
+      row := ctx.runtime.stack[len(ctx.runtime.stack)-1]
+      ui.motion_continuity(ctx, row)
+      for document in documents {
+          ui.button(ctx, document.name, key=ui.key_u64(document.id), width=120)
+      }
+  }
+  ```
+
+  Declare it each time the container is described. Describing the container
+  without it ends the scope and snaps; a memoized subtree that is not
+  re-described keeps its declaration. Hit testing, focus, clips outside the
+  child and accessibility bounds use the new layout immediately
+  (`Target_Static`). Positions are parent-local and content-space, so scrolling
+  the container or moving the container itself is not movement; a
+  right-to-left container anchors to its right edge.
+
+  These snap instead: a changed size, a new, newly virtualized or reparented
+  child, layout without an application description, a viewport change, an
+  active splitter, slider or scrollbar drag, Reduced Motion, a disabled child,
+  and a runtime without a motion clock. Each is recorded as a
+  `Continuity_Snap` diagnostic where it drops movement. Crossing siblings
+  overlap in ordinary paint order, and nothing animates a removed child. The
+  supported class and its known defects are in the
+  [#143 record](research/issue-143-layout-continuity.md).
 - `Style_Theme.motion_policy` controls default settling responses separately
   for translation, opacity, and semantic-surface color. An unset policy
   resolves to the library default without animating any node implicitly;

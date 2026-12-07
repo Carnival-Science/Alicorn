@@ -19,7 +19,7 @@ Install Odin and the native prerequisites from
 | 6 | [Secondary Windows](06_secondary_windows/main.odin) | Opening and closing a tool window with independent application state |
 | 7 | [Appearance](07_simple_appearance/main.odin) | Direct colors, panels, borders, rounded surfaces, and fixed-size boxes |
 | 8 | [Control Gallery](08_control_gallery/README.md) | The complete public surface: controls and validation, virtualized collections, tabs, drag reorder, split/Grid layout, positioned text, surfaces, overlays, menus, notices, motion, and themes |
-| 9 | [Retained Motion](09_retained_motion/main.odin) | Native per-window demand scheduling and paint-only analytic translation |
+| 9 | [Retained Motion](09_retained_motion/main.odin) | Native per-window demand scheduling, paint-only analytic translation, and opt-in layout continuity |
 | 10 | [Live Theme](10_live_theme/main.odin) | Compiled theme loading, validation, and live replacement |
 | 11 | [Third-Party Component](11_third_party_component/main.odin) | A reusable public-API compound control with a typed theme contract, unusual per-instance styling, adaptive focus identity, accessible Button behavior, and interruptible motion |
 | 12 | [Custom Segmented Control](12_custom_segmented_control/main.odin) | A third-party control that owns its complete visual presentation while public Button owners provide hit testing, focus, semantics, and activation |
@@ -112,7 +112,9 @@ build. Program arguments follow the example name on the shell runner and use
    verify that restore samples the current position once without replaying
    missed frames. Run `--motion-validation --diagnostics` for an initial
    selection retarget, a bounded smoke exit, and an automatic diagnostics
-   capture after the marker has settled.
+   capture after the marker has settled. Select **Rotate documents** repeatedly,
+   including mid-movement: buttons slide to their new slots and are clickable
+   there at once.
 11. In `11_third_party_component`, select options quickly, focus **Balanced**,
     then resize below the wide-layout threshold and back. The third instance
     keeps the same recipe while using its own purple token, pill geometry, larger

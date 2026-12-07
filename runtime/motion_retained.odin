@@ -68,6 +68,8 @@ Motion_Diagnostic_Kind :: enum {
 	Style_Transition_Settled,
 	Style_Transition_Snap,
 	Failure,
+	Continuity_Shift,
+	Continuity_Snap,
 }
 
 Motion_Diagnostic_Reason :: enum {
@@ -78,6 +80,14 @@ Motion_Diagnostic_Reason :: enum {
 	Style_Transition_Accessibility_Preference,
 	Style_Transition_No_Clock,
 	Style_Transition_Invalid_Policy,
+	Continuity_Size_Changed,
+	Continuity_Retained_Layout,
+	Continuity_Viewport_Changed,
+	Continuity_Direct_Manipulation,
+	Continuity_Reduced_Motion,
+	Continuity_Disabled,
+	Continuity_Reidentified,
+	Continuity_Scope_Ended,
 }
 
 Motion_Property_Snapshot :: struct {
@@ -169,6 +179,8 @@ Motion_Diagnostic_Stats :: struct {
 	style_transition_retargets: u64,
 	style_transition_settlements: u64,
 	style_transition_snaps: u64,
+	continuity_shifts: u64,
+	continuity_snaps: u64,
 	sample_ticks: u64,
 	owner_visits: u64,
 	property_samples: u64,
@@ -252,6 +264,11 @@ Motion_Retained_Owner :: struct {
 	// accounting, scheduler, and paint invalidation without charging every
 	// explicit-motion owner for the full transition payload.
 	style_transition: ^Style_Transition_Owner,
+	// Layout continuity (motion_continuity.odin) borrows the translation
+	// property. These remember what to restore when its movement ends.
+	continuity: bool,
+	continuity_owned: bool,
+	continuity_clip_policy: Motion_Clip_Policy,
 }
 
 // Motion_Intent_Request keeps the ordinary UI wrapper declarative: a request
@@ -578,6 +595,7 @@ motion_diagnostic_record :: proc(
 			last.repeat_count += 1
 			if kind == .Unchanged_Target { diagnostics.stats.unchanged_target_noops += 1 }
 			if kind == .Failure { diagnostics.stats.failures += 1 }
+			if kind == .Continuity_Snap { diagnostics.stats.continuity_snaps += 1 }
 			return
 		}
 	}
@@ -605,6 +623,8 @@ motion_diagnostic_record :: proc(
 	case .Style_Transition_Settled: diagnostics.stats.style_transition_settlements += 1
 	case .Style_Transition_Snap: diagnostics.stats.style_transition_snaps += 1
 	case .Failure: diagnostics.stats.failures += 1
+	case .Continuity_Shift: diagnostics.stats.continuity_shifts += 1
+	case .Continuity_Snap: diagnostics.stats.continuity_snaps += 1
 	}
 }
 
@@ -781,6 +801,11 @@ motion_owner_begin :: proc(rt: ^Runtime, owner: Node_ID, loc := #caller_location
 		rt.motion_owners = make(map[Node_ID]Motion_Retained_Owner, allocator=rt.persistent_allocator)
 	}
 	if current, found := rt.motion_owners[owner]; found {
+		// Another caller now holds this record, so continuity must not release it.
+		if current.continuity_owned {
+			current.continuity_owned = false
+			rt.motion_owners[owner] = current
+		}
 		return Motion_Owner_Handle{rt.motion_runtime_identity, owner, current.generation}, .Ok
 	}
 	if len(rt.motion_owners) >= MOTION_RETAINED_MAX_OWNERS || rt.motion_generation_sequence == u64(0xffffffffffffffff) {
@@ -1310,6 +1335,9 @@ motion_target_translation :: proc(
 		state.source = event_source
 		state.cause = cause
 	}
+	// A Direct or Snap retarget ends any layout continuity on this owner now,
+	// because an inactive response receives no further host tick.
+	if !state.translation_active { _ = motion_continuity_conclude(&state) }
 	rt.motion_owners[handle.node] = state
 	style_transition_explicit_motion_relinquish(rt, handle.node, .Translation)
 	motion_request_presentation(rt, "retained motion translation target changed")
@@ -1567,6 +1595,8 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 	result := Motion_Tick_Result{status=.Ok}
 	rt.motion_time = at
 	rt.motion_clock_initialized = true
+	released: [MOTION_RETAINED_MAX_OWNERS]Node_ID
+	released_count := 0
 	if rt.motion_owners != nil {
 	for owner, &state in rt.motion_owners {
 		changed := false
@@ -1654,13 +1684,23 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 			settled = true
 		}
 		if owner_active { result.active_owners += 1 }
+		if settled { motion_diagnostic_record(rt, .Settled, owner) }
+		if state.continuity && !state.translation_active {
+			// Restoring the clip policy changes composition even when the final
+			// position equals the previous sample.
+			changed = true
+			if motion_continuity_conclude(&state) {
+				released[released_count] = owner
+				released_count += 1
+			}
+		}
 		if changed {
 			result.changed_owners += 1
 			presentation_output_mark_node_dirty(rt, owner)
 		}
-		if settled { motion_diagnostic_record(rt, .Settled, owner) }
 	}
 	}
+	for owner in released[:released_count] { delete_key(&rt.motion_owners, owner) }
 	if result.changed_owners > 0 {
 		motion_request_presentation(rt, "retained motion presentation sampled")
 	}
@@ -1741,6 +1781,8 @@ motion_snap_unestablished :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_
 	result := Motion_Tick_Result{status=.Ok}
 	rt.motion_time = at
 	rt.motion_clock_initialized = true
+	released: [MOTION_RETAINED_MAX_OWNERS]Node_ID
+	released_count := 0
 	for owner, &state in rt.motion_owners {
 		changed := false
 		snapped := false
@@ -1792,9 +1834,17 @@ motion_snap_unestablished :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_
 			state.surface_color_deadline_established = true
 			snapped = true
 		}
-		if changed { result.changed_owners += 1 }
 		if snapped { motion_diagnostic_record(rt, .Bounded_Snap, owner) }
+		if state.continuity && !state.translation_active {
+			changed = true
+			if motion_continuity_conclude(&state) {
+				released[released_count] = owner
+				released_count += 1
+			}
+		}
+		if changed { result.changed_owners += 1 }
 	}
+	for owner in released[:released_count] { delete_key(&rt.motion_owners, owner) }
 	if result.changed_owners > 0 {
 		motion_request_presentation(rt, "uncertified retained motion reached host duration limit")
 	}

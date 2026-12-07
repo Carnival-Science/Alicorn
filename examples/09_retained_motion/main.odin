@@ -1,8 +1,9 @@
 package main
 
-// 09 · Retained Motion demonstrates intent-based decorative motion. The app
-// declares targets during ordinary UI description; the host injects time and
-// Alicorn retains, retargets, samples, and schedules presentation independently.
+// 09 · Retained Motion demonstrates intent-based decorative motion and opt-in
+// layout continuity. The app declares targets or a continuity scope during
+// ordinary UI description; the host injects time and Alicorn retains,
+// retargets, samples, and schedules presentation independently.
 
 import "core:fmt"
 import "core:os"
@@ -14,6 +15,7 @@ TAB_COUNT :: 3
 
 App :: struct {
 	selected: int,
+	rotation: int,
 	logical_width: int,
 	scheduler: host.Application_Scheduler,
 	diagnostics: host.Application_Diagnostics,
@@ -86,6 +88,20 @@ build_app :: proc(
 		}
 		ui.text(&ctx, fmt.tprintf("Selected tab: %s", tab_labels[app.selected]))
 		ui.text(&ctx, "The native scheduler coalesces all active motion records into one per-window presentation demand.")
+		if ui.button(&ctx, "Rotate documents", width=160, height=32) {
+			app.rotation += 1
+			alicorn.invalidate_root(rt, "motion example documents rotated")
+		}
+		// The new order is laid out and clickable at once; only paint slides.
+		document_labels := [4]string{"notes.md", "main.odin", "theme.json", "todo.txt"}
+		if ui.row(&ctx, height=32, gap=8, label="motion-documents") {
+			row := ctx.runtime.stack[len(ctx.runtime.stack)-1]
+			_ = ui.motion_continuity(&ctx, row)
+			for slot in 0..<len(document_labels) {
+				index := (slot+app.rotation)%len(document_labels)
+				_ = ui.button(&ctx, document_labels[index], key=ui.key_u64(u64(index+1)), width=120, height=32)
+			}
+		}
 		if app.selected == 2 {
 			if ui.panel(&ctx, key="settings-reveal", padding=12, gap=6, fill=ui.rgb(0x1B2430)) {
 				panel := ctx.runtime.stack[len(ctx.runtime.stack)-1]
@@ -140,12 +156,14 @@ scheduled_wake_app :: proc(state: rawptr, rt: ^alicorn.Runtime, _class: host.Sch
 	switch app.validation_phase {
 	case .Retarget_A:
 		app.selected = 1
+		app.rotation = 1
 		app.validation_phase = .Retarget_B
 		alicorn.invalidate_root(rt, "motion validation retarget")
 		host.application_diagnostic_event(app.diagnostics, "motion.validation.retarget_a")
 		_ = host.application_schedule_after(app.scheduler, .Frequent, 80_000_000)
 	case .Retarget_B:
 		app.selected = 2
+		app.rotation = 2
 		app.validation_phase = .Retarget_C
 		alicorn.invalidate_root(rt, "motion validation retarget")
 		host.application_diagnostic_event(app.diagnostics, "motion.validation.retarget_b")
@@ -254,7 +272,7 @@ main :: proc() {
 			inspector_review = true
 		}
 	}
-	width, height := 720, 360
+	width, height := 720, 440
 	if inspector_review { width, height = 1440, 960 }
 	host.Run(host.Application{
 		state=rawptr(&app),

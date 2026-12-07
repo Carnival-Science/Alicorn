@@ -2326,6 +2326,7 @@ Runtime :: struct {
 	// application opts in; they are applied after each description reconciles.
 	motion_intent_requests: [dynamic]Motion_Intent_Request,
 	motion_intent_request_indices: map[Node_ID]int,
+	motion_continuity: ^Motion_Continuity_State,
 	motion_runtime_identity: u64,
 	motion_generation_sequence: u64,
 	motion_time: Motion_Time,

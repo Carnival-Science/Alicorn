@@ -82,6 +82,8 @@ since v0.2.3.
 
 ## Active research
 
+- [#143 layout continuity](research/issue-143-layout-continuity.md) — the
+  narrow opt-in class `ui.motion_continuity` supports, and what snaps.
 - [#244 and #246 styling foundation](research/issue-244-246-styling-foundation.md) —
   typed properties and named visual parts in AliKit Radio Group and Segmented Control.
 - [#248 ordered visual effects](research/issue-248-effects.md) —
