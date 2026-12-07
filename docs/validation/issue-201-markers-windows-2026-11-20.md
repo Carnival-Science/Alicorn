@@ -166,6 +166,10 @@ graphics-context antialiasing, remain outside this session.
 
 ## Remaining acceptance
 
+The Metal run, with GPU execution time, is now recorded in the
+[macOS record](issue-201-markers-macos-2026-12-07.md). The list below is as of
+this Windows session.
+
 - Metal: not run here. The wx comparison and sweep are backend-independent at
   the readback/CPU level (both tested backends are byte-identical), but the
   issue names Metal and D3D12, so a macOS run is still outstanding.

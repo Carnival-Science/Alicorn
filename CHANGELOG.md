@@ -108,6 +108,13 @@ changelogs.
 
 ### Documentation
 
+- **Dense point markers on Metal ([#201](https://github.com/Carnival-Science/Alicorn/issues/201)).**
+  Recorded the Metal readback, the comparison with Audacity's wxOSX ellipses
+  (which need a host-side diameter of `tickSize + 1`), and GPU execution time
+  from Metal System Trace (`tools/point_marker_gpu_time.py`). The validation
+  fixture now paints its own backdrop so its tolerances do not follow the
+  default theme.
+
 - Add a [problem-driven layout guide](docs/layout.md) with visual sizing
   diagrams, copyable Odin patterns, a layout problem index, and links to the
   runnable Control Gallery. The website now has a matching guide and an

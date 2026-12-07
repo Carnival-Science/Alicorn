@@ -15,25 +15,62 @@ import "vendor:sdl3"
 POINT_MARKER_VALIDATION_HEIGHT :: 40
 POINT_MARKER_VALIDATION_SAMPLES :: 64
 POINT_MARKER_VALIDATION_ORACLE_GRID :: 8
-// The runtime's default root backdrop. The wx capture is filled with the same
-// color so coverage normalization compares marker ink rather than theme color.
-POINT_MARKER_VALIDATION_WX_BACKGROUND :: [3]u8{199, 209, 229}
+// The fixture paints this backdrop itself and fills the wx capture with the same
+// color. The readback tolerances are byte deltas, which scale with the distance
+// between backdrop and white ink, so they must not follow the default theme.
+POINT_MARKER_VALIDATION_BACKGROUND :: [3]u8{199, 209, 229}
 
 Point_Marker_Validation_Size :: enum { Three, Four }
+// How a host turns Audacity's `tickSize` wxRect into Alicorn's center/diameter.
+// `Gdi` is wxMSW, which keeps the ellipse inside the rect. `Stroked` is wxOSX,
+// where the 1px sample pen Audacity leaves selected extends half a pixel past it.
+Point_Marker_Validation_Mapping :: enum { Gdi, Stroked }
 Native_Validation_Renderers :: struct {
 	text: Native_Text_Renderer,
 	geometry: Native_Surface_Renderer,
 	solid: Native_Solid_Renderer,
 }
 
-point_marker_validation_sample_center :: proc(index: int, marker_size: Point_Marker_Validation_Size) -> alicorn.GPU_Surface_Point {
+point_marker_validation_sample_marker :: proc(
+	index: int,
+	marker_size: Point_Marker_Validation_Size,
+	mapping: Point_Marker_Validation_Mapping,
+) -> alicorn.GPU_Surface_Point_Marker {
 	// Audacity's WaveformView draws each marker as `dc.DrawEllipse(wxRect)`
 	// with `pr.x = xpos - tickSize/2` for an integer sample position. Windows
 	// GDI fills that wxRect over `tickSize` pixels, so the rendered center is
-	// `rect.x + tickSize/2 - 0.5`. Keep the wxRect authoritative here: the same
-	// rects are written to the wx reference scene, so neither side can drift.
+	// `rect.x + tickSize/2 - 0.5`; CoreGraphics centers it at
+	// `rect.x + tickSize/2` and strokes outwards. Keep the wxRect authoritative
+	// here: the same rects are written to the wx reference scene, so neither side
+	// can drift.
 	x, y, w, h := point_marker_validation_marker_rect(index, marker_size)
-	return point_marker_validation_rect_center(x, y, w, h)
+	marker := alicorn.GPU_Surface_Point_Marker{
+		center=point_marker_validation_rect_center(x, y, w, h),
+		diameter=f32(w), color={1, 1, 1, 1},
+	}
+	if mapping == .Stroked {
+		marker.center = {f32(x)+f32(w)/2, f32(y)+f32(h)/2}
+		marker.diameter += 1
+	}
+	return marker
+}
+
+// point_marker_validation_markers is every visible sample plus two extra markers
+// that exercise surface clipping at both horizontal edges.
+point_marker_validation_markers :: proc(
+	logical_width: int,
+	marker_size: Point_Marker_Validation_Size,
+	mapping: Point_Marker_Validation_Mapping,
+) -> []alicorn.GPU_Surface_Point_Marker {
+	count := (logical_width-1)/3 + 1
+	markers := make([]alicorn.GPU_Surface_Point_Marker, count+2, allocator=context.temp_allocator)
+	for i in 0..<count {
+		markers[i] = point_marker_validation_sample_marker(i, marker_size, mapping)
+	}
+	probe_diameter := f32(5) if mapping == .Stroked else f32(4)
+	markers[count+0] = {center={-1, 1}, diameter=probe_diameter, color={1, 1, 1, 1}}
+	markers[count+1] = {center={f32(logical_width+1), 1}, diameter=probe_diameter, color={1, 1, 1, 1}}
+	return markers
 }
 
 point_marker_validation_marker_rect :: proc(index: int, marker_size: Point_Marker_Validation_Size) -> (x, y, w, h: int) {
@@ -56,7 +93,7 @@ point_marker_validation_wx_stem :: proc(logical_width: int, scale: f32, marker_s
 point_marker_validation_wx_scene :: proc(logical_width: int, scale: f32, marker_size: Point_Marker_Validation_Size) -> string {
 	builder := strings.builder_make(context.temp_allocator)
 	wx_reference_scene_header(&builder, logical_width, POINT_MARKER_VALIDATION_HEIGHT, scale,
-		POINT_MARKER_VALIDATION_WX_BACKGROUND)
+		POINT_MARKER_VALIDATION_BACKGROUND)
 	count := (logical_width-1)/3 + 1
 	for index in 0..<count {
 		x, y, w, h := point_marker_validation_marker_rect(index, marker_size)
@@ -119,14 +156,17 @@ point_marker_validation_create_runtime :: proc(
 	rt: ^alicorn.Runtime,
 	logical_width: int,
 	marker_size: Point_Marker_Validation_Size,
+	mapping := Point_Marker_Validation_Mapping.Gdi,
 ) -> (surface: alicorn.Node_ID, ok: bool) {
 	if rt == nil { return 0, false }
 	if !alicorn.text_engine_load_default_fonts(rt) { return 0, false }
 	alicorn.invalidate_root(rt, "issue #201 dense marker readback")
 	ui, build := alicorn.begin_frame(rt)
 	if !build { return 0, false }
+	backdrop := POINT_MARKER_VALIDATION_BACKGROUND
 	alicorn.container_begin(&ui, .Root, label="issue-201-root", key=alicorn.key_string("issue-201-root"),
-		style=alicorn.layout_style(.Column, width=f32(logical_width), height=POINT_MARKER_VALIDATION_HEIGHT))
+		style=alicorn.layout_style(.Column, width=f32(logical_width), height=POINT_MARKER_VALIDATION_HEIGHT),
+		color={f32(backdrop[0])/255, f32(backdrop[1])/255, f32(backdrop[2])/255, 1})
 	surface = alicorn.gpu_geometry_surface(&ui, "issue-201-markers",
 		alicorn.layout_style(width=f32(logical_width), height=POINT_MARKER_VALIDATION_HEIGHT), 1)
 	alicorn.container_end(&ui)
@@ -134,23 +174,13 @@ point_marker_validation_create_runtime :: proc(
 
 	count := (logical_width-1)/3 + 1
 	segments := make([]alicorn.GPU_Surface_Line_Segment, count-1, allocator=context.temp_allocator)
-	markers := make([]alicorn.GPU_Surface_Point_Marker, count+2, allocator=context.temp_allocator)
+	markers := point_marker_validation_markers(logical_width, marker_size, mapping)
 	for i in 0..<len(segments) {
 		segments[i] = alicorn.GPU_Surface_Line_Segment{
 			start={f32(i*3), 33}, end={f32((i+1)*3), 33}, thickness=1,
 			color={0.2, 0.75, 0.95, 1},
 		}
 	}
-	for i in 0..<count {
-		diameter := f32(3) if marker_size == .Three else f32(4)
-		markers[i] = alicorn.GPU_Surface_Point_Marker{
-			center=point_marker_validation_sample_center(i, marker_size),
-			diameter=diameter, color={1, 1, 1, 1},
-		}
-	}
-	// Two extra samples exercise surface clipping at both horizontal edges.
-	markers[count+0] = {center={-1, 1}, diameter=4, color={1, 1, 1, 1}}
-	markers[count+1] = {center={f32(logical_width+1), 1}, diameter=4, color={1, 1, 1, 1}}
 	if !alicorn.gpu_surface_update_geometry_with_markers(rt, surface, segments, nil, markers) {
 		return surface, false
 	}
@@ -363,10 +393,11 @@ point_marker_validation_wx_compare :: proc(
 		probe_wx_area += metrics.wx_area
 		probe_gpu_area += metrics.gpu_area
 	}
-	// Overlap: 4px markers sit on a 3px sample grid, so neighbors share one
+	// Overlap: footprints wider than the 3px sample grid make neighbors share a
 	// column. Both renders must cover the shared boundary pixel.
 	overlap_coverage := f32(0)
-	if markers[0].diameter == 4 {
+	overlaps := markers[0].diameter > 3
+	if overlaps {
 		x := int(math.round(4*scale))
 		y := int(math.round(16*scale))
 		if x >= 0 && x < pixel_width && y >= 0 && y < pixel_height {
@@ -386,7 +417,7 @@ point_marker_validation_wx_compare :: proc(
 	// space before deriving center and diameter from it.
 	ok := missing == 0 && probe_ok && min_ratio >= 0.55 && max_ratio <= 1.80 &&
 		worst_centroid <= 1.75 && worst_mean <= 0.32 &&
-		(markers[0].diameter != 4 || overlap_coverage >= 0.30)
+		(!overlaps || overlap_coverage >= 0.30)
 	fmt.println("issue_201_wx", "case", name, "scale", scale, "anchors", len(interior),
 		"area_ratio_min", min_ratio, "area_ratio_max", max_ratio,
 		"centroid_delta_max", worst_centroid, "mean_coverage_delta_max", worst_mean,
@@ -406,7 +437,9 @@ point_marker_validation_run_case :: proc(
 	benchmark: bool,
 	emit_dir: string = "",
 	wx_dir: string = "",
-) {
+	mapping := Point_Marker_Validation_Mapping.Gdi,
+) -> (wx_ok: bool) {
+	wx_ok = true
 	marker_name := "3x3" if marker_size == .Three else "4x4"
 	pixel_width := int(f32(logical_width)*scale)
 	pixel_height := int(f32(POINT_MARKER_VALIDATION_HEIGHT)*scale)
@@ -416,7 +449,7 @@ point_marker_validation_run_case :: proc(
 		alicorn.Rect{0, 0, f32(logical_width), POINT_MARKER_VALIDATION_HEIGHT},
 		config=alicorn.Runtime_Config{allocation_stats=&allocations},
 	)
-	surface, runtime_ok := point_marker_validation_create_runtime(&rt, logical_width, marker_size)
+	surface, runtime_ok := point_marker_validation_create_runtime(&rt, logical_width, marker_size, mapping)
 	if !runtime_ok { point_marker_validation_fail("runtime fixture could not retain dense markers and lines") }
 	defer if rt.persistent_allocator_state != nil { alicorn.destroy_runtime(&rt) }
 	renderers, renderer_ok := native_validation_renderers_make(device, format, &rt)
@@ -446,16 +479,7 @@ point_marker_validation_run_case :: proc(
 	if len(renderers.geometry.vertices) != expected_vertices || expected_vertices > alicorn.GPU_SURFACE_MAX_VERTICES {
 		point_marker_validation_fail("native dense marker and line mesh exceeded the bounded vertex expectation")
 	}
-	markers := make([]alicorn.GPU_Surface_Point_Marker, marker_count+2, allocator=context.temp_allocator)
-	for i in 0..<marker_count {
-		diameter := f32(3) if marker_size == .Three else f32(4)
-		markers[i] = {
-			center=point_marker_validation_sample_center(i, marker_size),
-			diameter=diameter, color={1, 1, 1, 1},
-		}
-	}
-	markers[marker_count+0] = {center={-1, 1}, diameter=4, color={1, 1, 1, 1}}
-	markers[marker_count+1] = {center={f32(logical_width+1), 1}, diameter=4, color={1, 1, 1, 1}}
+	markers := point_marker_validation_markers(logical_width, marker_size, mapping)
 	info, info_ok := alicorn.node_info(&rt, surface)
 	if !info_ok || !point_marker_validation_compare_readback(
 		fmt.tprintf("%dpx-%s", logical_width, marker_name), markers,
@@ -486,12 +510,10 @@ point_marker_validation_run_case :: proc(
 		if !reference_ok {
 			point_marker_validation_fail("wx reference capture is missing for the marker case")
 		}
-		if !point_marker_validation_wx_compare(
+		wx_ok = point_marker_validation_wx_compare(
 			fmt.tprintf("%dpx-%s", logical_width, marker_name), markers, info.bounds,
 			logical_width, pixel_width, pixel_height, scale, pixels, &reference,
-		) {
-			point_marker_validation_fail("native marker readback disagreed with the wxWidgets reference")
-		}
+		)
 	}
 
 	if !benchmark { return }
@@ -499,14 +521,7 @@ point_marker_validation_run_case :: proc(
 	encode_ns := make([]i64, POINT_MARKER_VALIDATION_SAMPLES, allocator=context.temp_allocator)
 	submit_wait_ns := make([]i64, POINT_MARKER_VALIDATION_SAMPLES, allocator=context.temp_allocator)
 	bench_segments := make_dense_marker_segments(marker_count)
-	bench_markers := make([]alicorn.GPU_Surface_Point_Marker, marker_count, allocator=context.temp_allocator)
-	for i in 0..<marker_count {
-		bench_markers[i] = {
-			center=point_marker_validation_sample_center(i, marker_size),
-			diameter=f32(3) if marker_size == .Three else f32(4),
-			color={1, 1, 1, 1},
-		}
-	}
+	bench_markers := markers[:marker_count]
 	vertex_upload_counts := renderers.geometry.vertex_uploads
 	allocation_calls_before := allocations.persistent_alloc_calls
 	update_allocations: u64 = 0
@@ -544,6 +559,7 @@ point_marker_validation_run_case :: proc(
 	if alicorn.frame_needs_submission(&rt) || alicorn.gpu_surface_needs_frame(&rt) {
 		point_marker_validation_fail("settled marker workload continued requesting idle work")
 	}
+	return
 }
 
 make_dense_marker_segments :: proc(count: int) -> []alicorn.GPU_Surface_Line_Segment {
@@ -675,11 +691,14 @@ RunPointMarkerValidation :: proc() {
 	when ODIN_OS == .Windows { driver = "direct3d12" }
 	when ODIN_OS == .Linux { driver = "vulkan" }
 	emit_dir, wx_dir: string
+	mapping := Point_Marker_Validation_Mapping.Gdi
 	for arg in os.args[1:] {
 		switch arg {
 		case "--driver=metal": driver = "metal"
 		case "--driver=vulkan": driver = "vulkan"
 		case "--driver=direct3d12": driver = "direct3d12"
+		case "--marker-mapping=gdi": mapping = .Gdi
+		case "--marker-mapping=stroked": mapping = .Stroked
 		case:
 			if strings.has_prefix(arg, "--emit-wx-scenes=") {
 				emit_dir = arg[len("--emit-wx-scenes="):]
@@ -715,18 +734,24 @@ RunPointMarkerValidation :: proc() {
 		point_marker_validation_fail("swapchain format is not supported for offscreen readback")
 	}
 	fmt.println("issue_201_backend", "driver", sdl3.GetGPUDeviceDriver(device), "format", format,
-		"gpu_timestamps", "not exposed by current SDL3 binding")
+		"gpu_timestamps", "not exposed by SDL_GPU", "marker_mapping", mapping)
 	widths := [2]int{1280, 1920}
 	marker_sizes := [2]Point_Marker_Validation_Size{.Three, .Four}
 	cases := [4]f32{1, 1.25, 1.5, 2}
+	wx_failures := 0
 	for width in widths {
 		for scale in cases {
 			for marker_size in marker_sizes {
-				point_marker_validation_run_case(device, format, width, scale, marker_size,
+				if !point_marker_validation_run_case(device, format, width, scale, marker_size,
 					benchmark=(width == 1920 && scale == 1 && marker_size == .Four),
-					emit_dir=emit_dir, wx_dir=wx_dir)
+					emit_dir=emit_dir, wx_dir=wx_dir, mapping=mapping) {
+					wx_failures += 1
+				}
 			}
 		}
+	}
+	if wx_failures > 0 {
+		point_marker_validation_fail(fmt.tprintf("native marker readback disagreed with the wxWidgets reference in %d cases", wx_failures))
 	}
 	fmt.println("issue_201_validation", "status", "PASS", "readback", "analytic 3x3/4x4 ellipse coverage",
 		"native_wx_bitmap_reference", "compared" if wx_dir != "" else "not supplied")

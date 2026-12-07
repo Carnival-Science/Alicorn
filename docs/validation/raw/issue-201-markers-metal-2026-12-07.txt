@@ -1,0 +1,131 @@
+# Issue #201 on Metal: Apple M1 MacBook Air, macOS 27.2.1, Xcode xctrace 27.1, 2026-12-07
+
+## tools/validate_point_markers.sh --driver=metal (CPU run 1)
+issue_201_wx_reference directory not supplied emit_scenes not supplied
+issue_201_backend driver metal format B8G8R8A8_UNORM gpu_timestamps not exposed by SDL_GPU marker_mapping Gdi
+issue_201_readback case 1280px-3x3 scale 1 pixels_compared 136 background_rgb_mean 212 mean_rgb_delta 5 max_rgb_delta 22 antialiased_pixels 25 marker_pixels 55 status PASS
+issue_201_geometry logical_width 1280 samples 427 connected_segments 426 markers 429 vertices 5130 budget 8192 dpi_scale 1 marker 3x3
+issue_201_readback case 1280px-4x4 scale 1 pixels_compared 170 background_rgb_mean 212 mean_rgb_delta 4 max_rgb_delta 22 antialiased_pixels 0 marker_pixels 75 status PASS
+issue_201_geometry logical_width 1280 samples 427 connected_segments 426 markers 429 vertices 5130 budget 8192 dpi_scale 1 marker 4x4
+issue_201_readback case 1280px-3x3 scale 1.25 pixels_compared 168 background_rgb_mean 212 mean_rgb_delta 3 max_rgb_delta 13 antialiased_pixels 20 marker_pixels 82 status PASS
+issue_201_geometry logical_width 1280 samples 427 connected_segments 426 markers 429 vertices 5130 budget 8192 dpi_scale 1.25 marker 3x3
+issue_201_readback case 1280px-4x4 scale 1.25 pixels_compared 230 background_rgb_mean 212 mean_rgb_delta 1 max_rgb_delta 15 antialiased_pixels 13 marker_pixels 122 status PASS
+issue_201_geometry logical_width 1280 samples 427 connected_segments 426 markers 429 vertices 5130 budget 8192 dpi_scale 1.25 marker 4x4
+issue_201_readback case 1280px-3x3 scale 1.5 pixels_compared 236 background_rgb_mean 212 mean_rgb_delta 2 max_rgb_delta 22 antialiased_pixels 2 marker_pixels 95 status PASS
+issue_201_geometry logical_width 1280 samples 427 connected_segments 426 markers 429 vertices 5130 budget 8192 dpi_scale 1.5 marker 3x3
+issue_201_readback case 1280px-4x4 scale 1.5 pixels_compared 297 background_rgb_mean 212 mean_rgb_delta 1 max_rgb_delta 22 antialiased_pixels 25 marker_pixels 168 status PASS
+issue_201_geometry logical_width 1280 samples 427 connected_segments 426 markers 429 vertices 5130 budget 8192 dpi_scale 1.5 marker 4x4
+issue_201_readback case 1280px-3x3 scale 2 pixels_compared 266 background_rgb_mean 212 mean_rgb_delta 2 max_rgb_delta 10 antialiased_pixels 44 marker_pixels 154 status PASS
+issue_201_geometry logical_width 1280 samples 427 connected_segments 426 markers 429 vertices 5130 budget 8192 dpi_scale 2 marker 3x3
+issue_201_readback case 1280px-4x4 scale 2 pixels_compared 382 background_rgb_mean 212 mean_rgb_delta 1 max_rgb_delta 8 antialiased_pixels 32 marker_pixels 252 status PASS
+issue_201_geometry logical_width 1280 samples 427 connected_segments 426 markers 429 vertices 5130 budget 8192 dpi_scale 2 marker 4x4
+issue_201_readback case 1920px-3x3 scale 1 pixels_compared 142 background_rgb_mean 212 mean_rgb_delta 4 max_rgb_delta 22 antialiased_pixels 25 marker_pixels 55 status PASS
+issue_201_geometry logical_width 1920 samples 640 connected_segments 639 markers 642 vertices 7686 budget 8192 dpi_scale 1 marker 3x3
+issue_201_readback case 1920px-4x4 scale 1 pixels_compared 177 background_rgb_mean 212 mean_rgb_delta 3 max_rgb_delta 22 antialiased_pixels 0 marker_pixels 75 status PASS
+issue_201_geometry logical_width 1920 samples 640 connected_segments 639 markers 642 vertices 7686 budget 8192 dpi_scale 1 marker 4x4
+issue_201_cost logical_width 1920 marker 4x4 dpi_scale 1 samples 64 markers 640 connected_segments 639 update_p95_ns 11000 encode_p95_ns 105000 submit_to_fence_p95_ns 608000 vertex_bytes_per_upload 276264 vertex_uploads 64 persistent_alloc_calls_for_updates 64 persistent_alloc_calls_update_and_frames 128 idle_submission_pending false idle_surface_pending false
+issue_201_readback case 1920px-3x3 scale 1.25 pixels_compared 174 background_rgb_mean 212 mean_rgb_delta 3 max_rgb_delta 13 antialiased_pixels 20 marker_pixels 82 status PASS
+issue_201_geometry logical_width 1920 samples 640 connected_segments 639 markers 642 vertices 7686 budget 8192 dpi_scale 1.25 marker 3x3
+issue_201_readback case 1920px-4x4 scale 1.25 pixels_compared 238 background_rgb_mean 212 mean_rgb_delta 1 max_rgb_delta 18 antialiased_pixels 11 marker_pixels 119 status PASS
+issue_201_geometry logical_width 1920 samples 640 connected_segments 639 markers 642 vertices 7686 budget 8192 dpi_scale 1.25 marker 4x4
+issue_201_readback case 1920px-3x3 scale 1.5 pixels_compared 236 background_rgb_mean 212 mean_rgb_delta 3 max_rgb_delta 22 antialiased_pixels 2 marker_pixels 93 status PASS
+issue_201_geometry logical_width 1920 samples 640 connected_segments 639 markers 642 vertices 7686 budget 8192 dpi_scale 1.5 marker 3x3
+issue_201_readback case 1920px-4x4 scale 1.5 pixels_compared 306 background_rgb_mean 212 mean_rgb_delta 1 max_rgb_delta 22 antialiased_pixels 26 marker_pixels 173 status PASS
+issue_201_geometry logical_width 1920 samples 640 connected_segments 639 markers 642 vertices 7686 budget 8192 dpi_scale 1.5 marker 4x4
+issue_201_readback case 1920px-3x3 scale 2 pixels_compared 266 background_rgb_mean 212 mean_rgb_delta 2 max_rgb_delta 10 antialiased_pixels 44 marker_pixels 154 status PASS
+issue_201_geometry logical_width 1920 samples 640 connected_segments 639 markers 642 vertices 7686 budget 8192 dpi_scale 2 marker 3x3
+issue_201_readback case 1920px-4x4 scale 2 pixels_compared 382 background_rgb_mean 212 mean_rgb_delta 1 max_rgb_delta 8 antialiased_pixels 32 marker_pixels 252 status PASS
+issue_201_geometry logical_width 1920 samples 640 connected_segments 639 markers 642 vertices 7686 budget 8192 dpi_scale 2 marker 4x4
+issue_201_validation status PASS readback analytic 3x3/4x4 ellipse coverage native_wx_bitmap_reference not supplied
+issue_201_sweep markers 128 vertices 768 budget 8192 samples 64 update_p95_ns 2000 encode_p95_ns 61000 submit_to_fence_p95_ns 724000 vertex_bytes_per_upload 27648 vertex_uploads 64 persistent_alloc_calls_for_updates 64 idle_submission_pending false idle_surface_pending false
+issue_201_sweep markers 512 vertices 3072 budget 8192 samples 64 update_p95_ns 5000 encode_p95_ns 74000 submit_to_fence_p95_ns 795000 vertex_bytes_per_upload 110592 vertex_uploads 64 persistent_alloc_calls_for_updates 64 idle_submission_pending false idle_surface_pending false
+issue_201_sweep markers 1024 vertices 6144 budget 8192 samples 64 update_p95_ns 8000 encode_p95_ns 84000 submit_to_fence_p95_ns 914000 vertex_bytes_per_upload 221184 vertex_uploads 64 persistent_alloc_calls_for_updates 64 idle_submission_pending false idle_surface_pending false
+issue_201_sweep markers 1365 vertices 8190 budget 8192 samples 64 update_p95_ns 13000 encode_p95_ns 94000 submit_to_fence_p95_ns 777000 vertex_bytes_per_upload 294840 vertex_uploads 64 persistent_alloc_calls_for_updates 64 idle_submission_pending false idle_surface_pending false
+issue_201_budget accepted_markers 1365 vertices 8190 budget 8192 rejected 1366,10000,100000 retained_payload preserved status PASS
+
+## CPU runs 2 and 3 (cost and sweep lines)
+issue_201_cost logical_width 1920 marker 4x4 dpi_scale 1 samples 64 markers 640 connected_segments 639 update_p95_ns 12000 encode_p95_ns 113000 submit_to_fence_p95_ns 558000 vertex_bytes_per_upload 276264 vertex_uploads 64 persistent_alloc_calls_for_updates 64 persistent_alloc_calls_update_and_frames 128 idle_submission_pending false idle_surface_pending false
+issue_201_sweep markers 128 vertices 768 budget 8192 samples 64 update_p95_ns 2000 encode_p95_ns 71000 submit_to_fence_p95_ns 666000 vertex_bytes_per_upload 27648 vertex_uploads 64 persistent_alloc_calls_for_updates 64 idle_submission_pending false idle_surface_pending false
+issue_201_sweep markers 512 vertices 3072 budget 8192 samples 64 update_p95_ns 8000 encode_p95_ns 75000 submit_to_fence_p95_ns 705000 vertex_bytes_per_upload 110592 vertex_uploads 64 persistent_alloc_calls_for_updates 64 idle_submission_pending false idle_surface_pending false
+issue_201_sweep markers 1024 vertices 6144 budget 8192 samples 64 update_p95_ns 9000 encode_p95_ns 85000 submit_to_fence_p95_ns 555000 vertex_bytes_per_upload 221184 vertex_uploads 64 persistent_alloc_calls_for_updates 64 idle_submission_pending false idle_surface_pending false
+issue_201_sweep markers 1365 vertices 8190 budget 8192 samples 64 update_p95_ns 12000 encode_p95_ns 93000 submit_to_fence_p95_ns 629000 vertex_bytes_per_upload 294840 vertex_uploads 64 persistent_alloc_calls_for_updates 64 idle_submission_pending false idle_surface_pending false
+issue_201_cost logical_width 1920 marker 4x4 dpi_scale 1 samples 64 markers 640 connected_segments 639 update_p95_ns 20000 encode_p95_ns 315000 submit_to_fence_p95_ns 791000 vertex_bytes_per_upload 276264 vertex_uploads 64 persistent_alloc_calls_for_updates 64 persistent_alloc_calls_update_and_frames 128 idle_submission_pending false idle_surface_pending false
+issue_201_sweep markers 128 vertices 768 budget 8192 samples 64 update_p95_ns 5000 encode_p95_ns 265000 submit_to_fence_p95_ns 882000 vertex_bytes_per_upload 27648 vertex_uploads 64 persistent_alloc_calls_for_updates 64 idle_submission_pending false idle_surface_pending false
+issue_201_sweep markers 512 vertices 3072 budget 8192 samples 64 update_p95_ns 12000 encode_p95_ns 252000 submit_to_fence_p95_ns 889000 vertex_bytes_per_upload 110592 vertex_uploads 64 persistent_alloc_calls_for_updates 64 idle_submission_pending false idle_surface_pending false
+issue_201_sweep markers 1024 vertices 6144 budget 8192 samples 64 update_p95_ns 17000 encode_p95_ns 250000 submit_to_fence_p95_ns 807000 vertex_bytes_per_upload 221184 vertex_uploads 64 persistent_alloc_calls_for_updates 64 idle_submission_pending false idle_surface_pending false
+issue_201_sweep markers 1365 vertices 8190 budget 8192 samples 64 update_p95_ns 47000 encode_p95_ns 415000 submit_to_fence_p95_ns 1017000 vertex_bytes_per_upload 294840 vertex_uploads 64 persistent_alloc_calls_for_updates 64 idle_submission_pending false idle_surface_pending false
+
+## --wx-reference=<captures> --marker-mapping=stroked (wxOSX 3.1.3 captures): exit 0
+issue_201_backend driver metal format B8G8R8A8_UNORM gpu_timestamps not exposed by SDL_GPU marker_mapping Stroked
+issue_201_wx case 1280px-3x3 scale 1 anchors 6 area_ratio_min 0.8333333 area_ratio_max 0.85 centroid_delta_max 0.73764354 mean_coverage_delta_max 0.15555556 max_coverage_delta 1 probe_wx_area 10 probe_gpu_area 7.3281255 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 0 missing 0 status PASS
+issue_201_wx case 1280px-4x4 scale 1 anchors 6 area_ratio_min 0.8758929 area_ratio_max 0.8830078 centroid_delta_max 0.7355548 mean_coverage_delta_max 0.14150392 max_coverage_delta 1 probe_wx_area 10 probe_gpu_area 7.3281255 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 30 missing 0 status PASS
+issue_201_wx case 1280px-3x3 scale 1.25 anchors 6 area_ratio_min 0.7995793 area_ratio_max 0.8270285 centroid_delta_max 0.41591626 mean_coverage_delta_max 0.11653646 max_coverage_delta 1 probe_wx_area 18 probe_gpu_area 13.59375 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 27 missing 0 status PASS
+issue_201_wx case 1280px-4x4 scale 1.25 anchors 6 area_ratio_min 0.76770836 area_ratio_max 0.80752844 centroid_delta_max 0.12719727 mean_coverage_delta_max 0.1451823 max_coverage_delta 1 probe_wx_area 18 probe_gpu_area 13.59375 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 28 missing 0 status PASS
+issue_201_wx case 1280px-3x3 scale 1.5 anchors 6 area_ratio_min 0.80917245 area_ratio_max 0.8414062 centroid_delta_max 0.25443226 mean_coverage_delta_max 0.11709872 max_coverage_delta 1 probe_wx_area 26 probe_gpu_area 17.40625 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 42 missing 0 status PASS
+issue_201_wx case 1280px-4x4 scale 1.5 anchors 6 area_ratio_min 0.89019096 area_ratio_max 0.9078776 centroid_delta_max 0.11633301 mean_coverage_delta_max 0.073206015 max_coverage_delta 1 probe_wx_area 26 probe_gpu_area 17.40625 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 94 missing 0 status PASS
+issue_201_wx case 1280px-3x3 scale 2 anchors 6 area_ratio_min 0.90755206 area_ratio_max 0.9207589 centroid_delta_max 0.043030262 mean_coverage_delta_max 0.061631944 max_coverage_delta 1 probe_wx_area 36 probe_gpu_area 31.703125 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 42 missing 0 status PASS
+issue_201_wx case 1280px-4x4 scale 2 anchors 6 area_ratio_min 0.94429976 area_ratio_max 0.95089287 centroid_delta_max 0.064697266 mean_coverage_delta_max 0.039062496 max_coverage_delta 0.859375 probe_wx_area 36 probe_gpu_area 31.703125 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 44 missing 0 status PASS
+issue_201_wx case 1920px-3x3 scale 1 anchors 6 area_ratio_min 0.71428573 area_ratio_max 0.85 centroid_delta_max 0.8602331 mean_coverage_delta_max 0.1904762 max_coverage_delta 1 probe_wx_area 10 probe_gpu_area 7.3281255 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 0 missing 0 status PASS
+issue_201_wx case 1920px-4x4 scale 1 anchors 6 area_ratio_min 0.80674344 area_ratio_max 0.8830078 centroid_delta_max 0.7831124 mean_coverage_delta_max 0.15820314 max_coverage_delta 1 probe_wx_area 10 probe_gpu_area 7.3281255 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 30 missing 0 status PASS
+issue_201_wx case 1920px-3x3 scale 1.25 anchors 6 area_ratio_min 0.7672991 area_ratio_max 0.8270285 centroid_delta_max 0.41591626 mean_coverage_delta_max 0.12216797 max_coverage_delta 1 probe_wx_area 18 probe_gpu_area 13.59375 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 26 missing 0 status PASS
+issue_201_wx case 1920px-4x4 scale 1.25 anchors 6 area_ratio_min 0.7126465 area_ratio_max 0.80752844 centroid_delta_max 0.33642578 mean_coverage_delta_max 0.17028357 max_coverage_delta 1 probe_wx_area 18 probe_gpu_area 13.59375 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 24 missing 0 status PASS
+issue_201_wx case 1920px-3x3 scale 1.5 anchors 6 area_ratio_min 0.7691127 area_ratio_max 0.8414062 centroid_delta_max 0.40075937 mean_coverage_delta_max 0.13060291 max_coverage_delta 1 probe_wx_area 26 probe_gpu_area 17.40625 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 43 missing 0 status PASS
+issue_201_wx case 1920px-4x4 scale 1.5 anchors 6 area_ratio_min 0.8336509 area_ratio_max 0.9078776 centroid_delta_max 0.39868164 mean_coverage_delta_max 0.10333807 max_coverage_delta 1 probe_wx_area 26 probe_gpu_area 17.40625 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 90 missing 0 status PASS
+issue_201_wx case 1920px-3x3 scale 2 anchors 6 area_ratio_min 0.88621795 area_ratio_max 0.9207589 centroid_delta_max 0.14038086 mean_coverage_delta_max 0.06723485 max_coverage_delta 1 probe_wx_area 36 probe_gpu_area 31.703125 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 44 missing 0 status PASS
+issue_201_wx case 1920px-4x4 scale 2 anchors 6 area_ratio_min 0.9321546 area_ratio_max 0.95089287 centroid_delta_max 0.13720703 mean_coverage_delta_max 0.042496566 max_coverage_delta 0.859375 probe_wx_area 36 probe_gpu_area 31.703125 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 46 missing 0 status PASS
+issue_201_validation status PASS readback analytic 3x3/4x4 ellipse coverage native_wx_bitmap_reference compared
+
+## --wx-reference=<captures> (default gdi mapping): exit 1, expected
+issue_201_backend driver metal format B8G8R8A8_UNORM gpu_timestamps not exposed by SDL_GPU marker_mapping Gdi
+issue_201_wx case 1280px-3x3 scale 1 anchors 6 area_ratio_min 0.35481772 area_ratio_max 0.4018555 centroid_delta_max 1.1724528 mean_coverage_delta_max 0.33691406 max_coverage_delta 1 probe_wx_area 10 probe_gpu_area 4.09375 overlap_coverage 0 wx_antialiased_pixels 0 gpu_antialiased_pixels 50 missing 0 status FAIL
+issue_201_wx case 1280px-4x4 scale 1 anchors 6 area_ratio_min 0.5714286 area_ratio_max 0.6666667 centroid_delta_max 1.2999998 mean_coverage_delta_max 0.3015873 max_coverage_delta 1 probe_wx_area 10 probe_gpu_area 4.09375 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 0 missing 0 status PASS
+issue_201_wx case 1280px-3x3 scale 1.25 anchors 6 area_ratio_min 0.5222656 area_ratio_max 0.5955882 centroid_delta_max 0.965224 mean_coverage_delta_max 0.34123883 max_coverage_delta 1 probe_wx_area 18 probe_gpu_area 6 overlap_coverage 0 wx_antialiased_pixels 0 gpu_antialiased_pixels 34 missing 0 status FAIL
+issue_201_wx case 1280px-4x4 scale 1.25 anchors 6 area_ratio_min 0.5371094 area_ratio_max 0.6202714 centroid_delta_max 0.7988045 mean_coverage_delta_max 0.34716797 max_coverage_delta 1 probe_wx_area 18 probe_gpu_area 6 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 27 missing 0 status FAIL
+issue_201_wx case 1280px-3x3 scale 1.5 anchors 6 area_ratio_min 0.47800925 area_ratio_max 0.5426136 centroid_delta_max 0.7185312 mean_coverage_delta_max 0.35234374 max_coverage_delta 1 probe_wx_area 26 probe_gpu_area 9.078125 overlap_coverage 0 wx_antialiased_pixels 0 gpu_antialiased_pixels 22 missing 0 status FAIL
+issue_201_wx case 1280px-4x4 scale 1.5 anchors 6 area_ratio_min 0.5981988 area_ratio_max 0.6877663 centroid_delta_max 1.0595517 mean_coverage_delta_max 0.29221907 max_coverage_delta 1 probe_wx_area 26 probe_gpu_area 9.078125 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 42 missing 0 status PASS
+issue_201_wx case 1280px-3x3 scale 2 anchors 6 area_ratio_min 0.55078125 area_ratio_max 0.6109375 centroid_delta_max 1.0984771 mean_coverage_delta_max 0.359375 max_coverage_delta 1 probe_wx_area 36 probe_gpu_area 17.5625 overlap_coverage 0 wx_antialiased_pixels 0 gpu_antialiased_pixels 84 missing 0 status FAIL
+issue_201_wx case 1280px-4x4 scale 2 anchors 6 area_ratio_min 0.6400463 area_ratio_max 0.7260417 centroid_delta_max 1.2000028 mean_coverage_delta_max 0.29450756 max_coverage_delta 1 probe_wx_area 36 probe_gpu_area 17.5625 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 44 missing 0 status PASS
+issue_201_wx case 1920px-3x3 scale 1 anchors 6 area_ratio_min 0.30412945 area_ratio_max 0.4018555 centroid_delta_max 1.4575746 mean_coverage_delta_max 0.36021206 max_coverage_delta 1 probe_wx_area 10 probe_gpu_area 4.09375 overlap_coverage 0 wx_antialiased_pixels 0 gpu_antialiased_pixels 50 missing 0 status FAIL
+issue_201_wx case 1920px-4x4 scale 1 anchors 6 area_ratio_min 0.5263158 area_ratio_max 0.6666667 centroid_delta_max 1.4510419 mean_coverage_delta_max 0.30555555 max_coverage_delta 1 probe_wx_area 10 probe_gpu_area 4.09375 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 0 missing 0 status FAIL
+issue_201_wx case 1920px-3x3 scale 1.25 anchors 6 area_ratio_min 0.4609375 area_ratio_max 0.5955882 centroid_delta_max 1.1843786 mean_coverage_delta_max 0.35375977 max_coverage_delta 1 probe_wx_area 18 probe_gpu_area 6 overlap_coverage 0 wx_antialiased_pixels 0 gpu_antialiased_pixels 36 missing 0 status FAIL
+issue_201_wx case 1920px-4x4 scale 1.25 anchors 6 area_ratio_min 0.49267578 area_ratio_max 0.6370355 centroid_delta_max 0.9911507 mean_coverage_delta_max 0.36076388 max_coverage_delta 1 probe_wx_area 18 probe_gpu_area 6 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 29 missing 0 status FAIL
+issue_201_wx case 1920px-3x3 scale 1.5 anchors 6 area_ratio_min 0.42689732 area_ratio_max 0.5426136 centroid_delta_max 1.095461 mean_coverage_delta_max 0.35659721 max_coverage_delta 1 probe_wx_area 26 probe_gpu_area 9.078125 overlap_coverage 0 wx_antialiased_pixels 0 gpu_antialiased_pixels 20 missing 0 status FAIL
+issue_201_wx case 1920px-4x4 scale 1.5 anchors 6 area_ratio_min 0.5613567 area_ratio_max 0.6877663 centroid_delta_max 1.2994518 mean_coverage_delta_max 0.2972624 max_coverage_delta 1 probe_wx_area 26 probe_gpu_area 9.078125 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 43 missing 0 status PASS
+issue_201_wx case 1920px-3x3 scale 2 anchors 6 area_ratio_min 0.50841343 area_ratio_max 0.6109375 centroid_delta_max 1.3054148 mean_coverage_delta_max 0.3834375 max_coverage_delta 1 probe_wx_area 36 probe_gpu_area 17.5625 overlap_coverage 0 wx_antialiased_pixels 0 gpu_antialiased_pixels 84 missing 0 status FAIL
+issue_201_wx case 1920px-4x4 scale 2 anchors 6 area_ratio_min 0.60635966 area_ratio_max 0.7260417 centroid_delta_max 1.402866 mean_coverage_delta_max 0.31163195 max_coverage_delta 1 probe_wx_area 36 probe_gpu_area 17.5625 overlap_coverage 1 wx_antialiased_pixels 0 gpu_antialiased_pixels 44 missing 0 status PASS
+issue_201_point_marker_validation FAIL native marker readback disagreed with the wxWidgets reference in 11 cases SDL 
+
+## tools/point_marker_gpu_time.py, three traces
+issue_201_gpu_time case dense-1920px-640-markers-639-lines frames 64 gpu_busy_p50_ns 103999 gpu_busy_p95_ns 105166
+issue_201_gpu_time case markers-128 frames 64 gpu_busy_p50_ns 66292 gpu_busy_p95_ns 67669
+issue_201_gpu_time case markers-512 frames 64 gpu_busy_p50_ns 77125 gpu_busy_p95_ns 79167
+issue_201_gpu_time case markers-1024 frames 64 gpu_busy_p50_ns 93624 gpu_busy_p95_ns 94877
+issue_201_gpu_time case markers-1365 frames 64 gpu_busy_p50_ns 109210 gpu_busy_p95_ns 112832
+issue_201_gpu_time case dense-1920px-640-markers-639-lines frames 64 gpu_busy_p50_ns 107793 gpu_busy_p95_ns 115208
+issue_201_gpu_time case markers-128 frames 64 gpu_busy_p50_ns 70292 gpu_busy_p95_ns 73624
+issue_201_gpu_time case markers-512 frames 64 gpu_busy_p50_ns 84750 gpu_busy_p95_ns 86709
+issue_201_gpu_time case markers-1024 frames 64 gpu_busy_p50_ns 100833 gpu_busy_p95_ns 107750
+issue_201_gpu_time case markers-1365 frames 64 gpu_busy_p50_ns 116250 gpu_busy_p95_ns 121000
+issue_201_gpu_time case dense-1920px-640-markers-639-lines frames 64 gpu_busy_p50_ns 103791 gpu_busy_p95_ns 105874
+issue_201_gpu_time case markers-128 frames 64 gpu_busy_p50_ns 66334 gpu_busy_p95_ns 68208
+issue_201_gpu_time case markers-512 frames 64 gpu_busy_p50_ns 76501 gpu_busy_p95_ns 77998
+issue_201_gpu_time case markers-1024 frames 64 gpu_busy_p50_ns 93458 gpu_busy_p95_ns 94668
+issue_201_gpu_time case markers-1365 frames 64 gpu_busy_p50_ns 107875 gpu_busy_p95_ns 109459
+
+## tools/wx_reference.sh draw cost (wxMemoryDC, 64 frames per scene)
+wx_reference_cost shapes=429 kind=ellipse scale=1.00 pixels=1280x40 frames=64 draw_p50_ns=4166417 draw_p95_ns=4934167
+wx_reference_cost shapes=429 kind=ellipse scale=1.00 pixels=1280x40 frames=64 draw_p50_ns=5888208 draw_p95_ns=7947125
+wx_reference_cost shapes=429 kind=ellipse scale=1.25 pixels=1600x50 frames=64 draw_p50_ns=5913208 draw_p95_ns=7736666
+wx_reference_cost shapes=429 kind=ellipse scale=1.25 pixels=1600x50 frames=64 draw_p50_ns=6229042 draw_p95_ns=6654292
+wx_reference_cost shapes=429 kind=ellipse scale=1.50 pixels=1920x60 frames=64 draw_p50_ns=6505833 draw_p95_ns=8718375
+wx_reference_cost shapes=429 kind=ellipse scale=1.50 pixels=1920x60 frames=64 draw_p50_ns=6400292 draw_p95_ns=7437042
+wx_reference_cost shapes=429 kind=ellipse scale=2.00 pixels=2560x80 frames=64 draw_p50_ns=6217834 draw_p95_ns=7154875
+wx_reference_cost shapes=429 kind=ellipse scale=2.00 pixels=2560x80 frames=64 draw_p50_ns=6771667 draw_p95_ns=7095542
+wx_reference_cost shapes=642 kind=ellipse scale=1.00 pixels=1920x40 frames=64 draw_p50_ns=6117250 draw_p95_ns=8974667
+wx_reference_cost shapes=642 kind=ellipse scale=1.00 pixels=1920x40 frames=64 draw_p50_ns=5544250 draw_p95_ns=5731416
+wx_reference_cost shapes=642 kind=ellipse scale=1.25 pixels=2400x50 frames=64 draw_p50_ns=8563875 draw_p95_ns=9090458
+wx_reference_cost shapes=642 kind=ellipse scale=1.25 pixels=2400x50 frames=64 draw_p50_ns=9104708 draw_p95_ns=9232917
+wx_reference_cost shapes=642 kind=ellipse scale=1.50 pixels=2880x60 frames=64 draw_p50_ns=8754583 draw_p95_ns=9008125
+wx_reference_cost shapes=642 kind=ellipse scale=1.50 pixels=2880x60 frames=64 draw_p50_ns=9453458 draw_p95_ns=9666709
+wx_reference_cost shapes=642 kind=ellipse scale=2.00 pixels=3840x80 frames=64 draw_p50_ns=9253750 draw_p95_ns=9485250
+wx_reference_cost shapes=642 kind=ellipse scale=2.00 pixels=3840x80 frames=64 draw_p50_ns=10210166 draw_p95_ns=10563542

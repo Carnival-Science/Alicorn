@@ -22,12 +22,19 @@
 //   wx_reference 1 <wx version> <logical_w> <logical_h> <scale> <px_w> <px_h>
 //   <bg r> <bg g> <bg b> <file>
 //
+// The defaults reproduce the Windows capture: device-pixel rects, no pen. On
+// macOS Audacity instead draws in logical coordinates on a content-scaled
+// backing, with its 1px sample pen selected and graphics-context antialiasing
+// off (WaveformView::Draw), so `tools/wx_reference.sh` passes
+// --logical-coordinates --outline --no-antialias.
+//
 // The tool also times the draw loop and prints p50/p95 per-frame costs so the
 // "wx path" half of the repaint-cost comparison is measured on the same
 // machine.
 
 #include <wx/wx.h>
 #include <wx/dcmemory.h>
+#include <wx/graphics.h>
 #include <wx/image.h>
 
 #include <algorithm>
@@ -138,7 +145,13 @@ static long long percentile(std::vector<long long> values, double p) {
     return values[index - 1];
 }
 
-static void draw_scene(wxDC& dc, const Scene& scene) {
+struct Options {
+    bool logical_coordinates = false;
+    bool outline = false;
+    bool antialias = true;
+};
+
+static void draw_scene(wxDC& dc, const Scene& scene, const Options& options) {
     dc.SetBackground(wxBrush(wxColour(scene.bg_r, scene.bg_g, scene.bg_b)));
     dc.Clear();
     dc.SetPen(*wxTRANSPARENT_PEN);
@@ -148,13 +161,15 @@ static void draw_scene(wxDC& dc, const Scene& scene) {
     // Scaling the DC instead would also scale wxMSW's internal `+1` ellipse
     // box padding, which is not a property any host can observe.
     for (const Shape& shape : scene.shapes) {
-        double x = std::floor(shape.x * scene.scale + 0.5);
-        double y = std::floor(shape.y * scene.scale + 0.5);
-        double w = std::floor(shape.w * scene.scale + 0.5);
-        double h = std::floor(shape.h * scene.scale + 0.5);
+        const double scale = options.logical_coordinates ? 1.0 : scene.scale;
+        double x = std::floor(shape.x * scale + 0.5);
+        double y = std::floor(shape.y * scale + 0.5);
+        double w = std::floor(shape.w * scale + 0.5);
+        double h = std::floor(shape.h * scale + 0.5);
         if (w < 1) w = 1;
         if (h < 1) h = 1;
         dc.SetBrush(wxBrush(wxColour(shape.r, shape.g, shape.b)));
+        if (options.outline) dc.SetPen(wxPen(wxColour(shape.r, shape.g, shape.b)));
         wxRect rect((int)x, (int)y, (int)w, (int)h);
         if (shape.kind == Shape::Ellipse) dc.DrawEllipse(rect);
         else dc.DrawRectangle(rect);
@@ -170,12 +185,16 @@ public:
     int run() {
         int status = 0;
         for (int index = 1; index < argc; ++index) {
-            std::string argument = argv[index];
+            const std::string argument = wxString(argv[index]).ToStdString();
             if (argument.rfind("--scene=", 0) == 0) scene_path = argument.substr(8);
             else if (argument.rfind("--out=", 0) == 0) output_prefix = argument.substr(6);
             else if (argument.rfind("--repeat=", 0) == 0) repeat = std::atoi(argument.c_str() + 9);
+            else if (argument == "--logical-coordinates") options.logical_coordinates = true;
+            else if (argument == "--outline") options.outline = true;
+            else if (argument == "--no-antialias") options.antialias = false;
             else if (argument == "--help") {
-                std::printf("usage: wx_reference --scene=<file> --out=<prefix> [--repeat=N]\n");
+                std::printf("usage: wx_reference --scene=<file> --out=<prefix> [--repeat=N]"
+                            " [--logical-coordinates] [--outline] [--no-antialias]\n");
                 return 0;
             } else {
                 std::fprintf(stderr, "wx_reference: unknown argument '%s'\n", argument.c_str());
@@ -191,7 +210,17 @@ public:
 
         const int px_w = std::max(1, (int)std::floor(scene.logical_width * scene.scale + 0.5));
         const int px_h = std::max(1, (int)std::floor(scene.logical_height * scene.scale + 0.5));
-        wxBitmap bitmap(px_w, px_h, 24);
+        wxBitmap bitmap;
+        if (options.logical_coordinates) {
+#ifdef __WXOSX__
+            bitmap.CreateScaled(scene.logical_width, scene.logical_height, 24, scene.scale);
+#else
+            std::fprintf(stderr, "wx_reference: --logical-coordinates is only used on macOS\n");
+            return 2;
+#endif
+        } else {
+            bitmap.Create(px_w, px_h, 24);
+        }
         if (!bitmap.IsOk()) {
             std::fprintf(stderr, "wx_reference: bitmap allocation failed\n");
             return 3;
@@ -204,19 +233,26 @@ public:
             std::fprintf(stderr, "wx_reference: memory DC selection failed\n");
             return 3;
         }
+        if (!options.antialias) {
+            wxGraphicsContext* graphics = dc.GetGraphicsContext();
+            if (!graphics || !graphics->SetAntialiasMode(wxANTIALIAS_NONE)) {
+                std::fprintf(stderr, "wx_reference: this wxDC cannot disable antialiasing\n");
+                return 3;
+            }
+        }
         if (repeat < 1) repeat = 1;
         // Warm up GDI/bitmap state so the first iteration is not mistaken for
         // steady-state wx drawing cost.
-        draw_scene(dc, scene);
+        draw_scene(dc, scene, options);
         for (int iteration = 0; iteration < repeat; ++iteration) {
             const long long started = now_ns();
-            draw_scene(dc, scene);
+            draw_scene(dc, scene, options);
             frame_ns.push_back(now_ns() - started);
         }
         dc.SelectObject(wxNullBitmap);
 
         wxImage image = bitmap.ConvertToImage();
-        if (!image.IsOk() || image.HasAlpha()) {
+        if (!image.IsOk() || image.HasAlpha() || image.GetWidth() != px_w || image.GetHeight() != px_h) {
             std::fprintf(stderr, "wx_reference: unexpected converted image\n");
             return 3;
         }
@@ -260,6 +296,7 @@ public:
 private:
     std::string scene_path;
     std::string output_prefix;
+    Options options;
     int repeat = 64;
 };
 

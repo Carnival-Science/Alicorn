@@ -2733,7 +2733,10 @@ system file drops or arbitrary MIME payloads.
   Marker centers and diameters are
   surface-local logical units; native SDL_GPU renders each marker from a
   six-vertex masked quad, while ordinary filled circles retain their existing
-  tessellation quality. Rectangles paint in supplied order, before segments,
+  tessellation quality. One payload holds at most 1,365 markers. A host
+  reproducing wxWidgets ellipses must account for the platform's pen: see the
+  [macOS marker mapping](validation/issue-201-markers-macos-2026-12-07.md#the-pen-changes-the-marker-size-on-macos).
+  Rectangles paint in supplied order, before segments,
   the connected stroke, circles, and point markers. All geometry types share
   the `GPU_SURFACE_MAX_VERTICES` budget. The corresponding versioned rectangle,
   marker, and stroke-path APIs provide latest-wins ordering for asynchronous
