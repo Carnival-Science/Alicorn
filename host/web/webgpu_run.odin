@@ -361,6 +361,9 @@ browser_webgpu_run_device_callback :: proc "c" (
 			host.accessibility_root_id,
 		)
 	}
+	if app_result == .Ok {
+		_ = alicorn.hosted_runtime_set_text_clipboard(&host.application.hosted, browser_webgpu_run_clipboard_service(host))
+	}
 	if app_result != .Ok {
 		if !host.recovery_active { host.failure = .Presenter }
 		if host.recovery_active {

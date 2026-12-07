@@ -2297,6 +2297,7 @@ Retained_After_Frame_Callback :: struct {
 }
 
 Runtime :: struct {
+	text_clipboard: Text_Field_Clipboard,
 	persistent_backing_allocator: mem.Allocator,
 	persistent_allocator:      mem.Allocator,
 	scratch_backing_allocator: mem.Allocator,

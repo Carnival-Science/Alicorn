@@ -176,6 +176,7 @@ run_application_loop :: proc(
 		application_instance.on_start(application_instance.state, application_waker)
 	}
 
+	alicorn.text_field_clipboard_bind_native(rt, native_clipboard_service(), rawptr(&application_instance), native_text_clipboard_change)
 	platform_text := ""
 	start := time.now()
 	window_flags := sdl3.GetWindowFlags(window)

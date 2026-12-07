@@ -31,6 +31,9 @@ on:
       - 'tools/test_odin_wgpu_js_patch.js'
       - 'tools/test_sdl_gpu_without_wgpu_native.ps1'
       - 'tools/webgpu_browser_smoke.js'
+      - 'tools/test_web_text_editing.js'
+      - 'tests/fixtures/web_text_editing/**'
+      - 'text_interaction/**'
       - 'tools/setup_linux_odin.sh'
       - 'tools/setup_linux_wgpu_native.sh'
       - 'tools/setup_macos_odin.sh'
@@ -64,6 +67,9 @@ on:
       - 'tools/test_odin_wgpu_js_patch.js'
       - 'tools/test_sdl_gpu_without_wgpu_native.ps1'
       - 'tools/webgpu_browser_smoke.js'
+      - 'tools/test_web_text_editing.js'
+      - 'tests/fixtures/web_text_editing/**'
+      - 'text_interaction/**'
       - 'tools/setup_linux_odin.sh'
       - 'tools/setup_linux_wgpu_native.sh'
       - 'tools/setup_macos_odin.sh'
@@ -145,6 +151,16 @@ jobs:
           node tools/webgpu_browser_smoke.js | tee "$RUNNER_TEMP/webgpu-browser-run.txt"
           grep -Fq 'PASS via' "$RUNNER_TEMP/webgpu-browser-run.txt"
           grep -Fq 'browser adapter classification' "$RUNNER_TEMP/webgpu-browser-run.txt"
+
+      - name: Text editing through real browser events
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh tests/fixtures/web_text_editing/build.sh
+          export NODE_PATH="$RUNNER_TEMP/playwright/node_modules"
+          export CHROME_BIN="$(node -p "require('playwright').chromium.executablePath()")"
+          export CHROME_ARGS="--no-sandbox --disable-gpu-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --enable-features=Vulkan --disable-vulkan-surface --use-angle=swiftshader --use-webgpu-adapter=swiftshader"
+          node tools/test_web_text_editing.js
 
       - name: Summarize browser adapter and readback result
         if: always()

@@ -456,6 +456,13 @@ native_dispatch_text_change :: proc(
 	}
 }
 
+// native_text_clipboard_change delivers a Text_Field cut or paste to the
+// application through the same call as a keyboard edit.
+native_text_clipboard_change :: proc(data: rawptr, rt: ^alicorn.Runtime, change: alicorn.Text_Change) {
+	application := cast(^Application)data
+	native_dispatch_text_change(nil, application, rt, change)
+}
+
 native_text_modifier :: proc(mod: sdl3.Keymod, mask: sdl3.Keymod) -> bool {
 	return (mod & mask) != sdl3.Keymod{}
 }
@@ -464,51 +471,31 @@ native_text_primary_modifier :: proc(mod: sdl3.Keymod) -> bool {
 	return sdl_host.text_primary_modifier_from_sdl(mod)
 }
 
-native_text_word_modifier :: proc(mod: sdl3.Keymod) -> bool {
-	return sdl_host.text_word_modifier_from_sdl(mod)
-}
-
-native_text_apply_key_edit :: proc(
-	rt: ^alicorn.Runtime,
-	node: alicorn.Node_ID,
-	kind: alicorn.Text_Edit_Kind,
-	word: bool,
-	app_text: ^string,
-	application: ^Application,
-	telemetry: ^Native_Text_Event_Telemetry = nil,
-) -> bool {
-	event := Application_Text_Key_Event{key=.Backspace if kind == .Backspace else .Delete}
-	if word {
-		event.key = .Delete_Word_Backward if kind == .Backspace else .Delete_Word_Forward
-	}
-	result, change := alicorn.application_route_text_field_key(rt, node, event)
-	if result != .Edit { return false }
-	if telemetry != nil { telemetry.text_edit_key_events += 1 }
-	native_dispatch_text_change(app_text, application, rt, change, telemetry)
-	return true
-}
-
-native_text_apply_key_navigation :: proc(
+// native_text_apply_key routes one editing key through the shared Text_Field
+// path that hosted surfaces and testui use, so every host edits alike.
+native_text_apply_key :: proc(
 	rt: ^alicorn.Runtime,
 	node: alicorn.Node_ID,
 	key: sdl3.Keycode,
 	mod: sdl3.Keymod,
+	app_text: ^string,
+	application: ^Application,
 	telemetry: ^Native_Text_Event_Telemetry = nil,
 ) -> bool {
 	field, ok := rt.nodes[node]
 	if !ok || !field.active || field.kind != .Text_Field || field.composition.active { return false }
-	if key == sdl3.K_A && native_text_primary_modifier(mod) {
-		_ = alicorn.set_text_selection(rt, node, 0, len(field.text))
-		if telemetry != nil { telemetry.text_selection_key_events += 1 }
-		return true
-	}
 	event, mapped := native_application_text_key_event(key, mod)
 	if !mapped { return false }
-	result, _ := alicorn.application_route_text_field_key(rt, node, event)
-	if result != .Navigation { return false }
+	result, change := alicorn.application_route_text_field_key(rt, node, event)
+	if result == .Unhandled { return false }
+	if result == .Edit {
+		if telemetry != nil { telemetry.text_edit_key_events += 1 }
+		native_dispatch_text_change(app_text, application, rt, change, telemetry)
+		return true
+	}
 	if telemetry != nil {
 		telemetry.text_navigation_key_events += 1
-		if event.shift { telemetry.text_selection_key_events += 1 }
+		if event.shift || event.key == .Select_All { telemetry.text_selection_key_events += 1 }
 		if event.key == .Word_Left || event.key == .Word_Right { telemetry.text_word_key_events += 1 }
 	}
 	return true

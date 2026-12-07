@@ -386,6 +386,8 @@ focus :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 		return true
 	}
 	tooltip_dismiss(rt)
+	// A cut or paste belongs to the field that asked for it.
+	text_field_clipboard_cancel(rt)
 	if previous != 0 {
 		if old, old_ok := rt.nodes[previous]; old_ok && clear_text_composition(old, rt.persistent_allocator) {
 			invalidate_interaction_paint(rt, previous, "text composition canceled on focus loss")
@@ -1033,6 +1035,23 @@ process_text_command :: proc(rt: ^Runtime, id: Node_ID, command: Text_Command) -
 			node.selection_focus = Text_Position{end, .Trailing}
 			return process_text_edit(rt, id, Text_Edit{.Delete, ""})
 		}
+	case .Delete_Line_Backward, .Delete_Line_Forward:
+		if node.selection_anchor.byte != node.selection_focus.byte {
+			return process_text_edit(rt, id, Text_Edit{.Backspace, ""})
+		}
+		caret := grapheme_floor_boundary(node.text, node.caret.byte)
+		line := text_selection.text_selection_line_range_at(node.text, caret)
+		start, end := caret, caret
+		if command == .Delete_Line_Backward {
+			start = line.start
+			if start == caret { return process_text_edit(rt, id, Text_Edit{.Backspace, ""}) }
+		} else {
+			end = line.end
+			if end <= caret { return process_text_edit(rt, id, Text_Edit{.Delete, ""}) }
+		}
+		node.selection_anchor = Text_Position{start, .Leading}
+		node.selection_focus = Text_Position{end, .Trailing}
+		return process_text_edit(rt, id, Text_Edit{.Delete, ""})
 	}
 	return change
 }

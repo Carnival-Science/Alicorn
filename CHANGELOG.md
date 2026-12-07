@@ -41,6 +41,23 @@ changelogs.
 
 ### Fixed
 
+- **Text_Field editing parity ([#293](https://github.com/Carnival-Science/Alicorn/issues/293)).**
+  The browser host now detects the platform (it always reported `.Other`, so Macs
+  got Windows conventions) and counts multi-clicks. Line deletion, including
+  Command+Backspace, and Select All work through the one text-field path every
+  host uses. `Line_Start`/`Line_End` stop at line breaks. A scope's
+  `text_preempt_keys` no longer takes Control, Alt or Super chords on
+  Left/Right/Home/End from a built-in field.
+- **Text_Field copy, cut and paste ([#294](https://github.com/Carnival-Science/Alicorn/issues/294)).**
+  A refused or stale clipboard operation never changes text, and each accepted
+  edit reaches the application once. Pasted line breaks become spaces.
+- **Browser clipboard completions.** The host script passed the Odin context as
+  the first argument instead of the last, so no browser clipboard request,
+  including application requests, ever completed.
+- **Source compatibility.** `Application_Text_Navigation_Key` gains
+  `Select_All`, `Copy`, `Cut` and `Paste`, and `Text_Command` gains
+  `Delete_Line_Backward` and `Delete_Line_Forward`. Exhaustive switches over
+  either enum need the new cases.
 - **Themeable Split dividers ([#272](https://github.com/Carnival-Science/Alicorn/issues/272)).**
   `split_divider` now resolves its resting color from the active theme's
   `Border` role, with optional semantic-role or explicit-color overrides.
