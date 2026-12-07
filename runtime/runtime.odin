@@ -2331,6 +2331,9 @@ Runtime :: struct {
 	motion_generation_sequence: u64,
 	motion_time: Motion_Time,
 	motion_clock_initialized: bool,
+	// The newest timestamp at which every retained response was sampled.
+	motion_sampled: bool,
+	motion_sampled_at: Motion_Time,
 	motion_clock_source: Motion_Clock_Source,
 	controlled_text_fields: map[Node_ID]Controlled_Text_Field_State,
 	// Interaction scopes are replaced atomically at description boundaries.

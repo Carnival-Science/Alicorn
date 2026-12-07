@@ -1056,3 +1056,29 @@ test_motion_diagnostic_velocity_matches_last_presented_sample_time :: proc(t: ^t
 		current_analytic_opacity.velocity != after_clock_advance.opacity.velocity.x,
 		"the regression must distinguish both presentation velocities from newer analytic clock samples")
 }
+
+@(test)
+test_retargets_at_one_timestamp_sample_other_owners_once :: proc(t: ^testing.T) {
+	rt := continuity_test_runtime()
+	defer destroy_runtime(&rt)
+	_, items := continuity_test_build(&rt, {order={1, 2, 3, 4}})
+	config := DEFAULT_MOTION_THEME_POLICY.translation
+	handles: [4]Motion_Owner_Handle
+	for value in 0..<4 {
+		handles[value], _ = motion_owner_begin(&rt, items[u64(value+1)])
+	}
+	// Diagnostics are allocated lazily; create them before counting samples.
+	testing.expect(t, motion_target_translation(&rt, handles[0], {1, 0}, config, .Snap, 0) == .Ok, "warm up")
+	before := motion_diagnostics_stats(&rt).sample_ticks
+	for handle in handles {
+		testing.expect(t, motion_target_translation(&rt, handle, {20, 0}, config, .Settle, 10_000_000) == .Ok, "target")
+	}
+	testing.expect(t, motion_diagnostics_stats(&rt).sample_ticks == before+1,
+		"retargets sharing a timestamp sample the window once")
+	_ = motion_tick(&rt, 30_000_000)
+	moving := continuity_test_offset(&rt, items[1])[0]
+	testing.expect(t, moving > 0 && moving < 20, "responses advance on the next tick")
+	testing.expect(t, motion_target_translation(&rt, handles[1], {40, 0}, config, .Settle, 50_000_000) == .Ok, "later target")
+	testing.expect(t, continuity_test_offset(&rt, items[1])[0] > moving,
+		"a retarget at a new timestamp still samples every owner")
+}

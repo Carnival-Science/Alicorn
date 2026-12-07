@@ -1104,7 +1104,7 @@ motion_target_opacity :: proc(
 		if record_diagnostics { return motion_diagnostic_failure(rt, handle.node, .Time_Rewound, event_source, cause, "motion opacity") }
 		return .Time_Rewound
 	}
-	preflight := motion_tick(rt, at)
+	preflight := motion_sample_once(rt, at)
 	if preflight.status != .Ok {
 		if record_diagnostics && preflight.status == .Time_Rewound {
 			return motion_diagnostic_failure(rt, handle.node, preflight.status, event_source, cause, "motion opacity")
@@ -1204,7 +1204,7 @@ motion_target_surface_color :: proc(
 		if record_diagnostics { return motion_diagnostic_failure(rt, handle.node, .Time_Rewound, event_source, cause, "motion surface color") }
 		return .Time_Rewound
 	}
-	preflight := motion_tick(rt, at)
+	preflight := motion_sample_once(rt, at)
 	if preflight.status != .Ok {
 		if record_diagnostics && preflight.status == .Time_Rewound {
 			return motion_diagnostic_failure(rt, handle.node, preflight.status, event_source, cause, "motion surface color")
@@ -1291,7 +1291,7 @@ motion_target_translation :: proc(
 		if record_diagnostics { return motion_diagnostic_failure(rt, handle.node, .Time_Rewound, event_source, cause, "motion translation") }
 		return .Time_Rewound
 	}
-	preflight := motion_tick(rt, at)
+	preflight := motion_sample_once(rt, at)
 	if preflight.status != .Ok {
 		if record_diagnostics && preflight.status == .Time_Rewound {
 			return motion_diagnostic_failure(rt, handle.node, preflight.status, event_source, cause, "motion translation")
@@ -1551,6 +1551,19 @@ motion_sample_validate :: proc(state: Motion_Retained_Owner, at: Motion_Time) ->
 	return .Ok
 }
 
+// motion_sample_once brings every response up to `at` before a retarget. A
+// timestamp that has already been sampled is not sampled again: otherwise each
+// retarget would revisit every owner, so declaring many targets in one
+// description, or dragging while other motion runs, would scale with the
+// product of the two.
+@(private)
+motion_sample_once :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
+	if rt != nil && rt.motion_sampled && rt.motion_sampled_at == at && rt.motion_time == at {
+		return Motion_Tick_Result{status=.Ok}
+	}
+	return motion_tick(rt, at)
+}
+
 // motion_tick samples every active retained response at one injected time.
 // It is all-or-nothing on errors, schedules a presentation-only frame when a
 // visible value changes, and reports active responses without certified
@@ -1595,6 +1608,8 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 	result := Motion_Tick_Result{status=.Ok}
 	rt.motion_time = at
 	rt.motion_clock_initialized = true
+	rt.motion_sampled = true
+	rt.motion_sampled_at = at
 	released: [MOTION_RETAINED_MAX_OWNERS]Node_ID
 	released_count := 0
 	if rt.motion_owners != nil {
