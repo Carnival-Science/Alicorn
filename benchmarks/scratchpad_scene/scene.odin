@@ -730,3 +730,66 @@ field_text_for_typing :: proc(scene: ^Scene) -> string {
 	}
 	return string(scene.field_text[:write])
 }
+
+// A timing from a scene that did not realize its content looks like any other
+// timing. Harnesses therefore check the realized scene and fail the run.
+
+// visible_count counts the retained paint commands of one kind that cover at
+// least part of the viewport.
+visible_count :: proc(rt: ^alicorn.Runtime, is_kind: proc(command: alicorn.Paint_Command) -> bool) -> int {
+	view, ok := alicorn.paint_display_list(rt)
+	if !ok { return 0 }
+	count := 0
+	for command in view.commands {
+		if is_kind(command) && command_covers(command, rt.viewport) { count += 1 }
+	}
+	return count
+}
+
+command_covers :: proc(command: alicorn.Paint_Command, area: alicorn.Rect) -> bool {
+	x0 := max(command.bounds.x+command.translation[0], command.clip.x, area.x)
+	y0 := max(command.bounds.y+command.translation[1], command.clip.y, area.y)
+	x1 := min(command.bounds.x+command.translation[0]+command.bounds.w, command.clip.x+command.clip.w, area.x+area.w)
+	y1 := min(command.bounds.y+command.translation[1]+command.bounds.h, command.clip.y+command.clip.h, area.y+area.h)
+	return x1 > x0 && y1 > y0
+}
+
+// scene_check reports why the realized scene is not the workload described at
+// the top of this file, or "" when it is.
+scene_check :: proc(scene: ^Scene, rt: ^alicorn.Runtime) -> string {
+	for line in scene.lines[:12] {
+		if strings.contains(line, "%!") { return "an editor line is misformatted" }
+	}
+	if reason := scene_check_list(rt, scene.editor_list_id, scene.editor_first, scene.editor_last, EDITOR_ROW_HEIGHT); reason != "" {
+		return fmt.tprintf("editor list %s", reason)
+	}
+	if reason := scene_check_list(rt, scene.tree_list_id, scene.tree_first, scene.tree_last, TREE_ROW_HEIGHT); reason != "" {
+		return fmt.tprintf("tree list %s", reason)
+	}
+	if scene.interaction == .Scroll && scene.step > 0 && alicorn.scroll_region_offset(rt, scene.editor_list_id) <= 0 {
+		return "scroll interaction did not move the editor"
+	}
+	return ""
+}
+
+scene_check_list :: proc(rt: ^alicorn.Runtime, id: alicorn.Node_ID, first, last: int, row_height: f32) -> string {
+	info, found := alicorn.node_info(rt, id)
+	if !found { return "is not retained" }
+	if info.bounds.h < SCRATCHPAD_HEIGHT/2 {
+		return fmt.tprintf("is only %v points tall", info.bounds.h)
+	}
+	if f32(last-first)*row_height < info.bounds.h {
+		return fmt.tprintf("realized %v rows, too few for %v points", last-first, info.bounds.h)
+	}
+	view, ok := alicorn.paint_display_list(rt)
+	if !ok { return "has no display list" }
+	painted := 0
+	for command in view.commands {
+		if alicorn.paint_command_is_text(command) && command_covers(command, info.bounds) { painted += 1 }
+	}
+	// The edited line can be empty, so allow one row without text.
+	if painted < int(info.bounds.h/row_height)-1 {
+		return fmt.tprintf("painted only %v text runs", painted)
+	}
+	return ""
+}

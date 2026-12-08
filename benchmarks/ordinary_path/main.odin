@@ -79,6 +79,11 @@ run_interaction :: proc(interaction: scratchpad.Interaction, turns, warmup: int)
 		_ = testui.step(&handle, testui.Input{kind=.Time_Advance, delta_ns=1_000_000})
 	}
 
+	if reason := scratchpad.scene_check(&app.scene, handle.runtime); reason != "" {
+		fmt.eprintln("ordinary path benchmark: workload", interaction, reason)
+		return false
+	}
+
 	total := turns+warmup
 	wall := make([]u64, turns)
 	defer delete(wall)
@@ -87,7 +92,10 @@ run_interaction :: proc(interaction: scratchpad.Interaction, turns, warmup: int)
 	defer for stage in alicorn.Runtime_Timing_Stage { delete(stages[stage]) }
 	work_sum: testui.Turn_Work
 	for turn in 0..<total {
-		_ = scratchpad.scene_apply_step(&app.scene, handle.runtime, u64(turn+1))
+		if !scratchpad.scene_apply_step(&app.scene, handle.runtime, u64(turn+1)) && interaction != .Idle {
+			fmt.eprintln("ordinary path benchmark: interaction did not apply", interaction, turn)
+			return false
+		}
 		started := time.tick_now()
 		status = testui.step(&handle, testui.Input{kind=.Time_Advance, delta_ns=8_333_333})
 		elapsed := u64(time.duration_nanoseconds(time.tick_since(started)))
@@ -107,6 +115,10 @@ run_interaction :: proc(interaction: scratchpad.Interaction, turns, warmup: int)
 		work_sum.layout_nodes_visited += work.layout_nodes_visited
 		work_sum.paint_nodes_visited += work.paint_nodes_visited
 		work_sum.text_shape_requests += work.text_shape_requests
+	}
+	if reason := scratchpad.scene_check(&app.scene, handle.runtime); reason != "" {
+		fmt.eprintln("ordinary path benchmark: workload", interaction, reason)
+		return false
 	}
 	slice.sort(wall)
 	for stage in alicorn.Runtime_Timing_Stage { slice.sort(stages[stage]) }
@@ -202,6 +214,11 @@ run_rows :: proc(count: int, scenario: Rows_Scenario, turns, warmup: int) -> boo
 		paint_sum += rt.stats.paint_nodes_visited-before.paint_nodes_visited
 		shape_sum += rt.stats.text_shape_requests-before.text_shape_requests
 		described_sum += rt.stats.descriptions_emitted-before.descriptions_emitted
+	}
+	painted := scratchpad.visible_count(&rt, alicorn.paint_command_is_text)
+	if len(rt.nodes) < 2*count || painted < 30 {
+		fmt.eprintln("ordinary path benchmark: rows workload", count, scenario, "nodes", len(rt.nodes), "painted", painted)
+		return false
 	}
 	slice.sort(wall)
 	for stage in alicorn.Runtime_Timing_Stage { slice.sort(stages[stage]) }
@@ -335,6 +352,12 @@ run_mixer :: proc(scenario: Mixer_Scenario, turns, warmup: int) -> bool {
 		paint_sum += rt.stats.paint_nodes_visited-before.paint_nodes_visited
 		shape_sum += rt.stats.text_shape_requests-before.text_shape_requests
 		described_sum += rt.stats.descriptions_emitted-before.descriptions_emitted
+	}
+	// Each strip shows its name, mute and solo labels.
+	painted := scratchpad.visible_count(&rt, alicorn.paint_command_is_text)
+	if painted < 3*MIXER_STRIPS {
+		fmt.eprintln("ordinary path benchmark: mixer workload", scenario, "painted", painted)
+		return false
 	}
 	slice.sort(wall)
 	for stage in alicorn.Runtime_Timing_Stage { slice.sort(stages[stage]) }

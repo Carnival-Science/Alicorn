@@ -41,6 +41,13 @@ p50/p95/p99 stage attribution. Every scenario accepts `--workload=<name>`,
 `--frames=<n>`, `--items=<n>`, `--smoke`, and `--smoke-hold-ms=<n>`. The WebGPU
 paths additionally accept `--timings`; the harness always passes it.
 
+A run exits with `FAIL workload` instead of reporting timings when the scene did
+not realize, or when a driven scenario described fewer frames than planned. A
+hosted WebGPU `--smoke` run can close before its driver finishes, so pass
+`--smoke-hold-ms` (the runners use 1200). On macOS the hosted WebGPU
+`multiwindow` run currently fails: the host reports
+`secondary runtime step failed` and the second window never renders.
+
 Baseline record:
 [`docs/validation/issue-229-phase1-baseline-2026-11-21.md`](../../docs/validation/issue-229-phase1-baseline-2026-11-21.md).
 

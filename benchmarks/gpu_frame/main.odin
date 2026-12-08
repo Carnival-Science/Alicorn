@@ -13,6 +13,8 @@ package main
 // "damage_floor" is the least a damage-region repaint could cost (issue #170):
 // the smallest surface drawn over a persistent frame, then a full-target blit.
 //
+// A run fails if its scene did not realize the workload it is named for.
+//
 //   gpu_frame --interaction=unchanged|typing|selection|scroll|tabs|dense|mixed|damage_floor
 //             [--scale=2] [--frames=120] [--readback=PATH]
 
@@ -166,6 +168,31 @@ smallest_surface :: proc(display: []alicorn.Paint_Command) -> int {
 	return found
 }
 
+check_workload :: proc(app: ^App, rt: ^alicorn.Runtime) {
+	reason := ""
+	switch app.kind {
+	case .Scratchpad:
+		reason = scratchpad.scene_check(&app.scene, rt)
+	case .Dense:
+		if painted := scratchpad.visible_count(rt, alicorn.paint_command_is_text); painted != len(app.rows) {
+			reason = fmt.tprintf("dense painted %v of %v rows", painted, len(app.rows))
+		}
+	case .Mixed:
+		geometry := scratchpad.visible_count(rt, alicorn.paint_command_is_geometry)
+		icons := scratchpad.visible_count(rt, alicorn.paint_command_is_icon)
+		images := scratchpad.visible_count(rt, alicorn.paint_command_is_image)
+		text := scratchpad.visible_count(rt, alicorn.paint_command_is_text)
+		bands := len(app.geometry)
+		if geometry != bands || icons != 2*bands || images != 2*bands || text < 2*bands {
+			reason = fmt.tprintf("mixed painted geometry %v icons %v images %v text %v", geometry, icons, images, text)
+		}
+	}
+	if reason != "" {
+		fmt.eprintln("gpu_frame", "FAIL", "workload", reason)
+		os.exit(1)
+	}
+}
+
 percentile :: proc(values: []i64, fraction: f64) -> i64 {
 	slice.sort(values)
 	return values[int(fraction*f64(len(values)-1))]
@@ -257,7 +284,7 @@ main :: proc() {
 	for index in 0..<WARMUP+frames {
 		if !unchanged {
 			if kind == .Scratchpad {
-				_ = scratchpad.scene_apply_step(&app.scene, rt, u64(index))
+				if !scratchpad.scene_apply_step(&app.scene, rt, u64(index)) { fail("interaction did not apply") }
 			} else {
 				app.selected = index % len(app.rows)
 				alicorn.invalidate_root(rt, "move selection")
@@ -275,7 +302,10 @@ main :: proc() {
 			if at < 0 { fail("no surface to repaint") }
 			drawn = view.commands[at:at+1]
 		}
-		if index == WARMUP { before = stage_counters(&text, &solid) }
+		if index == WARMUP {
+			check_workload(&app, rt)
+			before = stage_counters(&text, &solid)
+		}
 
 		command := sdl3.AcquireGPUCommandBuffer(device)
 		if command == nil { fail("command buffer") }
@@ -319,6 +349,7 @@ main :: proc() {
 		}
 	}
 
+	check_workload(&app, rt)
 	after := stage_counters(&text, &solid)
 	total: i64
 	for value in encode { total += value }
