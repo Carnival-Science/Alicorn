@@ -171,19 +171,27 @@ native_icon_build :: proc(renderer: ^Native_Icon_Renderer, display: []alicorn.Pa
 }
 
 native_icon_render_batch :: proc(renderer: ^Native_Icon_Renderer, command: ^sdl3.GPUCommandBuffer, target: ^sdl3.GPUTexture, target_w, target_h: sdl3.Uint32, draws: []Native_Icon_Draw) -> bool {
+    frame := Native_Frame_Pass{command=command, target=target}
+    defer native_frame_pass_close(&frame)
+    pass := native_frame_pass_open(&frame)
+    if pass == nil { return false }
+    native_icon_encode_batch(renderer, command, pass, target_w, target_h, draws)
+    return true
+}
+
+native_icon_encode_batch :: proc(renderer: ^Native_Icon_Renderer, command: ^sdl3.GPUCommandBuffer, pass: ^sdl3.GPURenderPass, target_w, target_h: sdl3.Uint32, draws: []Native_Icon_Draw) {
     has_draw := false
     for draw in draws { if draw.vertex_count > 0 { has_draw = true; break } }
-    if !has_draw { return true }
+    if !has_draw { return }
     uniforms := Native_Text_Uniforms{
         proj_view=[4][4]f32{{2/f32(target_w),0,0,0},{0,-2/f32(target_h),0,0},{0,0,1,0},{-1,1,0,1}},
         model=[4][4]f32{{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,0,0,1}},
     }
     sdl3.PushGPUVertexUniformData(command, 0, &uniforms, sdl3.Uint32(size_of(Native_Text_Uniforms)))
-    target_info := sdl3.GPUColorTargetInfo{texture=target, load_op=.LOAD, store_op=.STORE}
-    pass := sdl3.BeginGPURenderPass(command, &target_info, 1, nil)
-    if pass == nil { return false }
     sdl3.BindGPUGraphicsPipeline(pass, renderer.pipeline)
     sdl3.SetGPUViewport(pass, sdl3.GPUViewport{0,0,f32(target_w),f32(target_h),0,1})
+    // Quads are clipped when built, so undo the previous run's scissor.
+    sdl3.SetGPUScissor(pass, sdl3.Rect{0, 0, c.int(target_w), c.int(target_h)})
     binding := sdl3.GPUBufferBinding{buffer=renderer.vertex_buffer}
     sdl3.BindGPUVertexBuffers(pass, 0, &binding, 1)
     previous_page := -1
@@ -196,6 +204,4 @@ native_icon_render_batch :: proc(renderer: ^Native_Icon_Renderer, command: ^sdl3
         }
         sdl3.DrawGPUPrimitives(pass, draw.vertex_count, 1, draw.first_vertex, 0)
     }
-    sdl3.EndGPURenderPass(pass)
-    return true
 }

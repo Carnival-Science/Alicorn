@@ -593,17 +593,18 @@ native_text_upload_vertices :: proc(renderer: ^Native_Text_Renderer, command: ^s
 	return true
 }
 
-native_text_render_command :: proc(
+// native_text_encode_command records one text command into an open render pass.
+native_text_encode_command :: proc(
 	renderer: ^Native_Text_Renderer,
 	command_buffer: ^sdl3.GPUCommandBuffer,
+	pass: ^sdl3.GPURenderPass,
 	command: alicorn.Paint_Command,
 	text_command_index: int,
-	target: ^sdl3.GPUTexture,
 	target_w, target_h: sdl3.Uint32,
 	scale_x, scale_y: f32,
-) -> bool {
+) {
 	paint, is_text := native_text_command_payload(command)
-	if !is_text { return true }
+	if !is_text { return }
 	handle := paint.run
 	has_draw := false
 	for draw in renderer.draws {
@@ -612,7 +613,13 @@ native_text_render_command :: proc(
 			break
 		}
 	}
-	if !has_draw { return true }
+	if !has_draw { return }
+	x0, y0, x1, y1 := cpu_renderer.Logical_To_Pixel_Bounds(command.clip, scale_x, scale_y)
+	if x0 < 0 { x0 = 0 }
+	if y0 < 0 { y0 = 0 }
+	if x1 > int(target_w) { x1 = int(target_w) }
+	if y1 > int(target_h) { y1 = int(target_h) }
+	if x1 <= x0 || y1 <= y0 { return }
 	uniforms := Native_Text_Uniforms{
 		proj_view = [4][4]f32{
 			{2/f32(target_w), 0, 0, 0},
@@ -628,20 +635,8 @@ native_text_render_command :: proc(
 		},
 	}
 	sdl3.PushGPUVertexUniformData(command_buffer, 0, &uniforms, sdl3.Uint32(size_of(Native_Text_Uniforms)))
-	target_info := sdl3.GPUColorTargetInfo{texture=target, clear_color=sdl3.FColor{}, load_op=.LOAD, store_op=.STORE}
-	pass := sdl3.BeginGPURenderPass(command_buffer, &target_info, 1, nil)
-	if pass == nil { return false }
 	sdl3.BindGPUGraphicsPipeline(pass, renderer.pipeline)
 	sdl3.SetGPUViewport(pass, sdl3.GPUViewport{0, 0, f32(target_w), f32(target_h), 0, 1})
-	x0, y0, x1, y1 := cpu_renderer.Logical_To_Pixel_Bounds(command.clip, scale_x, scale_y)
-	if x0 < 0 { x0 = 0 }
-	if y0 < 0 { y0 = 0 }
-	if x1 > int(target_w) { x1 = int(target_w) }
-	if y1 > int(target_h) { y1 = int(target_h) }
-	if x1 <= x0 || y1 <= y0 {
-		sdl3.EndGPURenderPass(pass)
-		return true
-	}
 	sdl3.SetGPUScissor(pass, sdl3.Rect{x=c.int(x0), y=c.int(y0), w=c.int(x1-x0), h=c.int(y1-y0)})
 	vertex_binding := sdl3.GPUBufferBinding{buffer=renderer.vertex_buffer, offset=0}
 	sdl3.BindGPUVertexBuffers(pass, 0, &vertex_binding, 1)
@@ -653,8 +648,6 @@ native_text_render_command :: proc(
 		sdl3.BindGPUFragmentSamplers(pass, 0, &binding, 1)
 		sdl3.DrawGPUPrimitives(pass, 6, 1, draw.first_vertex, 0)
 	}
-	sdl3.EndGPURenderPass(pass)
-	return true
 }
 
 native_text_commit_submission :: proc(renderer: ^Native_Text_Renderer) {

@@ -52,6 +52,42 @@ make_color_target :: proc(texture: ^sdl3.GPUTexture, color: sdl3.FColor, cycle: 
 	}
 }
 
+// Native_Frame_Pass is the render pass shared by consecutive display-list runs.
+// Ending a pass stores the whole target and the next one loads it again, which
+// on tile-based GPUs costs far more than the draws in a UI frame (#171). A run
+// breaks the pass only when it must record copy passes or passes of its own.
+Native_Frame_Pass :: struct {
+	command: ^sdl3.GPUCommandBuffer,
+	target: ^sdl3.GPUTexture,
+	pass: ^sdl3.GPURenderPass,
+	clear_pending: bool,
+}
+
+native_frame_pass_open :: proc(frame: ^Native_Frame_Pass) -> ^sdl3.GPURenderPass {
+	if frame.pass != nil { return frame.pass }
+	info := sdl3.GPUColorTargetInfo{texture=frame.target, load_op=.LOAD, store_op=.STORE}
+	if frame.clear_pending {
+		info = make_color_target(frame.target, sdl3.FColor{0.035, 0.045, 0.065, 1}, false)
+	}
+	frame.pass = sdl3.BeginGPURenderPass(frame.command, &info, 1, nil)
+	if frame.pass != nil { frame.clear_pending = false }
+	return frame.pass
+}
+
+native_frame_pass_close :: proc(frame: ^Native_Frame_Pass) {
+	if frame.pass == nil { return }
+	sdl3.EndGPURenderPass(frame.pass)
+	frame.pass = nil
+}
+
+// native_frame_pass_break ends the shared pass before work that cannot be
+// recorded inside one, after any pending background clear has been recorded.
+native_frame_pass_break :: proc(frame: ^Native_Frame_Pass) -> bool {
+	if frame.clear_pending && native_frame_pass_open(frame) == nil { return false }
+	native_frame_pass_close(frame)
+	return true
+}
+
 draw_display_list :: proc(
 	command: ^sdl3.GPUCommandBuffer,
 	swapchain: ^sdl3.GPUTexture,
@@ -142,41 +178,23 @@ draw_display_list :: proc(
 	}
 	// Retained geometry stays in application-content logical units. Apply the
 	// native inset once here, then convert the result to physical swapchain pixels.
-	if clear_background {
-		background := make_color_target(swapchain, sdl3.FColor{0.035, 0.045, 0.065, 1}, false)
-		pass := sdl3.BeginGPURenderPass(command, &background, 1, nil)
-		if pass == nil { return false }
-		sdl3.EndGPURenderPass(pass)
-	}
+	frame := Native_Frame_Pass{command=command, target=swapchain, clear_pending=clear_background}
+	defer native_frame_pass_close(&frame)
 	// Keep a deterministic failure seam for the presenter boundary validation.
 	// It runs after work has been encoded to the caller's target, letting the
 	// test prove that canceling the command buffer leaves the prior target intact.
-	if validation_fail_after_background_clear { return false }
+	if validation_fail_after_background_clear {
+		_ = native_frame_pass_break(&frame)
+		return false
+	}
 
 	display_index := 0
 	text_command_index := 0
 	for display_index < len(render_display) {
 		run_kind, run_end := native_paint_run(render_display, display_index)
 		draw := render_display[display_index]
-		if run_kind == .Text {
-			if !native_text_render_command(text_renderer, command, draw, text_command_index, swapchain, swap_w, swap_h, logical_to_pixel_x, logical_to_pixel_y) {
-				return false
-			}
-			text_command_index += 1
-			display_index = run_end
-			continue
-		}
-		if run_kind == .Icon {
-			if !native_icon_render_batch(&solid_renderer.icons, command, swapchain, swap_w, swap_h, solid_renderer.icons.draws[display_index:run_end]) { return false }
-			display_index = run_end
-			continue
-		}
-		if run_kind == .Image {
-			if !native_image_render_batch(&solid_renderer.images, command, swapchain, swap_w, swap_h, solid_renderer.images.draws[display_index:run_end]) { return false }
-			display_index = run_end
-			continue
-		}
 		if run_kind == .Geometry {
+			if !native_frame_pass_break(&frame) { return false }
 			if !native_surface_render_command(surface_renderer, command, draw, swapchain, swap_w, swap_h, logical_to_pixel_x, logical_to_pixel_y) {
 				return false
 			}
@@ -184,23 +202,41 @@ draw_display_list :: proc(
 			continue
 		}
 		if run_kind == .Backdrop_Effect || run_kind == .Lighting_Group {
-			if retained_effects != nil && !native_retained_effects_composite_at(
-				retained_effects, draw.owner, command, swapchain, swap_w, swap_h,
-			) { return false }
+			if retained_effects != nil {
+				if !native_frame_pass_break(&frame) { return false }
+				if !native_retained_effects_composite_at(
+					retained_effects, draw.owner, command, swapchain, swap_w, swap_h,
+				) { return false }
+			}
 			display_index = run_end
 			continue
 		}
-		if !native_solid_render_batch(solid_renderer, command, swapchain, swap_w, swap_h, solid_renderer.draws[display_index:run_end]) {
-			return false
+		pass := native_frame_pass_open(&frame)
+		if pass == nil { return false }
+		#partial switch run_kind {
+		case .Text:
+			native_text_encode_command(text_renderer, command, pass, draw, text_command_index, swap_w, swap_h, logical_to_pixel_x, logical_to_pixel_y)
+			text_command_index += 1
+		case .Icon:
+			native_icon_encode_batch(&solid_renderer.icons, command, pass, swap_w, swap_h, solid_renderer.icons.draws[display_index:run_end])
+		case .Image:
+			native_image_encode_batch(&solid_renderer.images, command, pass, swap_w, swap_h, solid_renderer.images.draws[display_index:run_end])
+		case:
+			if !native_solid_encode_batch(solid_renderer, command, pass, swap_w, swap_h, solid_renderer.draws[display_index:run_end]) {
+				return false
+			}
 		}
 		display_index = run_end
 	}
 	if debug_bounds && len(solid_renderer.draws) > debug_draw_start {
-		if !native_solid_render_batch(solid_renderer, command, swapchain, swap_w, swap_h, solid_renderer.draws[debug_draw_start:]) {
+		pass := native_frame_pass_open(&frame)
+		if pass == nil { return false }
+		if !native_solid_encode_batch(solid_renderer, command, pass, swap_w, swap_h, solid_renderer.draws[debug_draw_start:]) {
 			return false
 		}
 	}
-	return true
+	// A frame with nothing to draw still clears.
+	return native_frame_pass_break(&frame)
 }
 
 // Display-list geometry and pointer coordinates both use application-content
