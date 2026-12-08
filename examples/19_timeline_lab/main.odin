@@ -8,6 +8,7 @@ import "core:fmt"
 import "core:math"
 import "core:os"
 import "core:strings"
+import "core:time"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 import webgpu "alicorn:ui/webgpu"
@@ -65,6 +66,7 @@ App :: struct {
 	described_zoom: f32,
 	axis_lock: bool,
 	trace_enabled: bool,
+	trace_origin: time.Tick,
 	trace_records: [TRACE_CAPACITY]Trace_Record,
 	trace_count: int,
 	trace_dropped: u64,
@@ -85,7 +87,7 @@ App :: struct {
 }
 
 app_default :: proc() -> App {
-	return App{zoom=4.0, described_zoom=4.0, axis_lock=true}
+	return App{zoom=4.0, described_zoom=4.0, axis_lock=true, trace_origin=time.tick_now()}
 }
 
 trace_region_name :: proc(region: Trace_Region) -> string {
@@ -129,6 +131,12 @@ trace_offsets :: proc(rt: ^alicorn.Runtime, id: alicorn.Node_ID) -> (x, y: f32) 
 	return state.offset_x, state.offset_y
 }
 
+// The runtime's monotonic time is cached and only moves when the host sets it,
+// so the trace reads its own clock.
+trace_now_ns :: proc(app: ^App) -> u64 {
+	return u64(time.duration_nanoseconds(time.tick_since(app.trace_origin)))
+}
+
 trace_append :: proc(app: ^App, record: Trace_Record) {
 	if app.trace_count >= TRACE_CAPACITY {
 		app.trace_dropped += 1
@@ -149,7 +157,7 @@ trace_scroll_capture :: proc(
 	target: alicorn.Node_ID,
 ) -> bool {
 	if app == nil || rt == nil || target == 0 { return false }
-	event_time_ns := alicorn.runtime_monotonic_now_ns(rt)
+	event_time_ns := trace_now_ns(app)
 
 	if (event.modifiers.control || event.modifiers.super) && app.timeline_id != 0 {
 		state := alicorn.scroll_region_state(rt, app.timeline_id)
@@ -256,7 +264,7 @@ scroll_capture :: proc(app: ^App, rt: ^alicorn.Runtime, event: alicorn.Scroll_Ev
 
 after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	if app == nil || rt == nil { return }
-	frame_ready_ns := alicorn.runtime_monotonic_now_ns(rt)
+	frame_ready_ns := trace_now_ns(app)
 	if app.trace_frame_pending {
 		for index in app.trace_frame_start..<app.trace_count {
 			record := &app.trace_records[index]
@@ -298,7 +306,7 @@ export_trace :: proc(app: ^App) -> bool {
 	if err != nil { return false }
 	defer strings.builder_destroy(&builder)
 	fmt.sbprintf(&builder,
-		"# Alicorn Timeline Lab scroll trace\n# Scroll_Event has no source phase or device timestamp; event_time_ns is the runtime monotonic clock at callback entry.\n# frame_ready is sampled by on_after_frame before native presentation; it is not a GPU/display completion timestamp.\n# dropped_records=%d\n",
+		"# Alicorn Timeline Lab scroll trace\n# Scroll_Event has no source phase or device timestamp; event_time_ns is a monotonic clock read at callback entry, counted from app start.\n# frame_ready is sampled by on_after_frame before native presentation; it is not a GPU/display completion timestamp.\n# dropped_records=%d\n",
 		app.trace_dropped,
 	)
 	fmt.sbprintf(&builder,

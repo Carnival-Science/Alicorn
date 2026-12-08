@@ -163,9 +163,6 @@ test_timeline_lab_playhead_scrolls_with_the_content_and_idle_events_are_not_time
 	if !testing.expect(t, found, "the playhead should be described") { return }
 	before_x := before.bounds.x
 
-	// TestUI's virtual clock starts at zero, which the trace reads as untimed.
-	if !testing.expect(t, testui.advance_time(&handle, 1_000_000) == .Ok, "virtual time should advance") { return }
-
 	// Scrolling left at the start of the timeline moves nothing.
 	status = testui.step(&handle, testui.Input{
 		kind=.Scroll,
@@ -185,7 +182,8 @@ test_timeline_lab_playhead_scrolls_with_the_content_and_idle_events_are_not_time
 	if !testing.expect(t, status == .Ok && still_found && scrolled.offset_x > 0, "the timeline should scroll") { return }
 	testing.expect(t, abs((before_x-after.bounds.x)-scrolled.offset_x) < 0.5,
 		"the playhead should move on screen by the scrolled distance")
-	testing.expect(t, app.trace_records[1].frame_ready_ns != 0, "an event that moved the timeline should be timed")
+	testing.expect(t, app.trace_records[1].frame_ready_ns > app.trace_records[1].event_time_ns,
+		"an event that moved the timeline should be timed with a live clock")
 }
 
 @(test)

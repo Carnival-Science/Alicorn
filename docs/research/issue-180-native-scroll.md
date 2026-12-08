@@ -1,7 +1,7 @@
 # Issue #180: native momentum and scroll ownership
 
-**Status: source audit complete; deterministic coverage added; physical trackpad
-acceptance partly recorded (see 2026-12-07).** This work deliberately adds no synthetic inertia,
+**Status: closed with gaps on 2026-12-07. Trackpad review found a nested axis
+leak that is not yet fixed.** This work deliberately adds no synthetic inertia,
 gesture timer, or speculative owner latch.
 
 ## Findings
@@ -182,11 +182,15 @@ bursts, none dropped:
 - With auto-lock on, 60 events had motion on both axes. Two bursts never
   changed axis; the third changed once, from horizontal to vertical. No
   alternating-axis jitter appeared.
-- Callback to `frame_ready` was 0.13 ms p50, 0.28 ms p95, and 0.33 ms p99. This
-  covers description only, not submission or presentation.
 
 The trace has no momentum phase, so which events were OS momentum is inferred
 from their smoothly decaying deltas, not recorded.
+
+The trace's `frame_ready` timings are not usable. The Lab read the runtime's
+cached monotonic time, which changes only when a host sets it, so the columns did
+not span event handling and description. The Lab now reads its own clock. The
+same applies to the description of `frame_ready` under the 2026-12-03 harness
+section for traces taken before this correction.
 
 ### Defects found in the harness
 
@@ -239,7 +243,6 @@ seconds, none dropped:
 - The map changed axis within a burst three times, always on deltas of 0.3 or
   less. Auto-lock picks vertical when both deltas are equal, so a tiny diagonal
   can move the other axis by a few units.
-- Callback to `frame_ready` was 0.15 ms p50, 0.75 ms p95, and 1.06 ms p99.
 - The host reported 24.3 ms input-to-submit p95 over its last 240 samples, and
   no submission in the 11.3 seconds before the window closed.
 
@@ -253,16 +256,39 @@ second without presenting, from its 250 ms device-loss poll
 (`SDL3_WEBGPU_DEVICE_LOSS_POLL_INTERVAL_NS`). This is not scroll state, but it
 means the WebGPU host does not reach zero wakes.
 
-### Still open
+### Physical review (WebGPU) and the nested axis leak
 
-- Physical review of WebGPU.
-- On a trackpad: nested handoff in a parameter strip, Command-scroll zoom, and
-  the pointer entering another region during momentum.
+A hands-on WebGPU session found one problem: inside a track's parameter strip,
+horizontal and vertical scrolling register together, so the row is hard to keep
+in place while scrolling sideways. The trace (1,289 events in 27 bursts over 34
+seconds) confirms it:
+
+- 71 events moved a parameter strip and the track list together. 51 of them were
+  horizontal-dominant, adding about 330 units of list movement.
+- 16 bursts had more than one receiving region although the pointer did not
+  move.
+
+The cause is in `process_scroll`. A horizontal-only region ignores the vertical
+component but does not consume it, so it passes to the vertical list.
+`Auto_Lock` suppresses a minor axis only in a region that scrolls both ways.
+
+A per-event dominant-axis rule across nested regions would have kept the list
+still for those 51 events. The other 20 were not horizontal-dominant and would
+still move it, so such a rule may not be enough alone. No fix was made here.
+
+### Closed with gaps
+
+#180 closed on 2026-12-07. These are to be picked up with the SDL_GPU retirement
+(#212):
+
+- The nested axis leak above.
+- Command-scroll zoom, and the pointer entering another region during momentum.
 - Input-to-submit and present p95/p99 for scrolling in an optimized build, and
   SDL_GPU wakes after momentum settles.
 - 120 Hz: not available on this machine.
 - Scrolling with multiple windows and with reduced motion.
 - A side-by-side comparison with a reference application.
 
-The **NO-GO on extra gesture state** is unchanged: nothing observed so far shows
-an owner or axis defect that needs it.
+The **NO-GO on synthetic inertia** stands. The NO-GO on extra gesture state
+rested on no demonstrated defect; the axis leak is one, so revisit it with the
+fix.
