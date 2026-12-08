@@ -20,9 +20,12 @@ All of it concerns the SDL_GPU renderer.
 
 ## What the evidence covers
 
-**Performance evidence is Metal only.** Every timing, pass count comparison,
-memory figure and NO-GO judgment below comes from one Apple M1 running Metal.
-Nothing here says how much the changes gain, or cost, on D3D12 or Vulkan.
+**The decisions were made on Metal and then checked on D3D12.** The sections up
+to [Carried into #168](#carried-into-168) come from one Apple M1 running Metal.
+The
+[Windows D3D12 baseline](../benchmarks/native-presentation-windows-2026-12-07.md)
+was recorded afterwards on one RTX 2080 SUPER, and none of the decisions changed.
+The two use different GPU timing methods; do not compare their numbers.
 
 **Renderer correctness is checked separately, and not equally everywhere.**
 
@@ -30,7 +33,7 @@ Nothing here says how much the changes gain, or cost, on D3D12 or Vulkan.
 |---|---|
 | Metal | Byte-identical output against the original renderer (below), and the native validation scripts |
 | D3D12 | CI readbacks of source-over blending, dense point markers and retained effects, presenter swapchain-failure recovery, the native fixture smoke and the example smokes. They compare against expected pixels, not against the old renderer, and do not cover the icon, image or rectangle validations |
-| Vulkan | No SDL_GPU rendering runs in CI. Unverified |
+| Vulkan | No SDL_GPU rendering runs in CI. The Windows baseline matched D3D12 pixel for pixel on one NVIDIA GPU. Linux is unverified |
 
 [#168](https://github.com/Carnival-Science/Alicorn/issues/168) stays open for the
 missing measurements, listed under [Carried into #168](#carried-into-168).
@@ -241,11 +244,14 @@ Change the SDL_GPU upload path only for a measured consumer bottleneck.
 
 ## Carried into #168
 
-None of this was measured:
+The [Windows D3D12 baseline](../benchmarks/native-presentation-windows-2026-12-07.md)
+closed the D3D12, primitive fixture, p99, allocation, memory, fractional scale and
+idle gaps. Still not measured:
 
-- Windows D3D12 baseline, and Linux Vulkan.
-- The Punks scene and the 100 / 1,000 / 3,000 primitive fixtures.
+- Linux Vulkan: rendering correctness and timings.
+- The Punks application itself; `meters` is a stand-in for its scene.
 - Windowed presentation and input-to-visible latency.
-- p99, allocations, memory residency and power.
+- Occlusion and minimize behaviour.
+- GPU execution from a trace on Windows, and power.
 
 Further renderer optimization waits for a bottleneck measured in a consumer.
