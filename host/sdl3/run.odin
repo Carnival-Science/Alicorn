@@ -921,7 +921,11 @@ sdl3_webgpu_run :: proc(
 			return .Device_Lost
 		}
 		app_frame_pending_before_step := sdl3_webgpu_run_application_has_pending_work(&application)
-		step := sdl3_webgpu_application_step(&application, now_ns)
+		// Each step reads the clock itself. A runtime starts its monotonic clock
+		// when it is created, and a live-resize tick advances it, so the time read
+		// at the top of this turn can already be in a runtime's past after a window
+		// was created above or pumped events from inside a step.
+		step := sdl3_webgpu_application_step(&application, u64(sdl3.GetTicksNS()))
 		if step.status != .Ok {
 			_ = sdl3_diagnostics_capture(&diagnostics, "runtime step failed")
 			return .Runtime_Failure
@@ -931,7 +935,7 @@ sdl3_webgpu_run :: proc(
 		child_step: SDL3_WebGPU_Application_Step
 		child_stepped := window_manager.child != nil && !window_manager.pending_close
 		if child_stepped {
-			child_step = sdl3_webgpu_application_step(&window_manager.child.application, now_ns)
+			child_step = sdl3_webgpu_application_step(&window_manager.child.application, u64(sdl3.GetTicksNS()))
 			if child_step.status != .Ok {
 				_ = sdl3_diagnostics_capture(&diagnostics, "secondary runtime step failed")
 				return .Runtime_Failure

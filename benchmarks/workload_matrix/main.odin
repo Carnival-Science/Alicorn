@@ -675,6 +675,12 @@ workload_check :: proc(scene: ^Scene_State, rt: ^alicorn.Runtime) {
 workload_print_summary :: proc(app: ^App, role: string) {
 	if app == nil || app.rt == nil { return }
 	workload_check(&app.scene, app.rt)
+	// Both hosts stop the auxiliary window before the primary one, so a window
+	// that never opened has not reported by now.
+	if app.scene.scenario == .Multiwindow && !app.child.stopped {
+		fmt.eprintln("[alicorn-workload] FAIL workload auxiliary window never opened")
+		os.exit(1)
+	}
 	// A smoke run can close before its driver finishes. Pass --smoke-hold-ms.
 	// Idle describes once on purpose, and so does the transform scenario, whose
 	// frames are retained motion rather than new descriptions.
@@ -724,6 +730,11 @@ workload_print_child_summary :: proc(child: ^Child_App) {
 	if child == nil || child.rt == nil || child.stopped { return }
 	child.stopped = true
 	workload_check(&child.scene, child.rt)
+	// Only a successful GPU submission advances this revision.
+	if child.rt.submitted_revision == 0 {
+		fmt.eprintln("[alicorn-workload] FAIL workload auxiliary window never presented")
+		os.exit(1)
+	}
 	fmt.printf(
 		"[alicorn-workload] role=auxiliary scenario=%s describe_calls=%d wake_deliveries=%d frames_planned=1 description_span_ns=0\n",
 		scenario_name(child.scene.scenario), child.frames_described, child.wake_deliveries,
