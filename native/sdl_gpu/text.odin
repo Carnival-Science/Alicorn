@@ -24,8 +24,11 @@ Native_Atlas_Page :: struct {
 	texture:    ^sdl3.GPUTexture,
 }
 
+// Native_Text_Draw is one draw call: the adjacent glyph quads of a text command
+// that sample the same atlas page.
 Native_Text_Draw :: struct {
 	first_vertex: sdl3.Uint32,
+	vertex_count: sdl3.Uint32,
 	// Text-only order is stable when selection/caret surfaces are inserted into
 	// the surrounding display list.
 	text_command_index: int,
@@ -403,6 +406,24 @@ native_text_mesh_fingerprint :: proc(renderer: ^Native_Text_Renderer, display: [
 	return h, bytes_hashed
 }
 
+native_text_append_quad :: proc(
+	renderer: ^Native_Text_Renderer,
+	first_vertex: sdl3.Uint32,
+	text_command_index: int,
+	run_handle: alicorn.Text_Run_Handle,
+	page_index: u16,
+	is_color: bool,
+) {
+	if len(renderer.draws) > 0 {
+		last := &renderer.draws[len(renderer.draws)-1]
+		if last.text_command_index == text_command_index && last.page_index == page_index && last.is_color == is_color {
+			last.vertex_count += 6
+			return
+		}
+	}
+	append(&renderer.draws, Native_Text_Draw{first_vertex, 6, text_command_index, run_handle, page_index, is_color})
+}
+
 native_text_rebuild_mesh :: proc(renderer: ^Native_Text_Renderer, display: []alicorn.Paint_Command, scale_x, scale_y: f32, scratch_allocator := context.temp_allocator) -> bool {
 	fingerprint_start := time.now()
 	fingerprint, fingerprint_bytes := native_text_mesh_fingerprint(renderer, display, scale_x, scale_y)
@@ -502,7 +523,7 @@ native_text_rebuild_mesh :: proc(renderer: ^Native_Text_Renderer, display: []ali
 			}
 			first := sdl3.Uint32(len(renderer.vertices))
 			for vertex in glyph_mesh.vertices { append(&renderer.vertices, vertex) }
-			append(&renderer.draws, Native_Text_Draw{first, this_text_command_index, paint.run, slot_view.Page_Index, slot_view.Is_Color})
+			native_text_append_quad(renderer, first, this_text_command_index, paint.run, slot_view.Page_Index, slot_view.Is_Color)
 		}
 		if len(winners) > 0 { delete(winners, scratch_allocator) }
 	}
@@ -646,7 +667,7 @@ native_text_encode_command :: proc(
 		if page == nil || page.texture == nil { continue }
 		binding := sdl3.GPUTextureSamplerBinding{texture=page.texture, sampler=renderer.sampler}
 		sdl3.BindGPUFragmentSamplers(pass, 0, &binding, 1)
-		sdl3.DrawGPUPrimitives(pass, 6, 1, draw.first_vertex, 0)
+		sdl3.DrawGPUPrimitives(pass, draw.vertex_count, 1, draw.first_vertex, 0)
 	}
 }
 

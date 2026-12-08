@@ -728,7 +728,7 @@ run_foundation :: proc(emoji_validation := false, load_emoji_fallback: Native_Em
 		"text_glyph_cache_misses", rt.text_engine.glyph_cache_misses,
 		"text_rasterizations", rt.text_engine.glyph_rasterizations,
 		"text_atlas_pages", len(text_renderer.pages),
-		"text_quads", len(text_renderer.draws),
+		"text_quads", len(text_renderer.vertices)/6,
 		"text_atlas_full_page_uploads", text_renderer.atlas_uploads,
 		"text_atlas_upload_bytes", text_renderer.atlas_upload_bytes,
 		"text_readback_non_background", readback_non_background,
