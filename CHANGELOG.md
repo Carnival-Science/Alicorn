@@ -8,6 +8,19 @@ changelogs.
 
 ### Added
 
+- **Text_Field undo and redo ([#295](https://github.com/Carnival-Science/Alicorn/issues/295)).**
+  Bounded per-field history under one 256 KiB Runtime budget, allocated on the
+  first edit, kept across focus changes and released with the field. The
+  application still owns the value and receives undo as an ordinary change.
+- **Default Text_Field editing menu ([#297](https://github.com/Carnival-Science/Alicorn/issues/297)).**
+  Secondary click, Control+click on macOS and the Context Menu key offer Undo,
+  Redo, Cut, Copy, Paste, Delete and Select All. Application menus take
+  precedence, and `context_menu=false` suppresses it. **Behavior change:** an
+  application that used a secondary click on a field for something other than
+  opening a menu should suppress it.
+- **Source compatibility.** `Application_Text_Navigation_Key` gains `Undo` and
+  `Redo`.
+
 - **Two-stop gradients on Circle surfaces ([#273](https://github.com/Carnival-Science/Alicorn/issues/273)).**
   Filled Circles can use the existing horizontal or vertical semantic gradient.
   The renderer samples the field at its existing fan and antialias-fringe

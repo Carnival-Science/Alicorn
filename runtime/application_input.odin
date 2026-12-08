@@ -134,7 +134,7 @@ Application_Text_Navigation_Key :: enum {
 	Left, Right, Home, End, Up, Down, Page_Up, Page_Down, Backspace, Delete, Tab,
 	Word_Left, Word_Right, Line_Start, Line_End, Document_Start, Document_End,
 	Delete_Word_Backward, Delete_Word_Forward, Delete_Line_Backward, Delete_Line_Forward,
-	Select_All, Copy, Cut, Paste,
+	Select_All, Copy, Cut, Paste, Undo, Redo,
 }
 
 Application_Text_Key_Event :: struct {
@@ -194,8 +194,10 @@ application_dispatch_key :: proc(
 	} else if interaction_scope_dispatch_key(rt, key, composition_active, modifiers=modifiers) {
 		return true
 	}
-	if callback == nil { return false }
-	if !callback(state, rt, key) { return false }
+	if callback == nil || !callback(state, rt, key) {
+		// The application declined: a field offers its own editing menu.
+		return key == .Context_Menu && !composition_active && text_menu_offer_key(rt)
+	}
 	reason := "application keyboard command"
 	if text_input_focused { reason = "application handled focused text-field key" }
 	invalidate_root(rt, reason)
@@ -390,6 +392,13 @@ application_route_text_field_key :: proc(
 		return .Navigation, {}
 	// Clipboard edits reach the application through the bound change sink, so
 	// they report no change for the caller to deliver a second time.
+	// A handled Undo or Redo with nothing to apply stays handled, so the
+	// platform does not run its own.
+	case .Undo, .Redo:
+		change = text_field_undo(rt, owner) if event.key == .Undo else text_field_redo(rt, owner)
+		if change.changed { return .Edit, change }
+		text_change_destroy(rt, &change)
+		return .Navigation, {}
 	case .Copy:
 		if !text_field_copy(rt, owner) { return .Unhandled, {} }
 		return .Navigation, {}

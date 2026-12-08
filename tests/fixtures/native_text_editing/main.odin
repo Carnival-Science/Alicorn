@@ -57,18 +57,24 @@ type :: proc(text: cstring) {
 	_ = sdl3.PushEvent(&event)
 }
 
-click :: proc(x, y: f32, clicks: u8) {
+click :: proc(x, y: f32, clicks: u8, button: u8 = 1) {
 	for down in ([]bool{true, false}) {
 		event: sdl3.Event
 		event.type = .MOUSE_BUTTON_DOWN if down else .MOUSE_BUTTON_UP
 		event.button.windowID = window_id()
-		event.button.button = 1
+		event.button.button = button
 		event.button.clicks = clicks
 		event.button.down = down
 		event.button.x, event.button.y = x, y
 		_ = sdl3.PushEvent(&event)
 	}
 }
+
+// The default editing menu: item centres below the point it opened at.
+MENU_UNDO, MENU_CUT, MENU_PASTE, MENU_SELECT_ALL :: 23, 96, 160, 233
+
+right_click :: proc(x, y: f32) { click(x+300, y, 1, 3) }
+choose :: proc(x, y: f32, item: f32) { click(x+360, y+item, 1) }
 
 check :: proc(state: ^App, label, actual, expected: string) {
 	ok := actual == expected
@@ -122,6 +128,31 @@ advance :: proc(state: ^App, rt: ^alicorn.Runtime) {
 		key(sdl3.K_V, PRIMARY)
 	case 9:
 		check(state, "paste is single-line", value, "two lines")
+		key(sdl3.K_Z, PRIMARY)
+	case 10:
+		check(state, "undo", value, "X beta")
+		key(sdl3.K_Z, PRIMARY | sdl3.KMOD_LSHIFT)
+	case 11:
+		check(state, "redo", value, "two lines")
+		right_click(x, y)
+	case 12:
+		choose(x, y, MENU_SELECT_ALL)
+	case 13:
+		right_click(x, y)
+	case 14:
+		choose(x, y, MENU_CUT)
+	case 15:
+		check(state, "menu cut", value, "")
+		right_click(x, y)
+	case 16:
+		choose(x, y, MENU_PASTE)
+	case 17:
+		check(state, "menu paste", value, "two lines")
+		right_click(x, y)
+	case 18:
+		choose(x, y, MENU_UNDO)
+	case 19:
+		check(state, "menu undo", value, "")
 		fmt.printfln("native text editing: %s", "PASS" if state.failures == 0 else "FAIL")
 		quit: sdl3.Event
 		quit.type = .QUIT
@@ -141,7 +172,7 @@ main :: proc() {
 	saved := sdl3.GetClipboardText()
 	previous := strings.clone_to_cstring(string(cstring(saved)))
 	sdl3.free(rawptr(saved))
-	ui.run(&app, render, title="Alicorn native text editing", width=560, height=140, on_after_frame=advance)
+	ui.run(&app, render, title="Alicorn native text editing", width=700, height=420, on_after_frame=advance)
 	_ = sdl3.SetClipboardText(previous)
-	if app.failures != 0 || app.step < 10 { os.exit(1) }
+	if app.failures != 0 || app.step < 20 { os.exit(1) }
 }

@@ -568,6 +568,7 @@ hosted_runtime_init :: proc(host: ^Hosted_Runtime, config: Hosted_Runtime_Config
 	host.state = state
 	services := config.host_services
 	services.scheduler = hosted_runtime_scheduler_service(state)
+	text_field_change_sink_bind(&state.runtime, rawptr(state), hosted_text_clipboard_change)
 	if services.clipboard.get_text != nil || services.clipboard.set_text != nil {
 		text_field_clipboard_bind_native(&state.runtime, services.clipboard, rawptr(state), hosted_text_clipboard_change)
 	}
@@ -1141,6 +1142,7 @@ hosted_runtime_pointer :: proc(host: ^Hosted_Runtime, event: Pointer_Event) -> (
 	if callback_available && !blocked_by_context_menu && !blocked_by_drag {
 		_ = application_dispatch_pointer(rt, state.app_state, state.on_pointer, dispatched_event, target)
 	}
+	_ = text_menu_offer_pointer(rt, dispatched_event, target)
 	cause_end(rt, cause)
 	return target, .Ok
 }
@@ -1280,10 +1282,15 @@ hosted_application_key_handled :: proc(
 			return true
 		}
 	}
-	if state.on_key == nil { return false }
-	focused_owner := focused_node(&state.runtime)
-	handled := state.on_key(state.app_state, &state.runtime, focused_owner, event)
-	if handled { invalidate_root(&state.runtime, "hosted application key callback") }
+	handled := false
+	if state.on_key != nil {
+		focused_owner := focused_node(&state.runtime)
+		handled = state.on_key(state.app_state, &state.runtime, focused_owner, event)
+		if handled { invalidate_root(&state.runtime, "hosted application key callback") }
+	}
+	if !handled && event.pressed && key == .Context_Menu && !event.composition_active {
+		handled = text_menu_offer_key(&state.runtime)
+	}
 	return handled
 }
 
@@ -1601,7 +1608,7 @@ hosted_runtime_text_key :: proc(
 	) {
 		#partial switch event.key {
 		case .Backspace, .Delete, .Delete_Word_Backward, .Delete_Word_Forward,
-		     .Delete_Line_Backward, .Delete_Line_Forward, .Cut, .Paste:
+		     .Delete_Line_Backward, .Delete_Line_Forward, .Cut, .Paste, .Undo, .Redo:
 			return .Edit, .Ok
 		case:
 			return .Navigation, .Ok

@@ -10,9 +10,11 @@ import clipboard "alicorn:host/clipboard"
 
 Edit_App :: struct {
 	value: string, // application-owned, heap allocated
+	other_value: string, // empty until the second field is edited
 	reject: bool,
 	changes: int,
 	other_focus: bool,
+	hide_other, own_menu, suppress: bool,
 	field, other: alicorn.Node_ID,
 }
 
@@ -20,17 +22,26 @@ edit_render :: proc(app: ^Edit_App, ui: ^alicorn.UI) {
 	if alicorn.container_begin(ui, .Root, key=alicorn.key_string("edit-root")) == 0 { return }
 	app.field = alicorn.text_field(ui, app.value, key=alicorn.key_string("edit-field"),
 		style=alicorn.layout_style(width=400, height=30))
-	app.other = alicorn.text_field(ui, "other", key=alicorn.key_string("edit-other"),
-		style=alicorn.layout_style(width=400, height=30))
+	if app.suppress { _ = alicorn.text_field_context_menu_suppress(ui, app.field) }
+	app.other = 0
+	if !app.hide_other {
+		app.other = alicorn.text_field(ui, app.other_value, key=alicorn.key_string("edit-other"),
+			style=alicorn.layout_style(width=400, height=30))
+	}
 	alicorn.container_end(ui)
 }
 
 edit_change :: proc(state: rawptr, rt: ^alicorn.Runtime, change: alicorn.Text_Change) {
 	app := cast(^Edit_App)state
 	app.changes += 1
-	if app.reject || change.node != app.field { return }
-	delete(app.value)
-	app.value = strings.clone(change.text)
+	if app.reject { return }
+	if change.node == app.field {
+		delete(app.value)
+		app.value = strings.clone(change.text)
+	} else if change.node == app.other {
+		delete(app.other_value)
+		app.other_value = strings.clone(change.text)
+	}
 }
 
 Fake_Clipboard :: struct {
@@ -72,7 +83,7 @@ fake_sink :: proc(data: rawptr, rt: ^alicorn.Runtime, change: alicorn.Text_Chang
 	alicorn.application_dispatch_text_change(rt, data, edit_change, change)
 }
 
-@(private="file")
+
 edit_open :: proc(t: ^testing.T, app: ^Edit_App, fake: ^Fake_Clipboard, value: string) -> (handle: Test_Handle(Edit_App), ok: bool) {
 	app.value = strings.clone(value)
 	fake.contents = strings.clone("")
@@ -85,26 +96,27 @@ edit_open :: proc(t: ^testing.T, app: ^Edit_App, fake: ^Fake_Clipboard, value: s
 	return handle, true
 }
 
-@(private="file")
+
 edit_close :: proc(handle: ^Test_Handle(Edit_App), app: ^Edit_App, fake: ^Fake_Clipboard) {
 	close(handle)
 	delete(app.value)
+	delete(app.other_value)
 	delete(fake.contents)
 }
 
-@(private="file")
+
 press :: proc(t: ^testing.T, handle: ^Test_Handle(Edit_App), key: Key, shift := false) {
 	status := step(handle, Input{kind=.Key, key=key, modifiers={shift=shift}})
 	testing.expectf(t, status == .Ok, "key %v: %v", key, status)
 }
 
-@(private="file")
+
 retained :: proc(handle: ^Test_Handle(Edit_App), app: ^Edit_App) -> string {
 	value, _ := alicorn.text_field_value(handle.runtime, app.field)
 	return value
 }
 
-@(private="file")
+
 select_bytes :: proc(handle: ^Test_Handle(Edit_App), app: ^Edit_App, anchor, focus: int) {
 	_ = alicorn.set_text_selection(handle.runtime, app.field, anchor, focus)
 }

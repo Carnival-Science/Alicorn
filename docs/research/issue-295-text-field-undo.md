@@ -1,97 +1,57 @@
 # Issue #295: undo/redo and remaining editing actions for `Text_Field`
 
-Research record, 2026-12-07. Nothing here is implemented.
+Research record, 2026-12-07; implemented the same day (#295, #297). The current
+contract is in [the reference](../reference.md).
 
-## Where edits happen
+## Storage policy: lazy per-field history under a shared budget
 
-Every runtime mutation of a `Text_Field` goes through `process_text_edit`:
-typing, composition commit (`process_text_input`), grapheme, word and line
-deletion, cut and paste. That is the one place to record history.
+The first proposal kept history for the focused field only. That loses undo
+after a short visit to another control, so it was measured against lazy
+per-field history with `benchmarks/text_undo` (macOS arm64, `-o:speed`; live
+bytes are the tracking allocator's, history on minus off).
 
-The application owns the value. The runtime holds a projection that the next
-description overwrites, so an application can reject or rewrite any edit.
+| Workload | Focused only | Per field, 256 KiB budget |
+| --- | --- | --- |
+| 500 fields, none edited | 0 B | 0 B |
+| 20-field form, 40 edits each | 1.4 KB; undo on 1 of 10 revisits | 23 KB; 10 of 10 |
+| 500 fields, all edited | 1.4 KB; 1 of 20 | 328 KB; 20 of 20 most recent |
+| 20 fields of 160-byte inserts | 18 KB; 1 of 10 | 275 KB; 10 of 10 |
 
-## Proposed model
+Per field was chosen. Untouched fields cost nothing, a typical edited field
+about 1 KB, and the budget bounds the rest. The budget counts entry and text
+bytes; live memory at the cap was about 1.25 times that. Per-edit time for small
+fields was within run-to-run noise, including 500 histories over budget. For
+values near 10 KB, recording added about a tenth to the edit, most of which is
+reshaping. These figures belong to the footprint work in #292.
 
-Keep a bounded history of deltas for the **focused** field only. Do not keep
-values.
+## Model
 
-```
-entry = { start, removed, inserted, anchor_before, focus_before, result_hash }
-```
+An entry is a delta, the selection before it, and the length and hash of the
+text before and after. It applies only to matching text, so the history cannot
+disagree with the application and is never a second source of truth:
 
-- Undo is available only while the current value hashes to the top entry's
-  `result_hash`. If the application rejected, rewrote or replaced the value, the
-  hash differs and the whole history is discarded. The history can therefore
-  never disagree with the application, and is never a second source of truth.
-- Undo does not restore state itself. It proposes the inverse edit through
-  `process_text_edit` and the ordinary `Text_Change`, so the application may
-  refuse it, which in turn clears the history.
-- Redo is the mirror list, cleared by any new edit.
+- an application that rejects a keystroke or an undo leaves text matching an
+  earlier point in the list, which becomes current;
+- one that replaces the value leaves text matching nothing, and the list is
+  discarded;
+- one that rewrites every edit, for example upper-casing, gets no undo.
 
-A rewriting application (for example one that upper-cases input) loses undo for
-that field. That is the safe outcome; supporting it would need the application
-to take part, which should wait for a consumer that asks.
-
-## Bounds and lifetime
-
-- 100 entries and 64 KiB of `removed` + `inserted` bytes, dropping the oldest. A
-  single edit larger than the byte bound clears the history instead.
-- Freed on focus change, node removal and `destroy_runtime`. Native fields
-  usually keep history across focus changes; keeping one history avoids per-node
-  memory until a consumer needs more.
-- No work when idle: recording happens only inside an edit.
-
-## Grouping
-
-- A typing run is one entry: consecutive single-grapheme insertions at the end
-  of the previous one. Whitespace after non-whitespace, a caret or selection
-  move, any other command, or a pause over one second starts a new entry.
-- Consecutive single-grapheme deletions in one direction group the same way.
-- Word and line deletion, cut, paste and a composition commit are each one entry.
-- Preedit is never recorded, and undo is ignored while composing.
-
-## Keys
-
-Primary+Z undoes; Primary+Shift+Z redoes; Ctrl+Y also redoes outside macOS. They
-join `Application_Text_Navigation_Key`, so bindings and menus keep precedence.
-The browser host must prevent default when it handles them, or the hidden
-textarea runs its own undo.
-
-## Open questions before implementation
-
-- Whether the hash needs a collision check (a length plus 64-bit hash seems
-  enough for an editor affordance).
-- Whether `ui.text_field` applications that set the buffer from outside need an
-  explicit way to reset history, or the hash check is sufficient.
-- A generic `text_input_target` keeps owning its own history; it should only
-  receive the intents.
+Undo is an ordinary edit delivered as a `Text_Change`. Preedit is never recorded.
+Grouping, bounds and keys are as described in the reference. A single edit too
+large for the budget leaves no history for that field.
 
 ## Pointer selection
 
 Double-click word selection, triple-click line selection and word-granularity
-dragging already exist in the runtime. The browser host lacked a click count;
-with it, `tools/test_web_text_editing.js` verifies all three with real pointer
-events (#293). No further runtime work is needed.
+dragging already existed in the runtime; the browser host lacked a click count
+(#293).
 
-## Context-menu editing actions
+## Context menu
 
-Not present. The runtime has a transient context menu
-(`context_menu_open`), but its contents and invocation belong to the
-application, `Text_Field` opens none by default, and the browser host does not
-intercept `contextmenu`, so a right-click shows the browser's own menu over the
-canvas, where it cannot act on the field.
-
-A default menu would need:
-
-- a decision on whether the runtime may open a menu the application did not ask
-  for, and how an application replaces or suppresses it;
-- Cut, Copy, Paste and Select All items calling the same procedures as the keys
-  (`text_field_cut`, `text_field_copy`, `text_field_paste`);
-- in the browser, Paste through the asynchronous read, which can show a
-  permission prompt or be refused (Safari shows its own confirmation), so the
-  item must tolerate doing nothing;
-- keeping the selection when the secondary button is pressed inside it.
-
-The first point is an API-ownership question, so this should be its own issue
-once someone decides it.
+Implemented in #297 as an ordinary transient context menu that the Runtime
+describes, as it does for Select. Items run during the input event that chose
+them, which browsers require for clipboard access. Shortcuts are spelled out
+(`Cmd+Z`) because the bundled fonts have no Command or Shift symbols. In the
+browser, menu Paste uses the asynchronous clipboard read, which can prompt or be
+refused; a refusal changes nothing. Physical prompt behavior and non-Chromium
+engines remain in #210.

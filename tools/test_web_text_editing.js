@@ -31,7 +31,8 @@ const PLATFORMS = {
 const KEYS = {
 	Backspace: ['Backspace', 8], Delete: ['Delete', 46], ArrowLeft: ['ArrowLeft', 37],
 	ArrowRight: ['ArrowRight', 39], End: ['End', 35], Home: ['Home', 36],
-	a: ['KeyA', 65], c: ['KeyC', 67], v: ['KeyV', 86], x: ['KeyX', 88],
+	a: ['KeyA', 65], c: ['KeyC', 67], v: ['KeyV', 86], x: ['KeyX', 88], y: ['KeyY', 89], z: ['KeyZ', 90],
+	F10: ['F10', 121], Escape: ['Escape', 27], ArrowDown: ['ArrowDown', 40], Enter: ['Enter', 13],
 };
 
 // The fixture lays out two 600x32 fields at fixed positions.
@@ -99,9 +100,20 @@ async function launch() {
 			logs.push(message.params.args.map((arg) => arg.value ?? arg.description).join(' '));
 		}
 	};
+	// A call that never answers must fail the run, not hang it.
 	const send = (method, params = {}, sessionId) => new Promise((resolve, reject) => {
-		pending.set(++next, { resolve, reject, method });
-		socket.send(JSON.stringify({ id: next, method, params, sessionId }));
+		const id = ++next;
+		const timer = setTimeout(() => {
+			pending.delete(id);
+			const detail = params.expression || params.type || '';
+			reject(new Error(`${method} ${String(detail).slice(0, 120)} gave no answer in 30s, after "${lastCheck}"`));
+		}, 30000);
+		pending.set(id, {
+			resolve: (result) => { clearTimeout(timer); resolve(result); },
+			reject: (error) => { clearTimeout(timer); reject(error); },
+			method,
+		});
+		socket.send(JSON.stringify({ id, method, params, sessionId }));
 	});
 	return {
 		send, logs,
@@ -190,8 +202,10 @@ async function openPage(browser, url, platform) {
 
 const failures = [];
 let checks = 0;
+let lastCheck = 'start';
 function expect(label, actual, expected) {
 	checks += 1;
+	lastCheck = label;
 	if (actual === expected) return;
 	failures.push(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
 }
@@ -349,6 +363,105 @@ async function clipboardChecks(page, platform, name) {
 	expect(is('application clipboard read completes'), await page.value('read'), 'read back ✓');
 }
 
+async function historyChecks(page, platform, name) {
+	const is = (label) => `${name}: ${label}`;
+	const value = () => page.value('name');
+	const undo = () => page.key('z', platform.primary);
+	const redo = () => (name === 'mac' ? page.key('z', platform.primary | MOD.shift) : page.key('y', platform.primary));
+
+	await page.reset('');
+	await page.type('one two');
+	await undo();
+	expect(is('undo removes the last word'), await value(), 'one');
+	await redo();
+	expect(is('redo restores it'), await value(), 'one two');
+
+	// History survives a visit to another control.
+	await sleep(700);
+	await page.click(field.right - 10, field.lockedY);
+	await sleep(700);
+	await page.click(field.right - 10, field.y);
+	await undo();
+	expect(is('undo after returning to the field'), await value(), 'one');
+	await redo();
+
+	await page.key('a', platform.primary);
+	await page.key('x', platform.primary);
+	await sleep(150);
+	await undo();
+	expect(is('undo restores a cut'), await value(), 'one two');
+}
+
+// Where the default menu's items sit relative to the point it opened at.
+const ITEM = { undo: 23, redo: 55, cut: 96, copy: 128, paste: 160, delete: 192, selectAll: 233 };
+
+async function menuChecks(page, platform, name) {
+	const is = (label) => `${name}: ${label}`;
+	const value = () => page.value('name');
+	const read = () => page.evaluate('navigator.clipboard.readText()');
+	const write = (text) => page.evaluate(`navigator.clipboard.writeText(${JSON.stringify(text)})`);
+	const items = () => page.evaluate(`[...document.querySelectorAll('#alicorn-accessibility button, #alicorn-accessibility [role=button]')]
+		.map((e) => e.getAttribute('aria-label') || e.textContent).filter((l) => l !== 'Read clipboard').join('|')`);
+	await page.evaluate(`window.__native = []; document.addEventListener('contextmenu', (e) => window.__native.push(e.defaultPrevented))`);
+	const at = { x: field.left + 300, y: field.y };
+	const open = async () => {
+		await sleep(600);
+		await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at, button: 'right', buttons: 2, clickCount: 1 });
+		await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at, button: 'right', buttons: 0, clickCount: 1 });
+		await sleep(300);
+	};
+	const choose = async (item) => { await page.click(at.x + 60, at.y + ITEM[item]); await sleep(300); };
+	const all = 'Undo|Redo|Cut|Copy|Paste|Delete|Select All';
+
+	await page.reset('menu text');
+	await open();
+	expect(is('right-click opens the editing menu'), await items(), all);
+	expect(is("the page's own menu is suppressed"), await page.evaluate('window.__native.at(-1)'), true);
+	await choose('selectAll');
+	expect(is('choosing closes the menu'), await items(), '');
+	await write('');
+	await open();
+	await choose('cut');
+	expect(is('menu cut'), await value(), '');
+	expect(is('menu cut writes the clipboard'), await read(), 'menu text');
+	await open();
+	await choose('paste');
+	expect(is('menu paste'), await value(), 'menu text');
+	await open();
+	await choose('undo');
+	expect(is('menu undo'), await value(), '');
+	await open();
+	await choose('redo');
+	expect(is('menu redo'), await value(), 'menu text');
+	await page.type('!');
+	expect(is('typing resumes in the field after the menu'), (await value()).includes('!'), true);
+
+	await page.evaluate(`window.__read = navigator.clipboard.readText.bind(navigator.clipboard);
+		navigator.clipboard.readText = () => Promise.reject(new DOMException('no', 'NotAllowedError'))`);
+	const before = await value();
+	await open();
+	await choose('paste');
+	expect(is('refused menu paste changes nothing'), await value(), before);
+	await page.evaluate('navigator.clipboard.readText = window.__read');
+
+	await sleep(600);
+	await page.click(field.right - 10, field.y);
+	await page.key('F10', MOD.shift);
+	await sleep(300);
+	expect(is('Shift+F10 opens the menu'), await items(), all);
+	await page.key('Escape');
+	await sleep(300);
+	expect(is('Escape closes it'), await items(), '');
+
+	await sleep(600);
+	const held = name === 'mac';
+	await page.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...at, button: 'left', buttons: 1, clickCount: 1, modifiers: MOD.control });
+	await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...at, button: 'left', buttons: 0, clickCount: 1, modifiers: MOD.control });
+	await sleep(300);
+	expect(is(held ? 'Control+click opens the menu' : 'Control+click is an ordinary click'), await items(), held ? all : '');
+	if (held) await page.key('Escape');
+}
+
 async function ownershipChecks(page, platform, name) {
 	const is = (label) => `${name}: ${label}`;
 	await sleep(700);
@@ -376,6 +489,8 @@ async function main() {
 			const page = await openPage(browser, url, platform);
 			await editing(page, platform, name);
 			await clipboardChecks(page, platform, name);
+			await historyChecks(page, platform, name);
+			await menuChecks(page, platform, name);
 			await ownershipChecks(page, platform, name);
 			await page.close();
 		}

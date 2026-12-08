@@ -1720,6 +1720,7 @@ semantic_action_request :: proc(
 			rt.stats.accessibility_action_wakes += 1
 			invalidate_root(rt, "semantic action requested")
 			record_trace(rt, .Action, visual.id, "semantic Press/Select routed as control activation")
+			text_menu_activate(rt)
 			return true
 		case .Select:
 			if entity.node.role != .Tab && entity.node.role != .List_Box_Option { break }
