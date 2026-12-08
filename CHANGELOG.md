@@ -6,6 +6,17 @@ changelogs.
 
 ## [Unreleased]
 
+### Performance
+
+- **Fewer native render passes and text draw calls ([#171](https://github.com/Carnival-Science/Alicorn/issues/171)).**
+  The SDL_GPU renderer records a display list into one render pass, breaking only
+  for custom geometry and retained effects, and draws adjacent glyphs of a text
+  command in one call. Rendered pixels are unchanged. On an M1 Mac a
+  Scratchpad-shaped frame falls from 115 Metal passes to 2 and encodes in about
+  0.4 ms instead of 3 ms; 150 rows of text encode in under 0.4 ms instead of
+  about 6 ms. See the
+  [measurements](docs/research/issue-168-native-presentation.md).
+
 ### Added
 
 - **Two-stop gradients on Circle surfaces ([#273](https://github.com/Carnival-Science/Alicorn/issues/273)).**

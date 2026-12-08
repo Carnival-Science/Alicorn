@@ -96,10 +96,12 @@ since v0.2.3.
 - [#162 host-owned presentation](research/issue-162-host-owned-presentation.md) —
   the bounded SDL_GPU presenter boundary is complete; the WebGPU renderer
   consumes the same borrowed paint list and caller-owned submission rules.
+- [#168–#171 native presentation cost](research/issue-168-native-presentation.md) —
+  Metal baseline; one render pass and merged glyph draws adopted; per-owner mesh
+  caching and damage repaint rejected for SDL_GPU.
 - [#169 native mesh locality](research/issue-169-native-mesh-locality.md) —
   fixes text-mesh invalidation when unrelated selection surfaces move in the
-  paint stream; a broader per-owner GPU buffer cache remains pending matched
-  Scratchpad measurements.
+  paint stream.
 - [#109 typed sizing research](research/issue-109-completion-plan.md) —
   v0.3.0 follow-up research. v0.2.x includes fixed sizing, bounded fit-content
   width and height for Row/Column Containers, and definite-parent percentage

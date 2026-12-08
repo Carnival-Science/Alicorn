@@ -55,6 +55,13 @@ Metal/D3D12 A/B was run here. Keep issue #169 open until those measurements
 establish whether more granular caching improves an actual interaction and
 does not regress bulk edits, resize, or device recreation.
 
+## Follow-up, 2026-12-07
+
+Matched Metal measurements of these interactions are now recorded in
+[native presentation cost](issue-168-native-presentation.md). They confirm that
+selection-only frames rebuild no text mesh, and record **NO-GO** for a per-owner
+GPU buffer cache in SDL_GPU while that renderer is temporary.
+
 ## Verification
 
 - `./tools/test.sh --odin /opt/homebrew/bin/odin` — passed on macOS with Odin
