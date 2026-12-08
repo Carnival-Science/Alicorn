@@ -17,10 +17,10 @@ Baseline for comparison:
 - Xcode Command Line Tools: `xcode-select --install`.
 - Homebrew, `cmake`, `pkg-config`, `curl`, and `unzip`.
 - Odin, pinned. `sh tools/setup_macos_odin.sh /absolute/fresh/odin` installs the
-  macOS arm64 November nightly (`dev-2026-11-nightly:9a69916`, SHA-256
-  `fa10eee280c8786758e3ff0b8fdd9355e1c9447b1f0b8c72764e25ee4ebc3e22`). Export
-  `ALICORN_ODIN=/absolute/fresh/odin/odin`. The Windows record uses a different
-  nightly (`08539cd`); record the exact compiler version in your evidence.
+  repository's pinned `dev-2026-12` SDK (`dev-2026-12-nightly:709b1cf`) and
+  verifies the archive digest recorded in the script. Export
+  `ALICORN_ODIN=/absolute/fresh/odin/odin`, and record the exact compiler
+  version in your evidence.
 - SDL3 3.4.20, shared, from the checksum-pinned source. `. tools/macos_sdl.sh`
   then `alicorn_build_pinned_macos_sdl shared "$PWD/out/native-package/sdl-3.4.20"`;
   the prefix lands at `out/native-package/sdl-3.4.20/prefix-shared`. Export

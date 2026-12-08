@@ -1,5 +1,12 @@
 # WebGPU hosted checks — migration continuation, 2026-12-03
 
+## Integration with `master` — 2026-12-08
+
+The candidate now includes `master` at `6d1bc8b`. Results for it are in the
+[integration record](webgpu-integration-pr282-2026-12-08.md). The sections below
+describe earlier heads. The physical Mac steps are superseded by the
+[occlusion retest runbook](webgpu-macos-occlusion-retest-runbook.md).
+
 ## Windows Phase 4 follow-up — `0ba3c8f` (2026-12-08)
 
 The branch advanced past the `a153851` head during this Windows slice to

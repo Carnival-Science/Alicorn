@@ -33,6 +33,9 @@ the current project status.
 - [WebGPU migration branch integration — Windows (2026-12-03)](webgpu-migration-merge-windows-2026-12-03.md)
   — latest `origin/master` integration, pinned-toolchain full-suite and Punks
   smoke, and remaining hosted/physical acceptance limits.
+- [PR #282 integration candidate (2026-12-08)](webgpu-integration-pr282-2026-12-08.md)
+  — merge with current `master`, pinned Windows suite and targeted smokes, and
+  the gaps carried into #211.
 
 ## Current acceptance and platform limits
 
@@ -332,6 +335,8 @@ slice's method, fixtures, and limits.
 - [macOS Apple Silicon hardware validation](hardware-validation-macos.md) —
   physical Metal adapter checks, Retina/mixed-scale steps, the shared-dylib
   link contract, and the evidence template.
+- [macOS occlusion retest for PR #282](webgpu-macos-occlusion-retest-runbook.md)
+  — exact build, launch and report steps for the hidden/covered window repaint.
 - [Linux hardware validation](hardware-validation-linux.md) — physical Vulkan
   adapter checks, Wayland and X11 passes, fractional scaling, and the evidence
   template.
