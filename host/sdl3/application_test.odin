@@ -277,3 +277,217 @@ test_sdl3_webgpu_application_apply_metrics_separates_display_scale_from_drawable
 	testing.expect(t, result == .Ok && application.pixel_density == 2 && application.display_scale == 2,
 		"zero platform scales must fall back to the drawable ratio")
 }
+
+@(test)
+test_sdl3_webgpu_window_flags_renderable_requires_a_visible_window :: proc(t: ^testing.T) {
+	testing.expect(t, sdl3_webgpu_window_flags_renderable({}),
+		"a plain visible window is renderable")
+	testing.expect(t, sdl3_webgpu_window_flags_renderable(sdl3.WindowFlags{.INPUT_FOCUS, .MOUSE_FOCUS}),
+		"focus flags do not change presentation availability")
+	for unavailable in ([3]sdl3.WindowFlags{{.HIDDEN}, {.MINIMIZED}, {.OCCLUDED}}) {
+		testing.expect(t, !sdl3_webgpu_window_flags_renderable(unavailable),
+			"hidden, minimized, and occluded windows must suspend presentation")
+	}
+	testing.expect(t, !sdl3_webgpu_window_flags_renderable(sdl3.WindowFlags{.OCCLUDED, .RESIZABLE}),
+		"one unavailable flag is enough to suspend presentation")
+}
+
+// A hosted surface is demand-driven: after it acknowledges its last frame it
+// reports no further work. macOS empties the drawable when a window re-enters
+// the visible set and only asks for a redraw with SDL_EVENT_WINDOW_EXPOSED, so
+// that event must republish the retained display without an application change.
+@(test)
+test_sdl3_webgpu_application_exposed_event_republishes_a_settled_surface :: proc(t: ^testing.T) {
+	if !sdl3.InitSubSystem(sdl3.INIT_EVENTS) {
+		testing.expect(t, false, "SDL event subsystem must initialize for the exposure test")
+		return
+	}
+	defer sdl3.QuitSubSystem(sdl3.INIT_EVENTS)
+	wake_event := sdl3.EventType(sdl3.RegisterEvents(1))
+	if wake_event == {} {
+		testing.expect(t, false, "SDL must register the hosted wake event")
+		return
+	}
+	application := SDL3_WebGPU_Application{
+		wake_event_type=wake_event,
+		initialized=true,
+		visible=true,
+		last_logical_width=160,
+		last_logical_height=100,
+		last_pixel_width=160,
+		last_pixel_height=100,
+	}
+	state := SDL3_WebGPU_Application_Wake_Test_State{}
+	config := alicorn.Hosted_Runtime_Config{
+		state=rawptr(&state),
+		logical_width=160,
+		logical_height=100,
+		pixel_width=160,
+		pixel_height=100,
+		dpi_scale=1,
+		post_wake_data=rawptr(&application),
+		post_wake=sdl3_webgpu_application_post_wake,
+		render=sdl3_webgpu_application_wake_test_render,
+	}
+	if status := alicorn.hosted_runtime_init(&application.hosted, config); status != .Ok {
+		testing.expect(t, false, "Hosted_Runtime must initialize before the exposure test")
+		return
+	}
+	defer alicorn.hosted_runtime_destroy(&application.hosted)
+
+	first := alicorn.hosted_runtime_step(&application.hosted, 1)
+	testing.expect(t, first.description_built, "the first step builds the initial description")
+	_ = alicorn.hosted_runtime_frame_submission_succeeded(&application.hosted)
+	settled := alicorn.hosted_runtime_step(&application.hosted, 2)
+	testing.expect(t, !settled.render_required,
+		"an acknowledged surface reports no presentation work before an exposure")
+
+	exposed: sdl3.Event
+	exposed.type = .WINDOW_EXPOSED
+	exposed.window.windowID = application.window_id
+	result := sdl3_webgpu_application_handle_event(&application, exposed)
+	testing.expect(t, result == .Handled, "an exposure is a handled window event")
+	repaint := alicorn.hosted_runtime_step(&application.hosted, 3)
+	testing.expect(t, repaint.render_required && !repaint.description_built,
+		"an exposed window must present the retained display without rebuilding the application description")
+}
+
+// A window that leaves and re-enters the visible set on macOS reports
+// occlusion/exposure, not a minimize/restore pair. Suspending on occlusion and
+// re-deriving visibility on exposure keeps the surface recoverable, including
+// after the latched visibility was cleared.
+@(test)
+test_sdl3_webgpu_application_occlusion_suspends_and_exposure_resumes :: proc(t: ^testing.T) {
+	if !sdl3.InitSubSystem(sdl3.INIT_EVENTS) {
+		testing.expect(t, false, "SDL event subsystem must initialize for the occlusion test")
+		return
+	}
+	defer sdl3.QuitSubSystem(sdl3.INIT_EVENTS)
+	wake_event := sdl3.EventType(sdl3.RegisterEvents(1))
+	if wake_event == {} {
+		testing.expect(t, false, "SDL must register the hosted wake event")
+		return
+	}
+	application := SDL3_WebGPU_Application{
+		wake_event_type=wake_event,
+		initialized=true,
+		visible=true,
+		last_logical_width=160,
+		last_logical_height=100,
+		last_pixel_width=160,
+		last_pixel_height=100,
+	}
+	state := SDL3_WebGPU_Application_Wake_Test_State{}
+	config := alicorn.Hosted_Runtime_Config{
+		state=rawptr(&state),
+		logical_width=160,
+		logical_height=100,
+		pixel_width=160,
+		pixel_height=100,
+		dpi_scale=1,
+		post_wake_data=rawptr(&application),
+		post_wake=sdl3_webgpu_application_post_wake,
+		render=sdl3_webgpu_application_wake_test_render,
+	}
+	if status := alicorn.hosted_runtime_init(&application.hosted, config); status != .Ok {
+		testing.expect(t, false, "Hosted_Runtime must initialize before the occlusion test")
+		return
+	}
+	defer alicorn.hosted_runtime_destroy(&application.hosted)
+
+	occluded: sdl3.Event
+	occluded.type = .WINDOW_OCCLUDED
+	occluded.window.windowID = application.window_id
+	testing.expect(t, sdl3_webgpu_application_handle_event(&application, occluded) == .Handled,
+		"occlusion is a handled window event")
+	testing.expect(t, !application.visible && application.occluded,
+		"an occluded window must suspend presentation and record the occlusion")
+	_ = alicorn.hosted_runtime_step(&application.hosted, 1)
+	hidden_step := alicorn.hosted_runtime_step(&application.hosted, 2)
+	testing.expect(t, !hidden_step.render_required,
+		"an occluded window must not present")
+
+	exposed: sdl3.Event
+	exposed.type = .WINDOW_EXPOSED
+	exposed.window.windowID = application.window_id
+	testing.expect(t, sdl3_webgpu_application_handle_event(&application, exposed) == .Handled,
+		"exposure is a handled window event")
+	testing.expect(t, application.visible && !application.occluded,
+		"an exposure must restore the latched visibility")
+	_ = alicorn.hosted_runtime_step(&application.hosted, 3)
+	resumed := alicorn.hosted_runtime_step(&application.hosted, 4)
+	testing.expect(t, resumed.render_required,
+		"an exposed window must present the retained display again")
+}
+
+// The Windows minimize/restore pair is the validated cross-platform reference:
+// minimizing suspends presentation, and restoring republishes the retained
+// display exactly once. An exposure handler that repainted on every idle turn
+// would regress this path into a permanent animation.
+@(test)
+test_sdl3_webgpu_application_minimize_restore_republishes_once :: proc(t: ^testing.T) {
+	if !sdl3.InitSubSystem(sdl3.INIT_EVENTS) {
+		testing.expect(t, false, "SDL event subsystem must initialize for the restore test")
+		return
+	}
+	defer sdl3.QuitSubSystem(sdl3.INIT_EVENTS)
+	wake_event := sdl3.EventType(sdl3.RegisterEvents(1))
+	if wake_event == {} {
+		testing.expect(t, false, "SDL must register the hosted wake event")
+		return
+	}
+	application := SDL3_WebGPU_Application{
+		wake_event_type=wake_event,
+		initialized=true,
+		visible=true,
+		last_logical_width=160,
+		last_logical_height=100,
+		last_pixel_width=160,
+		last_pixel_height=100,
+	}
+	state := SDL3_WebGPU_Application_Wake_Test_State{}
+	config := alicorn.Hosted_Runtime_Config{
+		state=rawptr(&state),
+		logical_width=160,
+		logical_height=100,
+		pixel_width=160,
+		pixel_height=100,
+		dpi_scale=1,
+		post_wake_data=rawptr(&application),
+		post_wake=sdl3_webgpu_application_post_wake,
+		render=sdl3_webgpu_application_wake_test_render,
+	}
+	if status := alicorn.hosted_runtime_init(&application.hosted, config); status != .Ok {
+		testing.expect(t, false, "Hosted_Runtime must initialize before the restore test")
+		return
+	}
+	defer alicorn.hosted_runtime_destroy(&application.hosted)
+
+	_ = alicorn.hosted_runtime_step(&application.hosted, 1)
+	_ = alicorn.hosted_runtime_frame_submission_succeeded(&application.hosted)
+	if settled := alicorn.hosted_runtime_step(&application.hosted, 2); settled.render_required {
+		testing.expect(t, false, "the surface must be idle before the minimize/restore pair")
+		return
+	}
+
+	minimized: sdl3.Event
+	minimized.type = .WINDOW_MINIMIZED
+	minimized.window.windowID = application.window_id
+	testing.expect(t, sdl3_webgpu_application_handle_event(&application, minimized) == .Handled &&
+		!application.visible, "a minimized window suspends presentation")
+	hidden := alicorn.hosted_runtime_step(&application.hosted, 3)
+	testing.expect(t, !hidden.render_required, "a minimized window must not present")
+
+	restored: sdl3.Event
+	restored.type = .WINDOW_RESTORED
+	restored.window.windowID = application.window_id
+	testing.expect(t, sdl3_webgpu_application_handle_event(&application, restored) == .Handled &&
+		application.visible, "a restored window resumes presentation")
+	restore_frame := alicorn.hosted_runtime_step(&application.hosted, 4)
+	testing.expect(t, restore_frame.render_required,
+		"restoring must publish one retained repaint")
+	_ = alicorn.hosted_runtime_frame_submission_succeeded(&application.hosted)
+	after := alicorn.hosted_runtime_step(&application.hosted, 5)
+	testing.expect(t, !after.render_required,
+		"the restored surface must settle again instead of presenting every turn")
+}

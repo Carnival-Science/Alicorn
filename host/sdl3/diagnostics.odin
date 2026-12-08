@@ -450,6 +450,27 @@ sdl3_diagnostics_capture :: proc(diagnostics: ^SDL3_Diagnostics, failure_reason:
 		counters.icon_atlas_upload_bytes = stats.icons.atlas_upload_bytes
 	}
 
+	// Record the presenter's own availability next to the dimensions. A capture
+	// of a live-but-black window must distinguish "the application suspended
+	// presentation" (visible/drawable false) from "the compositor lost the
+	// drawable" (both true, no frame pending) without reading host logs.
+	notes: [3]string
+	note_count := 2
+	notes[0] = "hosted WebGPU: application_build is the whole hosted runtime step (description, layout, paint, and finalization)"
+	notes[1] = "hosted WebGPU: backend_counters are per-pass retained-work counters from the shared compositor"
+	surface_note: string
+	defer delete(surface_note)
+	if visible, drawable, surface_lost, visibility_ok :=
+	   presentation_host.hosted_surface_presenter_visibility(&application.presenter);
+	   visibility_ok {
+		surface_note = fmt.aprintf(
+			"hosted WebGPU: surface visible=%t drawable=%t device_lost=%t window_visible=%t",
+			visible, drawable, surface_lost, application.visible,
+		)
+		notes[note_count] = surface_note
+		note_count += 1
+	}
+
 	report := diag.Report{
 		window_role="primary",
 		backend=diagnostics.backend,
@@ -468,10 +489,7 @@ sdl3_diagnostics_capture :: proc(diagnostics: ^SDL3_Diagnostics, failure_reason:
 		counters=counters,
 		groups=groups[:group_count],
 		failure_reason=failure_reason,
-		notes=[]string{
-			"hosted WebGPU: application_build is the whole hosted runtime step (description, layout, paint, and finalization)",
-			"hosted WebGPU: backend_counters are per-pass retained-work counters from the shared compositor",
-		},
+		notes=notes[:note_count],
 	}
 	if !diag.write_capture(&diagnostics.options, diagnostics.started, report, &diagnostics.recorder) {
 		return false
