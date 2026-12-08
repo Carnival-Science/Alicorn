@@ -207,25 +207,37 @@ differently; D3D12 was not measured.
 ## Glyph atlas uploads on WebGPU
 
 Checked before spending more on the SDL_GPU upload path, because WebGPU is the
-renderer being promoted. Scratchpad scene, hosted WebGPU on Metal:
+renderer being promoted. WebGPU already uploaded only the dirty rectangle after
+a page was initialized, in R8 for monochrome pages, while SDL_GPU re-uploads the
+whole page as RGBA. But `text_atlas_sync_draw_pages` uploaded a dirty page once
+for every draw that used it. It now uploads each page once.
 
-| Build | Interaction | Atlas uploads | Bytes |
-|---|---|---|---|
-| Current | typing | 100 | 10,375,168 |
-| Current | scroll | 99 | 10,280,960 |
-| Experiment: upload a dirty page once, not committed | typing | 1 | 1,048,576 |
-| SDL_GPU, same scene | typing | 1 | 4,194,304 |
+Scratchpad scene, hosted WebGPU on Metal, nine runs of each build:
 
-- WebGPU already uploads only the dirty rectangle after a page is initialized,
-  in R8 for monochrome pages. SDL_GPU re-uploads the whole page as RGBA.
-- `text_atlas_sync_draw_pages` in `renderer/webgpu/text.odin` uploads a dirty
-  page once for every draw that uses it. That is a small, contained fix.
-- All of these uploads happen while the cache is cold: 45 further typing
-  rebuilds added none. Warm-up and steady-state frame spikes were not timed on
-  WebGPU.
+| Interaction | Atlas uploads | Bytes |
+|---|---|---|
+| typing, before / after | 100 / 1 | 10,375,168 / 1,048,576 |
+| scroll, before / after | 99 / 1 | 10,280,960 / 1,048,576 |
 
-Fix the repeated upload and time WebGPU warm-up first. Change the SDL_GPU upload
-path only for a measured consumer bottleneck.
+SDL_GPU uploads 4,194,304 bytes once for the same scene.
+
+The first frame, measured offscreen at 960×640 and 2× (50 text draws, 707
+glyphs), CPU wall time including the queue flush, median of nine interleaved
+runs:
+
+| | Before | After |
+|---|---|---|
+| Atlas uploads | 50, 6.4 MB | 1, 1.0 MB |
+| Upload pass alone | 4.9 ms | 1.4 ms |
+| Whole first text prepare | 7.2 ms | 3.4 ms |
+
+- The rendered pixels are identical before and after.
+- Encode p50, p95 and p99 of the hosted runs did not move beyond run-to-run
+  spread. The saving is on the cold first frame: 45 further typing rebuilds
+  added no uploads.
+- Metal only. D3D12 and Vulkan were not timed.
+
+Change the SDL_GPU upload path only for a measured consumer bottleneck.
 
 ## Carried into #168
 

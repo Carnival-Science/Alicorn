@@ -2,6 +2,7 @@ package webgpu_renderer
 
 import "core:math/bits"
 import "core:mem"
+import "core:slice"
 import alicorn "../../runtime"
 import cpu_renderer "../cpu"
 import runa "../../third_party/Runa"
@@ -623,7 +624,9 @@ text_atlas_sync_draw_pages :: proc(renderer: ^Text_Renderer, atlas: ^runa.Atlas,
 		for &candidate in snapshot {
 			if candidate.Page_Index == draw.page_index && candidate.Is_Color == draw.is_color { dirty = &candidate; break }
 		}
-		if !page.initialized || dirty != nil {
+		// Many draws share a page. pending_dirty holds what this Prepare has
+		// already uploaded, so each dirty page is written once.
+		if !page.initialized || (dirty != nil && !slice.contains(renderer.pending_dirty[:], dirty^)) {
 			view, view_ok := runa.atlas_page_view(atlas, draw.page_index, draw.is_color)
 			if !view_ok || !text_atlas_upload_page(renderer, page, view, dirty, scratch_allocator) { return false }
 			page.initialized = true

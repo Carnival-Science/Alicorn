@@ -8,6 +8,10 @@ changelogs.
 
 ### Performance
 
+- **WebGPU uploads each glyph atlas page once.** A page with new glyphs was
+  written again for every text draw that used it. On a cold first frame of a
+  Scratchpad-shaped scene on an M1 Mac, 50 uploads become 1 and text
+  preparation falls from about 7 ms to 3.4 ms. Rendered pixels are unchanged.
 - **Fewer native render passes and text draw calls ([#171](https://github.com/Carnival-Science/Alicorn/issues/171)).**
   The SDL_GPU renderer records a display list into one render pass, breaking only
   for custom geometry and retained effects, and draws adjacent glyphs of a text
