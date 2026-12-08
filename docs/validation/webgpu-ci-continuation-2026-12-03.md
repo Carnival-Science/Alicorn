@@ -1,5 +1,121 @@
 # WebGPU hosted checks — migration continuation, 2026-12-03
 
+## Physical macOS reactivation finding — 2026-12-07
+
+Physical acceptance on a MacBook Air M1 (packaged Example 16, hosted
+`ui/webgpu.run`, `host/sdl3` + static wgpu-native on Metal) reported that the
+window rendered on first launch, then stayed black after the primary window was
+closed and the application was brought forward again. The accessibility tree
+stayed live, keyboard input worked, resizing changed the bounds, and no pixels
+appeared. The runtime adapter-selection line was not captured.
+
+**Status: diagnosed and fixed in code; physical Mac retest pending.** The fix
+commit is `83398fa` on `codex/webgpu-migration-continue`. This record was
+written without a Mac, so the fix is verified by code review and the headless
+host sequences below, not by a physical re-observation.
+
+### Close semantics on macOS
+
+Closing the only window is not the source of a live process with a dead surface.
+SDL3's Cocoa backend answers `windowShouldClose:` with `NO` and sends
+`SDL_EVENT_WINDOW_CLOSE_REQUESTED`; for the last top-level window SDL also posts
+`SDL_EVENT_QUIT` (`SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE` defaults true).
+`host/sdl3/application.odin` routes either event through
+`hosted_runtime_request_close`; the default (and Example 16's) policy is
+`.Allow`, so `sdl3_webgpu_run` returns and the process quits. `native/sdl_gpu`
+behaves the same way. A process that survives `Close` therefore means the
+application returned `.Defer` — and in that case AppKit did not close the
+window, so the window never left the screen.
+
+The path that does leave a live process with an empty drawable is
+occlusion/reactivation. macOS empties a `CAMetalLayer` when a window leaves the
+visible set (hidden, fully occluded, ordered out, Space or display transition)
+and signals the return only with `SDL_EVENT_WINDOW_EXPOSED`. The hosted renderer
+is demand-driven: after acknowledging its last frame it reports `No_Frame`, and
+`hosted_surface_presenter_step_with_hook` only renders when
+`state.visible && state.drawable` plus pending application work
+(`host/presentation/surface_presenter.odin:426`). Before this fix:
+
+- `sdl3_webgpu_application_handle_event` had no `WINDOW_OCCLUDED` or
+  `WINDOW_EXPOSED` case, so an exposure never requested a frame.
+- `application.visible` was latched from a hidden/shown event pair instead of
+  the live window flags, and `hosted_surface_presenter_resize` re-applied that
+  latch, so a single unbalanced hidden/occluded event kept every later resize
+  non-renderable.
+- The reference SDL_GPU host does not show the defect because it paints every
+  renderable turn and derives availability from `SDL_GetWindowFlags`
+  (`native/sdl_gpu/scheduling.odin:82`). Windows minimize/restore worked on the
+  hosted path because it is a balanced pair whose restore calls
+  `set_visible(true)` → `set_renderable(true)` → `request_presentation`.
+
+That combination matches the observation exactly: input and accessibility stay
+live because they do not depend on the presenter, while the surface stays black
+and resizing cannot revive it.
+
+### Fix
+
+- `host/sdl3/application.odin`:
+  - `WINDOW_OCCLUDED` suspends presentation and records the occlusion;
+    `WINDOW_EXPOSED` re-derives visibility from `SDL_GetWindowFlags`, re-adopts
+    the drawable, and requests one retained presentation
+    (`sdl3_webgpu_application_note_exposed`, line 808).
+  - `WINDOW_SHOWN`/`WINDOW_RESTORED` and reactivation after occlusion republish
+    the same way; every resize reconciles visibility from the flags first
+    (line 708), so dragging a suspended window cannot leave it black.
+  - A visibility event on a window that cannot report metrics falls back to the
+    last coherent measurement instead of failing the host.
+- `host/presentation/surface_presenter.odin`:
+  `hosted_surface_presenter_request_repaint` (line 335) asks for one retained
+  presentation without rebuilding the application description or advancing
+  retained motion, and wakes the host loop.
+- `host/sdl3/diagnostics.odin` records
+  `surface visible/drawable/device_lost/window_visible` in the capture notes so
+  a black-window bundle distinguishes a suspended surface from a lost drawable
+  or a failed capture.
+
+Windows behavior is preserved: restore still publishes one retained frame and
+then settles, and retained motion still samples once on restore rather than
+replaying the gap.
+
+### Tests
+
+- `host/sdl3/application_test.odin` adds headless regressions for the window
+  flag rule, exposure republishing a settled surface, occlusion
+  suspend/exposure resume, and the Windows minimize/restore one-frame contract.
+  `host/sdl3` is 12/12.
+- `host/presentation` covers the new repaint/visibility seam (7/7);
+  `runtime` (647), `host/sdl3/live_resize` (11), and `renderer/webgpu` (10)
+  remain green on Windows.
+- The full `tools/test.ps1` run stopped in the AccessKit binding's native UIA
+  contract (`Accessible Button missing`) before compiling Alicorn. That check
+  needs a live UIA desktop and is unrelated to this change; the targeted suites
+  above ran with the same pinned Odin SDK.
+- Physical macOS re-observation is still required.
+
+### Adapter log and capture
+
+The packaged app is launched by Launch Services, so its stdout (including
+`[alicorn-webgpu] adapter backend=...`) is not connected to a terminal and was
+not retrievable for this run. The F12 diagnostics bundle is the supported
+capture: it is written under
+`~/Library/Application Support/Alicorn/Alicorn Diagnostics/` and its
+`capture.json`/`windows.json` already record `backend.name`/`backend.detail`
+(the adapter), plus the new surface-visibility note. Acceptance should press
+F12 after the window is interactive but before quitting, and attach that
+bundle. That distinguishes an application-side suspension (this fix) from a
+capture-side problem.
+
+### Physical retest steps
+
+1. Launch the packaged Example 16 WebGPU app, confirm the first frame.
+2. Cmd+H to hide, then reactivate from the Dock. The frame must return without
+   resizing or clicking.
+3. Minimize and restore. The frame must return with one repaint and then settle.
+4. Repeat with another app's window fully covering the app, then bring it
+   forward.
+5. Press F12 while the window is healthy and while it is black (if it recurs)
+   and attach both bundles with the adapter line.
+
 ## Exact-head hosted validation — `526ff44` (2026-12-05)
 
 PR #282 head `526ff442768e8c64bed6bb618038c0cafc5462b4` integrates the

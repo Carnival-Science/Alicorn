@@ -5521,3 +5521,56 @@ the browser does not have. The fix is a target split, not a binding patch.
   `tools/test_odin_wgpu_js_patch.js` pass.
 - `examples\17_browser_webgpu_ui\build.ps1 -Odin C:\odin\odin.exe` builds
   `out\web\app.wasm` and applies the eight-chain callback patch.
+
+## Phase 4: macOS close/reactivation repaint after occlusion (2026-12-07)
+
+Physical acceptance on a MacBook Air M1 found a hosted WebGPU window that was
+interactive but black after the primary window was closed and the application
+was brought forward again. The native adapter log was not captured.
+
+### Diagnosis
+
+Closing the only macOS window does not leave a live process with a dead surface.
+SDL3's Cocoa backend answers `windowShouldClose:` with `NO` and sends
+`SDL_EVENT_WINDOW_CLOSE_REQUESTED`; because it is the last top-level window SDL
+also posts `SDL_EVENT_QUIT` (`SDL_HINT_QUIT_ON_LAST_WINDOW_CLOSE` defaults true).
+`host/sdl3/application.odin` and `native/sdl_gpu` both treat either event as a
+close request, and the default `on_close_requested` allows it, so the process
+quits unless the application explicitly defers.
+
+What survives a close/reactivation cycle is the compositor drawable. macOS
+empties a `CAMetalLayer` when the window leaves the visible set (app hidden,
+occluded, ordered out, Space or display transition) and reports the window as
+occluded, then asks for a redraw only through `SDL_EVENT_WINDOW_EXPOSED` when it
+returns. The hosted renderer is demand-driven: after it acknowledges a frame it
+reports `No_Frame`, and `hosted_surface_present_pending` requires
+`state.visible && state.drawable` plus pending application work
+(`host/presentation/surface_presenter.odin`). The host had no
+`WINDOW_OCCLUDED`/`WINDOW_EXPOSED` case and latched `visible` from event pairs,
+so one occlusion or unbalanced hidden event suspended presentation forever and
+every later resize re-applied the stale value. The accessibility projection and
+input routes stayed live because they do not depend on the presenter, which
+matches the reported black-but-accessible window. The reference SDL_GPU host
+does not show this because it repaints every renderable turn and derives
+availability from `SDL_GetWindowFlags` (`native/sdl_gpu/scheduling.odin`).
+
+### Fix
+
+- `host/sdl3/application.odin` handles `WINDOW_OCCLUDED` (suspend) and
+  `WINDOW_EXPOSED` (re-derive visibility, re-adopt the drawable, republish).
+  `WINDOW_SHOWN`/`WINDOW_RESTORED` and reactivation after occlusion republish
+  too, and every resize reconciles visibility from the live window flags first.
+- `host/presentation/surface_presenter.odin` adds
+  `hosted_surface_presenter_request_repaint`: one retained presentation without
+  rebuilding the application description or advancing retained motion.
+- `host/sdl3/application.odin` keeps `set_visible` from aborting the host when a
+  hidden window cannot report metrics, and `host/sdl3/diagnostics.odin` records
+  `surface visible/drawable/device_lost/window_visible` in the capture notes.
+
+The Windows minimize/restore contract is unchanged: the restore still publishes
+one retained frame and then settles. `host/sdl3/application_test.odin` pins the
+exposed-repaint, occlusion-suspend/exposure-resume, and minimize/restore-once
+sequences headlessly.
+
+Physical macOS retest is still required; see
+[the acceptance record](validation/webgpu-ci-continuation-2026-12-03.md#physical-macos-reactivation-finding--2026-12-07).

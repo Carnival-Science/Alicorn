@@ -175,6 +175,20 @@ invalidation, but never report `render_required`. Restoration requests a
 retained presentation and samples the current monotonic time, without replaying
 missed ticks.
 
+A native host must re-derive renderability from the window instead of trusting a
+latched event pair. macOS reports a window that leaves and re-enters the visible
+set as occlusion and exposure, not as a minimize/restore pair, and the
+compositor may empty the drawable while it is away. `host/sdl3/application.odin`
+therefore treats `SDL_EVENT_WINDOW_OCCLUDED` (and hidden/minimized) as a
+suspension and `SDL_EVENT_WINDOW_EXPOSED`, a show/restore, or reactivation after
+occlusion as a republish: it re-reads `SDL_GetWindowFlags`, re-adopts the
+drawable size, and requests one retained presentation through the presenter.
+The repaint presents the display the runtime already owns; it does not
+invalidate the application description or advance retained motion. Resizes
+reconcile the same way, so dragging a suspended window cannot leave it black.
+`native/sdl_gpu` needs no explicit repaint because it draws every renderable
+turn and derives availability from the window flags.
+
 ### Retained motion scheduling
 
 Each `Hosted_Runtime` owns one retained-motion deadline, exactly like the
