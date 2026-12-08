@@ -142,9 +142,29 @@ remains statically linked.
 These hosted checks complete the code/CI integration gate for this candidate.
 They do not close Phase 4: physical Windows border resize and mixed-DPI
 movement, physical Mac/Linux application validation, clean-machine package
-installation, Punks full-track audible playback, genuine OS/driver-initiated
-device loss, and physical browser IME/accessibility validation remain open.
+installation, human-audible confirmation of Punks playback, genuine
+OS/driver-initiated device loss, and physical browser IME/accessibility
+validation remain open. Punks full-track playback itself is now recorded in the
+[2026-12-07 full-track follow-up](punks-webgpu-full-track-windows-2026-12-07.md);
+that run used the application's audio-session meter as the audibility proxy.
 SDL_GPU remains the production default and Phase 5 removal remains gated.
+
+## Punks full-track audio — `a153851` (2026-12-07)
+
+The Punks full-track acceptance item was exercised against a clean checkout of
+this PR head with the pinned `dev-2026-12-nightly:709b1cf` compiler. A
+32.271247-second WAV was auditioned and played to natural end of file on both
+hosted Vulkan and hosted D3D12. The Punks process's Windows audio-session peak
+meter reported nonzero output in every five-second bucket of playback and zero
+after the track ended; the playhead advanced in the live window and returned to
+0:00.00 at idle; builds and revisions stopped after one final idle repaint; and
+the application exited cleanly with `punks_smoke complete true audio true`.
+
+This closes the "full-track playback" gap at the session-meter and UI level.
+It does not establish that a person heard sound, and it does not cover files
+past the 120-second preview threshold, other formats, playlists, or interactive
+transport changes. Full method, screenshots, counters, and limits are in
+[Punks full-track audio through the WebGPU renderer — Windows (2026-12-07)](punks-webgpu-full-track-windows-2026-12-07.md).
 
 ## Integrated Windows acceptance checkpoint — `cd1e7bc` (2026-12-05)
 
@@ -195,10 +215,13 @@ successful hosted package result is recorded in the exact-head section above.
 Phase 4 remains open despite the green hosted gate. Windows live border-resize
 and mixed-DPI movement remain unverified because
 the automation could not acquire foreground ownership. Physical Mac/Linux
-application validation, clean-machine package installation, Punks full-track
-audible playback, genuine OS/driver-initiated device loss, and physical browser
-IME/accessibility checks also remain open. SDL_GPU remains the production
-default; Phase 5 remains gated on Phase 4 acceptance.
+application validation, clean-machine package installation, human-audible
+confirmation of Punks playback, genuine OS/driver-initiated device loss, and
+physical browser IME/accessibility checks also remain open. Punks full-track
+playback itself is recorded in the
+[2026-12-07 full-track follow-up](punks-webgpu-full-track-windows-2026-12-07.md).
+SDL_GPU remains the production default; Phase 5 remains gated on Phase 4
+acceptance.
 
 ## Local pinned-toolchain rerun — exact PR head `0aa708d` (2026-12-03)
 

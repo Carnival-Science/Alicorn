@@ -5,6 +5,13 @@ runbooks. Dated investigation snapshots and superseded reports are in the
 [archive](../archive/README.md); their historical status should not be read as
 the current project status.
 
+- [Punks full-track audio through the WebGPU renderer — Windows (2026-12-07)](punks-webgpu-full-track-windows-2026-12-07.md)
+  — a 32.27-second WAV played to natural end on PR #282 head `a153851` with
+  both hosted Vulkan and D3D12; Punks' own audio session meter was nonzero
+  throughout playback and zero after it, the UI advanced its playhead and
+  returned to idle at 0:00, and the process exited cleanly. The report records
+  the session-meter proxy and the fact that audible sound was not heard by a
+  person.
 - [WebGPU cross-platform hosted checks (2026-12-03)](webgpu-ci-crossplatform-2026-12-03.md)
   — green Windows D3D12, macOS Metal, Chromium browser-feasibility, packaging,
   and icon-reproducibility workflows for migration candidate `f3260f1`, with
@@ -15,7 +22,9 @@ the current project status.
 - [Punks WebGPU consumer follow-up — Windows (2026-12-03)](punks-webgpu-consumer-windows-2026-12-03.md)
   — the local Punks WebGPU candidate builds with pinned Odin and its
   fixture-backed Vulkan listing smoke passes; visible waveform rendering and
-  playback remain unverified.
+  playback were verified separately. Full-track playback at natural end of
+  file is now recorded in the
+  [2026-12-07 full-track follow-up](punks-webgpu-full-track-windows-2026-12-07.md).
 - [WebGPU migration branch integration — Windows (2026-12-03)](webgpu-migration-merge-windows-2026-12-03.md)
   — latest `origin/master` integration, pinned-toolchain full-suite and Punks
   smoke, and remaining hosted/physical acceptance limits.

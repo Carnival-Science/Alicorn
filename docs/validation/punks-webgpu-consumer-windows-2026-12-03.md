@@ -160,3 +160,13 @@ playhead visible.
 This adds D3D12 evidence for brief playback progress, folder navigation, and
 maximize/restore redraw. Audible output, a full-track run, direct border-drag
 resize, live-present counters during resize, and idle shutdown remain open.
+
+## Full-track follow-up (2026-12-07)
+
+A later run exercised a 32.271-second WAV through a Punks build of PR #282
+head `a1538517155abb8b3bfd9680084d8e9431fa74e9` and reached natural end of
+file on both hosted Vulkan and D3D12. The Punks audio-session peak meter was
+nonzero throughout playback and zero afterward; the UI returned to idle at
+0:00.00, rendering stopped, and the process exited cleanly. See
+[Punks full-track audio through the WebGPU renderer — Windows (2026-12-07)](punks-webgpu-full-track-windows-2026-12-07.md).
+That follow-up still does not establish that a person heard the output.
