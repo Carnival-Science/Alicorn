@@ -223,16 +223,46 @@ The feel report and trace above were taken before these fixes.
   because that commit cleared the executable bit on two tool scripts. Later
   commits restored both.
 
+### Physical review after the fixes (SDL_GPU)
+
+A second hands-on session on `fc442bc2` reported that scrolling feels good. This
+run used an unoptimized build. Its trace holds 1,201 events in 22 bursts over 44
+seconds, none dropped:
+
+- Every burst kept one receiving region: session map, timeline, or track list.
+  The pointer did not move within any burst.
+- The track list took 350 vertical events and travelled about 2,250 rows under a
+  fixed pointer without changing owner.
+- The session map and timeline reached their far edges and held there, including
+  the shorter timeline after zooming out with the buttons. Nothing snapped back.
+- Some bursts reversed direction on the session map or timeline.
+- The map changed axis within a burst three times, always on deltas of 0.3 or
+  less. Auto-lock picks vertical when both deltas are equal, so a tiny diagonal
+  can move the other axis by a few units.
+- Callback to `frame_ready` was 0.15 ms p50, 0.75 ms p95, and 1.06 ms p99.
+- The host reported 24.3 ms input-to-submit p95 over its last 240 samples, and
+  no submission in the 11.3 seconds before the window closed.
+
+The session had no scroll inside a parameter strip and no Command-scroll zoom.
+
+### Idle behavior (WebGPU)
+
+A WebGPU window left open about 22 minutes presented 37 frames and none in its
+last 14 minutes. It was not scrolled. The host still woke about four times a
+second without presenting, from its 250 ms device-loss poll
+(`SDL3_WEBGPU_DEVICE_LOSS_POLL_INTERVAL_NS`). This is not scroll state, but it
+means the WebGPU host does not reach zero wakes.
+
 ### Still open
 
-- Physical review of WebGPU, and of SDL_GPU after the fixes.
-- Fast flick with reversal, pointer movement into another region during
-  momentum, nested handoff, virtual rows under a fixed pointer, and
-  pointer-centered zoom, on a trackpad.
-- Input-to-submit and present p95/p99, and idle wakes after momentum settles.
+- Physical review of WebGPU.
+- On a trackpad: nested handoff in a parameter strip, Command-scroll zoom, and
+  the pointer entering another region during momentum.
+- Input-to-submit and present p95/p99 for scrolling in an optimized build, and
+  SDL_GPU wakes after momentum settles.
 - 120 Hz: not available on this machine.
 - Scrolling with multiple windows and with reduced motion.
 - A side-by-side comparison with a reference application.
 
 The **NO-GO on extra gesture state** is unchanged: nothing observed so far shows
-an owner or axis defect.
+an owner or axis defect that needs it.
