@@ -1,5 +1,19 @@
 # WebGPU hosted checks — migration continuation, 2026-12-03
 
+## Windows Phase 4 follow-up — `0ba3c8f` (2026-12-08)
+
+The branch advanced past the `a153851` head during this Windows slice to
+`0ba3c8f4f4e4da73d127ad1eff7f4d2d78d62494` (`83398fa` hosted surface
+occlusion/reactivation repaint plus documentation). Synthetic per-monitor DPI
+transitions, scripted live border resize on hosted D3D12 and Vulkan,
+active-motion minimize/restore, and a stripped-environment Example 16 package
+launch were run at the new head. The resize runner reported 17/17 passes on
+each backend; the clean-environment package loaded only the executable, SDL3,
+wgpu-native, and system modules. Physical mixed-DPI movement, a true clean
+Windows installation, Punks re-run at this head, and genuine OS/driver loss
+remain open. See the
+[Windows Phase 4 live interaction and clean-machine record](webgpu-windows-phase4-live-and-clean-2026-12-08.md).
+
 ## Physical macOS reactivation finding — 2026-12-07
 
 Physical acceptance on a MacBook Air M1 (packaged Example 16, hosted

@@ -5,6 +5,11 @@ runbooks. Dated investigation snapshots and superseded reports are in the
 [archive](../archive/README.md); their historical status should not be read as
 the current project status.
 
+- [WebGPU Windows Phase 4 live interaction and clean-machine simulation (2026-12-08)](webgpu-windows-phase4-live-and-clean-2026-12-08.md)
+  - synthetic per-monitor DPI transitions, scripted live border resize on
+  D3D12 and Vulkan, active-motion minimize/restore with no catch-up storm, a
+  stripped-environment package launch with a live module audit, and the
+  remaining device-loss and true-clean-machine limits.
 - [Punks full-track audio through the WebGPU renderer — Windows (2026-12-07)](punks-webgpu-full-track-windows-2026-12-07.md)
   — a 32.27-second WAV played to natural end on PR #282 head `a153851` with
   both hosted Vulkan and D3D12; Punks' own audio session meter was nonzero

@@ -7,16 +7,22 @@ index.
 
 Status: Phases 0-3 are largely complete on Windows and the shared renderer runs
 on native D3D12/Vulkan and in Chromium-family browsers. Phase 4 remains in
-progress. PR #282 is at `526ff44`, integrating the WebGPU continuation with
+progress. PR #282 is at `0ba3c8f`, integrating the WebGPU continuation with
 `master` at `d3ccc03`. The pinned Windows full suite, all 21 example builds,
 AliKit's native Vulkan smoke, and relocated Example 16 first-present package
 smokes on D3D12 and Vulkan passed locally on an RTX 2080 SUPER. All required
 hosted checks for `526ff44` also passed, including corrected macOS packaging,
 macOS arm64 Metal, Linux/lavapipe, Chromium, and independent Windows/Linux/macOS
 consumers. These hosted results do not replace physical platform acceptance or
-clean-machine installation evidence. See the
+clean-machine installation evidence. The 2026-12-08 Windows slice adds synthetic
+per-monitor DPI transitions, scripted live border resize on both hosted
+backends, an active-motion minimize/restore run, and a stripped-environment
+package launch with a live module audit; see the
+[latest Windows Phase 4 record](validation/webgpu-windows-phase4-live-and-clean-2026-12-08.md).
+Physical mixed-DPI movement, a true clean-machine installation, and genuine
+OS/driver-initiated device loss remain open. See the
 [latest validation record](validation/webgpu-ci-continuation-2026-12-03.md)
-for exact run links and remaining Phase 4 gates.
+for exact hosted run links and remaining Phase 4 gates.
 
 The Chromium smoke validates clipboard round trips and Unicode composition.
 Its canvas resize test requires a surface reconfiguration and queue submission
@@ -63,9 +69,12 @@ earlier candidate. They passed for `f3260f1` in hosted run
 [`47043482431`](https://github.com/Carnival-Science/Alicorn/actions/runs/47043482431);
 this remains hosted-runner evidence, not physical Mac GPU evidence. The focused
 Windows packaging regression and 22 Python packager tests passed locally.
-Sustained production dogfooding, Punks visual/waveform acceptance,
-physical macOS/Linux sessions, and clean-machine distribution validation
-remain outstanding.
+Sustained production dogfooding, physical macOS/Linux sessions, true
+clean-machine distribution validation, physical mixed-DPI movement, and
+genuine OS/driver-initiated device loss remain outstanding. Punks full-track
+playback to natural end is recorded in the
+[2026-12-07 record](validation/punks-webgpu-full-track-windows-2026-12-07.md);
+audible output was not confirmed.
 Phase 5 (SDL_GPU removal) has not started.
 Phase 7 (release readiness) is in progress: Example 19 now uses the shared
 WebGPU renderer on both native and browser hosts. Its native Windows smoke
