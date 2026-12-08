@@ -1,7 +1,7 @@
 # Issue #180: native momentum and scroll ownership
 
 **Status: source audit complete; deterministic coverage added; physical trackpad
-acceptance remains open.** This work deliberately adds no synthetic inertia,
+acceptance partly recorded (see 2026-12-07).** This work deliberately adds no synthetic inertia,
 gesture timer, or speculative owner latch.
 
 ## Findings
@@ -162,3 +162,77 @@ at 60 Hz and 120 Hz where available, then confirm motion reaches visual rest
 and the runtime returns to idle. Issue #180 remains open pending that session;
 no physical gesture feel or display cadence is claimed by TestUI or this
 headless build environment.
+
+## Session on a display (2026-12-07)
+
+Machine: MacBook Air (M1), built-in 60 Hz Retina display, macOS 27.2.1, Odin
+dev-2026-11.
+
+### Physical review (SDL_GPU)
+
+One hands-on trackpad session on the session map reported no problems with
+scroll feel. It also reported that the map did not visibly reach its bottom
+right corner. The exported trace holds 252 events over 6.2 seconds in three
+bursts, none dropped:
+
+- One scroll region received every event. The pointer stayed within about
+  107 × 11 logical units, so this does not test an owner change as content or
+  pointer moves.
+- Events arrived 16.7 ms apart at the median (21.8 ms p95).
+- With auto-lock on, 60 events had motion on both axes. Two bursts never
+  changed axis; the third changed once, from horizontal to vertical. No
+  alternating-axis jitter appeared.
+- Callback to `frame_ready` was 0.13 ms p50, 0.28 ms p95, and 0.33 ms p99. This
+  covers description only, not submission or presentation.
+
+The trace has no momentum phase, so which events were OS momentum is inferred
+from their smoothly decaying deltas, not recorded.
+
+### Defects found in the harness
+
+All were in Example 19. None changed runtime scroll routing.
+
+- The timeline and session map passed placeholder viewport sizes (2048 and
+  1200). An explicit viewport is authoritative at description time, so the
+  next frame clamped the offset to that placeholder: input near the far edge
+  moved and snapped back, and the content end was unreachable. The trace shows
+  it (offset 8180 returned to 7964). Both regions now use the resolved layout.
+- The right column was fit-content height, which hid the lower timeline lane
+  and left much of the window empty.
+- The session map never called `scroll_region_end`.
+- The playhead was positioned from the scroll offset, so it stayed still on
+  screen while content moved.
+- The trace omitted pointer position, and events that moved nothing took the
+  next unrelated frame's time.
+- The launch window (1480 × 960) was larger than this display's default
+  desktop. It is now 1280 × 800.
+
+The feel report and trace above were taken before these fixes.
+
+### Automated and launch checks
+
+- `./tools/test.sh`: passed, including the native menu and text-input smokes
+  that had no display before.
+- `./tools/test.sh examples/19_timeline_lab`: 5/5 passed.
+- `python3 tools/test_application_tools.py`: passed.
+- Both renderers launched on Metal at 1280 × 800. Their offscreen diagnostic
+  captures of the first frame are byte-identical.
+- An unattended 8-second SDL_GPU run made no submission in its last 2.5
+  seconds. This is not a measurement of settling after momentum.
+- CI for `4803d5b` failed in the macOS foundation and Linux WebGPU workflows
+  because that commit cleared the executable bit on two tool scripts. Later
+  commits restored both.
+
+### Still open
+
+- Physical review of WebGPU, and of SDL_GPU after the fixes.
+- Fast flick with reversal, pointer movement into another region during
+  momentum, nested handoff, virtual rows under a fixed pointer, and
+  pointer-centered zoom, on a trackpad.
+- Input-to-submit and present p95/p99, and idle wakes after momentum settles.
+- 120 Hz: not available on this machine.
+- Scrolling with multiple windows and with reduced motion.
+- A side-by-side comparison with a reference application.
+
+The **NO-GO on extra gesture state** is unchanged: nothing observed so far shows
+an owner or axis defect.

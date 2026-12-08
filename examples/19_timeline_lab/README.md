@@ -60,9 +60,13 @@ with these gestures:
 
 **Capture trace** is off by default. Turn it on before reproducing a gesture,
 then choose **Export trace**. The app writes a bounded TSV file named
-`timeline-lab-scroll.tsv` in its working directory. It records raw deltas,
+`timeline-lab-scroll.tsv` in its working directory. Each export overwrites that
+file, and capture stops after 2,048 events, so choose **Clear** before a gesture
+and rename the file after exporting it. It records raw deltas, pointer position,
 runtime offsets before and after routing, target region, changed receiver,
 dominant axis (including nested handoff), and a monotonic callback time.
+Events that moved nothing have a zero `frame_ready_ns`; leave them out of any
+latency summary.
 
 The SDL scroll event currently has no device source, gesture phase, or source
 timestamp. The trace therefore cannot distinguish momentum from a new finger
@@ -74,6 +78,7 @@ cadence. Records are buffered; the app does not print each event or refresh a
 diagnostic panel while scrolling.
 
 The TestUI regression covers fractional list movement, horizontal timeline
-movement, 2D axis locking, and nested horizontal-to-vertical handoff. OS
+movement, 2D axis locking, nested horizontal-to-vertical handoff, and reaching
+the far edges of the timeline and session map at the launch window size. OS
 momentum, refresh-rate behavior, and physical presentation still require a
 native session.
