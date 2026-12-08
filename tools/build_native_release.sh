@@ -115,12 +115,7 @@ if [ "$WEBGPU" -eq 1 ]; then
 		export ALICORN_DARWIN_STATIC_WGPU
 	fi
 	if [ "$ACCESSKIT_LINKAGE" = shared ]; then
-		alicorn_accesskit_library_directory >/dev/null
-		ACCESSKIT_RUNTIME="$REPO_ROOT/.deps/accesskit/accesskit-c-0.23.1/lib/macos/$ACCESSKIT_ARCH/shared/libaccesskit.dylib"
-		if [ ! -s "$ACCESSKIT_RUNTIME" ]; then
-			echo "Pinned shared AccessKit library not found: $ACCESSKIT_RUNTIME" >&2
-			exit 1
-		fi
+		ACCESSKIT_RUNTIME=$(alicorn_accesskit_macos_shared_library "$ACCESSKIT_ARCH")
 		ACCESSKIT_LIBRARY_DIRECTORY=$(dirname -- "$ACCESSKIT_RUNTIME")
 		ACCESSKIT_BINDING_OVERLAY="$OUT_ROOT/odin-accesskit-shared"
 		python3 "$SCRIPT_DIR/patch_odin_accesskit_shared.py" \

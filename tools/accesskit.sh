@@ -57,3 +57,30 @@ alicorn_accesskit_library_directory() (
     binding_root=$(alicorn_accesskit_binding_root) || exit 1
     sh "$binding_root/tools/bootstrap.sh" --cache-root "$REPO_ROOT/.deps/accesskit" --library-directory
 )
+
+# The pinned bootstrap verifies the whole release archive but expands only the
+# static library. macOS shared packaging takes the dylib from that archive.
+alicorn_accesskit_macos_shared_library() (
+    case "$1" in
+        arm64) expected=9d44743f5ac358ef2799f5077f3df9011b77611525b836f8e4d1a9aabeaf8657 ;;
+        x86_64) expected=d9ac0b066f00d41026b5efcb896a07513f1f7b4d185eb829d969ee4242277434 ;;
+        *) echo "No pinned shared AccessKit library for architecture '$1'." >&2; exit 1 ;;
+    esac
+    # Downloads the archive if needed and checks its SHA-256.
+    alicorn_accesskit_library_directory >/dev/null || exit 1
+    entry="accesskit-c-0.23.1/lib/macos/$1/shared/libaccesskit.dylib"
+    destination="$REPO_ROOT/.deps/accesskit/$entry"
+    if [ ! -f "$destination" ] || [ "$(shasum -a 256 "$destination" | awk '{print $1}')" != "$expected" ]; then
+        mkdir -p "$(dirname -- "$destination")" || exit 1
+        temporary=$(mktemp "$destination.tmp.XXXXXX") || exit 1
+        if ! unzip -p "$REPO_ROOT/.deps/accesskit/accesskit-c-0.23.1.zip" "$entry" >"$temporary" ||
+            [ "$(shasum -a 256 "$temporary" | awk '{print $1}')" != "$expected" ]; then
+            rm -f "$temporary"
+            echo "Could not extract the pinned shared AccessKit library: $entry" >&2
+            exit 1
+        fi
+        chmod 755 "$temporary" && mv -f "$temporary" "$destination" || { rm -f "$temporary"; exit 1; }
+    fi
+    printf '%s
+' "$destination"
+)

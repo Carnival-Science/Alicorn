@@ -21,7 +21,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .deps/accesskit
-          key: accesskit-c-0.23.1-${{ runner.os }}-${{ runner.arch }}
+          key: accesskit-c-0.23.1-selected-${{ runner.os }}-${{ runner.arch }}
       - name: Test native link recipe parsing and cache validation
         shell: pwsh
         run: .\tools\test_native_link_recipe.ps1
@@ -147,7 +147,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .deps/accesskit
-          key: accesskit-c-0.23.1-${{ runner.os }}-${{ runner.arch }}
+          key: accesskit-c-0.23.1-selected-${{ runner.os }}-${{ runner.arch }}
       - name: Install packaging tools
         run: brew install cmake pkgconf
       - name: Build and smoke-test static SDL package

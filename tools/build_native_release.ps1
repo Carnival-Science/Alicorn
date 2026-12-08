@@ -89,11 +89,30 @@ try {
             $AccessKitSharedDirectory = Join-Path $AccessKit.Root 'lib\windows\x86_64\msvc\shared'
             $AccessKitRuntime = Join-Path $AccessKitSharedDirectory 'accesskit.dll'
             $AccessKitImportLibrary = Join-Path $AccessKitSharedDirectory 'accesskit.lib'
-            foreach ($AccessKitArtifact in @($AccessKitRuntime, $AccessKitImportLibrary)) {
-                if (-not (Test-Path -LiteralPath $AccessKitArtifact -PathType Leaf)) {
-                    throw "Pinned AccessKit shared artifact is missing: '$AccessKitArtifact'."
-                }
+            # The pinned bootstrap verifies the whole release archive but expands
+            # only the static library, so take the shared pair from that archive.
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $AccessKitSharedHashes = @{
+                'accesskit.dll' = 'd9f9d834eb0a86c799044800065887749397e2343f37681d38f9725535beaa63'
+                'accesskit.lib' = '2694f59a62376cbb608fd85a99bc5912cbd561dfc7a503db8f83cd9313543b0d'
             }
+            New-Item -ItemType Directory -Force -Path $AccessKitSharedDirectory | Out-Null
+            $AccessKitZip = [IO.Compression.ZipFile]::OpenRead($AccessKit.Archive)
+            try {
+                foreach ($Name in $AccessKitSharedHashes.Keys) {
+                    $Destination = Join-Path $AccessKitSharedDirectory $Name
+                    $Expected = $AccessKitSharedHashes[$Name]
+                    if ((Test-Path -LiteralPath $Destination -PathType Leaf) -and
+                        (Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -ieq $Expected) { continue }
+                    $Entry = $AccessKitZip.GetEntry("accesskit-c-0.23.1/lib/windows/x86_64/msvc/shared/$Name")
+                    if (-not $Entry) { throw "Verified AccessKit archive has no shared '$Name'." }
+                    [IO.Compression.ZipFileExtensions]::ExtractToFile($Entry, $Destination, $true)
+                    if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash -ine $Expected) {
+                        Remove-Item -LiteralPath $Destination -Force
+                        throw "Pinned AccessKit shared artifact hash mismatch: '$Name'."
+                    }
+                }
+            } finally { $AccessKitZip.Dispose() }
             $AccessKitBuildArguments = @(
                 "-collection:accesskit=$($AccessKit.BindingRoot)",
                 "-collection:accesskit_c=$AccessKitSharedDirectory",
