@@ -11,7 +11,8 @@ changelogs.
 - **Text_Field undo and redo ([#295](https://github.com/Carnival-Science/Alicorn/issues/295)).**
   Bounded per-field history under one 256 KiB Runtime budget, allocated on the
   first edit, kept across focus changes and released with the field. The
-  application still owns the value and receives undo as an ordinary change.
+  application still owns the value and receives undo as an ordinary change;
+  replacing the value discards that field's history.
 - **Default Text_Field editing menu ([#297](https://github.com/Carnival-Science/Alicorn/issues/297)).**
   Secondary click, Control+click on macOS and the Context Menu key offer Undo,
   Redo, Cut, Copy, Paste, Delete and Select All. Application menus take

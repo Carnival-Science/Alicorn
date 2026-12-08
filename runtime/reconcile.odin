@@ -496,6 +496,7 @@ copy_node_description :: proc(
 		text_history_release(rt, node.id)
 		controlled_text_field_state_clear(rt, node.id)
 	}
+	if node.kind == .Text_Field && node.text != d.text { text_history_reconcile(rt, node.id, d.text) }
 	if node.text_run_valid && (text_changed || typography_changed || font_changed || weight_changed || font_size_changed || overflow_changed || slant_changed || style_spans_changed || kind_changed || !node_has_text_product(d.kind, d.button_presentation)) {
 		text_run_destroy(&node.text_run)
 		node.text_run_valid = false
@@ -1905,6 +1906,8 @@ end_frame :: proc(ui: ^UI) {
 			ui.runtime.context_menu.panel = 0
 		}
 	}
+	// Edits from here on are answered by the next description.
+	ui.runtime.text_history.described += 1
 	interaction_scopes_publish(ui.runtime)
 	interaction_after_frame_dispatch(ui.runtime)
 	perf_finish_description(ui.runtime)

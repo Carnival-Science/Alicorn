@@ -10,12 +10,16 @@ import "core:time"
 // and all fields share one byte budget. Nothing is allocated until a field is
 // edited, history survives focus changes, and it is released with its node.
 //
-// The application still owns the value. An entry records the length and hash of
-// the text before and after it, and is applied only to text that matches. An
-// application that rejects an edit, rejects an undo or replaces the value leaves
-// text that either matches an earlier point in the list, which then becomes
-// current, or matches nothing, which discards the list. Undo is an ordinary
-// edit delivered as a Text_Change, so the application can refuse it.
+// The application still owns the value, and each description is checked as it
+// arrives. After an edit, the application either describes the new text, or its
+// old text, which refuses the edit and keeps the history. Any other change to
+// the value discards that field's history at once, so restoring an earlier
+// string later cannot bring it back. Undo is an ordinary edit delivered as a
+// Text_Change, so the application can refuse it too.
+//
+// The budget counts what each history keeps allocated: its own record, the
+// capacity of its entry list and its text. Only the map that finds a field's
+// history is outside it.
 
 TEXT_HISTORY_DEFAULT_BUDGET_BYTES :: 256 * 1024
 TEXT_HISTORY_MAX_ENTRIES :: 100
@@ -34,8 +38,8 @@ Text_History_Entry :: struct {
 	removed, inserted: string, // owned
 	anchor, focus: int,        // selection before the edit
 	before, after: Text_History_Value,
-	// The latest step merged into a run, so a rejected keystroke can be taken
-	// back off without discarding the run.
+	// The keystrokes merged into a run that no description has answered yet, so
+	// refusing them takes them back off without discarding the run.
 	step_before: Text_History_Value,
 	step_bytes: int,
 	tick: time.Tick,
@@ -45,8 +49,13 @@ Text_History_Entry :: struct {
 Text_Field_History :: struct {
 	entries: [dynamic]Text_History_Entry,
 	cursor: int, // entries[:cursor] can be undone, entries[cursor:] redone
-	bytes: int,
+	text_bytes: int,
+	bytes: int,  // everything this history keeps allocated
 	stamp: u64,  // last edit, for evicting the least recently edited field
+	// The value the application held before the edits it has not yet answered,
+	// and the description that will answer them.
+	base: Text_History_Value,
+	answer: u64,
 }
 
 Text_History :: struct {
@@ -54,6 +63,7 @@ Text_History :: struct {
 	bytes: int,
 	budget: int, // zero selects TEXT_HISTORY_DEFAULT_BUDGET_BYTES
 	stamp: u64,
+	described: u64, // completed descriptions
 	break_group: bool,
 }
 
@@ -65,7 +75,7 @@ text_history_set_budget :: proc(rt: ^Runtime, bytes: int) {
 	text_history_enforce_budget(rt, 0)
 }
 
-// text_history_bytes reports what the retained history currently holds.
+// text_history_bytes reports what the retained history keeps allocated.
 text_history_bytes :: proc(rt: ^Runtime) -> int {
 	return rt.text_history.bytes if rt != nil else 0
 }
@@ -87,18 +97,28 @@ text_history_value :: proc(parts: ..string) -> Text_History_Value {
 	return result
 }
 
+// text_history_account brings the totals up to date after a history's list or
+// text changed.
 @(private)
-text_history_entry_bytes :: proc(entry: Text_History_Entry) -> int {
-	return size_of(Text_History_Entry)+len(entry.removed)+len(entry.inserted)
+text_history_account :: proc(rt: ^Runtime, history: ^Text_Field_History) {
+	bytes := size_of(Text_Field_History)+cap(history.entries)*size_of(Text_History_Entry)+history.text_bytes
+	rt.text_history.bytes += bytes-history.bytes
+	history.bytes = bytes
 }
 
 @(private)
 text_history_entry_destroy :: proc(rt: ^Runtime, history: ^Text_Field_History, entry: Text_History_Entry) {
-	cost := text_history_entry_bytes(entry)
-	history.bytes -= cost
-	rt.text_history.bytes -= cost
+	history.text_bytes -= len(entry.removed)+len(entry.inserted)
 	if len(entry.removed) > 0 { delete(entry.removed, rt.persistent_allocator) }
 	if len(entry.inserted) > 0 { delete(entry.inserted, rt.persistent_allocator) }
+}
+
+// text_history_drop_oldest removes the oldest entry.
+@(private)
+text_history_drop_oldest :: proc(rt: ^Runtime, history: ^Text_Field_History) {
+	text_history_entry_destroy(rt, history, history.entries[0])
+	ordered_remove(&history.entries, 0)
+	history.cursor = max(history.cursor-1, 0)
 }
 
 @(private)
@@ -107,6 +127,9 @@ text_history_truncate :: proc(rt: ^Runtime, history: ^Text_Field_History, length
 		text_history_entry_destroy(rt, history, pop(&history.entries))
 	}
 	history.cursor = min(history.cursor, length)
+	// A long list that was cut short does not keep its capacity.
+	if cap(history.entries) > max(2*len(history.entries), 8) { shrink(&history.entries) }
+	text_history_account(rt, history)
 }
 
 // text_history_release frees one field's history. Applications may call it when
@@ -116,6 +139,7 @@ text_history_release :: proc(rt: ^Runtime, id: Node_ID) {
 	history, found := rt.text_history.fields[id]
 	if !found { return }
 	text_history_truncate(rt, history, 0)
+	rt.text_history.bytes -= history.bytes
 	delete(history.entries)
 	free(history, rt.persistent_allocator)
 	delete_key(&rt.text_history.fields, id)
@@ -154,41 +178,64 @@ text_history_locate :: proc(history: ^Text_Field_History, value: Text_History_Va
 	return 0, false
 }
 
-// text_history_sync moves the cursor to the text the application now holds and
-// discards history that no longer applies to it.
+// text_history_sync moves the cursor to the point matching text, and reports
+// whether there is one.
 @(private)
-text_history_sync :: proc(rt: ^Runtime, history: ^Text_Field_History, text: string) {
-	if len(history.entries) == 0 { return }
+text_history_sync :: proc(history: ^Text_Field_History, text: string) -> bool {
+	index, found := text_history_locate(history, text_history_value(text))
+	if found { history.cursor = index }
+	return found
+}
+
+// text_history_refuse_run takes the unanswered keystrokes back off the newest
+// run, for an application that kept the value it had before them.
+@(private)
+text_history_refuse_run :: proc(rt: ^Runtime, history: ^Text_Field_History, value: Text_History_Value) -> bool {
+	if history.cursor == 0 || history.cursor != len(history.entries) { return false }
+	entry := &history.entries[history.cursor-1]
+	if entry.step_bytes == 0 || entry.step_before != value { return false }
+	keep_inserted, keep_removed := entry.inserted, entry.removed
+	start := entry.start
+	#partial switch entry.kind {
+	case .Typing: keep_inserted = entry.inserted[:len(entry.inserted)-entry.step_bytes]
+	case .Backspace:
+		keep_removed = entry.removed[entry.step_bytes:]
+		start += entry.step_bytes
+	case .Delete: keep_removed = entry.removed[:len(entry.removed)-entry.step_bytes]
+	}
+	inserted, inserted_err := strings.clone(keep_inserted, rt.persistent_allocator)
+	removed, removed_err := strings.clone(keep_removed, rt.persistent_allocator)
+	if inserted_err != nil || removed_err != nil { return false }
+	history.text_bytes -= entry.step_bytes
+	if len(entry.inserted) > 0 { delete(entry.inserted, rt.persistent_allocator) }
+	if len(entry.removed) > 0 { delete(entry.removed, rt.persistent_allocator) }
+	entry.start, entry.inserted, entry.removed = start, inserted, removed
+	entry.after = value
+	entry.step_bytes = 0
+	text_history_account(rt, history)
+	return true
+}
+
+// text_history_reconcile is called when a description is about to replace a
+// field's text with a different value.
+@(private)
+text_history_reconcile :: proc(rt: ^Runtime, id: Node_ID, text: string) {
+	history, found := rt.text_history.fields[id]
+	if !found { return }
 	value := text_history_value(text)
-	if index, found := text_history_locate(history, value); found {
-		history.cursor = index
-		return
-	}
-	// The application refused only the newest keystroke of a run.
-	if history.cursor == len(history.entries) {
-		entry := &history.entries[history.cursor-1]
-		if entry.step_bytes > 0 && entry.step_before == value {
-			keep_inserted, keep_removed := entry.inserted, entry.removed
-			#partial switch entry.kind {
-			case .Typing: keep_inserted = entry.inserted[:len(entry.inserted)-entry.step_bytes]
-			case .Backspace:
-				keep_removed = entry.removed[entry.step_bytes:]
-				entry.start += entry.step_bytes
-			case .Delete: keep_removed = entry.removed[:len(entry.removed)-entry.step_bytes]
-			}
-			inserted, _ := strings.clone(keep_inserted, rt.persistent_allocator)
-			removed, _ := strings.clone(keep_removed, rt.persistent_allocator)
-			history.bytes -= entry.step_bytes
-			rt.text_history.bytes -= entry.step_bytes
-			if len(entry.inserted) > 0 { delete(entry.inserted, rt.persistent_allocator) }
-			if len(entry.removed) > 0 { delete(entry.removed, rt.persistent_allocator) }
-			entry.inserted, entry.removed = inserted, removed
-			entry.after = value
-			entry.step_bytes = 0
-			return
-		}
-	}
-	text_history_truncate(rt, history, 0)
+	refused := history.answer == rt.text_history.described+1 && value == history.base
+	if refused && (text_history_sync(history, text) || text_history_refuse_run(rt, history, value)) { return }
+	text_history_release(rt, id)
+}
+
+// text_history_expect_answer notes that the next description answers an edit to
+// value. It reports whether an earlier edit is still waiting for the same one.
+@(private)
+text_history_expect_answer :: proc(rt: ^Runtime, history: ^Text_Field_History, value: Text_History_Value) -> bool {
+	next := rt.text_history.described+1
+	if history.answer == next { return true }
+	history.base, history.answer = value, next
+	return false
 }
 
 @(private)
@@ -217,6 +264,7 @@ text_history_merge :: proc(
 	removed, inserted: string,
 	before, after: Text_History_Value,
 	now: time.Tick,
+	unanswered: bool,
 ) -> bool {
 	if rt.text_history.break_group || kind == .Other || history.cursor == 0 { return false }
 	entry := &history.entries[history.cursor-1]
@@ -249,11 +297,15 @@ text_history_merge :: proc(
 	step := len(joined)-len(text^)
 	if len(text^) > 0 { delete(text^, rt.persistent_allocator) }
 	text^ = joined
-	entry.step_before, entry.step_bytes = before, step
+	if unanswered && entry.step_bytes > 0 {
+		entry.step_bytes += step
+	} else {
+		entry.step_before, entry.step_bytes = before, step
+	}
 	entry.after = after
 	entry.tick = now
-	history.bytes += step
-	rt.text_history.bytes += step
+	history.text_bytes += step
+	text_history_account(rt, history)
 	return true
 }
 
@@ -269,6 +321,10 @@ text_history_record :: proc(
 	budget := text_history_budget(rt)
 	if budget == 0 || old_text[start:end] == inserted { return }
 	history, found := rt.text_history.fields[id]
+	if found && len(history.entries) > 0 && !text_history_sync(history, old_text) {
+		text_history_release(rt, id)
+		found = false
+	}
 	if !found {
 		if rt.text_history.fields == nil {
 			rt.text_history.fields = make(map[Node_ID]^Text_Field_History, allocator=rt.persistent_allocator)
@@ -279,7 +335,6 @@ text_history_record :: proc(
 		history.entries = make([dynamic]Text_History_Entry, allocator=rt.persistent_allocator)
 		rt.text_history.fields[id] = history
 	}
-	text_history_sync(rt, history, old_text)
 	text_history_truncate(rt, history, history.cursor) // a new edit ends redo
 
 	removed := old_text[start:end]
@@ -295,7 +350,8 @@ text_history_record :: proc(
 	now := time.tick_now()
 	rt.text_history.stamp += 1
 	history.stamp = rt.text_history.stamp
-	if !text_history_merge(rt, history, kind, start, end, removed, inserted, before, after, now) {
+	unanswered := text_history_expect_answer(rt, history, before)
+	if !text_history_merge(rt, history, kind, start, end, removed, inserted, before, after, now, unanswered) {
 		removed_copy, removed_err := strings.clone(removed, rt.persistent_allocator)
 		inserted_copy, inserted_err := strings.clone(inserted, rt.persistent_allocator)
 		if removed_err != nil || inserted_err != nil { return }
@@ -305,21 +361,17 @@ text_history_record :: proc(
 		}
 		append(&history.entries, entry)
 		history.cursor += 1
-		cost := text_history_entry_bytes(entry)
-		history.bytes += cost
-		rt.text_history.bytes += cost
-		for len(history.entries) > TEXT_HISTORY_MAX_ENTRIES {
-			text_history_entry_destroy(rt, history, history.entries[0])
-			ordered_remove(&history.entries, 0)
-			history.cursor -= 1
-		}
+		history.text_bytes += len(removed_copy)+len(inserted_copy)
+		for len(history.entries) > TEXT_HISTORY_MAX_ENTRIES { text_history_drop_oldest(rt, history) }
+		text_history_account(rt, history)
 	}
 	rt.text_history.break_group = false
 	text_history_enforce_budget(rt, id)
 }
 
-// text_history_enforce_budget drops the oldest entries of the least recently
-// edited fields. keep is the field just edited, which goes last.
+// text_history_enforce_budget takes space from the least recently edited field:
+// first spare capacity, then its oldest entries, then the history itself. keep
+// is the field just edited, which goes last.
 @(private)
 text_history_enforce_budget :: proc(rt: ^Runtime, keep: Node_ID) {
 	budget := text_history_budget(rt)
@@ -333,13 +385,20 @@ text_history_enforce_budget :: proc(rt: ^Runtime, keep: Node_ID) {
 		}
 		history, found := rt.text_history.fields[victim]
 		if !found { return }
-		if len(history.entries) <= 1 {
-			text_history_release(rt, victim)
-			continue
+		if cap(history.entries) <= len(history.entries) {
+			if len(history.entries) <= 1 {
+				text_history_release(rt, victim)
+				continue
+			}
+			text_history_drop_oldest(rt, history)
 		}
-		text_history_entry_destroy(rt, history, history.entries[0])
-		ordered_remove(&history.entries, 0)
-		history.cursor = max(history.cursor-1, 0)
+		before := cap(history.entries)
+		shrink(&history.entries)
+		text_history_account(rt, history)
+		// An allocator that cannot shrink would otherwise never converge.
+		if cap(history.entries) == before && before > len(history.entries) {
+			text_history_release(rt, victim)
+		}
 	}
 }
 
@@ -372,14 +431,15 @@ text_history_step :: proc(rt: ^Runtime, id: Node_ID, redo: bool) -> Text_Change 
 		return change
 	}
 	history, found := rt.text_history.fields[id]
-	if !found { return change }
-	text_history_sync(rt, history, node.text)
+	if !found || !text_history_sync(history, node.text) { return change }
 	if redo ? history.cursor >= len(history.entries) : history.cursor == 0 { return change }
 	entry := history.entries[history.cursor if redo else history.cursor-1]
 	present := entry.removed if redo else entry.inserted
 	restored := entry.inserted if redo else entry.removed
 	end := entry.start+len(present)
 	if end > len(node.text) || node.text[entry.start:end] != present { return change }
+	_ = text_history_expect_answer(rt, history, text_history_value(node.text))
+	history.entries[history.cursor if redo else history.cursor-1].step_bytes = 0
 	change = text_field_replace_bytes(rt, node, entry.start, end, restored)
 	history.cursor += 1 if redo else -1
 	if redo {

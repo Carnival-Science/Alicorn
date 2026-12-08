@@ -1781,17 +1781,20 @@ dismisses it. Once shown or dismissed, no recurring timer remains armed.
 
 Each edited `Text_Field` keeps bounded undo history under its stable identity.
 Nothing is allocated for a field until it is edited, history survives focus
-changes, and it is released with the node. All fields share 256 KiB, the least
-recently edited giving up space first; `text_history_set_budget` changes that,
-and a negative budget turns history off. A run of typing or deleting is one step
+changes, and it is released with the node. All fields share 256 KiB of retained
+allocations, the least recently edited giving up space first;
+`text_history_set_budget` changes that, and a negative budget turns history
+off. A run of typing or deleting is one step
 per word, ended by a caret move or a one-second pause; word and line deletion,
 cut, paste and a composition commit are single steps.
 
-The application still owns the value. History is applied only to text it
-recorded: after the application rejects an edit or an undo, earlier steps still
-work, and after it replaces the value they are discarded. Reusing one field
-identity for unrelated content that happens to hold the same text keeps the old
-history; call `text_history_release` then.
+The application still owns the value, and the description that follows an edit
+answers it. The new text accepts the edit. The previous text refuses it, and
+earlier undo steps still work. Any other change to the value, then or later,
+discards the field's history, and restoring an earlier string does not bring it
+back. An application that rewrites input, or adopts it only after a delay,
+therefore gets no undo. Reusing one field identity for unrelated content that
+holds the same text cannot be detected; call `text_history_release` then.
 
 The default editing menu offers Undo, Redo, Cut, Copy, Paste, Delete and Select
 All. It opens only after the application has declined: a menu opened from

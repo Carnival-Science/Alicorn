@@ -205,3 +205,58 @@ test_text_history_shares_a_bounded_budget_and_releases_with_nodes :: proc(t: ^te
 	type_keys(&handle, "off")
 	testing.expect_value(t, alicorn.text_history_bytes(rt), 0)
 }
+
+// show gives the field an application value and describes a frame, with no edit.
+@(private="file")
+show :: proc(handle: ^Test_Handle(Edit_App), app: ^Edit_App, value: string) {
+	delete(app.value)
+	app.value = strings.clone(value)
+	alicorn.invalidate_root(handle.runtime, "application replaced the value")
+	_ = step(handle, Input{kind=.Time_Advance})
+}
+
+@(test)
+test_text_history_does_not_return_after_an_external_replacement :: proc(t: ^testing.T) {
+	app: Edit_App
+	fake: Fake_Clipboard
+	handle, ok := edit_open(t, &app, &fake, "")
+	if !ok { return }
+	defer edit_close(&handle, &app, &fake)
+	rt := handle.runtime
+
+	// Restoring a string that was once recorded does not restore its history.
+	type_keys(&handle, "abc")
+	show(&handle, &app, "server value")
+	testing.expect_value(t, retained(&handle, &app), "server value")
+	show(&handle, &app, "abc")
+	testing.expect_value(t, retained(&handle, &app), "abc")
+	testing.expect(t, !alicorn.text_field_can_undo(rt, app.field))
+	testing.expect(t, !alicorn.text_field_can_redo(rt, app.field))
+	press(t, &handle, .Undo)
+	testing.expect_value(t, app.value, "abc")
+	testing.expect_value(t, alicorn.text_history_bytes(rt), 0)
+
+	// A replacement that happens to equal a recorded value, such as clearing a
+	// field after submitting it, is still a replacement.
+	show(&handle, &app, "")
+	type_keys(&handle, "message")
+	show(&handle, &app, "")
+	press(t, &handle, .Redo)
+	press(t, &handle, .Undo)
+	testing.expect_value(t, app.value, "")
+
+	// The field need not be focused when it is replaced.
+	type_keys(&handle, "draft")
+	testing.expect(t, alicorn.focus(rt, app.other))
+	show(&handle, &app, "other record")
+	show(&handle, &app, "draft")
+	testing.expect(t, alicorn.focus(rt, app.field))
+	press(t, &handle, .Undo)
+	testing.expect_value(t, app.value, "draft")
+
+	// Editing after a replacement starts a new history.
+	type_keys(&handle, "!")
+	press(t, &handle, .Undo)
+	press(t, &handle, .Undo)
+	testing.expect_value(t, app.value, "draft")
+}
