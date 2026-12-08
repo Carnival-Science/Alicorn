@@ -18,6 +18,23 @@ All of it concerns the SDL_GPU renderer.
 | Per-owner GPU mesh cache in SDL_GPU (#169) | **NO-GO** while the renderer is temporary |
 | Persistent target with damage repaint (#170) | **NO-GO** |
 
+## What the evidence covers
+
+**Performance evidence is Metal only.** Every timing, pass count comparison,
+memory figure and NO-GO judgment below comes from one Apple M1 running Metal.
+Nothing here says how much the changes gain, or cost, on D3D12 or Vulkan.
+
+**Renderer correctness is checked separately, and not equally everywhere.**
+
+| Backend | What was checked at `015d3fc5` |
+|---|---|
+| Metal | Byte-identical output against the original renderer (below), and the native validation scripts |
+| D3D12 | CI readbacks of source-over blending, dense point markers and retained effects, presenter swapchain-failure recovery, the native fixture smoke and the example smokes. They compare against expected pixels, not against the old renderer, and do not cover the icon, image or rectangle validations |
+| Vulkan | No SDL_GPU rendering runs in CI. Unverified |
+
+[#168](https://github.com/Carnival-Science/Alicorn/issues/168) stays open for the
+missing measurements, listed under [Carried into #168](#carried-into-168).
+
 ## Method
 
 [`benchmarks/gpu_frame`](../../benchmarks/gpu_frame/main.odin) drives a scene
@@ -27,6 +44,10 @@ swapchain or vsync in the numbers. The Scratchpad interactions come from
 `benchmarks/scratchpad_scene`, as
 [repaired on this date](../benchmarks/scratchpad-scene-repair-dec-2026-macos-arm64.md).
 `dense` is 150 visible text rows with a moving selection.
+
+The fixture, like the other performance fixtures, now fails a run whose scene did
+not realize what it claims to measure: a collapsed list, a scroll that does not
+move, missing rows or surfaces.
 
 - Hardware: Apple M1 MacBook Air, macOS 27.2.1, Metal.
 - Compiler: Odin `dev-2026-11:9a6991685`, `-o:speed`.
@@ -134,7 +155,8 @@ Final build at 2×, mean ms per frame:
   uploaded every time: 715 KB for 191 commands.
 - Frames that upload the glyph atlas take about 1.15 ms to encode against
   0.57 ms for the others, which raises the typing and scroll p95. Any new glyph
-  variant re-uploads its whole page. The churn ends once the cache is warm.
+  variant re-uploads its whole page. The churn ends once the cache is warm. See
+  [Glyph atlas uploads on WebGPU](#glyph-atlas-uploads-on-webgpu).
 
 A solid cache is the one retention change these numbers favor. It is
 [#235](https://github.com/Carnival-Science/Alicorn/issues/235), which is deferred
@@ -182,10 +204,36 @@ differently; D3D12 was not measured.
 - Compact instancing was already rejected by
   [#104](https://github.com/Carnival-Science/Alicorn/issues/104).
 
-## Not covered
+## Glyph atlas uploads on WebGPU
 
-- Windows D3D12 and Linux Vulkan timings. The changes use only portable SDL_GPU
-  calls, but their benefit there is unmeasured.
-- Windowed presentation, input-to-visible latency, power, memory residency,
-  allocations and p99.
+Checked before spending more on the SDL_GPU upload path, because WebGPU is the
+renderer being promoted. Scratchpad scene, hosted WebGPU on Metal:
+
+| Build | Interaction | Atlas uploads | Bytes |
+|---|---|---|---|
+| Current | typing | 100 | 10,375,168 |
+| Current | scroll | 99 | 10,280,960 |
+| Experiment: upload a dirty page once, not committed | typing | 1 | 1,048,576 |
+| SDL_GPU, same scene | typing | 1 | 4,194,304 |
+
+- WebGPU already uploads only the dirty rectangle after a page is initialized,
+  in R8 for monochrome pages. SDL_GPU re-uploads the whole page as RGBA.
+- `text_atlas_sync_draw_pages` in `renderer/webgpu/text.odin` uploads a dirty
+  page once for every draw that uses it. That is a small, contained fix.
+- All of these uploads happen while the cache is cold: 45 further typing
+  rebuilds added none. Warm-up and steady-state frame spikes were not timed on
+  WebGPU.
+
+Fix the repeated upload and time WebGPU warm-up first. Change the SDL_GPU upload
+path only for a measured consumer bottleneck.
+
+## Carried into #168
+
+None of this was measured:
+
+- Windows D3D12 baseline, and Linux Vulkan.
 - The Punks scene and the 100 / 1,000 / 3,000 primitive fixtures.
+- Windowed presentation and input-to-visible latency.
+- p99, allocations, memory residency and power.
+
+Further renderer optimization waits for a bottleneck measured in a consumer.
