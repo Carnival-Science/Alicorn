@@ -221,7 +221,7 @@ foreach ($PrivateLibraryPath in @($PrivateLibraryPaths)) {
     $PrivateLibrarySources.Add((Resolve-Path -LiteralPath $PrivateLibraryPath).Path)
 }
 foreach ($LibraryPath in $PrivateLibrarySources) {
-    if ((Split-Path -Extension $LibraryPath) -ine '.dll') { throw "Windows private libraries must be DLLs: '$LibraryPath'." }
+    if ([IO.Path]::GetExtension($LibraryPath) -ine '.dll') { throw "Windows private libraries must be DLLs: '$LibraryPath'." }
     $LibraryName = Split-Path -Leaf $LibraryPath
     if (-not $CopiedNames.Add($LibraryName)) { throw "Duplicate package resource or private library basename '$LibraryName'." }
     Copy-PackageFile $LibraryPath (Join-Path $PackageRoot $LibraryName)
