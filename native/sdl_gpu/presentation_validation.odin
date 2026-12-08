@@ -776,6 +776,25 @@ RunPresentationBoundaryValidation :: proc() {
 	fmt.println("issue_162_lifetime", "queued_frames", PRESENTATION_VALIDATION_LIFETIME_FRAMES, "fences_pending_before_destroy", pending_before_destroy,
 		"presenter_state_after_destroy", "nil", "gpu_idle", "PASS")
 
+	// A presenter created for a Runtime that has already presented must receive
+	// the glyph atlas pages the previous one acknowledged, also when its first
+	// frame is canceled (#168).
+	presenter, presenter_ok = Sdl_GPU_Presenter_Create(device, format, &host_rt)
+	if !presenter_ok { presentation_validation_fail("replacement presenter creation failed") }
+	canceled_command := sdl3.AcquireGPUCommandBuffer(device)
+	if canceled_command == nil || !Sdl_GPU_Presenter_Encode(&presenter, canceled_command, host_target, w, h, 1, 1, clear_background=true) ||
+		!sdl3.CancelGPUCommandBuffer(canceled_command) || !Sdl_GPU_Presenter_Cancel_Frame(&presenter) {
+		presentation_validation_fail("replacement presenter cancellation setup failed")
+	}
+	_, standalone_ok = presentation_validation_frame(&rt, &renderers, nil, device, target, w, h, download, standalone_pixels)
+	_, hosted_ok = presentation_validation_frame(&host_rt, nil, &presenter, device, host_target, w, h, download, host_pixels)
+	if !standalone_ok || !hosted_ok { presentation_validation_fail("replacement presenter readback failed") }
+	different, max_delta = presentation_validation_compare(standalone_pixels, host_pixels)
+	if different != 0 { presentation_validation_fail("replacement presenter pixels differ") }
+	fmt.println("issue_168_recreate", "different_bytes", different, "max_delta", max_delta, "status", "PASS")
+	if !Sdl_GPU_Presenter_Destroy(&presenter) { presentation_validation_fail("replacement presenter did not retire resources") }
+	presenter = {}
+
 	// The standalone host waits for its fence before destroying renderers.
 	command := sdl3.AcquireGPUCommandBuffer(device)
 	if command == nil { presentation_validation_fail("standalone teardown command acquisition failed") }

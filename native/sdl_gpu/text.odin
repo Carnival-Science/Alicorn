@@ -22,6 +22,8 @@ Native_Atlas_Page :: struct {
 	width:      u16,
 	height:     u16,
 	texture:    ^sdl3.GPUTexture,
+	// A submitted command has filled this renderer's texture at least once.
+	uploaded:   bool,
 }
 
 // Native_Text_Draw is one draw call: the adjacent glyph quads of a text command
@@ -537,62 +539,82 @@ native_text_rebuild_mesh :: proc(renderer: ^Native_Text_Renderer, display: []ali
 }
 
 native_text_sync_atlas :: proc(renderer: ^Native_Text_Renderer, command: ^sdl3.GPUCommandBuffer, scratch_allocator := context.temp_allocator) -> bool {
-	snapshot := runa.atlas_dirty_snapshot(&renderer.runtime.text_engine.atlas, scratch_allocator)
-	if len(snapshot) == 0 { return true }
+	atlas := &renderer.runtime.text_engine.atlas
+	snapshot := runa.atlas_dirty_snapshot(atlas, scratch_allocator)
+	defer delete(snapshot, scratch_allocator)
 	for dirty in snapshot {
-		view, ok := runa.atlas_page_view(&renderer.runtime.text_engine.atlas, dirty.Page_Index, dirty.Is_Color)
-		if !ok { delete(snapshot, scratch_allocator); return false }
-		page := native_text_page(renderer, dirty.Page_Index, dirty.Is_Color)
-		if page == nil {
-			texture := sdl3.CreateGPUTexture(renderer.device, sdl3.GPUTextureCreateInfo{
-				type=.D2, format=.R8G8B8A8_UNORM, usage=sdl3.GPUTextureUsageFlags{.SAMPLER},
-				width=sdl3.Uint32(view.Width), height=sdl3.Uint32(view.Height), layer_count_or_depth=1, num_levels=1, sample_count=._1,
-			})
-			if texture == nil { delete(snapshot, scratch_allocator); return false }
-			append(&renderer.pages, Native_Atlas_Page{dirty.Page_Index, dirty.Is_Color, view.Width, view.Height, texture})
-			page = &renderer.pages[len(renderer.pages)-1]
+		if !native_text_upload_atlas_page(renderer, command, dirty) { return false }
+	}
+	// The dirty list holds only what no renderer has acknowledged yet. A
+	// renderer created after that, for a replaced presenter or device, still
+	// needs every page it has never received.
+	counts := [2]int{len(atlas.pages_alpha), len(atlas.pages_color)}
+	for count, kind in counts {
+		missing: for index in 0..<count {
+			page_index, is_color := u16(index), kind == 1
+			if page := native_text_page(renderer, page_index, is_color); page != nil && page.uploaded { continue }
+			for dirty in snapshot {
+				if dirty.Page_Index == page_index && dirty.Is_Color == is_color { continue missing }
+			}
+			// The page is clean, so acknowledging this entry changes nothing.
+			if !native_text_upload_atlas_page(renderer, command, {Page_Index=page_index, Is_Color=is_color}) { return false }
 		}
-		// The atlas texture is cycled because earlier submissions may still
-		// sample it. SDL cycles the complete texture, not only the destination
-		// rectangle, so the safe first implementation rewrites the complete
-		// page whenever any glyph makes it dirty.
-		upload_width := int(view.Width)
-		upload_height := int(view.Height)
-		upload_bytes := upload_width * upload_height * 4
-		mapped := sdl3.MapGPUTransferBuffer(renderer.device, renderer.atlas_transfer, true)
-		if mapped == nil || upload_bytes > 4*1024*1024 { delete(snapshot, scratch_allocator); return false }
-		destination := cast([^]u8)mapped
-		for y in 0..<upload_height {
-			src_row := y * upload_width
-			for x in 0..<upload_width {
-				src := view.Pixels[src_row + x]
-				dst := (y * upload_width + x) * 4
-				if dirty.Is_Color {
-					src4 := (src_row + x) * 4
-					destination[dst+0] = view.Pixels[src4+0]
-					destination[dst+1] = view.Pixels[src4+1]
-					destination[dst+2] = view.Pixels[src4+2]
-					destination[dst+3] = view.Pixels[src4+3]
-				} else {
-					destination[dst+0] = 255
-					destination[dst+1] = 255
-					destination[dst+2] = 255
-					destination[dst+3] = src
-				}
+	}
+	return true
+}
+
+native_text_upload_atlas_page :: proc(renderer: ^Native_Text_Renderer, command: ^sdl3.GPUCommandBuffer, dirty: runa.Atlas_Dirty_View) -> bool {
+	view, ok := runa.atlas_page_view(&renderer.runtime.text_engine.atlas, dirty.Page_Index, dirty.Is_Color)
+	if !ok { return false }
+	page := native_text_page(renderer, dirty.Page_Index, dirty.Is_Color)
+	if page == nil {
+		texture := sdl3.CreateGPUTexture(renderer.device, sdl3.GPUTextureCreateInfo{
+			type=.D2, format=.R8G8B8A8_UNORM, usage=sdl3.GPUTextureUsageFlags{.SAMPLER},
+			width=sdl3.Uint32(view.Width), height=sdl3.Uint32(view.Height), layer_count_or_depth=1, num_levels=1, sample_count=._1,
+		})
+		if texture == nil { return false }
+		append(&renderer.pages, Native_Atlas_Page{page_index=dirty.Page_Index, is_color=dirty.Is_Color, width=view.Width, height=view.Height, texture=texture})
+		page = &renderer.pages[len(renderer.pages)-1]
+	}
+	// The atlas texture is cycled because earlier submissions may still
+	// sample it. SDL cycles the complete texture, not only the destination
+	// rectangle, so the safe first implementation rewrites the complete
+	// page whenever any glyph makes it dirty.
+	upload_width := int(view.Width)
+	upload_height := int(view.Height)
+	upload_bytes := upload_width * upload_height * 4
+	mapped := sdl3.MapGPUTransferBuffer(renderer.device, renderer.atlas_transfer, true)
+	if mapped == nil || upload_bytes > 4*1024*1024 { return false }
+	destination := cast([^]u8)mapped
+	for y in 0..<upload_height {
+		src_row := y * upload_width
+		for x in 0..<upload_width {
+			src := view.Pixels[src_row + x]
+			dst := (y * upload_width + x) * 4
+			if dirty.Is_Color {
+				src4 := (src_row + x) * 4
+				destination[dst+0] = view.Pixels[src4+0]
+				destination[dst+1] = view.Pixels[src4+1]
+				destination[dst+2] = view.Pixels[src4+2]
+				destination[dst+3] = view.Pixels[src4+3]
+			} else {
+				destination[dst+0] = 255
+				destination[dst+1] = 255
+				destination[dst+2] = 255
+				destination[dst+3] = src
 			}
 		}
-		sdl3.UnmapGPUTransferBuffer(renderer.device, renderer.atlas_transfer)
-		copy_pass := sdl3.BeginGPUCopyPass(command)
-		if copy_pass == nil { delete(snapshot, scratch_allocator); return false }
-		source := sdl3.GPUTextureTransferInfo{transfer_buffer=renderer.atlas_transfer, offset=0, pixels_per_row=sdl3.Uint32(upload_width), rows_per_layer=sdl3.Uint32(upload_height)}
-		destination_region := sdl3.GPUTextureRegion{texture=page.texture, mip_level=0, layer=0, x=0, y=0, z=0, w=sdl3.Uint32(view.Width), h=sdl3.Uint32(view.Height), d=1}
-		sdl3.UploadToGPUTexture(copy_pass, source, destination_region, true)
-		sdl3.EndGPUCopyPass(copy_pass)
-		renderer.atlas_uploads += 1
-		renderer.atlas_upload_bytes += u64(upload_bytes)
-		append(&renderer.pending_dirty, dirty)
 	}
-	delete(snapshot, scratch_allocator)
+	sdl3.UnmapGPUTransferBuffer(renderer.device, renderer.atlas_transfer)
+	copy_pass := sdl3.BeginGPUCopyPass(command)
+	if copy_pass == nil { return false }
+	source := sdl3.GPUTextureTransferInfo{transfer_buffer=renderer.atlas_transfer, offset=0, pixels_per_row=sdl3.Uint32(upload_width), rows_per_layer=sdl3.Uint32(upload_height)}
+	destination_region := sdl3.GPUTextureRegion{texture=page.texture, mip_level=0, layer=0, x=0, y=0, z=0, w=sdl3.Uint32(view.Width), h=sdl3.Uint32(view.Height), d=1}
+	sdl3.UploadToGPUTexture(copy_pass, source, destination_region, true)
+	sdl3.EndGPUCopyPass(copy_pass)
+	renderer.atlas_uploads += 1
+	renderer.atlas_upload_bytes += u64(upload_bytes)
+	append(&renderer.pending_dirty, dirty)
 	return true
 }
 
@@ -674,6 +696,9 @@ native_text_encode_command :: proc(
 native_text_commit_submission :: proc(renderer: ^Native_Text_Renderer) {
 	if len(renderer.pending_dirty) > 0 {
 		runa.atlas_dirty_ack(&renderer.runtime.text_engine.atlas, renderer.pending_dirty[:])
+		for dirty in renderer.pending_dirty {
+			if page := native_text_page(renderer, dirty.Page_Index, dirty.Is_Color); page != nil { page.uploaded = true }
+		}
 		clear(&renderer.pending_dirty)
 	}
 	renderer.vertex_upload_pending = false

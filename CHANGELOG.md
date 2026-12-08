@@ -70,6 +70,10 @@ changelogs.
 
 ### Fixed
 
+- **Replaced SDL_GPU presenters draw text again ([#168](https://github.com/Carnival-Science/Alicorn/issues/168)).**
+  A presenter or renderer created for a Runtime that had already presented never
+  received the glyph atlas pages uploaded before it, so text was missing. It now
+  uploads every page it has not submitted itself.
 - **Text_Field editing parity ([#293](https://github.com/Carnival-Science/Alicorn/issues/293)).**
   The browser host now detects the platform (it always reported `.Other`, so Macs
   got Windows conventions) and counts multi-clicks. Line deletion, including
