@@ -1,5 +1,8 @@
 # Issue #229 Phase 1 — performance measurement harness and trustworthy baseline
 
+> Scratchpad-scene figures here predate its 2026-12-07 repair and measured a
+> [collapsed editor and tree](../benchmarks/scratchpad-scene-repair-dec-2026-macos-arm64.md).
+
 **Date:** 2026-11-21
 
 **Platform:** Windows 10 Home 19045, Ryzen 5 7600X, NVIDIA RTX 2080 SUPER

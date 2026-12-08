@@ -5,6 +5,7 @@ package testui
 // benchmarks, so this test also proves the benchmark fixture exercises
 // ordinary, backend-neutral retained work.
 
+import "core:strings"
 import "core:testing"
 import alicorn "alicorn:runtime"
 import scratchpad "alicorn:benchmarks/scratchpad_scene"
@@ -131,4 +132,36 @@ test_headless_scratchpad_scene_drives_interactions_and_stage_timings :: proc(t: 
 		idle_before.layout_nodes_visited == idle_after.layout_nodes_visited &&
 		idle_before.paint_nodes_visited == idle_after.paint_nodes_visited,
 		"the settled scene should perform no retained stage work")
+}
+
+// The harness numbers only mean something while the scene fills its window.
+// Containers default to fit-content height, which silently collapses a growing
+// list to a single row.
+@(test)
+test_headless_scratchpad_scene_lists_fill_their_regions :: proc(t: ^testing.T) {
+	app := Scratchpad_Scene_App{}
+	if !testing.expect(t, scratchpad.scene_init(&app.scene, .Idle, context.allocator)) { return }
+	defer scratchpad.scene_destroy(&app.scene)
+	handle, status := open(&app, scratchpad_scene_test_render,
+		width=scratchpad.SCRATCHPAD_WIDTH, height=scratchpad.SCRATCHPAD_HEIGHT,
+		initialize=scratchpad_scene_test_initialize)
+	defer close(&handle)
+	if !testing.expect(t, status == .Ok) { return }
+
+	expect_filled :: proc(t: ^testing.T, rt: ^alicorn.Runtime, name: string, list: alicorn.Node_ID, first, last: int, row_height: f32) {
+		info, found := alicorn.node_info(rt, list)
+		if !testing.expectf(t, found, "%s list should be retained", name) { return }
+		testing.expectf(t, info.bounds.h >= scratchpad.SCRATCHPAD_HEIGHT/2,
+			"%s list should take most of the window height, got %v", name, info.bounds.h)
+		testing.expectf(t, f32(last-first)*row_height >= info.bounds.h,
+			"%s list should realize rows for its whole viewport, got %v rows", name, last-first)
+	}
+	expect_filled(t, handle.runtime, "editor", app.scene.editor_list_id,
+		app.scene.editor_first, app.scene.editor_last, scratchpad.EDITOR_ROW_HEIGHT)
+	expect_filled(t, handle.runtime, "tree", app.scene.tree_list_id,
+		app.scene.tree_first, app.scene.tree_last, scratchpad.TREE_ROW_HEIGHT)
+
+	for line in app.scene.lines[:12] {
+		testing.expectf(t, !strings.contains(line, "%!"), "line should format cleanly: %q", line)
+	}
 }

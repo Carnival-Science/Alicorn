@@ -143,7 +143,7 @@ scene_init :: proc(scene: ^Scene, interaction: Interaction, allocator := context
 		switch index % 6 {
 		case 0:
 			scene.lines[index] = fmt.aprintf(
-				"%05d  pub fn update_%04d(state: ^State, delta: f32) -> f32 {",
+				"%05d  pub fn update_%04d(state: ^State, delta: f32) -> f32 {{",
 				index+1, index, allocator=allocator,
 			)
 		case 1:
@@ -152,7 +152,7 @@ scene_init :: proc(scene: ^Scene, interaction: Interaction, allocator := context
 			)
 		case 2:
 			scene.lines[index] = fmt.aprintf(
-				"%05d      if state.value < 0 { state.value = 0 }", index+1, allocator=allocator,
+				"%05d      if state.value < 0 {{ state.value = 0 }}", index+1, allocator=allocator,
 			)
 		case 3:
 			scene.lines[index] = fmt.aprintf(
@@ -164,7 +164,7 @@ scene_init :: proc(scene: ^Scene, interaction: Interaction, allocator := context
 			)
 		case 5:
 			scene.lines[index] = fmt.aprintf(
-				"%05d  }", index+1, allocator=allocator,
+				"%05d  }}", index+1, allocator=allocator,
 			)
 		}
 	}
@@ -392,6 +392,7 @@ scene_sidebar :: proc(scene: ^Scene, ctx: ^ui.UI) {
 		ctx,
 		key="scratchpad-sidebar",
 		width=238,
+		height=-1,
 		grow=0,
 		padding=8,
 		gap=6,
@@ -478,7 +479,7 @@ scene_tab_bar :: proc(scene: ^Scene, ctx: ^ui.UI) {
 }
 
 scene_editor :: proc(scene: ^Scene, ctx: ^ui.UI) {
-	if ui.column(ctx, grow=1, gap=6, label="scratchpad-editor") {
+	if ui.column(ctx, height=-1, grow=1, gap=6, label="scratchpad-editor") {
 		if ui.row(ctx, height=28, gap=8, align=.Center, label="scratchpad-editor-header") {
 			ui.text(ctx, "scratchpad / frontend / app", size=11, color=alicorn.style_color(ctx, .Muted_Text), decorative=true)
 			ui.text(ctx, scene.tab_titles[scene.active_tab], size=13, color=alicorn.style_color(ctx, .Muted_Text), decorative=true)
@@ -517,6 +518,7 @@ scene_minimap :: proc(scene: ^Scene, ctx: ^ui.UI) {
 		ctx,
 		key="scratchpad-minimap",
 		width=64,
+		height=-1,
 		grow=0,
 		padding=6,
 		gap=2,
@@ -561,9 +563,9 @@ scene_describe :: proc(scene: ^Scene, ctx: ^ui.UI) {
 	if scene.theme != 0 {
 		scope = alicorn.style_environment_push(ctx, alicorn.Style_Environment{theme=scene.theme})
 	}
-	if ui.column(ctx, grow=1, clip=true, label="scratchpad-root") {
+	if ui.column(ctx, height=-1, grow=1, clip=true, label="scratchpad-root") {
 		scene_tab_bar(scene, ctx)
-		if ui.row(ctx, grow=1, gap=8, padding=8, clip=true, label="scratchpad-main") {
+		if ui.row(ctx, height=-1, grow=1, gap=8, padding=8, clip=true, label="scratchpad-main") {
 			scene_sidebar(scene, ctx)
 			scene_editor(scene, ctx)
 			scene_minimap(scene, ctx)

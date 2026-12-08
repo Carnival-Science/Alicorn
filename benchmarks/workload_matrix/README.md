@@ -26,6 +26,8 @@ gradient accent, a focused command field with selection, a minimap, and a
 status strip. It accepts `--interaction=typing|scroll|selection|resize|tabs|idle`
 and runs on the same SDL_GPU and hosted WebGPU paths as the other scenarios.
 The scene is also exercised headlessly by `testui/scratchpad_scene_test.odin`.
+Results from before 2026-12-07 measured a [collapsed version of the
+scene](../../docs/benchmarks/scratchpad-scene-repair-dec-2026-macos-arm64.md).
 
 Dedicated baseline runner:
 

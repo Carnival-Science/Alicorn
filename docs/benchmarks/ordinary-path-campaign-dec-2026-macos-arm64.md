@@ -1,5 +1,8 @@
 # Ordinary-path campaign — cumulative report (December 2026, macOS arm64)
 
+> Scratchpad-scene figures here predate its 2026-12-07 repair and measured a
+> [collapsed editor and tree](scratchpad-scene-repair-dec-2026-macos-arm64.md).
+
 This report closes the ordinary-path performance campaign that began with the
 [#260 profile](issue260-profiling-dec-2026-macos-arm64.md). It compares the
 original #260 source (`00d39e9c`) with the final campaign state, side by
