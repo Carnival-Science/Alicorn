@@ -276,6 +276,22 @@ A per-event dominant-axis rule across nested regions would have kept the list
 still for those 51 events. The other 20 were not horizontal-dominant and would
 still move it, so such a rule may not be enough alone. No fix was made here.
 
+### Latency (WebGPU, optimized build)
+
+A further hands-on WebGPU session (`--speed`, `--timings`) presented 1,491
+frames. The host keeps the last 256 samples:
+
+| CPU wall time (ms) | p50 | p95 | p99 |
+| --- | --- | --- | --- |
+| Input to submit | 6.2 | 17.6 | 20.7 |
+| Step to present call | 6.1 | 8.5 | 14.4 |
+| Runtime step | 2.1 | 2.6 | 3.0 |
+| Renderer encode | 4.1 | 5.4 | 5.8 |
+
+These are CPU times, not GPU completion or scanout. Input samples include every
+kind of input the window received, not only scroll events. At 60 Hz a frame is
+16.7 ms, so the input-to-submit tail is a little over one frame.
+
 ### Closed with gaps
 
 #180 closed on 2026-12-07. These are to be picked up with the SDL_GPU retirement
@@ -283,8 +299,8 @@ still move it, so such a rule may not be enough alone. No fix was made here.
 
 - The nested axis leak above.
 - Command-scroll zoom, and the pointer entering another region during momentum.
-- Input-to-submit and present p95/p99 for scrolling in an optimized build, and
-  SDL_GPU wakes after momentum settles.
+- Scroll-only input-to-submit figures, SDL_GPU latency in an optimized build,
+  and wakes after momentum settles. Display presentation timing is not measured.
 - 120 Hz: not available on this machine.
 - Scrolling with multiple windows and with reduced motion.
 - A side-by-side comparison with a reference application.
