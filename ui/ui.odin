@@ -683,6 +683,8 @@ text_field :: proc(
 	grow: f32 = -1,
 	font: alicorn.Font_Role = .UI,
 	text_style: alicorn.Text_Style = alicorn.DEFAULT_TEXT_STYLE,
+	// context_menu=false turns off the default editing menu for this field.
+	context_menu := true,
 ) -> Text_Field_Response {
 	_ = text(ui, label, decorative=true, loc=loc)
 	response := alicorn.text_field_controlled(
@@ -694,7 +696,10 @@ text_field :: proc(
 		font=font,
 		text_style=text_style,
 	)
-	if response.node != 0 { _ = alicorn.semantic_text_field_label(ui, label) }
+	if response.node != 0 {
+		_ = alicorn.semantic_text_field_label(ui, label)
+		if !context_menu { _ = alicorn.text_field_context_menu_suppress(ui, response.node) }
+	}
 	return response
 }
 

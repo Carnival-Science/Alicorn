@@ -294,9 +294,9 @@ web_editing_letter :: proc(event: Browser_Key_Event) -> u8 {
 	return 0
 }
 
-// web_text_editing_chord maps Select All and clipboard shortcuts. They take the
-// platform's primary modifier alone: Ctrl+Alt is AltGr, and Control on macOS is
-// not the shortcut modifier.
+// web_text_editing_chord maps Select All, clipboard and history shortcuts. They
+// take the platform's primary modifier: Ctrl+Alt is AltGr, and Control on macOS
+// is not the shortcut modifier. Shift turns Undo into Redo.
 web_text_editing_chord :: proc(
 	event: Browser_Key_Event,
 	platform: Browser_Platform,
@@ -305,8 +305,13 @@ web_text_editing_chord :: proc(
 	if platform != .MacOS && event.code == "Insert" && event.control != event.shift {
 		return .Copy if event.control else .Paste, true
 	}
-	if !web_key_primary_modifier(event, platform) || event.shift { return }
-	switch web_editing_letter(event) {
+	if !web_key_primary_modifier(event, platform) { return }
+	letter := web_editing_letter(event)
+	if letter == 'z' { return .Redo if event.shift else .Undo, true }
+	if event.shift { return }
+	switch letter {
+	case 'y':
+		if platform != .MacOS { return .Redo, true }
 	case 'a': return .Select_All, true
 	case 'c': return .Copy, true
 	case 'x': return .Cut, true

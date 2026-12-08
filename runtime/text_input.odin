@@ -206,7 +206,9 @@ process_text_input :: proc(rt: ^Runtime, id: Node_ID, text: string) -> Text_Chan
 		replace_focus := node.composition.replace_focus
 		node.selection_anchor = replace_anchor
 		node.selection_focus = replace_focus
+		rt.text_history.break_group = true // a composition is one undo step
 		change := process_text_edit(rt, id, Text_Edit{.Insert, text})
+		rt.text_history.break_group = true
 		if clear_text_composition(node, rt.persistent_allocator) {
 			invalidate_interaction_paint(rt, id, "text composition committed")
 			invalidate_root(rt, "text composition committed")

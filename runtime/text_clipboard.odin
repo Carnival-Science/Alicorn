@@ -45,6 +45,15 @@ Text_Field_Clipboard :: struct {
 	pending: Text_Field_Clipboard_Request,
 }
 
+// text_field_change_sink_bind installs only the receiver for edits the Runtime
+// makes outside key routing: clipboard completions and menu commands. Without
+// one there is no default editing menu.
+text_field_change_sink_bind :: proc(rt: ^Runtime, data: rawptr, on_change: Text_Field_Clipboard_Change_Proc) {
+	if rt == nil { return }
+	rt.text_clipboard.change_data = data
+	rt.text_clipboard.on_change = on_change
+}
+
 // text_field_clipboard_bind installs an asynchronous clipboard capability.
 text_field_clipboard_bind :: proc(
 	rt: ^Runtime,
@@ -128,7 +137,9 @@ text_field_clipboard_completion :: proc(
 	}
 	change: Text_Change
 	if pending.operation == .Cut {
+		rt.text_history.break_group = true
 		change = process_text_edit(rt, pending.owner, Text_Edit{.Backspace, ""})
+		rt.text_history.break_group = true
 	} else {
 		change = text_field_paste_text(rt, pending.owner, text)
 	}
@@ -258,5 +269,8 @@ text_field_paste_text :: proc(rt: ^Runtime, owner: Node_ID, text: string) -> Tex
 	}
 	pasted := strings.to_string(builder)
 	if len(pasted) == 0 { return change }
-	return process_text_edit(rt, owner, Text_Edit{.Insert, pasted})
+	rt.text_history.break_group = true // a paste is one undo step
+	result := process_text_edit(rt, owner, Text_Edit{.Insert, pasted})
+	rt.text_history.break_group = true
+	return result
 }

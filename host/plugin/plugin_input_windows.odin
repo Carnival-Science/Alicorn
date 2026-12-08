@@ -155,12 +155,16 @@ plugin_text_key_from_vk :: proc(
 		if modifiers.control == modifiers.shift || modifiers.alt { return {}, false }
 		return .Copy if modifiers.control else .Paste, true
 	}
+	if modifiers.control && !modifiers.alt && vk == u32('Z') {
+		return .Redo if modifiers.shift else .Undo, true
+	}
 	if modifiers.control && !modifiers.alt && !modifiers.shift {
 		switch vk {
 		case u32('A'): return .Select_All, true
 		case u32('C'): return .Copy, true
 		case u32('X'): return .Cut, true
 		case u32('V'): return .Paste, true
+		case u32('Y'): return .Redo, true
 		}
 	}
 	return {}, false

@@ -70,7 +70,7 @@ Key :: enum {
 	Digit_0, Digit_1, Digit_2, Digit_3, Digit_4, Digit_5, Digit_6, Digit_7, Digit_8, Digit_9,
 	F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
 	// Text_Field editing intents, as a host normalizes them.
-	Select_All, Copy, Cut, Paste,
+	Select_All, Copy, Cut, Paste, Undo, Redo,
 }
 
 Input_Kind :: enum {
@@ -186,6 +186,7 @@ Test_Handle :: struct($T: typeid) {
 	binding_state: alicorn.Binding_State,
 	last_binding_command: alicorn.Action_ID,
 	runtime: ^alicorn.Runtime,
+	change_sink: ^Change_Sink,
 	allocator: mem.Allocator,
 	viewport_width, viewport_height: int,
 	scale: f32,
@@ -194,6 +195,19 @@ Test_Handle :: struct($T: typeid) {
 	now_ns: u64,
 	application_composition_owner: alicorn.Node_ID,
 	last_turn: Turn_Report,
+}
+
+// Change_Sink receives the edits a Runtime makes outside key routing, such as a
+// default editing menu command. It is heap allocated because a handle moves.
+Change_Sink :: struct {
+	state: rawptr,
+	on_text_change: Application_Text_Change_Proc,
+}
+
+@(private)
+change_sink_deliver :: proc(data: rawptr, rt: ^alicorn.Runtime, change: alicorn.Text_Change) {
+	sink := cast(^Change_Sink)data
+	alicorn.application_dispatch_text_change(rt, sink.state, sink.on_text_change, change)
 }
 
 Find_Match :: enum { None, Unique, Ambiguous }
@@ -317,6 +331,11 @@ open :: proc(
 		},
 	)
 	_ = alicorn.set_presentation_scale(handle.runtime, scale, scale)
+	handle.change_sink = new(Change_Sink, allocator=allocator)
+	if handle.change_sink != nil {
+		handle.change_sink^ = {rawptr(state), on_text_change}
+		alicorn.text_field_change_sink_bind(handle.runtime, rawptr(handle.change_sink), change_sink_deliver)
+	}
 	if initialize != nil { initialize(rawptr(state), handle.runtime) }
 	if !alicorn.text_engine_load_default_fonts(handle.runtime) {
 		close(&handle)
@@ -338,6 +357,7 @@ close :: proc(handle: ^Test_Handle($T)) {
 		alicorn.destroy_runtime(handle.runtime)
 		free(handle.runtime, allocator=handle.allocator)
 	}
+	if handle.change_sink != nil { free(handle.change_sink, allocator=handle.allocator) }
 	handle^ = {}
 }
 
@@ -660,7 +680,7 @@ map_application_key :: proc(key: Key) -> (mapped: alicorn.Application_Key, ok: b
 	case .Return: return .Return, true
 	case .Backspace, .Delete, .Word_Left, .Word_Right, .Line_Start, .Line_End,
 	     .Document_Start, .Document_End, .Delete_Word_Backward, .Delete_Word_Forward,
-	     .Delete_Line_Backward, .Delete_Line_Forward, .Select_All, .Copy, .Cut, .Paste:
+	     .Delete_Line_Backward, .Delete_Line_Forward, .Select_All, .Copy, .Cut, .Paste, .Undo, .Redo:
 		return {}, false
 	case .Tab:
 		return {}, false
@@ -711,6 +731,8 @@ application_text_key_event :: proc(
 	case .Copy: event.key = .Copy
 	case .Cut: event.key = .Cut
 	case .Paste: event.key = .Paste
+	case .Undo: event.key = .Undo
+	case .Redo: event.key = .Redo
 	case:
 		return {}, false
 	}
@@ -931,6 +953,7 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 		if !alicorn.context_menu_pointer_consumed(rt) {
 			_ = alicorn.application_dispatch_pointer(rt, rawptr(handle.state), handle.on_pointer, event, pointer_target)
 		}
+		_ = alicorn.text_menu_offer_pointer(rt, event, pointer_target)
 	case .Scroll:
 		event := input.scroll
 		_ = alicorn.application_dispatch_scroll(rt, rawptr(handle.state), event, handle.on_scroll_capture, handle.on_scroll)

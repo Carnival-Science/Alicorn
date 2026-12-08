@@ -1475,6 +1475,7 @@ Description :: struct {
 	region:      bool,
 	focusable:   bool,
 	text_input_target: bool,
+	text_menu_suppressed: bool,
 	text_interaction: bool,
 	text_interaction_anchor: Text_Position,
 	text_interaction_focus: Text_Position,
@@ -1637,6 +1638,7 @@ Node :: struct {
 	region_cached: bool,
 	focusable:   bool,
 	text_input_target: bool,
+	text_menu_suppressed: bool,
 	text_input_target_suspended: bool,
 	text_interaction: bool,
 	text_interaction_anchor: Text_Position,
@@ -2298,6 +2300,8 @@ Retained_After_Frame_Callback :: struct {
 
 Runtime :: struct {
 	text_clipboard: Text_Field_Clipboard,
+	text_history: Text_History,
+	text_menu: Text_Menu,
 	persistent_backing_allocator: mem.Allocator,
 	persistent_allocator:      mem.Allocator,
 	scratch_backing_allocator: mem.Allocator,

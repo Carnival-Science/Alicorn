@@ -388,6 +388,7 @@ focus :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	tooltip_dismiss(rt)
 	// A cut or paste belongs to the field that asked for it.
 	text_field_clipboard_cancel(rt)
+	rt.text_history.break_group = true
 	if previous != 0 {
 		if old, old_ok := rt.nodes[previous]; old_ok && clear_text_composition(old, rt.persistent_allocator) {
 			invalidate_interaction_paint(rt, previous, "text composition canceled on focus loss")
@@ -466,6 +467,7 @@ activate_focused :: proc(rt: ^Runtime, key: Activation_Key) -> bool {
 	record_trace(rt, .Focus, id, reason)
 	invalidate_interaction_paint(rt, id, reason)
 	invalidate_root(rt, reason)
+	text_menu_activate(rt)
 	return true
 }
 
@@ -782,6 +784,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 					node.caret = Text_Position{endpoints.focus, focus_affinity}
 					node.selection_anchor = Text_Position{endpoints.anchor, anchor_affinity}
 					node.selection_focus = node.caret
+					rt.text_history.break_group = true
 					_ = semantic_text_field_accessibility_sync(rt, node)
 					invalidate_interaction_paint(rt, node.id, "pointer assigned text selection")
 					record_trace(rt, .Focus, target, "pointer assigned text selection at visual boundary")
@@ -841,6 +844,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 			rt.activation_sequence += 1
 			if node, ok := rt.nodes[captured]; ok && (node.kind == .Button || node.kind == .Checkbox) {
 				rt.activation_node = captured
+				text_menu_activate(rt)
 			} else {
 				rt.activation_node = 0
 			}
@@ -888,7 +892,9 @@ process_text_edit :: proc(rt: ^Runtime, id: Node_ID, edit: Text_Edit) -> Text_Ch
 	if !ok || !node_is_presentation_active(rt, id) || node.kind != .Text_Field {
 		return change
 	}
-	if !focus(rt, id) {
+	// A field that already has focus keeps it, even in the frame after a menu
+	// closed and its overlay is still retained.
+	if rt.focused != id && !focus(rt, id) {
 		return change
 	}
 	start := node.selection_anchor.byte
@@ -923,17 +929,34 @@ process_text_edit :: proc(rt: ^Runtime, id: Node_ID, edit: Text_Edit) -> Text_Ch
 			invalidate_interaction_paint(rt, node.id, "empty text edit normalized caret")
 		}
 	} else if start != end || edit.kind == .Insert {
-		old_text := node.text
-		node.text = text_replace_owned(old_text, edit.text, start, end, rt.persistent_allocator)
-		if old_text != node.text { controlled_text_field_note_edit(rt, id) }
-		if len(old_text) > 0 { delete(old_text, rt.persistent_allocator) }
-		caret := grapheme_ceil_boundary(node.text, start+len(edit.text))
-		node.caret = Text_Position{caret, .Leading}
-		node.selection_anchor = node.caret
-		node.selection_focus = node.caret
-		change.changed = start != end || len(edit.text) > 0
-		invalidate_text_product(rt, node, "runtime text value changed")
+		anchor_before, focus_before := node.selection_anchor.byte, node.selection_focus.byte
+		text_history_record(rt, id, node.text, edit.text, start, end, anchor_before, focus_before)
+		return text_field_replace_bytes(rt, node, start, end, edit.text)
 	}
+	change.text = owned(node.text, rt.persistent_allocator)
+	if change.changed {
+		invalidate_interaction_paint(rt, node.id, "text edit caret changed")
+		invalidate_root(rt, "text edit")
+	}
+	_ = semantic_text_field_accessibility_sync(rt, node)
+	return change
+}
+
+// text_field_replace_bytes replaces node.text[start:end] and leaves the caret
+// after the insertion. Callers supply valid UTF-8 offsets.
+@(private)
+text_field_replace_bytes :: proc(rt: ^Runtime, node: ^Node, start, end: int, inserted: string) -> Text_Change {
+	change := Text_Change{node.id, "", false}
+	old_text := node.text
+	node.text = text_replace_owned(old_text, inserted, start, end, rt.persistent_allocator)
+	if old_text != node.text { controlled_text_field_note_edit(rt, node.id) }
+	if len(old_text) > 0 { delete(old_text, rt.persistent_allocator) }
+	caret := grapheme_ceil_boundary(node.text, start+len(inserted))
+	node.caret = Text_Position{caret, .Leading}
+	node.selection_anchor = node.caret
+	node.selection_focus = node.caret
+	change.changed = start != end || len(inserted) > 0
+	invalidate_text_product(rt, node, "runtime text value changed")
 	change.text = owned(node.text, rt.persistent_allocator)
 	if change.changed {
 		invalidate_interaction_paint(rt, node.id, "text edit caret changed")
@@ -948,6 +971,7 @@ process_text_edit :: proc(rt: ^Runtime, id: Node_ID, edit: Text_Edit) -> Text_Ch
 // they are retained, so callers cannot create a caret in the middle of UTF-8
 // or an extended grapheme cluster.
 set_text_position :: proc(rt: ^Runtime, id: Node_ID, position: Text_Position) -> bool {
+	rt.text_history.break_group = true
 	node, ok := rt.nodes[id]
 	if !ok || !node_is_presentation_active(rt, id) || node.kind != .Text_Field { return false }
 	caret := grapheme_floor_boundary(node.text, position.byte)
@@ -968,6 +992,7 @@ set_text_caret :: proc(rt: ^Runtime, id: Node_ID, byte_index: int) -> bool {
 }
 
 set_text_selection :: proc(rt: ^Runtime, id: Node_ID, start, end: int) -> bool {
+	rt.text_history.break_group = true
 	node, ok := rt.nodes[id]
 	if !ok || !node_is_presentation_active(rt, id) || node.kind != .Text_Field { return false }
 	anchor: Text_Position
@@ -1002,6 +1027,12 @@ process_text_command :: proc(rt: ^Runtime, id: Node_ID, command: Text_Command) -
 		return change
 	}
 
+	// Word and line deletion are single undo steps.
+	#partial switch command {
+	case .Delete_Word_Backward, .Delete_Word_Forward, .Delete_Line_Backward, .Delete_Line_Forward:
+		rt.text_history.break_group = true
+		defer rt.text_history.break_group = true
+	}
 	switch command {
 	case .Move_Left:
 		position := text_move_logical(node.text, node.caret, -1)

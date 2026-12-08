@@ -185,6 +185,12 @@ test_web_editing_chords_follow_platform_and_layout :: proc(t: ^testing.T) {
 		{{code="Backspace", meta=true}, .MacOS, .Delete_Line_Backward, true},
 		{{code="Backspace", alt=true}, .MacOS, .Delete_Word_Backward, true},
 		{{code="Backspace", control=true}, .Windows, .Delete_Word_Backward, true},
+		{{code="KeyZ", key="z", meta=true}, .MacOS, .Undo, true},
+		{{code="KeyZ", key="Z", meta=true, shift=true}, .MacOS, .Redo, true},
+		{{code="KeyZ", key="z", control=true}, .Windows, .Undo, true},
+		{{code="KeyZ", key="Z", control=true, shift=true}, .Linux, .Redo, true},
+		{{code="KeyY", key="y", control=true}, .Windows, .Redo, true},
+		{{code="KeyY", key="y", meta=true}, .MacOS, {}, false},
 	}
 	for c in cases {
 		mapped, ok := web_text_navigation_key(c.event, c.platform)

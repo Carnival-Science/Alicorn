@@ -433,6 +433,7 @@ pump_events :: proc(
 			if callback_called {
 				_ = alicorn.application_dispatch_pointer(rt, application.state, application.on_pointer, pointer, pointer_target)
 			}
+			_ = alicorn.text_menu_offer_pointer(rt, pointer, pointer_target)
 			alicorn.cause_end(rt, pointer_cause)
 		}
 		if is_pointer_event && flight_recorder != nil {
@@ -554,9 +555,9 @@ pump_events :: proc(
 					event.key.mod,
 				)
 			}
-			if !runtime_key_handled && event.key.key == sdl3.K_F10 &&
-				native_text_modifier(event.key.mod, sdl3.KMOD_SHIFT) && !event.key.repeat &&
-				application != nil && (application.on_key != nil || alicorn.interaction_scope_has_input(rt)) {
+			if !runtime_key_handled && !event.key.repeat && application != nil &&
+				(event.key.key == sdl3.K_APPLICATION ||
+				 (event.key.key == sdl3.K_F10 && native_text_modifier(event.key.mod, sdl3.KMOD_SHIFT))) {
 				runtime_key_handled = alicorn.application_dispatch_key(
 					rt, application.state, application.on_key, .Context_Menu,
 					modifiers=pointer_modifiers_from_sdl(event.key.mod),

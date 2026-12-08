@@ -47,6 +47,7 @@ Browser_Input :: struct {
 	proxy_geometry_valid: bool,
 	clicks: Browser_Click_Sequence,
 	paste_pending: bool,
+	control_click: bool,
 	attached: bool,
 }
 
@@ -84,6 +85,7 @@ browser_input_install :: proc(
 	if !js.add_window_event_listener(.Pointer_Up, rawptr(input), browser_input_pointer_up) { browser_input_detach(input); return false }
 	if !js.add_window_event_listener(.Pointer_Cancel, rawptr(input), browser_input_pointer_cancel) { browser_input_detach(input); return false }
 	if !js.add_event_listener(canvas_id, .Wheel, rawptr(input), browser_input_wheel) { browser_input_detach(input); return false }
+	if !js.add_custom_event_listener(canvas_id, "contextmenu", rawptr(input), browser_input_context_menu) { browser_input_detach(input); return false }
 	if !js.add_event_listener(canvas_id, .Key_Down, rawptr(input), browser_input_key_down) { browser_input_detach(input); return false }
 	if !js.add_event_listener(canvas_id, .Key_Press, rawptr(input), browser_input_key_press) { browser_input_detach(input); return false }
 	if !js.add_document_event_listener(.Key_Down, rawptr(input), browser_input_document_key_down, use_capture=true) { browser_input_detach(input); return false }
@@ -101,6 +103,9 @@ browser_input_install :: proc(
 		if !js.add_custom_event_listener(text_input_id, "compositionend", rawptr(input), browser_input_composition_end) { browser_input_detach(input); return false }
 		if !js.add_custom_event_listener(text_input_id, "paste", rawptr(input), browser_input_paste) { browser_input_detach(input); return false }
 	}
+	if rt, status := alicorn.hosted_runtime_borrow(host); status == .Ok {
+		alicorn.text_menu_set_shortcuts(rt, .Apple if platform == .MacOS else .Control)
+	}
 	input.attached = true
 	return true
 }
@@ -113,6 +118,7 @@ browser_input_detach :: proc(input: ^Browser_Input) {
 		_ = js.remove_window_event_listener(.Pointer_Up, rawptr(input), browser_input_pointer_up)
 		_ = js.remove_window_event_listener(.Pointer_Cancel, rawptr(input), browser_input_pointer_cancel)
 		_ = js.remove_event_listener(input.canvas_id, .Wheel, rawptr(input), browser_input_wheel)
+		_ = js.remove_custom_event_listener(input.canvas_id, "contextmenu", rawptr(input), browser_input_context_menu)
 		_ = js.remove_event_listener(input.canvas_id, .Key_Down, rawptr(input), browser_input_key_down)
 		_ = js.remove_event_listener(input.canvas_id, .Key_Press, rawptr(input), browser_input_key_press)
 		_ = js.remove_document_event_listener(.Key_Down, rawptr(input), browser_input_document_key_down, use_capture=true)
@@ -400,6 +406,10 @@ browser_input_dispatch_pointer :: proc(input: ^Browser_Input, event: js.Event, k
 	if kind == .Down || kind == .Up {
 		button = browser_pointer_button_from_mouse(int(event.mouse.button))
 	}
+	// Control+click is the macOS secondary click, as in the SDL host. The
+	// release keeps the identity its press had.
+	if kind == .Down { input.control_click = input.platform == .MacOS && button == alicorn.POINTER_BUTTON_PRIMARY && event.mouse.ctrl }
+	if input.control_click && button == alicorn.POINTER_BUTTON_PRIMARY { button = alicorn.POINTER_BUTTON_SECONDARY }
 	click_count: u8
 	if kind == .Down {
 		click_count = browser_click_sequence_press(&input.clicks, button, x, y, event.timestamp)
@@ -437,9 +447,19 @@ browser_input_dispatch_pointer :: proc(input: ^Browser_Input, event: js.Event, k
 		}
 		return false
 	}
-	if kind == .Down { browser_input_sync_focus_target(input) }
+	// A release may run a menu command that returns focus to a text field.
+	if kind == .Down || kind == .Up { browser_input_sync_focus_target(input) }
 	input.wake(input.wake_data)
 	return status == .Ok
+}
+
+// The page's own menu must not appear over one Alicorn is showing.
+browser_input_context_menu :: proc(event: js.Event) {
+	input := cast(^Browser_Input)event.user_data
+	if input == nil || input.host == nil { return }
+	if rt, status := alicorn.hosted_runtime_borrow(input.host); status == .Ok && alicorn.context_menu_is_open(rt) {
+		js.event_prevent_default()
+	}
 }
 
 browser_input_pointer_down :: proc(event: js.Event) {

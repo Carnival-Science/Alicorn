@@ -129,6 +129,21 @@ text_key_event_from_sdl :: proc(
 		case sdl3.K_X: event.key = .Cut
 		case: event.key = .Paste
 		}
+	case sdl3.K_Z:
+		if !text_primary_modifier_from_sdl(modifiers) || input_modifier_is_set(modifiers, sdl3.KMOD_ALT) {
+			return {}, false
+		}
+		event.key = .Redo if input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT) else .Undo
+	case sdl3.K_Y:
+		when ODIN_OS == .Darwin {
+			return {}, false
+		} else {
+			if !input_modifier_is_set(modifiers, sdl3.KMOD_CTRL) ||
+			   input_modifier_is_set(modifiers, sdl3.KMOD_ALT) || input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT) {
+				return {}, false
+			}
+			event.key = .Redo
+		}
 	case sdl3.K_INSERT:
 		when ODIN_OS == .Darwin {
 			return {}, false

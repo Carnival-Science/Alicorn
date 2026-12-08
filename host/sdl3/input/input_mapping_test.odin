@@ -274,3 +274,19 @@ test_sdl_text_editing_chords_follow_platform :: proc(t: ^testing.T) {
 		testing.expect(t, ok && event.key == .Copy)
 	}
 }
+
+@(test)
+test_sdl_text_history_chords_follow_platform :: proc(t: ^testing.T) {
+	primary := sdl3.KMOD_CTRL
+	when ODIN_OS == .Darwin { primary = sdl3.KMOD_GUI }
+	event, ok := text_key_event_from_sdl(sdl3.K_Z, primary)
+	testing.expect(t, ok && event.key == .Undo)
+	event, ok = text_key_event_from_sdl(sdl3.K_Z, primary | sdl3.KMOD_SHIFT)
+	testing.expect(t, ok && event.key == .Redo)
+	event, ok = text_key_event_from_sdl(sdl3.K_Y, primary)
+	when ODIN_OS == .Darwin {
+		testing.expect(t, !ok, "Command+Y is not redo on macOS")
+	} else {
+		testing.expect(t, ok && event.key == .Redo)
+	}
+}
