@@ -248,8 +248,11 @@ rectangle_validation_wx_scene :: proc(scene: ^Rectangle_Validation_Scene, scale:
 }
 
 rectangle_validation_describe :: proc(ui: ^alicorn.UI, scale: f32) {
+	// Paint the backdrop the CPU and wx references use, not the theme default.
+	backdrop := RECTANGLE_VALIDATION_BACKGROUND
 	alicorn.container_begin(ui, .Root, label="issue-200-root", key=alicorn.key_string("issue-200-root"),
-		style=alicorn.layout_style(.Column, width=RECTANGLE_VALIDATION_WIDTH, height=RECTANGLE_VALIDATION_HEIGHT))
+		style=alicorn.layout_style(.Column, width=RECTANGLE_VALIDATION_WIDTH, height=RECTANGLE_VALIDATION_HEIGHT),
+		color={f32(backdrop[0])/255, f32(backdrop[1])/255, f32(backdrop[2])/255, 1})
 	_ = alicorn.gpu_geometry_surface(ui, "issue-200-rectangles",
 		alicorn.layout_style(width=RECTANGLE_VALIDATION_WIDTH, height=RECTANGLE_VALIDATION_HEIGHT), scale)
 	alicorn.container_end(ui)
@@ -366,13 +369,13 @@ rectangle_validation_run_case :: proc(
 	key_y := int((12+12)*scale)
 	key_index := (key_y*pixel_width+key_x)*4
 	channel_swap := abs(int(pixels[key_index+2])-230) < abs(int(pixels[key_index+0])-230)
-	// The fixture depends on the runtime's default root backdrop, so verify the
-	// uncovered top-left pixel instead of silently comparing two backgrounds.
+	// Verify the uncovered top-left pixel instead of silently comparing two
+	// backgrounds.
 	corner := [3]u8{
 		pixels[0+(2 if channel_swap else 0)], pixels[1], pixels[0+(0 if channel_swap else 2)],
 	}
 	if corner != RECTANGLE_VALIDATION_BACKGROUND {
-		rectangle_validation_fail("the runtime root backdrop changed; update the fixture background constant")
+		rectangle_validation_fail("the fixture backdrop did not reach the readback")
 	}
 	cpu_compare := rectangle_validation_compare_pixels(pixels, pixel_width, pixel_height, reference_rgb, channel_swap)
 	if dump_dir != "" {
