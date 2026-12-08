@@ -1,5 +1,6 @@
 package alicorn
 
+import clipboard "../host/clipboard"
 import "core:math"
 import "core:mem"
 import "core:sync"
@@ -567,6 +568,10 @@ hosted_runtime_init :: proc(host: ^Hosted_Runtime, config: Hosted_Runtime_Config
 	host.state = state
 	services := config.host_services
 	services.scheduler = hosted_runtime_scheduler_service(state)
+	text_field_change_sink_bind(&state.runtime, rawptr(state), hosted_text_clipboard_change)
+	if services.clipboard.get_text != nil || services.clipboard.set_text != nil {
+		text_field_clipboard_bind_native(&state.runtime, services.clipboard, rawptr(state), hosted_text_clipboard_change)
+	}
 	if config.on_host_services != nil { config.on_host_services(config.state, services) }
 	if config.on_initialize != nil { config.on_initialize(config.state, &state.runtime) }
 	if config.on_start != nil { config.on_start(config.state, Hosted_Waker{control=wake_control}) }
@@ -1137,6 +1142,7 @@ hosted_runtime_pointer :: proc(host: ^Hosted_Runtime, event: Pointer_Event) -> (
 	if callback_available && !blocked_by_context_menu && !blocked_by_drag {
 		_ = application_dispatch_pointer(rt, state.app_state, state.on_pointer, dispatched_event, target)
 	}
+	_ = text_menu_offer_pointer(rt, dispatched_event, target)
 	cause_end(rt, cause)
 	return target, .Ok
 }
@@ -1276,10 +1282,15 @@ hosted_application_key_handled :: proc(
 			return true
 		}
 	}
-	if state.on_key == nil { return false }
-	focused_owner := focused_node(&state.runtime)
-	handled := state.on_key(state.app_state, &state.runtime, focused_owner, event)
-	if handled { invalidate_root(&state.runtime, "hosted application key callback") }
+	handled := false
+	if state.on_key != nil {
+		focused_owner := focused_node(&state.runtime)
+		handled = state.on_key(state.app_state, &state.runtime, focused_owner, event)
+		if handled { invalidate_root(&state.runtime, "hosted application key callback") }
+	}
+	if !handled && event.pressed && key == .Context_Menu && !event.composition_active {
+		handled = text_menu_offer_key(&state.runtime)
+	}
 	return handled
 }
 
@@ -1542,6 +1553,41 @@ hosted_runtime_text_command :: proc(host: ^Hosted_Runtime, owner: Node_ID, comma
 	return change, .Ok
 }
 
+@(private)
+hosted_text_clipboard_change :: proc(data: rawptr, rt: ^Runtime, change: Text_Change) {
+	state := cast(^Hosted_Runtime_State)data
+	application_dispatch_text_change(rt, state.app_state, state.on_text_change, change)
+}
+
+// hosted_runtime_set_text_clipboard gives built-in Text_Fields an asynchronous
+// clipboard. Surfaces with a synchronous one publish it in host_services and
+// need no call.
+hosted_runtime_set_text_clipboard :: proc(host: ^Hosted_Runtime, service: clipboard.Clipboard_Service) -> Hosted_Runtime_Status {
+	state, status := hosted_runtime_get_state(host)
+	if status != .Ok { return status }
+	text_field_clipboard_bind(&state.runtime, service, rawptr(state), hosted_text_clipboard_change)
+	return .Ok
+}
+
+// hosted_runtime_text_paste delivers text the platform pasted, such as a DOM
+// paste event. A built-in Text_Field takes it as one paste; any other text
+// owner receives it as ordinary committed input.
+hosted_runtime_text_paste :: proc(host: ^Hosted_Runtime, text: string) -> Hosted_Runtime_Status {
+	state, status := hosted_runtime_get_state(host)
+	if status != .Ok { return status }
+	owner := focused_node(&state.runtime)
+	if info, found := node_info(&state.runtime, owner); found && info.kind == .Text_Field {
+		change := text_field_paste_text(&state.runtime, owner, text)
+		if change.changed {
+			application_dispatch_text_change(&state.runtime, state.app_state, state.on_text_change, change)
+		} else {
+			text_change_destroy(&state.runtime, &change)
+		}
+		return .Ok
+	}
+	return hosted_runtime_text_input(host, 0, .Commit, text)
+}
+
 // hosted_runtime_text_key routes a host-normalized navigation or deletion key
 // first to an application-owned text target and then through Alicorn's shared
 // Text_Field policy. Hosts must pass composition_active so active IME input
@@ -1562,7 +1608,7 @@ hosted_runtime_text_key :: proc(
 	) {
 		#partial switch event.key {
 		case .Backspace, .Delete, .Delete_Word_Backward, .Delete_Word_Forward,
-		     .Delete_Line_Backward, .Delete_Line_Forward:
+		     .Delete_Line_Backward, .Delete_Line_Forward, .Cut, .Paste, .Undo, .Redo:
 			return .Edit, .Ok
 		case:
 			return .Navigation, .Ok

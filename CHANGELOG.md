@@ -6,7 +6,36 @@ changelogs.
 
 ## [Unreleased]
 
+### Performance
+
+- **WebGPU uploads each glyph atlas page once.** A page with new glyphs was
+  written again for every text draw that used it. On a cold first frame of a
+  Scratchpad-shaped scene on an M1 Mac, 50 uploads become 1 and text
+  preparation falls from about 7 ms to 3.4 ms. Rendered pixels are unchanged.
+- **Fewer native render passes and text draw calls ([#171](https://github.com/Carnival-Science/Alicorn/issues/171)).**
+  The SDL_GPU renderer records a display list into one render pass, breaking only
+  for custom geometry and retained effects, and draws adjacent glyphs of a text
+  command in one call. Rendered pixels are unchanged. On an M1 Mac a
+  Scratchpad-shaped frame falls from 115 Metal passes to 2 and encodes in about
+  0.4 ms instead of 3 ms; 150 rows of text encode in under 0.4 ms instead of
+  about 6 ms. See the
+  [measurements](docs/research/issue-168-native-presentation.md).
+
 ### Added
+
+- **Text_Field undo and redo ([#295](https://github.com/Carnival-Science/Alicorn/issues/295)).**
+  Bounded per-field history under one 256 KiB Runtime budget, allocated on the
+  first edit, kept across focus changes and released with the field. The
+  application still owns the value and receives undo as an ordinary change;
+  replacing the value discards that field's history.
+- **Default Text_Field editing menu ([#297](https://github.com/Carnival-Science/Alicorn/issues/297)).**
+  Secondary click, Control+click on macOS and the Context Menu key offer Undo,
+  Redo, Cut, Copy, Paste, Delete and Select All. Application menus take
+  precedence, and `context_menu=false` suppresses it. **Behavior change:** an
+  application that used a secondary click on a field for something other than
+  opening a menu should suppress it.
+- **Source compatibility.** `Application_Text_Navigation_Key` gains `Undo` and
+  `Redo`.
 
 - **Two-stop gradients on Circle surfaces ([#273](https://github.com/Carnival-Science/Alicorn/issues/273)).**
   Filled Circles can use the existing horizontal or vertical semantic gradient.
@@ -41,6 +70,32 @@ changelogs.
 
 ### Fixed
 
+- **Replaced SDL_GPU presenters draw text again ([#168](https://github.com/Carnival-Science/Alicorn/issues/168)).**
+  A presenter or renderer created for a Runtime that had already presented never
+  received the glyph atlas pages uploaded before it, so text was missing. It now
+  uploads every page it has not submitted itself.
+- **Text_Field editing parity ([#293](https://github.com/Carnival-Science/Alicorn/issues/293)).**
+  The browser host now detects the platform (it always reported `.Other`, so Macs
+  got Windows conventions) and counts multi-clicks. Line deletion, including
+  Command+Backspace, and Select All work through the one text-field path every
+  host uses. `Line_Start`/`Line_End` stop at line breaks. A scope's
+  `text_preempt_keys` no longer takes Control, Alt or Super chords on
+  Left/Right/Home/End from a built-in field.
+- **Text_Field copy, cut and paste ([#294](https://github.com/Carnival-Science/Alicorn/issues/294)).**
+  A refused or stale clipboard operation never changes text, and each accepted
+  edit reaches the application once. Pasted line breaks become spaces.
+- **Browser clipboard completions.** The host script passed the Odin context as
+  the first argument instead of the last, so no browser clipboard request,
+  including application requests, ever completed.
+- **Source compatibility.** `Application_Text_Navigation_Key` gains
+  `Select_All`, `Copy`, `Cut` and `Paste`, and `Text_Command` gains
+  `Delete_Line_Backward` and `Delete_Line_Forward`. Exhaustive switches over
+  either enum need the new cases.
+- **Themeable Split dividers ([#272](https://github.com/Carnival-Science/Alicorn/issues/272)).**
+  `split_divider` now resolves its resting color from the active theme's
+  `Border` role, with optional semantic-role or explicit-color overrides.
+  Hover and drag feedback use `Accent_Hover` and `Accent_Pressed`; the Control
+  Gallery demonstrates the default across Ember, Paper, and Hardware.
 - **Theme-bound font weight resolution ([#274](https://github.com/Carnival-Science/Alicorn/issues/274)).**
   Resolve the requested weight against the selected slant face instead of
   clamping it first to the regular face. Retained text runs now keep the
@@ -107,6 +162,13 @@ changelogs.
   See the [migration validation record](docs/validation/odin-dev-2026-12.md).
 
 ### Documentation
+
+- **Dense point markers on Metal ([#201](https://github.com/Carnival-Science/Alicorn/issues/201)).**
+  Recorded the Metal readback, the comparison with Audacity's wxOSX ellipses
+  (which need a host-side diameter of `tickSize + 1`), and GPU execution time
+  from Metal System Trace (`tools/point_marker_gpu_time.py`). The validation
+  fixture now paints its own backdrop so its tolerances do not follow the
+  default theme.
 
 - Add a [problem-driven layout guide](docs/layout.md) with visual sizing
   diagrams, copyable Odin patterns, a layout problem index, and links to the

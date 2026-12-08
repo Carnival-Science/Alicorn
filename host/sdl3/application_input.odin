@@ -191,12 +191,6 @@ sdl3_webgpu_application_key_down :: proc(
 	}
 
 	if text_focused && !composition_active {
-		if text_primary_modifier_from_sdl(event.mod) && event.key == sdl3.K_A {
-			if field_text, ok := alicorn.text_field_value(rt, owner); ok {
-				if !alicorn.set_text_selection(rt, owner, 0, len(field_text)) { return .Failure }
-				return .Handled
-			}
-		}
 		if text_event, mapped := text_key_event_from_sdl(event.key, event.mod); mapped {
 			result, key_status := alicorn.hosted_runtime_text_key(
 				&application.hosted,

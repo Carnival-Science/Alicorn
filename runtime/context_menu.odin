@@ -67,6 +67,7 @@ context_menu_open :: proc(
 	rt.context_menu.separator_height = CONTEXT_MENU_DEFAULT_SEPARATOR_HEIGHT
 	rt.context_menu.padding = CONTEXT_MENU_DEFAULT_PADDING
 	rt.context_menu.activation_action = 0
+	rt.text_menu.owner = 0
 	invalidate_root(rt, "context menu opened")
 	return true
 }
@@ -131,6 +132,7 @@ context_menu_close_internal :: proc(rt: ^Runtime, invalidate: bool) {
 	rt.context_menu.open = false
 	rt.context_menu.dismissed = rt.context_menu.overlay != 0
 	rt.context_menu.focus_initial_pending = false
+	rt.text_menu.owner = 0
 	context_menu_restore_focus(rt)
 	if invalidate { invalidate_root(rt, "context menu closed") }
 }

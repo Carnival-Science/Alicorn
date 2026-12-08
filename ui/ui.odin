@@ -148,6 +148,17 @@ motion :: proc(
 	return alicorn.motion_intent_queue(ctx.runtime, owner, target, intent, reveal_offset, loc=loc)
 }
 
+// motion_continuity opts a container's direct keyed children into layout
+// continuity: when a new description moves a child without resizing it, paint
+// slides from the previous position to the new one. Layout, input and
+// accessibility use the new position immediately. Declare it each time the
+// container is described. Resizes, new children, retained-only layout, viewport
+// changes, active splitter, slider or scrollbar drags and reduced motion snap.
+motion_continuity :: proc(ctx: ^UI, container: Node_ID, loc := #caller_location) -> Motion_Runtime_Status {
+	if ctx == nil || ctx.runtime == nil { return .Invalid_Runtime }
+	return alicorn.motion_continuity_declare(ctx.runtime, container, loc=loc)
+}
+
 // motion_owner_release cancels an owner's motion and releases its sparse
 // sidecar record. The retained node remains; its motion presentation resets to
 // the neutral transform and opacity on the next composition.
@@ -672,6 +683,8 @@ text_field :: proc(
 	grow: f32 = -1,
 	font: alicorn.Font_Role = .UI,
 	text_style: alicorn.Text_Style = alicorn.DEFAULT_TEXT_STYLE,
+	// context_menu=false turns off the default editing menu for this field.
+	context_menu := true,
 ) -> Text_Field_Response {
 	_ = text(ui, label, decorative=true, loc=loc)
 	response := alicorn.text_field_controlled(
@@ -683,7 +696,10 @@ text_field :: proc(
 		font=font,
 		text_style=text_style,
 	)
-	if response.node != 0 { _ = alicorn.semantic_text_field_label(ui, label) }
+	if response.node != 0 {
+		_ = alicorn.semantic_text_field_label(ui, label)
+		if !context_menu { _ = alicorn.text_field_context_menu_suppress(ui, response.node) }
+	}
 	return response
 }
 

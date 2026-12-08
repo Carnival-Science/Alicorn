@@ -651,8 +651,45 @@ print_runtime_summary :: proc(role: string, rt: ^alicorn.Runtime, alloc_start: a
 	)
 }
 
+// workload_check fails the run rather than report timings for a scene that did
+// not realize its content.
+workload_check :: proc(scene: ^Scene_State, rt: ^alicorn.Runtime) {
+	reason := ""
+	if scene.scenario == .Scratchpad {
+		reason = scratchpad.scene_check(&scene.scratch, rt)
+	} else {
+		// Two headings and a footer; three swatches and the moving marker.
+		text := scratchpad.visible_count(rt, alicorn.paint_command_is_text)
+		surfaces := scratchpad.visible_count(rt, alicorn.paint_command_is_surface)
+		rows := min(scene.item_count, WORKLOAD_VISIBLE_ROWS) if scene.scenario == .Scroll else 0
+		if text < 3+rows || surfaces < 4 {
+			reason = fmt.tprintf("%v painted text %v surfaces %v", scenario_name(scene.scenario), text, surfaces)
+		}
+	}
+	if reason != "" {
+		fmt.eprintln("[alicorn-workload] FAIL workload", reason)
+		os.exit(1)
+	}
+}
+
 workload_print_summary :: proc(app: ^App, role: string) {
 	if app == nil || app.rt == nil { return }
+	workload_check(&app.scene, app.rt)
+	// Both hosts stop the auxiliary window before the primary one, so a window
+	// that never opened has not reported by now.
+	if app.scene.scenario == .Multiwindow && !app.child.stopped {
+		fmt.eprintln("[alicorn-workload] FAIL workload auxiliary window never opened")
+		os.exit(1)
+	}
+	// A smoke run can close before its driver finishes. Pass --smoke-hold-ms.
+	// Idle describes once on purpose, and so does the transform scenario, whose
+	// frames are retained motion rather than new descriptions.
+	undriven := app.scene.scenario == .Transform ||
+		app.scene.scenario == .Scratchpad && app.scene.scratch.interaction == .Idle
+	if !undriven && app.frames_described < app.frame_budget {
+		fmt.eprintln("[alicorn-workload] FAIL workload described", app.frames_described, "of", app.frame_budget, "planned frames")
+		os.exit(1)
+	}
 	span := u64(0)
 	if app.last_describe_ns >= app.first_describe_ns {
 		span = app.last_describe_ns-app.first_describe_ns
@@ -692,6 +729,12 @@ workload_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
 workload_print_child_summary :: proc(child: ^Child_App) {
 	if child == nil || child.rt == nil || child.stopped { return }
 	child.stopped = true
+	workload_check(&child.scene, child.rt)
+	// Only a successful GPU submission advances this revision.
+	if child.rt.submitted_revision == 0 {
+		fmt.eprintln("[alicorn-workload] FAIL workload auxiliary window never presented")
+		os.exit(1)
+	}
 	fmt.printf(
 		"[alicorn-workload] role=auxiliary scenario=%s describe_calls=%d wake_deliveries=%d frames_planned=1 description_span_ns=0\n",
 		scenario_name(child.scene.scenario), child.frames_described, child.wake_deliveries,

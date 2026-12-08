@@ -45,6 +45,9 @@ Browser_Input :: struct {
 	last_composition_timestamp: f64,
 	proxy_left, proxy_top, proxy_height: f64,
 	proxy_geometry_valid: bool,
+	clicks: Browser_Click_Sequence,
+	paste_pending: bool,
+	control_click: bool,
 	attached: bool,
 }
 
@@ -82,6 +85,7 @@ browser_input_install :: proc(
 	if !js.add_window_event_listener(.Pointer_Up, rawptr(input), browser_input_pointer_up) { browser_input_detach(input); return false }
 	if !js.add_window_event_listener(.Pointer_Cancel, rawptr(input), browser_input_pointer_cancel) { browser_input_detach(input); return false }
 	if !js.add_event_listener(canvas_id, .Wheel, rawptr(input), browser_input_wheel) { browser_input_detach(input); return false }
+	if !js.add_custom_event_listener(canvas_id, "contextmenu", rawptr(input), browser_input_context_menu) { browser_input_detach(input); return false }
 	if !js.add_event_listener(canvas_id, .Key_Down, rawptr(input), browser_input_key_down) { browser_input_detach(input); return false }
 	if !js.add_event_listener(canvas_id, .Key_Press, rawptr(input), browser_input_key_press) { browser_input_detach(input); return false }
 	if !js.add_document_event_listener(.Key_Down, rawptr(input), browser_input_document_key_down, use_capture=true) { browser_input_detach(input); return false }
@@ -97,6 +101,10 @@ browser_input_install :: proc(
 		if !js.add_custom_event_listener(text_input_id, "input", rawptr(input), browser_input_text_input) { browser_input_detach(input); return false }
 		if !js.add_custom_event_listener(text_input_id, "compositionstart", rawptr(input), browser_input_composition_start) { browser_input_detach(input); return false }
 		if !js.add_custom_event_listener(text_input_id, "compositionend", rawptr(input), browser_input_composition_end) { browser_input_detach(input); return false }
+		if !js.add_custom_event_listener(text_input_id, "paste", rawptr(input), browser_input_paste) { browser_input_detach(input); return false }
+	}
+	if rt, status := alicorn.hosted_runtime_borrow(host); status == .Ok {
+		alicorn.text_menu_set_shortcuts(rt, .Apple if platform == .MacOS else .Control)
 	}
 	input.attached = true
 	return true
@@ -110,6 +118,7 @@ browser_input_detach :: proc(input: ^Browser_Input) {
 		_ = js.remove_window_event_listener(.Pointer_Up, rawptr(input), browser_input_pointer_up)
 		_ = js.remove_window_event_listener(.Pointer_Cancel, rawptr(input), browser_input_pointer_cancel)
 		_ = js.remove_event_listener(input.canvas_id, .Wheel, rawptr(input), browser_input_wheel)
+		_ = js.remove_custom_event_listener(input.canvas_id, "contextmenu", rawptr(input), browser_input_context_menu)
 		_ = js.remove_event_listener(input.canvas_id, .Key_Down, rawptr(input), browser_input_key_down)
 		_ = js.remove_event_listener(input.canvas_id, .Key_Press, rawptr(input), browser_input_key_press)
 		_ = js.remove_document_event_listener(.Key_Down, rawptr(input), browser_input_document_key_down, use_capture=true)
@@ -126,6 +135,7 @@ browser_input_detach :: proc(input: ^Browser_Input) {
 		_ = js.remove_custom_event_listener(input.text_input_id, "input", rawptr(input), browser_input_text_input)
 		_ = js.remove_custom_event_listener(input.text_input_id, "compositionstart", rawptr(input), browser_input_composition_start)
 		_ = js.remove_custom_event_listener(input.text_input_id, "compositionend", rawptr(input), browser_input_composition_end)
+		_ = js.remove_custom_event_listener(input.text_input_id, "paste", rawptr(input), browser_input_paste)
 	}
 	if input.composition_active { browser_input_cancel_composition(input) }
 	if input.attached && input.host != nil && (input.focused || input.pointer_active) {
@@ -134,6 +144,15 @@ browser_input_detach :: proc(input: ^Browser_Input) {
 	input.attached = false
 	input.focused = false
 	input.pointer_active = false
+}
+
+// browser_platform_detect reads the platform whose editing conventions the
+// page should follow.
+browser_platform_detect :: proc(element_id: string) -> Browser_Platform {
+	if !browser_input_dom_id_is_safe(element_id) { return .Other }
+	js.evaluate(browser_platform_script(element_id))
+	buffer: [256]byte
+	return browser_platform_from_string(js.get_element_key_string(element_id, "alicornPlatform", buffer[:]))
 }
 
 browser_input_dom_id_is_safe :: proc(id: string) -> bool {
@@ -246,8 +265,23 @@ browser_input_text_input :: proc(event: js.Event) {
 		}
 		input.suppress_composition_echo = false
 	}
-	if len(value) > 0 { _ = browser_input_send_text(input, .Commit, value) }
+	pasted := input.paste_pending
+	input.paste_pending = false
+	if len(value) > 0 {
+		if !pasted {
+			_ = browser_input_send_text(input, .Commit, value)
+		} else if alicorn.hosted_runtime_text_paste(input.host, value) == .Ok {
+			input.wake(input.wake_data)
+		}
+	}
 	browser_input_clear_text_value(input)
+}
+
+// The browser's own paste needs no permission. It lands in the hidden textarea;
+// this marks the input event that follows as a paste.
+browser_input_paste :: proc(event: js.Event) {
+	input := cast(^Browser_Input)event.user_data
+	if input != nil { input.paste_pending = true }
 }
 
 browser_input_composition_start :: proc(event: js.Event) {
@@ -329,6 +363,7 @@ browser_input_modifiers :: proc(event: js.Event) -> alicorn.Input_Modifiers {
 browser_input_key :: proc(event: js.Event) -> Browser_Key_Event {
 	return Browser_Key_Event{
 		code=event.key.code,
+		key=event.key.key,
 		control=event.key.ctrl,
 		shift=event.key.shift,
 		alt=event.key.alt,
@@ -371,6 +406,20 @@ browser_input_dispatch_pointer :: proc(input: ^Browser_Input, event: js.Event, k
 	if kind == .Down || kind == .Up {
 		button = browser_pointer_button_from_mouse(int(event.mouse.button))
 	}
+	// Control+click is the macOS secondary click, as in the SDL host. The
+	// release keeps the identity its press had.
+	if kind == .Down { input.control_click = input.platform == .MacOS && button == alicorn.POINTER_BUTTON_PRIMARY && event.mouse.ctrl }
+	if input.control_click && button == alicorn.POINTER_BUTTON_PRIMARY { button = alicorn.POINTER_BUTTON_SECONDARY }
+	click_count: u8
+	if kind == .Down {
+		click_count = browser_click_sequence_press(&input.clicks, button, x, y, event.timestamp)
+	} else if kind == .Up {
+		click_count = input.clicks.count
+	} else if kind == .Move && input.pointer_active {
+		browser_click_sequence_move(&input.clicks, x, y)
+	} else if kind == .Cancel {
+		input.clicks.count = 0
+	}
 	if kind == .Down {
 		input.pointer_active = true
 		input.active_pointer_id = event.mouse.pointer.pointer_id
@@ -383,6 +432,7 @@ browser_input_dispatch_pointer :: proc(input: ^Browser_Input, event: js.Event, k
 		x=x,
 		y=y,
 		button=button,
+		click_count=click_count,
 		modifiers=browser_input_modifiers(event),
 		timestamp_ns=browser_input_timestamp_ns(event),
 	})
@@ -397,9 +447,19 @@ browser_input_dispatch_pointer :: proc(input: ^Browser_Input, event: js.Event, k
 		}
 		return false
 	}
-	if kind == .Down { browser_input_sync_focus_target(input) }
+	// A release may run a menu command that returns focus to a text field.
+	if kind == .Down || kind == .Up { browser_input_sync_focus_target(input) }
 	input.wake(input.wake_data)
 	return status == .Ok
+}
+
+// The page's own menu must not appear over one Alicorn is showing.
+browser_input_context_menu :: proc(event: js.Event) {
+	input := cast(^Browser_Input)event.user_data
+	if input == nil || input.host == nil { return }
+	if rt, status := alicorn.hosted_runtime_borrow(input.host); status == .Ok && alicorn.context_menu_is_open(rt) {
+		js.event_prevent_default()
+	}
 }
 
 browser_input_pointer_down :: proc(event: js.Event) {
@@ -466,6 +526,7 @@ browser_input_key_down :: proc(event: js.Event) {
 	if input == nil || input.host == nil { return }
 	input.keyboard_modality = true
 	input.focused = true
+	input.paste_pending = false
 	_ = alicorn.hosted_runtime_focus_changed(input.host, true, true)
 	key_event := browser_input_key(event)
 	if event.is_composing {
@@ -534,6 +595,9 @@ browser_input_key_down :: proc(event: js.Event) {
 	}
 	if text_input_focused && !composition_active {
 		text_key, mapped := web_text_navigation_key(key_event, input.platform)
+		// With a text proxy, let the browser paste into it: that needs no
+		// clipboard permission.
+		if mapped && text_key.key == .Paste && input.text_input_id != "" { return }
 		if mapped {
 			result, text_status := alicorn.hosted_runtime_text_key(input.host, text_key, composition_active)
 			if text_status == .Ok && result != .Unhandled {

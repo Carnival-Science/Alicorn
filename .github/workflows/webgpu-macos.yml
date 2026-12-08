@@ -38,6 +38,9 @@ on:
       - 'tools/macos_sdl.sh'
       - 'tools/build_native_release.sh'
       - 'tools/validate_wgpu_native_device_loss_macos.sh'
+      - 'tools/validate_multiwindow.sh'
+      - 'benchmarks/workload_matrix/**'
+      - 'benchmarks/scratchpad_scene/**'
       - 'tools/common.sh'
       - 'tools/accesskit.sh'
       - 'dependencies/odin-accesskit.json'
@@ -71,6 +74,9 @@ on:
       - 'tools/macos_sdl.sh'
       - 'tools/build_native_release.sh'
       - 'tools/validate_wgpu_native_device_loss_macos.sh'
+      - 'tools/validate_multiwindow.sh'
+      - 'benchmarks/workload_matrix/**'
+      - 'benchmarks/scratchpad_scene/**'
       - 'tools/common.sh'
       - 'tools/accesskit.sh'
       - 'dependencies/odin-accesskit.json'
@@ -156,6 +162,10 @@ jobs:
           ./examples/15_webgpu_feasibility/out/webgpu_feasibility_resize_smoke 2>&1 | tee "$resize_log"
           grep -Fq 'SurfacePresent submitted at 800x450' "$resize_log"
           grep -Fq 'SurfacePresent submitted at 720x405' "$resize_log"
+
+      - name: Run hosted two-window smoke
+        shell: sh
+        run: sh tools/validate_multiwindow.sh
 
       - name: Summarize adapter and retention counters
         if: always()

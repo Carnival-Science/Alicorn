@@ -242,3 +242,51 @@ test_menu_modifier_mapping_preserves_primary_and_super_roles :: proc(t: ^testing
 	testing.expect(t, menu_modifiers_from_sdl({}) == alicorn.Menu_Modifiers{},
 		"an unmodified key has no menu modifiers")
 }
+
+@(test)
+test_sdl_text_editing_chords_follow_platform :: proc(t: ^testing.T) {
+	primary := sdl3.KMOD_CTRL
+	secondary := sdl3.KMOD_GUI
+	when ODIN_OS == .Darwin { primary, secondary = sdl3.KMOD_GUI, sdl3.KMOD_CTRL }
+	letters := [?]struct { key: sdl3.Keycode, expected: alicorn.Application_Text_Navigation_Key }{
+		{sdl3.K_A, .Select_All}, {sdl3.K_C, .Copy}, {sdl3.K_X, .Cut}, {sdl3.K_V, .Paste},
+	}
+	for c in letters {
+		event, ok := text_key_event_from_sdl(c.key, primary)
+		testing.expectf(t, ok && event.key == c.expected, "primary chord should map to %v", c.expected)
+		_, ok = text_key_event_from_sdl(c.key, secondary)
+		testing.expect(t, !ok, "the other modifier is not the editing shortcut")
+		_, ok = text_key_event_from_sdl(c.key, primary | sdl3.KMOD_ALT)
+		testing.expect(t, !ok, "AltGr chords type text")
+		_, ok = text_key_event_from_sdl(c.key, primary | sdl3.KMOD_SHIFT)
+		testing.expect(t, !ok, "shifted chords belong to the application")
+		_, ok = text_key_event_from_sdl(c.key, {})
+		testing.expect(t, !ok, "plain letters arrive as text input")
+	}
+	event, ok := text_key_event_from_sdl(sdl3.K_BACKSPACE, primary)
+	when ODIN_OS == .Darwin {
+		testing.expect(t, ok && event.key == .Delete_Line_Backward)
+		event, ok = text_key_event_from_sdl(sdl3.K_BACKSPACE, sdl3.KMOD_ALT)
+		testing.expect(t, ok && event.key == .Delete_Word_Backward)
+	} else {
+		testing.expect(t, ok && event.key == .Delete_Word_Backward)
+		event, ok = text_key_event_from_sdl(sdl3.K_INSERT, sdl3.KMOD_CTRL)
+		testing.expect(t, ok && event.key == .Copy)
+	}
+}
+
+@(test)
+test_sdl_text_history_chords_follow_platform :: proc(t: ^testing.T) {
+	primary := sdl3.KMOD_CTRL
+	when ODIN_OS == .Darwin { primary = sdl3.KMOD_GUI }
+	event, ok := text_key_event_from_sdl(sdl3.K_Z, primary)
+	testing.expect(t, ok && event.key == .Undo)
+	event, ok = text_key_event_from_sdl(sdl3.K_Z, primary | sdl3.KMOD_SHIFT)
+	testing.expect(t, ok && event.key == .Redo)
+	event, ok = text_key_event_from_sdl(sdl3.K_Y, primary)
+	when ODIN_OS == .Darwin {
+		testing.expect(t, !ok, "Command+Y is not redo on macOS")
+	} else {
+		testing.expect(t, ok && event.key == .Redo)
+	}
+}

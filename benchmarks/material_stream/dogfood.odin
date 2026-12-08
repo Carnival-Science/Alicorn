@@ -113,6 +113,10 @@ run_dogfood :: proc() -> bool {
 		fmt.eprintf("dogfood Scratchpad description failed: %v\n", status)
 		return false
 	}
+	if reason := scratchpad.scene_check(&scratch_app.scene, handle.runtime); reason != "" {
+		fmt.eprintln("[alicorn-material-dogfood] FAIL workload", reason)
+		return false
+	}
 	counts := Dogfood_Counts{}
 	dogfood_count_display(handle.runtime, &counts)
 	dogfood_print("scratchpad_scene", &counts, "scratchpad_scene_representative")
@@ -131,6 +135,11 @@ run_dogfood :: proc() -> bool {
 	}
 	flat_counts := Dogfood_Counts{}
 	dogfood_count_display(flat_handle.runtime, &flat_counts)
+	// 240 track cells, six toolbar boxes, the panel and the window backdrop.
+	if flat_counts.surfaces != 248 {
+		fmt.eprintln("[alicorn-material-dogfood] FAIL workload flat control surfaces", flat_counts.surfaces)
+		return false
+	}
 	dogfood_print("dogfood_flat_control", &flat_counts, "acetate_style_flat_control")
 	testui.close(&flat_handle)
 	return true

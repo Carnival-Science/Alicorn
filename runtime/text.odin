@@ -240,6 +240,10 @@ Text_Command :: enum {
 	Delete_Forward,
 	Delete_Word_Backward,
 	Delete_Word_Forward,
+	// Delete to the start or end of the logical line. At a line edge they take
+	// the adjacent line break, so repeating them keeps making progress.
+	Delete_Line_Backward,
+	Delete_Line_Forward,
 }
 
 Text_Caret_Geometry :: struct {

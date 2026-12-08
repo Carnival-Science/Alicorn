@@ -731,7 +731,7 @@ checker verifies only the mutation scopes the application explicitly reports.
 | `button` | Emit an interactive button; returns `bool` when activated. |
 | `checkbox` | Emit a controlled checkbox; returns `{value, changed}`. |
 | `slider_f32` | Emit a controlled horizontal `f32` slider; returns `{value, changed}`. |
-| `text_field` | Emit an editable text field. It supports caret placement, Shift-click, grapheme drag selection, double-click word selection, triple-click logical-line selection, and word/line-granularity dragging. The host reports committed edits through `on_text_change`. |
+| `text_field` | Emit an editable text field. It supports caret placement, Shift-click, grapheme drag selection, double-click word selection, triple-click logical-line selection, and word/line-granularity dragging. Keyboard editing follows the platform: Option (macOS) or Control moves and deletes by word, Command moves and deletes to line edges on macOS, and the primary modifier selects all, copies, cuts and pastes. Pasted line breaks become spaces. The primary modifier with Z undoes and with Shift+Z redoes (Ctrl+Y also redoes outside macOS). A secondary click or the Context Menu key opens a standard editing menu. The host reports committed edits through `on_text_change`, including cut, paste, undo and redo. |
 | `Text_Field_Buffer` | App-owned committed text with an explicit allocator. Initialize and destroy it with the matching helpers; keep one owner and do not copy the owning struct. |
 | `text_field_buffer_init` / `text_field_buffer_destroy` | Copy initial text into the chosen allocator and release the owned text when the application is done with the buffer. The allocator must outlive the buffer. |
 | `text_field_controlled` | Bind a retained text field to a `Text_Field_Buffer`. The buffer pointer is borrowed only during the call; committed input is adopted on the next description, while IME preedit remains transient. Returns `changed` and one-shot `submitted` flags. |
@@ -1403,6 +1403,11 @@ scroll viewport and window bounds, remain fixed. The slice is valid only
 through the current frame and should not be retained. Ordinary tab bars
 allocate and return no item-node slice.
 
+`layout_continuity = true` declares [layout continuity](#layout-continuity) on
+the tab strip, so tabs that keep their width slide to their new slot when the
+items are reordered, inserted or removed. A change that also resizes the tabs
+snaps. Use it or your own `animate_drag_reorder` translations, not both.
+
 `tab_bar_navigate(item_count, selected_index, navigation) -> (index, found)`
 computes a navigation target using `Next`, `Previous`, `Index_1` through
 `Index_8`, or `Last`. When `found` is true, `index` identifies the target in
@@ -1459,8 +1464,10 @@ position-based identity.
   is valid). `width=-1`, `height=-1`, `grow=1` are the defaults; `label` and caller
   location preserve diagnostic context. The `ui.Virtual_List` handle aliases
   the runtime's `Virtual_List_Handle` and is borrowed for this description.
-  Use the call directly in the `if` initializer and let its deferred cleanup
-  close the scopes.
+  `list.content` is the container whose direct children are the realized rows,
+  for example to declare [layout continuity](#layout-continuity). Use the call
+  directly in the `if` initializer and let its deferred cleanup close the
+  scopes.
 - `virtual_list_begin` / `virtual_list_end` return the visible row range for a
   fixed-height list. Emit only those rows, and key each row by its data identity.
 - `virtual_list_ensure_visible` scrolls a fixed-row item into view.
@@ -1769,6 +1776,34 @@ for the one-shot hover deadline instead of polling. The popup flips and clamps
 to the viewport, remains hit-test transparent, and never takes keyboard focus.
 Pointer exit, a press, keyboard input, focus loss, or a modal/context menu
 dismisses it. Once shown or dismissed, no recurring timer remains armed.
+
+### Text field undo and editing menu
+
+Each edited `Text_Field` keeps bounded undo history under its stable identity.
+Nothing is allocated for a field until it is edited, history survives focus
+changes, and it is released with the node. All fields share 256 KiB of retained
+allocations, the least recently edited giving up space first;
+`text_history_set_budget` changes that, and a negative budget turns history
+off. A run of typing or deleting is one step
+per word, ended by a caret move or a one-second pause; word and line deletion,
+cut, paste and a composition commit are single steps.
+
+The application still owns the value, and the description that follows an edit
+answers it. The new text accepts the edit. The previous text refuses it, and
+earlier undo steps still work. Any other change to the value, then or later,
+discards the field's history, and restoring an earlier string does not bring it
+back. An application that rewrites input, or adopts it only after a delay,
+therefore gets no undo. Reusing one field identity for unrelated content that
+holds the same text cannot be detected; call `text_history_release` then.
+
+The default editing menu offers Undo, Redo, Cut, Copy, Paste, Delete and Select
+All. It opens only after the application has declined: a menu opened from
+`on_pointer` or `on_key`, or a later `context_menu_open`, replaces it, and an
+interaction scope that claims the secondary press keeps it. Suppress it for one
+field with `ui.text_field(..., context_menu=false)` or
+`text_field_context_menu_suppress`. A generic `text_input_target` never gets it.
+It needs a host that delivers edits (`ui.run`, the hosted runtimes and `testui`
+do; a bare Runtime does not until `text_field_change_sink_bind`).
 
 ### Context menus
 
@@ -2461,9 +2496,11 @@ system file drops or arbitrary MIME payloads.
   ```
 - A generic `text_input_target` receives `Application_Text_Key_Event` values
   whose key is a normalized editing intent (`Word_Left`, `Line_Start`,
-  `Document_End`, and so on), not an SDL keycode/modifier combination. The SDL
-  host applies platform conventions (Ctrl/Option word movement, Command line
-  movement, and platform document-edge keys). A focused generic text owner gets
+  `Document_End`, `Select_All`, `Copy`, `Cut`, `Paste`, and so on), not an SDL
+  keycode/modifier combination. The SDL and browser hosts apply platform
+  conventions (Ctrl/Option word movement, Command line movement, platform
+  document-edge keys and clipboard shortcuts). A browser paste into a generic
+  target arrives as committed text. A focused generic text owner gets
   first refusal on Tab; declining it preserves normal focus traversal. Global
   menu shortcuts are checked before generic text keys. `ui.run` applications
   can handle these events through its optional `on_text_key` callback; the
@@ -2517,6 +2554,39 @@ system file drops or arbitrary MIME payloads.
   A repeated `ui.motion` declaration for the same node in one description uses
   the last target. Failed deferred applications are reported in runtime
   diagnostics.
+- <a id="layout-continuity"></a>`ui.motion_continuity(ctx, container)` opts the
+  direct children of one container into layout continuity. Layout solves the
+  new order once; a child that kept its identity, parent and size but moved is
+  painted from its previous position and settles onto the new one with the
+  theme's translation response. Moving it again mid-flight preserves position
+  and velocity.
+
+  ```odin
+  if ui.row(ctx, height=32, gap=8) {
+      row := ctx.runtime.stack[len(ctx.runtime.stack)-1]
+      ui.motion_continuity(ctx, row)
+      for document in documents {
+          ui.button(ctx, document.name, key=ui.key_u64(document.id), width=120)
+      }
+  }
+  ```
+
+  Declare it each time the container is described. Describing the container
+  without it ends the scope and snaps; a memoized subtree that is not
+  re-described keeps its declaration. Hit testing, focus, clips outside the
+  child and accessibility bounds use the new layout immediately
+  (`Target_Static`). Positions are parent-local and content-space, so scrolling
+  the container or moving the container itself is not movement; a
+  right-to-left container anchors to its right edge.
+
+  These snap instead: a changed size, a new, newly virtualized or reparented
+  child, layout without an application description, a viewport change, an
+  active splitter, slider or scrollbar drag, Reduced Motion, a disabled child,
+  and a runtime without a motion clock. Each is recorded as a
+  `Continuity_Snap` diagnostic where it drops movement. Crossing siblings
+  overlap in ordinary paint order, and nothing animates a removed child. The
+  supported class and its known defects are in the
+  [#143 record](research/issue-143-layout-continuity.md).
 - `Style_Theme.motion_policy` controls default settling responses separately
   for translation, opacity, and semantic-surface color. An unset policy
   resolves to the library default without animating any node implicitly;
@@ -2693,7 +2763,10 @@ system file drops or arbitrary MIME payloads.
   Marker centers and diameters are
   surface-local logical units; native SDL_GPU renders each marker from a
   six-vertex masked quad, while ordinary filled circles retain their existing
-  tessellation quality. Rectangles paint in supplied order, before segments,
+  tessellation quality. One payload holds at most 1,365 markers. A host
+  reproducing wxWidgets ellipses must account for the platform's pen: see the
+  [macOS marker mapping](validation/issue-201-markers-macos-2026-12-07.md#the-pen-changes-the-marker-size-on-macos).
+  Rectangles paint in supplied order, before segments,
   the connected stroke, circles, and point markers. All geometry types share
   the `GPU_SURFACE_MAX_VERTICES` budget. The corresponding versioned rectangle,
   marker, and stroke-path APIs provide latest-wins ordering for asynchronous

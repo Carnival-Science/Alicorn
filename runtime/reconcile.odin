@@ -142,6 +142,7 @@ description_hash :: proc(
 	h = hash_mix(h, u64(transmute(u32)d.adaptive_min_width))
 	h = hash_mix(h, d.paint_value)
 	h = hash_mix(h, u64(d.text_input_target ? 1 : 0))
+	h = hash_mix(h, u64(d.text_menu_suppressed ? 1 : 0))
 	h = hash_mix(h, u64(transmute(u32)d.control_value))
 	h = hash_mix(h, u64(transmute(u32)d.control_minimum))
 	h = hash_mix(h, u64(transmute(u32)d.control_maximum))
@@ -492,8 +493,10 @@ copy_node_description :: proc(
 	kind_changed := node.kind != d.kind
 	if kind_changed { style_transition_owner_cancel(rt, node.id) }
 	if kind_changed && node.kind == .Text_Field {
+		text_history_release(rt, node.id)
 		controlled_text_field_state_clear(rt, node.id)
 	}
+	if node.kind == .Text_Field && node.text != d.text { text_history_reconcile(rt, node.id, d.text) }
 	if node.text_run_valid && (text_changed || typography_changed || font_changed || weight_changed || font_size_changed || overflow_changed || slant_changed || style_spans_changed || kind_changed || !node_has_text_product(d.kind, d.button_presentation)) {
 		text_run_destroy(&node.text_run)
 		node.text_run_valid = false
@@ -615,6 +618,7 @@ copy_node_description :: proc(
 	node.region_revision = d.region_revision
 	node.region = d.region
 	node.text_input_target = d.text_input_target
+	node.text_menu_suppressed = d.text_menu_suppressed
 	node.text_interaction = d.text_interaction && d.kind == .Text
 	node.text_interaction_anchor = d.text_interaction_anchor
 	node.text_interaction_focus = d.text_interaction_focus
@@ -868,6 +872,7 @@ description_matches_retained :: proc(
 	   node.button_presentation != d.button_presentation { return false }
 	if node.region_revision != d.region_revision || node.region != d.region { return false }
 	if node.text_input_target != d.text_input_target { return false }
+	if node.text_menu_suppressed != d.text_menu_suppressed { return false }
 	if node.text_selection_background != d.text_selection_background { return false }
 	if node.visual_row_text_node != d.visual_row_text_node ||
 	   node.visual_row_position != d.visual_row_position ||
@@ -1123,12 +1128,14 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 	issue248_surface_effect_forget_owner(rt, id)
 	issue248_gradient_forget_owner(rt, id)
 	motion_retire_owner(rt, id)
+	motion_continuity_retire_node(rt, id)
 	restore_release_node(rt, id)
 	if rt.semantic_focus.owner == id {
 		_ = restore_cancel_pending(rt, .Semantic_Focus, id, .Target_Retired)
 	}
 	if rt.tooltip.target == id { tooltip_dismiss(rt) }
 	controlled_text_field_state_clear(rt, id)
+	text_history_release(rt, id)
 	delete_key(&rt.computed_styles, id)
 	delete_key(&rt.scroll_focus_visuals, id)
 	if rt.percent_width_sidecar_initialized { delete_key(&rt.percent_width_dependencies, id) }
@@ -1571,6 +1578,9 @@ reconcile :: proc(rt: ^Runtime) {
 	}
 	rt.semantic_reuse_pass_ready = false
 	perf_add_mark(rt, .Semantic_Sync, semantic_mark)
+	// Continuity compares this solve with the previous one before explicit
+	// intents, which may then retarget from the displaced presentation.
+	motion_continuity_sync(rt, commit=true)
 	// Declarative motion is applied only after the complete current subtree has
 	// been reconciled, so Reveal can enforce its decorative-only contract and
 	// initial presentation is included in this frame's paint output.
@@ -1616,6 +1626,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 	if rt.layout_pending {
 		layout_mark := perf_mark_begin()
 		layout_tree(rt)
+		motion_continuity_sync(rt, commit=false)
 		perf_add_mark(rt, .Layout, layout_mark)
 	}
 	// Retained layout can change the selected adaptive branch. Publish those
@@ -1646,6 +1657,8 @@ end_presentation_frame :: proc(ui: ^UI) {
 }
 
 destroy_runtime :: proc(rt: ^Runtime) {
+	text_field_clipboard_cancel(rt)
+	text_history_destroy(rt)
 	if rt.drag_preview.ready { text_run_destroy(&rt.drag_preview.run) }
 	if len(rt.drag_preview.commands) > 0 { delete(rt.drag_preview.commands) }
 	if len(rt.drag_preview.spans) > 0 { delete(rt.drag_preview.spans) }
@@ -1732,6 +1745,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	delete(rt.pending_scroll_focus_visuals)
 	delete(rt.motion_intent_requests)
 	delete(rt.motion_intent_request_indices)
+	motion_continuity_destroy(rt)
 	delete(rt.scroll_visibility_requests)
 	delete(rt.seen)
 	delete(rt.identity_scopes)
@@ -1858,6 +1872,7 @@ end_frame :: proc(ui: ^UI) {
 	// where the two overlays overlap.
 	notice_overlay_describe(ui)
 	select_overlay_describe(ui)
+	text_menu_overlay_describe(ui)
 	if ui.runtime.context_menu.open && !ui.runtime.context_menu.described {
 		context_menu_close_internal(ui.runtime, false)
 	}
@@ -1891,6 +1906,8 @@ end_frame :: proc(ui: ^UI) {
 			ui.runtime.context_menu.panel = 0
 		}
 	}
+	// Edits from here on are answered by the next description.
+	ui.runtime.text_history.described += 1
 	interaction_scopes_publish(ui.runtime)
 	interaction_after_frame_dispatch(ui.runtime)
 	perf_finish_description(ui.runtime)

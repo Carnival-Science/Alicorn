@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alicorn text editing fixture</title>
+<style>
+html,body{margin:0;background:#101319}
+#alicorn-canvas{display:block;width:900px;height:500px;touch-action:none}
+#alicorn-text-input{position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;resize:none;overflow:hidden;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="alicorn-canvas" tabindex="0" aria-label="Alicorn text editing fixture"></canvas>
+<textarea id="alicorn-text-input" tabindex="-1" aria-label="Alicorn text input" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<div id="alicorn-accessibility"></div>
+<div id="status" role="status">Starting</div>
+<script src="./odin.js"></script>
+<script src="./wgpu.js"></script>
+<script src="./alicorn_demand_scheduler.js"></script>
+<script src="./alicorn_accessibility_dom.js"></script>
+<script src="./alicorn_webgpu_host.js"></script>
+<script>
+AlicornWebGPUHost.start("./app.wasm", { statusElement: document.querySelector("#status") })
+	.catch(error => { document.querySelector("#status").textContent = "failed: " + error; });
+</script>
+</body>
+</html>

@@ -544,3 +544,30 @@ test_scope_text_yield_nested_and_modal_interplay :: proc(t: ^testing.T) {
 		app.modal_events == 2 && app.modal_activations == 2,
 		"after composition the modal scope should preempt Space again")
 }
+
+@(test)
+test_scope_preemption_leaves_editing_chords_with_a_text_field :: proc(t: ^testing.T) {
+	app := Scope_Text_App{preempt=true}
+	if !testing.expect(t, scope_text_app_init(&app, "ab"), "the fixture should own a text buffer") { return }
+	defer scope_text_app_destroy(&app)
+	h, status := open(&app, scope_text_render, width=420, height=320,
+		render_overlays=scope_text_overlays,
+		on_text_key=scope_text_on_text_key,
+		on_text_input=scope_text_on_text_input)
+	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&h)) { return }
+	defer close(&h)
+	rt := h.runtime
+	testing.expect(t, alicorn.focus(rt, app.search))
+
+	testing.expect(t, alicorn.application_dispatch_key(rt, &app, nil, .Left, text_input_focused=true),
+		"the scope still receives the key it preempts")
+	chords := [?]alicorn.Input_Modifiers{{alt=true}, {super=true}, {control=true}, {alt=true, shift=true}}
+	for modifiers in chords {
+		for key in ([]alicorn.Application_Key{.Left, .Right, .Home, .End}) {
+			testing.expectf(t, !alicorn.application_dispatch_key(rt, &app, nil, key,
+				text_input_focused=true, modifiers=modifiers), "%v %v should stay with the field", modifiers, key)
+		}
+	}
+	testing.expect(t, alicorn.application_dispatch_key(rt, &app, nil, .Left, text_input_focused=true,
+		modifiers={shift=true}), "Shift alone does not change who owns the key")
+}

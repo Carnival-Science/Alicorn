@@ -422,6 +422,12 @@ interaction_scope_dispatch_key :: proc(
 	text_input_focused := false,
 	modifiers: Input_Modifiers = {},
 ) -> bool {
+	// Word and line movement belong to a built-in field's editing even when a
+	// scope preempts the unmodified key.
+	if text_input_focused && (modifiers.control || modifiers.alt || modifiers.super) &&
+	   (key == .Left || key == .Right || key == .Home || key == .End) {
+		if node, exists := rt.nodes[rt.focused]; exists && node != nil && node.kind == .Text_Field { return false }
+	}
 	owner, found := interaction_scope_for_key(rt, key, composition_active, text_input_focused)
 	if !found { return false }
 	append(&rt.interaction_events, Interaction_Event_Record{

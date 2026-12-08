@@ -26,6 +26,8 @@ gradient accent, a focused command field with selection, a minimap, and a
 status strip. It accepts `--interaction=typing|scroll|selection|resize|tabs|idle`
 and runs on the same SDL_GPU and hosted WebGPU paths as the other scenarios.
 The scene is also exercised headlessly by `testui/scratchpad_scene_test.odin`.
+Results from before 2026-12-07 measured a [collapsed version of the
+scene](../../docs/benchmarks/scratchpad-scene-repair-dec-2026-macos-arm64.md).
 
 Dedicated baseline runner:
 
@@ -38,6 +40,13 @@ It writes per-run stage and counter CSVs plus a Markdown summary with
 p50/p95/p99 stage attribution. Every scenario accepts `--workload=<name>`,
 `--frames=<n>`, `--items=<n>`, `--smoke`, and `--smoke-hold-ms=<n>`. The WebGPU
 paths additionally accept `--timings`; the harness always passes it.
+
+A run exits with `FAIL workload` instead of reporting timings when the scene did
+not realize, or when a driven scenario described fewer frames than planned. A
+hosted WebGPU `--smoke` run can close before its driver finishes, so pass
+`--smoke-hold-ms` (the runners use 1200). A `multiwindow` run also fails unless
+the auxiliary window opened and presented; `tools/validate_multiwindow.sh` runs
+that check on the hosted WebGPU path.
 
 Baseline record:
 [`docs/validation/issue-229-phase1-baseline-2026-11-21.md`](../../docs/validation/issue-229-phase1-baseline-2026-11-21.md).

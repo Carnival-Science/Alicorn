@@ -1,12 +1,15 @@
 package web_host
 
+import "core:strings"
 import alicorn "alicorn:runtime"
 
 // Browser_Key_Event is the small KeyboardEvent projection needed for Alicorn
 // command mapping. Browser DOM events remain owned by the web host; Runtime
 // consumes only the platform-neutral results below.
 Browser_Key_Event :: struct {
-	code: string,
+	// code is the physical key; key is the layout's character, borrowed for
+	// the event.
+	code, key: string,
 	control, shift, alt, meta: bool,
 }
 
@@ -275,6 +278,65 @@ web_application_key :: proc(
 	return {}, false
 }
 
+// web_editing_letter names the letter a shortcut refers to. A Latin layout
+// supplies it directly, so AZERTY's A is A; other scripts fall back to the
+// physical key, as browsers do for their own shortcuts.
+web_editing_letter :: proc(event: Browser_Key_Event) -> u8 {
+	if len(event.key) == 1 {
+		switch event.key[0] {
+		case 'a'..='z': return event.key[0]
+		case 'A'..='Z': return event.key[0]-'A'+'a'
+		}
+	}
+	if len(event.code) == 4 && event.code[:3] == "Key" && event.code[3] >= 'A' && event.code[3] <= 'Z' {
+		return event.code[3]-'A'+'a'
+	}
+	return 0
+}
+
+// web_text_editing_chord maps Select All, clipboard and history shortcuts. They
+// take the platform's primary modifier: Ctrl+Alt is AltGr, and Control on macOS
+// is not the shortcut modifier. Shift turns Undo into Redo.
+web_text_editing_chord :: proc(
+	event: Browser_Key_Event,
+	platform: Browser_Platform,
+) -> (key: alicorn.Application_Text_Navigation_Key, found: bool) {
+	if event.alt || (platform == .MacOS && event.control) || (platform != .MacOS && event.meta) { return }
+	if platform != .MacOS && event.code == "Insert" && event.control != event.shift {
+		return .Copy if event.control else .Paste, true
+	}
+	if !web_key_primary_modifier(event, platform) { return }
+	letter := web_editing_letter(event)
+	if letter == 'z' { return .Redo if event.shift else .Undo, true }
+	if event.shift { return }
+	switch letter {
+	case 'y':
+		if platform != .MacOS { return .Redo, true }
+	case 'a': return .Select_All, true
+	case 'c': return .Copy, true
+	case 'x': return .Cut, true
+	case 'v': return .Paste, true
+	}
+	return
+}
+
+// browser_platform_from_string classifies navigator.userAgentData.platform,
+// navigator.platform or a user agent. Apple touch devices use Command with a
+// hardware keyboard, so they follow macOS.
+browser_platform_from_string :: proc(value: string) -> Browser_Platform {
+	lower := strings.to_lower(value, context.temp_allocator)
+	if strings.contains(lower, "mac") || strings.contains(lower, "iphone") ||
+	   strings.contains(lower, "ipad") || lower == "ios" {
+		return .MacOS
+	}
+	if strings.contains(lower, "win") { return .Windows }
+	if strings.contains(lower, "linux") || strings.contains(lower, "android") ||
+	   strings.contains(lower, "cros") || strings.contains(lower, "chrome os") {
+		return .Linux
+	}
+	return .Other
+}
+
 // web_text_navigation_key maps a browser keydown to Alicorn's semantic text
 // editing vocabulary. The browser host supplies is_macos from its platform
 // capability probe so word, line, and document shortcuts match native policy.
@@ -290,6 +352,12 @@ web_text_navigation_key :: proc(
 		word = event.alt
 		line = event.meta
 		document = event.meta
+	}
+	if editing, found := web_text_editing_chord(event, platform); found {
+		mapped = alicorn.Application_Text_Key_Event{
+			key=editing, shift=event.shift, control=event.control, alt=event.alt, super=event.meta,
+		}
+		return mapped, true
 	}
 	switch event.code {
 	case "ArrowLeft":

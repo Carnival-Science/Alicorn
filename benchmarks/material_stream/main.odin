@@ -158,8 +158,32 @@ sort_samples :: proc(values: []u64) {
 	}
 }
 
+// check_workload fails the run rather than report timings for a scene that did
+// not realize its stated surfaces.
+check_workload :: proc(app: ^App) {
+	if app.rt == nil { return }
+	// A smoke run can close before its driver finishes. Pass --smoke-hold-ms.
+	idle := app.use_scratchpad ? app.interaction == .Idle : app.scene.condition == .Idle
+	reason := ""
+	if !idle && app.passes < app.frame_budget {
+		reason = fmt.tprintf("described %v of %v planned passes", app.passes, app.frame_budget)
+	} else if app.use_scratchpad {
+		reason = scratchpad.scene_check(&app.scratch, app.rt)
+	} else {
+		surfaces := scratchpad.visible_count(app.rt, alicorn.paint_command_is_surface)
+		if app.scene.realized_rows != MATERIAL_STREAM_ROWS || surfaces < MATERIAL_STREAM_CARDS+MATERIAL_STREAM_ROWS-1 {
+			reason = fmt.tprintf("realized %v rows and painted %v surfaces", app.scene.realized_rows, surfaces)
+		}
+	}
+	if reason != "" {
+		fmt.eprintln("[alicorn-material-stream] FAIL workload", reason)
+		os.exit(1)
+	}
+}
+
 print_summary :: proc(app: ^App) {
 	if app == nil { return }
+	check_workload(app)
 	measured := min(app.description_count, MATERIAL_STREAM_PASSES)
 	values := app.description_ns
 	sort_samples(values[:measured])

@@ -6,6 +6,9 @@ without crowding the project’s user and contributor guides.
 
 ## Reports
 
+- [Scratchpad benchmark scene repair — macOS arm64 (2026-12-07)](scratchpad-scene-repair-dec-2026-macos-arm64.md)
+  — the shared Scratchpad-shaped scene showed one editor row and one tree row
+  until this date. Earlier numbers from it are not comparable with later ones.
 - [Odin dev-2026-12 performance rebaseline — macOS arm64](odin-dev-2026-12-rebaseline-macos-arm64.md)
   — compiler-only comparison on one Alicorn source revision, covering ordinary
   Scratchpad-shaped traces, deep constrained layouts, 10k-node retained work,

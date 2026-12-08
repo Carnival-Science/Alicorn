@@ -53,6 +53,10 @@ Tab_Bar_Options :: struct {
 	// may apply parent-local ui.motion translations while the semantic order
 	// remains the application's authoritative order.
 	animate_drag_reorder: bool,
+	// layout_continuity slides tabs that keep their width to their new slot
+	// when the item order or membership changes. Tab hit targets move
+	// immediately. Leave it off if the caller drives its own reorder motion.
+	layout_continuity: bool,
 	// Applications resolve their controlled surface's theme separately from
 	// the workbench environment containing the tabs.
 	selected_fill: Color,
@@ -398,7 +402,7 @@ tab_bar :: proc(
 	}
 	shoulder, _ := connected_tab_contour_insets(tab_width, opts.height)
 	row_style := layout_style(.Row, width=content_width, height=scroll.viewport_height, gap=opts.gap, clip=true)
-	container_begin_simple(
+	items_row := container_begin_simple(
 		ui,
 		.Virtual_List,
 		label="tab-bar-items",
@@ -408,6 +412,7 @@ tab_bar :: proc(
 		scroll_offset_x=offset_x,
 		layout_scroll_offset_x=offset_x,
 	)
+	if opts.layout_continuity && items_row != 0 { _ = motion_continuity_declare(rt, items_row, loc=loc) }
 	for item, index in items {
 		// Selection remains an ordinary Button interaction. Its content, close
 		// action, dirty mark and underline are inspectable retained visual parts.

@@ -1,5 +1,8 @@
 # Issue #260 profiling — December Odin, macOS arm64
 
+> Scratchpad-scene figures here predate its 2026-12-07 repair and measured a
+> [collapsed editor and tree](scratchpad-scene-repair-dec-2026-macos-arm64.md).
+
 ## Decision
 
 **GO for measured #260 work.** The current ordinary description path has

@@ -173,8 +173,11 @@ the current project status.
 - [Dense retained point markers — Windows (2026-11-20)](issue-201-markers-windows-2026-11-20.md)
   — 16 wxWidgets 3.2 MSW ellipse captures compared on D3D12 and Vulkan across
   size, antialiasing, overlap, clipping, and 1x-2x DPI, plus the isolated
-  128-1,365 marker cost sweep and the atomic overflow cap. Metal and GPU
-  execution timestamps remain outstanding.
+  128-1,365 marker cost sweep and the atomic overflow cap.
+- [Dense retained point markers — Metal (2026-12-07)](issue-201-markers-macos-2026-12-07.md)
+  — the same fixture on Apple M1, comparison with the wxOSX build Acetate links
+  (and the marker mapping it needs), and GPU execution time from Metal System
+  Trace. D3D12 GPU execution time remains outstanding.
 - [Issue #205 multi-surface acknowledgements — Acetate native Windows (2026-11-20)](issue-205-multisurface-acetate-windows-2026-11-20.md)
   — one retained Runtime across two real SDL_GPU Direct3D 12 windows in
   Acetate's native fixture: independent ruler/waveform submission and

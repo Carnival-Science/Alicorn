@@ -8,6 +8,7 @@ import "core:fmt"
 import "core:math"
 import "core:os"
 import "core:strings"
+import "core:time"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 import webgpu "alicorn:ui/webgpu"
@@ -17,8 +18,11 @@ TRACK_ROW_HEIGHT         :: f32(58)
 TRACK_PARAMETER_WIDTH    :: f32(340)
 TIMELINE_SECONDS         :: f32(1800) // 30 minutes
 TIMELINE_SAMPLE_SECONDS  :: f32(2)
+PLAYHEAD_SECONDS         :: f32(286)
+// Fits a 1440 × 900 laptop desktop without being pushed off screen.
+WINDOW_WIDTH             :: 1280
+WINDOW_HEIGHT            :: 800
 TIMELINE_CONTENT_HEIGHT  :: f32(224)
-TIMELINE_VIEWPORT_GUESS   :: f32(2048)
 CANVAS_CONTENT_WIDTH     :: f32(10_000)
 CANVAS_CONTENT_HEIGHT    :: f32(6_500)
 TRACE_CAPACITY           :: 2048
@@ -46,6 +50,7 @@ Trace_Record :: struct {
 	frame_ready_ns: u64,
 	frame_ready_after_event_ns: u64,
 	raw_delta_x, raw_delta_y: f32,
+	pointer_x, pointer_y: f32,
 	offset_before_x, offset_before_y: f32,
 	offset_after_x, offset_after_y: f32,
 	target: alicorn.Node_ID,
@@ -61,6 +66,7 @@ App :: struct {
 	described_zoom: f32,
 	axis_lock: bool,
 	trace_enabled: bool,
+	trace_origin: time.Tick,
 	trace_records: [TRACE_CAPACITY]Trace_Record,
 	trace_count: int,
 	trace_dropped: u64,
@@ -71,6 +77,7 @@ App :: struct {
 	track_list_id: alicorn.Node_ID,
 	timeline_id: alicorn.Node_ID,
 	canvas_id: alicorn.Node_ID,
+	playhead_id: alicorn.Node_ID,
 	track_control_ids: [MAX_TRACK_SCROLL_REGIONS]alicorn.Node_ID,
 	track_control_count: int,
 
@@ -80,7 +87,7 @@ App :: struct {
 }
 
 app_default :: proc() -> App {
-	return App{zoom=4.0, described_zoom=4.0, axis_lock=true}
+	return App{zoom=4.0, described_zoom=4.0, axis_lock=true, trace_origin=time.tick_now()}
 }
 
 trace_region_name :: proc(region: Trace_Region) -> string {
@@ -124,6 +131,12 @@ trace_offsets :: proc(rt: ^alicorn.Runtime, id: alicorn.Node_ID) -> (x, y: f32) 
 	return state.offset_x, state.offset_y
 }
 
+// The runtime's monotonic time is cached and only moves when the host sets it,
+// so the trace reads its own clock.
+trace_now_ns :: proc(app: ^App) -> u64 {
+	return u64(time.duration_nanoseconds(time.tick_since(app.trace_origin)))
+}
+
 trace_append :: proc(app: ^App, record: Trace_Record) {
 	if app.trace_count >= TRACE_CAPACITY {
 		app.trace_dropped += 1
@@ -144,7 +157,7 @@ trace_scroll_capture :: proc(
 	target: alicorn.Node_ID,
 ) -> bool {
 	if app == nil || rt == nil || target == 0 { return false }
-	event_time_ns := alicorn.runtime_monotonic_now_ns(rt)
+	event_time_ns := trace_now_ns(app)
 
 	if (event.modifiers.control || event.modifiers.super) && app.timeline_id != 0 {
 		state := alicorn.scroll_region_state(rt, app.timeline_id)
@@ -165,6 +178,7 @@ trace_scroll_capture :: proc(
 					trace_append(app, Trace_Record{
 						event_time_ns=event_time_ns,
 						raw_delta_x=event.delta_x, raw_delta_y=event.delta_y,
+						pointer_x=event.x, pointer_y=event.y,
 						offset_before_x=before_x, offset_before_y=before_y,
 						offset_after_x=before_x, offset_after_y=before_y,
 						target=target, region=.Timeline, axis=.None, kind=.Zoom,
@@ -234,6 +248,7 @@ trace_scroll_capture :: proc(
 	trace_append(app, Trace_Record{
 		event_time_ns=event_time_ns,
 		raw_delta_x=event.delta_x, raw_delta_y=event.delta_y,
+		pointer_x=event.x, pointer_y=event.y,
 		offset_before_x=start_x, offset_before_y=start_y,
 		offset_after_x=after_x, offset_after_y=after_y,
 		target=target, region=region, secondary_region=region2,
@@ -249,10 +264,13 @@ scroll_capture :: proc(app: ^App, rt: ^alicorn.Runtime, event: alicorn.Scroll_Ev
 
 after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	if app == nil || rt == nil { return }
-	frame_ready_ns := alicorn.runtime_monotonic_now_ns(rt)
+	frame_ready_ns := trace_now_ns(app)
 	if app.trace_frame_pending {
 		for index in app.trace_frame_start..<app.trace_count {
 			record := &app.trace_records[index]
+			// An event that moved nothing schedules no frame; leave its timing
+			// zero so an unrelated later frame is not read as its latency.
+			if record.kind == .Scroll && record.axis == .None { continue }
 			record.frame_ready_ns = frame_ready_ns
 			if frame_ready_ns >= record.event_time_ns {
 				record.frame_ready_after_event_ns = frame_ready_ns-record.event_time_ns
@@ -288,21 +306,22 @@ export_trace :: proc(app: ^App) -> bool {
 	if err != nil { return false }
 	defer strings.builder_destroy(&builder)
 	fmt.sbprintf(&builder,
-		"# Alicorn Timeline Lab scroll trace\n# Scroll_Event has no source phase or device timestamp; event_time_ns is the runtime monotonic clock at callback entry.\n# frame_ready is sampled by on_after_frame before native presentation; it is not a GPU/display completion timestamp.\n# dropped_records=%d\n",
+		"# Alicorn Timeline Lab scroll trace\n# Scroll_Event has no source phase or device timestamp; event_time_ns is a monotonic clock read at callback entry, counted from app start.\n# frame_ready is sampled by on_after_frame before native presentation; it is not a GPU/display completion timestamp.\n# dropped_records=%d\n",
 		app.trace_dropped,
 	)
 	fmt.sbprintf(&builder,
-		"event_time_ns\tframe_ready_ns\tframe_ready_after_event_ns\tkind\ttarget_id\treceiving_region\tsecondary_region\tselected_axis\tsecondary_axis\traw_dx\traw_dy\toffset_before_x\toffset_before_y\toffset_after_x\toffset_after_y\n",
+		"event_time_ns\tframe_ready_ns\tframe_ready_after_event_ns\tkind\ttarget_id\treceiving_region\tsecondary_region\tselected_axis\tsecondary_axis\traw_dx\traw_dy\tpointer_x\tpointer_y\toffset_before_x\toffset_before_y\toffset_after_x\toffset_after_y\n",
 	)
 	for index in 0..<app.trace_count {
 		record := app.trace_records[index]
 		kind := "scroll" if record.kind == .Scroll else "zoom"
 		fmt.sbprintf(&builder,
-			"%d\t%d\t%d\t%s\t%d\t%s\t%s\t%s\t%s\t%.4f\t%.4f\t%.3f\t%.3f\t%.3f\t%.3f\n",
+			"%d\t%d\t%d\t%s\t%d\t%s\t%s\t%s\t%s\t%.4f\t%.4f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\n",
 			record.event_time_ns, record.frame_ready_ns, record.frame_ready_after_event_ns,
 			kind, record.target, trace_region_name(record.region), trace_region_name(record.secondary_region),
 			trace_axis_name(record.axis), trace_axis_name(record.secondary_axis),
 			record.raw_delta_x, record.raw_delta_y,
+			record.pointer_x, record.pointer_y,
 			record.offset_before_x, record.offset_before_y,
 			record.offset_after_x, record.offset_after_y,
 		)
@@ -417,7 +436,7 @@ render_track_list :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 render_timeline :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.panel(ctx, key=ui.key_string("timeline-panel"), grow=1, height=360, padding=12, gap=8,
+	if ui.panel(ctx, key=ui.key_string("timeline-panel"), height=314, padding=12, gap=8,
 		fill=PANEL, clip=true, label="Horizontal audio timeline") {
 		if ui.row(ctx, height=34, gap=8, align=.Center) {
 			ui.text(ctx, "ARRANGEMENT", size=11, color=MUTED)
@@ -430,7 +449,7 @@ render_timeline :: proc(app: ^App, ctx: ^ui.UI) {
 				zoom_around(app, ctx.runtime, app.zoom*1.25, state.viewport_width*0.5)
 			}
 			ui.text(ctx, fmt.tprintf("%.2f px/s", app.zoom), size=10, color=ACCENT)
-			ui.text(ctx, "Ctrl + scroll to zoom at pointer", size=10, color=DIM)
+			ui.text(ctx, "Ctrl/Cmd + scroll to zoom at pointer", size=10, color=DIM)
 		}
 
 		content_width := TIMELINE_SECONDS*app.zoom
@@ -438,12 +457,10 @@ render_timeline :: proc(app: ^App, ctx: ^ui.UI) {
 		scroll := alicorn.scroll_region_begin(
 			ctx,
 			key=ui.key_string("timeline-horizontal-scroll"),
-			viewport_width=TIMELINE_VIEWPORT_GUESS,
 			content_width=content_width,
-			viewport_height=248,
 			content_height=TIMELINE_CONTENT_HEIGHT,
 			line_width=32,
-			style=ui.layout_style(.Column, grow=1, height=248, clip=true),
+			style=ui.layout_style(.Column, height=248, clip=true),
 			color=BG,
 			label="30 minute horizontally scrolling arrangement timeline",
 			axes=.Horizontal,
@@ -490,8 +507,8 @@ render_timeline :: proc(app: ^App, ctx: ^ui.UI) {
 				_ = draw_box_at(ctx, x, 164-h2*0.5, 3, h2,
 					alicorn.Color{0.69, 0.55, 0.91, 0.82}, u64(6000+sample), radius=1)
 			}
-			playhead_x := visible_start+286*app.zoom
-			_ = draw_box_at(ctx, playhead_x, 18, 1.5, 190, AMBER, 8000)
+			playhead_x := PLAYHEAD_SECONDS*app.zoom
+			app.playhead_id = draw_box_at(ctx, playhead_x, 18, 1.5, 190, AMBER, 8000)
 			alicorn.container_end(ctx)
 		}
 		alicorn.scroll_region_end(ctx)
@@ -499,7 +516,7 @@ render_timeline :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 render_canvas :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.panel(ctx, key=ui.key_string("canvas-panel"), grow=1, padding=12, gap=8,
+	if ui.panel(ctx, key=ui.key_string("canvas-panel"), grow=1, height=-1, padding=12, gap=8,
 		fill=PANEL, clip=true, label="Pannable two-dimensional session map") {
 		if ui.row(ctx, height=34, gap=10, align=.Center) {
 			ui.text(ctx, "SESSION MAP", size=11, color=MUTED)
@@ -510,9 +527,7 @@ render_canvas :: proc(app: ^App, ctx: ^ui.UI) {
 		scroll := alicorn.scroll_region_begin(
 			ctx,
 			key=ui.key_string("session-map-scroll"),
-			viewport_width=TIMELINE_VIEWPORT_GUESS,
 			content_width=CANVAS_CONTENT_WIDTH,
-			viewport_height=1200,
 			content_height=CANVAS_CONTENT_HEIGHT,
 			line_width=24,
 			line_height=24,
@@ -566,6 +581,7 @@ render_canvas :: proc(app: ^App, ctx: ^ui.UI) {
 			}
 			alicorn.container_end(ctx)
 		}
+		alicorn.scroll_region_end(ctx)
 	}
 }
 
@@ -580,7 +596,7 @@ render_contents :: proc(app: ^App, ctx: ^ui.UI) {
 				}
 				ui.checkbox(ctx, "Auto-lock 2D axis", &app.axis_lock, key=ui.key_string("axis-lock"), height=30)
 				ui.checkbox(ctx, "Capture trace", &app.trace_enabled, key=ui.key_string("trace-enabled"), height=30)
-				if ui.button(ctx, "Export trace", key=ui.key_string("trace-export"), width=100, height=32) {
+				if ui.button(ctx, "Export trace", key=ui.key_string("trace-export"), width=124, height=32) {
 					app.export_status = "Trace saved to timeline-lab-scroll.tsv" if export_trace(app) else "Trace export failed"
 				}
 				if ui.button(ctx, "Clear", key=ui.key_string("trace-clear"), width=54, height=32) {
@@ -598,7 +614,7 @@ render_contents :: proc(app: ^App, ctx: ^ui.UI) {
 				gap=8, fill=PANEL, clip=true, label="Virtualized track list") {
 				render_track_list(app, ctx)
 			}
-			if ui.column(ctx, grow=1, gap=12, clip=true) {
+			if ui.column(ctx, grow=1, height=-1, gap=12, clip=true) {
 				render_timeline(app, ctx)
 				render_canvas(app, ctx)
 			}
@@ -627,10 +643,10 @@ main :: proc() {
 	}
 	app.trace_enabled = trace_at_start
 	if use_webgpu {
-		webgpu.run(&app, render_webgpu, title="Alicorn · Timeline Lab", width=1480, height=960,
+		webgpu.run(&app, render_webgpu, title="Alicorn · Timeline Lab", width=WINDOW_WIDTH, height=WINDOW_HEIGHT,
 			on_scroll_capture=scroll_capture, on_after_frame=after_frame)
 	} else {
-		ui.run(&app, render_native, title="Alicorn · Timeline Lab", width=1480, height=960,
+		ui.run(&app, render_native, title="Alicorn · Timeline Lab", width=WINDOW_WIDTH, height=WINDOW_HEIGHT,
 			on_scroll_capture=scroll_capture, on_after_frame=after_frame)
 	}
 }

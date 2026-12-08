@@ -638,10 +638,26 @@ native_solid_build :: proc(
 	return true
 }
 
+// native_solid_render_batch records a batch in a render pass of its own, for
+// overlays drawn after the display list.
 native_solid_render_batch :: proc(
 	renderer: ^Native_Solid_Renderer,
 	command: ^sdl3.GPUCommandBuffer,
 	target: ^sdl3.GPUTexture,
+	target_w, target_h: sdl3.Uint32,
+	draws: []Native_Solid_Draw,
+) -> bool {
+	frame := Native_Frame_Pass{command=command, target=target}
+	defer native_frame_pass_close(&frame)
+	pass := native_frame_pass_open(&frame)
+	if pass == nil { return false }
+	return native_solid_encode_batch(renderer, command, pass, target_w, target_h, draws)
+}
+
+native_solid_encode_batch :: proc(
+	renderer: ^Native_Solid_Renderer,
+	command: ^sdl3.GPUCommandBuffer,
+	pass: ^sdl3.GPURenderPass,
 	target_w, target_h: sdl3.Uint32,
 	draws: []Native_Solid_Draw,
 ) -> bool {
@@ -660,9 +676,6 @@ native_solid_render_batch :: proc(
 		model = [4][4]f32{{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,0,0,1}},
 	}
 	sdl3.PushGPUVertexUniformData(command, 0, &uniforms, sdl3.Uint32(size_of(Native_Text_Uniforms)))
-	target_info := sdl3.GPUColorTargetInfo{texture=target, load_op=.LOAD, store_op=.STORE}
-	pass := sdl3.BeginGPURenderPass(command, &target_info, 1, nil)
-	if pass == nil { return false }
 	sdl3.SetGPUViewport(pass, sdl3.GPUViewport{0, 0, f32(target_w), f32(target_h), 0, 1})
 	binding := sdl3.GPUBufferBinding{buffer=renderer.vertex_buffer, offset=0}
 	sdl3.BindGPUVertexBuffers(pass, 0, &binding, 1)
@@ -674,7 +687,6 @@ native_solid_render_batch :: proc(
 		if draw.vertex_count > 0 {
 			if draw.shadow_index > 0 {
 				if renderer.shadow_pipeline == nil || renderer.shadow_buffer == nil {
-					sdl3.EndGPURenderPass(pass)
 					return false
 				}
 				sdl3.BindGPUGraphicsPipeline(pass, renderer.shadow_pipeline)
@@ -682,7 +694,6 @@ native_solid_render_batch :: proc(
 				renderer.shadow_draw_calls += 1
 			} else if draw.gradient_index > 0 {
 				if renderer.gradient_pipeline == nil || renderer.gradient_buffer == nil {
-					sdl3.EndGPURenderPass(pass)
 					return false
 				}
 				sdl3.BindGPUGraphicsPipeline(pass, renderer.gradient_pipeline)
@@ -696,7 +707,6 @@ native_solid_render_batch :: proc(
 			renderer.draw_calls += 1
 		}
 	}
-	sdl3.EndGPURenderPass(pass)
 	renderer.batches += 1
 	return true
 }

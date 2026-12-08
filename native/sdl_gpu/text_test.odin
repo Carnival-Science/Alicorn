@@ -120,3 +120,24 @@ test_native_text_mesh_fingerprint_preserves_text_order_and_generation :: proc(t:
 		native_text_draw_matches_command(draw1, 1, first_handle),
 		"text-only ordinals should keep repeated run handles attached to the right display command")
 }
+
+@(test)
+test_native_text_adjacent_quads_share_a_draw_within_command_and_page :: proc(t: ^testing.T) {
+	renderer: Native_Text_Renderer
+	defer delete(renderer.draws)
+	handle := alicorn.Text_Run_Handle{.Host, 41, 1}
+	native_text_append_quad(&renderer, 0, 0, handle, 0, false)
+	native_text_append_quad(&renderer, 6, 0, handle, 0, false)
+	// A page change, a color page and a new command each start a draw. Returning
+	// to an earlier page does too, so painter order is kept.
+	native_text_append_quad(&renderer, 12, 0, handle, 1, false)
+	native_text_append_quad(&renderer, 18, 0, handle, 0, false)
+	native_text_append_quad(&renderer, 24, 0, handle, 0, true)
+	native_text_append_quad(&renderer, 30, 1, handle, 0, true)
+	testing.expect_value(t, len(renderer.draws), 5)
+	testing.expect(t, len(renderer.draws) == 5 &&
+		renderer.draws[0].first_vertex == 0 && renderer.draws[0].vertex_count == 12 &&
+		renderer.draws[1].first_vertex == 12 && renderer.draws[1].vertex_count == 6 &&
+		renderer.draws[4].first_vertex == 30 && renderer.draws[4].text_command_index == 1,
+		"merged draws should cover exactly their own contiguous quads")
+}

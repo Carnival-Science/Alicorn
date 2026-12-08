@@ -41,6 +41,10 @@ stalls.
 `offscreen-runs.csv`, per-run logs, `dogfood.txt`, and
 `material-stream-summary.md`.
 
+A run exits with `FAIL workload` instead of reporting results when the scene did
+not realize, or when a driven window run described fewer passes than planned.
+Pass `--smoke-hold-ms` to a `--smoke` run that closes too early.
+
 Limits: all values are host CPU wall time or renderer counters. The offscreen
 fence wait is a GPU completion round trip, not presented-frame latency, GPU
 execution timing, scan-out, or a cross-machine promise. The window path does not

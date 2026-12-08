@@ -132,3 +132,20 @@ test_headless_scratchpad_scene_drives_interactions_and_stage_timings :: proc(t: 
 		idle_before.paint_nodes_visited == idle_after.paint_nodes_visited,
 		"the settled scene should perform no retained stage work")
 }
+
+// The harness numbers only mean something while the scene fills its window.
+// Containers default to fit-content height, which silently collapses a growing
+// list to a single row. The harnesses run the same check on their own runs.
+@(test)
+test_headless_scratchpad_scene_lists_fill_their_regions :: proc(t: ^testing.T) {
+	app := Scratchpad_Scene_App{}
+	if !testing.expect(t, scratchpad.scene_init(&app.scene, .Idle, context.allocator)) { return }
+	defer scratchpad.scene_destroy(&app.scene)
+	handle, status := open(&app, scratchpad_scene_test_render,
+		width=scratchpad.SCRATCHPAD_WIDTH, height=scratchpad.SCRATCHPAD_HEIGHT,
+		initialize=scratchpad_scene_test_initialize)
+	defer close(&handle)
+	if !testing.expect(t, status == .Ok) { return }
+	reason := scratchpad.scene_check(&app.scene, handle.runtime)
+	testing.expectf(t, reason == "", "scene check: %s", reason)
+}

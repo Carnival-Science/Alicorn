@@ -1,5 +1,8 @@
 # Odin dev-2026-12 performance rebaseline — macOS arm64
 
+> Scratchpad-scene figures here predate its 2026-12-07 repair and measured a
+> [collapsed editor and tree](scratchpad-scene-repair-dec-2026-macos-arm64.md).
+
 ## Decision
 
 This establishes a compiler-version baseline for the current source. It does

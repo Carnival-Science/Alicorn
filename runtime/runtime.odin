@@ -1475,6 +1475,7 @@ Description :: struct {
 	region:      bool,
 	focusable:   bool,
 	text_input_target: bool,
+	text_menu_suppressed: bool,
 	text_interaction: bool,
 	text_interaction_anchor: Text_Position,
 	text_interaction_focus: Text_Position,
@@ -1637,6 +1638,7 @@ Node :: struct {
 	region_cached: bool,
 	focusable:   bool,
 	text_input_target: bool,
+	text_menu_suppressed: bool,
 	text_input_target_suspended: bool,
 	text_interaction: bool,
 	text_interaction_anchor: Text_Position,
@@ -2297,6 +2299,9 @@ Retained_After_Frame_Callback :: struct {
 }
 
 Runtime :: struct {
+	text_clipboard: Text_Field_Clipboard,
+	text_history: Text_History,
+	text_menu: Text_Menu,
 	persistent_backing_allocator: mem.Allocator,
 	persistent_allocator:      mem.Allocator,
 	scratch_backing_allocator: mem.Allocator,
@@ -2326,10 +2331,14 @@ Runtime :: struct {
 	// application opts in; they are applied after each description reconciles.
 	motion_intent_requests: [dynamic]Motion_Intent_Request,
 	motion_intent_request_indices: map[Node_ID]int,
+	motion_continuity: ^Motion_Continuity_State,
 	motion_runtime_identity: u64,
 	motion_generation_sequence: u64,
 	motion_time: Motion_Time,
 	motion_clock_initialized: bool,
+	// The newest timestamp at which every retained response was sampled.
+	motion_sampled: bool,
+	motion_sampled_at: Motion_Time,
 	motion_clock_source: Motion_Clock_Source,
 	controlled_text_fields: map[Node_ID]Controlled_Text_Field_State,
 	// Interaction scopes are replaced atomically at description boundaries.

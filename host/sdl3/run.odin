@@ -897,21 +897,11 @@ sdl3_webgpu_run :: proc(
 				diagnostics_test_step += 1
 			}
 		}
-		creating_child := window_manager.pending && !state.device_lost && !state.recovery_active
-		if creating_child {
+		if window_manager.pending && !state.device_lost && !state.recovery_active {
 			if !sdl3_webgpu_window_create_pending(
 				&window_manager, state.configuration, clear_color,
 			) {
 				fmt.eprintln("[alicorn-webgpu] secondary window setup failed")
-			}
-		}
-		// A new Hosted_Runtime initializes its motion clock from SDL's monotonic
-		// clock. Window/surface setup can take long enough that the loop's earlier
-		// timestamp predates that clock; refresh before stepping either runtime.
-		if creating_child && window_manager.child != nil {
-			if current_ns := u64(sdl3.GetTicksNS()); current_ns > now_ns {
-				now_ns = current_ns
-				state.last_now_ns = now_ns
 			}
 		}
 		if window_manager.pending_close && window_manager.child != nil {
@@ -931,7 +921,11 @@ sdl3_webgpu_run :: proc(
 			return .Device_Lost
 		}
 		app_frame_pending_before_step := sdl3_webgpu_run_application_has_pending_work(&application)
-		step := sdl3_webgpu_application_step(&application, now_ns)
+		// Each step reads the clock itself. A runtime starts its monotonic clock
+		// when it is created, and a live-resize tick advances it, so the time read
+		// at the top of this turn can already be in a runtime's past after a window
+		// was created above or pumped events from inside a step.
+		step := sdl3_webgpu_application_step(&application, u64(sdl3.GetTicksNS()))
 		if step.status != .Ok {
 			_ = sdl3_diagnostics_capture(&diagnostics, "runtime step failed")
 			return .Runtime_Failure
@@ -941,7 +935,7 @@ sdl3_webgpu_run :: proc(
 		child_step: SDL3_WebGPU_Application_Step
 		child_stepped := window_manager.child != nil && !window_manager.pending_close
 		if child_stepped {
-			child_step = sdl3_webgpu_application_step(&window_manager.child.application, now_ns)
+			child_step = sdl3_webgpu_application_step(&window_manager.child.application, u64(sdl3.GetTicksNS()))
 			if child_step.status != .Ok {
 				_ = sdl3_diagnostics_capture(
 					&diagnostics,

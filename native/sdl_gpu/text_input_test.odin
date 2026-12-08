@@ -289,14 +289,15 @@ native_generic_text_navigation_contract_test :: proc() -> Native_Validation_Resu
 	alicorn.container_end(&ui)
 	alicorn.end_frame(&ui)
 	if !alicorn.text_input_target_is_active(&rt, owner) { return native_validation_failed() }
+	app_text: string
 	when ODIN_OS == .Darwin {
 		if !alicorn.focus(&rt, owner) { return native_validation_failed() }
-		if native_text_apply_key_navigation(&rt, field, sdl3.K_LEFT, sdl3.KMOD_GUI|sdl3.KMOD_SHIFT) {
+		if native_text_apply_key(&rt, field, sdl3.K_LEFT, sdl3.KMOD_GUI|sdl3.KMOD_SHIFT, &app_text, nil) {
 			return native_validation_failed()
 		}
 		if !alicorn.focus(&rt, field) { return native_validation_failed() }
 		if !alicorn.set_text_selection(&rt, field, 3, 3) ||
-			!native_text_apply_key_navigation(&rt, field, sdl3.K_LEFT, sdl3.KMOD_GUI|sdl3.KMOD_SHIFT) {
+			!native_text_apply_key(&rt, field, sdl3.K_LEFT, sdl3.KMOD_GUI|sdl3.KMOD_SHIFT, &app_text, nil) {
 			return native_validation_failed()
 		}
 		left_field := rt.nodes[field]
@@ -304,7 +305,7 @@ native_generic_text_navigation_contract_test :: proc() -> Native_Validation_Resu
 			return native_validation_failed()
 		}
 		if !alicorn.set_text_selection(&rt, field, 3, 3) ||
-			!native_text_apply_key_navigation(&rt, field, sdl3.K_RIGHT, sdl3.KMOD_GUI|sdl3.KMOD_SHIFT) {
+			!native_text_apply_key(&rt, field, sdl3.K_RIGHT, sdl3.KMOD_GUI|sdl3.KMOD_SHIFT, &app_text, nil) {
 			return native_validation_failed()
 		}
 		right_field := rt.nodes[field]

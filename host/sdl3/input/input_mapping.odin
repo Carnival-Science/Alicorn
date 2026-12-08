@@ -115,6 +115,44 @@ text_key_event_from_sdl :: proc(
 		else if word { event.key = .Delete_Word_Forward }
 		else { event.key = .Delete }
 	case sdl3.K_TAB: event.key = .Tab
+	case sdl3.K_A, sdl3.K_C, sdl3.K_X, sdl3.K_V:
+		// Editing chords take the primary modifier alone. Ctrl+Alt is AltGr on
+		// many layouts, and shifted chords stay with the application.
+		if !text_primary_modifier_from_sdl(modifiers) ||
+		   input_modifier_is_set(modifiers, sdl3.KMOD_ALT) ||
+		   input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT) {
+			return {}, false
+		}
+		switch key {
+		case sdl3.K_A: event.key = .Select_All
+		case sdl3.K_C: event.key = .Copy
+		case sdl3.K_X: event.key = .Cut
+		case: event.key = .Paste
+		}
+	case sdl3.K_Z:
+		if !text_primary_modifier_from_sdl(modifiers) || input_modifier_is_set(modifiers, sdl3.KMOD_ALT) {
+			return {}, false
+		}
+		event.key = .Redo if input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT) else .Undo
+	case sdl3.K_Y:
+		when ODIN_OS == .Darwin {
+			return {}, false
+		} else {
+			if !input_modifier_is_set(modifiers, sdl3.KMOD_CTRL) ||
+			   input_modifier_is_set(modifiers, sdl3.KMOD_ALT) || input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT) {
+				return {}, false
+			}
+			event.key = .Redo
+		}
+	case sdl3.K_INSERT:
+		when ODIN_OS == .Darwin {
+			return {}, false
+		} else {
+			control := input_modifier_is_set(modifiers, sdl3.KMOD_CTRL)
+			shift := input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT)
+			if control == shift || input_modifier_is_set(modifiers, sdl3.KMOD_ALT) { return {}, false }
+			event.key = .Copy if control else .Paste
+		}
 	case: return {}, false
 	}
 	event.shift = input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT)

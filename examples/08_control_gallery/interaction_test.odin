@@ -71,6 +71,65 @@ gallery_interaction_test_initialize :: proc(data: rawptr, rt: ^alicorn.Runtime) 
 	gallery_initialize(cast(^App)data, rt)
 }
 
+gallery_interaction_split_divider_color :: proc(rt: ^alicorn.Runtime) -> (id: alicorn.Node_ID, color: alicorn.Color, found: bool) {
+	if rt == nil { return }
+	for candidate in rt.order {
+		node, node_found := rt.nodes[candidate]
+		if !node_found || node == nil || node.kind != .Split_Handle { continue }
+		for command in node.paint {
+			if surface, ok := command.payload.(alicorn.Surface_Paint); ok {
+				return candidate, surface.fill, true
+			}
+		}
+	}
+	return
+}
+
+@(test)
+test_gallery_split_divider_tracks_ember_paper_and_hardware_themes :: proc(t: ^testing.T) {
+	app, app_ok := gallery_interaction_test_app(.Surfaces)
+	if !testing.expect(t, app_ok, "the gallery surface fixture should initialize") { return }
+	defer ui.text_buffer_destroy(&app.name)
+	handle, status := testui.open(
+		&app,
+		render,
+		width=1000,
+		height=840,
+		initialize=gallery_interaction_test_initialize,
+		render_overlays=gallery_render_overlays,
+	)
+	if !testing.expect(t, status == .Ok, "TestUI should render the actual Gallery Surfaces section") { return }
+	defer testui.close(&handle)
+	defer gallery_stop(&app)
+
+	choices := [3]Theme_Choice{.Ember, .Paper, .Hardware}
+	treatments := [3]Treatment{.Ember, .Paper, .Hardware}
+	colors: [3]alicorn.Color
+	divider_id: alicorn.Node_ID = 0
+	for choice, index in choices {
+		if index > 0 {
+			app.theme_choice = choice
+			alicorn.invalidate_root(handle.runtime, "Gallery divider treatment acceptance")
+			status = testui.step(&handle, testui.Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Move, x=-40, y=-40}})
+			if !testing.expect(t, status == .Ok, "switching the Gallery treatment should re-describe the current section") { return }
+		}
+		id, color, painted := gallery_interaction_split_divider_color(handle.runtime)
+		if !testing.expect(t, painted, "the Gallery Surfaces page should retain its Split divider") { return }
+		divider := handle.runtime.nodes[id]
+		expected := alicorn.style_environment_color(handle.runtime, divider.style_environment, .Border)
+		testing.expect(t, divider_id == 0 || divider_id == id,
+			"changing a Gallery treatment should preserve the retained divider identity")
+		testing.expect(t, divider.style_environment.theme == app.treatment_themes[treatments[index]] && color == expected,
+			"the divider's default paint should follow the active treatment's Border role")
+		if index > 0 {
+			testing.expect(t, color != colors[index-1],
+				"the Gallery's distinct treatments should visibly produce distinct divider colors")
+		}
+		divider_id = id
+		colors[index] = color
+	}
+}
+
 @(test)
 test_gallery_narrow_layout_and_scroll_interactions :: proc(t: ^testing.T) {
 	app, app_ok := gallery_interaction_test_app(.Collections)
