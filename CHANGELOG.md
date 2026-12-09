@@ -48,7 +48,7 @@ changelogs.
 
 - **Interaction polish for text fields and menus.**
   - **Caret blink.** A focused `Text_Field` caret blinks on one scheduled
-    deadline (530 ms half period; the platform's on Windows, 500 ms on macOS).
+    deadline (Windows' user-configured period, or 500 ms on macOS).
     Typing, caret moves, pointer presses and focus changes show it and restart
     the cycle. It stays solid with a selection or IME composition, under reduced
     motion, in an inactive window, and when the platform turns blinking off. A
@@ -59,11 +59,11 @@ changelogs.
   - **Editing-menu states.** The default editing menu's rows show hover,
     keyboard-active and pressed states (new `Owner_Pressed` visual-part
     visibility) in the same colours as the Quiet recipe's selected and pressed
-    states, with an accent hover wash. The menu edge is easier to see on dark
-    content. The Quiet recipe's own hover (ordinary context menus, Select
-    options) is unchanged: it uses `Subtle_Surface`, which is nearly identical to
-    `Surface` in the default theme, and the recipe is part of the frozen theme
-    contract.
+    states, with an accent hover wash. Ordinary context-menu and Select rows
+    also receive scoped hover, keyboard-active and pressed feedback; disabled
+    rows keep their disabled recipe. The global Quiet recipe and its frozen
+    compatibility snapshots remain unchanged, so Quiet toolbar buttons retain
+    their existing appearance. The menu edge is easier to see on dark content.
   - **`Text_Field_Focus_Visual.Content`.** `text_field_focus_visual` (and
     `ui.text_field(..., focus_visual=.Content)`) leaves a field's focus to its
     caret: no canvas ring, no focused border colour and no browser focus marker.
