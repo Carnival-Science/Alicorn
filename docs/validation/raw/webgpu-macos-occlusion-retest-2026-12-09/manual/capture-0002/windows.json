@@ -1,0 +1,31 @@
+{
+  "schema": 1,
+  "kind": "alicorn-native-window-diagnostics",
+  "primary": {
+    "sdl_window_id": 0,
+    "sdl_position_x": 0,
+    "sdl_position_y": 0,
+    "focused": true,
+    "mouse_focused": true,
+    "always_on_top": false,
+    "logical_width": 289,
+    "logical_height": 480,
+    "window_logical_height": 480,
+    "pixel_width": 578,
+    "pixel_height": 960,
+    "pixel_density": 2.0000,
+    "display_scale": 2.0000,
+    "runtime": {
+      "viewport": {"x": 0.000, "y": 0.000, "width": 289.000, "height": 480.000},
+      "retained_nodes": 14,
+      "display_commands": 22,
+      "focused_node": 0,
+      "gpu_submissions": 58,
+      "frame_needs_submission": false,
+      "presentation_revision": 63,
+      "submitted_revision": 63
+    },
+    "backend": {"name": "webgpu/Metal", "detail": "adapter_type=IntegratedGPU vendor= architecture= device=Apple M1 description="}
+  },
+  "secondary": null
+}

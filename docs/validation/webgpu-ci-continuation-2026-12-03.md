@@ -31,8 +31,8 @@ stayed live, keyboard input worked, resizing changed the bounds, and no pixels
 appeared. The runtime adapter-selection line was not captured.
 
 **Status: diagnosed and fixed in code; physical Mac retest passed on 2026-12-09
-(see the [retest record](webgpu-macos-occlusion-retest-2026-12-09.md)), with a true
-Dock click, Cmd+Tab and fn+F12 still to be done by hand.** The fix
+(see the [retest record](webgpu-macos-occlusion-retest-2026-12-09.md)), and repeated by
+hand with a real Dock click, Cmd+Tab and fn+F12, reported as passing.** The fix
 commit is `83398fa` on `codex/webgpu-migration-continue`. This record was
 written without a Mac, so the fix is verified by code review and the headless
 host sequences below, not by a physical re-observation.

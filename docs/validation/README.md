@@ -10,7 +10,8 @@ the current project status.
   minimize, cover, Space and full-screen transitions, live resize, input and
   Close; the frame returned every time, the adapter is Metal on the Apple M1,
   and the stdout, adapter line and F12 bundles are saved. A true Dock click,
-  Cmd+Tab and fn+F12 were substituted and are listed as open.
+  Cmd+Tab and fn+F12 were substituted, then repeated by hand and reported as
+  passing with no black window.
 - [WebGPU Windows Phase 4 live interaction and clean-machine simulation (2026-12-08)](webgpu-windows-phase4-live-and-clean-2026-12-08.md)
   - synthetic per-monitor DPI transitions, scripted live border resize on
   D3D12 and Vulkan, active-motion minimize/restore with no catch-up storm, a

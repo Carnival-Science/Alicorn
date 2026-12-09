@@ -119,11 +119,34 @@ These are what was actually done, not what the runbook describes:
   focused. The field's initial content was `Type here`, so it now reads
   `Type hereretest 282`.
 
+## Hands-on session by the maintainer (same day)
+
+The same build, copied to `~/Applications`, was then launched with
+`--timings --capture-dir` and driven by hand on the same machine. The maintainer
+reported that **all steps passed and no black window appeared**: a real Dock
+click and Cmd+Tab for the reactivation steps, the physical trackpad for the
+resize, fn+F12 for the capture and the red button for Close. That covers the
+substitutions listed above. These observations are the maintainer's report;
+the saved logs
+([`raw/…/manual/`](raw/webgpu-macos-occlusion-retest-2026-12-09/manual/)) show
+only the following:
+
+- Adapter line `backend=Metal type=IntegratedGPU device=Apple M1`, empty stderr,
+  `step_failures 0`, one F12 capture request, and a clean `session.ended`.
+- The F12 bundle (`0002`, 289×480 logical points after resizing) reports
+  `surface visible=true drawable=true device_lost=false window_visible=true`
+  and `presentation_revision == submitted_revision == 63`.
+- The automatic launch bundle (`0001`, two seconds after launch, 720×480)
+  reports `surface visible=false … window_visible=false`. The window was
+  launched from another application's shell and was most likely not yet
+  visible or was occluded then; it is not a black-window observation, and the
+  F12 bundle taken once the window was in use reports it visible. It is noted
+  here because the first run's launch bundle reported `visible=true`.
+
 ## Not verified here
 
-- A true Dock click and Cmd+Tab (steps 2, 3, 4), and fn+F12 on the physical
-  keyboard.
-- Growing the window by dragging an edge outward with a trackpad.
+- Nothing from the runbook's step list: the substitutions above were repeated by
+  hand and reported as passing, with no logs of the individual returns.
 - Display sleep, lid close and an external display, which also suspend the
   drawable but are outside the runbook.
 - The "window goes black, then F12" diagnostic, because the window never went
