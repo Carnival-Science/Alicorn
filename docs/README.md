@@ -105,6 +105,10 @@ since v0.2.3.
 - [#191 and #192 observed regions and keyed selection](research/issue-191-192-observed-regions.md) —
   NO-GO for observed-read or change-receipt APIs and for a keyed-invalidation
   primitive; explicit regions stay preferred, with a selection recipe.
+- [#261 authoring audit](research/issue-261-authoring-audit.md) — ranked
+  friction for new and existing authors: silently dropped repeated identities,
+  `testui` and `ui.run` divergence, private Runtime reads in examples, and
+  upgrade breakage.
 - [#109 typed sizing research](research/issue-109-completion-plan.md) —
   v0.3.0 follow-up research. v0.2.x includes fixed sizing, bounded fit-content
   width and height for Row/Column Containers, and definite-parent percentage
