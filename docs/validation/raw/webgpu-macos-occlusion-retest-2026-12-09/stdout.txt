@@ -1,0 +1,25 @@
+[alicorn-webgpu] device request begin
+[alicorn-webgpu] device callback status=Success device_present=true message=
+[alicorn-webgpu] device request returned future=0
+[alicorn-webgpu] adapter backend=Metal type=IntegratedGPU vendor= architecture= device=Apple M1 description=
+alicorn_diagnostics events <worktree>/out/macos-retest/captures/events-20261209T185050.199Z-0001/events.jsonl
+alicorn_diagnostics path <worktree>/out/macos-retest/captures/20261209T185052.420Z-0001/diagnostics.json inspector <worktree>/out/macos-retest/captures/20261209T185052.420Z-0001/inspector.txt timeline <worktree>/out/macos-retest/captures/20261209T185052.420Z-0001/timeline.json capture_id 20261209T185052.420Z-0001 frame_p95_ns 8818667 gpu_encode_ns 4978292 text_fingerprint_ns 0 text_fingerprint_bytes 0 text_mesh_rebuild_ns 0 text_mesh_cache_hits 0
+alicorn_diagnostics windows <worktree>/out/macos-retest/captures/20261209T185052.420Z-0001/windows.json
+alicorn_diagnostics screenshot <worktree>/out/macos-retest/captures/20261209T185052.420Z-0001/screenshot.ppm
+alicorn_diagnostics capture_requested F12
+alicorn_diagnostics path <worktree>/out/macos-retest/captures/20261209T185727.603Z-0002/diagnostics.json inspector <worktree>/out/macos-retest/captures/20261209T185727.603Z-0002/inspector.txt timeline <worktree>/out/macos-retest/captures/20261209T185727.603Z-0002/timeline.json capture_id 20261209T185727.603Z-0002 frame_p95_ns 29226083 gpu_encode_ns 302181164 text_fingerprint_ns 0 text_fingerprint_bytes 0 text_mesh_rebuild_ns 0 text_mesh_cache_hits 0
+alicorn_diagnostics windows <worktree>/out/macos-retest/captures/20261209T185727.603Z-0002/windows.json
+alicorn_diagnostics screenshot <worktree>/out/macos-retest/captures/20261209T185727.603Z-0002/screenshot.ppm
+alicorn_diagnostics capture_requested F12
+alicorn_diagnostics path <worktree>/out/macos-retest/captures/20261209T185825.670Z-0003/diagnostics.json inspector <worktree>/out/macos-retest/captures/20261209T185825.670Z-0003/inspector.txt timeline <worktree>/out/macos-retest/captures/20261209T185825.670Z-0003/timeline.json capture_id 20261209T185825.670Z-0003 frame_p95_ns 30468917 gpu_encode_ns 339343497 text_fingerprint_ns 0 text_fingerprint_bytes 0 text_mesh_rebuild_ns 0 text_mesh_cache_hits 0
+alicorn_diagnostics windows <worktree>/out/macos-retest/captures/20261209T185825.670Z-0003/windows.json
+alicorn_diagnostics screenshot <worktree>/out/macos-retest/captures/20261209T185825.670Z-0003/screenshot.ppm
+[alicorn-webgpu-timing] samples=256 overwritten=43 metric=CPU_wall_time_not_GPU_execution_or_scanout
+[alicorn-webgpu-timing] runtime_step_ns_p50=138166 runtime_step_ns_p95=567292 runtime_step_ns_p99=5573167 surface_acquire_ns_p50=612750 surface_acquire_ns_p95=1651416 surface_acquire_ns_p99=4058208 renderer_encode_ns_p50=424708 renderer_encode_ns_p95=2870875 renderer_encode_ns_p99=16084916
+[alicorn-webgpu-timing] queue_submit_ns_p50=59625 queue_submit_ns_p95=154458 queue_submit_ns_p99=2930125 surface_present_call_ns_p50=10791 surface_present_call_ns_p95=47958 surface_present_call_ns_p99=2126167 step_to_present_ns_p50=1285666 step_to_present_ns_p95=5990542 step_to_present_ns_p99=33161958 input_samples=27 input_to_submit_ns_p50=1192125 input_to_submit_ns_p95=18392708 input_to_submit_ns_p99=48694375
+[alicorn-webgpu-workload] frames_presented=66 wake_events=597 steps=2358 no_frame_steps=2287 zero_timeout_iterations=0 idle_after_last_present_ns=2253085959
+[alicorn-webgpu-workload] prepared_commands=27 solid_mesh_rebuilds=283 solid_vertex_uploads=283 solid_vertex_upload_bytes=650592 solid_transform_uploads=5 solid_transform_upload_bytes=544 solid_viewport_uploads=236
+[alicorn-webgpu-workload] text_mesh_rebuilds=251 text_vertex_uploads=251 text_vertex_upload_bytes=15636984 text_transform_uploads=5 text_viewport_uploads=236 text_atlas_uploads=9 text_atlas_upload_bytes=1050991
+[alicorn-webgpu-workload] icon_mesh_rebuilds=240 icon_mesh_cache_hits=62 icon_vertex_uploads=0 icon_vertex_upload_bytes=0 icon_atlas_uploads=0 icon_atlas_upload_bytes=0 image_mesh_rebuilds=240 image_vertex_uploads=0 image_texture_uploads=0 image_texture_upload_bytes=0
+[alicorn-webgpu-workload] surface_mesh_rebuilds=0 surface_mesh_cache_hits=0 surface_vertex_uploads=0 surface_vertex_upload_bytes=0 surface_instance_uploads=0 surface_instance_cache_hits=0 surface_viewport_uploads=236
+webgpu_live_resize frames 233 geometry_adoptions 233 idle_ticks 69 step_failures 0 peak_logical_width 720 peak_pixel_width 1440 surface_configures 264 surface_configure_total_ns 97322200 surface_configure_last_ns 30208 present_intervals 230 present_interval_total_ns 4923935250 present_interval_max_ns 285154167 present_gaps_over_frame 111 present_gaps_over_two_frames 13 geometry_to_present_max_ns 0 expose_events 302 expose_frames 233 geometry_events 0 geometry_frames 0 deferred_geometry_events 0 move_enter_messages 0 move_exit_messages 0 move_timer_wakes 0 move_position_messages 0 move_position_changed_messages 0 move_redraws 0 move_primary_redraws 0 move_secondary_redraws 0 move_skipped_ticks 0 deferred_exposes 0 deferred_timer_ticks 0

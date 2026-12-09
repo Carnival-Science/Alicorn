@@ -1,0 +1,25 @@
+[100%] Built target SDL3-shared
+	large: [16384]Quad 
+<worktree>/native/sdl_gpu/menu_rebind_contract_darwin.odin(40:6) Warning: 'native_menu_prepare(&menu)' may keep a reference to the stack memory of the local variable 'menu' after the procedure returns 
+	if !native_menu_prepare(&menu) { return native_validation_f ... 
+	The call to 'native_menu_prepare' stores its parameter 'menu' in 'darwin_active_menu' 
+	Suggestion: If this is intended, make it explicit with a conversion to 'rawptr' or 'uintptr', or a 'transmute' 
+<worktree>/native/sdl_gpu/command_bindings_test.odin(124:8) Warning: 'rebind^' may still refer to the stack memory of the local variable 'service' after the procedure returns 
+	rebind^ = Native_Rebind_State{bindings=&service, application= ... 
+	      ^ 
+	Suggestion: Clear it before the procedure returns, e.g. 'defer rebind^ = {}' 
+<worktree>/native/sdl_gpu/command_bindings_test.odin(125:2) Warning: 'app.bindings' may still refer to the stack memory of a compound literal after the procedure returns 
+	app.bindings = bindings 
+	The compound literal is made at <worktree>/native/sdl_gpu/command_bindings_test.odin(112:14) 
+	Suggestion: Clear it before the procedure returns, e.g. 'defer app.bindings = nil' 
+<worktree>/host/sdl3/live_resize/live_resize_test.odin(198:21) Warning: 'live_resize_start(&core, Ops{})' may keep a reference to the stack memory of the local variable 'core' after the procedure returns 
+	... ect(t, !live_resize_start(&core, Ops{}), "a core without a rend ... 
+	The call to 'live_resize_start' stores its parameter 'core' in 'global_core' 
+	Suggestion: If this is intended, make it explicit with a conversion to 'rawptr' or 'uintptr', or a 'transmute' 
+<worktree>/out/native-package/macos-webgpu-retest.staging-e3zayrcz/Alicorn Native WebGPU Probe.app/Contents/Info.plist: OK
+<worktree>/out/native-package/macos-webgpu-retest.staging-e3zayrcz/Alicorn Native WebGPU Probe.app/Contents/Frameworks/libaccesskit.dylib: replacing existing signature
+<worktree>/out/native-package/macos-webgpu-retest.staging-e3zayrcz/Alicorn Native WebGPU Probe.app/Contents/Frameworks/SDL3.dylib: replacing existing signature
+<worktree>/out/native-package/macos-webgpu-retest.staging-e3zayrcz/Alicorn Native WebGPU Probe.app/Contents/MacOS/AlicornWebGPUProbe: replacing existing signature
+<worktree>/out/native-package/macos-webgpu-retest.staging-e3zayrcz/Alicorn Native WebGPU Probe.app: replacing existing signature
+Published-bundle empty-directory launch smoke passed.
+Verified app bundle: <worktree>/out/native-package/macos-webgpu-retest/Alicorn Native WebGPU Probe.app

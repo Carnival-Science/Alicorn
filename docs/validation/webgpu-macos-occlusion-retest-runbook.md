@@ -40,7 +40,9 @@ mkdir -p out/macos-retest
 open -n --stdout "$PWD/out/macos-retest/stdout.log" --stderr "$PWD/out/macos-retest/stderr.log" "$PWD/out/native-package/macos-webgpu-retest/Alicorn Native WebGPU Probe.app" --args --timings --capture-dir="$PWD/out/macos-retest/captures"
 ```
 
-A first diagnostics bundle is written about two seconds after launch.
+A first diagnostics bundle is written about two seconds after launch. The route was confirmed on macOS 27.2.1: the arguments reach
+the process and both logs are filled. The first recorded run is in
+[the 2026-12-09 retest](webgpu-macos-occlusion-retest-2026-12-09.md).
 
 ## Steps
 

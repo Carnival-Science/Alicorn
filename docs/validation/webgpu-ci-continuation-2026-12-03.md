@@ -30,7 +30,9 @@ closed and the application was brought forward again. The accessibility tree
 stayed live, keyboard input worked, resizing changed the bounds, and no pixels
 appeared. The runtime adapter-selection line was not captured.
 
-**Status: diagnosed and fixed in code; physical Mac retest pending.** The fix
+**Status: diagnosed and fixed in code; physical Mac retest passed on 2026-12-09
+(see the [retest record](webgpu-macos-occlusion-retest-2026-12-09.md)), with a true
+Dock click, Cmd+Tab and fn+F12 still to be done by hand.** The fix
 commit is `83398fa` on `codex/webgpu-migration-continue`. This record was
 written without a Mac, so the fix is verified by code review and the headless
 host sequences below, not by a physical re-observation.
@@ -127,6 +129,10 @@ bundle. That distinguishes an application-side suspension (this fix) from a
 capture-side problem.
 
 ### Physical retest steps
+
+Result 2026-12-09: all steps drew without a click, resize or key press; see the
+[retest record](webgpu-macos-occlusion-retest-2026-12-09.md) for the evidence and
+the substitutions made.
 
 1. Launch the packaged Example 16 WebGPU app, confirm the first frame.
 2. Cmd+H to hide, then reactivate from the Dock. The frame must return without

@@ -1,0 +1,117 @@
+Alicorn inspector
+keyboard focus: 7099684253048276596 selected node: 0 captured: 0
+semantic focus: none
+retained nodes: 14
+semantics: revision=261 entities=12 latest=(260>261 +1 -0) requests=0 work=(described=2871 resolved=808 structure=12 properties=471 focus-search=0 active-update=0)
+last invalidation: corrective description after consumed interaction
+drag: phase=Idle type=0 source=(0,0) source-node=0 target=(0,0) target-node=0 position=None state=Free tracking=Free preview=(mode=Auto ready=false 0.0x0.0 display-start=0 commands=0)
+frame: 309 built=261 idle=0 regions-skipped=0 subtrees-reused=0 adjacency-rebuilds=1 surface-updates=0 geometry-updates=0 surface-clears=0 stale-surface-updates=0 geometry-overflow-rejections=0 surface-pending=false presentation=310 submitted=310
+work: reconcile=3654 measure=5861 measure_hits=3129 measure_misses=2732 text_shapes=263 layout=6318 paint=3331 compose=5283 style_resolutions=47 style_cache_hits=1176 created=14 retired=0
+actions:
+recent trace:
+  #11588 Submit cause=none node=0 GPU frame submission acknowledged
+frontiers:
+  capture disabled (release build or ALICORN_INVALIDATION_FRONTIER=false)
+Node: 3057613741392989266 parent=0 kind=Root source=<worktree>/examples/16_native_webgpu_ui/main.odin:215:5 component=container key="native-renderer-root" scope="" bounds=(0.0,0.0 472.0x339.0)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(0,Leading) selection=(0,Leading)->(0,Leading) reason: new retained node
+Node: 9650946726537719580 parent=3057613741392989266 kind=Container source=<worktree>/examples/16_native_webgpu_ui/main.odin:219:5 component=container key="" scope="" bounds=(0.0,0.0 472.0x339.0)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(0,Leading) selection=(0,Leading)->(0,Leading) reason: new retained node
+Node: 9124653135753987737 parent=9650946726537719580 kind=Text source=<worktree>/examples/16_native_webgpu_ui/main.odin:220:3 component=text key="" scope="" bounds=(24.0,24.0 424.0x31.2)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(16,Leading) selection=(16,Leading)->(16,Leading) reason: new retained node
+  text run: valid=true bytes=16 paint-spans=0 style-spans=0 faces=[1] unresolved=false
+Node: 7306828329538238760 parent=9650946726537719580 kind=Text source=<worktree>/examples/16_native_webgpu_ui/main.odin:221:3 component=text key="" scope="" bounds=(24.0,67.2 424.0x41.6)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(76,Leading) selection=(76,Leading)->(76,Leading) reason: new retained node
+  text run: valid=true bytes=76 paint-spans=0 style-spans=0 faces=[1] unresolved=false
+  style inspection: family=Button cache=current provenance=(theme=1 variant=0 states=0x00 accessibility=0x00) dependencies=Style_Domains{Paint} generations=(metrics=0 typography=0 paint=1 material=0) target.fill=(0.080,0.100,0.140,1.000) presented.fill=(0.080,0.100,0.140,1.000) target.text=(0.880,0.910,0.960,1.000) presented.text=(0.880,0.910,0.960,1.000)
+Node: 15630364059556807095 parent=9650946726537719580 kind=Button source=<worktree>/examples/16_native_webgpu_ui/main.odin:222:6 component=button key="" scope="" bounds=(24.0,120.8 424.0x32.0)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(0,Leading) selection=(0,Leading)->(0,Leading) reason: focus lost
+  button/tab state: presentation=Default selected=false hovered=false pressed=false disabled=false focused=false keyboard-focus-visible=false
+  button identity: label="Increment"
+  text run: valid=true bytes=9 paint-spans=0 style-spans=0 faces=[1] unresolved=false
+  button recipe: variant=default recipe=button.default base=(Subtle_Surface,Text) surface=(0.080,0.100,0.140,1.000) text=(0.880,0.910,0.960,1.000) indicator=None/Text
+  applied transforms: | focus-mode=always
+ | focus overlay=Focus semantic-active overlay=Semantic_Focus
+  computed style: dependencies=paint resolution=read-only-target(cache=current) generations=(metrics=0 typography=0 paint=1 material=0)
+  token provenance: button.default surface.base=Subtle_Surface text.base=Text focus.base=Focus semantic-active.base=Semantic_Focus indicator.base=Text
+Node: 12137383253750349374 parent=9650946726537719580 kind=Text source=<worktree>/examples/16_native_webgpu_ui/main.odin:223:3 component=text key="" scope="" bounds=(24.0,164.8 424.0x20.8)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(21,Leading) selection=(21,Leading)->(21,Leading) reason: description changed
+  text run: valid=true bytes=21 paint-spans=0 style-spans=0 faces=[1] unresolved=false
+  style inspection: family=Button cache=current provenance=(theme=1 variant=0 states=0x00 accessibility=0x00) dependencies=Style_Domains{Paint} generations=(metrics=0 typography=0 paint=1 material=0) target.fill=(0.080,0.100,0.140,1.000) presented.fill=(0.080,0.100,0.140,1.000) target.text=(0.880,0.910,0.960,1.000) presented.text=(0.880,0.910,0.960,1.000)
+Node: 9323088393495013409 parent=9650946726537719580 kind=Button source=<worktree>/examples/16_native_webgpu_ui/main.odin:224:6 component=button key="" scope="" bounds=(24.0,197.6 424.0x32.0)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(0,Leading) selection=(0,Leading)->(0,Leading) reason: visual part owner hover changed
+  button/tab state: presentation=Default selected=false hovered=false pressed=false disabled=false focused=false keyboard-focus-visible=false
+  button identity: label="Queue application wake"
+  text run: valid=true bytes=22 paint-spans=0 style-spans=0 faces=[1] unresolved=false
+  button recipe: variant=default recipe=button.default base=(Subtle_Surface,Text) surface=(0.080,0.100,0.140,1.000) text=(0.880,0.910,0.960,1.000) indicator=None/Text
+  applied transforms: | focus-mode=always
+ | focus overlay=Focus semantic-active overlay=Semantic_Focus
+  computed style: dependencies=paint resolution=read-only-target(cache=current) generations=(metrics=0 typography=0 paint=1 material=0)
+  token provenance: button.default surface.base=Subtle_Surface text.base=Text focus.base=Focus semantic-active.base=Semantic_Focus indicator.base=Text
+Node: 4530042068805724788 parent=9650946726537719580 kind=Text source=<worktree>/examples/16_native_webgpu_ui/main.odin:225:3 component=text key="" scope="" bounds=(24.0,241.6 424.0x20.8)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(29,Leading) selection=(29,Leading)->(29,Leading) reason: new retained node
+  text run: valid=true bytes=29 paint-spans=0 style-spans=0 faces=[1] unresolved=false
+Node: 12564589110310703891 parent=9650946726537719580 kind=Text source=<worktree>/examples/16_native_webgpu_ui/main.odin:226:3 component=text key="" scope="" bounds=(24.0,274.4 424.0x20.8)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(21,Leading) selection=(21,Leading)->(21,Leading) reason: new retained node
+  text run: valid=true bytes=21 paint-spans=0 style-spans=0 faces=[1] unresolved=false
+  style inspection: family=Text_Field cache=current provenance=(theme=1 variant=0 states=0x03 accessibility=0x00) dependencies=Style_Domains{Paint} generations=(metrics=0 typography=0 paint=1 material=0) target.fill=(0.080,0.096,0.131,1.000) presented.fill=(0.080,0.096,0.131,1.000) target.text=(0.880,0.910,0.960,1.000) presented.text=(0.880,0.910,0.960,1.000)
+Node: 7099684253048276596 parent=9650946726537719580 kind=Text_Field source=<worktree>/examples/16_native_webgpu_ui/main.odin:226:3 component=text_field key="" scope="" bounds=(24.0,307.2 424.0x32.0)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=true pressed=false caret=(19,Leading) selection=(19,Leading)->(19,Leading) reason: text edit caret changed
+  text run: valid=true bytes=19 paint-spans=0 style-spans=0 faces=[1] unresolved=false
+  text field style: recipe=text_field.default resolution=read-only-target(cache=current) state=(hovered=true focused=true) dependencies=paint generations=(paint=1)
+  token provenance: text_field.default surface.base=Surface text.base=Text border.base=Border focus-border.focused=Focus focus.overlay=Focus selection.base=Selection caret.base=Accent surface.hovered=Subtle_Surface border.hovered=Muted_Text
+  style inspection: family=Button cache=current provenance=(theme=1 variant=0 states=0x00 accessibility=0x00) dependencies=Style_Domains{Paint} generations=(metrics=0 typography=0 paint=1 material=0) target.fill=(0.080,0.100,0.140,1.000) presented.fill=(0.080,0.100,0.140,1.000) target.text=(0.880,0.910,0.960,1.000) presented.text=(0.880,0.910,0.960,1.000)
+Node: 11086265334036144534 parent=9650946726537719580 kind=Button source=<worktree>/examples/16_native_webgpu_ui/main.odin:227:6 component=button key="" scope="" bounds=(24.0,351.2 424.0x32.0)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(0,Leading) selection=(0,Leading)->(0,Leading) reason: visual part owner hover changed
+  button/tab state: presentation=Default selected=false hovered=false pressed=false disabled=false focused=false keyboard-focus-visible=false
+  button identity: label="Open file dialog"
+  text run: valid=true bytes=16 paint-spans=0 style-spans=0 faces=[1] unresolved=false
+  button recipe: variant=default recipe=button.default base=(Subtle_Surface,Text) surface=(0.080,0.100,0.140,1.000) text=(0.880,0.910,0.960,1.000) indicator=None/Text
+  applied transforms: | focus-mode=always
+ | focus overlay=Focus semantic-active overlay=Semantic_Focus
+  computed style: dependencies=paint resolution=read-only-target(cache=current) generations=(metrics=0 typography=0 paint=1 material=0)
+  token provenance: button.default surface.base=Subtle_Surface text.base=Text focus.base=Focus semantic-active.base=Semantic_Focus indicator.base=Text
+Node: 17047080586266489218 parent=9650946726537719580 kind=Text source=<worktree>/examples/16_native_webgpu_ui/main.odin:235:3 component=text key="" scope="" bounds=(24.0,395.2 424.0x20.8)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(44,Leading) selection=(44,Leading)->(44,Leading) reason: new retained node
+  text run: valid=true bytes=44 paint-spans=0 style-spans=0 faces=[1] unresolved=false
+Node: 7464969519198264565 parent=9650946726537719580 kind=Text source=<worktree>/examples/16_native_webgpu_ui/main.odin:240:3 component=text key="" scope="" bounds=(24.0,428.0 424.0x20.8)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(32,Leading) selection=(32,Leading)->(32,Leading) reason: new retained node
+  text run: valid=true bytes=32 paint-spans=0 style-spans=0 faces=[1] unresolved=false
+  style inspection: family=Button cache=current provenance=(theme=1 variant=0 states=0x00 accessibility=0x00) dependencies=Style_Domains{Paint} generations=(metrics=0 typography=0 paint=1 material=0) target.fill=(0.080,0.100,0.140,1.000) presented.fill=(0.080,0.100,0.140,1.000) target.text=(0.880,0.910,0.960,1.000) presented.text=(0.880,0.910,0.960,1.000)
+Node: 7697442108889505568 parent=9650946726537719580 kind=Button source=<worktree>/examples/16_native_webgpu_ui/main.odin:245:6 component=button key="" scope="" bounds=(24.0,460.8 424.0x32.0)
+  description: reused layout: reused paint: reused composite: reused
+  style environment: text-scale=1.00 accessibility-appearance=(increased-contrast=false reduce-motion=false reduce-transparency=false differentiate-without-color=false)
+  selected=false semantic_active=false hovered=false pressed=false caret=(0,Leading) selection=(0,Leading)->(0,Leading) reason: visual part owner hover changed
+  button/tab state: presentation=Default selected=false hovered=false pressed=false disabled=false focused=false keyboard-focus-visible=false
+  button identity: label="Open auxiliary window"
+  text run: valid=true bytes=21 paint-spans=0 style-spans=0 faces=[1] unresolved=false
+  button recipe: variant=default recipe=button.default base=(Subtle_Surface,Text) surface=(0.080,0.100,0.140,1.000) text=(0.880,0.910,0.960,1.000) indicator=None/Text
+  applied transforms: | focus-mode=always
+ | focus overlay=Focus semantic-active overlay=Semantic_Focus
+  computed style: dependencies=paint resolution=read-only-target(cache=current) generations=(metrics=0 typography=0 paint=1 material=0)
+  token provenance: button.default surface.base=Subtle_Surface text.base=Text focus.base=Focus semantic-active.base=Semantic_Focus indicator.base=Text
