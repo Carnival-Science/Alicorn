@@ -81,6 +81,29 @@ test_select_opens_anchored_listbox_with_theme_semantics_and_selected_focus :: pr
 	last := select_test_row(&rt, "Charlie")
 	disabled := select_test_row(&rt, "Unavailable")
 	testing.expect(t, first != 0 && selected != 0 && last != 0 && disabled != 0, "all bounded option rows should be present in the retained popup")
+	if selected != 0 && disabled != 0 {
+		selected_node := rt.nodes[selected]
+		selected_rest := style_button_resolve_retained(&rt, selected_node, Button_Visual_State{selected=true})
+		selected_hover := style_button_resolve_retained(&rt, selected_node, Button_Visual_State{selected=true, hovered=true})
+		selected_base := style_button_resolve(&rt, selected_node.style_environment, .Quiet, Button_Visual_State{selected=true, hovered=true})
+		selected_base.surface.a = 1
+		expected_selected_hover := style_color_mix(
+			selected_base.surface,
+			style_environment_color(&rt, selected_node.style_environment, .Accent_Hover),
+			0.26,
+		)
+		disabled_style := style_button_resolve_retained(&rt, rt.nodes[disabled], Button_Visual_State{hovered=true, disabled=true})
+		disabled_base := style_button_resolve(
+			&rt,
+			rt.nodes[disabled].style_environment,
+			.Quiet,
+			Button_Visual_State{hovered=true, disabled=true},
+		)
+		testing.expect(t, selected_rest.surface.a > 0 && selected_hover.surface == expected_selected_hover,
+			"Select options should keep persistent selection and share context-menu hover through the popup list")
+		testing.expect(t, disabled_style == disabled_base,
+			"disabled Select options should preserve their disabled recipe without an interactive hover fill")
+	}
 	testing.expect(t, rt.focused == selected, "opening should focus the selected enabled option")
 	panel := rt.nodes[rt.context_menu.panel]
 	testing.expect(t, panel.bounds.x >= rt.viewport.x && panel.bounds.y >= rt.viewport.y &&

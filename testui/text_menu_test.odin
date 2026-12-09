@@ -230,19 +230,19 @@ test_text_menu_rows_show_hover_and_pressed_washes_and_disabled_rows_stay_inert :
 	cut, found_cut := row_bounds(t, &handle, "Cut")
 	if !found || !found_cut { return }
 	present(&handle)
-	testing.expect(t, !row_wash(&handle, select_all, .Accent, 0.16), "no hover wash before the pointer arrives")
+	testing.expect(t, !row_wash(&handle, select_all, .Accent_Hover, 0.22), "no hover wash before the pointer arrives")
 
 	_ = alicorn.process_pointer(rt, alicorn.Pointer_Event{kind=.Move, x=select_all.x+20, y=select_all.y+select_all.h/2, timestamp_ns=1})
 	present(&handle)
-	testing.expect(t, row_wash(&handle, select_all, .Accent, 0.16), "an enabled row washes on hover")
+	testing.expect(t, row_wash(&handle, select_all, .Accent_Hover, 0.22), "an enabled row washes on hover")
 
 	_ = alicorn.process_pointer(rt, alicorn.Pointer_Event{kind=.Down, button=alicorn.POINTER_BUTTON_PRIMARY, x=select_all.x+20, y=select_all.y+select_all.h/2, timestamp_ns=2})
 	present(&handle)
-	testing.expect(t, row_wash(&handle, select_all, .Border, 1), "a pressed row shows the pressed colour")
+	testing.expect(t, row_wash(&handle, select_all, .Accent_Pressed, 0.58), "a pressed row shows the pressed colour")
 	_ = alicorn.process_pointer(rt, alicorn.Pointer_Event{kind=.Cancel, x=0, y=0, timestamp_ns=3})
 
 	// Cut is disabled (nothing selected): hovering it changes nothing.
 	_ = alicorn.process_pointer(rt, alicorn.Pointer_Event{kind=.Move, x=cut.x+20, y=cut.y+cut.h/2, timestamp_ns=4})
 	present(&handle)
-	testing.expect(t, !row_wash(&handle, cut, .Accent, 0.16), "a disabled row stays inert under the pointer")
+	testing.expect(t, !row_wash(&handle, cut, .Accent_Hover, 0.22), "a disabled row stays inert under the pointer")
 }

@@ -6,6 +6,7 @@ import "base:runtime"
 import "core:fmt"
 import "core:time"
 import alicorn "alicorn:runtime"
+import caret_blink_host "alicorn:host/caret_blink"
 import presentation_host "alicorn:host/presentation"
 import win "core:sys/windows"
 import "vendor:wgpu"
@@ -705,6 +706,9 @@ plugin_host_create_editor :: proc(
 		fmt.eprintln("[alicorn-plugin] hosted runtime init failed", status)
 		plugin_host_destroy_editor(host, editor)
 		return .Runtime_Failure
+	}
+	if rt, rt_status := alicorn.hosted_runtime_borrow(&editor.hosted); rt_status == .Ok {
+		caret_blink_host.apply(rt)
 	}
 
 	if status := plugin_attach_presenter(host, editor); status != .Ok {

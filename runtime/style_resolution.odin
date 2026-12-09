@@ -94,10 +94,7 @@ style_button_provenance :: proc(
 style_button_visual_state_resolve :: proc(rt: ^Runtime, node: ^Node) -> Button_Visual_State {
 	if rt == nil || node == nil { return {} }
 	focused := rt.focused == node.id
-	parent_is_context_menu := false
-	if parent, found := rt.nodes[node.parent]; found {
-		parent_is_context_menu = parent.kind == .Context_Menu_Panel
-	}
+	parent_is_context_menu := style_node_is_inside_context_menu(rt, node)
 	hovered := visual_part_owner_hovered(rt, node.id)
 	if parent_is_context_menu { hovered = node.hovered || focused }
 	return Button_Visual_State{
@@ -107,6 +104,49 @@ style_button_visual_state_resolve :: proc(rt: ^Runtime, node: ^Node) -> Button_V
 		pressed=node.pressed,
 		disabled=node.disabled,
 	}
+}
+
+@(private)
+style_node_is_inside_context_menu :: proc(rt: ^Runtime, node: ^Node) -> bool {
+	if rt == nil || node == nil { return false }
+	parent_id := node.parent
+	for parent_id != 0 {
+		parent, found := rt.nodes[parent_id]
+		if !found || parent == nil { return false }
+		if parent.kind == .Context_Menu_Panel { return true }
+		parent_id = parent.parent
+	}
+	return false
+}
+
+@(private)
+style_context_menu_button_feedback :: proc(
+	rt: ^Runtime,
+	node: ^Node,
+	state: Button_Visual_State,
+	resolved: Button_Resolved_Style,
+) -> Button_Resolved_Style {
+	if rt == nil || node == nil || node.button_variant != .Quiet {
+		return resolved
+	}
+	result := resolved
+	if !style_node_is_inside_context_menu(rt, node) { return result }
+	// Preserve the theme's disabled recipe. The menu-specific treatment only
+	// adds feedback for enabled rows; it must not erase a disabled appearance.
+	if state.disabled || node.disabled { return result }
+
+	// Keep menu feedback local to rows inside the shared popup surface. Quiet
+	// toolbar and icon buttons continue to use their own theme recipe.
+	base := result.surface
+	base.a = 1
+	if state.pressed {
+		result.surface = style_color_mix(base, style_environment_color(rt, node.style_environment, .Accent_Pressed), 0.68)
+	} else if state.focused {
+		result.surface = style_color_mix(base, style_environment_color(rt, node.style_environment, .Accent_Hover), 0.44)
+	} else if state.hovered {
+		result.surface = style_color_mix(base, style_environment_color(rt, node.style_environment, .Accent_Hover), 0.26)
+	}
+	return result
 }
 
 style_text_field_provenance :: proc(environment: Style_Environment, state: Text_Field_Visual_State) -> Style_Provenance {
@@ -219,7 +259,7 @@ style_button_resolve_retained :: proc(
 	if style_computed_cache_matches(rt, node, .Button, provenance, dependencies) {
 		style_computed_cache_record_hit(rt)
 		computed := rt.computed_styles[node.id]
-		return computed.payload.(Button_Resolved_Style)
+		return style_context_menu_button_feedback(rt, node, state, computed.payload.(Button_Resolved_Style))
 	}
 	style_computed_cache_record_resolution(rt)
 	resolved := style_button_resolve(rt, node.style_environment, node.button_variant, state, drop_target_on)
@@ -229,7 +269,7 @@ style_button_resolve_retained :: proc(
 		dependencies=dependencies,
 		provenance=provenance,
 	})
-	return resolved
+	return style_context_menu_button_feedback(rt, node, state, resolved)
 }
 
 style_checkbox_resolve_retained :: proc(

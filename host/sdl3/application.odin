@@ -4,6 +4,7 @@ package sdl3_host
 
 import alicorn "alicorn:runtime"
 import presentation_host "alicorn:host/presentation"
+import caret_blink_host "alicorn:host/caret_blink"
 import sdl3_clipboard "alicorn:host/sdl3/clipboard"
 import sdl3_cursor "alicorn:host/sdl3/cursor"
 import sdl3_dialogs "alicorn:host/sdl3/dialogs"
@@ -491,6 +492,9 @@ sdl3_webgpu_application_init :: proc(
 		sdl3_dialogs.native_dialog_bridge_release(application.dialog_bridge)
 		application^ = {}
 		return .Runtime_Failure
+	}
+	if rt, status := alicorn.hosted_runtime_borrow(&application.hosted); status == .Ok {
+		caret_blink_host.apply(rt)
 	}
 	application.menu_adapter.hosted = &application.hosted
 	if !host_menus.native_menu_adapter_activate_chrome(&application.menu_adapter) {

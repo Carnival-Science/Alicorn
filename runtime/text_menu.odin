@@ -184,13 +184,13 @@ text_menu_item :: proc(ui: ^UI, node: ^Node, command: Text_Menu_Command) {
 	}
 	// A Custom button paints nothing itself, so its state is drawn by overlay
 	// parts that wear the field's theme, with the same colours the Quiet button
-	// recipe gives ordinary menu and list rows: an accent wash for hover and for
-	// the keyboard-active row, and the Border colour while pressed. A disabled
-	// row is inert and gets none.
+	// recipe gives ordinary menu and list rows: Accent_Hover for pointer and
+	// keyboard feedback, and Accent_Pressed while pressed. A disabled row is
+	// inert and gets none.
 	if enabled {
-		if keyboard_active { text_menu_state_part(ui, id, 1, .Accent, 0.18, .Always, "text menu active row") }
-		text_menu_state_part(ui, id, 2, .Accent, 0.16, .Owner_Hovered, "text menu hover")
-		text_menu_state_part(ui, id, 3, .Border, 1, .Owner_Pressed, "text menu pressed")
+		if keyboard_active { text_menu_state_part(ui, id, 1, .Accent_Hover, 0.34, .Always, "text menu active row") }
+		text_menu_state_part(ui, id, 2, .Accent_Hover, 0.22, .Owner_Hovered, "text menu hover")
+		text_menu_state_part(ui, id, 3, .Accent_Pressed, 0.58, .Owner_Pressed, "text menu pressed")
 	}
 	ink := style_color(ui, .Text if enabled else .Muted_Text)
 	_ = text(ui, label, key=key_u64(1), style=layout_style(.Row, grow=1), color=ink)
