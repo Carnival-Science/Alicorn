@@ -2,9 +2,17 @@
 
 package sdl3_host
 
+import "core:sync"
 import "core:testing"
 import alicorn "alicorn:runtime"
 import "vendor:sdl3"
+
+// SDL's event subsystem is a process-global with an unsynchronized init count and
+// one shared queue. The test runner executes tests on several threads, so
+// concurrent InitSubSystem/QuitSubSystem pairs intermittently left the queue
+// uninitialized (PushEvent failed) or dropped a queued event. Every test that
+// initializes SDL events takes this lock for its whole body.
+sdl3_events_test_lock: sync.Mutex
 
 SDL3_WebGPU_Application_Wake_Test_State :: struct {
 	waker: alicorn.Hosted_Waker,
@@ -53,6 +61,8 @@ sdl3_webgpu_application_wake_test_file_drop :: proc(data: rawptr, _rt: ^alicorn.
 
 @(test)
 test_sdl3_webgpu_application_routes_drop_file_events :: proc(t: ^testing.T) {
+	sync.mutex_lock(&sdl3_events_test_lock)
+	defer sync.mutex_unlock(&sdl3_events_test_lock)
 	if !sdl3.InitSubSystem(sdl3.INIT_EVENTS) {
 		testing.expect(t, false, "SDL event subsystem must initialize for the file-drop test")
 		return
@@ -115,6 +125,8 @@ test_sdl3_webgpu_application_routes_drop_file_events :: proc(t: ^testing.T) {
 
 @(test)
 test_sdl3_webgpu_application_delivers_posted_wake_on_registered_event :: proc(t: ^testing.T) {
+	sync.mutex_lock(&sdl3_events_test_lock)
+	defer sync.mutex_unlock(&sdl3_events_test_lock)
 	if !sdl3.InitSubSystem(sdl3.INIT_EVENTS) {
 		testing.expect(t, false, "SDL event subsystem must initialize for the native wake event test")
 		return
@@ -298,6 +310,8 @@ test_sdl3_webgpu_window_flags_renderable_requires_a_visible_window :: proc(t: ^t
 // that event must republish the retained display without an application change.
 @(test)
 test_sdl3_webgpu_application_exposed_event_republishes_a_settled_surface :: proc(t: ^testing.T) {
+	sync.mutex_lock(&sdl3_events_test_lock)
+	defer sync.mutex_unlock(&sdl3_events_test_lock)
 	if !sdl3.InitSubSystem(sdl3.INIT_EVENTS) {
 		testing.expect(t, false, "SDL event subsystem must initialize for the exposure test")
 		return
@@ -358,6 +372,8 @@ test_sdl3_webgpu_application_exposed_event_republishes_a_settled_surface :: proc
 // after the latched visibility was cleared.
 @(test)
 test_sdl3_webgpu_application_occlusion_suspends_and_exposure_resumes :: proc(t: ^testing.T) {
+	sync.mutex_lock(&sdl3_events_test_lock)
+	defer sync.mutex_unlock(&sdl3_events_test_lock)
 	if !sdl3.InitSubSystem(sdl3.INIT_EVENTS) {
 		testing.expect(t, false, "SDL event subsystem must initialize for the occlusion test")
 		return
@@ -426,6 +442,8 @@ test_sdl3_webgpu_application_occlusion_suspends_and_exposure_resumes :: proc(t: 
 // would regress this path into a permanent animation.
 @(test)
 test_sdl3_webgpu_application_minimize_restore_republishes_once :: proc(t: ^testing.T) {
+	sync.mutex_lock(&sdl3_events_test_lock)
+	defer sync.mutex_unlock(&sdl3_events_test_lock)
 	if !sdl3.InitSubSystem(sdl3.INIT_EVENTS) {
 		testing.expect(t, false, "SDL event subsystem must initialize for the restore test")
 		return
