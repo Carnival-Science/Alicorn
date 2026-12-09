@@ -937,7 +937,10 @@ sdl3_webgpu_run :: proc(
 		if child_stepped {
 			child_step = sdl3_webgpu_application_step(&window_manager.child.application, u64(sdl3.GetTicksNS()))
 			if child_step.status != .Ok {
-				_ = sdl3_diagnostics_capture(&diagnostics, "secondary runtime step failed")
+				_ = sdl3_diagnostics_capture(
+					&diagnostics,
+					fmt.tprintf("secondary runtime step failed: status=%v", child_step.status),
+				)
 				return .Runtime_Failure
 			}
 			#partial switch child_step.presentation {

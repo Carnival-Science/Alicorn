@@ -17,6 +17,7 @@ from package_macos import (
     SDL_SOURCE_SHA256,
     SDL_VERSION,
     detect_sdl_runtime_version,
+    collect_private_libraries,
     is_sdl_runtime_install_name,
     accesskit_source_provenance,
     accesskit_notice_inputs,
@@ -27,7 +28,11 @@ from package_macos import (
     sdl_runtime_provenance,
     validate_bundle_rpath,
     validate_smoke_output,
+    validate_webgpu_smoke_output,
+    validate_wgpu_linkage_inputs,
+    smoke_arguments,
     validate_sdl_runtime_version,
+    wgpu_notice_inputs,
 )
 
 
@@ -158,6 +163,37 @@ class PackageDependencyAuditTests(unittest.TestCase):
                     accesskit_binding_license=None,
                 ), alicorn_root=root)
 
+    def test_webgpu_packages_require_both_pinned_wgpu_native_licenses(self):
+        with self.assertRaisesRegex(ValueError, "requires the pinned wgpu-native"):
+            wgpu_notice_inputs(SimpleNamespace(wgpu_license_apache=None, wgpu_license_mit=None), True)
+        with self.assertRaisesRegex(ValueError, "requires both Apache and MIT"):
+            wgpu_notice_inputs(SimpleNamespace(
+                wgpu_license_apache=pathlib.Path("LICENSE-APACHE"),
+                wgpu_license_mit=None,
+            ), True)
+
+    def test_wgpu_native_notice_inputs_resolve_both_files_and_reject_non_webgpu_use(self):
+        with tempfile.TemporaryDirectory(prefix="Alicorn wgpu notices ") as directory:
+            root = pathlib.Path(directory)
+            apache = root / "LICENSE-APACHE"
+            mit = root / "LICENSE-MIT"
+            apache.write_text("Apache", encoding="utf-8")
+            mit.write_text("MIT", encoding="utf-8")
+            notices = wgpu_notice_inputs(SimpleNamespace(
+                wgpu_license_apache=apache,
+                wgpu_license_mit=mit,
+            ), True)
+            self.assertEqual(list(notices), [
+                "wgpu-native-LICENSE-APACHE.txt", "wgpu-native-LICENSE-MIT.txt",
+            ])
+            self.assertEqual(notices["wgpu-native-LICENSE-APACHE.txt"].read_text(), "Apache")
+            self.assertTrue(all(path.is_absolute() for path in notices.values()))
+            with self.assertRaisesRegex(ValueError, "require a WebGPU package"):
+                wgpu_notice_inputs(SimpleNamespace(
+                    wgpu_license_apache=apache,
+                    wgpu_license_mit=mit,
+                ), False)
+
     contents = pathlib.Path("App.app") / "Contents"
     frameworks = contents / "Frameworks"
     macos = contents / "MacOS"
@@ -264,6 +300,106 @@ class PackageDependencyAuditTests(unittest.TestCase):
                 "sdl3_version 3 4 20\nSDL application PASS submissions 0\n",
                 "3.4.20",
             )
+
+    def test_webgpu_launch_smoke_requires_adapter_and_a_presented_frame(self):
+        validate_webgpu_smoke_output(
+            "[alicorn-webgpu] adapter backend=Metal type=IntegratedGPU\n"
+            "[alicorn-webgpu-workload] frames_presented=1 wake_events=0\n"
+        )
+        with self.assertRaisesRegex(RuntimeError, "selected adapter"):
+            validate_webgpu_smoke_output(
+                "[alicorn-webgpu-workload] frames_presented=1 wake_events=0\n"
+            )
+        with self.assertRaisesRegex(RuntimeError, "without presenting a frame"):
+            validate_webgpu_smoke_output(
+                "[alicorn-webgpu] adapter backend=Metal type=IntegratedGPU\n"
+                "[alicorn-webgpu-workload] frames_presented=0 wake_events=0\n"
+            )
+
+    def test_webgpu_linkage_inputs_accept_either_pinned_library_and_require_one_for_smoke(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            shared = root / "libwgpu_native.dylib"
+            static = root / "libwgpu_native.a"
+            shared.write_bytes(b"shared")
+            static.write_bytes(b"static")
+
+            self.assertEqual(validate_wgpu_linkage_inputs(shared, None, True), (shared.resolve(), None))
+            self.assertEqual(validate_wgpu_linkage_inputs(None, static, True), (None, static.resolve()))
+            self.assertEqual(validate_wgpu_linkage_inputs(None, None, False), (None, None))
+            with self.assertRaisesRegex(ValueError, "Choose either"):
+                validate_wgpu_linkage_inputs(shared, static, True)
+            with self.assertRaisesRegex(ValueError, "requires a shared runtime or static library"):
+                validate_wgpu_linkage_inputs(None, None, True)
+
+    def test_webgpu_linkage_inputs_reject_wrong_library_names(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            wrong_shared = root / "wgpu.dylib"
+            wrong_static = root / "wgpu.a"
+            wrong_shared.touch()
+            wrong_static.touch()
+            with self.assertRaisesRegex(ValueError, "libwgpu_native.dylib"):
+                validate_wgpu_linkage_inputs(wrong_shared, None, False)
+            with self.assertRaisesRegex(ValueError, "libwgpu_native.a"):
+                validate_wgpu_linkage_inputs(None, wrong_static, False)
+
+    def test_private_library_collection_includes_explicit_paths_and_rejects_collisions(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            metadata_dir = root / "metadata"
+            sdk_dir = root / "sdk"
+            metadata_dir.mkdir()
+            sdk_dir.mkdir()
+            metadata_library = metadata_dir / "libhelper.dylib"
+            wgpu_runtime = sdk_dir / "libwgpu_native.dylib"
+            metadata_library.write_bytes(b"metadata library")
+            wgpu_runtime.write_bytes(b"wgpu runtime")
+            libraries = collect_private_libraries(
+                metadata_dir,
+                ["libhelper.dylib"],
+                [],
+                wgpu_runtime,
+            )
+            self.assertEqual(
+                libraries,
+                {
+                    "libhelper.dylib": metadata_library.resolve(),
+                    "libwgpu_native.dylib": wgpu_runtime.resolve(),
+                },
+            )
+            duplicate = sdk_dir / "LIBHELPER.dylib"
+            duplicate.write_bytes(b"duplicate")
+            with self.assertRaisesRegex(ValueError, "Duplicate private library basename"):
+                collect_private_libraries(
+                    metadata_dir,
+                    ["libhelper.dylib"],
+                    [duplicate],
+                    None,
+                )
+            wrong_extension = sdk_dir / "not-a-dylib.txt"
+            wrong_extension.write_text("not a library", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "must be .dylib files"):
+                collect_private_libraries(metadata_dir, [], [wrong_extension], None)
+
+    def test_package_smoke_arguments_use_override_metadata_then_bounded_default(self):
+        self.assertEqual(
+            smoke_arguments({"smokeArguments": ["--smoke", "--timings"]}, None),
+            ["--smoke", "--timings"],
+        )
+        self.assertEqual(
+            smoke_arguments(
+                {"smokeArguments": ["--backend=d3d12"]},
+                ["--smoke", "--timings"],
+            ),
+            ["--smoke", "--timings"],
+        )
+        self.assertEqual(
+            smoke_arguments({"smokeArguments": []}, None),
+            ["--idle-validation-seconds=2"],
+        )
+        with self.assertRaisesRegex(ValueError, "entries must be strings"):
+            smoke_arguments({"smokeArguments": ["--smoke", 7]}, None)
 
     def test_recognizes_versioned_sdl_dylib_names_only(self):
         self.assertTrue(is_sdl_runtime_install_name("@rpath/libSDL3.0.dylib"))

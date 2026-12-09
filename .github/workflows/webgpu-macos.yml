@@ -10,6 +10,7 @@ on:
     branches:
       - master
       - codex/webgpu-phase0-feasibility
+      - codex/webgpu-migration-continue
       - research/issue-248-radial-gradient
     paths:
       - 'examples/15_webgpu_feasibility/**'
@@ -128,14 +129,9 @@ jobs:
           echo "ALICORN_SDL_LINK_FLAGS=-L$ALICORN_MACOS_SDL_PREFIX/lib -Wl,-rpath,$ALICORN_MACOS_SDL_PREFIX/lib" >> "$GITHUB_ENV"
           echo "DYLD_LIBRARY_PATH=$ALICORN_MACOS_SDL_PREFIX/lib" >> "$GITHUB_ENV"
 
-      # Paired link-contract guard:
-      #   * native fixtures build against the shared wgpu-native dylib, because
-      #     AccessKit + static wgpu-native duplicate rust_eh_personality;
-      #   * packaged apps keep the static wgpu-native contract and must not
-      #     embed a developer-machine LC_RPATH (build_native_release.sh fails
-      #     fast on that).
-      # Both builds run here so a change to one selection cannot silently
-      # break the other.
+      # The fixture uses shared wgpu-native because it links static AccessKit.
+      # native-packaging.yml builds and audits the actual WebGPU bundle with
+      # static wgpu-native and shared AccessKit.
       - name: Build the native fixture with shared wgpu-native
         shell: sh
         run: sh examples/15_webgpu_feasibility/build.sh --native-only
@@ -144,9 +140,9 @@ jobs:
         shell: sh
         run: sh tools/validate_wgpu_native_device_loss_macos.sh --build-only
 
-      - name: Build a packaged app with static wgpu-native
+      - name: Build and smoke-test the SDL_GPU Hello reference package
         shell: sh
-        run: sh tools/build_native_release.sh --odin "$(command -v odin)" --sdl-linkage shared --output out/native-package/macos-static-wgpu
+        run: sh tools/build_native_release.sh --odin "$(command -v odin)" --sdl-linkage shared --output out/native-package/macos-sdlgpu-reference
 
       - name: Run Metal readback and surface-resize smoke
         shell: bash

@@ -21,7 +21,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .deps/accesskit
-          key: accesskit-c-0.23.1-${{ runner.os }}-${{ runner.arch }}
+          key: accesskit-c-0.23.1-selected-${{ runner.os }}-${{ runner.arch }}
       - name: Test native link recipe parsing and cache validation
         shell: pwsh
         run: .\tools\test_native_link_recipe.ps1
@@ -63,6 +63,52 @@ jobs:
           $row = "| Shared 01_hello package build | $seconds s |`n| Shared executable | $executableBytes bytes |`n| SDL3.dll | $sdlBytes bytes |`n| Executable + SDL3.dll | $packageBytes bytes |`n"
           Write-Host "Shared package measurements:`n$row"
           if ($env:GITHUB_STEP_SUMMARY) { [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Shared SDL baseline`n`n| Measurement | Result |`n| --- | ---: |`n$row", [Text.UTF8Encoding]::new($false)) }
+      - name: Build and audit static-wgpu native package (no hosted GPU smoke)
+        shell: pwsh
+        run: |
+          .\tools\build_native_release.ps1 `
+            -Odin odin `
+            -Metadata examples\16_native_webgpu_ui\package.json `
+            -SDLLinkage Shared `
+            -WgpuLinkage Static `
+            -AccessKitLinkage Shared `
+            -OutputDirectory out\native-package\windows-webgpu-static-x86_64 `
+            -WebGPU `
+            -SkipSmokeTest
+          $packageRoot = 'out\native-package\windows-webgpu-static-x86_64'
+          $manifest = Get-Content (Join-Path $packageRoot 'alicorn-package.json') -Raw | ConvertFrom-Json
+          $bundled = @($manifest.dependencies.bundled.name)
+          $wgpu = $manifest.host.wgpuNative
+          foreach ($required in @('SDL3.dll', 'accesskit.dll')) {
+            if ($bundled -notcontains $required) { throw "WebGPU package omitted bundled dependency $required." }
+          }
+          if ($wgpu.version -ne '29.0.1.1' -or $wgpu.linkage -ne 'static' -or
+              $wgpu.sourceRevision -ne '6aed50955d934ac36049ba8d002034841633ae02') {
+            throw 'The WebGPU package manifest omitted the pinned static wgpu-native provenance.'
+          }
+          $licenseNames = @($wgpu.licenses | ForEach-Object { $_.path })
+          if ($licenseNames.Count -ne 2 -or
+              $licenseNames -notcontains 'wgpu-native-LICENSE-APACHE.txt' -or
+              $licenseNames -notcontains 'wgpu-native-LICENSE-MIT.txt') {
+            throw 'The package manifest must identify both pinned wgpu-native license notices.'
+          }
+          foreach ($license in @($wgpu.licenses)) {
+            $licensePath = Join-Path $packageRoot $license.path
+            if (-not (Test-Path $licensePath)) { throw "Missing WebGPU license $($license.path)." }
+            if ((Get-FileHash $licensePath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $license.sha256) {
+              throw "WebGPU license hash mismatch for $($license.path)."
+            }
+          }
+          if ($bundled -contains 'wgpu_native.dll' -or (Test-Path (Join-Path $packageRoot 'wgpu_native.dll'))) {
+            throw 'Static WebGPU package unexpectedly contains wgpu_native.dll.'
+          }
+          if (@($manifest.dependencies.runtimePrerequisites) -notcontains 'VCRUNTIME140.dll') {
+            throw 'WebGPU package did not declare the VCRUNTIME140.dll prerequisite.'
+          }
+          $exe = Get-Item (Join-Path $packageRoot 'AlicornWebGPUProbe.exe')
+          $row = "| Static-wgpu Example 16 executable | $($exe.Length) bytes |`n| Bundled SDL3.dll | $((Get-Item (Join-Path $packageRoot 'SDL3.dll')).Length) bytes |`n| Bundled AccessKit DLL | $((Get-Item (Join-Path $packageRoot 'accesskit.dll')).Length) bytes |`n| Bundled wgpu_native.dll | none (static link) |`n"
+          Write-Host "WebGPU package audit:`n$row"
+          if ($env:GITHUB_STEP_SUMMARY) { [IO.File]::AppendAllText($env:GITHUB_STEP_SUMMARY, "### Static-wgpu native package (build/audit only)`n`n| Measurement | Result |`n| --- | ---: |`n$row", [Text.UTF8Encoding]::new($false)) }
       - name: Verify the static audit rejects SDL3.dll
         shell: pwsh
         run: .\tools\test_package_windows.ps1 -Odin odin
@@ -71,6 +117,11 @@ jobs:
         with:
           name: alicorn-hello-windows-x86_64
           path: out/native-package/windows-x86_64
+      - name: Upload audited WebGPU package
+        uses: actions/upload-artifact@v4
+        with:
+          name: alicorn-example16-webgpu-windows-x86_64
+          path: out/native-package/windows-webgpu-static-x86_64
 
   macos-sdl:
     runs-on: macos-latest
@@ -96,7 +147,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .deps/accesskit
-          key: accesskit-c-0.23.1-${{ runner.os }}-${{ runner.arch }}
+          key: accesskit-c-0.23.1-selected-${{ runner.os }}-${{ runner.arch }}
       - name: Install packaging tools
         run: brew install cmake pkgconf
       - name: Build and smoke-test static SDL package
@@ -105,9 +156,63 @@ jobs:
       - name: Build and smoke-test shared SDL package
         shell: bash
         run: bash tools/build_native_release.sh --odin "$(command -v odin)" --sdl-linkage shared --output out/native-package/macos-shared
+      - name: Build and smoke-test static wgpu-native with shared SDL and AccessKit
+        shell: bash
+        run: |
+          bash tools/build_native_release.sh \
+            --odin "$(command -v odin)" \
+            --metadata examples/16_native_webgpu_ui/package.json \
+            --sdl-linkage shared \
+            --webgpu \
+            --wgpu-linkage static \
+            --accesskit-linkage shared \
+            --output out/native-package/macos-webgpu-static-accesskit-shared
+      - name: Audit macOS WebGPU package provenance and notices
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+
+          package = Path("out/native-package/macos-webgpu-static-accesskit-shared")
+          apps = list(package.glob("*.app"))
+          if len(apps) != 1:
+              raise SystemExit(f"Expected one app bundle, found {len(apps)}")
+          app = apps[0].resolve()
+          manifest_path = package / "alicorn-package.json"
+          manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+          if manifest["host"].get("sdlLinkage") != "shared":
+              raise SystemExit("The macOS WebGPU package must use shared SDL")
+          bundled = {item["name"] for item in manifest["dependencies"]["bundled"]}
+          for name in ("SDL3.dylib", "libaccesskit.dylib"):
+              path = f"Contents/Frameworks/{name}"
+              if path not in bundled or not (app / path).is_file():
+                  raise SystemExit(f"Missing bundled dependency: {path}")
+          if any(Path(path).name == "libwgpu_native.dylib" for path in bundled):
+              raise SystemExit("The static WebGPU package must not bundle libwgpu_native.dylib")
+          wgpu = manifest["host"].get("wgpuNative")
+          if not wgpu or wgpu.get("version") != "29.0.1.1" or wgpu.get("linkage") != "static":
+              raise SystemExit("The macOS package manifest omitted pinned static wgpu-native provenance")
+          if wgpu.get("sourceRevision") != "6aed50955d934ac36049ba8d002034841633ae02":
+              raise SystemExit("The macOS package manifest has the wrong wgpu-native source revision")
+          expected = {"wgpu-native-LICENSE-APACHE.txt", "wgpu-native-LICENSE-MIT.txt"}
+          licenses = wgpu.get("licenses", [])
+          if {Path(item["path"]).name for item in licenses} != expected or len(licenses) != 2:
+              raise SystemExit("The macOS package manifest must identify both wgpu-native license notices")
+          for item in licenses:
+              path = (app / item["path"]).resolve()
+              if app not in path.parents or not path.is_file():
+                  raise SystemExit(f"Missing or out-of-bundle wgpu-native notice: {item['path']}")
+              digest = hashlib.sha256(path.read_bytes()).hexdigest()
+              if digest != item["sha256"]:
+                  raise SystemExit(f"wgpu-native notice hash mismatch: {item['path']}")
+          print("macOS wgpu-native manifest provenance and license notices: PASS")
+          PY
       - name: Test macOS package audits and desktop acceptance helpers
         run: |
           python3 tools/test_package_macos.py
+          python3 tools/test_odin_accesskit_shared.py
           python3 tools/test_validate_macos_package_desktop.py
       - name: Upload verified static SDL package
         uses: actions/upload-artifact@v4
@@ -119,3 +224,8 @@ jobs:
         with:
           name: alicorn-hello-macos-shared
           path: out/native-package/macos-shared
+      - name: Upload static-WebGPU macOS package
+        uses: actions/upload-artifact@v4
+        with:
+          name: alicorn-example16-webgpu-static-macos-arm64
+          path: out/native-package/macos-webgpu-static-accesskit-shared

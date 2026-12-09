@@ -10,6 +10,12 @@ matrix.
 - Odin compiler baseline: official `dev-2026-12` release, reporting
   `dev-2026-12-nightly:709b1cf` (Windows CI via `laytan/setup-odin`; macOS
   arm64 and Linux x64 via the verified bootstrap scripts).
+- Official Windows x64 compiler archive:
+  [`odin-windows-amd64-dev-2026-12.zip`](https://github.com/odin-lang/Odin/releases/tag/dev-2026-12),
+  SHA-256 `d2eb99e47200927217e45a7be8de807178bf635111ff43041795290fa2ddaea8`.
+  This archive was downloaded and hash-verified locally on 2026-12-03, then
+  installed side-by-side under `out/`; the existing `C:\odin` installation was
+  not replaced.
 - Odin `vendor:wgpu`/`vendor:wgpu/sdl3glue`: binding revision shipped with that
   compiler; its package documentation identifies wgpu-native `v29.0.1.1`.
 - Native WebGPU implementation: wgpu-native `v29.0.1.1`, release commit
@@ -26,6 +32,11 @@ matrix.
   `ba6a84b22abf05827792352b859a573ddca5c25c7fd1743ca9194609b11fec01`,
   installed by `tools/setup_linux_odin.sh` and checked for version
   `dev-2026-12-nightly:709b1cf`.
+- Browser CI automation: Playwright `1.65.2`. The browser workflow installs
+  this exact package version; its Chromium install is therefore tied to the
+  corresponding Playwright browser revision rather than a moving `latest`.
+  The 2026-12-03 hosted run used Chromium revision `1255` / Chrome for Testing
+  `159.0.8154.6`.
 
 Official package documentation says wgpu-native supplies native platforms and
 Odin's WGPU JS wrapper calls browser WebGPU on WASM. It lists `js_wasm32` and
@@ -183,33 +194,66 @@ driver/OS loss or successful recovery.
 
 ### Native AccessKit linkage
 
-When a native executable links both the pinned AccessKit C library and Odin's
-default static wgpu-native library, the link fails because both Rust runtimes
-define `rust_eh_personality`. For native WebGPU consumers that also use
-AccessKit, build with `-define:WGPU_SHARED=true` and distribute Odin's matching
-`wgpu_native.dll` beside the executable. The SDL3 runtime DLL must also be
-distributed. `tools/build_examples.ps1` applies this to
-`16_native_webgpu_ui`; the native Hosted_Runtime feasibility fixtures use the
-same shared-library mode. The Unix example builder also selects it for
-`16_native_webgpu_ui` to avoid the same duplicate Rust runtime symbols.
-The native SDL_GPU consumers continue using the existing link mode. This
-workaround was validated for Windows x86-64 with Odin
-`dev-2026-11-nightly:08539cd` and its bundled wgpu-native v29.0.1.1.
+When a native executable links both the pinned AccessKit C static library and
+Odin's static wgpu-native library, the link fails because both Rust runtimes
+define `rust_eh_personality`. Windows now has two verified linkage choices for
+WebGPU consumers:
+
+- Shared wgpu-native with static AccessKit, the default for
+  `tools/build_examples.ps1` and native Hosted_Runtime fixtures. The package
+  includes Odin's hash-checked `wgpu_native.dll` and the SDL3 runtime DLL.
+- Static wgpu-native with shared AccessKit. The executable links the pinned
+  `accesskit.lib` import library and packages the matching `accesskit.dll`, so
+  the two Rust runtimes remain in separate PE images. Build and package Example
+  16 with
+  `tools/build_native_release.ps1 -WebGPU -SDLLinkage Shared -WgpuLinkage Static -AccessKitLinkage Shared`.
+
+The second mode was built and launched from an empty working directory on
+Windows x86-64 with Odin `dev-2026-11-nightly:08539cd`, the hash-checked
+wgpu-native v29.0.1.1 static library, AccessKit C 0.23.1, SDL3, and an NVIDIA
+RTX 2080 SUPER on D3D12. The package audit found `SDL3.dll` and `accesskit.dll`
+as bundled dependencies, no `wgpu_native.dll`, and `VCRUNTIME140.dll` as an
+installed prerequisite. This is physical local hardware evidence, not clean
+machine installation evidence; the matching hosted packaging check is pending.
+Static wgpu-native plus static AccessKit remains unsupported. The native SDL_GPU
+consumers continue using their existing link mode.
 
 On macOS, ld64 rejects the duplicate even for binaries that only import the
-accessibility host indirectly, so `tools/common.sh` selects
-`-define:WGPU_SHARED=true` for native builds made through
-`alicorn_odin_with_linker_flags` and embeds an absolute `-Wl,-rpath` to the
-installed `libwgpu_native.dylib`. `examples/15_webgpu_feasibility/build.sh`
-therefore needs no platform-specific flag. `tools/build_native_release.sh`
-exports `ALICORN_DARWIN_STATIC_WGPU=1` to opt packaged apps back into the
-static contract because their binaries must not embed developer-machine
-rpaths; the packaged `01_hello` does not import wgpu. The shared selection was
-exercised by the `WebGPU feasibility (macOS arm64)` workflow and the macOS
-foundation job; the dylib remains a runtime dependency for development
-binaries. Packaging a WebGPU consumer would need the dylib bundled and its
-rpath rewritten, which is not implemented. Other platform runtime linkage and
-redistribution behavior remain unverified.
+accessibility host indirectly. `tools/common.sh` therefore defaults native
+builds to `-define:WGPU_SHARED=true` and embeds an absolute `-Wl,-rpath` to the
+installed `libwgpu_native.dylib`. The default `--webgpu` package mode bundles
+that dylib into `Contents/Frameworks`, rewrites its dependency to a
+bundle-relative name, and verifies first presentation.
+
+The release helper now also supports
+`--webgpu --wgpu-linkage static --accesskit-linkage shared`. It generates a
+temporary copy of the pinned Odin AccessKit binding whose Darwin import points
+at the C release's shared `libaccesskit.dylib`; the dependency checkout remains
+unchanged. The package bundles AccessKit, checks that the executable has no
+`libwgpu_native.dylib` dependency, records the static library checksum, and
+requires an adapter plus a presented frame. This mode addresses the same Rust
+runtime collision without adding a second renderer or changing the ordinary
+native build defaults. Hosted macOS packaging validation for this new mode is
+pending; it will not count as physical Metal or clean-machine evidence. Other
+platform runtime linkage and redistribution behavior remain unverified.
+
+### wgpu-native package notices and provenance
+
+The native dependency is pinned to wgpu-native `v29.0.1.1`, source commit
+`6aed50955d934ac36049ba8d002034841633ae02`. That source declares `MIT OR
+Apache-2.0` and carries the corresponding upstream `LICENSE.MIT` and
+`LICENSE.APACHE` files. Their pinned copies live under
+`dependencies/licenses/wgpu-native-v29.0.1.1/` and are required inputs to both
+Windows and macOS WebGPU packaging. Packages include the two notices beside
+the Windows executable or in the macOS app's `Contents/Resources`.
+
+The package manifest records the wgpu-native version, source revision, linkage
+mode, the runtime/library artifact checksum, and each included notice's path
+and checksum. Shared packages also record the bundled runtime path and hash;
+static packages identify the hashed linker archive without copying that build
+input into the app. This records and ships the direct wgpu-native project
+notices; it is not a complete license inventory for every transitive Rust
+crate, SDL component, platform SDK, or driver dependency.
 
 A related, separate wgpu-core issue is [#9579](https://github.com/gfx-rs/wgpu/issues/9579),
 which remains open as of 2026-11-15. In the pinned v29.0.1 source, explicit

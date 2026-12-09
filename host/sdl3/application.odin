@@ -94,6 +94,11 @@ SDL3_WebGPU_Application :: struct {
 	last_pixel_width, last_pixel_height: int,
 	next_wake_ns: u64,
 	visible: bool,
+	// occluded records that SDL reported the window fully occluded. macOS sends
+	// occlusion/exposure instead of a minimize/restore pair when a window leaves
+	// and re-enters the visible set, so reactivation must republish the retained
+	// display even when no shown/restored event arrives.
+	occluded: bool,
 	initialized: bool,
 	accessibility_ready: bool,
 	presenter_device_lost: bool,
@@ -705,6 +710,13 @@ sdl3_webgpu_application_resize :: proc(application: ^SDL3_WebGPU_Application) ->
 	lw, lh, pw, ph, ok := sdl3_webgpu_application_window_metrics(application.window)
 	if !ok { return .Invalid_Input }
 	pixel_density, display_scale := sdl3_webgpu_application_window_scales(application.window, lw, pw)
+	// Adopt the window's current availability before the presenter re-applies it.
+	// A resize is itself proof that the window is interactive again: macOS
+	// reports exposure rather than restore for a window that re-enters the
+	// visible set, so without this a latched "hidden" would keep every drag
+	// black even though the window is being resized.
+	_, visibility_ok := sdl3_webgpu_application_reconcile_visibility(application)
+	if !visibility_ok { return .Invalid_Input }
 	return sdl3_webgpu_application_apply_metrics(
 		application, lw, lh, pw, ph, pixel_density, display_scale,
 	)
@@ -718,7 +730,13 @@ sdl3_webgpu_application_set_visible :: proc(
 	application.visible = visible
 	if application.presenter.state == nil || application.presenter_device_lost {
 		lw, lh, pw, ph, ok := sdl3_webgpu_application_window_metrics(application.window)
-		if !ok { return .Invalid_Input }
+		if !ok {
+			// A hidden, minimized, or not-yet-shown window may not report metrics.
+			// Falling back to the last coherent measurement keeps a visibility
+			// event from aborting the host when the drawable is unreadable.
+			lw, lh = application.last_logical_width, application.last_logical_height
+			pw, ph = application.last_pixel_width, application.last_pixel_height
+		}
 		renderable := !application.presenter_device_lost && visible &&
 			lw > 0 && lh > 0 && pw > 0 && ph > 0
 		if alicorn.hosted_runtime_set_renderable(&application.hosted, renderable) != .Ok {
@@ -727,6 +745,100 @@ sdl3_webgpu_application_set_visible :: proc(
 		return .Ok
 	}
 	return presentation_host.hosted_surface_presenter_set_visible(&application.presenter, visible)
+}
+
+// sdl3_webgpu_window_flags_renderable mirrors the reference SDL_GPU host's
+// availability rule (native/sdl_gpu/scheduling.odin): a hidden, minimized, or
+// occluded window cannot present.
+sdl3_webgpu_window_flags_renderable :: proc(flags: sdl3.WindowFlags) -> bool {
+	unavailable := sdl3.WindowFlags{.HIDDEN, .MINIMIZED, .OCCLUDED}
+	return (flags & unavailable) == sdl3.WindowFlags{}
+}
+
+// sdl3_webgpu_application_window_renderable derives presentation availability
+// from the live SDL window flags, exactly like the reference SDL_GPU host
+// (native/sdl_gpu/scheduling.odin). known is false when no window is attached,
+// which lets callers keep a latched flag for callers such as headless tests.
+sdl3_webgpu_application_window_renderable :: proc(
+	application: ^SDL3_WebGPU_Application,
+) -> (renderable, known: bool) {
+	if application == nil || application.window == nil { return false, false }
+	return sdl3_webgpu_window_flags_renderable(sdl3.GetWindowFlags(application.window)), true
+}
+
+// sdl3_webgpu_application_reconcile_visibility re-derives the latched
+// visibility from the window instead of trusting an event pair. macOS orders a
+// window out of the visible set with an occlusion notification and reports only
+// exposure when it returns, so a surface suspended by one hidden/occluded event
+// would otherwise stay non-renderable forever and every later resize would
+// re-apply the stale value.
+sdl3_webgpu_application_reconcile_visibility :: proc(
+	application: ^SDL3_WebGPU_Application,
+) -> (changed: bool, ok: bool) {
+	if application == nil || !application.initialized { return false, false }
+	renderable, known := sdl3_webgpu_application_window_renderable(application)
+	if !known { return false, true }
+	if renderable == application.visible { return false, true }
+	result := sdl3_webgpu_application_set_visible(application, renderable)
+	if result != .Ok && result != .Suspended { return false, false }
+	return true, true
+}
+
+// sdl3_webgpu_application_request_repaint republishes the retained display
+// without rebuilding the application description. It exists for host-owned
+// drawable invalidation: a settled hosted surface reports no frame, so nothing
+// would repaint a window the compositor emptied.
+sdl3_webgpu_application_request_repaint :: proc(
+	application: ^SDL3_WebGPU_Application,
+) -> bool {
+	if application == nil || !application.initialized { return false }
+	if application.presenter.state != nil && !application.presenter_device_lost {
+		result := presentation_host.hosted_surface_presenter_request_repaint(&application.presenter)
+		return result == .Ok || result == .Suspended
+	}
+	return alicorn.hosted_runtime_request_presentation(
+		&application.hosted, "host surface needs retained repaint",
+	) == .Ok
+}
+
+// sdl3_webgpu_application_note_exposed handles a platform exposure. The window
+// is interactive again, and the drawable the compositor returns may be empty,
+// so re-adopt its size and request one retained frame even when the application
+// has no pending work.
+sdl3_webgpu_application_note_exposed :: proc(
+	application: ^SDL3_WebGPU_Application,
+) -> bool {
+	if application == nil || !application.initialized { return false }
+	renderable, known := sdl3_webgpu_application_window_renderable(application)
+	if known && !renderable { return true }
+	application.occluded = false
+	if !application.visible {
+		result := sdl3_webgpu_application_set_visible(application, true)
+		if result != .Ok && result != .Suspended { return false }
+	}
+	if application.presenter.state != nil && !application.presenter_device_lost &&
+	   !application.step_in_progress {
+		// The drawable can change across occlusion even at the same logical size;
+		// re-adopting metrics reconfigures the surface before the repaint. A nested
+		// live-resize tick already adopted its geometry, so it only repaints.
+		result := sdl3_webgpu_application_resize(application)
+		if result != .Ok && result != .Suspended { return false }
+	}
+	return sdl3_webgpu_application_request_repaint(application)
+}
+
+// sdl3_webgpu_application_note_exposed_logged keeps a transient repaint failure
+// from aborting the host. The window is already interactive; the next resize,
+// exposure, or application change republishes again.
+@(private)
+sdl3_webgpu_application_note_exposed_logged :: proc(application: ^SDL3_WebGPU_Application) {
+	if sdl3_webgpu_application_note_exposed(application) { return }
+	visible := false
+	if application != nil { visible = application.visible }
+	fmt.eprintln(
+		"[alicorn-webgpu] window exposure could not republish the retained display",
+		"visible", visible,
+	)
 }
 
 // sdl3_webgpu_application_step is one ordinary host-loop turn. The live-resize
@@ -867,14 +979,37 @@ sdl3_webgpu_application_handle_event :: proc(
 		if result != .Ok && result != .Suspended { return .Failure }
 		return .Handled
 	case .WINDOW_HIDDEN, .WINDOW_MINIMIZED:
+		application.occluded = false
 		if sdl3_webgpu_application_set_visible(application, false) != .Ok { return .Failure }
 		return .Handled
 	case .WINDOW_SHOWN, .WINDOW_RESTORED:
 		if sdl3_webgpu_application_set_visible(application, true) != .Ok { return .Failure }
+		// A show/restore can also follow a compositor invalidation. Re-adopt the
+		// drawable and republish once; the application may be settled.
+		sdl3_webgpu_application_note_exposed_logged(application)
+		return .Handled
+	case .WINDOW_OCCLUDED:
+		// macOS reports a fully covered or ordered-out window as occlusion. Stop
+		// presenting and drop retained-motion deadlines; exposure republishes.
+		application.occluded = true
+		if sdl3_webgpu_application_set_visible(application, false) != .Ok { return .Failure }
+		return .Handled
+	case .WINDOW_EXPOSED:
+		sdl3_webgpu_application_note_exposed_logged(application)
 		return .Handled
 	case .WINDOW_FOCUS_GAINED:
 		application.text_input.window_focused = true
 		application.modifiers = sdl3.GetModState()
+		// Reactivation can be the only event after the platform emptied the
+		// drawable. Re-derive visibility and republish when the window was
+		// suspended or occluded, instead of trusting the last hidden event.
+		was_occluded := application.occluded
+		changed, visible_ok := sdl3_webgpu_application_reconcile_visibility(application)
+		if !visible_ok {
+			fmt.eprintln("[alicorn-webgpu] window visibility could not be re-derived on focus")
+		} else if changed || was_occluded {
+			sdl3_webgpu_application_note_exposed_logged(application)
+		}
 		if alicorn.hosted_runtime_focus_changed(&application.hosted, true) != .Ok { return .Failure }
 		sdl_accessibility.native_accessibility_focus_changed(&application.accessibility_host, true)
 		if !sdl3_webgpu_application_sync_text_input(application) { return .Failure }

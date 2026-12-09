@@ -70,8 +70,8 @@ For focused work:
 The default checks never compile wgpu-native. WebGPU-specific work adds:
 
 ```powershell
-# Builds every example; example 16 uses -define:WGPU_SHARED=true and stages
-# SDL3.dll plus wgpu_native.dll in out\examples\.
+# Builds every example; WebGPU examples 16 and 19 use -define:WGPU_SHARED=true
+# and stage SDL3.dll plus wgpu_native.dll in out\examples\.
 .\tools\build_examples.ps1
 # Proves an SDL_GPU consumer builds and smokes when wgpu-native is unavailable.
 .\tools\test_sdl_gpu_without_wgpu_native.ps1
@@ -80,6 +80,8 @@ The default checks never compile wgpu-native. WebGPU-specific work adds:
 .\tools\validate_native_webgpu_resize.ps1 -Executable out\examples\16_native_webgpu_ui.exe -Backend d3d12
 .\tools\validate_native_webgpu_dpi.ps1 -Executable out\examples\16_native_webgpu_ui.exe -Backend d3d12
 .\tools\validate_native_webgpu_tab_drag.ps1 -Executable out\examples\16_native_webgpu_ui.exe -Backend d3d12
+# Build and run the retained multiwindow workload; verifies independent primary/auxiliary Hosted_Runtime steps.
+.\tools\validate_webgpu_multiwindow.ps1 -Odin C:\odin\odin.exe -Backend d3d12
 # Minimal external Win32 parent hosting embedded editors (issue #121).
 .\tools\validate_plugin_host.ps1 -Backend d3d12 -HoldMs 3500 -Screenshot out\plugin-host.png
 # Test-only wgpu-native export: induce D3D12 backend removal, then recover.
@@ -88,8 +90,11 @@ The default checks never compile wgpu-native. WebGPU-specific work adds:
 
 Browser host code is exercised with `odin check ... -target:js_wasm32` and the
 Node tests `tools/test_web_scheduler.js` and `tools/test_webgpu_ui_host.js`.
-Example 17's `build.ps1`/`build.sh` stages a localhost page; WebGPU requires a
-secure context.
+Examples 17 and 19 have `build.ps1`/`build.sh` scripts that stage localhost
+pages; WebGPU requires a secure context. Example 19 builds against the AliKit
+revision in its shared dependencies lock and exercises the same AliKit
+composition through `ui/webgpu.run` on the native SDL3 WebGPU host and `ui.run`
+on the browser WebGPU host.
 
 The JS/WASM target excludes runtime test files that import `core:testing` with
 `#+build !js`. `core:testing` currently reaches native-only `core:os` code when

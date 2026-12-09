@@ -14,6 +14,9 @@ test_hosted_surface_presenter_rejects_uninitialized_operations :: proc(t: ^testi
 	testing.expect(t, !hosted_surface_presenter_has_in_flight(&presenter))
 	testing.expect(t, hosted_surface_presenter_resize(&presenter, 640, 480, 640, 480, 1) == .Invalid_Input)
 	testing.expect(t, hosted_surface_presenter_set_visible(&presenter, false) == .Invalid_Input)
+	testing.expect(t, hosted_surface_presenter_request_repaint(&presenter) == .Invalid_Input)
+	_, _, _, visibility_ok := hosted_surface_presenter_visibility(&presenter)
+	testing.expect(t, !visibility_ok)
 	testing.expect(t, hosted_surface_presenter_destroy(&presenter))
 }
 

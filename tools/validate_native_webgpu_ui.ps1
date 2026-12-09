@@ -13,9 +13,22 @@ Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
-Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @'
+$NativeUiReferences = @('System.Drawing')
+if ($PSVersionTable.PSEdition -eq 'Core') {
+    # Add-Type's explicit-reference mode in PowerShell 7 does not include its
+    # default framework references. Resolve Bitmap's implementation assembly
+    # and pass the managed assemblies already loaded by the host runtime.
+    $DrawingAssemblyPath = [System.Drawing.Bitmap].Assembly.Location
+    $NativeUiReferences = [AppDomain]::CurrentDomain.GetAssemblies() |
+        Where-Object { -not $_.IsDynamic -and $_.Location } |
+        ForEach-Object { $_.Location }
+    if ($NativeUiReferences -notcontains $DrawingAssemblyPath) {
+        $NativeUiReferences += $DrawingAssemblyPath
+    }
+    $NativeUiReferences = @($NativeUiReferences | Sort-Object -Unique)
+}
+Add-Type -ReferencedAssemblies $NativeUiReferences -TypeDefinition @'
 using System;
-using System.Collections.Generic;
 using System.Text;
 using System.Runtime.InteropServices;
 public static class NativeWebGpuUiValidation {
@@ -31,7 +44,6 @@ public static class NativeWebGpuUiValidation {
     [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hwnd, int command);
     [DllImport("user32.dll")] private static extern bool AttachThreadInput(uint attach, uint attachTo, bool value);
-    [DllImport("kernel32.dll")] private static extern uint GetCurrentThreadId();
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hwnd, uint msg, UIntPtr wparam, IntPtr lparam);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hwnd, IntPtr after, int x, int y, int cx, int cy, uint flags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
@@ -67,13 +79,13 @@ public static class NativeWebGpuUiValidation {
     const uint KEYEVENTF_UNICODE = 0x0004;
 
     public static uint SendUnicode(string text) {
-        var inputs = new List<INPUT>();
+        var inputs = new INPUT[text.Length * 2];
+        var index = 0;
         foreach (char ch in text) {
-            inputs.Add(KeyInput(ch, KEYEVENTF_UNICODE));
-            inputs.Add(KeyInput(ch, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP));
+            inputs[index++] = KeyInput(ch, KEYEVENTF_UNICODE);
+            inputs[index++] = KeyInput(ch, KEYEVENTF_UNICODE | KEYEVENTF_KEYUP);
         }
-        var array = inputs.ToArray();
-        return SendInput((uint)array.Length, array, Marshal.SizeOf(typeof(INPUT)));
+        return SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
     }
 
     static INPUT KeyInput(char ch, uint flags) {
@@ -93,13 +105,16 @@ public static class NativeWebGpuUiValidation {
     }
 
     public static IntPtr[] WindowsForProcess(int processId) {
-        var result = new List<IntPtr>();
+        var result = new IntPtr[256];
+        var count = 0;
         EnumWindows(delegate(IntPtr hwnd, IntPtr data) {
             uint pid; GetWindowThreadProcessId(hwnd, out pid);
-            if (pid == processId) result.Add(hwnd);
+            if (pid == processId && count < result.Length) result[count++] = hwnd;
             return true;
         }, IntPtr.Zero);
-        return result.ToArray();
+        var windows = new IntPtr[count];
+        Array.Copy(result, windows, count);
+        return windows;
     }
 
     public static IntPtr FirstSdlWindow(int processId, IntPtr exclude) {
@@ -119,20 +134,20 @@ public static class NativeWebGpuUiValidation {
         return new int[] { r.Left, r.Top, r.Right - r.Left, r.Bottom - r.Top };
     }
 
-    // SetForegroundWindow is cooperative; attach to the current foreground
-    // thread so scripted runs are not defeated by a terminal or another app
-    // holding activation.
+    // SetForegroundWindow is cooperative. Temporarily attach the foreground
+    // and target window input queues so the target can be activated without
+    // leaving the application's UI thread joined to the runner.
     public static bool ForceForeground(IntPtr hwnd) {
         IntPtr foreground = GetForegroundWindow();
-        uint foregroundPid;
+        uint foregroundPid, targetPid;
         uint foregroundThread = foreground != IntPtr.Zero ? GetWindowThreadProcessId(foreground, out foregroundPid) : 0;
-        uint currentThread = GetCurrentThreadId();
-        bool attached = foregroundThread != 0 && foregroundThread != currentThread &&
-            AttachThreadInput(foregroundThread, currentThread, true);
+        uint targetThread = hwnd != IntPtr.Zero ? GetWindowThreadProcessId(hwnd, out targetPid) : 0;
+        bool attached = foregroundThread != 0 && targetThread != 0 && foregroundThread != targetThread &&
+            AttachThreadInput(foregroundThread, targetThread, true);
         ShowWindow(hwnd, 9);
         BringWindowToTop(hwnd);
         SetForegroundWindow(hwnd);
-        if (attached) { AttachThreadInput(foregroundThread, currentThread, false); }
+        if (attached) { AttachThreadInput(foregroundThread, targetThread, false); }
         return GetForegroundWindow() == hwnd;
     }
 
@@ -159,6 +174,7 @@ $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $logPath = Join-Path $OutputDir "$Backend-$stamp.log"
 $checks = New-Object System.Collections.Generic.List[object]
 $script:log = New-Object System.Collections.Generic.List[string]
+$script:keyboardFocusUnavailable = $false
 
 function Log([string]$text) {
     $script:log.Add($text)
@@ -168,6 +184,28 @@ function Log([string]$text) {
 function Record([string]$name, [string]$status, [string]$detail) {
     $checks.Add([pscustomobject]@{ Name = $name; Status = $status; Detail = $detail })
     Log ("[{0}] {1}: {2}" -f $status, $name, $detail)
+}
+
+function Stop-InteractiveValidation([string]$reason) {
+    foreach ($name in @(
+        'physical clear (Ctrl+A, Backspace)',
+        'physical keyboard text input',
+        'unicode codepoint input (SendInput, not IME composition)',
+        'Tab keyboard navigation',
+        'Shift+Tab reverse navigation',
+        'UIA Invoke (Increment) updates status',
+        'UIA Invoke (wake) delivers wake callback',
+        'auxiliary window keyboard activation',
+        'auxiliary window open',
+        'auxiliary window resize',
+        'primary state preserved after auxiliary lifecycle'
+    )) { Record $name 'UNTESTED' $reason }
+    Record 'clipboard shortcuts' 'UNTESTED' $reason
+    Record 'IME composition' 'UNTESTED' $reason
+    [void][NativeWebGpuUiValidation]::PostMessage($main, 0x0010, [UIntPtr]::Zero, [IntPtr]::Zero)
+    $exited = $process.WaitForExit(8000)
+    Record 'window close and process exit' ($(if ($exited -and $process.ExitCode -eq 0) { 'PASS' } else { 'FAIL' })) `
+        "exited=$exited code=$(if ($exited) { $process.ExitCode } else { '<running>' })"
 }
 
 function Wait-Until([scriptblock]$predicate, [int]$timeoutMs = 5000) {
@@ -253,7 +291,9 @@ try {
     Record 'main window created' 'PASS' "hwnd=$main title='$([NativeWebGpuUiValidation]::TitleOf($main))' class=$([NativeWebGpuUiValidation]::ClassOf($main))"
 
     $focused = Wait-Until { [NativeWebGpuUiValidation]::ForceForeground($main) } 8000
-    Record 'window focus' ($(if ($focused) { 'PASS' } else { 'FAIL' })) "foreground=$focused"
+    $script:keyboardFocusUnavailable = -not $focused
+    Record 'window focus' ($(if ($focused) { 'PASS' } else { 'UNTESTED' })) `
+        $(if ($focused) { 'foreground=true' } else { 'Windows did not grant foreground activation to this automation process' })
 
     $mainRoot = [System.Windows.Automation.AutomationElement]::FromHandle($main)
     $treePath = Join-Path $OutputDir "$Backend-uia-initial.txt"
@@ -290,10 +330,21 @@ try {
     if ($hasText) { $textRun = $textPattern.DocumentRange.GetText(-1) }
     Record 'TextPattern' ($(if ($hasText) { 'PASS' } else { 'UNTESTED' })) "text='$textRun'"
 
+    if (-not $focused) {
+        Record 'UIA SetFocus on text field' 'UNTESTED' 'the parent window is not foreground; keyboard focus cannot be verified'
+        Stop-InteractiveValidation 'foreground activation unavailable; interaction checks require a focused native window'
+        exit 2
+    }
+
     $initial = $valuePattern.Current.Value
     $edit.SetFocus()
     $focusOk = Wait-Until { [System.Windows.Automation.AutomationElement]::FocusedElement.Current.Name -eq 'Try native text input' } 3000
     Record 'UIA SetFocus on text field' ($(if ($focusOk) { 'PASS' } else { 'FAIL' })) "focused=$focusOk"
+    if (-not $focusOk) {
+        $script:keyboardFocusUnavailable = $true
+        Stop-InteractiveValidation 'UIA could not focus the text field; keyboard and lifecycle checks skipped'
+        exit 2
+    }
 
     # Clear through a physical Ctrl+A/Backspace, then type plain ASCII.
     [System.Windows.Forms.SendKeys]::SendWait('^a')
@@ -376,7 +427,7 @@ try {
     $openButton = Find-ElementByName $mainRoot 'Open auxiliary window' ([System.Windows.Automation.ControlType]::Button)
     $openedByKeyboard = $false
     $reachedOpen = $false
-    if ($null -ne $openButton) {
+    if ($null -ne $openButton -and $focusOk) {
         $edit.SetFocus()
         Start-Sleep -Milliseconds 150
         for ($i = 0; $i -lt 6; $i++) {
@@ -391,6 +442,8 @@ try {
             [System.Windows.Forms.SendKeys]::SendWait(' ')
             $openedByKeyboard = Wait-Until { [NativeWebGpuUiValidation]::FirstSdlWindow($process.Id, $main) -ne [IntPtr]::Zero } 5000
         }
+    } elseif ($null -ne $openButton) {
+        Record 'auxiliary window keyboard activation' 'UNTESTED' 'foreground activation unavailable; will use UIA Invoke'
     }
     $openPath = "keyboard Space after Tab (reachedOpen=$reachedOpen)"
     if (-not $openedByKeyboard -and $null -ne $openButton) {
@@ -445,7 +498,8 @@ try {
 
     # Application text must survive the auxiliary-window lifecycle.
     $textSurvived = $valuePattern.Current.Value -eq 'Native input ok'
-    Record 'primary state preserved after auxiliary lifecycle' ($(if ($textSurvived) { 'PASS' } else { 'FAIL' })) "value='$($valuePattern.Current.Value)'"
+    Record 'primary state preserved after auxiliary lifecycle' ($(if ($textSurvived) { 'PASS' } else { 'FAIL' })) `
+        "expected='Native input ok' value='$($valuePattern.Current.Value)'"
 
     $mainRoot = [System.Windows.Automation.AutomationElement]::FromHandle($main)
     $finalTree = Join-Path $OutputDir "$Backend-uia-final.txt"
@@ -479,8 +533,10 @@ try {
     Log 'SUMMARY'
     $checks | ForEach-Object { Log ("{0,-8} {1} -- {2}" -f $_.Status, $_.Name, $_.Detail) }
     $failures = @($checks | Where-Object { $_.Status -eq 'FAIL' }).Count
+    $unverifiedInput = @($checks | Where-Object { $_.Status -eq 'UNTESTED' -and $_.Name -match 'keyboard|physical clear|physical text|unicode codepoint' }).Count
     Log "failures=$failures"
+    Log "unverified_input_checks=$unverifiedInput"
     Set-Content -LiteralPath $logPath -Value $script:log -Encoding UTF8
     Log "log=$logPath"
-    exit $(if ($failures -gt 0) { 1 } else { 0 })
+    exit $(if ($failures -gt 0) { 1 } elseif ($script:keyboardFocusUnavailable) { 2 } else { 0 })
 }

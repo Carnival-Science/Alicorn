@@ -201,22 +201,25 @@ class ConsumerSelectionTests(unittest.TestCase):
                 "examples/12_custom_segmented_control",
             ):
                 (root / directory).mkdir(parents=True, exist_ok=True)
-            (root / "LICENSE").write_text("license\n", encoding="utf-8")
-            (root / "README.md").write_text("maintainer readme\n", encoding="utf-8")
-            (root / "docs/consumer.md").write_text("consumer quick start\n", encoding="utf-8")
-            (root / "docs/component-authoring.md").write_text("component contract\n", encoding="utf-8")
-            (root / ".agents/skills/alicorn-odin-ui/SKILL.md").write_text("versioned skill\n", encoding="utf-8")
-            (root / "ui/ui.odin").write_text("package ui\n", encoding="utf-8")
-            (root / "runtime/value.odin").write_text("package runtime\n", encoding="utf-8")
-            (root / "runtime/value_test.odin").write_text("package runtime\n", encoding="utf-8")
-            (root / "testui/testui.odin").write_text("package testui\n", encoding="utf-8")
-            (root / "examples/12_custom_segmented_control/README.md").write_text("complete example\n", encoding="utf-8")
-            (root / "examples/12_custom_segmented_control/main.odin").write_text("package main\n", encoding="utf-8")
-            (root / "examples/12_custom_segmented_control/main_test.odin").write_text("package main\n", encoding="utf-8")
+            (root / "LICENSE").write_bytes(b"license\n")
+            (root / "README.md").write_bytes(b"maintainer readme\n")
+            # Keep the archive fixture byte-identical across Windows and Unix;
+            # Path.write_text() translates LF to CRLF on Windows by default.
+            (root / "docs/consumer.md").write_bytes(b"consumer quick start\n")
+            (root / "docs/component-authoring.md").write_bytes(b"component contract\n")
+            (root / ".agents/skills/alicorn-odin-ui/SKILL.md").write_bytes(b"versioned skill\n")
+            (root / "ui/ui.odin").write_bytes(b"package ui\n")
+            (root / "runtime/value.odin").write_bytes(b"package runtime\n")
+            (root / "runtime/value_test.odin").write_bytes(b"package runtime\n")
+            (root / "testui/testui.odin").write_bytes(b"package testui\n")
+            (root / "examples/12_custom_segmented_control/README.md").write_bytes(b"complete example\n")
+            (root / "examples/12_custom_segmented_control/main.odin").write_bytes(b"package main\n")
+            (root / "examples/12_custom_segmented_control/main_test.odin").write_bytes(b"package main\n")
 
             subprocess.run(["git", "init", "--quiet", str(root)], check=True)
             subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
             subprocess.run(["git", "-C", str(root), "config", "user.name", "Consumer Test"], check=True)
+            subprocess.run(["git", "-C", str(root), "config", "core.autocrlf", "false"], check=True)
             subprocess.run(["git", "-C", str(root), "add", "."], check=True)
             subprocess.run(["git", "-C", str(root), "commit", "--quiet", "-m", "fixture"], check=True)
             revision = subprocess.run(

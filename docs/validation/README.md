@@ -5,6 +5,45 @@ runbooks. Dated investigation snapshots and superseded reports are in the
 [archive](../archive/README.md); their historical status should not be read as
 the current project status.
 
+- [Physical macOS occlusion retest — PR #282 head `f5353de` (2026-12-09)](webgpu-macos-occlusion-retest-2026-12-09.md)
+  — packaged Example 16 on a MacBook Air M1 (macOS 27.2.1) through hide,
+  minimize, cover, Space and full-screen transitions, live resize, input and
+  Close; the frame returned every time, the adapter is Metal on the Apple M1,
+  and the stdout, adapter line and F12 bundles are saved. A true Dock click,
+  Cmd+Tab and fn+F12 were substituted, then repeated by hand and reported as
+  passing with no black window.
+- [WebGPU Windows Phase 4 live interaction and clean-machine simulation (2026-12-08)](webgpu-windows-phase4-live-and-clean-2026-12-08.md)
+  - synthetic per-monitor DPI transitions, scripted live border resize on
+  D3D12 and Vulkan, active-motion minimize/restore with no catch-up storm, a
+  stripped-environment package launch with a live module audit, and the
+  remaining device-loss and true-clean-machine limits.
+- [Punks full-track audio through the WebGPU renderer — Windows (2026-12-07)](punks-webgpu-full-track-windows-2026-12-07.md)
+  — a 32.27-second WAV played to natural end on PR #282 head `a153851` with
+  both hosted Vulkan and D3D12; Punks' own audio session meter was nonzero
+  throughout playback and zero after it, the UI advanced its playhead and
+  returned to idle at 0:00, and the process exited cleanly. The report records
+  the session-meter proxy and the fact that audible sound was not heard by a
+  person.
+- [WebGPU cross-platform hosted checks (2026-12-03)](webgpu-ci-crossplatform-2026-12-03.md)
+  — green Windows D3D12, macOS Metal, Chromium browser-feasibility, packaging,
+  and icon-reproducibility workflows for migration candidate `f3260f1`, with
+  the physical-device and clean-machine limits called out.
+- [WebGPU hosted checks for merged candidate (2026-12-03)](webgpu-ci-merged-candidate-2026-12-03.md)
+  — all five hosted workflows passed for `da334ba`, after integrating latest
+  master; platform and consumer limitations remain explicit.
+- [Punks WebGPU consumer follow-up — Windows (2026-12-03)](punks-webgpu-consumer-windows-2026-12-03.md)
+  — the local Punks WebGPU candidate builds with pinned Odin and its
+  fixture-backed Vulkan listing smoke passes; visible waveform rendering and
+  playback were verified separately. Full-track playback at natural end of
+  file is now recorded in the
+  [2026-12-07 full-track follow-up](punks-webgpu-full-track-windows-2026-12-07.md).
+- [WebGPU migration branch integration — Windows (2026-12-03)](webgpu-migration-merge-windows-2026-12-03.md)
+  — latest `origin/master` integration, pinned-toolchain full-suite and Punks
+  smoke, and remaining hosted/physical acceptance limits.
+- [PR #282 integration candidate (2026-12-08)](webgpu-integration-pr282-2026-12-08.md)
+  — merge with current `master`, pinned Windows suite and targeted smokes, and
+  the gaps carried into #211.
+
 ## Current acceptance and platform limits
 
 - [Issue #216 component-authoring skill and matched trials (2026-12-02)](issue-216-authoring-trial/README.md)
@@ -307,6 +346,8 @@ slice's method, fixtures, and limits.
 - [macOS Apple Silicon hardware validation](hardware-validation-macos.md) —
   physical Metal adapter checks, Retina/mixed-scale steps, the shared-dylib
   link contract, and the evidence template.
+- [macOS occlusion retest for PR #282](webgpu-macos-occlusion-retest-runbook.md)
+  — exact build, launch and report steps for the hidden/covered window repaint.
 - [Linux hardware validation](hardware-validation-linux.md) — physical Vulkan
   adapter checks, Wayland and X11 passes, fractional scaling, and the evidence
   template.

@@ -280,6 +280,17 @@ hosted_surface_presenter_resize :: proc(
 	return .Ok
 }
 
+// hosted_surface_presenter_visibility reports the independently tracked surface
+// state. Diagnostics record it so a capture can distinguish "the application
+// suspended presentation" from "the compositor lost the drawable".
+hosted_surface_presenter_visibility :: proc(
+	presenter: ^Hosted_Surface_Presenter,
+) -> (visible, drawable, device_lost: bool, ok: bool) {
+	state := hosted_surface_state(presenter)
+	if state == nil { return }
+	return state.visible, state.drawable, state.device_lost, true
+}
+
 // hosted_surface_presenter_metrics reports the currently configured drawable
 // dimensions and presentation scales. Hosts and transition fixtures use it to
 // assert that a DPI adoption reconfigured the surface before the next frame.
@@ -310,6 +321,33 @@ hosted_surface_presenter_set_visible :: proc(
 		return .Invalid_Input
 	}
 	if visible && state.drawable && state.wake != nil { state.wake(state.wake_data) }
+	return .Ok
+}
+
+// hosted_surface_presenter_request_repaint asks for one retained presentation
+// without rebuilding the application description. A demand-driven host reports
+// No_Frame once its last frame is acknowledged, so it presents nothing when the
+// platform invalidates the drawable on its own - a window becoming visible,
+// un-occluded, or restored. macOS drops CAMetalLayer drawable contents in those
+// transitions and only asks for a redraw with SDL_EVENT_WINDOW_EXPOSED, so the
+// host must republish the display it already owns. The reference SDL_GPU host
+// repaints every renderable turn and needs no equivalent call.
+hosted_surface_presenter_request_repaint :: proc(
+	presenter: ^Hosted_Surface_Presenter,
+) -> Hosted_Surface_Result {
+	state := hosted_surface_state(presenter)
+	if state == nil { return .Invalid_Input }
+	if state.device_lost { return .Suspended }
+	if state.configuration.width == 0 || state.configuration.height == 0 { return .Suspended }
+	if status := alicorn.hosted_runtime_request_presentation(
+		state.hosted, "host surface needs retained repaint",
+	); status != .Ok {
+		return .Invalid_Input
+	}
+	// The host loop is blocked in its event wait with a settled deadline. Wake it
+	// so the repaint is presented on the next turn instead of waiting for
+	// unrelated input.
+	if state.wake != nil { state.wake(state.wake_data) }
 	return .Ok
 }
 

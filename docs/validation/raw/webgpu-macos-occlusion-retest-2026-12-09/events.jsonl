@@ -1,0 +1,2 @@
+{"schema":1,"timestamp_utc":"20261209T185050.200Z","monotonic_ns":1289997041,"thread_id":26714666,"source":"alicorn","event":"session.started","request_id":0}
+{"schema":1,"timestamp_utc":"20261209T185827.981Z","monotonic_ns":459084320125,"thread_id":26714666,"source":"alicorn","event":"session.ended","request_id":0}

@@ -145,7 +145,7 @@ audio_render :: proc(app: ^Audio_App, ctx: ^ui.UI) {
 				if !found { break }
 				if event.kind == .Key {
 					step := f32(1)
-					
+
 					#partial switch event.key {
 					case .Right, .Up: app.gain += step
 					case .Left, .Down: app.gain -= step

@@ -1,7 +1,8 @@
 # Issue #142: Bounded visual exits and generation-safe presentation ghosts
 
-**Research date:** 2026-12-02  
-**Source revision:** [`718de61b`](https://github.com/Carnival-Science/Alicorn/commit/718de61b06057dbdb48aed1adbba40ad2000b557) (`master`)  
+**Research date:** 2026-12-02
+
+**Source revision:** [`718de61b`](https://github.com/Carnival-Science/Alicorn/commit/718de61b06057dbdb48aed1adbba40ad2000b557) (`master`)
 **Decision:** NO-GO for a general implementation now. Keep #142 open as a conditional experiment; revisit when a real consumer demonstrates that an exit animation materially improves the application and removes application code.
 
 ## Summary
