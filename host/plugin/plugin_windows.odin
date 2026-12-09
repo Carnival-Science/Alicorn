@@ -25,6 +25,19 @@ PLUGIN_ARROW_CURSOR :: proc() -> win.HCURSOR {
 	return win.LoadCursorW(nil, cstring16(win.MAKEINTRESOURCEW(32512)))
 }
 
+// plugin_cursor maps the runtime's pointer cursor to a standard Windows cursor
+// (IDC_ARROW, IDC_IBEAM, IDC_SIZEWE, IDC_SIZENS).
+plugin_cursor :: proc(kind: alicorn.Cursor_Kind) -> win.HCURSOR {
+	resource: uintptr = 32512
+	switch kind {
+	case .Default: resource = 32512
+	case .Text: resource = 32513
+	case .Resize_Horizontal: resource = 32644
+	case .Resize_Vertical: resource = 32645
+	}
+	return win.LoadCursorW(nil, cstring16(win.MAKEINTRESOURCEW(win.WORD(resource))))
+}
+
 Plugin_Host_Impl :: struct {
 	initialized:       bool,
 	instance:          wgpu.Instance,

@@ -286,6 +286,10 @@ SEMANTIC_REQUEST_QUEUE_CAPACITY :: 256
 Semantic_Snapshot :: struct {
 	revision: u64,
 	keyboard_focus: Semantic_ID,
+	// keyboard_focus_indicator_hidden is true when the focused entity is a
+	// Text_Field that draws focus through its content; a host that draws its
+	// own focus marker omits it.
+	keyboard_focus_indicator_hidden: bool,
 	nodes: [dynamic]Semantic_Node,
 	allocator: mem.Allocator,
 }
@@ -889,9 +893,19 @@ semantic_update_since :: proc(rt: ^Runtime, from_revision: u64) -> Semantic_Upda
 	return Semantic_Update_View{from_revision=from_revision, to_revision=rt.semantic_revision, requires_snapshot=true}
 }
 
+// semantic_keyboard_focus_indicator_hidden reports whether the keyboard-focused
+// semantic entity belongs to a field that shows focus through its content.
+semantic_keyboard_focus_indicator_hidden :: proc(rt: ^Runtime) -> bool {
+	entity, found := rt.semantic_entities[rt.semantic_keyboard_focus]
+	if !found || entity.node.visual_node == 0 { return false }
+	node, node_found := rt.nodes[entity.node.visual_node]
+	return node_found && node.kind == .Text_Field && node.text_field_focus_content
+}
+
 semantic_snapshot :: proc(rt: ^Runtime, allocator := context.allocator) -> Semantic_Snapshot {
 	if rt == nil { return Semantic_Snapshot{allocator=allocator} }
 	result := Semantic_Snapshot{revision=rt.semantic_revision, keyboard_focus=rt.semantic_keyboard_focus, allocator=allocator}
+	result.keyboard_focus_indicator_hidden = semantic_keyboard_focus_indicator_hidden(rt)
 	result.nodes = make([dynamic]Semantic_Node, 0, len(rt.semantic_entities), allocator=allocator)
 	for _, entity in rt.semantic_entities {
 		node := entity.node
@@ -965,6 +979,7 @@ semantic_snapshot_bounded :: proc(
 	}
 	result.revision = rt.semantic_revision
 	result.keyboard_focus = rt.semantic_keyboard_focus
+	result.keyboard_focus_indicator_hidden = semantic_keyboard_focus_indicator_hidden(rt)
 	result.nodes = selected
 	for i in 0..<len(result.nodes) {
 		node := &result.nodes[i]

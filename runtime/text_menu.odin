@@ -139,6 +139,28 @@ text_menu_labels :: proc(rt: ^Runtime, command: Text_Menu_Command) -> (label, sh
 	return "", ""
 }
 
+// text_menu_state_part draws one row-state wash across the row, shown by the
+// owner's state through the retained visual-part mechanism.
+TEXT_MENU_ROW_PADDING :: f32(7)
+
+@(private)
+text_menu_state_part :: proc(ui: ^UI, owner: Node_ID, key: u64, role: Style_Color_Role, alpha: f32, visibility: Visual_Part_Visibility, label: string) {
+	wash := style_color(ui, role)
+	wash.a = alpha
+	// Placement is relative to the row's content box, which its padding insets, so
+	// the wash starts at minus that padding and spans the whole row.
+	rt := ui.runtime
+	row_width := rt.context_menu.preferred_width - 2*rt.context_menu.padding
+	part := surface_begin(ui, surface_core_color_role(.Subtle_Surface), key=key_u64(key+10),
+		style=layout_style(width=row_width, height=rt.context_menu.item_height),
+		shape=Surface_Shape{kind=.Rounded_Rectangle, corner_radius=4},
+		fill=wash, label=label)
+	if part == 0 { return }
+	surface_end(ui)
+	_ = position_child(ui, part, positioned(-TEXT_MENU_ROW_PADDING, -TEXT_MENU_ROW_PADDING))
+	_ = visual_part_attach(ui, part, owner, visual_part_core(.Overlay), visibility)
+}
+
 @(private)
 text_menu_item :: proc(ui: ^UI, node: ^Node, command: Text_Menu_Command) {
 	rt := ui.runtime
@@ -148,16 +170,27 @@ text_menu_item :: proc(ui: ^UI, node: ^Node, command: Text_Menu_Command) {
 		ui,
 		label,
 		key=key_pair(0x5445_5854_4D45_4E55, u64(command)+1),
-		style=layout_style(.Row, height=rt.context_menu.item_height, padding=7, gap=12, align=.Center),
+		style=layout_style(.Row, height=rt.context_menu.item_height, padding=TEXT_MENU_ROW_PADDING, gap=12, align=.Center),
 		state=Button_State{disabled=!enabled},
 		variant=.Quiet,
 		presentation=.Custom,
 	)
 	if id == 0 { return }
 	rt.text_menu.items[command] = id
-	if rt.focused == id {
+	keyboard_active := rt.focused == id
+	if keyboard_active {
 		pending := &rt.pending[len(rt.pending)-1]
 		if pending.kind == .Description && pending.description.id == id { pending.description.selected = true }
+	}
+	// A Custom button paints nothing itself, so its state is drawn by overlay
+	// parts that wear the field's theme, with the same colours the Quiet button
+	// recipe gives ordinary menu and list rows: an accent wash for hover and for
+	// the keyboard-active row, and the Border colour while pressed. A disabled
+	// row is inert and gets none.
+	if enabled {
+		if keyboard_active { text_menu_state_part(ui, id, 1, .Accent, 0.18, .Always, "text menu active row") }
+		text_menu_state_part(ui, id, 2, .Accent, 0.16, .Owner_Hovered, "text menu hover")
+		text_menu_state_part(ui, id, 3, .Border, 1, .Owner_Pressed, "text menu pressed")
 	}
 	ink := style_color(ui, .Text if enabled else .Muted_Text)
 	_ = text(ui, label, key=key_u64(1), style=layout_style(.Row, grow=1), color=ink)

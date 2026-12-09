@@ -18,6 +18,26 @@ foreign runtimeobject {
 	WindowsDeleteString  :: proc "system" (value: rawptr) -> win.HRESULT ---
 }
 
+foreign import user32_caret "system:User32.lib"
+foreign user32_caret {
+	GetCaretBlinkTime :: proc "system" () -> win.UINT ---
+}
+
+WIN32_CARET_BLINK_INFINITE :: win.UINT(0xFFFFFFFF)
+
+// native_caret_blink_apply gives the runtime the user's caret blink time
+// (Settings > Accessibility > Text cursor on newer Windows, or the Control
+// Panel keyboard setting). GetCaretBlinkTime is the time between phase flips, which
+// is the runtime's half period; INFINITE means the user turned blinking off.
+native_caret_blink_apply :: proc(rt: ^alicorn.Runtime) {
+	cycle_ms := GetCaretBlinkTime()
+	if cycle_ms == WIN32_CARET_BLINK_INFINITE {
+		alicorn.text_caret_blink_configure(rt, 0, false)
+	} else if cycle_ms != 0 {
+		alicorn.text_caret_blink_configure(rt, u64(cycle_ms) * 1_000_000, true)
+	}
+}
+
 WIN32_APPEARANCE_SUBCLASS_ID :: win.UINT_PTR(0x414C49434F524E01)
 WIN32_APPEARANCE_REFRESH_MESSAGE :: win.UINT(0x84C1)
 WIN32_HCF_HIGHCONTRASTON :: win.DWORD(0x00000001)
@@ -301,6 +321,7 @@ native_appearance_monitor_init :: proc(
 	host_waker: ^Native_Host_Event_Waker,
 	rt: ^alicorn.Runtime,
 ) -> bool {
+	native_caret_blink_apply(rt)
 	if monitor == nil || window == nil { return false }
 	sync.atomic_store(&monitor.active, 1)
 	monitor.host_waker = host_waker

@@ -345,6 +345,7 @@ inspector_overlay_node_lines :: proc(inspected: ^Runtime, id: Node_ID, allocator
 		case .Owner_Hovered: state = fmt.tprintf("owner hovered=%t", hovered)
 		case .Owner_Selected_Or_Hovered: state = fmt.tprintf("owner selected=%t hovered=%t", node.selected, hovered)
 		case .Owner_Not_Hovered: state = fmt.tprintf("owner hovered=%t", hovered)
+		case .Owner_Pressed: state = fmt.tprintf("owner pressed=%t", node.pressed)
 		case .Owner_Focus_Visible: state = fmt.tprintf("owner focused=%t keyboard-visible=%t", inspected.focused == id, inspected.focus_visible)
 		}
 		append(&lines, fmt.tprintf("visual child: node=%d identity=%s hash=%d owner=%d component=%s visibility=%s (%s) reveal-on-direct-hover=%t visible=%t",

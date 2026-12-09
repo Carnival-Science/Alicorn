@@ -458,7 +458,7 @@ plugin_editor_wndproc :: proc "system" (
 		return PLUGIN_DLGC_WANTARROWS | PLUGIN_DLGC_WANTTAB |
 			PLUGIN_DLGC_WANTALLKEYS | PLUGIN_DLGC_WANTCHARS
 	case win.WM_SETCURSOR:
-		_ = win.SetCursor(PLUGIN_ARROW_CURSOR())
+		_ = win.SetCursor(plugin_cursor(alicorn.hosted_runtime_pointer_cursor(&editor.hosted)))
 		return 1
 	case PLUGIN_WAKE_MESSAGE:
 		_ = alicorn.hosted_runtime_deliver_wake(&editor.hosted)

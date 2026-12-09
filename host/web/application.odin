@@ -40,6 +40,8 @@ Browser_Application :: struct {
 	initialized: bool,
 	input_detached: bool,
 	presenter_device_lost: bool,
+	cursor_kind: alicorn.Cursor_Kind,
+	cursor_known: bool,
 }
 
 Browser_Canvas_Metrics :: struct {
@@ -281,6 +283,26 @@ browser_application_resize :: proc(application: ^Browser_Application) -> Browser
 	)
 }
 
+// browser_cursor_css maps the runtime's cursor to the canvas's CSS cursor.
+browser_cursor_css :: proc(kind: alicorn.Cursor_Kind) -> string {
+	switch kind {
+	case .Default: return "default"
+	case .Text: return "text"
+	case .Resize_Horizontal: return "ew-resize"
+	case .Resize_Vertical: return "ns-resize"
+	}
+	return "default"
+}
+
+// browser_application_update_cursor sets the canvas cursor when the runtime's
+// pointer cursor changes.
+browser_application_update_cursor :: proc(application: ^Browser_Application) {
+	kind := alicorn.hosted_runtime_pointer_cursor(&application.hosted)
+	if application.cursor_known && application.cursor_kind == kind { return }
+	js.set_element_style(application.canvas_id, "cursor", browser_cursor_css(kind))
+	application.cursor_kind, application.cursor_known = kind, true
+}
+
 // Step the retained Runtime and perform at most one presentation attempt. The
 // caller passes next_wake_ns and has_more_work to its demand-driven scheduler.
 browser_application_step :: proc(application: ^Browser_Application, now_ns: u64) -> Browser_Application_Step {
@@ -305,6 +327,7 @@ browser_application_step :: proc(application: ^Browser_Application, now_ns: u64)
 		}
 	}
 	browser_input_update_text_input_area(&application.input)
+	browser_application_update_cursor(application)
 	if application.accessibility.initialized {
 		application.accessibility.show_focus = application.input.keyboard_modality
 		_ = browser_accessibility_sync(&application.accessibility)

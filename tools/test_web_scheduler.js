@@ -198,6 +198,30 @@ function testInitiallyHiddenHostDoesNotScheduleUntilVisible() {
 	scheduler.dispose();
 }
 
+// A step's clock is the frame start, so a frame that runs long can pass a
+// deadline the step reported (a caret blink half a period away, for example).
+// The scheduler wakes again at once instead of going idle with that work unrun.
+function testDeadlinePassedDuringTheFrameWakesAgain() {
+	const host = fakeHost();
+	let steps = 0;
+	let idle = 0;
+	const scheduler = schedulerFor(host, () => {
+		steps++;
+		host.advance(20_000_000);
+		return { hasMoreWork: false, nextWakeNs: steps === 1 ? 10_000_000n : 0n };
+	}, () => idle++);
+	scheduler.wake();
+	host.runFrame(0);
+	assert.equal(steps, 1);
+	assert.equal(idle, 0, "a due deadline is not idle");
+	assert.equal(host.timers.size, 0);
+	assert.equal(host.frames.size, 1, "the next frame is requested");
+	host.runFrame();
+	assert.equal(steps, 2);
+	assert.equal(idle, 1, "with nothing left the scheduler idles");
+	scheduler.dispose();
+}
+
 for (const test of [
 	testWakeCoalescesAndIdleQuiesces,
 	testWorkRequestsOnlyTheNextFrame,
@@ -207,6 +231,7 @@ for (const test of [
 	testWakeDuringStepIsNotLost,
 	testLongDeadlineUsesClampedTimeoutAndRearms,
 	testInitiallyHiddenHostDoesNotScheduleUntilVisible,
+	testDeadlinePassedDuringTheFrameWakesAgain,
 ]) {
 	test();
 	console.log(`PASS ${test.name}`);

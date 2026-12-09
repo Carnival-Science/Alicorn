@@ -75,6 +75,28 @@ Text_Field_Response :: struct {
 // The pointer is used only during this call. Committed native edits are copied
 // into the buffer on its next description; IME preedit remains runtime-owned
 // transient state. The caller may use changed to update dependent app state.
+// Text_Field_Focus_Visual selects how a focused Text_Field shows focus.
+// Outline is the default focus ring. Content delegates the indication to the
+// field's own content (the caret) and to the surrounding surface, for a search
+// field that sits inside a larger panel. Keyboard, semantic and accessibility
+// focus are unchanged; only the drawn ring, on the canvas and in a browser
+// host's DOM marker, is omitted.
+Text_Field_Focus_Visual :: enum u8 { Outline, Content }
+
+// text_field_focus_visual sets the focus presentation of a field emitted in
+// the current description.
+text_field_focus_visual :: proc(ui: ^UI, id: Node_ID, visual: Text_Field_Focus_Visual) -> bool {
+	if ui == nil || ui.runtime == nil || !ui.runtime.frame_open || id == 0 { return false }
+	rt := ui.runtime
+	for index := len(rt.pending)-1; index >= 0; index -= 1 {
+		item := &rt.pending[index]
+		if item.kind != .Description || item.description.id != id { continue }
+		item.description.text_field_focus_content = visual == .Content
+		return true
+	}
+	return false
+}
+
 text_field_controlled :: proc(
 	ui: ^UI,
 	buffer: ^Text_Field_Buffer,

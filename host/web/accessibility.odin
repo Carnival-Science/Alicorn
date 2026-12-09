@@ -148,7 +148,7 @@ browser_accessibility_payload_build :: proc(
 	payload = Browser_Accessibility_Payload{
 		root=root_id,
 		revision=snapshot.revision,
-		show_focus=show_focus,
+		show_focus=show_focus && !snapshot.keyboard_focus_indicator_hidden,
 		viewport_width=max(viewport_width, 0),
 		viewport_height=max(viewport_height, 0),
 		nodes=make([dynamic]Browser_Accessibility_Node_View, 0, min(len(snapshot.nodes), BROWSER_ACCESSIBILITY_MAX_NODES), allocator=allocator),

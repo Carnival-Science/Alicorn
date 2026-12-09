@@ -143,6 +143,7 @@ description_hash :: proc(
 	h = hash_mix(h, d.paint_value)
 	h = hash_mix(h, u64(d.text_input_target ? 1 : 0))
 	h = hash_mix(h, u64(d.text_menu_suppressed ? 1 : 0))
+	h = hash_mix(h, u64(d.text_field_focus_content ? 1 : 0))
 	h = hash_mix(h, u64(transmute(u32)d.control_value))
 	h = hash_mix(h, u64(transmute(u32)d.control_minimum))
 	h = hash_mix(h, u64(transmute(u32)d.control_maximum))
@@ -619,6 +620,7 @@ copy_node_description :: proc(
 	node.region = d.region
 	node.text_input_target = d.text_input_target
 	node.text_menu_suppressed = d.text_menu_suppressed
+	node.text_field_focus_content = d.text_field_focus_content
 	node.text_interaction = d.text_interaction && d.kind == .Text
 	node.text_interaction_anchor = d.text_interaction_anchor
 	node.text_interaction_focus = d.text_interaction_focus
@@ -873,6 +875,7 @@ description_matches_retained :: proc(
 	if node.region_revision != d.region_revision || node.region != d.region { return false }
 	if node.text_input_target != d.text_input_target { return false }
 	if node.text_menu_suppressed != d.text_menu_suppressed { return false }
+	if node.text_field_focus_content != d.text_field_focus_content { return false }
 	if node.text_selection_background != d.text_selection_background { return false }
 	if node.visual_row_text_node != d.visual_row_text_node ||
 	   node.visual_row_position != d.visual_row_position ||

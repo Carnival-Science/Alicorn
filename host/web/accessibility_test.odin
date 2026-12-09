@@ -196,3 +196,24 @@ test_browser_accessibility_payload_json_is_strict_json :: proc(t: ^testing.T) {
 	testing.expect(t, status == .Success && parse_error == nil,
 		"serialized accessibility payload must parse as strict JSON")
 }
+
+@(test)
+test_browser_focus_marker_is_omitted_for_a_content_focus_field :: proc(t: ^testing.T) {
+	field_id := alicorn.Semantic_ID{namespace=0x42524F5753455201, value=7}
+	snapshot := alicorn.Semantic_Snapshot{revision=3, keyboard_focus=field_id, nodes=make([dynamic]alicorn.Semantic_Node, 0, 1)}
+	defer delete(snapshot.nodes)
+	append(&snapshot.nodes, alicorn.Semantic_Node{
+		id=field_id, role=.Text_Field, label="Search",
+		bounds=alicorn.Rect{x=10, y=10, w=100, h=24}, has_bounds=true,
+	})
+	payload, status := browser_accessibility_payload_build(snapshot, "alicorn-a11y", show_focus=true, viewport_width=300, viewport_height=200)
+	defer delete(payload.nodes)
+	testing.expect(t, status == .Success && payload.show_focus && payload.focus != "",
+		"keyboard focus on an ordinary field shows the host's focus marker")
+	delete(payload.nodes)
+
+	snapshot.keyboard_focus_indicator_hidden = true
+	payload, status = browser_accessibility_payload_build(snapshot, "alicorn-a11y", show_focus=true, viewport_width=300, viewport_height=200)
+	testing.expect(t, status == .Success && !payload.show_focus && payload.focus != "",
+		"a content-focus field keeps its semantic focus but asks the host to draw no marker")
+}

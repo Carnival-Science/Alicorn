@@ -1816,6 +1816,18 @@ field with `ui.text_field(..., context_menu=false)` or
 It needs a host that delivers edits (`ui.run`, the hosted runtimes and `testui`
 do; a bare Runtime does not until `text_field_change_sink_bind`).
 
+The caret of a focused field blinks (`caret_blink_next_deadline`,
+`caret_blink_advance`; hosts include the deadline in their wait, as for
+tooltips). It stays solid while the field has a selection or composition, under
+reduced motion, in an inactive window (`text_caret_blink_set_window_active`), or
+when the platform disables blinking (`text_caret_blink_configure`). The pointer
+shows a text cursor over editable fields and selectable text (`pointer_cursor`;
+hosts apply it). `text_field_focus_visual(ui, node, .Content)` or
+`ui.text_field(..., focus_visual=.Content)` draws no focus ring, focused border
+or browser focus marker for a field whose caret and surrounding panel already
+show focus, such as a palette's search field; keyboard and accessibility focus
+are unchanged.
+
 ### Context menus
 
 `context_menu_open(runtime, anchor, restore_focus_to, width, item_height)` opens

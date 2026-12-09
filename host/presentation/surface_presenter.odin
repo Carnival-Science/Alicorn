@@ -466,6 +466,13 @@ hosted_surface_presenter_step_with_hook :: proc(
 		state.last_sample = timing_sample
 		state.has_last_sample = true
 	}
+	// A caret is first painted by the frame just presented, after the step
+	// computed its deadlines. Ask again now so a newly focused field's blink is
+	// armed before the host goes idle.
+	if caret_deadline := alicorn.caret_blink_next_deadline(state.runtime, now_ns); caret_deadline != 0 &&
+	   (step.next_wake_ns == 0 || caret_deadline < step.next_wake_ns) {
+		step.next_wake_ns = caret_deadline
+	}
 	return
 }
 
