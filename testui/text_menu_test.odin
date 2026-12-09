@@ -183,3 +183,66 @@ test_text_menu_defers_to_composition :: proc(t: ^testing.T) {
 	press(t, &handle, .Context_Menu)
 	testing.expect(t, !alicorn.context_menu_is_open(handle.runtime))
 }
+
+// The menu's rows are Custom buttons, which paint nothing themselves; their
+// hover and pressed washes are visual parts shown by the owner's state.
+@(private="file")
+row_wash :: proc(handle: ^Test_Handle(Edit_App), row: alicorn.Rect, role: alicorn.Style_Color_Role, alpha: f32) -> bool {
+	rt := handle.runtime
+	want := alicorn.style_environment_color(rt, rt.nodes[handle.runtime.focused].style_environment, role)
+	for command in rt.display {
+		color, ok := alicorn.paint_surface_color(command)
+		if !ok || command.bounds.w != row.w || command.bounds.h != row.h || command.bounds.x != row.x || command.bounds.y != row.y { continue }
+		if color.a > alpha-0.01 && color.a < alpha+0.01 && color.r == want.r && color.g == want.g && color.b == want.b { return true }
+	}
+	return false
+}
+
+@(private="file")
+row_bounds :: proc(t: ^testing.T, handle: ^Test_Handle(Edit_App), name: string) -> (bounds: alicorn.Rect, ok: bool) {
+	result := find(handle, Query{role=.Button, name=name, match_role=true, match_name=true})
+	defer destroy_find_result(&result)
+	if !testing.expectf(t, result.match == .Unique, "menu item %s", name) { return {}, false }
+	return handle.runtime.nodes[result.element.visual_node].bounds, true
+}
+
+@(private="file")
+present :: proc(handle: ^Test_Handle(Edit_App)) {
+	// Input may have asked for a description (a press moves focus to the row,
+	// which gives it the keyboard-active wash); complete it, then the paint.
+	_ = describe_once(handle)
+	ui, ready := alicorn.begin_presentation_frame(handle.runtime)
+	if ready { alicorn.end_presentation_frame(&ui) }
+}
+
+@(test)
+test_text_menu_rows_show_hover_and_pressed_washes_and_disabled_rows_stay_inert :: proc(t: ^testing.T) {
+	app: Edit_App
+	fake: Fake_Clipboard
+	handle, ok := menu_open(t, &app, &fake, "alpha beta")
+	if !ok { return }
+	defer edit_close(&handle, &app, &fake)
+	rt := handle.runtime
+	secondary(&handle, &app, 4)
+	testing.expect(t, alicorn.text_menu_is_open(rt))
+
+	select_all, found := row_bounds(t, &handle, "Select All")
+	cut, found_cut := row_bounds(t, &handle, "Cut")
+	if !found || !found_cut { return }
+	present(&handle)
+	testing.expect(t, !row_wash(&handle, select_all, .Accent_Hover, 0.22), "no hover wash before the pointer arrives")
+
+	_ = alicorn.process_pointer(rt, alicorn.Pointer_Event{kind=.Move, x=select_all.x+20, y=select_all.y+select_all.h/2, timestamp_ns=1})
+	present(&handle)
+	testing.expect(t, row_wash(&handle, select_all, .Accent_Hover, 0.22), "an enabled row washes on hover")
+
+	_ = alicorn.process_pointer(rt, alicorn.Pointer_Event{kind=.Down, button=alicorn.POINTER_BUTTON_PRIMARY, x=select_all.x+20, y=select_all.y+select_all.h/2, timestamp_ns=2})
+	present(&handle)
+	testing.expect(t, row_wash(&handle, select_all, .Accent_Pressed, 0.58), "a pressed row shows the pressed colour")
+	_ = alicorn.process_pointer(rt, alicorn.Pointer_Event{kind=.Cancel, x=0, y=0, timestamp_ns=3})
+
+	// Cut is disabled (nothing selected): hovering it changes nothing.
+	_ = alicorn.process_pointer(rt, alicorn.Pointer_Event{kind=.Move, x=cut.x+20, y=cut.y+cut.h/2, timestamp_ns=4})
+	present(&handle)
+	testing.expect(t, !row_wash(&handle, cut, .Accent_Hover, 0.22), "a disabled row stays inert under the pointer")
+}

@@ -6,6 +6,7 @@ import "base:runtime"
 import "core:fmt"
 import "core:time"
 import alicorn "alicorn:runtime"
+import caret_blink_host "alicorn:host/caret_blink"
 import presentation_host "alicorn:host/presentation"
 import win "core:sys/windows"
 import "vendor:wgpu"
@@ -23,6 +24,19 @@ PLUGIN_RECOVERY_TIMEOUT_NS :: u64(5_000_000_000)
 PLUGIN_RETRY_DELAY_NS :: u64(2_000_000)
 PLUGIN_ARROW_CURSOR :: proc() -> win.HCURSOR {
 	return win.LoadCursorW(nil, cstring16(win.MAKEINTRESOURCEW(32512)))
+}
+
+// plugin_cursor maps the runtime's pointer cursor to a standard Windows cursor
+// (IDC_ARROW, IDC_IBEAM, IDC_SIZEWE, IDC_SIZENS).
+plugin_cursor :: proc(kind: alicorn.Cursor_Kind) -> win.HCURSOR {
+	resource: uintptr = 32512
+	switch kind {
+	case .Default: resource = 32512
+	case .Text: resource = 32513
+	case .Resize_Horizontal: resource = 32644
+	case .Resize_Vertical: resource = 32645
+	}
+	return win.LoadCursorW(nil, cstring16(win.MAKEINTRESOURCEW(win.WORD(resource))))
 }
 
 Plugin_Host_Impl :: struct {
@@ -692,6 +706,9 @@ plugin_host_create_editor :: proc(
 		fmt.eprintln("[alicorn-plugin] hosted runtime init failed", status)
 		plugin_host_destroy_editor(host, editor)
 		return .Runtime_Failure
+	}
+	if rt, rt_status := alicorn.hosted_runtime_borrow(&editor.hosted); rt_status == .Ok {
+		caret_blink_host.apply(rt)
 	}
 
 	if status := plugin_attach_presenter(host, editor); status != .Ok {

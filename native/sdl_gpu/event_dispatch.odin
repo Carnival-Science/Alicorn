@@ -358,6 +358,7 @@ pump_events :: proc(
 			alicorn.context_menu_close(rt)
 			alicorn.tooltip_dismiss(rt)
 			if bindings != nil { _ = host_bindings.binding_service_cancel(bindings) }
+			alicorn.text_caret_blink_set_window_active(rt, false)
 			if text_input_state != nil {
 				text_input_state.window_focused = false
 				native_cancel_current_text_composition(application, rt, text_input_state, "window focus lost")
@@ -386,6 +387,9 @@ pump_events :: proc(
 		}
 		if event.type == .WINDOW_FOCUS_GAINED && text_input_state != nil {
 			text_input_state.window_focused = true
+		}
+		if event.type == .WINDOW_FOCUS_GAINED {
+			alicorn.text_caret_blink_set_window_active(rt, true)
 		}
 		if event.type == .WINDOW_FOCUS_GAINED {
 			native_accessibility_focus_changed(accessibility, true)

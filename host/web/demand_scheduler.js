@@ -109,6 +109,14 @@
 				else this._armDeadline(deadline);
 				return;
 			}
+			if (deadline !== 0n) {
+				// The deadline came due while this frame was running (the step's
+				// clock is the frame start, so a slow frame can overrun a near
+				// deadline). Run the next frame now rather than going idle with
+				// the work, such as a caret blink, never woken.
+				this.wake();
+				return;
+			}
 			this._deadlineNs = 0n;
 			if (this._onIdle && (!result || result.notifyIdle !== false)) this._onIdle(this.stats);
 		}

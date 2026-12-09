@@ -58,6 +58,85 @@ test_context_menu_panel_and_separator_use_active_theme :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_context_menu_row_feedback_uses_theme_and_never_leaks_between_states :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 400, 300})
+	defer destroy_runtime(&rt)
+	theme := DEFAULT_STYLE_THEME
+	theme.colors[int(Style_Color_Role.Accent_Hover)] = Color{0.08, 0.82, 0.40, 1}
+	theme.colors[int(Style_Color_Role.Accent_Pressed)] = Color{0.92, 0.24, 0.16, 1}
+	theme_id := style_theme_register(&rt, theme)
+	if theme_id == 0 { testing.expect(t, false, "menu feedback theme should register"); return }
+	_, opener := context_menu_test_build(&rt)
+	if opener == 0 { testing.expect(t, false, "menu feedback opener should be retained"); return }
+	_ = context_menu_open(&rt, Rect{120, 80, 0, 0}, opener)
+	_, _ = context_menu_test_build(&rt, theme_id)
+	first := context_menu_test_find(&rt, "Rename", .Button)
+	disabled := context_menu_test_find(&rt, "Unavailable", .Button)
+	if first == 0 || disabled == 0 { testing.expect(t, false, "enabled and disabled menu rows should be retained"); return }
+	node := rt.nodes[first]
+	environment := node.style_environment
+	row_bounds := node.bounds
+	row_center_x := row_bounds.x + row_bounds.w/2
+	row_center_y := row_bounds.y + row_bounds.h/2
+
+	idle := style_button_resolve_retained(&rt, node, Button_Visual_State{})
+	selected := style_button_resolve_retained(&rt, node, Button_Visual_State{selected=true})
+	hovered := style_button_resolve_retained(&rt, node, Button_Visual_State{hovered=true})
+	hover_exit := style_button_resolve_retained(&rt, node, Button_Visual_State{})
+	base_hover := style_button_resolve(&rt, environment, .Quiet, Button_Visual_State{hovered=true})
+	base_hover.surface.a = 1
+	expected_hover := style_color_mix(base_hover.surface, style_environment_color(&rt, environment, .Accent_Hover), 0.26)
+	testing.expect(t, idle.surface.a == 0, "an unselected resting menu row should remain visually quiet")
+	testing.expect(t, selected.surface.a > 0 && selected.surface != idle.surface,
+		"a selected Select option should retain its persistent selection treatment")
+	testing.expect(t, hovered.surface == expected_hover && hovered.surface != idle.surface,
+		"pointer hover should use a visible, theme-local Accent_Hover wash")
+
+	rt.focus_visible = true
+	keyboard := style_button_resolve_retained(&rt, node, Button_Visual_State{focused=true, hovered=true})
+	base_keyboard := style_button_resolve(&rt, environment, .Quiet, Button_Visual_State{focused=true, hovered=true})
+	base_keyboard.surface.a = 1
+	expected_keyboard := style_color_mix(base_keyboard.surface, style_environment_color(&rt, environment, .Accent_Hover), 0.44)
+	pressed := style_button_resolve_retained(&rt, node, Button_Visual_State{pressed=true, hovered=true})
+	base_pressed := style_button_resolve(&rt, environment, .Quiet, Button_Visual_State{pressed=true, hovered=true})
+	base_pressed.surface.a = 1
+	expected_pressed := style_color_mix(base_pressed.surface, style_environment_color(&rt, environment, .Accent_Pressed), 0.68)
+	testing.expect(t, keyboard.surface == expected_keyboard && keyboard.surface != hovered.surface,
+		"keyboard-active feedback should be distinct from pointer hover")
+	testing.expect(t, pressed.surface == expected_pressed && pressed.surface != keyboard.surface,
+		"pressed feedback should use the stronger Accent_Pressed treatment")
+	press_release := style_button_resolve_retained(&rt, node, Button_Visual_State{})
+	outside_quiet := Node{button_variant=.Quiet, style_environment=environment}
+	outside_base := style_button_resolve(&rt, environment, .Quiet, Button_Visual_State{hovered=true})
+	outside_result := style_context_menu_button_feedback(
+		&rt, &outside_quiet, Button_Visual_State{hovered=true}, outside_base,
+	)
+	testing.expect(t, hover_exit.surface == idle.surface && press_release.surface == idle.surface,
+		"pointer exit and press release should restore the resting menu-row paint")
+	testing.expect(t, outside_result == outside_base,
+		"menu feedback must not change Quiet buttons outside a popup")
+	testing.expect(t, node.bounds == row_bounds && hit_test(&rt, row_center_x, row_center_y) == first,
+		"state styling must preserve the row's layout bounds and hit geometry")
+
+	disabled_node := rt.nodes[disabled]
+	disabled_style := style_button_resolve_retained(&rt, disabled_node, Button_Visual_State{hovered=true, disabled=true})
+	disabled_base := style_button_resolve(&rt, disabled_node.style_environment, .Quiet, Button_Visual_State{hovered=true, disabled=true})
+	testing.expect(t, disabled_style == disabled_base,
+		"disabled menu rows must keep their theme's disabled appearance without receiving interactive hover feedback")
+
+	updated_theme := theme
+	updated_theme.colors[int(Style_Color_Role.Accent_Hover)] = Color{0.12, 0.28, 0.94, 1}
+	testing.expect(t, style_theme_replace(&rt, theme_id, updated_theme) == .Replaced,
+		"the scoped menu theme should support live replacement")
+	updated_hover := style_button_resolve_retained(&rt, node, Button_Visual_State{hovered=true})
+	updated_base := style_button_resolve(&rt, environment, .Quiet, Button_Visual_State{hovered=true})
+	updated_base.surface.a = 1
+	updated_expected := style_color_mix(updated_base.surface, updated_theme.colors[int(Style_Color_Role.Accent_Hover)], 0.26)
+	testing.expect(t, updated_hover.surface == updated_expected && updated_hover.surface != hovered.surface,
+		"theme replacement must refresh menu feedback without retaining a stale cached color")
+}
+
+@(test)
 test_context_menu_placement_flips_and_clamps_to_viewport :: proc(t: ^testing.T) {
 	viewport := Rect{10, 20, 100, 80}
 	point_anchor := Rect{103, 95, 0, 0}

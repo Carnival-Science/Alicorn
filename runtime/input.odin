@@ -175,6 +175,7 @@ cancel_pointer_capture :: proc(rt: ^Runtime) -> bool {
 		if node.pressed {
 			node.pressed = false
 			invalidate_interaction_paint(rt, captured, "pointer capture canceled by host")
+			visual_part_invalidate_dependents(rt, captured, "visual part owner press changed")
 		}
 		if node.kind == .Split_Handle {
 			if owner, owner_ok := rt.nodes[node.split_owner]; owner_ok { owner.split_dragging = false }
@@ -752,6 +753,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 				}
 				node.pressed = true
 				invalidate_interaction_paint(rt, node.id, "press began")
+				visual_part_invalidate_dependents(rt, node.id, "visual part owner press changed")
 				if node.kind == .Slider { _ = slider_set_from_pointer(rt, node, event.x) }
 				if node.kind == .Split_Handle {
 					if owner, owner_ok := rt.nodes[node.split_owner]; owner_ok {
@@ -785,6 +787,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 					node.selection_anchor = Text_Position{endpoints.anchor, anchor_affinity}
 					node.selection_focus = node.caret
 					rt.text_history.break_group = true
+					caret_blink_note_activity(rt)
 					_ = semantic_text_field_accessibility_sync(rt, node)
 					invalidate_interaction_paint(rt, node.id, "pointer assigned text selection")
 					record_trace(rt, .Focus, target, "pointer assigned text selection at visual boundary")
@@ -815,6 +818,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 				if node.kind == .Slider { _ = slider_set_from_pointer(rt, node, event.x) }
 				node.pressed = false
 				invalidate_interaction_paint(rt, node.id, "press ended")
+				visual_part_invalidate_dependents(rt, node.id, "visual part owner press changed")
 				if node.kind == .Split_Handle {
 					if owner, owner_ok := rt.nodes[node.split_owner]; owner_ok { owner.split_dragging = false }
 				}
@@ -892,6 +896,7 @@ process_text_edit :: proc(rt: ^Runtime, id: Node_ID, edit: Text_Edit) -> Text_Ch
 	if !ok || !node_is_presentation_active(rt, id) || node.kind != .Text_Field {
 		return change
 	}
+	caret_blink_note_activity(rt)
 	// A field that already has focus keeps it, even in the frame after a menu
 	// closed and its overlay is still retained.
 	if rt.focused != id && !focus(rt, id) {

@@ -86,6 +86,9 @@ Visual_Part_Visibility :: enum {
 	Owner_Selected_Or_Hovered,
 	Owner_Not_Hovered,
 	Owner_Focus_Visible,
+	// Owner_Pressed shows the part only while the owner is pressed. Appended so
+	// the earlier values keep their numbers.
+	Owner_Pressed,
 }
 
 // Visual_Part_Style lives in Runtime side storage rather than Node or
@@ -1476,6 +1479,7 @@ Description :: struct {
 	focusable:   bool,
 	text_input_target: bool,
 	text_menu_suppressed: bool,
+	text_field_focus_content: bool,
 	text_interaction: bool,
 	text_interaction_anchor: Text_Position,
 	text_interaction_focus: Text_Position,
@@ -1639,6 +1643,7 @@ Node :: struct {
 	focusable:   bool,
 	text_input_target: bool,
 	text_menu_suppressed: bool,
+	text_field_focus_content: bool,
 	text_input_target_suspended: bool,
 	text_interaction: bool,
 	text_interaction_anchor: Text_Position,
@@ -2495,6 +2500,7 @@ Runtime :: struct {
 	notice_presentation_state: rawptr,
 	notice_presentation: Notice_Presentation_Proc,
 	tooltip: Tooltip_State,
+	caret_blink: Caret_Blink_State,
 	transient_overlay_kind: Transient_Overlay_Kind,
 	selected:    Node_ID,
 	semantic_focus: Semantic_Focus_State,

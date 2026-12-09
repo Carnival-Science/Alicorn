@@ -829,6 +829,7 @@ hosted_runtime_next_deadline :: proc(state: ^Hosted_Runtime_State, now_ns: u64) 
 	if !state.renderable { return deadline }
 	deadline = hosted_deadline_min(deadline, tooltip_next_deadline(&state.runtime))
 	deadline = hosted_deadline_min(deadline, notice_next_deadline(&state.runtime))
+	deadline = hosted_deadline_min(deadline, caret_blink_next_deadline(&state.runtime, now_ns))
 	deadline = hosted_deadline_min(deadline, state.drag_deadline_ns)
 	deadline = hosted_deadline_min(deadline, hosted_motion_deadline(state, now_ns))
 	return deadline
@@ -871,6 +872,7 @@ hosted_runtime_advance_presentation :: proc(state: ^Hosted_Runtime_State, now_ns
 	}
 	_ = tooltip_advance(rt, now_ns)
 	_ = notice_advance(rt, now_ns)
+	_ = caret_blink_advance(rt, now_ns)
 	if !drag_autoscroll_can_step(rt) {
 		state.drag_deadline_ns = 0
 	} else if state.drag_deadline_ns == 0 {
@@ -1094,6 +1096,14 @@ hosted_runtime_content_inset :: proc(host: ^Hosted_Runtime) -> (inset_top: f32, 
 	state, access_status := hosted_runtime_get_state(host)
 	if access_status != .Ok { return 0, access_status }
 	return state.content_inset_top, .Ok
+}
+
+// hosted_runtime_pointer_cursor reports the cursor the pointer should show, for
+// a host that applies it to its window or canvas after pointer input.
+hosted_runtime_pointer_cursor :: proc(host: ^Hosted_Runtime) -> Cursor_Kind {
+	state, status := hosted_runtime_get_state(host)
+	if status != .Ok { return .Default }
+	return pointer_cursor(&state.runtime)
 }
 
 hosted_runtime_pointer :: proc(host: ^Hosted_Runtime, event: Pointer_Event) -> (target: Node_ID, status: Hosted_Runtime_Status) {
@@ -1484,6 +1494,7 @@ hosted_runtime_focus_changed :: proc(host: ^Hosted_Runtime, focused: bool, focus
 	if status != .Ok { return status }
 	rt := &state.runtime
 	_ = binding_state_cancel(&state.binding_state)
+	text_caret_blink_set_window_active(rt, focused)
 	if focused {
 		focus_indicator_set(rt, focus_visible)
 		return .Ok

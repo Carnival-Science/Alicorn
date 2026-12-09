@@ -197,6 +197,7 @@ process_text_input :: proc(rt: ^Runtime, id: Node_ID, text: string) -> Text_Chan
 	if !ok || !node.active || node.kind != .Text_Field {
 		return Text_Change{id, "", false}
 	}
+	caret_blink_note_activity(rt)
 	if len(text) == 0 && node.composition.active {
 		cancel_text_composition(rt, id, "empty committed text canceled composition")
 		return Text_Change{id, owned(node.text, rt.persistent_allocator), false}

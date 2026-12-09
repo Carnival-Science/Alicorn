@@ -732,7 +732,9 @@ update_paint :: proc(rt: ^Runtime) {
 			if node.kind == .Text_Field {
 				field_style = style_text_field_resolve_retained(rt, node, Text_Field_Visual_State{
 					hovered=node.hovered,
-					focused=rt.focused == node.id,
+					// A content-focus field shows focus through its caret alone: no
+					// ring and no focused border colour.
+					focused=rt.focused == node.id && !node.text_field_focus_content,
 				})
 			}
 			field_content_bounds := Rect{}
@@ -851,7 +853,13 @@ update_paint :: proc(rt: ^Runtime) {
 				}
 				append_visual_row_background(rt, node)
 				if node.kind == .Context_Menu_Panel {
-					append_rect_outline(node, style_environment_color(rt, node.style_environment, .Border), style_structural_border_thickness(node.style_environment))
+					// A menu floats over arbitrary content, and the Border role alone can
+					// disappear against a dark backdrop, so the edge leans toward the
+					// muted text colour to keep the boundary readable.
+					edge := style_color_mix(
+						style_environment_color(rt, node.style_environment, .Border),
+						style_environment_color(rt, node.style_environment, .Muted_Text), 0.35)
+					append_rect_outline(node, edge, style_structural_border_thickness(node.style_environment))
 				}
 				if node.kind == .Scroll_Region && rt.scroll_focus_visuals[node.id] == .Outline && semantic_focus_owner_needs_outline(rt, node.id) {
 					append_focus_outline(node, style_environment_color(rt, node.style_environment, .Focus), style_focus_indicator_thickness(node.style_environment))
@@ -1132,7 +1140,7 @@ update_paint :: proc(rt: ^Runtime) {
 			}
 			if node.kind == .Text_Field && rt.focused == node.id {
 				caret := text_field_caret_geometry(rt, node.id)
-				if caret.valid {
+				if caret.valid && caret_blink_paint(rt, node, caret.rect) {
 					append(&node.paint, paint_surface_command(node.id, caret.rect, field_content_clip, field_style.caret))
 				}
 			}

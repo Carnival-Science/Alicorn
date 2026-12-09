@@ -8,6 +8,7 @@ import "core:sync"
 import win "core:sys/windows"
 import sdl3 "vendor:sdl3"
 import alicorn "../../runtime"
+import caret_blink_host "alicorn:host/caret_blink"
 
 foreign import runtimeobject "system:RuntimeObject.lib"
 foreign runtimeobject {
@@ -16,6 +17,14 @@ foreign runtimeobject {
 	RoActivateInstance   :: proc "system" (class_id: rawptr, instance: ^rawptr) -> win.HRESULT ---
 	WindowsCreateString  :: proc "system" (source: ^u16, length: u32, value: ^rawptr) -> win.HRESULT ---
 	WindowsDeleteString  :: proc "system" (value: rawptr) -> win.HRESULT ---
+}
+
+// native_caret_blink_apply gives the runtime the user's caret blink time
+// (Settings > Accessibility > Text cursor on newer Windows, or the Control
+// Panel keyboard setting). GetCaretBlinkTime is the time between phase flips, which
+// is the runtime's half period; INFINITE means the user turned blinking off.
+native_caret_blink_apply :: proc(rt: ^alicorn.Runtime) {
+	caret_blink_host.apply(rt)
 }
 
 WIN32_APPEARANCE_SUBCLASS_ID :: win.UINT_PTR(0x414C49434F524E01)
@@ -301,6 +310,7 @@ native_appearance_monitor_init :: proc(
 	host_waker: ^Native_Host_Event_Waker,
 	rt: ^alicorn.Runtime,
 ) -> bool {
+	native_caret_blink_apply(rt)
 	if monitor == nil || window == nil { return false }
 	sync.atomic_store(&monitor.active, 1)
 	monitor.host_waker = host_waker

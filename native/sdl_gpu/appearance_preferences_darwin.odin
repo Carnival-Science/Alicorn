@@ -87,6 +87,13 @@ darwin_appearance_snapshot_read :: proc(workspace: ^NS.Object) -> Native_Appeara
 	return snapshot
 }
 
+// native_caret_blink_apply gives the runtime the platform's text insertion
+// point blink: macOS blinks on a 500 ms half period. (Its optional
+// NSTextInsertionPointBlinkPeriod defaults are unset on a stock system.)
+native_caret_blink_apply :: proc(rt: ^alicorn.Runtime) {
+	alicorn.text_caret_blink_configure(rt, 500_000_000, true)
+}
+
 native_appearance_monitor_init :: proc(
 	monitor: ^Native_Appearance_Monitor,
 	window: ^sdl3.Window,
@@ -94,6 +101,7 @@ native_appearance_monitor_init :: proc(
 	rt: ^alicorn.Runtime,
 ) -> bool {
 	_ = window // NSWorkspace settings are process-wide; window is required by the common host contract.
+	native_caret_blink_apply(rt)
 	if monitor == nil { return false }
 	sync.mutex_lock(&darwin_appearance_service_mutex)
 	if monitor.platform_data != nil {

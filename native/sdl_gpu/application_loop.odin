@@ -1,5 +1,6 @@
 package alicorn_sdl_gpu
 
+import sdl3_cursor "alicorn:host/sdl3/cursor"
 import "core:fmt"
 import "core:time"
 import alicorn "../../runtime"
@@ -185,6 +186,8 @@ run_application_loop :: proc(
 	text_input_state.suspended = native_inspector_keyboard_owns_input(inspector)
 	pointer_modifier_state := sdl3.GetModState()
 	pointer_button_state := Native_Pointer_Button_State{}
+	pointer_cursor_state: sdl3_cursor.State
+	defer sdl3_cursor.destroy(&pointer_cursor_state)
 	timing.startup.host_loop_setup_ns = u64(time.duration_nanoseconds(time.tick_since(host_setup_start)))
 	alicorn.invalidate_root(rt, "SDL application initial frame")
 	initial_build_start := time.tick_now()
@@ -345,6 +348,14 @@ run_application_loop :: proc(
 					wait_timeout_ms, drag_timeout_ms, wait_timeout_source_output, .Drag_Autoscroll,
 				))
 			}
+			if !primary_drawable_unavailable && native_motion_window_renderable_for_window(window, sdl3.GetWindowFlags(window)) {
+				if caret_deadline := alicorn.caret_blink_next_deadline(rt, current_ns); caret_deadline != 0 {
+					caret_timeout_ms := sdl3.Sint32(scheduled_wake_timeout_ms(caret_deadline, current_ns))
+					wait_timeout_ms = sdl3.Sint32(native_event_wait_timeout_min(
+						wait_timeout_ms, caret_timeout_ms, wait_timeout_source_output, .Caret_Blink,
+					))
+				}
+			}
 			if tooltip_deadline := alicorn.tooltip_next_deadline(rt); tooltip_deadline != 0 {
 				tooltip_timeout_ms := sdl3.Sint32(scheduled_wake_timeout_ms(tooltip_deadline, current_ns))
 				wait_timeout_ms = sdl3.Sint32(native_event_wait_timeout_min(
@@ -404,6 +415,12 @@ run_application_loop :: proc(
 						child_timeout := sdl3.Sint32(scheduled_wake_timeout_ms(child_tooltip_deadline, current_ns))
 						wait_timeout_ms = sdl3.Sint32(native_event_wait_timeout_min(
 							wait_timeout_ms, child_timeout, wait_timeout_source_output, .Child_Tooltip,
+						))
+					}
+					if child_caret_deadline := alicorn.caret_blink_next_deadline(child.runtime, current_ns); child_caret_deadline != 0 {
+						child_timeout := sdl3.Sint32(scheduled_wake_timeout_ms(child_caret_deadline, current_ns))
+						wait_timeout_ms = sdl3.Sint32(native_event_wait_timeout_min(
+							wait_timeout_ms, child_timeout, wait_timeout_source_output, .Child_Caret_Blink,
 						))
 					}
 					if child_notice_deadline := alicorn.notice_next_deadline(child.runtime); child_notice_deadline != 0 {
@@ -565,6 +582,8 @@ run_application_loop :: proc(
 		}
 		_ = alicorn.tooltip_advance(rt, u64(sdl3.GetTicksNS()))
 		_ = alicorn.notice_advance(rt, u64(sdl3.GetTicksNS()))
+		_ = alicorn.caret_blink_advance(rt, u64(sdl3.GetTicksNS()))
+		_ = sdl3_cursor.update(&pointer_cursor_state, rt, window)
 		native_drag_autoscroll_update(rt, &drag_autoscroll_deadline_ns, u64(sdl3.GetTicksNS()))
 		if native_menu != nil {
 			if command, ok := native_menu_take_pending(native_menu); ok {
@@ -635,6 +654,8 @@ run_application_loop :: proc(
 			}
 			_ = alicorn.tooltip_advance(child.runtime, u64(sdl3.GetTicksNS()))
 			_ = alicorn.notice_advance(child.runtime, u64(sdl3.GetTicksNS()))
+			_ = alicorn.caret_blink_advance(child.runtime, u64(sdl3.GetTicksNS()))
+			_ = sdl3_cursor.update(&pointer_cursor_state, child.runtime, child.window)
 			native_drag_autoscroll_update(child.runtime, &child.drag_autoscroll_deadline_ns, u64(sdl3.GetTicksNS()))
 			native_dialog_dispatch(child.dialog_bridge, &child.application, child.runtime)
 			native_dispatch_scheduled_wakes(&child.application, child.runtime, &child.scheduler_state, child.last_user_interaction_ns, &child.timing)

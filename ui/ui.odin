@@ -40,6 +40,7 @@ Style_Extension_Color_Role_ID :: alicorn.Style_Extension_Color_Role_ID
 Icon_ID :: alicorn.Icon_ID
 Text_Buffer :: alicorn.Text_Field_Buffer
 Text_Field_Response :: alicorn.Text_Field_Response
+Text_Field_Focus_Visual :: alicorn.Text_Field_Focus_Visual
 Virtual_List :: alicorn.Virtual_List_Handle
 Motion_Time :: alicorn.Motion_Time
 Motion_Config :: alicorn.Motion_Config
@@ -685,6 +686,9 @@ text_field :: proc(
 	text_style: alicorn.Text_Style = alicorn.DEFAULT_TEXT_STYLE,
 	// context_menu=false turns off the default editing menu for this field.
 	context_menu := true,
+	// focus_visual=.Content leaves focus indication to the caret and the
+	// surrounding surface, as a command palette's search field wants.
+	focus_visual := alicorn.Text_Field_Focus_Visual.Outline,
 ) -> Text_Field_Response {
 	_ = text(ui, label, decorative=true, loc=loc)
 	response := alicorn.text_field_controlled(
@@ -699,6 +703,7 @@ text_field :: proc(
 	if response.node != 0 {
 		_ = alicorn.semantic_text_field_label(ui, label)
 		if !context_menu { _ = alicorn.text_field_context_menu_suppress(ui, response.node) }
+		if focus_visual != .Outline { _ = alicorn.text_field_focus_visual(ui, response.node, focus_visual) }
 	}
 	return response
 }

@@ -4,7 +4,9 @@ package sdl3_host
 
 import alicorn "alicorn:runtime"
 import presentation_host "alicorn:host/presentation"
+import caret_blink_host "alicorn:host/caret_blink"
 import sdl3_clipboard "alicorn:host/sdl3/clipboard"
+import sdl3_cursor "alicorn:host/sdl3/cursor"
 import sdl3_dialogs "alicorn:host/sdl3/dialogs"
 import sdl3_file_drag "alicorn:host/sdl3/file_drag"
 import host_menus "alicorn:host/menus"
@@ -100,6 +102,7 @@ SDL3_WebGPU_Application :: struct {
 	// display even when no shown/restored event arrives.
 	occluded: bool,
 	initialized: bool,
+	cursor: sdl3_cursor.State,
 	accessibility_ready: bool,
 	presenter_device_lost: bool,
 	chrome_redraw_pending: bool,
@@ -490,6 +493,9 @@ sdl3_webgpu_application_init :: proc(
 		application^ = {}
 		return .Runtime_Failure
 	}
+	if rt, status := alicorn.hosted_runtime_borrow(&application.hosted); status == .Ok {
+		caret_blink_host.apply(rt)
+	}
 	application.menu_adapter.hosted = &application.hosted
 	if !host_menus.native_menu_adapter_activate_chrome(&application.menu_adapter) {
 		_ = alicorn.hosted_runtime_destroy(&application.hosted)
@@ -644,6 +650,9 @@ sdl3_webgpu_application_pointer :: proc(
 ) -> alicorn.Hosted_Runtime_Status {
 	if application == nil || !application.initialized { return .Closed }
 	_, status := alicorn.hosted_runtime_pointer(&application.hosted, event)
+	if status == .Ok && (event.kind == .Move || event.kind == .Down || event.kind == .Up) {
+		_ = sdl3_cursor.apply(&application.cursor, alicorn.hosted_runtime_pointer_cursor(&application.hosted))
+	}
 	return status
 }
 
@@ -1096,6 +1105,7 @@ sdl3_webgpu_application_destroy :: proc(application: ^SDL3_WebGPU_Application) -
 		sdl3_dialogs.native_dialog_bridge_shutdown(application.dialog_bridge)
 	}
 	host_menus.native_menu_adapter_destroy(&application.menu_adapter)
+	sdl3_cursor.destroy(&application.cursor)
 	if alicorn.hosted_runtime_destroy(&application.hosted) != .Ok { return false }
 	if application.dialog_bridge != nil {
 		sdl3_dialogs.native_dialog_bridge_release(application.dialog_bridge)

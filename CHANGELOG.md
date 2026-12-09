@@ -46,6 +46,30 @@ changelogs.
 
 ### Added
 
+- **Interaction polish for text fields and menus.**
+  - **Caret blink.** A focused `Text_Field` caret blinks on one scheduled
+    deadline (Windows' user-configured period, or 500 ms on macOS).
+    Typing, caret moves, pointer presses and focus changes show it and restart
+    the cycle. It stays solid with a selection or IME composition, under reduced
+    motion, in an inactive window, and when the platform turns blinking off. A
+    blink frame repaints the field only: no description, layout or text shaping.
+  - **Pointer cursor.** `pointer_cursor` reports a text cursor over editable
+    fields and selectable text and resize cursors over split handles; the SDL_GPU,
+    SDL3 WebGPU, browser and plugin hosts apply it.
+  - **Editing-menu states.** The default editing menu's rows show hover,
+    keyboard-active and pressed states (new `Owner_Pressed` visual-part
+    visibility) in the same colours as the Quiet recipe's selected and pressed
+    states, with an accent hover wash. Ordinary context-menu and Select rows
+    also receive scoped hover, keyboard-active and pressed feedback; disabled
+    rows keep their disabled recipe. The global Quiet recipe and its frozen
+    compatibility snapshots remain unchanged, so Quiet toolbar buttons retain
+    their existing appearance. The menu edge is easier to see on dark content.
+  - **`Text_Field_Focus_Visual.Content`.** `text_field_focus_visual` (and
+    `ui.text_field(..., focus_visual=.Content)`) leaves a field's focus to its
+    caret: no canvas ring, no focused border colour and no browser focus marker.
+    Keyboard and accessibility focus are unchanged.
+  - **Browser scheduler fix.** A deadline that came due while its frame was still
+    running left the page idle; the scheduler now runs the next frame.
 - **Text_Field undo and redo ([#295](https://github.com/Carnival-Science/Alicorn/issues/295)).**
   Bounded per-field history under one 256 KiB Runtime budget, allocated on the
   first edit, kept across focus changes and released with the field. The
