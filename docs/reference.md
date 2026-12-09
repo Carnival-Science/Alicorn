@@ -710,6 +710,17 @@ high-water mark. These checks are
 always enabled, including release builds; `inspect(runtime)` exposes the hard
 error and its correction hint.
 
+Regions nest, and a reused region does not visit its descendants. An inner
+region is therefore described only when every enclosing region is described
+too. To change an inner region while its parent is cached, invalidate the inner
+region **and** each enclosing region key at that enclosing region's *current*
+revision: an equal revision is accepted and rebuilds the region. Forgetting the
+enclosing call leaves the old output on screen and raises no diagnostic. The
+seeded `Skip_Ancestor_Clear` case in `tests/fixtures/observed_regions` and the
+[#191/#192 record](research/issue-191-192-observed-regions.md) show it. Reads
+that feed `region_begin`'s own arguments (its style, for example) belong to the
+enclosing scope, not to the region body.
+
 For optional debug-time checks around app-owned state updates, see
 [application mutation diagnostics](application-mutation-diagnostics.md). The
 checker verifies only the mutation scopes the application explicitly reports.

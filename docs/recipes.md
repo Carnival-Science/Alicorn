@@ -172,6 +172,62 @@ Source: `collections.odin`. Reference:
 [collections and panes](reference.md#collections-and-panes),
 [semantic focus in virtualized views](reference.md#semantic-focus-in-virtualized-views).
 
+## Selection without waking every row
+
+When a selection changes, only the row that lost it and the row that gained it
+change. Give each row a keyed region with an application-owned revision, and on
+a selection change advance just those two revisions. Selection stays an
+ordinary application field; Alicorn retains no pointer to it.
+
+```odin
+Row :: struct {
+	id:       int,
+	label:    string,
+	revision: u64, // advanced whenever this row's output changes
+}
+
+row_key :: proc(id: int) -> string {
+	return fmt.tprintf("row-%04d", id) // use a durable id, never the position
+}
+
+select_row :: proc(rt: ^alicorn.Runtime, app: ^App, id: int) {
+	if id == app.selected { return }
+	previous := app.selected
+	app.selected = id
+	for candidate in ([2]int{previous, id}) {
+		row := find_row(app, candidate) // nil when the key left the list
+		if row == nil { continue }
+		row.revision += 1
+		alicorn.invalidate_region(rt, row_key(row.id), row.revision)
+	}
+}
+
+// In the description, for every row:
+region, reused := alicorn.region_begin(ctx, row_key(row.id), row.revision,
+	style=ui.layout_style(.Row, height=28))
+if region != 0 && !reused {
+	describe_row(ctx, row, selected=row.id == app.selected)
+}
+alicorn.region_end(ctx, region, reused, 0)
+```
+
+What this does and does not buy, measured in the
+[#191/#192 record](research/issue-191-192-observed-regions.md):
+
+- Work drops from re-describing every row to describing two. The enclosing loop
+  still calls `region_begin` once per live row, so the cost is **O(live rows)
+  of cheap skips**, not O(changed rows). For a list large enough for that to
+  matter, virtualize it with `ui.virtual_list` so only visible rows are live.
+- A key that is not currently described must not be passed to
+  `invalidate_region`: it reports a diagnostic. Advance its stored revision
+  anyway and invalidate only the rows the last description realized; the row is
+  rebuilt with its new state when it scrolls into view.
+- Do **not** make every row read one shared "selected id" value and invalidate
+  all of them when it changes. That wakes N regions for a two-row change and was
+  measured slower than invalidating the root.
+- A row region nested inside another region needs its parent invalidated too.
+  See [Frame and invalidation](reference.md#frame-and-invalidation).
+
 ## Tabs with close and dirty state
 
 `tab_bar` reports one requested action by item index. The app owns the document

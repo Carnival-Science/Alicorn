@@ -21,6 +21,29 @@ changelogs.
   about 6 ms. See the
   [measurements](docs/research/issue-168-native-presentation.md).
 
+### Documentation
+
+- **Control Gallery reproduced on macOS/Metal ([#181](https://github.com/Carnival-Science/Alicorn/issues/181)).**
+  A fresh clone, bootstrap, smoke run and three readback screenshots at 2.0
+  display scale on an Apple M1 are recorded in
+  `docs/validation/issue-181-control-gallery-macos-2026-12-09.md`. It is a
+  maintainer run; the independent new-user trial and physical keyboard review
+  remain open.
+- **Observed regions and keyed selection researched; NO-GO
+  ([#191](https://github.com/Carnival-Science/Alicorn/issues/191),
+  [#192](https://github.com/Carnival-Science/Alicorn/issues/192)).** A userland
+  dependency ledger (observed reads and typed change receipts) and a keyed
+  selection receipt were built beside the public region API and measured
+  against explicit regions on the #190 workload. They saved no description
+  work, left the dominant stale-output mistakes in place, and cost about 2 KB
+  per live row against 24 B for hand-kept revisions; one shared selected value
+  read by every row measured slower than `invalidate_root`. No runtime API
+  changed. The reference now states that a nested region change must also
+  invalidate its enclosing regions (the one silent trap the ledger removed), and
+  a new [selection recipe](docs/recipes.md#selection-without-waking-every-row)
+  records the two-key pattern. See the
+  [record](docs/research/issue-191-192-observed-regions.md).
+
 ### Added
 
 - **Text_Field undo and redo ([#295](https://github.com/Carnival-Science/Alicorn/issues/295)).**

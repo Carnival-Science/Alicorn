@@ -43,6 +43,7 @@ without crowding the project’s user and contributor guides.
 - [Matched Scratchpad A/B — phase 2 description reuse, Windows (2026-11-21)](scratchpad-ab-phase2-windows-2026-11-21.md)
 - [Matched Scratchpad A/B — Windows (2026-11-21)](scratchpad-ab-windows-2026-11-21.md)
 - [Sparse application updates and authoring cost — Issue #190 (Windows, 2026-11-21)](issue190-sparse-updates-windows-2026-11-21.md)
+- [Observed values, change receipts and keyed selection — Issues #191/#192 (macOS M1, 2026-12-09)](../research/issue-191-192-observed-regions.md); raw capture in [`raw/issue-191-192-observed-regions-darwin-arm64.txt`](raw/issue-191-192-observed-regions-darwin-arm64.txt)
 - [v0.2.1 candidate performance scorecard — Windows (2026-11-04)](performance-scorecard-v0.2.1-windows-2026-11-04.md)
 - [Matched Scratchpad A/B — Windows (2026-11-04)](scratchpad-ab-windows-2026-11-04.md)
 - [Initial retained-tree construction — Issue #157 (macOS, 2026-11-04)](issue-157-construction-cpu-macos-2026-11-04.md)

@@ -88,6 +88,24 @@ Windows capture and its interpretation are in
 This is a consumer-shaped fixture, not the Scratchpad executable, and it does
 not measure GPU submission, present latency, or native input.
 
+## Observed values, change receipts and keyed selection
+
+`issue191_observed_regions.odin` runs the issue #190 keyed-row application
+through six bookkeeping strategies (`root`, `region`, `hand`, `receipts`,
+`observed`, `broadcast`) at 100, 1,000 and 3,000 live rows plus a 100,000-row
+virtual leg. The ledger and the application live in
+[`tests/fixtures/observed_regions`](../../tests/fixtures/observed_regions), where
+13 tests compare every scenario with a fresh runtime. Each reported cell also
+passes that oracle and a 200-poll idle check. Build with `-o:speed`:
+
+```sh
+sh benchmarks/diagnostics/issue191_observed_regions.sh --samples 12
+```
+
+The 2026-12-09 M1 Mac capture and its GO/NO-GO are in
+[`docs/research/issue-191-192-observed-regions.md`](../../docs/research/issue-191-192-observed-regions.md).
+It is CPU/headless on one machine and not a cross-framework comparison.
+
 ## Sparse updates and authoring cost
 
 `issue190_sparse_updates.odin` measures one changed label, an identical-value

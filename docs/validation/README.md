@@ -24,6 +24,10 @@ the current project status.
   — three native D3D12 readback screenshots, exact capture manifest, source
   links, and the maintainer smoke workflow; an independent new-user onboarding
   and physical keyboard review remain open.
+- [Issue #181 Control Gallery on macOS (2026-12-09)](issue-181-control-gallery-macos-2026-12-09.md)
+  — fresh-clone bootstrap, smoke and three Metal readback screenshots at 2.0
+  scale on an Apple M1; maintainer run only, no independent trial or physical
+  keyboard review.
 - [Issue #121 embedded plugin editors — Windows (2026-11-22)](issue-121-plugin-host-2026-11-22.md)
   — GO for the Phase B gate: a plain Win32 external host creates/attaches/
   shows/hides/resizes/destroys Alicorn scope editors as `WS_CHILD` HWNDs,

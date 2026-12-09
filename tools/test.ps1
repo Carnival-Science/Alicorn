@@ -95,6 +95,9 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test tests\fixtures\accessibility_contract "-collection:alicorn=$RepoRoot" `
 	@($AccessKit.CompilerArguments) -out:out\accessibility_contract_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# Issue #191/#192 research fixture: userland dependency ledger, no runtime API.
+& $Odin test tests\fixtures\observed_regions "-collection:alicorn=$RepoRoot" -out:out\observed_regions_tests.exe
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test ui "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) -out:out\alicorn_ui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test examples\08_control_gallery "-collection:alicorn=$RepoRoot" `

@@ -732,7 +732,15 @@ to the Grid's parent.
 
 These APIs do not replace application state. In particular, Alicorn does not
 infer that a region changed: increment its revision when its logical content
-changes. See the [reference](reference.md) for the relevant APIs and details.
+changes. A change inside a nested region must also invalidate each enclosing
+region (see the [reference](reference.md#frame-and-invalidation)). Observing
+reads to do this automatically was prototyped and measured and is not
+provided: it removed no description work, moved the same stale-output mistakes
+to a different line, and cost far more metadata per live row than a revision
+([#191](research/issue-191-192-observed-regions.md)). For a selection in a long
+list, advance the revisions of the previously and newly selected rows only; see
+[Selection without waking every row](recipes.md#selection-without-waking-every-row).
+See the [reference](reference.md) for the relevant APIs and details.
 
 For a transient modal surface such as a command picker, describe the normal
 workspace first, close its root, then add `modal_overlay_begin/end` as a second

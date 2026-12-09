@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "captured_date": "2026-12-09",
+  "repository": {
+    "commit": "6d1bc8bdfd94cd20c75b94211fda5e87939e1b8f",
+    "checkout": "fresh clone of master via gh repo clone, then tools/bootstrap_alikit.sh",
+    "example": "examples/08_control_gallery"
+  },
+  "toolchain": {
+    "odin": "dev-2026-11:9a6991685",
+    "odin_note": "docs and the skill pin dev-2026-12; this host had dev-2026-11",
+    "sdl": "3.4.20",
+    "alikit": "58e8e0166d8e3f2fc414326ca7fc92c362cfb033"
+  },
+  "host": {
+    "os": "macOS 27.2.1 (26B131)",
+    "model": "MacBookAir10,1 (Apple M1)",
+    "renderer": "SDL_GPU / Metal",
+    "video_driver": "cocoa",
+    "display_scale": 2.0,
+    "window_size_logical": [1180, 756],
+    "pixel_size": [2360, 1512]
+  },
+  "capture_method": {
+    "source": "Alicorn native diagnostics readback",
+    "frame": "first presented frame (capture-after=0)",
+    "committed_format": "PNG, lossless conversion of screenshot.ppm",
+    "repeat_capture": "the overview capture was repeated once and was byte-identical",
+    "pointer_or_input_changed_state": false
+  },
+  "captures": [
+    {
+      "file": "overview-paper.png",
+      "arguments": "--section=0 --theme=light",
+      "ppm_sha256": "28908337cde7c0630793716134f15b6b5a4d195a2c0027ab854e152fd65ebd65"
+    },
+    {
+      "file": "controls-default.png",
+      "arguments": "--section=1 --theme=default",
+      "ppm_sha256": "4430c9273f45fb75888a48c2e62a50b124df9a29ade7037555abae530b60ff96"
+    },
+    {
+      "file": "overlays-paper-dialog.png",
+      "arguments": "--section=4 --theme=light --dialog",
+      "ppm_sha256": "1f8720697a85295bdb1aefded6902ae89e5d5ed9e739ad7777cf92a32f0d2837"
+    }
+  ],
+  "common_arguments": "--diagnostics --capture-after=0 --capture-dir=<unique directory>"
+}

@@ -102,6 +102,9 @@ since v0.2.3.
 - [#169 native mesh locality](research/issue-169-native-mesh-locality.md) —
   fixes text-mesh invalidation when unrelated selection surfaces move in the
   paint stream.
+- [#191 and #192 observed regions and keyed selection](research/issue-191-192-observed-regions.md) —
+  NO-GO for observed-read or change-receipt APIs and for a keyed-invalidation
+  primitive; explicit regions stay preferred, with a selection recipe.
 - [#109 typed sizing research](research/issue-109-completion-plan.md) —
   v0.3.0 follow-up research. v0.2.x includes fixed sizing, bounded fit-content
   width and height for Row/Column Containers, and definite-parent percentage
