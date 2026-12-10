@@ -177,9 +177,12 @@ children before ending it. That shape is impossible with the lexical helpers
   never pop a container it does not own. A begin that is never ended is reported
   once when the description ends (`unbalanced container or identity scope at
   end_frame`) and repaired for the next description. Ending a scope with the wrong
-  helper (`ui.row_end` on a panel) is reported but still balances.
-- **Do not store a `Scope` across descriptions.** It belongs to the description
-  that created it.
+  helper (`ui.row_end` on a panel) is the same rejected end: a hard error that
+  closes nothing.
+- **Do not store a `Scope` across descriptions or share one between contexts.**
+  It belongs to the Runtime and the description that created it. Ending one in a
+  later description is a hard error that closes nothing, even when the same keyed
+  container is open again at the same depth.
 
 Alicorn does not try to diagnose a lexical helper wrapped in a procedure. At run
 time that shape is identical to a valid empty container followed by siblings

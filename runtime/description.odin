@@ -545,6 +545,13 @@ container_end :: proc(ui: ^UI) {
 // it, so an abandoned scope costs nothing. The ui package's Scope wraps it.
 Open_Container_Scope :: struct {
 	node: Node_ID,
+	// owner and generation tie the scope to the Runtime and the description that
+	// opened it. Retained node identities persist across descriptions, so a
+	// matching node and stack depth alone cannot tell this description's
+	// container from an earlier description's. generation is stats.frame, which
+	// advances exactly once when a description closes.
+	owner: ^Runtime,
+	generation: u64,
 	// depth and identity_depth are the layout and identity stack lengths
 	// immediately after the scope opened.
 	depth: int,
@@ -558,6 +565,8 @@ container_scope_record :: proc(ui: ^UI, id: Node_ID) -> Open_Container_Scope {
 	if ui == nil || ui.runtime == nil || id == 0 { return {} }
 	return Open_Container_Scope{
 		node=id,
+		owner=ui.runtime,
+		generation=ui.runtime.stats.frame,
 		depth=len(ui.runtime.stack),
 		identity_depth=len(ui.runtime.identity_stack),
 	}
@@ -566,7 +575,10 @@ container_scope_record :: proc(ui: ^UI, id: Node_ID) -> Open_Container_Scope {
 // container_end_checked closes a container only when it is provably the
 // innermost open scope: the layout stack must end at scope.depth with
 // scope.node on top, and no identity scope may have been left open above it.
-// A zero scope (the begin call failed) is a deliberate no-op, which makes
+// The scope must also belong to this Runtime and to the description in
+// progress; a scope kept from an earlier description is rejected even when the
+// same keyed container is open again at the same depth. A zero scope (the begin
+// call failed) is a deliberate no-op, which makes
 // `defer end(scope)` valid directly after a begin whose result was not
 // checked. Any other mismatch is a hard authoring error that closes nothing, so
 // a stray or repeated end can never pop another scope's container. The
@@ -576,8 +588,16 @@ container_end_checked :: proc(ui: ^UI, scope: Open_Container_Scope, api: string)
 	if scope.node == 0 { return false }
 	if ui == nil || ui.runtime == nil { return false }
 	rt := ui.runtime
+	if scope.owner != rt {
+		append_diagnostic(rt, fmt.tprintf("%s: scope %d belongs to a different Runtime; a scope can only be ended on the context that began it. Nothing was closed", api, scope.node))
+		return false
+	}
 	if !rt.frame_open {
 		append_diagnostic(rt, fmt.tprintf("%s: scope %d closed outside an open description; it was begun in a previous description or already closed", api, scope.node))
+		return false
+	}
+	if scope.generation != rt.stats.frame {
+		append_diagnostic(rt, fmt.tprintf("%s: scope %d was begun in an earlier description (frame %d, now %d); a scope is valid only in the description that opened it. Nothing was closed", api, scope.node, scope.generation, rt.stats.frame))
 		return false
 	}
 	depth := len(rt.stack)

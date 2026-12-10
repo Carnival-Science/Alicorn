@@ -188,6 +188,30 @@ async function main() {
       throw new Error(`Semantic click did not activate Increment: ${JSON.stringify({ click: lastSemanticClick, diagnostic })} (${error.message})`);
     });
 
+    // Issue #303: a procedure-owned container (ui.panel_begin/panel_end) must
+    // lay out, expose its children to the semantic tree and react to input in
+    // the browser exactly like a lexical panel.
+    await page.waitForFunction(
+      () => [...(document.querySelector('#alicorn-accessibility')?.querySelectorAll('*') || [])]
+        .some(element => element.textContent?.includes('Explicit scope card')),
+      null,
+      { timeout: 5000 },
+    );
+    await clickSemanticButton('Toggle card detail');
+    await page.waitForFunction(
+      () => [...(document.querySelector('#alicorn-accessibility')?.querySelectorAll('*') || [])]
+        .some(element => element.textContent?.includes('Card detail visible')),
+      null,
+      { timeout: 5000 },
+    );
+    await clickSemanticButton('Toggle card detail');
+    await page.waitForFunction(
+      () => ![...(document.querySelector('#alicorn-accessibility')?.querySelectorAll('*') || [])]
+        .some(element => element.textContent?.includes('Card detail visible')),
+      null,
+      { timeout: 5000 },
+    );
+
     const clipboardInput = 'Browser clipboard round trip ✓ 🐉';
     await page.evaluate(value => navigator.clipboard.writeText(value), clipboardInput);
     await page.evaluate(() => {

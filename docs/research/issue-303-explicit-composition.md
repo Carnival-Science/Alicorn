@@ -35,6 +35,18 @@ end; nothing here claims coverage that was not run.
   alternative of unwinding to the scope was rejected: layout and identity stacks
   interleave (`key_scope` pushes only identity), so a repair guess can corrupt
   retained identity.
+- **Scope lifetime.** Retained identities persist across descriptions, so a
+  node id and two stack depths do not prove a scope belongs to the description in
+  progress: a keyed container closed in description A and opened again in B has
+  the same node and depths. The scope therefore also records its Runtime and the
+  description generation (`stats.frame`, which advances exactly once as a
+  description closes and is already the counter `restore_layout_generation`
+  uses). An end whose owner or generation differs is a hard error that closes
+  nothing. Ending with the wrong helper (`row_end` on a panel) is the same
+  rejected end; an earlier revision still closed it, which contradicted the
+  documented rule. A reused Runtime address after `destroy_runtime` with the same
+  frame count is not distinguished; a scope kept that long is already outside its
+  description.
 - **No other scopes.** `virtual_list`, `scroll_region`, `interaction_scope` and
   `key_scope` already have runtime begin/end forms, and no consumer in this audit
   needed a `ui` wrapper. Custom-role surfaces keep `alicorn.surface_begin` with
@@ -136,7 +148,7 @@ below); the patch is in the shared notes folder for the AliKit repository.
 
 | Fixture | Covers |
 | --- | --- |
-| `ui/explicit_scope_test.odin` | node identity, parentage, geometry and paint match for nested panel/row/column; motion through `Scope.node`; `current_container`; early return and failed begin; every misuse case; stale scope across descriptions; nil context; invalid sizing diagnostic text identical to the lexical panel |
+| `ui/explicit_scope_test.odin` | node identity, parentage, geometry and paint match for nested panel/row/column; motion through `Scope.node`; `current_container`; early return and failed begin; every misuse case; stale scope across descriptions, including reopening the same keyed container at the same depth; a scope passed to another Runtime; wrong-kind end; nil context; invalid sizing diagnostic text identical to the lexical panel |
 | `testui/explicit_scope_test.odin` | the same section through the ordinary host in lexical and explicit form: identical node, paint and semantic observation at an ordinary and a compact viewport, with text scale 1.5 at both, after an early return, with a failed begin (shared hard error), and through three click rounds; scope stacks balanced after each turn |
 
 ### Out-of-repository consumer
@@ -193,22 +205,70 @@ test runs), AliKit exported at `58e8e01`:
   platform"; no browser run and no UIA focus-sensitive step is claimed beyond
   what `tools\test.ps1` itself ran.
 
+## Acceptance follow-up
+
+A review of e238738 found two gaps and asked for the consumer and browser
+evidence to be completed. Results:
+
+- **Scope lifetime.** Fixed: see "Scope lifetime" above. Tests reproduce a stale
+  scope closing the same keyed container reopened at the same depth in a later
+  description, and a scope passed between two Runtimes with identical keys and
+  positions. Both fail without the owner and generation fields.
+- **Wrong-kind end.** Fixed: it now closes nothing, like every other rejected
+  end; the matching end still closes the scope afterwards.
+- **AliKit.** The tested patch was applied to upstream `main` (`e5f323b`, six
+  commits past the `58e8e01` pin) with no conflicts; the commit is
+  `9ae0359` on branch `adopt-alicorn-303-public-seams` of a local clone. All 18
+  packages with tests pass against it (dialog 8, scroll_area 6, table 7, menu 7,
+  data_grid 8, command_palette 12, palette_parts 9, icon_picker 17, notices 4,
+  palette_model 4, progress 10, radio_group 9, segmented 6, selection 5, sidebar
+  9, theme_contract 2, tree_model 8, tree_view 7). Upstream added one more
+  white-box node read (`table_test.odin`, a cell's text color), which stays with
+  `menu_test.odin`'s two. The `docs/research/.../trials` transcripts still show
+  `ctx.runtime.viewport`; they are archived experiment records and were left as
+  they were. Updating the repository's AliKit lock needs that commit to exist
+  upstream, so it was not changed here.
+- **Scratchpad.** The `build_startup_notice` migration and the viewport read were
+  applied to an export of Scratchpad `HEAD` (`adb28fc`, `frontends/alicorn` only,
+  checkout untouched) and type-checked with `odin check` against this branch.
+  Neither touched file reports an error. Three errors remain in
+  `ui_dogfood_test.odin` and `editor_row_trace.odin`
+  (`Unhandled switch case: Lighting_Group_Paint`): Scratchpad pins Alicorn
+  `0beff9d`, so they come from the older pin meeting a newer enum, not from this
+  change. A harness rendering the original `container_begin` notice and the
+  migrated `panel_begin` notice through `testui` at 900 and 420 px gives the same
+  nodes and bounds, the same text, button and background geometry, and the same
+  fill and shape. The only difference is `semantic_surface_fill = true` on the
+  migrated background command: the flat fill is now owned by the semantic Surface
+  sidecar, which is what the Panel contract means. This is paint-list equality,
+  not a screenshot of the running Scratchpad application, which needs its Go and
+  Rust backend and was not built.
+- **Browser.** `examples/17_browser_webgpu_ui` gained a procedure-owned
+  `explicit_scope_card` (a `ui.panel_begin` panel with a toggle button and
+  detail text). Built for `js_wasm32` with the pinned Odin and loaded in the
+  Claude desktop app's built-in Chromium with WebGPU: the card renders as one
+  padded panel holding its title and button, clicking the button added and
+  removed "Card detail visible" in the semantic tree (the content below moved
+  accordingly), and the console reported no errors. `tools/webgpu_ui_input_smoke.js`
+  now asserts the same sequence in the hosted browser workflow. That script
+  could not be run locally (no Playwright); it passes `node --check`, and its
+  result is whatever the hosted workflow reports for the commit.
+
 ## Gaps and limits
 
-- **AliKit is not committed here.** Its edits live in the shared notes folder as a
-  patch against the pinned revision `58e8e01`; AliKit's own repository needs the
-  same change and a revision pin update.
-- **Scratchpad and Punks were read, not changed or built.** The Scratchpad
-  `build_startup_notice` migration is an advisory patch. Its background moves from
-  the container color to the semantic Surface sidecar, so it needs a visual check
-  in Scratchpad before adoption.
+- **AliKit is not pushed.** The change is a commit on a local branch of a clone of
+  AliKit `main`; pushing it and moving the lock in
+  `examples/08_control_gallery/dependencies.lock.json` to that commit are left to
+  the AliKit owner.
+- **Scratchpad was type-checked and compared, not run.** The migration lives in an
+  export, not in the Scratchpad repository. Punks and alicorn-scope were read only.
 - **Retained test-only and diagnostic internal access** is listed above rather
   than removed.
 - **Single-platform timing.** Windows only; no macOS or Linux counters, and no GPU
   or native visual review. The explicit scopes change description only, but
   nothing here exercised a native renderer.
-- **Browser.** The `js_wasm32` package check covers compilation of `ui`; no
-  browser run exercised the explicit scopes.
+- **Browser.** One interactive run in one Chromium; the hosted workflow's
+  Playwright smoke is the repeatable check and had not run when this was written.
 - **`ui.panel` parameter drift.** `panel_begin` repeats `panel`'s defaults by hand;
   a future default change must update both (the equivalence fixtures use default
   arguments for most parameters and would fail on drift).

@@ -311,15 +311,21 @@ test_end_with_an_open_key_scope_inside_reports_and_does_not_unbalance_identity :
 }
 
 @(test)
-test_mismatched_end_kind_is_reported_but_still_balances :: proc(t: ^testing.T) {
+test_mismatched_end_kind_is_rejected_and_closes_nothing :: proc(t: ^testing.T) {
 	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 240})
 	defer alicorn.destroy_runtime(&rt)
 	ctx, _, ok := scope_frame_begin(&rt)
 	if !testing.expect(t, ok, "frame opens") { return }
 	scope, _ := panel_begin(&ctx, key="p")
+	depth := len(rt.stack)
 	row_end(&ctx, scope)
-	testing.expect_value(t, len(rt.stack), 1)
-	testing.expect(t, strings.contains(rt.diagnostic, "ui.panel_end"), "the diagnostic names the right end")
+	testing.expect_value(t, len(rt.stack), depth)
+	testing.expect_value(t, current_container(&ctx), scope.node)
+	testing.expect(t, rt.hard_error && strings.contains(rt.diagnostic, "ui.panel_end") &&
+		strings.contains(rt.diagnostic, "Nothing was closed"), "the diagnostic names the right end and says nothing closed")
+	// The matching end still works afterwards.
+	panel_end(&ctx, scope)
+	testing.expect_value(t, len(rt.stack), depth-1)
 	scope_frame_end(&ctx)
 }
 
@@ -360,6 +366,68 @@ test_scope_closed_after_its_description_is_a_hard_error_not_a_pop :: proc(t: ^te
 	testing.expect_value(t, len(rt.stack), 1)
 	testing.expect(t, rt.hard_error && strings.contains(rt.diagnostic, "ui.column_end"), "closing a stale scope is reported")
 	scope_frame_end(&ctx)
+}
+
+// Retained identities persist across descriptions, so the stale scope's node id
+// and both stack depths match the container the next description opens at the
+// same place. Only the description generation tells them apart.
+@(test)
+test_stale_scope_cannot_close_the_same_keyed_container_reopened_later :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 240})
+	defer alicorn.destroy_runtime(&rt)
+	stale: Scope
+	{
+		ctx, _, ok := scope_frame_begin(&rt)
+		if !testing.expect(t, ok, "frame opens") { return }
+		stale, _ = panel_begin(&ctx, key="same", loc=SCOPE_SITE)
+		panel_end(&ctx, stale)
+		scope_frame_end(&ctx)
+	}
+	ctx, _, ok := scope_frame_begin(&rt)
+	if !testing.expect(t, ok, "the next frame opens") { return }
+	fresh, fresh_ok := panel_begin(&ctx, key="same", loc=SCOPE_SITE)
+	if !testing.expect(t, fresh_ok, "the same keyed panel opens again") { return }
+	testing.expect_value(t, fresh.node, stale.node)
+	testing.expect_value(t, fresh.stack.depth, stale.stack.depth)
+	testing.expect_value(t, fresh.stack.identity_depth, stale.stack.identity_depth)
+	depth := len(rt.stack)
+	panel_end(&ctx, stale)
+	testing.expect_value(t, len(rt.stack), depth)
+	testing.expect_value(t, current_container(&ctx), fresh.node)
+	testing.expect(t, rt.hard_error && strings.contains(rt.diagnostic, "earlier description"), "the stale scope names its description")
+	// The current description's own scope closes normally.
+	panel_end(&ctx, fresh)
+	testing.expect_value(t, len(rt.stack), depth-1)
+	scope_frame_end(&ctx)
+}
+
+@(test)
+test_scope_from_another_runtime_is_rejected :: proc(t: ^testing.T) {
+	a := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 240})
+	defer alicorn.destroy_runtime(&a)
+	b := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 240})
+	defer alicorn.destroy_runtime(&b)
+	ctx_a, _, ok_a := scope_frame_begin(&a)
+	if !testing.expect(t, ok_a, "runtime a opens a frame") { return }
+	ctx_b, _, ok_b := scope_frame_begin(&b)
+	if !testing.expect(t, ok_b, "runtime b opens a frame") { return }
+	// Identical keys, call sites and stack positions: only the owner differs.
+	scope_a, _ := row_begin(&ctx_a, key="same", loc=SCOPE_SITE)
+	scope_b, _ := row_begin(&ctx_b, key="same", loc=SCOPE_SITE)
+	testing.expect_value(t, scope_a.node, scope_b.node)
+	depth_a, depth_b := len(a.stack), len(b.stack)
+	row_end(&ctx_b, scope_a)
+	row_end(&ctx_a, scope_b)
+	testing.expect_value(t, len(a.stack), depth_a)
+	testing.expect_value(t, len(b.stack), depth_b)
+	testing.expect(t, a.hard_error && strings.contains(a.diagnostic, "different Runtime"), "a reports the foreign scope")
+	testing.expect(t, b.hard_error && strings.contains(b.diagnostic, "different Runtime"), "b reports the foreign scope")
+	row_end(&ctx_a, scope_a)
+	row_end(&ctx_b, scope_b)
+	testing.expect_value(t, len(a.stack), depth_a-1)
+	testing.expect_value(t, len(b.stack), depth_b-1)
+	scope_frame_end(&ctx_a)
+	scope_frame_end(&ctx_b)
 }
 
 @(test)

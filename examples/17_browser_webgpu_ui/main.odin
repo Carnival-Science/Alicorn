@@ -15,9 +15,22 @@ App :: struct {
 	clipboard_status: string,
 	clipboard_sequence: u64,
 	input_semantic_id: alicorn.Semantic_ID,
+	card_open: bool,
 }
 
 app: App
+
+// explicit_scope_card is a procedure that owns its container (#303): it opens a
+// panel with ui.panel_begin and closes it with defer, so the caller can call it
+// like any other widget and its children stay inside the panel in the browser.
+explicit_scope_card :: proc(state: ^App, ctx: ^ui.UI) {
+	card, ok := ui.panel_begin(ctx, key="explicit-scope-card", padding=12, gap=8)
+	defer ui.panel_end(ctx, card)
+	if !ok { return }
+	ui.text(ctx, "Explicit scope card")
+	if ui.button(ctx, "Toggle card detail") { state.card_open = !state.card_open }
+	if state.card_open { ui.text(ctx, "Card detail visible") }
+}
 
 render :: proc(state: ^App, ctx: ^ui.UI) {
 	if ui.column(ctx, padding=24, gap=12) {
@@ -27,6 +40,7 @@ render :: proc(state: ^App, ctx: ^ui.UI) {
 		ui.text(ctx, fmt.tprintf("Button activations: %d", state.activations))
 		if ui.button(ctx, "Queue application wake") { ui.wake(state.waker) }
 		ui.text(ctx, fmt.tprintf("Application wake callbacks: %d", state.wake_deliveries))
+		explicit_scope_card(state, ctx)
 		input := ui.text_field(
 			ctx,
 			"Type here to exercise browser text input",

@@ -37,7 +37,8 @@ changelogs.
   diagnostics are shared) and return a `ui.Scope` and an `ok` flag. Close with
   `ui.row_end`, `ui.column_end` or `ui.panel_end`, normally through `defer`; a
   zero scope from a failed begin is a no-op, and a repeated, out-of-order,
-  stale or identity-leaking end is a hard authoring error that closes nothing.
+  stale (from an earlier description or another Runtime), wrong-helper or
+  identity-leaking end is a hard authoring error that closes nothing.
   `ui.current_container(ctx)` returns the innermost open container so
   `ui.motion` and `ui.motion_continuity` no longer need `ctx.runtime.stack`.
   The lexical helpers are unchanged. Alicorn does not diagnose a lexical

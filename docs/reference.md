@@ -61,12 +61,12 @@ return `(scope: ui.Scope, ok: bool)`. Close with `ui.row_end(ctx, scope)`,
 
 | Name | Contract |
 | --- | --- |
-| `ui.Scope` | A value: `node` (the retained container, usable as a motion owner), `kind`, and the stack position its end verifies. Belongs to the description that created it; do not store it. |
+| `ui.Scope` | A value: `node` (the retained container, usable as a motion owner), `kind`, and the stack position its end verifies. Belongs to the Runtime and description that created it; do not store it or share it between contexts. |
 | `ui.scope_is_open(scope)` | True when a begin opened a scope. |
 | `ui.current_container(ctx)` | The innermost open container of the description in progress, or zero. The read-only way to reach the node a lexical helper just opened, for `ui.motion` or `ui.motion_continuity`. |
 | `*_end` on a zero `Scope` | No-op. A failed begin (repeated identity, invalid sizing) already reported its hard error. |
-| `*_end` on a scope that is not the innermost open container, is already closed, has an unclosed inner container or `key_scope`, or outlived its description | Hard authoring error naming the call and the stack depth; closes nothing. |
-| `*_end` with the wrong helper | Hard authoring error; still closes if the position is correct. |
+| `*_end` on a scope that is not the innermost open container, is already closed, has an unclosed inner container or `key_scope`, outlived its description, was begun in an earlier description (even if the same keyed container is open again), or belongs to another Runtime | Hard authoring error naming the call and the stack depth; closes nothing. |
+| `*_end` with the wrong helper | Hard authoring error; closes nothing, so the matching end still finds the scope. |
 | A begin never ended | Reported once at `end_frame` (`unbalanced container or identity scope`); the stacks are repaired for the next description. |
 
 The explicit form adds no allocation or retained state: a `Scope` is a small

@@ -39,8 +39,13 @@ import alicorn "alicorn:runtime"
 //     and closes nothing, so a stray end can never pop a container it does not own.
 //   - A begin whose end never runs is reported once by end_frame's unbalanced
 //     scope check, which also repairs the stacks for the next description.
-//   - A Scope belongs to the description that created it. Do not store it across
-//     descriptions; closing one outside its description is a hard error.
+//   - Ending a scope with the wrong helper (ui.row_end on a panel scope) is the
+//     same rejected end: a hard error that closes nothing.
+//   - A Scope belongs to the Runtime and the description that created it. Do not
+//     store it across descriptions or pass it to another context: closing one
+//     outside its description, in a later description (even when the same keyed
+//     container is open again at the same depth), or on another Runtime is a hard
+//     error that closes nothing.
 
 Scope_Kind :: enum u8 {
 	None,
@@ -101,10 +106,11 @@ scope_close :: proc(ctx: ^UI, scope: Scope, kind: Scope_Kind, api: string) {
 	if scope.node == 0 { return }
 	if ctx == nil || ctx.runtime == nil { return }
 	if scope.kind != kind {
-		// The stack position may still be right, so closing proceeds below; the
-		// mix-up is reported either way.
-		alicorn.append_diagnostic(ctx.runtime, fmt.tprintf("%s was given a %s scope; end it with ui.%s_end",
+		// Misuse closes nothing, like every other rejected end: the scope stays
+		// open, so the matching end (or end_frame's balance check) still finds it.
+		alicorn.append_diagnostic(ctx.runtime, fmt.tprintf("%s was given a %s scope; end it with ui.%s_end. Nothing was closed",
 			api, scope_kind_name(scope.kind), scope_kind_name(scope.kind)))
+		return
 	}
 	_ = alicorn.container_end_checked(ctx, scope.stack, api)
 }
