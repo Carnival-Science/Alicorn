@@ -35,6 +35,12 @@ uses the same Runtime as the detailed API below.
    allocation configuration, tracing, and inspection when the application
    needs those controls.
 
+A native-only application can keep a local `App` in `main` and a `defer` after
+`ui.run`: the native `ui.run` blocks until the window closes, so the examples in
+this guide stay valid on native. The portable shape in [Own your state and its
+lifetime on every target](#own-your-state-and-its-lifetime-on-every-target) is
+needed only when the same program also builds for the browser.
+
 The fastest complete tour is the native
 [Control Gallery](../examples/08_control_gallery/README.md), which runs every
 capability in this guide through one default SDL_GPU example. Its
@@ -764,12 +770,18 @@ The rules, which the browser host enforces or tests where it can:
 | Who owns the state? | You. Pass a pointer to package-level or heap storage that lives until `on_stop` returns. The browser `ui.run` panics, naming this rule, if the pointer is into `main`'s stack. It cannot detect a heap value you free early. |
 | Who owns the allocator and logger? | You. Callbacks run with the `context` captured at the `ui.run` call, so a tracking allocator, arena or logger declared in `main` must also outlive `on_stop` in the browser. |
 | Who destroys components? | `on_stop`, exactly once, for a session that started. Do not destroy with `defer` after `ui.run`: in the browser it runs first. On native, `on_stop` has already run by the time `ui.run` returns, so destroying again would double-destroy. |
-| Where do I initialize? | Before `ui.run` (plain data) or, for anything that must be released, in `on_start`. `on_start` and `on_stop` are paired by the host, so a startup that fails before the app starts acquires nothing and releases nothing. Anything you initialize in `main` before a browser startup failure is never stopped; the page is unusable and reload discards it. |
+| Where do I initialize? | Before `ui.run` (plain data) or, for anything that must be released, in `on_start`. `on_start` and `on_stop` are paired by the host, so a startup that fails before the app starts acquires nothing and releases nothing. Anything you initialize in `main` before a browser startup failure is never stopped; the page is unusable and reload discards it. `on_initialize` runs before `on_start`, so state that `on_initialize` uses (for example a palette it opens) must be initialized before `ui.run`, not in `on_start`. |
 | What can arrive after `ui.run` returns? | Input, frames, `on_wake`, and asynchronous clipboard completions, all on the one browser thread. They are only ever delivered between `on_start` and `on_stop`. |
 | What happens to pending work at shutdown? | Clipboard requests still in flight complete once with `.Cancelled`, before `on_stop`, while your state is live. Do not wake or mutate on `.Cancelled`. |
 | What happens to wakers? | The waker from `on_start` is borrowed. After `on_stop` returns it is cancelled: `ui.wake` becomes a no-op. Stop and join your own producers inside `on_stop` regardless. |
 | What is the shutdown order? | Pending clipboard requests are cancelled, input and the accessibility projection detach, the GPU presenter drains, then the wake gate closes, `on_stop` runs, the runtime is destroyed, and the waker is cancelled. The host calls nothing of yours afterwards. |
 | Can I call `ui.run` again? | Not in the same page. A browser page runs one application; reload for another. |
+
+The browser stack check is a diagnostic safeguard, not lifetime enforcement. It
+catches the common mistake of passing a local of `main`. It cannot detect
+heap storage that was freed too early, a context allocator or logger that does
+not outlive `on_stop`, or any other lifetime error. Following the rules above
+remains your responsibility.
 
 Browser pages can be torn down without running `on_stop`: a crash, a killed tab
 or a mobile page discard do not deliver `pagehide`. Treat `on_stop` as cleanup

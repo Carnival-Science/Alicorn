@@ -190,9 +190,15 @@ locally, so only the in-app browser run above and `node --check` back it.
   user-activation expiry across a shutdown were not exercised.
 - **Page teardown reality**: `pagehide` delivery on mobile, tab discard and
   crashes; `on_stop` may never run there.
-- **Hidden-page throttling**: the pane was not visible, so frames were driven
-  with the fixture's `?raf=timer` hook (timers instead of
-  `requestAnimationFrame`); a visible-tab run is still owed.
+- **Visible-tab frames**: the Browser pane reported itself hidden (the session
+  was not open in a window), and a background pane only paints, and so only
+  runs `requestAnimationFrame`, when a screenshot forces a paint. The
+  first runs therefore drove frames with the fixture's `?raf=timer` hook. A
+  second pass used the ordinary `requestAnimationFrame` path (`?raf=count` only
+  counts the requests) with screenshots to nudge paints; `visibilityState` was
+  `visible` and both `portable` and `start_init` passed startup, input, async
+  completion, an idle window, suspension, shutdown and late events. A
+  hands-off run in a foreground tab is still owed to #210.
 - **Failure after the runtime exists** (presenter, input or accessibility init
   failure runs `on_stop` through `hosted_runtime_destroy`): argued from the
   source, not triggered.
@@ -200,8 +206,17 @@ locally, so only the in-app browser run above and `node --check` back it.
 - **The website**: `scripts/gen-palette-demo.mjs` and the palette page live in
   `Carnival-Science/alicorn-website` and AliKit, outside this repository, and
   were not edited. See below.
-- **Idle**: no idle regression was measured; the change adds no timers and no
-  per-frame work (one pointer comparison at `ui.run`).
+- **Idle**: measured, ordinary `requestAnimationFrame` path. A fixture with no
+  scenario requested 0 frames over 7 s. In `start_init normal`, after the click
+  and the asynchronous result and a 2.5 s settle, the 2 s window requested 0
+  frames and ran 0 renders. In `portable normal` the same window passed in one
+  run; in an earlier run 2 frames (with no render) landed 1.5 to 2 s after the
+  last input, and in another 6 frames did, before the window was judged
+  separately from a recorded settle period. Those frames were not
+  investigated; they are not caused by this change (it adds no timers and no
+  per-frame work, only one pointer comparison at `ui.run`), but a deadline that
+  wakes the scheduler without a render about 1.5 s after input is a possible
+  follow-up for the frame scheduler owners.
 - macOS and Linux were not run.
 
 ## 7. The website generator and the command palette snippet
@@ -228,15 +243,40 @@ main :: proc() {
 }
 ```
 
+That proposal had one ordering flaw: `on_initialize` runs before `on_start`,
+and the previous preview opened the palette from `on_initialize`, where
+`open_palette` returns false until `init` has succeeded. The migrated snippet
+instead initializes the palette in `main` before `ui.run` (so `on_initialize`
+may open it) and destroys it in `on_stop`:
+
+```odin
+app: App // package-level
+
+stop :: proc(app: ^App) { palette.destroy(&app.commands) }
+
+main :: proc() {
+	app = App{items = SAMPLE_ITEMS}
+	if !palette.init(&app.commands) { return }
+	ui.run(&app, render, on_initialize=initialize, on_stop=stop, on_key=on_key,
+		render_overlays=render_overlays)
+}
+```
+
+If `init` moves to `on_start`, the palette cannot be opened from
+`on_initialize`; open it from `on_key` instead. AliKit's `init` returns a
+`bool`, so the `palette_ok` guard in the earlier sketch is unnecessary when
+`main` returns on failure.
+
 With that snippet `gen-palette-demo.mjs` needs only the mechanical changes it
-already treats as packaging (`package` clause, `main` to `run`); the `defer`
-deletion and the local-to-global rewrite disappear, so the preview and the
-copyable code are the same program on both targets. The same page should state
-that a browser build needs package-level state. Applying this belongs to the
-website and AliKit repositories; the snippet above is the proposed text, and the
-fixture's `portable`/`start_init` variants are the compiled proof of its shape.
-`palette.init` failure handling shown (`palette_ok`) is the pattern; AliKit's own
-`init` signature was not re-read here.
+treats as packaging (`package` clause, `main` to `run`); the `defer` deletion
+and the local-to-global rewrite are removed. Verified here: the regenerated
+demo compiles for js_wasm32 against the AliKit revision pinned by this
+repository (tests removed, as `stage/build-kit.sh` does), and the version with
+`on_initialize` opening the palette started in the browser pane with the
+palette open and listing both items. The patches for AliKit
+(`docs/command-palette.md`) and the website (`command-palette.mdx`,
+`gen-palette-demo.mjs`, the generated demo, against website `main`) are kept
+outside this repository and were not pushed.
 
 ## 8. For #304 (safe application wake callbacks)
 

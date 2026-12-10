@@ -27,6 +27,8 @@ html,body{margin:0;background:#101319;color:#dfe6e8;font:14px system-ui}
 //   ?adapter=none     the browser reports no WebGPU adapter (startup failure)
 //   ?raf=timer        drive animation frames from a timer, for a page that is
 //                     hidden or backgrounded (no effect on what is tested)
+//   ?raf=count        count requestAnimationFrame requests in
+//                     window.__lifetime.rafCalls (ordinary frame path kept)
 //   ?clipboard=stub   navigator.clipboard.readText settles when the page calls
 //                     window.__lifetime.settleClipboard(text), after any delay
 const query = new URLSearchParams(location.search);
@@ -38,6 +40,11 @@ window.__lifetime = {
 for (const method of ["log", "error", "warn"]) {
 	const original = console[method].bind(console);
 	console[method] = (...args) => { window.__lifetime.console.push(args.map(String).join(" ")); original(...args); };
+}
+if (query.get("raf") === "count") {
+	window.__lifetime.rafCalls = 0;
+	const nativeRaf = globalThis.requestAnimationFrame.bind(globalThis);
+	globalThis.requestAnimationFrame = callback => { window.__lifetime.rafCalls++; return nativeRaf(callback); };
 }
 if (query.get("raf") === "timer") {
 	let frame = 0;

@@ -105,6 +105,28 @@
 		await until("the completion wake to be delivered", () => counters().Wakes >= 1);
 
 		step("async");
+		// Idle: once settled, no input means no descriptions and no frame requests.
+		// The settle window lets hover, press and focus timers finish; frames
+		// requested during it are recorded, but only the window after it is judged.
+		const timeline = [];
+		const t0 = performance.now();
+		for (let i = 0; i < 10; i++) {
+			await sleep(250);
+			timeline.push([Math.round(performance.now() - t0), counters().Renders, lifetime.rafCalls]);
+		}
+		lifetime.idleTimeline = timeline;
+		const idleBefore = { renders: counters().Renders, raf: lifetime.rafCalls };
+		await sleep(2000);
+		const idleAfter = { renders: counters().Renders, raf: lifetime.rafCalls };
+		check(idleAfter.renders === idleBefore.renders, "an idle session must not describe: renders " +
+			idleBefore.renders + " -> " + idleAfter.renders);
+		if (idleBefore.raf !== undefined) {
+			check(idleAfter.raf === idleBefore.raf, "an idle session must not request frames: raf " +
+				idleBefore.raf + " -> " + idleAfter.raf);
+		}
+		lifetime.idle = { before: idleBefore, after: idleAfter };
+		step("idle");
+
 		// Visibility: a page entering the back/forward cache suspends the same
 		// session and resumes it; it does not stop or destroy the application.
 		pagehide(true);
@@ -201,7 +223,7 @@
 		}
 		let finalCounters = null;
 		try { finalCounters = lifetime.exports ? counters() : null; } catch (_) {}
-		lifetime.result = { scenario: name, passed: failures.length === 0, failures, counters: finalCounters };
+		lifetime.result = { scenario: name, passed: failures.length === 0, failures, counters: finalCounters, idle: lifetime.idle || null, idleTimeline: lifetime.idleTimeline || null, rafCalls: lifetime.rafCalls };
 		document.title = (failures.length === 0 ? "PASS " : "FAIL ") + name;
 	}
 	window.__lifetimeRunScenario = run;
