@@ -3,7 +3,7 @@
   "alicorn_kit": {
     "repository": "https://github.com/samanshaiza004/alicorn-kit.git",
     "ref": "main",
-    "revision": "58e8e0166d8e3f2fc414326ca7fc92c362cfb033",
+    "revision": "9ae03590d19689406647ed01c984af8dab7732b3",
     "packages": [
       "dialog",
       "notices",

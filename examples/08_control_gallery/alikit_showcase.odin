@@ -28,7 +28,7 @@ GALLERY_KIT_QUALITY := [3]kit_radio.Option{
 gallery_alikit_components :: proc(app: ^App, ctx: ^ui.UI) {
 	spec := gallery_spec(app)
 	gallery_page_title(app, ctx, "Components",
-		"AliKit packages composed from the same public primitives, pinned at 58e8e01.")
+		"AliKit packages composed from the same public primitives, pinned at 9ae0359.")
 	wide := gallery_wide(app, ctx)
 	if gallery_columns(ctx, "alikit-demo-columns", wide, spec.section_gap) {
 		if ui.column(ctx, grow=1 if wide else 0, gap=spec.section_gap) {

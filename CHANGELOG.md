@@ -75,6 +75,10 @@ changelogs.
   registration diagnostics and the structural assertions in its and
   Select Parts' tests) is enumerated in
   [the #303 research record](docs/research/issue-303-explicit-composition.md).
+- **The Control Gallery's AliKit lock moves to `9ae0359`**, which reads viewport,
+  theme and invalidation state through the new public queries instead of
+  `Runtime` fields. Example 17 gains a procedure-owned `ui.panel_begin` card that
+  the browser smoke test clicks.
 - `Runtime.hard_error` and `Runtime.diagnostic` now clear on the first description
   that completes without a new hard error instead of staying latched for the
   Runtime's lifetime, so a fixed application stops reporting the old failure.
