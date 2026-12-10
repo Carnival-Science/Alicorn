@@ -19,8 +19,11 @@ python3 -m http.server 8092 --directory out/web
 
 Open `http://localhost:8092/` in a browser with WebGPU support. Application
 state passed to `ui.run` must outlive the browser host; this example stores it
-in package-global memory. `ui.run` returns after requesting the adapter and
-device because WebGPU initialization is asynchronous in browsers.
+in package-global memory and releases what it owns in `on_stop`, not with a
+`defer` in `main`. `ui.run` returns after requesting the adapter and
+device because WebGPU initialization is asynchronous in browsers; a stack-local
+state is rejected. See the guide's
+[lifetime section](../../docs/guide.md#own-your-state-and-its-lifetime-on-every-target).
 
 If WebGPU is unavailable, the page reports whether it needs a secure context
 (HTTPS or localhost) or a browser that exposes WebGPU before downloading the

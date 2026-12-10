@@ -101,6 +101,10 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	"-collection:alikit=$ALIKIT_ROOT" "-out:$OUT_DIR/alicorn_gallery_tests"
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test testui "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_testui_tests"
+# Issue #305: the browser lifetime fixture source also builds natively, where
+# ui.run blocks and the portable shape stays valid (native positive control).
+alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
+	build tests/fixtures/web_lifetime "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/web_lifetime_native"
 # Issue #303: a reusable component maintained from outside the repository
 # through public packages only.
 sh "$SCRIPT_DIR/test_composition_consumer.sh" --odin "$ODIN"

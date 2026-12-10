@@ -724,6 +724,71 @@ virtualized or replaced by another presentation, use semantic focus; the
 [reference](reference.md#semantic-focus-in-virtualized-views) explains the
 small identity/binding API.
 
+## Own your state and its lifetime on every target
+
+`ui.run` is the one entry point on native and browser targets, but the two do
+not end at the same place. The native `ui.run` blocks: it returns after the
+window closes and `on_stop` has run, so a local variable in `main` and a
+`defer` after the call both work. The browser `ui.run` cannot block. WebGPU
+setup, input and frames are browser events, so `main` returns first and the
+session runs later from those events until the page is hidden for good. A
+program that looks native-correct then keeps a pointer to a stack frame that is
+gone, and a `defer destroy` runs before the first description.
+
+Write the application so that one shape is correct on both:
+
+```odin
+app: App // package-level: lives as long as the program, which a browser needs
+
+start :: proc(app: ^App, waker: ui.Application_Waker) {
+	app.waker = waker
+	// Acquire what the app owns. The host pairs this with on_stop.
+	app.palette_ok = palette.init(&app.palette)
+}
+
+stop :: proc(app: ^App) {
+	// Release it here, exactly once. The state is still valid inside on_stop.
+	if app.palette_ok { palette.destroy(&app.palette) }
+}
+
+main :: proc() {
+	app = App{items = SAMPLE_ITEMS}
+	ui.run(&app, render, on_start = start, on_stop = stop, render_overlays = overlays)
+}
+```
+
+The rules, which the browser host enforces or tests where it can:
+
+| Question | Contract |
+| --- | --- |
+| Who owns the state? | You. Pass a pointer to package-level or heap storage that lives until `on_stop` returns. The browser `ui.run` panics, naming this rule, if the pointer is into `main`'s stack. It cannot detect a heap value you free early. |
+| Who owns the allocator and logger? | You. Callbacks run with the `context` captured at the `ui.run` call, so a tracking allocator, arena or logger declared in `main` must also outlive `on_stop` in the browser. |
+| Who destroys components? | `on_stop`, exactly once, for a session that started. Do not destroy with `defer` after `ui.run`: in the browser it runs first. On native, `on_stop` has already run by the time `ui.run` returns, so destroying again would double-destroy. |
+| Where do I initialize? | Before `ui.run` (plain data) or, for anything that must be released, in `on_start`. `on_start` and `on_stop` are paired by the host, so a startup that fails before the app starts acquires nothing and releases nothing. Anything you initialize in `main` before a browser startup failure is never stopped; the page is unusable and reload discards it. |
+| What can arrive after `ui.run` returns? | Input, frames, `on_wake`, and asynchronous clipboard completions, all on the one browser thread. They are only ever delivered between `on_start` and `on_stop`. |
+| What happens to pending work at shutdown? | Clipboard requests still in flight complete once with `.Cancelled`, before `on_stop`, while your state is live. Do not wake or mutate on `.Cancelled`. |
+| What happens to wakers? | The waker from `on_start` is borrowed. After `on_stop` returns it is cancelled: `ui.wake` becomes a no-op. Stop and join your own producers inside `on_stop` regardless. |
+| What is the shutdown order? | Pending clipboard requests are cancelled, input and the accessibility projection detach, the GPU presenter drains, then the wake gate closes, `on_stop` runs, the runtime is destroyed, and the waker is cancelled. The host calls nothing of yours afterwards. |
+| Can I call `ui.run` again? | Not in the same page. A browser page runs one application; reload for another. |
+
+Browser pages can be torn down without running `on_stop`: a crash, a killed tab
+or a mobile page discard do not deliver `pagehide`. Treat `on_stop` as cleanup
+of memory and resources, not as the only chance to save user data. A page that
+enters the back/forward cache is suspended and resumed, not stopped.
+
+There are no Odin worker threads in the browser target. `on_wake` and
+asynchronous results (clipboard promises) are delivered on the same thread as
+the UI, so the mutex and `thread.join` steps in the worker example below
+describe the native host.
+
+The [browser lifetime fixture](../tests/fixtures/web_lifetime/main.odin) compiles
+this shape for native and browser, and
+[tools/test_web_lifetime.js](../tools/test_web_lifetime.js) runs it in a real
+browser through startup, input, an asynchronous result, suspension, shutdown
+with a request pending, and late callbacks. The
+[#305 record](research/issue-305-ui-run-ownership-and-lifetime.md) states the
+decision and what was not tested.
+
 ## Add a worker and a bounded list
 
 [Async List](../examples/03_async_list/main.odin) continues the Form example
@@ -778,8 +843,10 @@ before/after timings.
 `stop_worker(app: ^App)` stops and joins every producer before returning. The
 host keeps the waker alive throughout this callback and retires it afterward.
 Release shared result storage after joining; no copy of the waker may be used
-after `on_stop` returns. The app and callback state stay alive until `ui.run`
-returns.
+after `on_stop` returns. On native the app and callback state stay alive until
+`ui.run` returns; in the browser `ui.run` returns earlier, so keep them alive
+until `on_stop` as described in [Own your state and its
+lifetime](#own-your-state-and-its-lifetime-on-every-target).
 
 Render large fixed-height collections using a scoped visible range:
 

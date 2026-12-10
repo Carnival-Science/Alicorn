@@ -49,6 +49,23 @@ changelogs.
   `text_diagnostic`, `Query.value`/`match_value`, `Status.Hard_Error`,
   `hard_error_text` and `hard_error_active`.
 
+- **`ui.run` application ownership and lifetime on native and browser
+  ([#305](https://github.com/Carnival-Science/Alicorn/issues/305)).** The
+  browser `ui.run` returns before the session starts, so a local `App` dangled
+  and a `defer destroy` in `main` ran before the first description. The contract
+  is now stated and enforced: keep state in package-level or heap storage and
+  acquire and release what the app owns in `on_start` and `on_stop`, which the
+  host pairs and runs exactly once. The browser `ui.run` panics, naming the rule,
+  if the state pointer is into `main`'s stack; after shutdown it retires its
+  callback state so nothing reaches the application, shutdown is idempotent, and
+  the borrowed waker is cancelled right after `on_stop` (a late `ui.wake` is a
+  no-op) for the browser and `ui/webgpu.run`. Native `ui.run` is unchanged. New
+  `tests/fixtures/web_lifetime` and `tools/test_web_lifetime.js` run the fixture
+  through a real browser (startup failure, input, an asynchronous clipboard
+  result, suspension, shutdown with a request pending, late callbacks); see the
+  [record](docs/research/issue-305-ui-run-ownership-and-lifetime.md). Firefox,
+  Safari and physical IME and clipboard-permission behavior remain untested.
+
 - **Procedure-owned composition scopes
   ([#303](https://github.com/Carnival-Science/Alicorn/issues/303)).**
   `ui.row_begin`, `ui.column_begin` and `ui.panel_begin` open the same container

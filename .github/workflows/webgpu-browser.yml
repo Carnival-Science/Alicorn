@@ -39,6 +39,8 @@ on:
       - 'tools/bootstrap_alikit.sh'
       - 'tools/test_web_text_editing.js'
       - 'tests/fixtures/web_text_editing/**'
+      - 'tools/test_web_lifetime.js'
+      - 'tests/fixtures/web_lifetime/**'
       - 'text_interaction/**'
       - 'tools/setup_linux_odin.sh'
       - 'tools/setup_linux_wgpu_native.sh'
@@ -80,6 +82,8 @@ on:
       - 'tools/bootstrap_alikit.sh'
       - 'tools/test_web_text_editing.js'
       - 'tests/fixtures/web_text_editing/**'
+      - 'tools/test_web_lifetime.js'
+      - 'tests/fixtures/web_lifetime/**'
       - 'text_interaction/**'
       - 'tools/setup_linux_odin.sh'
       - 'tools/setup_linux_wgpu_native.sh'
@@ -229,6 +233,19 @@ jobs:
           export CHROME_BIN="$(node -p "require('playwright').chromium.executablePath()")"
           export CHROME_ARGS="--no-sandbox --disable-gpu-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --enable-features=Vulkan --disable-vulkan-surface --use-angle=swiftshader --use-webgpu-adapter=swiftshader"
           node tools/test_web_text_editing.js
+
+      - name: Browser ui.run application lifetime (#305)
+        shell: bash
+        run: |
+          set -euo pipefail
+          for variant in portable start_init stack_local; do
+            sh tests/fixtures/web_lifetime/build.sh "$variant"
+          done
+          export NODE_PATH="$RUNNER_TEMP/playwright/node_modules"
+          export CHROME_BIN="$(node -p "require('playwright').chromium.executablePath()")"
+          export CHROME_ARGS="--no-sandbox --disable-gpu-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --enable-features=Vulkan --disable-vulkan-surface --use-angle=swiftshader --use-webgpu-adapter=swiftshader"
+          node tools/test_web_lifetime.js out/web_lifetime | tee "$RUNNER_TEMP/webgpu-lifetime-run.txt"
+          grep -Fq '[web-lifetime] PASS all cases' "$RUNNER_TEMP/webgpu-lifetime-run.txt"
 
       - name: Summarize browser adapter and readback result
         if: always()

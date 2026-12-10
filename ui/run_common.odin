@@ -169,6 +169,10 @@ run_hosted_config :: proc(
 	stop :: proc(data: rawptr) {
 		state := cast(^Hosted_Run_State(T))data
 		if state.on_stop != nil { state.on_stop(state.app) }
+		// on_stop has stopped and joined every producer. Cancel the borrowed
+		// waker so a wake that arrives afterwards is an inert no-op instead of
+		// reaching the host's retired wake control.
+		state.hosted_waker = {}
 	}
 	key :: proc(data: rawptr, rt: ^alicorn.Runtime, _owner: Node_ID, event: alicorn.Hosted_Key_Event) -> bool {
 		// The built-in native host maps each Application_Key to its ordinal
@@ -308,7 +312,7 @@ run_hosted_config :: proc(
 	if run_state.on_initialize != nil { config.on_initialize = initialize }
 	if run_state.on_services != nil || run_state.on_start != nil { config.on_start = start }
 	if run_state.on_wake != nil { config.on_wake = wake }
-	if run_state.on_stop != nil { config.on_stop = stop }
+	if run_state.on_stop != nil || run_state.on_start != nil { config.on_stop = stop }
 	if run_state.on_key != nil { config.on_key = key }
 	if run_state.on_text_change != nil { config.on_text_change = text_change }
 	if run_state.on_text_key != nil { config.on_text_key = text_key }

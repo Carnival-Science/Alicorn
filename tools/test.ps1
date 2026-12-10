@@ -105,6 +105,11 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & "$PSScriptRoot\check_web_ui_package.ps1" -Odin $Odin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# Issue #305: the same lifetime fixture source also builds natively, where
+# ui.run blocks and the portable shape stays valid (native positive control).
+& $Odin build tests\fixtures\web_lifetime "-collection:alicorn=$RepoRoot" `
+	@($AccessKit.CompilerArguments) -out:out\web_lifetime_native.exe
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test testui "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) -out:out\alicorn_testui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # Issue #303: a reusable component maintained from outside the repository

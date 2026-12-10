@@ -190,8 +190,11 @@ honor placement.
 ### Typed lifecycle and worker wakes
 
 Append optional named callbacks to `ui.run(&app, render, ...)`. The callbacks
-borrow the same `^App` passed to `run`; state stays alive until the synchronous
-runner returns. All callbacks execute on the application thread:
+borrow the same `^App` passed to `run`. On native, the runner is synchronous and
+the state must stay alive until it returns; in the browser, `run` returns before
+the session starts, so the state must have program lifetime and is borrowed
+until `on_stop` returns (see [Ownership and lifetime](#ownership-and-lifetime-by-target)).
+All callbacks execute on the application thread:
 
 | Parameter | Signature | Responsibility |
 | --- | --- | --- |
@@ -199,7 +202,7 @@ runner returns. All callbacks execute on the application thread:
 | `on_start` | `proc(app: ^App, waker: ui.Application_Waker)` | Start app-owned producers, copying the borrowed thread-safe waker if needed. Runs before the initial description. |
 | `on_wake` | `proc(app: ^App, ctx: ui.Application_Context)` | Adopt synchronized results and (on hosted hosts) queued application-owned accessibility actions. The host requests a root description after it returns unless `wake_update_policy=.Explicit`. |
 | `wake_update_policy` | `alicorn.Wake_Update_Policy` (default `.Invalidate_Root`) | `.Invalidate_Root` describes the root once after an ordinary `on_wake` returns, coalesced across a burst and never overriding an invalidation already pending. `.Explicit` keeps the pre-#304 contract: describe only when the callback invalidates. Does not apply to `on_scheduled_wake` or other callbacks. |
-| `on_stop` | `proc(app: ^App)` | Stop and join every producer before returning; release shared result storage after joining. |
+| `on_stop` | `proc(app: ^App)` | Stop and join every producer before returning; release shared result storage after joining. Release app-owned components here, exactly once. |
 
 `ui.wake(waker)` forwards to the existing host event request. The application
 supplies result storage and synchronization; a waker does not publish bytes,
@@ -215,7 +218,9 @@ capability for explicit invalidation; keep it on the application thread and
 within that callback. `ui.invalidate` accepts either this context or `^ui.UI`.
 
 The borrowed waker remains valid through `on_stop`, then the host retires its
-backing state. All producer calls must finish before `on_stop` returns. Hooks
+backing state; a `ui.wake` on a waker from `on_start` after `on_stop` has
+returned is an inert no-op for the hosted runners (the browser `ui.run` and
+`ui/webgpu.run`). All producer calls must finish before `on_stop` returns. Hooks
 default to `nil`, preserving existing simple apps without polling or synthetic
 callbacks. The bridge uses `host.Application` and the existing native loop.
 An optional `smoke=true` uses the host's bounded smoke mode for example tests.
@@ -245,6 +250,32 @@ The callback names and parameter shapes match `native/sdl_gpu`'s `Application`
 so an application can move handlers between the SDL_GPU and hosted WebGPU paths.
 See [03_async_list](../examples/03_async_list/main.odin) for an app-owned Odin
 thread, mutex-protected completion, typed adoption and explicit shutdown join.
+
+### Ownership and lifetime by target
+
+`ui.run`'s signature is identical on native and `js_wasm32`; its lifetime is not.
+
+| | Native (`ui.run`, `ui/webgpu.run`) | Browser (`ui.run` on `js_wasm32`) |
+| --- | --- | --- |
+| Return | After the window closes and `on_stop` has run. | Immediately, before the WebGPU device exists and before `on_initialize`, `on_start` or any frame. |
+| `state` pointer | Borrowed until `ui.run` returns; a local is valid. | Borrowed until `on_stop` returns; must be package-level or heap storage. A pointer into `main`'s stack panics with an explanatory message. |
+| `defer destroy` after `ui.run` | Runs after `on_stop`. | Runs before the session starts. Do not use. |
+| Component destroy | `on_stop`, or after `ui.run` returns, not both. | `on_stop`. |
+| `on_stop` runs | Once, when the application loop started. | Once, when the runtime started and the page shuts down (`pagehide` that is not entering the back/forward cache, or `alicorn_browser_shutdown`). Not when startup fails before the runtime exists, and not for a page killed without `pagehide`. |
+| Allocator, logger | `context` of the `ui.run` caller. | `context` captured at the `ui.run` call, kept for every callback; its allocator data must outlive `on_stop`. |
+| Pending clipboard requests | Completed synchronously. | Completed once, `.Cancelled`, before `on_stop`. A promise that settles later is ignored. |
+| Waker after `on_stop` | Retired by the host; do not use. | Cancelled: `ui.wake` is a no-op. |
+| Second `ui.run` | After the first returns. | Not in the same page. |
+
+Startup failure in the browser (no adapter, no device, no surface) is reported
+through `alicorn_browser_status()` and `alicorn_browser_failure_code()` and the
+page status line, after `ui.run` has returned. No application callback runs and
+`on_stop` does not. Initialize components that must be released in `on_start`,
+not in `main`, and the failed startup leaves nothing to release.
+
+The portable shape, and the reasons, are in the
+[guide](guide.md#own-your-state-and-its-lifetime-on-every-target). Evidence and
+limits are in the [#305 record](research/issue-305-ui-run-ownership-and-lifetime.md).
 
 ### Application command bindings
 

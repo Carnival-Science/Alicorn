@@ -109,6 +109,10 @@ since v0.2.3.
   friction for new and existing authors: silently dropped repeated identities,
   `testui` and `ui.run` divergence, private Runtime reads in examples, and
   upgrade breakage.
+- [#305 `ui.run` ownership and lifetime](research/issue-305-ui-run-ownership-and-lifetime.md) —
+  why the browser `ui.run` returns before the session starts, the portable
+  state/`on_start`/`on_stop` shape, what the host guarantees and rejects, and
+  the browser evidence and its limits.
 - [#109 typed sizing research](research/issue-109-completion-plan.md) —
   v0.3.0 follow-up research. v0.2.x includes fixed sizing, bounded fit-content
   width and height for Row/Column Containers, and definite-parent percentage

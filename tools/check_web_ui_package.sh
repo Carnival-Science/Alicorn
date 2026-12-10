@@ -21,3 +21,10 @@ mkdir -p "$OUT_DIR"
 	"-collection:alicorn=$REPO_ROOT" -target:js_wasm32 \
 	"-out:$OUT_DIR/web_ui_package.wasm"
 printf 'WASM UI package check passed: %s\n' "$OUT_DIR/web_ui_package.wasm"
+# Issue #305: the browser ui.run lifetime fixture must compile in every variant.
+for VARIANT in portable start_init stack_local; do
+	"$ODIN" build "$REPO_ROOT/tests/fixtures/web_lifetime" \
+		"-collection:alicorn=$REPO_ROOT" -target:js_wasm32 "-define:LIFETIME_VARIANT=$VARIANT" \
+		"-out:$OUT_DIR/web_lifetime_check_$VARIANT.wasm"
+done
+printf 'WASM lifetime fixture builds passed (portable, start_init, stack_local)\n'

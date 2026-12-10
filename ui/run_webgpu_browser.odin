@@ -10,7 +10,11 @@ import host "alicorn:host/web"
 Browser_UI_Run :: struct {
 	runner: host.Browser_WebGPU_Run,
 	run_state: rawptr,
+	// retire detaches the application from run_state once shutdown completes.
+	// It is generic over the application type, so run stores it here.
+	retire: proc(rawptr),
 	shutting_down: bool,
+	retired: bool,
 }
 
 @(private)
@@ -19,9 +23,24 @@ browser_ui_run: Browser_UI_Run
 // run starts the shared WebGPU browser host and returns while WebGPU device
 // setup continues asynchronously. The page must provide a canvas with id
 // "alicorn-canvas", a textarea with id "alicorn-text-input", and an optional
-// accessibility root with id "alicorn-accessibility". The application state
-// pointer must remain valid until alicorn_browser_shutdown reports completion;
-// browser applications normally keep it in package-global storage.
+// accessibility root with id "alicorn-accessibility".
+//
+// Unlike the native ui.run, this call does not block: main returns, and the
+// session then runs from browser events until alicorn_browser_shutdown. The
+// application therefore owns its lifetime explicitly:
+//   - state must have program lifetime, normally a package-level variable. A
+//     pointer into main's stack is rejected with a panic, because the stack
+//     frame is gone before the first description.
+//   - release everything the application owns in on_stop, not with a defer in
+//     main, which would run before the session starts. on_stop runs exactly once
+//     for a session that started, after pending clipboard requests are
+//     cancelled and before the runtime is destroyed.
+//   - state, the context allocator and the logger captured at this call, and
+//     every callback must stay valid until on_stop returns. After it returns the
+//     host never calls into the application again, and wakers retained from
+//     on_start become inert.
+//   - if startup fails (no adapter or device), no callback runs and on_stop does
+//     not; nothing was started.
 // on_services runs before on_start. Browser clipboard read/write requests use
 // the Clipboard API and complete asynchronously after browser permission checks.
 run :: proc(
@@ -82,6 +101,9 @@ run :: proc(
 	if browser_ui_run.run_state != nil || state == nil || render == nil || width <= 0 || height <= 0 {
 		panic("ui.run requires one live application, a valid state pointer, and a render callback")
 	}
+	if browser_state_is_on_stack(rawptr(state)) {
+		panic("ui.run in the browser returns before the application runs: the state must be package-level or heap storage that lives until on_stop, not a local of main")
+	}
 	js.set_document_title(title)
 	run_state := new(Hosted_Run_State(T), allocator=context.allocator)
 	if run_state == nil { panic("ui.run could not allocate persistent browser callback state") }
@@ -130,8 +152,16 @@ run :: proc(
 		}
 	}
 	hosted.on_initialize = initialize
+	retire :: proc(data: rawptr) {
+		// Keep the small allocation: wakers handed to on_start point into it, and
+		// a cleared run_state turns a late wake into a no-op. Dropping the
+		// application pointer and every callback guarantees that nothing reaches
+		// into the application once on_stop has returned.
+		(cast(^Hosted_Run_State(T))data)^ = Hosted_Run_State(T){}
+	}
 	browser_ui_run = Browser_UI_Run{
 		run_state=rawptr(run_state),
+		retire=retire,
 	}
 	start_result := host.browser_webgpu_run_start(
 		&browser_ui_run.runner,
@@ -166,8 +196,35 @@ browser_ui_run_wake :: proc(_data: rawptr) {
 
 @(private)
 browser_ui_run_finish_shutdown :: proc() -> bool {
+	if browser_ui_run.retired { return true }
 	if !host.browser_webgpu_run_destroy(&browser_ui_run.runner) { return false }
+	// The runtime and on_stop are done. Sever the application from the retained
+	// callback state before reporting completion.
+	if browser_ui_run.retire != nil && browser_ui_run.run_state != nil {
+		browser_ui_run.retire(browser_ui_run.run_state)
+	}
+	browser_ui_run.retired = true
 	return true
+}
+
+// The browser links wasm stack-first, so the shadow stack occupies the lowest
+// linear memory and ends at __global_base; globals, the heap, and everything
+// else live above it.
+foreign {
+	@(link_name="__global_base")
+	browser_global_base: u8
+}
+
+// browser_state_is_on_stack reports whether a pointer lies in the shadow stack.
+// It engages only when a local of this procedure itself is below the base, so a
+// toolchain that lays memory out differently falls back to no check rather than
+// rejecting valid state.
+@(private)
+browser_state_is_on_stack :: proc(state: rawptr) -> bool {
+	probe: u8
+	stack_top := uintptr(&browser_global_base)
+	if uintptr(&probe) >= stack_top { return false }
+	return uintptr(state) < stack_top
 }
 
 // alicorn_browser_frame is called by the host page's one-shot frame scheduler.

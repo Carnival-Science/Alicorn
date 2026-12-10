@@ -98,6 +98,14 @@ revision in its shared dependencies lock and exercises the same AliKit
 composition through `ui/webgpu.run` on the native SDL3 WebGPU host and `ui.run`
 on the browser WebGPU host.
 
+`tests/fixtures/web_lifetime` is the browser `ui.run` ownership fixture (#305):
+`tests/fixtures/web_lifetime/build.ps1|build.sh <variant>` builds it and
+`node tools/test_web_lifetime.js` runs every variant in headless Chromium
+(`CHROME_BIN` selects the browser; CI runs it in `webgpu-browser.yml`). The
+variants compile on every suite run through `tools/check_web_ui_package.*`, and
+natively through `tools/test.*`. The contract is in the guide's
+[lifetime section](guide.md#own-your-state-and-its-lifetime-on-every-target).
+
 The JS/WASM target excludes runtime test files that import `core:testing` with
 `#+build !js`. `core:testing` currently reaches native-only `core:os` code when
 included in a `js_wasm32` package. The Web UI package script also needs
