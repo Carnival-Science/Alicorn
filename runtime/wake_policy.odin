@@ -32,9 +32,15 @@ Wake_Update_Policy :: enum {
 //
 // It never overrides an invalidation the callback already made: a root or
 // region invalidation sets `rt.invalidated`, and one description serves every
-// wake delivered before the host's next build, so a burst of wakes inside one
-// bounded turn costs one description. It runs inside the wake's cause scope, so
-// the resulting description keeps the Async_Wake attribution.
+// wake delivered before the host's next build, so a burst of wakes delivered in
+// one turn costs one description. This coalesces description work, not wake
+// delivery: N wake requests can still be N delivered events and N `on_wake`
+// calls (the native host posts one SDL event per request; the hosted waker
+// coalesces requests only while one is still queued), and wakes delivered in
+// different turns, with a build between them, each get a description. The
+// native host and TestUI call this inside the wake's cause scope, so the
+// resulting description keeps the Async_Wake attribution; the hosted runtime
+// opens no such cause (see the #304 research record).
 application_wake_settle :: proc(rt: ^Runtime, policy: Wake_Update_Policy) -> bool {
 	if rt == nil { return false }
 	rt.stats.application_wake_callbacks += 1

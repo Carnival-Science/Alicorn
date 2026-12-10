@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alicorn wake policy fixture</title>
+<style>
+html,body{margin:0;background:#101319;color:#dfe6e8;font:14px system-ui}
+#alicorn-canvas{display:block;width:600px;height:200px;touch-action:none}
+#alicorn-text-input{position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;resize:none;overflow:hidden;opacity:0;pointer-events:none}
+#status{padding:6px 10px}
+</style>
+</head>
+<body>
+<canvas id="alicorn-canvas" tabindex="0" aria-label="Alicorn wake policy fixture"></canvas>
+<textarea id="alicorn-text-input" tabindex="-1" aria-label="Alicorn text input" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<div id="alicorn-accessibility"></div>
+<div id="status" role="status">Starting</div>
+<script src="./odin.js"></script>
+<script src="./wgpu.js"></script>
+<script src="./alicorn_demand_scheduler.js"></script>
+<script src="./alicorn_accessibility_dom.js"></script>
+<script src="./alicorn_webgpu_host.js"></script>
+<script>
+// window.__wake exposes the fixture's three Odin counters plus a fourth,
+// observed here: hostEvents counts the wake events the hosted waker posts
+// (browser_application_post_wake, reached through the scheduler). Other
+// scheduler wakes (frame completion, input, resize) are counted separately.
+window.__wake = { exports: null, hostEvents: 0, schedulerWakes: 0,
+	counts() {
+		const e = this.exports;
+		return { requests: e.wake_counter(0), callbacks: e.wake_counter(1), renders: e.wake_counter(2),
+			hostEvents: this.hostEvents, schedulerWakes: this.schedulerWakes };
+	},
+	publish(value, count) { this.exports.wake_publish(value, count); },
+};
+const tryWrap = () => {
+	const scheduler = window.__alicornDemandScheduler;
+	if (!scheduler || scheduler.__wrapped) return !!scheduler;
+	const original = scheduler.wake.bind(scheduler);
+	scheduler.__wrapped = true;
+	scheduler.wake = () => {
+		window.__wake.schedulerWakes++;
+		if (/browser_application_post_wake/.test(new Error().stack || "")) window.__wake.hostEvents++;
+		return original();
+	};
+	return true;
+};
+const wrapTimer = setInterval(() => { if (tryWrap()) clearInterval(wrapTimer); }, 1);
+AlicornWebGPUHost.start("./app.wasm", { statusElement: document.querySelector("#status") })
+	.then(host => { window.__wake.exports = host.exports; window.__wake.ready = true; })
+	.catch(error => { document.querySelector("#status").textContent = "failed: " + error; window.__wake.startError = String(error); });
+</script>
+</body>
+</html>

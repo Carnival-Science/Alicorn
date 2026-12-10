@@ -106,6 +106,16 @@ variants compile on every suite run through `tools/check_web_ui_package.*`, and
 natively through `tools/test.*`. The contract is in the guide's
 [lifetime section](guide.md#own-your-state-and-its-lifetime-on-every-target).
 
+The wake-policy acceptance fixtures (#304) are manual and not part of CI.
+`tests/fixtures/web_wake_policy/build.ps1 -Variant default|explicit` builds the
+browser fixture into `out/web_wake_policy`; serve that directory and call
+`window.__wake.publish(value, count)` from the page, which reports requests,
+host events, callbacks and descriptions through `window.__wake.counts()`.
+`tools/secondary_wake_policy.ps1 [-Explicit | -Manual]` runs a primary and a
+secondary native window and prints the same per-window counts. The
+[#304 record](research/issue-304-wake-invalidation.md#8-follow-up-acceptance-real-browser-and-real-secondary-window)
+has the results.
+
 The JS/WASM target excludes runtime test files that import `core:testing` with
 `#+build !js`. `core:testing` currently reaches native-only `core:os` code when
 included in a `js_wasm32` package. The Web UI package script also needs

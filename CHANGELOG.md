@@ -13,8 +13,10 @@ changelogs.
   callback that stored its result in `on_wake` but forgot `ui.invalidate` left
   the old text on screen. `Wake_Update_Policy` (`.Explicit`, `.Invalidate_Root`)
   makes the host request one root description after an ordinary `on_wake`
-  returns, coalesced across a burst and never overriding an invalidation
-  already pending. `ui.run`, `ui/webgpu.run`, the browser `run` and
+  returns. This coalesces description work, not wake delivery: N native wake
+  requests are still N `on_wake` calls, with at most one root description when
+  they are delivered in one turn, and an invalidation already pending is never
+  overridden. `ui.run`, `ui/webgpu.run`, the browser `run` and
   `testui.open` default to `.Invalidate_Root`; `host.Application` and
   `Hosted_Runtime_Config` keep `.Explicit` as the zero value, and
   `wake_update_policy=.Explicit` opts out. `on_scheduled_wake` and every other

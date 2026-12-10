@@ -815,10 +815,14 @@ ordinary `on_wake` callback the host requests one root description
 callback changed is on screen without a manual `ui.invalidate`. The rule is
 conservative and bounded:
 
-- A burst of wakes before the next description shares one description. A wake
-  that arrives when a description is already pending adds nothing, and an
-  invalidation the callback requested itself (`ui.invalidate`, or a narrower
-  region invalidation) is never overridden.
+- The policy coalesces description work, not wake delivery. Wakes delivered in
+  one turn share one description, and a wake that arrives when a description is
+  already pending adds nothing, but each delivered wake still calls `on_wake`:
+  on the native host N `ui.wake` calls are N SDL events and N callbacks, while
+  the browser, SDL3 WebGPU and plugin wakers merge requests only while one is
+  still queued. Wakes delivered in separate turns, with a description between
+  them, each get a description. An invalidation the callback requested itself
+  (`ui.invalidate`, or a narrower region invalidation) is never overridden.
 - A wake whose callback adopts nothing still costs one root description. For a
   1000-row list that is about 0.4 ms per delivered wake, and for a region-cached
   scene about 20 µs, because unchanged regions replay their cached output. If
