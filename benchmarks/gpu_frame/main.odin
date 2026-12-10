@@ -355,7 +355,9 @@ main :: proc() {
 	if !scratchpad.scene_init(&app.scene, interaction, context.allocator) { fail("scene init") }
 	handle, status := testui.open(&app, render,
 		width=scratchpad.SCRATCHPAD_WIDTH, height=scratchpad.SCRATCHPAD_HEIGHT,
-		scale=scale, initialize=initialize)
+		scale=scale, initialize=initialize,
+		// Measured turns keep the work the scenario asks for (see ordinary_path).
+		interaction_update_policy=.Explicit)
 	if status != .Ok { fail("scene did not stabilize") }
 	defer testui.close(&handle)
 	rt := handle.runtime

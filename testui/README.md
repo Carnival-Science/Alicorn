@@ -34,6 +34,36 @@ test_save_button :: proc(t: ^testing.T) {
 }
 ```
 
+The render procedure is the one `ui.run` receives, unmodified. This is the
+Getting Started counter, including the text described after the button (it works
+the same when the text comes first):
+
+```odin
+Counter :: struct { count: int }
+
+render :: proc(app: ^Counter, ctx: ^ui.UI) {
+    if ui.column(ctx, padding=24, gap=12) {
+        if ui.button(ctx, "Increment", key=ui.key_string("hello.increment")) { app.count += 1 }
+        ui.text(ctx, fmt.tprintf("Count: %d", app.count))
+    }
+}
+
+@(test)
+test_counter :: proc(t: ^testing.T) {
+    app := Counter{}
+    h, status := testui.open(&app, render)
+    defer testui.close(&h)
+    if !testing.expect_value(t, status, testui.Status.Ok) { return }
+
+    inc := testui.find(&h, testui.Query{role=.Button, name="Increment", match_role=true, match_name=true})
+    defer testui.destroy_find_result(&inc)
+    testing.expect_value(t, testui.click(&h, &inc.element), testui.Status.Ok)
+
+    shown := testui.expect_text(&h, "Count: 1")
+    testing.expect(t, shown.ok, testui.text_diagnostic(&h, "Count: 1", shown))
+}
+```
+
 For an application whose native build callback owns `begin_frame` and
 `end_frame`, pass that full callback instead of a subtree renderer:
 
@@ -56,13 +86,36 @@ as the native host without creating an SDL window or GPU device. Supplying both
 ## Input and queries
 
 - `Key` is Alicorn's logical application-key vocabulary after platform
-  translation. It tests shared routing and callbacks; it does not simulate OS
+  translation. The generic part is the editing, navigation, letter, digit and
+  function keys. `Fit_Selection`, `Open_Repository`, `Workspace_Search`,
+  `Workspace_Rename`, `Open_Command_Palette`, `Find`, `Find_Next/Previous`,
+  `Context_Menu`, `Command_1..3`, `Toggle`, `Tab_Next/Previous` and `Zoom_*` are
+  **deprecated** compatibility aliases for one application's shortcuts: they keep
+  working, but new tests should send the physical key plus modifiers through an
+  application `Binding_Table` and `on_command` (see the command-binding tests),
+  or a semantic action, so the test does not depend on testui knowing the
+  application's commands. It tests shared routing and callbacks; it does not simulate OS
   scancodes, native menu shortcut matching, or platform modifier conventions.
   Text-editing keys such as `Word_Left` and `Delete_Word_Backward` directly
   express the normalized intent delivered to a generic editor callback.
-- `step` delivers one typed input turn. A key turn includes up to four normal
-  application descriptions while Alicorn's root is invalidated; it does not
-  keep describing until arbitrary application work stops.
+- `step` delivers one typed input turn. A turn includes up to four normal
+  application descriptions while Alicorn's root is invalidated (and up to four
+  retained presentation frames); it does not keep describing until arbitrary
+  application work stops. A turn that cannot settle returns `.Did_Not_Stabilize`.
+- `open(..., interaction_update_policy=)` defaults to `.Correct_After_Interaction`,
+  the same policy and default as `ui.run`: after a description that consumed a
+  widget activation or controlled-value change, the harness describes once more
+  in the same turn, so text described before a control shows the new state and
+  the unmodified Getting Started render logic works as written. Select
+  `.Explicit` to keep the lower-level guarantee that a description happens only
+  when something invalidated one; `refresh(&h)` requests one explicitly (for
+  example after state changed outside an input, or after repairing a hard error).
+- A hard authoring error (a repeated widget identity, an unbalanced scope, an
+  invalid component argument) fails `open` or the turn with `Status.Hard_Error`.
+  `hard_error_text(&h)` and `last_turn_diagnostic(&h)` keep the diagnostic, and
+  `find`, `find_text`, `expect_text` and `click` refuse to run against the mistaken
+  tree until a clean turn (`refresh`) restores `.Ok`. Hosts print the same text to
+  standard error; the harness consumes it instead so a test run stays quiet.
 - `open` performs an initialization description before returning. Its turn
   report says `input=initialization` and `key=none`; `.Initial_Description` is
   reserved for that report and is rejected if passed to `step`.
@@ -74,8 +127,17 @@ as the native host without creating an SDL window or GPU device. Supplying both
   click. A virtual semantic item can accept logical actions without being
   physically clickable.
 - `find` reads semantics published by the application/runtime. It never
-  guesses accessible names from visible text. Name, role, and explicit key
+  guesses accessible names from visible text. Name, role, value, and explicit key
   filters can be combined; results distinguish none, unique, and ambiguous.
+  `Query.value` with `match_value` matches a published value (a text field's
+  contents, a slider's reading, or a static text's string).
+- `find_text(&h, "Count: 1")` and `expect_text(&h, "Count: 1")` assert visible
+  text: exactly one published `Static_Text` whose string equals the argument. A
+  button's label is its accessible name, so find it with `Query.name`. Matching is
+  exact and case-sensitive; two equal texts are `Ambiguous`, decorative and
+  virtualized-out text is not found, and the result is about published
+  semantics, not pixels. `text_diagnostic` explains a failure and lists the
+  published texts.
 - Geometry assertions operate on current `Element` snapshots. They check
   finalized logical bounds, so tolerances are logical pixels rather than
   physical display pixels. `expect_no_overflow` checks an element against its

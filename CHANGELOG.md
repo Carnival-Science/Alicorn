@@ -6,6 +6,58 @@ changelogs.
 
 ## [Unreleased]
 
+### Added
+
+- **Hard authoring errors are reported by every host
+  ([#301](https://github.com/Carnival-Science/Alicorn/issues/301)).** A repeated
+  widget identity or other hard authoring error was visible only in the opt-in
+  inspector. Native windows (including secondary windows), the SDL3 WebGPU,
+  browser and plugin hosts now print one `[alicorn] hard authoring error (<host>)`
+  report to standard error (the browser console on js), once per error episode and bounded to eight distinct
+  messages, in debug and unoptimized builds (`-define:ALICORN_HARD_ERROR_OUTPUT`
+  overrides). New `hard_error_outcome`, `hard_error_sequence`,
+  `hard_error_set_sink`, `hard_error_drain`, `hard_error_pending` and
+  `hard_error_flush` let a host or test route the same text. Collision rejection
+  is unchanged and identical in release builds: first declaration wins, never a
+  positional identity.
+- **`testui` behaves like the ordinary host
+  ([#302](https://github.com/Carnival-Science/Alicorn/issues/302)).**
+  `testui.open` takes `interaction_update_policy`, defaulting to
+  `.Correct_After_Interaction` like `ui.run`, so the unmodified Getting Started
+  render logic shows `Count: 1` after one click whether the label is described
+  before or after the button. New `testui.refresh`, `find_text`, `expect_text`,
+  `text_diagnostic`, `Query.value`/`match_value`, `Status.Hard_Error`,
+  `hard_error_text` and `hard_error_active`.
+
+### Fixed
+
+- **Control Gallery's AliKit dialog described a hard authoring error on every
+  open.** `gallery_alikit_dialog_overlay` pushed a style environment at the
+  root, where no container boundary exists, so the gallery theme was never applied
+  to the dialog and the failure was invisible. The first TestUI turn that opened
+  the dialog now fails with `Status.Hard_Error`, which found it; the theme is now
+  pushed inside the open dialog like the other gallery overlays.
+
+### Changed
+
+- `Runtime.hard_error` and `Runtime.diagnostic` now clear on the first description
+  that completes without a new hard error instead of staying latched for the
+  Runtime's lifetime, so a fixed application stops reporting the old failure.
+- `testui` turns fail with `Status.Hard_Error`, keeping the diagnostic text, when
+  the application records a hard authoring error at `open` or on a later turn;
+  `find`, `find_text` and `click` refuse to use the mistaken tree until a clean
+  turn. Existing tests that relied on the previous default of describing only
+  when invalidated select `interaction_update_policy=.Explicit`.
+
+### Deprecated
+
+- The application-specific `testui.Key` values `Fit_Selection`, `Open_Repository`,
+  `Workspace_Search`, `Workspace_Rename`, `Open_Command_Palette`, `Find`,
+  `Find_Next`, `Find_Previous`, `Context_Menu`, `Command_1..3`, `Toggle`,
+  `Tab_Next`, `Tab_Previous` and `Zoom_*` remain as compatibility aliases. New
+  tests should use a physical key with modifiers through a `Binding_Table`, or a
+  semantic action.
+
 ### Performance
 
 - **WebGPU uploads each glyph atlas page once.** A page with new glyphs was

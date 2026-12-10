@@ -99,6 +99,14 @@ template](#documentation-template-for-component-pages) encodes this list.
    `.Combobox_Listbox` and `.Modal_Dialog`; see [pattern conformance
    checks](reference.md#pattern-conformance-checks-testui).
 
+   Conformance tests open the component with the default
+   `.Correct_After_Interaction` policy, so they exercise the same description
+   cadence as `ui.run`. A component that is described twice under one parent
+   without distinct identity fails the turn with `testui.Status.Hard_Error` and
+   the diagnostic text, so include one test that composes the component twice
+   (with `ui.key_scope`) and assert it opens with `.Ok`. Assert visible text with
+   `testui.expect_text`, not by reading application fields.
+
 ### Behaviors are ordinary Odin procedures
 
 There is no component base type, lifecycle registry, event bus, or second

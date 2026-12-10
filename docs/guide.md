@@ -614,7 +614,49 @@ text and button share one record key.
 Ambiguous declarations fail with **Repeated widget identity**, explaining
 whether keys are missing or duplicated and showing both declarations. Add
 `key=item.id` or use a unique `ui.key_scope(ctx, item.id)` around each component.
-The runtime never assigns positional identities to recover from a collision.
+The runtime never assigns positional identities to recover from a collision:
+the first declaration keeps the identity, the later one is rejected, and the
+frame is marked as a hard authoring error.
+
+A reusable helper called twice is the usual way to hit this:
+
+```odin
+// Wrong: both calls reach the same button location with the same key.
+status_row :: proc(ctx: ^ui.UI, label: string) {
+	ui.button(ctx, label, key=ui.key_string("status"))
+}
+status_row(ctx, "Build")
+status_row(ctx, "Deploy")
+
+// Right: the caller supplies the identity of each instance.
+status_row :: proc(ctx: ^ui.UI, id: string, label: string) {
+	if ui.key_scope(ctx, id) {
+		ui.button(ctx, label)
+	}
+}
+status_row(ctx, "build", "Build")
+status_row(ctx, "deploy", "Deploy")
+```
+
+Where you see the diagnostic depends on how the app is running, and does not
+require the inspector:
+
+- A native `ui.run` window, a browser or plugin host, and the other hosted
+  runtimes print one `[alicorn] hard authoring error (<host>)` report to
+  standard error (the developer console, via `console.error`, in the browser) in debug and unoptimized builds (and wherever the
+  `ALICORN_HARD_ERROR_OUTPUT` define is set). The same mistake is reported once
+  per episode, not once per frame, and again if it returns after a clean frame.
+  An application that wants the text elsewhere installs a sink with
+  `hard_error_set_sink`.
+- A fully optimized release build stays quiet unless it opts in, but behaves
+  identically: the same deterministic first-declaration-wins rejection, never
+  positional identity, with the latest message available from the inspector and
+  `hard_error_outcome`.
+- A hard error clears itself on the first clean description, so fixing the code
+  and reloading (or the next valid frame) restores normal output without
+  restarting. Valid frames pay no cost.
+- `testui` fails the turn with `Status.Hard_Error` and keeps the diagnostic text;
+  see [Test the application](#test-the-application-headlessly).
 
 If keyboard operation must stay with a logical item while its row is
 virtualized or replaced by another presentation, use semantic focus; the
@@ -981,7 +1023,45 @@ screen-reader behavior remain separate capabilities. See the
 and the [final acceptance matrix](validation/issue-103-final.md) for tested
 platform behavior and limitations.
 
+## Test the application headlessly
+
+`alicorn:testui` runs your unmodified render procedure against the real retained
+runtime without a window or GPU. By default it behaves like `ui.run`: after a
+description that consumed a button activation or a controlled-text change it
+describes once more, so a label placed before its control shows the new state.
+Nothing in a test touches `Runtime` fields:
+
+```odin
+@(test)
+test_increment :: proc(t: ^testing.T) {
+	app := App{}
+	h, status := testui.open(&app, render)  // the same render the app passes to ui.run
+	defer testui.close(&h)
+	testing.expect_value(t, status, testui.Status.Ok)
+
+	button := testui.find(&h, testui.Query{role=.Button, name="Increment", match_role=true, match_name=true})
+	defer testui.destroy_find_result(&button)
+	testing.expect_value(t, testui.click(&h, &button.element), testui.Status.Ok)
+
+	report := testui.expect_text(&h, "Count: 1")
+	testing.expect(t, report.ok, testui.text_diagnostic(&h, "Count: 1", report))
+}
+```
+
+`expect_text` and `find_text` match the exact text a `ui.text` publishes, not a
+button's accessible name, and report none/unique/ambiguous instead of guessing.
+A hard authoring error at `open` or on any later turn fails with
+`Status.Hard_Error`, keeps the diagnostic in `hard_error_text(&h)`, and refuses
+queries and clicks until the app is repaired and `testui.refresh(&h)` returns
+`.Ok`. Pass `interaction_update_policy=.Explicit` to keep the lower-level
+behavior in which a description happens only when something invalidates. The
+[testui README](../testui/README.md) lists the full vocabulary.
+
 ## When something looks wrong
+
+A hard authoring error (for example a repeated widget identity) is printed to
+standard error by the host in debug builds without any flag; see
+[Give repeated data stable identity](#give-repeated-data-stable-identity).
 
 Launch a native app with `--inspector` and press `F9` for the built-in visual
 inspector, or use `--inspector-open` to show it at startup. Its tree, focus,

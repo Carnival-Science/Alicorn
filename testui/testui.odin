@@ -20,8 +20,32 @@ Status :: enum {
 	Unsupported_Input,
 	Invalid_Time,
 	Motion_Failure,
+	// Hard_Error means the application recorded a hard authoring error (for
+	// example a repeated widget identity) during this turn, or the retained
+	// description still reflects one from an earlier turn. The structured
+	// diagnostic is in last_turn_diagnostic and hard_error_text; the handle
+	// stays usable so a test can repair the application and call refresh.
+	Hard_Error,
 }
 
+// Interaction_Update_Policy is the same type ui.run takes. Ordinary application
+// testing uses .Correct_After_Interaction, which is also ui.run's default: after
+// a description that consumed a widget activation or controlled-value change the
+// harness describes once more, so text rendered before the control reflects the
+// new state. .Explicit keeps the lower-level guarantee that a description pass
+// happens only when the application or the runtime invalidated one.
+Interaction_Update_Policy :: alicorn.Interaction_Update_Policy
+
+// Key is the logical key vocabulary delivered to an application. The editing,
+// navigation, letter, digit and function keys are generic. These entries are
+// retained only as compatibility aliases for one application's shortcuts and are
+// deprecated: Fit_Selection, Open_Repository, Workspace_Search, Workspace_Rename,
+// Open_Command_Palette, Find, Find_Next, Find_Previous, Context_Menu,
+// Command_1..3, Toggle, Tab_Next, Tab_Previous, Zoom_In, Zoom_Out and Zoom_Reset.
+// New tests should send the physical key with its modifiers (for example
+// Input{kind=.Key, key=.O, modifiers={control=true}}) through an application
+// Binding_Table and on_command, or a semantic action; both are host-neutral and
+// do not need testui to know the application's commands. See testui/README.md.
 Key :: enum {
 	Tab,
 	Space,
@@ -194,6 +218,17 @@ Test_Handle :: struct($T: typeid) {
 	description_epoch: u64,
 	now_ns: u64,
 	application_composition_owner: alicorn.Node_ID,
+	interaction_update_policy: Interaction_Update_Policy,
+	// hard_error_mark is the runtime's hard-error sequence at the end of the
+	// previous turn; hard_error_active mirrors the last turn's outcome and
+	// hard_error_text owns its diagnostic until the next turn or close.
+	hard_error_mark: u64,
+	// turn_cause is the cause step opened for the input. Corrective descriptions
+	// resume it so the turn report names that input instead of an anonymous
+	// application cause.
+	turn_cause: alicorn.Cause_Context,
+	hard_error_active: bool,
+	hard_error_text: string,
 	last_turn: Turn_Report,
 }
 
@@ -212,11 +247,18 @@ change_sink_deliver :: proc(data: rawptr, rt: ^alicorn.Runtime, change: alicorn.
 
 Find_Match :: enum { None, Unique, Ambiguous }
 
+// Query selects published semantics. Each criterion is exact and independent:
+// role is the semantic role, name the accessible name (a control's label), value
+// the semantic value (a static text's content, a text field's text, a slider's
+// reading), and key the stable application identity. A name is never searched
+// in a value or the reverse.
 Query :: struct {
 	role: alicorn.Semantic_Role,
 	name: string,
 	key: alicorn.UI_Key,
+	value: string,
 	match_role, match_name, match_key: bool,
+	match_value: bool,
 }
 
 Element :: struct {
@@ -293,6 +335,7 @@ open :: proc(
 	build_application: Application_Build_Proc = nil,
 	bindings: alicorn.Binding_Table = {},
 	on_command: proc(^T, ^alicorn.Runtime, alicorn.Action_ID) = nil,
+	interaction_update_policy: Interaction_Update_Policy = .Correct_After_Interaction,
 ) -> (handle: Test_Handle(T), status: Status) {
 	if state == nil || (render == nil) == (build_application == nil) { return {}, .Invalid_Application }
 	if width <= 0 || height <= 0 || scale <= 0 || !alicorn.number_is_finite(scale) {
@@ -313,6 +356,7 @@ open :: proc(
 	handle.on_scroll = on_scroll
 	handle.on_command = on_command
 	handle.bindings = bindings
+	handle.interaction_update_policy = interaction_update_policy
 	alicorn.binding_state_init(&handle.binding_state, bindings)
 	handle.viewport_width = width
 	handle.viewport_height = height
@@ -358,6 +402,7 @@ close :: proc(handle: ^Test_Handle($T)) {
 		free(handle.runtime, allocator=handle.allocator)
 	}
 	if handle.change_sink != nil { free(handle.change_sink, allocator=handle.allocator) }
+	if len(handle.hard_error_text) > 0 { delete(handle.hard_error_text, handle.allocator) }
 	handle^ = {}
 }
 
@@ -503,6 +548,25 @@ resize :: proc(handle: ^Test_Handle($T), width, height: int) -> Status {
 
 describe_once :: proc(handle: ^Test_Handle($T)) -> bool {
 	rt := handle.runtime
+	interaction_sequence := rt.interaction_consumption_sequence
+	built := describe_pass(handle)
+	// Mirror the host's corrective description: ui.run (native and hosted) asks
+	// for one more description after a pass that consumed a widget activation or
+	// controlled-value change, so content described before the control is
+	// refreshed. The consumed event is cleared when read, so the extra pass
+	// cannot activate the control a second time.
+	if built && handle.interaction_update_policy == .Correct_After_Interaction &&
+	   rt.interaction_consumption_sequence != interaction_sequence && !rt.invalidated {
+		scope := alicorn.cause_resume(rt, handle.turn_cause)
+		alicorn.invalidate_root(rt, "corrective description after consumed interaction")
+		alicorn.cause_end(rt, scope)
+	}
+	return built
+}
+
+@(private)
+describe_pass :: proc(handle: ^Test_Handle($T)) -> bool {
+	rt := handle.runtime
 	if handle.build_application != nil {
 		_ = handle.build_application(
 			rawptr(handle.state),
@@ -533,6 +597,27 @@ describe_once :: proc(handle: ^Test_Handle($T)) -> bool {
 	return true
 }
 
+// refresh requests a description and runs the same bounded turn as any input.
+// Use it after changing application state outside an input (a worker result, or
+// repairing a hard authoring error) when the application would invalidate its
+// own root. It is the headless counterpart of ui.invalidate in a wake callback.
+refresh :: proc(handle: ^Test_Handle($T), reason := "testui refresh") -> Status {
+	if handle == nil || handle.runtime == nil { return .Invalid_Application }
+	stats_before := alicorn.frame_stats_snapshot(handle.runtime)
+	trace_sequence_before := alicorn.trace_sequence(handle.runtime)
+	semantic_revision_before := alicorn.semantic_revision(handle.runtime)
+	alicorn.invalidate_root(handle.runtime, reason)
+	return run_descriptions(handle, .Time_Advance,
+		stats_before=stats_before,
+		trace_sequence_before=trace_sequence_before,
+		semantic_revision_before=semantic_revision_before)
+}
+
+// run_descriptions runs one bounded turn: up to MAX_DESCRIPTIONS_PER_TURN
+// application descriptions (the native host's limit) and up to the same number
+// of retained presentation frames, never an unbounded settle loop. Whatever the
+// outcome, a hard authoring error recorded since the previous turn, or still
+// latched by the runtime, makes the turn fail with Status.Hard_Error.
 run_descriptions :: proc(
 	handle: ^Test_Handle($T),
 	input: Input_Kind,
@@ -542,6 +627,23 @@ run_descriptions :: proc(
 	trace_sequence_before: u64 = 0,
 	semantic_revision_before: u64 = 0,
 ) -> Status {
+	status := run_description_passes(handle, input, key, pointer_target,
+		stats_before, trace_sequence_before, semantic_revision_before)
+	handle.turn_cause = {}
+	if turn_record_hard_errors(handle) { return .Hard_Error }
+	return status
+}
+
+@(private)
+run_description_passes :: proc(
+	handle: ^Test_Handle($T),
+	input: Input_Kind,
+	key: Key,
+	pointer_target: alicorn.Node_ID,
+	stats_before: alicorn.Frame_Stats,
+	trace_sequence_before: u64,
+	semantic_revision_before: u64,
+) -> Status {
 	handle.last_turn = Turn_Report{
 		input=input,
 		key=key,
@@ -550,28 +652,32 @@ run_descriptions :: proc(
 		binding_command=handle.last_binding_command,
 		binding_pending=len(alicorn.binding_state_pending(&handle.binding_state)) > 0,
 	}
-	for pass := 0; pass < MAX_DESCRIPTIONS_PER_TURN; pass += 1 {
+	descriptions, presentations := 0, 0
+	for {
 		if handle.runtime.invalidated {
+			if descriptions >= MAX_DESCRIPTIONS_PER_TURN { break }
 			if alicorn.motion_clock_set_time(handle.runtime, alicorn.Motion_Time(i64(handle.now_ns))) != .Ok {
 				handle.last_turn.message = "virtual motion clock rejected the current harness timestamp"
 				return .Invalid_Time
 			}
 			if !describe_once(handle) { break }
+			descriptions += 1
 			handle.last_turn.descriptions += 1
 			continue
 		}
 		if alicorn.presentation_needs_frame(handle.runtime) {
+			if presentations >= MAX_DESCRIPTIONS_PER_TURN { break }
 			if alicorn.motion_clock_set_time(handle.runtime, alicorn.Motion_Time(i64(handle.now_ns))) != .Ok {
 				handle.last_turn.message = "virtual motion clock rejected the retained presentation timestamp"
 				return .Invalid_Time
 			}
+			presentations += 1
 			presentation_ui, ready := alicorn.begin_presentation_frame(handle.runtime)
 			if ready { alicorn.end_presentation_frame(&presentation_ui) }
+			continue
 		}
-		if !handle.runtime.invalidated && !alicorn.presentation_needs_frame(handle.runtime) {
-			handle.last_turn.stabilized = true
-			break
-		}
+		handle.last_turn.stabilized = true
+		break
 	}
 	handle.last_turn.layout_pending = alicorn.layout_is_pending(handle.runtime)
 	handle.last_turn.focus = alicorn.focused_node(handle.runtime)
@@ -582,6 +688,64 @@ run_descriptions :: proc(
 	handle.last_turn.stabilized = true
 	capture_turn_observation(handle, stats_before, trace_sequence_before, semantic_revision_before)
 	return .Ok
+}
+
+// turn_record_hard_errors consumes the runtime's hard-error outcome for the turn
+// that just ended. It reports true when a hard error was recorded during the
+// turn (even one a later pass of the same turn repaired) or is still latched.
+// The messages are copied into the handle and appended to the turn report; an
+// error-free turn releases them. Hosts report the same errors to standard
+// error; the harness consumes them here instead so a test run stays quiet and
+// the text is available to assert on.
+@(private)
+turn_record_hard_errors :: proc(handle: ^Test_Handle($T)) -> bool {
+	rt := handle.runtime
+	if rt == nil { return false }
+	text, _ := alicorn.hard_error_drain(rt, allocator=handle.allocator)
+	sequence := alicorn.hard_error_sequence(rt)
+	advanced := sequence != handle.hard_error_mark
+	handle.hard_error_mark = sequence
+	active := rt.hard_error
+	if len(handle.hard_error_text) > 0 { delete(handle.hard_error_text, handle.allocator) }
+	handle.hard_error_text = ""
+	if !advanced && !active {
+		if len(text) > 0 { delete(text, handle.allocator) }
+		handle.hard_error_active = false
+		return false
+	}
+	if len(text) == 0 {
+		// Repeats of an error already consumed by an earlier turn, or a
+		// diagnostic with no queued copy: the runtime keeps the latest message.
+		cloned, _ := clone_string(rt.diagnostic, handle.allocator)
+		text = cloned
+	}
+	handle.hard_error_text = text
+	handle.hard_error_active = true
+	if len(text) > 0 {
+		if len(handle.last_turn.message) > 0 {
+			handle.last_turn.message = fmt.tprintf("hard authoring error: %s; %s", text, handle.last_turn.message)
+		} else {
+			handle.last_turn.message = fmt.tprintf("hard authoring error: %s", text)
+		}
+	} else {
+		handle.last_turn.message = "hard authoring error recorded"
+	}
+	return true
+}
+
+// hard_error_text is the diagnostic of the last turn that failed with
+// Status.Hard_Error, or "" when that turn succeeded. It is borrowed from the
+// handle and valid until the next turn or close.
+hard_error_text :: proc(handle: ^Test_Handle($T)) -> string {
+	if handle == nil { return "" }
+	return handle.hard_error_text
+}
+
+// hard_error_active reports whether the last turn failed with Status.Hard_Error.
+// Queries and pointer activation are refused while it is true, because the
+// retained tree is the first-declaration-wins result of a mistaken description.
+hard_error_active :: proc(handle: ^Test_Handle($T)) -> bool {
+	return handle != nil && handle.hard_error_active
 }
 
 capture_turn_observation :: proc(
@@ -626,11 +790,29 @@ capture_turn_observation :: proc(
 	if info, found := alicorn.node_info(rt, handle.last_turn.pointer_target); found {
 		handle.last_turn.pointer_target_semantic_id = info.semantic_id
 	}
-	if event, found := alicorn.trace_latest_event_after(rt, trace_sequence_before); found {
+	if event, found := turn_cause_event(rt, trace_sequence_before, handle.turn_cause.id); found {
 		handle.last_turn.cause_id = event.cause_id
 		handle.last_turn.cause_kind = event.cause_kind
 		handle.last_turn.action_id = event.action_id
 	}
+	handle.turn_cause = {}
+}
+
+// turn_cause_event selects the trace event that names the turn's cause: the
+// newest event recorded under the input's own cause, or the newest event of the
+// turn when the input opened none (a refresh or time advance).
+@(private)
+turn_cause_event :: proc(rt: ^alicorn.Runtime, sequence_before, cause_id: u64) -> (alicorn.Trace_Event, bool) {
+	latest, found := alicorn.trace_latest_event_after(rt, sequence_before)
+	if !found || cause_id == 0 { return latest, found }
+	count := min(rt.trace.count, len(rt.trace.events))
+	for offset in 0..<count {
+		index := (rt.trace.next - 1 - offset + len(rt.trace.events)) % len(rt.trace.events)
+		event := rt.trace.events[index]
+		if event.sequence <= sequence_before { break }
+		if event.cause_id == cause_id { return event, true }
+	}
+	return latest, true
 }
 
 application_has_text_focus :: proc(handle: ^Test_Handle($T)) -> (focused, composing: bool) {
@@ -966,6 +1148,7 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 		return advance_time(handle, input.delta_ns)
 	}
 	if cause_active {
+		handle.turn_cause = cause_scope.cause
 		alicorn.cause_end(rt, cause_scope)
 		cause_active = false
 	}
@@ -975,10 +1158,16 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 
 // find queries only semantics published by the application/runtime. It does
 // not manufacture accessible names from visual text. Every returned Element
-// owns its strings and is safe to keep until destroy_element is called.
+// owns its strings and is safe to keep until destroy_element is called. While
+// the last turn failed with Status.Hard_Error the query is refused with that
+// status instead of describing a tree that a mistaken description produced.
 find :: proc(handle: ^Test_Handle($T), query: Query) -> (result: Find_Result) {
 	if handle == nil || handle.runtime == nil {
 		result.status = .Invalid_Application
+		return
+	}
+	if handle.hard_error_active {
+		result.status = .Hard_Error
 		return
 	}
 	snapshot := alicorn.semantic_snapshot(handle.runtime, handle.allocator)
@@ -986,6 +1175,7 @@ find :: proc(handle: ^Test_Handle($T), query: Query) -> (result: Find_Result) {
 	for semantic in snapshot.nodes {
 		if query.match_role && semantic.role != query.role { continue }
 		if query.match_name && semantic.label != query.name { continue }
+		if query.match_value && semantic.value != query.value { continue }
 		if query.match_key {
 			if semantic.visual_node == 0 { continue }
 			key, key_ok := alicorn.node_identity_key(handle.runtime, semantic.visual_node)
@@ -1145,11 +1335,85 @@ destroy_find_result :: proc(result: ^Find_Result) {
 	result^ = {}
 }
 
+// find_text finds the one visible static text whose content is exactly `text`.
+//
+//   - It matches Static_Text semantics by their value, not accessible names: a
+//     button labelled "Count: 1" is found with find(name="Count: 1"), not here,
+//     and a text field's contents are a value of a different role.
+//   - Matching is exact and case-sensitive. There is no trimming, wrapping or
+//     substring search; the whole published string must equal `text`.
+//   - Only text the application described and the runtime currently publishes is
+//     visible. Text of a virtualized row that is not realized, decorative text,
+//     and text outside the description are not in the semantic tree. A published
+//     text can still be clipped or scrolled out of view; check
+//     element.has_bounds and use expect_visible_text for shaped-paint evidence.
+//   - Two texts with the same content are Ambiguous; the result never picks one.
+//   - It reads published semantics only. It does not rasterize, OCR, or compare
+//     pixels, and makes no claim about what a GPU draws.
+find_text :: proc(handle: ^Test_Handle($T), text: string) -> Find_Result {
+	return find(handle, Query{role=.Static_Text, value=text, match_role=true, match_value=true})
+}
+
+Text_Failure :: enum {
+	None,
+	Invalid_Handle,
+	Hard_Error,
+	Not_Found,
+	Ambiguous,
+	Allocation_Failed,
+}
+
+// Text_Report is the outcome of expect_text. ok is true exactly when find_text
+// would return one unique element.
+Text_Report :: struct {
+	ok: bool,
+	failure: Text_Failure,
+}
+
+// expect_text asserts that exactly one visible static text equals `text`. It owns
+// no element: use find_text when the bounds or an interaction target are needed.
+expect_text :: proc(handle: ^Test_Handle($T), text: string) -> Text_Report {
+	if handle == nil || handle.runtime == nil { return Text_Report{failure=.Invalid_Handle} }
+	found := find_text(handle, text)
+	defer destroy_find_result(&found)
+	switch {
+	case found.status == .Hard_Error: return Text_Report{failure=.Hard_Error}
+	case found.status != .Ok: return Text_Report{failure=.Allocation_Failed}
+	case found.match == .Unique: return Text_Report{ok=true}
+	case found.match == .Ambiguous: return Text_Report{failure=.Ambiguous}
+	}
+	return Text_Report{failure=.Not_Found}
+}
+
+// text_diagnostic explains a failed expect_text. Besides the failure it lists the
+// static texts currently published (at most 12), because the usual cause is a
+// stale or differently formatted string. The result uses the temporary allocator.
+text_diagnostic :: proc(handle: ^Test_Handle($T), text: string, report: Text_Report) -> string {
+	if report.ok { return "text found" }
+	if handle == nil || handle.runtime == nil { return "invalid test handle" }
+	if report.failure == .Hard_Error {
+		return fmt.tprintf("expected visible text %q, but the turn failed with a hard authoring error: %s", text, handle.hard_error_text)
+	}
+	snapshot := alicorn.semantic_snapshot(handle.runtime, context.temp_allocator)
+	sb := strings.builder_make(0, 256, context.temp_allocator)
+	fmt.sbprintf(&sb, "expected exactly one visible static text %q (%v); published static texts:", text, report.failure)
+	shown := 0
+	for node in snapshot.nodes {
+		if node.role != .Static_Text { continue }
+		if shown == 12 { fmt.sbprintf(&sb, " ..."); break }
+		fmt.sbprintf(&sb, " %q", node.value)
+		shown += 1
+	}
+	if shown == 0 { fmt.sbprintf(&sb, " (none)") }
+	return strings.to_string(sb)
+}
+
 // click uses the element's resolved bounds and verifies that the runtime's
 // ordinary hit test currently targets that exact control. Logical virtual
 // semantics without a realized rectangle are intentionally not clickable.
 click :: proc(handle: ^Test_Handle($T), element: ^Element) -> Status {
 	if handle == nil || handle.runtime == nil || element == nil { return .Invalid_Application }
+	if handle.hard_error_active { return .Hard_Error }
 	if element.handle_generation != handle.generation || element.description_epoch != handle.description_epoch {
 		return .Stale_Snapshot
 	}

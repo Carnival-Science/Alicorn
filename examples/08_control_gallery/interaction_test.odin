@@ -394,10 +394,10 @@ test_gallery_alikit_controls_and_dialog :: proc(t: ^testing.T) {
 		opener.element.bounds.y+opener.element.bounds.h*0.5,
 	)
 	if !testing.expect(t, status == .Ok && app.kit_dialog_state.open,
-		fmt.tprintf("the AliKit Dialog should open from its actual trigger: status=%v open=%t bounds=(%.1f,%.1f,%.1f,%.1f)",
+		fmt.tprintf("the AliKit Dialog should open from its actual trigger: status=%v open=%t bounds=(%.1f,%.1f,%.1f,%.1f) %s",
 			status, app.kit_dialog_state.open,
 			opener.element.bounds.x, opener.element.bounds.y,
-			opener.element.bounds.w, opener.element.bounds.h)) { return }
+			opener.element.bounds.w, opener.element.bounds.h, testui.last_turn_diagnostic(&handle))) { return }
 	cancel, cancel_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("alikit-dialog-cancel"), .Button)
 	if !testing.expect(t, cancel_found && alicorn.focused_node(handle.runtime) == cancel,
 		"the AliKit Dialog should place configured initial focus on Cancel") { return }

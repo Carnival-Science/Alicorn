@@ -693,7 +693,7 @@ callbacks. This API does not provide a wxWidgets or native renderer adapter.
 | `invalidate_region` | Mark a revisioned region as changed. |
 | `Presentation_Output_ID` / `presentation_output_*` | Register disjoint retained roots as independently visible native outputs, inspect exact pending revisions, and acknowledge only after each target submits successfully. |
 | `region_begin` / `region_end` | Reuse an unchanged described subtree using an application-owned revision. |
-| `Application.interaction_update_policy` | Opt a native app into a corrective description after a consumed widget activation or controlled-value change. `.Explicit` is the default; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
+| `Application.interaction_update_policy` | Opt a native app into a corrective description after a consumed widget activation or controlled-value change. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
 
 The runtime does not watch Odin memory. A revision is a promise from the
 application: update it when the region's logical output changes. Revisions are
@@ -1462,7 +1462,51 @@ diagnostics, not an implicit request to use position. A duplicate identity
 diagnostic reports the first and conflicting declaration, their call sites,
 keys, and enclosing scope path, with a suggested correction. These diagnostics
 are always enabled in all build configurations; they do not fall back to
-position-based identity.
+position-based identity. See [Hard authoring errors](#hard-authoring-errors)
+for how a host reports them.
+
+### Hard authoring errors
+
+A hard authoring error is a mistake in an application's description that the
+runtime rejects deterministically: repeated or ambiguous widget identity,
+unbalanced key scopes and component scopes, and invalid arguments to a
+component. Every hard error flows through one producer, so every host and
+`testui` shares one contract:
+
+- **Rejection is deterministic and identical in every build.** The first
+  declaration keeps the identity and the conflicting later one is rejected
+  (its `emit` returns `0`). The runtime never invents a positional identity.
+  Release builds differ only in whether the report is printed.
+- **Hosts report without the inspector.** `ui.run` native windows (primary and
+  secondary), the SDL3 WebGPU, browser and plugin hosts call
+  `hard_error_flush(rt, host)` after each description and print one
+  `[alicorn] hard authoring error (<host>)` block to standard error, or to the
+  browser console as one `console.error` on js targets.
+  Output is on when `ALICORN_HARD_ERROR_OUTPUT` is true; its default is true for
+  `-debug` and `-o:none`/`-o:minimal` builds and false for `-o:speed`/`-o:size`.
+  Override it with `-define:ALICORN_HARD_ERROR_OUTPUT=true|false`.
+- **Reports are bounded.** Messages are deduplicated within an *episode*, the
+  run of frames from the first error to the first clean frame. At most
+  `HARD_ERROR_EPISODE_LIMIT` (8) distinct messages are kept; further distinct
+  messages are counted in one overflow line. The same collision repeated every
+  frame prints once, and a recurrence after a clean frame prints again. A valid
+  frame compares two counters and allocates nothing.
+- **The state recovers.** `Runtime.hard_error` and `Runtime.diagnostic` are cleared
+  by the first description that completes without a new hard error, so fixing the
+  code restores normal behavior without restarting. Counters, retained identity
+  and idle behavior of valid frames are unchanged.
+- **Hosts may redirect.** `hard_error_set_sink(rt, data, proc(data, text))` sends
+  each report to a log, HUD or test recorder in every build configuration.
+  `hard_error_outcome(rt)` returns `{active, sequence, diagnostic}`;
+  `hard_error_sequence(rt)` lets a caller test "did a hard error occur during this
+  step"; `hard_error_drain` and `hard_error_pending` let a host assemble its own
+  report.
+
+Existing hard errors are inventoried in
+[issue-301-302-hard-errors-and-testui](research/issue-301-302-hard-errors-and-testui.md).
+Recoverable conditions that already substitute a documented value remain hard
+errors as before, and advisory trace events (mutation and continuity
+diagnostics) remain non-hard; this contract does not promote them.
 
 ## Collections and panes
 
@@ -2094,6 +2138,46 @@ exposed per headless turn through `testui.Turn_Work`. Building with
 pre-phase-2 copy-everything path for paired measurement or defect bisection.
 The [issue #229 phase 2 validation record](validation/issue-229-phase2-description-reuse-2026-11-21.md)
 has the field-coverage audit, the test matrix, and the before/after numbers.
+
+### Ordinary-host testing (testui)
+
+`testui.open` takes `interaction_update_policy` (default
+`.Correct_After_Interaction`, the same type and default `ui.run` uses). After a
+description that consumed a widget activation or controlled-value change the
+harness describes once more inside the same turn, still bounded by
+`MAX_DESCRIPTIONS_PER_TURN` (4) for descriptions and the same bound for retained
+presentation frames. The consumed event is cleared when read, so the corrective
+pass cannot activate a control twice, and the turn report stays attributed to the
+input that caused it. `.Explicit` keeps the earlier guarantee: a description runs
+only when the application or runtime invalidated one, and `refresh(&h)` is the
+public way to request one.
+
+- **Hard errors.** `Status.Hard_Error` is returned by `open` or any later turn
+  that recorded a hard authoring error, even one a later pass in the same turn
+  repaired. `hard_error_text(&h)` and `last_turn_diagnostic(&h)` preserve the
+  diagnostic text. `find`, `find_text` and `click` return/report `Hard_Error`
+  until a turn completes cleanly (`refresh` after repairing the application), so a
+  test cannot interact with the first-declaration-wins tree of a mistaken frame.
+- **Visible text.** `find_text(&h, text)` returns the unique `Static_Text` whose
+  published value equals `text`; `expect_text(&h, text)` returns
+  `Text_Report{ok, failure}` with `Not_Found`, `Ambiguous`, `Hard_Error`,
+  `Invalid_Handle` or `Allocation_Failed`; `text_diagnostic` lists the published
+  static texts. Matching is exact and case-sensitive, reads published semantics
+  only, never picks between duplicates, ignores decorative and virtualized-out
+  text, and makes no pixel or OCR claim (`expect_visible_text` gives shaped-paint
+  evidence). `Query.value`/`match_value` add a value axis to `find`.
+- **Freshness.** An `Element` is a value snapshot tied to the handle generation and
+  the description epoch; after any turn it must be re-queried. `click` on a stale
+  element returns `.Stale_Snapshot`. A turn that cannot settle returns
+  `.Did_Not_Stabilize` with `bounded UI turn limit reached` in the diagnostic.
+- **Key vocabulary.** The editing, navigation, letter, digit and function keys are
+  generic. `Fit_Selection`, `Open_Repository`, `Workspace_Search`,
+  `Workspace_Rename`, `Open_Command_Palette`, `Find`, `Find_Next`, `Find_Previous`,
+  `Context_Menu`, `Command_1..3`, `Toggle`, `Tab_Next`, `Tab_Previous` and `Zoom_*`
+  are retained deprecated compatibility aliases for one application's shortcuts;
+  they still map to the same `Application_Key` values. Prefer a physical key with
+  modifiers through an application `Binding_Table` and `on_command`, or a
+  semantic action.
 
 ### Pattern conformance checks (testui)
 

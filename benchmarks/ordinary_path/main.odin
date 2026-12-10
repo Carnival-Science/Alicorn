@@ -65,7 +65,10 @@ run_interaction :: proc(interaction: scratchpad.Interaction, turns, warmup: int)
 	defer scratchpad.scene_destroy(&app.scene)
 	handle, status := testui.open(app, bench_render,
 		width=scratchpad.SCRATCHPAD_WIDTH, height=scratchpad.SCRATCHPAD_HEIGHT,
-		initialize=bench_initialize)
+		initialize=bench_initialize,
+		// Keep each measured turn to the work the scenario asks for; the corrective
+		// description of the ordinary host would add a pass to every consumed activation.
+		interaction_update_policy=.Explicit)
 	defer testui.close(&handle)
 	if status != .Ok {
 		fmt.eprintln("ordinary path benchmark: scene did not stabilize", status)
