@@ -2230,6 +2230,12 @@ Frame_Stats :: struct {
 	semantic_projection_nodes_added: u64,
 	semantic_projection_nodes_updated: u64,
 	semantic_projection_nodes_removed: u64,
+	// Issue #304: application on_wake callbacks the host delivered, and the root
+	// invalidations the Wake_Update_Policy requested after them. The difference
+	// is wakes that coalesced into an earlier invalidation or ran under the
+	// Explicit policy.
+	application_wake_callbacks: u64,
+	wake_root_invalidations: u64,
 	accessibility_activation_wakes: u64,
 	accessibility_action_wakes: u64,
 	accessibility_reveal_wakes: u64,

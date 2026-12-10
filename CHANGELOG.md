@@ -8,6 +8,26 @@ changelogs.
 
 ### Added
 
+- **Application wake callbacks are safe by default
+  ([#304](https://github.com/Carnival-Science/Alicorn/issues/304)).** A worker
+  callback that stored its result in `on_wake` but forgot `ui.invalidate` left
+  the old text on screen. `Wake_Update_Policy` (`.Explicit`, `.Invalidate_Root`)
+  makes the host request one root description after an ordinary `on_wake`
+  returns, coalesced across a burst and never overriding an invalidation
+  already pending. `ui.run`, `ui/webgpu.run`, the browser `run` and
+  `testui.open` default to `.Invalidate_Root`; `host.Application` and
+  `Hosted_Runtime_Config` keep `.Explicit` as the zero value, and
+  `wake_update_policy=.Explicit` opts out. `on_scheduled_wake` and every other
+  callback are unchanged, and presentation-only deadlines still describe
+  nothing. New `testui.wake` / `Input_Kind.Wake` and
+  `Frame_Stats.application_wake_callbacks` / `wake_root_invalidations`.
+  `examples/03_async_list` no longer invalidates by hand. A wake whose callback
+  adopts nothing now costs one root description (about 0.4 ms for 1000 rows,
+  20 µs for a region-cached scene); see
+  [the research record](docs/research/issue-304-wake-invalidation.md) for
+  timings and the opt-out. Upgrade note: a callback that already invalidates is
+  unaffected, and one with a high wake rate that adopts nothing should pass
+  `wake_update_policy=.Explicit`.
 - **Hard authoring errors are reported by every host
   ([#301](https://github.com/Carnival-Science/Alicorn/issues/301)).** A repeated
   widget identity or other hard authoring error was visible only in the opt-in

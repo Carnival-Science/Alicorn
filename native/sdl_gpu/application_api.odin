@@ -70,6 +70,12 @@ Application_Build_Proc :: proc(
 // the default for applications that manage invalidation themselves.
 Application_Interaction_Update_Policy :: alicorn.Interaction_Update_Policy
 
+// Application_Wake_Update_Policy controls whether the host invalidates the root
+// after an application on_wake callback returns. Only on_wake is covered;
+// on_scheduled_wake and the other callbacks stay explicit. Explicit is the
+// zero value.
+Application_Wake_Update_Policy :: alicorn.Wake_Update_Policy
+
 // Application_Initialize_Proc runs on the application thread after Runtime
 // creation and before host-default fonts and renderer resources initialize.
 // It is the intended place to install embedded or disk-loaded font roles.
@@ -207,6 +213,10 @@ Application :: struct {
 	// Optional theme-resolved appearance for host-owned integrated chrome.
 	window_chrome_appearance: Application_Chrome_Appearance_Proc,
 	interaction_update_policy: Application_Interaction_Update_Policy,
+	// wake_update_policy is applied after on_wake returns. The zero value is
+	// Explicit: the callback invalidates for itself, exactly as before. ui.run
+	// selects Invalidate_Root so an adopted worker result cannot be left stale.
+	wake_update_policy: Application_Wake_Update_Policy,
 	on_initialize:      Application_Initialize_Proc,
 	build:              Application_Build_Proc,
 	on_text_change:     Application_Text_Change_Proc,

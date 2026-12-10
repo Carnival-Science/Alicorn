@@ -202,6 +202,7 @@ test_shared_ui_run_adapts_to_hosted_runtime :: proc(t: ^testing.T) {
 		on_file_drop=run_hosted_config_test_file_drop,
 		on_tick=run_hosted_config_test_tick,
 		interaction_update_policy=.Correct_After_Interaction,
+		wake_update_policy=.Invalidate_Root,
 		on_menu_command=run_hosted_config_test_menu_command,
 		on_close_requested=run_hosted_config_test_close_requested,
 		on_dialog=run_hosted_config_test_dialog,
@@ -218,6 +219,7 @@ test_shared_ui_run_adapts_to_hosted_runtime :: proc(t: ^testing.T) {
 		config.on_text_input != nil && config.on_scheduled_wake != nil &&
 		config.on_file_drop != nil && config.on_tick != nil &&
 		config.interaction_update_policy == .Correct_After_Interaction &&
+		config.wake_update_policy == .Invalidate_Root &&
 		config.on_menu_command != nil && config.on_close_requested != nil && config.on_dialog != nil,
 		"the shared ui.run adapter should expose every optional hosted callback")
 	session: alicorn.Hosted_Runtime

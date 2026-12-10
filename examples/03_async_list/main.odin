@@ -123,24 +123,23 @@ start_app :: proc(app: ^App, waker: ui.Application_Waker) {
 	app.load_failed = app.worker == nil
 }
 
-wake_app :: proc(app: ^App, ctx: ui.Application_Context) {
+wake_app :: proc(app: ^App, _: ui.Application_Context) {
 	app.wake_calls += 1
 	sync.mutex_lock(&app.progress_mutex)
 	loaded := app.worker_loaded
 	complete := app.worker_complete
 	sync.mutex_unlock(&app.progress_mutex)
 
-	changed := loaded != app.loaded_count
-	if changed {
+	// Adopting the worker's published prefix is all this callback does. ui.run
+	// describes the application again after an ordinary wake callback returns
+	// (wake_update_policy = .Invalidate_Root), so no manual invalidate is needed
+	// and the displayed count cannot go stale.
+	if loaded != app.loaded_count {
 		app.loaded_count = loaded
 		app.page_updates += 1
 	}
 	if complete && !app.loaded {
 		app.loaded = true
-		changed = true
-	}
-	if changed {
-		ui.invalidate(ctx, "async list page arrived")
 	}
 }
 

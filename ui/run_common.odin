@@ -45,6 +45,10 @@ Hosted_Run_State :: struct($T: typeid) {
 	on_file_drop: proc(^T, ^alicorn.Runtime, string),
 	on_tick: proc(^T, ^alicorn.Runtime),
 	interaction_update_policy: alicorn.Interaction_Update_Policy,
+	// wake_update_policy applies after on_wake returns. The entry points pass
+	// Invalidate_Root by default; the zero value stays Explicit for state that
+	// a host or test constructs directly.
+	wake_update_policy: alicorn.Wake_Update_Policy,
 	on_menu_command: proc(^T, ^alicorn.Runtime, alicorn.Action_ID),
 	on_close_requested: proc(^T, ^alicorn.Runtime) -> alicorn.Hosted_Close_Result,
 	on_dialog: proc(^T, ^alicorn.Runtime, ^alicorn.File_Dialog_Result),
@@ -292,6 +296,7 @@ run_hosted_config :: proc(
 		post_wake=post_wake,
 		render=describe,
 		interaction_update_policy=run_state.interaction_update_policy,
+		wake_update_policy=run_state.wake_update_policy,
 	}
 	// A non-nil layout callback transfers titlebar hit testing to the app. Keep
 	// the host's integrated-caption drag behavior when the app declares no layout.

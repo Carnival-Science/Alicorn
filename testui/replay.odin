@@ -230,7 +230,7 @@ replay_file_destroy :: proc(file: ^Replay_File, allocator: mem.Allocator) {
 replay_input_valid :: proc(input: Input) -> bool {
 	switch input.kind {
 	case .Key, .Text_Commit, .Text_Preedit, .Text_Cancel, .Pointer, .Scroll,
-	     .Semantic_Action, .Time_Advance:
+	     .Semantic_Action, .Time_Advance, .Wake:
 	case .Initial_Description:
 		return false
 	}

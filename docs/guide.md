@@ -55,7 +55,9 @@ context to both convenience helpers and direct runtime calls.
 actions. The description can therefore run again after a click: keep file I/O,
 worker submissions, and other external side effects behind consumed actions
 or explicit application transitions. Worker completions are adopted in
-`on_wake`, which explicitly requests a description with `ui.invalidate`.
+`on_wake`; the host describes the application again after that callback
+returns, so no `ui.invalidate` is needed
+([details](#add-a-worker-and-a-bounded-list)).
 Built-in `ui.slider_f32` value actions in `ui.run` are applied through the
 slider's retained pending-value path, then returned as the ordinary
 `Control_Change_F32` result on the next description. They do not enter the
@@ -742,13 +744,36 @@ through app-owned synchronization, then call `ui.wake(waker)`. The wake requests
 an event; the mutex or other synchronization publishes the result bytes.
 
 `receive_completion(app: ^App, ctx: ui.Application_Context)` runs on the
-application thread. Read and adopt any completed result, then call
-`ui.invalidate(ctx, "worker result adopted")` when the UI needs rebuilding.
-A wake alone does not request a new description. The host's existing async
-cause records the callback and resulting invalidation in diagnostics.
-Keep this borrowed callback context on the application thread and within the
-callback. Workers receive only the waker and the app's own result-storage
-references.
+application thread. Read and adopt any completed result and return: after an
+ordinary `on_wake` callback the host requests one root description
+(`wake_update_policy = .Invalidate_Root`, the `ui.run` default), so the text the
+callback changed is on screen without a manual `ui.invalidate`. The rule is
+conservative and bounded:
+
+- A burst of wakes before the next description shares one description. A wake
+  that arrives when a description is already pending adds nothing, and an
+  invalidation the callback requested itself (`ui.invalidate`, or a narrower
+  region invalidation) is never overridden.
+- A wake whose callback adopts nothing still costs one root description. For a
+  1000-row list that is about 0.4 ms per delivered wake, and for a region-cached
+  scene about 20 µs, because unchanged regions replay their cached output. If
+  your producer wakes at a high rate or most wakes have nothing to adopt, pass
+  `wake_update_policy=.Explicit` and call `ui.invalidate(ctx, reason)` (or
+  invalidate the changed region) only when something changed.
+- Only `on_wake` is covered. `on_scheduled_wake`, `on_tick`, `on_drag`,
+  `on_scroll` and the other callbacks keep the explicit contract, and
+  presentation-only deadlines (caret blink, tooltips, motion) never call the
+  application or describe it.
+- Queued application-owned accessibility actions reach `on_wake` on hosted
+  (WebGPU, browser, plugin) hosts; the native SDL_GPU host delivers only worker
+  wakes there.
+
+The host's async cause records the callback and the resulting description in
+diagnostics. Keep this borrowed callback context on the application thread and
+within the callback. Workers receive only the waker and the app's own
+result-storage references. The
+[#304 research record](research/issue-304-wake-invalidation.md) has the
+before/after timings.
 
 `stop_worker(app: ^App)` stops and joins every producer before returning. The
 host keeps the waker alive throughout this callback and retires it afterward.
@@ -1113,7 +1138,11 @@ A hard authoring error at `open` or on any later turn fails with
 `Status.Hard_Error`, keeps the diagnostic in `hard_error_text(&h)`, and refuses
 queries and clicks until the app is repaired and `testui.refresh(&h)` returns
 `.Ok`. Pass `interaction_update_policy=.Explicit` to keep the lower-level
-behavior in which a description happens only when something invalidates. The
+behavior in which a description happens only when something invalidates.
+`testui.wake(&h)` delivers the `on_wake` callback given to `open` and, like
+`ui.run`, describes once afterward by default; `wake_update_policy=.Explicit`
+reproduces an application that must invalidate for itself (the stale output
+before that policy existed). The
 [testui README](../testui/README.md) lists the full vocabulary.
 
 ## When something looks wrong

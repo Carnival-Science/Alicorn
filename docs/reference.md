@@ -197,13 +197,20 @@ runner returns. All callbacks execute on the application thread:
 | --- | --- | --- |
 | `on_initialize` | `proc(app: ^App, runtime: ^Runtime)` | Register themes and application resources after Runtime creation and before the first description. |
 | `on_start` | `proc(app: ^App, waker: ui.Application_Waker)` | Start app-owned producers, copying the borrowed thread-safe waker if needed. Runs before the initial description. |
-| `on_wake` | `proc(app: ^App, ctx: ui.Application_Context)` | Adopt synchronized results and queued application-owned accessibility actions; call `ui.invalidate(ctx, reason)` when a new description is required. |
+| `on_wake` | `proc(app: ^App, ctx: ui.Application_Context)` | Adopt synchronized results and (on hosted hosts) queued application-owned accessibility actions. The host requests a root description after it returns unless `wake_update_policy=.Explicit`. |
+| `wake_update_policy` | `alicorn.Wake_Update_Policy` (default `.Invalidate_Root`) | `.Invalidate_Root` describes the root once after an ordinary `on_wake` returns, coalesced across a burst and never overriding an invalidation already pending. `.Explicit` keeps the pre-#304 contract: describe only when the callback invalidates. Does not apply to `on_scheduled_wake` or other callbacks. |
 | `on_stop` | `proc(app: ^App)` | Stop and join every producer before returning; release shared result storage after joining. |
 
 `ui.wake(waker)` forwards to the existing host event request. The application
 supplies result storage and synchronization; a waker does not publish bytes,
-transfer ownership, or implicitly invalidate. The host preserves async causal
-tracing around `on_wake`. `Application_Context` is a borrowed callback
+transfer ownership, or itself invalidate: the description request comes from the
+host after the delivered `on_wake` callback returns, governed by
+`wake_update_policy` (a `Frame_Stats` pair, `application_wake_callbacks` and
+`wake_root_invalidations`, counts callbacks and policy invalidations). The same
+policy is a field of `host.Application` and `Hosted_Runtime_Config`, where the
+zero value is `.Explicit` so embedders keep the explicit contract;
+`ui.run`, `ui/webgpu.run`, the browser `run` and `testui.open` default it to
+`.Invalidate_Root`. The host preserves async causal tracing around `on_wake`. `Application_Context` is a borrowed callback
 capability for explicit invalidation; keep it on the application thread and
 within that callback. `ui.invalidate` accepts either this context or `^ui.UI`.
 
@@ -738,6 +745,7 @@ callbacks. This API does not provide a wxWidgets or native renderer adapter.
 | `invalidate_region` | Mark a revisioned region as changed. |
 | `Presentation_Output_ID` / `presentation_output_*` | Register disjoint retained roots as independently visible native outputs, inspect exact pending revisions, and acknowledge only after each target submits successfully. |
 | `region_begin` / `region_end` | Reuse an unchanged described subtree using an application-owned revision. |
+| `Application.wake_update_policy` | Opt a native app into one root description after `on_wake` returns (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Coalesced across a burst; an invalidation already pending is not overridden; `on_scheduled_wake` is not covered. |
 | `Application.interaction_update_policy` | Opt a native app into a corrective description after a consumed widget activation or controlled-value change. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
 
 The runtime does not watch Odin memory. A revision is a promise from the
@@ -2197,6 +2205,14 @@ pass cannot activate a control twice, and the turn report stays attributed to th
 input that caused it. `.Explicit` keeps the earlier guarantee: a description runs
 only when the application or runtime invalidated one, and `refresh(&h)` is the
 public way to request one.
+
+`testui.open` also takes `on_wake` and `wake_update_policy` (default
+`.Invalidate_Root`, matching `ui.run`). `testui.wake(&h)` delivers the callback
+in an `.Async_Wake` cause on the test thread, then describes the root once
+unless the callback already invalidated; it returns `.Unsupported_Input` when
+`open` was given no `on_wake`. `Input_Kind.Wake` records and replays like any
+other input. `wake_update_policy=.Explicit` is the negative control: data adopted
+in the callback is not shown until `refresh(&h)`.
 
 - **Hard errors.** `Status.Hard_Error` is returned by `open` or any later turn
   that recorded a hard authoring error, even one a later pass in the same turn

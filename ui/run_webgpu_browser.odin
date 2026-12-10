@@ -52,6 +52,7 @@ run :: proc(
 	on_file_drop: proc(^T, ^alicorn.Runtime, string) = nil,
 	on_tick: proc(^T, ^alicorn.Runtime) = nil,
 	interaction_update_policy: alicorn.Interaction_Update_Policy = .Correct_After_Interaction,
+	wake_update_policy: alicorn.Wake_Update_Policy = .Invalidate_Root,
 	// Native menus are not implemented in the browser host yet; these fields
 	// keep the ui.run surface identical so hosted applications compile on both
 	// targets. Browser acceleration and menu presentation remain TODO.
@@ -94,6 +95,7 @@ run :: proc(
 		on_command=on_command,
 		window_decorations=window_decorations,
 		interaction_update_policy=interaction_update_policy,
+		wake_update_policy=wake_update_policy,
 		on_initialize=on_initialize,
 		on_start=on_start,
 		on_wake=on_wake,

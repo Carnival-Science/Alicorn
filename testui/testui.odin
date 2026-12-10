@@ -108,6 +108,10 @@ Input_Kind :: enum {
 	Scroll,
 	Semantic_Action,
 	Time_Advance,
+	// Wake delivers the application's on_wake callback on the harness thread, as
+	// a host does after a worker's waker posts an event, then applies the same
+	// Wake_Update_Policy the host applies. Use testui.wake.
+	Wake,
 }
 
 Input :: struct {
@@ -138,6 +142,11 @@ Application_Build_Proc :: proc(
 	logical_width, logical_height: int,
 	dpi_scale: f32,
 ) -> alicorn.Node_ID
+// Application_Wake_Proc is the type-erased on_wake callback. Wrap a typed
+// `proc(^App, ui.Application_Context)` in a `proc(state: rawptr, rt: ^Runtime)`
+// that casts both, exactly as ui.run's adapter does.
+Application_Wake_Proc :: alicorn.Hosted_Wake_Proc
+Wake_Update_Policy :: alicorn.Wake_Update_Policy
 Application_Key_Proc :: alicorn.Application_Key_Proc
 Application_Text_Key_Proc :: alicorn.Application_Text_Key_Proc
 Application_Text_Change_Proc :: alicorn.Application_Text_Change_Proc
@@ -205,6 +214,8 @@ Test_Handle :: struct($T: typeid) {
 	on_pointer: Application_Pointer_Proc,
 	on_scroll_capture: Application_Scroll_Capture_Proc,
 	on_scroll: Application_Scroll_Proc,
+	on_wake: Application_Wake_Proc,
+	wake_update_policy: Wake_Update_Policy,
 	on_command: proc(^T, ^alicorn.Runtime, alicorn.Action_ID),
 	bindings: alicorn.Binding_Table,
 	binding_state: alicorn.Binding_State,
@@ -336,6 +347,11 @@ open :: proc(
 	bindings: alicorn.Binding_Table = {},
 	on_command: proc(^T, ^alicorn.Runtime, alicorn.Action_ID) = nil,
 	interaction_update_policy: Interaction_Update_Policy = .Correct_After_Interaction,
+	on_wake: Application_Wake_Proc = nil,
+	// wake_update_policy matches ui.run's default so a test of an ordinary
+	// application sees what the host shows. Pass .Explicit to test an
+	// application that invalidates for itself.
+	wake_update_policy: Wake_Update_Policy = .Invalidate_Root,
 ) -> (handle: Test_Handle(T), status: Status) {
 	if state == nil || (render == nil) == (build_application == nil) { return {}, .Invalid_Application }
 	if width <= 0 || height <= 0 || scale <= 0 || !alicorn.number_is_finite(scale) {
@@ -357,6 +373,8 @@ open :: proc(
 	handle.on_command = on_command
 	handle.bindings = bindings
 	handle.interaction_update_policy = interaction_update_policy
+	handle.on_wake = on_wake
+	handle.wake_update_policy = wake_update_policy
 	alicorn.binding_state_init(&handle.binding_state, bindings)
 	handle.viewport_width = width
 	handle.viewport_height = height
@@ -953,6 +971,11 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 	case .Semantic_Action:
 		cause_scope = alicorn.cause_begin(rt, .Host_Event, "testui semantic action")
 		cause_active = true
+	case .Wake:
+		// The native host brackets on_wake in an Async_Wake cause; do the same so
+		// the corrective description keeps its attribution.
+		cause_scope = alicorn.cause_begin(rt, .Async_Wake, "application wake event")
+		cause_active = true
 	case .Time_Advance:
 	case .Initial_Description:
 	}
@@ -1144,6 +1167,10 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 			numeric_value=input.semantic_numeric, has_numeric_value=input.semantic_has_numeric) {
 			return .Unsupported_Input
 		}
+	case .Wake:
+		if handle.on_wake == nil { return .Unsupported_Input }
+		handle.on_wake(rawptr(handle.state), rt)
+		_ = alicorn.application_wake_settle(rt, handle.wake_update_policy)
 	case .Time_Advance:
 		return advance_time(handle, input.delta_ns)
 	}
@@ -1485,6 +1512,17 @@ advance_time :: proc(handle: ^Test_Handle($T), delta_ns: u64) -> Status {
 	return run_descriptions(handle, .Time_Advance, stats_before=stats_before,
 		trace_sequence_before=trace_sequence_before,
 		semantic_revision_before=semantic_revision_before)
+}
+
+// wake delivers one application wake and runs the bounded turn that follows. It
+// is the headless counterpart of a worker calling the host's waker: on_wake runs
+// on the harness (owner) thread, then the Wake_Update_Policy chosen at open
+// applies, then up to MAX_DESCRIPTIONS_PER_TURN descriptions settle. Under
+// .Invalidate_Root an application that adopts a result without invalidating is
+// described; under .Explicit only an invalidation made by on_wake is. A handle
+// opened without on_wake reports .Unsupported_Input.
+wake :: proc(handle: ^Test_Handle($T)) -> Status {
+	return step(handle, Input{kind=.Wake})
 }
 
 last_turn :: proc(handle: ^Test_Handle($T)) -> Turn_Report {

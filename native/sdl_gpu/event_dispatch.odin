@@ -399,6 +399,9 @@ pump_events :: proc(
 			wake_cause := alicorn.cause_begin(rt, .Async_Wake, "application wake event")
 			if devtools_last_cause != nil { devtools_last_cause^ = wake_cause.cause }
 			application.on_wake(application.state, rt)
+			// One bounded turn: every wake delivered in this event batch shares the
+			// single description the host builds after the batch (#304).
+			_ = alicorn.application_wake_settle(rt, application.wake_update_policy)
 			alicorn.cause_end(rt, wake_cause)
 		}
 		pointer_target := alicorn.Node_ID(0)

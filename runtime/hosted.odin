@@ -321,6 +321,10 @@ Hosted_Runtime_Config :: struct {
 	// consumed widget interaction, mirroring the native host's bounded
 	// stabilization loop.
 	interaction_update_policy: Interaction_Update_Policy,
+	// wake_update_policy decides whether the host invalidates the root after
+	// on_wake returns. The zero value is Explicit, the low-level contract:
+	// the callback must invalidate for itself. ui.run selects Invalidate_Root.
+	wake_update_policy: Wake_Update_Policy,
 	// monotonic_now supplies scheduler/interaction timestamps. The host should
 	// pass the same clock used for hosted_runtime_step.
 	monotonic_now: Hosted_Monotonic_Now_Proc,
@@ -413,6 +417,7 @@ Hosted_Runtime_State :: struct {
 	on_tick: Hosted_Tick_Proc,
 	on_after_frame: Hosted_After_Frame_Proc,
 	interaction_update_policy: Interaction_Update_Policy,
+	wake_update_policy: Wake_Update_Policy,
 	monotonic_now: Hosted_Monotonic_Now_Proc,
 	monotonic_now_data: rawptr,
 	window_decorations: Window_Decoration_Mode,
@@ -524,6 +529,7 @@ hosted_runtime_init :: proc(host: ^Hosted_Runtime, config: Hosted_Runtime_Config
 		on_tick=config.on_tick,
 		on_after_frame=config.on_after_frame,
 		interaction_update_policy=config.interaction_update_policy,
+		wake_update_policy=config.wake_update_policy,
 		monotonic_now=config.monotonic_now,
 		monotonic_now_data=config.monotonic_now_data,
 		window_decorations=config.window_decorations,
@@ -1662,6 +1668,16 @@ hosted_runtime_accessibility_action :: proc(
 	return handled, .Ok
 }
 
+// hosted_call_on_wake is the single place the hosted runtime delivers an
+// application wake (a posted worker wake or pending semantic requests). The
+// Wake_Update_Policy applies after the callback returns, so an ordinary
+// application that adopts a result without invalidating still describes it.
+@(private)
+hosted_call_on_wake :: proc(state: ^Hosted_Runtime_State) {
+	state.on_wake(state.app_state, &state.runtime)
+	_ = application_wake_settle(&state.runtime, state.wake_update_policy)
+}
+
 // hosted_runtime_deliver_semantic_requests invokes the application callback
 // when app-owned semantic requests are pending. Hosts call it after draining
 // platform accessibility actions into Runtime; the callback owns the request
@@ -1670,7 +1686,7 @@ hosted_runtime_deliver_semantic_requests :: proc(host: ^Hosted_Runtime) -> Hoste
 	state, status := hosted_runtime_get_state(host)
 	if status != .Ok { return status }
 	pending := len(state.runtime.semantic_requests)-state.runtime.semantic_request_read_index
-	if pending > 0 && state.on_wake != nil { state.on_wake(state.app_state, &state.runtime) }
+	if pending > 0 && state.on_wake != nil { hosted_call_on_wake(state) }
 	return .Ok
 }
 
@@ -1829,7 +1845,7 @@ hosted_runtime_deliver_wake :: proc(host: ^Hosted_Runtime) -> Hosted_Runtime_Sta
 	control.wake_queued = false
 	active := control.active
 	sync.mutex_unlock(&control.mutex)
-	if active && queued && state.on_wake != nil { state.on_wake(state.app_state, &state.runtime) }
+	if active && queued && state.on_wake != nil { hosted_call_on_wake(state) }
 	return .Ok
 }
 

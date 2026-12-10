@@ -110,6 +110,12 @@ as the native host without creating an SDL window or GPU device. Supplying both
   `.Explicit` to keep the lower-level guarantee that a description happens only
   when something invalidated one; `refresh(&h)` requests one explicitly (for
   example after state changed outside an input, or after repairing a hard error).
+- `open(..., on_wake=, wake_update_policy=)` and `wake(&h)` cover the worker
+  pattern: `wake` delivers `on_wake` in an `.Async_Wake` cause, then the harness
+  describes the root once (default `.Invalidate_Root`, like `ui.run`) unless the
+  callback already invalidated. `wake_update_policy=.Explicit` is the negative
+  control that shows the pre-#304 stale output until `refresh(&h)`. `wake`
+  returns `.Unsupported_Input` without an `on_wake`.
 - A hard authoring error (a repeated widget identity, an unbalanced scope, an
   invalid component argument) fails `open` or the turn with `Status.Hard_Error`.
   `hard_error_text(&h)` and `last_turn_diagnostic(&h)` keep the diagnostic, and

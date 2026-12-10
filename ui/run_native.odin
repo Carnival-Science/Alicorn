@@ -329,6 +329,7 @@ run_native_window_open :: proc(data: rawptr, description: alicorn.Hosted_Window_
 		window_chrome_height=description.config.window_chrome_height,
 		build=run_native_window_build,
 		interaction_update_policy=host.Application_Interaction_Update_Policy(description.config.interaction_update_policy),
+		wake_update_policy=host.Application_Wake_Update_Policy(description.config.wake_update_policy),
 	}
 	// A non-nil layout callback transfers titlebar hit testing to the app. Keep
 	// the host's integrated-caption drag behavior when the app declares no layout.
@@ -587,6 +588,7 @@ run_application :: proc(
 		window_chrome_height=run_state.window_chrome_height,
 		build=build,
 		interaction_update_policy=host.Application_Interaction_Update_Policy(run_state.interaction_update_policy),
+		wake_update_policy=host.Application_Wake_Update_Policy(run_state.wake_update_policy),
 	}
 	// Leave these callbacks nil for ordinary integrated titlebars so native
 	// hosts keep their default draggable caption surface.
@@ -651,6 +653,7 @@ run :: proc(
 	on_file_drop: proc(^T, ^alicorn.Runtime, string) = nil,
 	on_tick: proc(^T, ^alicorn.Runtime) = nil,
 	interaction_update_policy: alicorn.Interaction_Update_Policy = .Correct_After_Interaction,
+	wake_update_policy: alicorn.Wake_Update_Policy = .Invalidate_Root,
 	menus: []alicorn.Menu = nil,
 	menu_presentation: alicorn.Menu_Presentation = .Labels,
 	on_menu_command: proc(^T, ^alicorn.Runtime, alicorn.Action_ID) = nil,
@@ -675,6 +678,7 @@ run :: proc(
 		window_chrome_layout=window_chrome_layout,
 		window_chrome_appearance=window_chrome_appearance,
 		interaction_update_policy=interaction_update_policy,
+		wake_update_policy=wake_update_policy,
 		on_initialize=on_initialize, on_start=on_start, on_wake=on_wake, on_stop=on_stop,
 		on_key=on_key, on_text_change=on_text_change, on_pointer=on_pointer,
 		on_text_key=on_text_key,

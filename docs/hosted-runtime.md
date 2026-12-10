@@ -227,11 +227,18 @@ presents nothing for a second of host turns, a tick-only surface presents
 nothing, a hidden surface drops its deadline and samples once on restore, two
 sessions schedule independently, and live steps share the same deadline.
 
-The Runtime cannot observe arbitrary application memory. If `on_wake`,
-`on_scheduled_wake`, `on_drag`, or `on_scroll` changes data used by the next
-description, that callback must call `invalidate_root` on its supplied Runtime.
-`on_key` returning `true`, application-owned text input, and pointer button
-callbacks already request a description.
+The Runtime cannot observe arbitrary application memory. If `on_scheduled_wake`,
+`on_drag`, or `on_scroll` changes data used by the next description, that
+callback must call `invalidate_root` on its supplied Runtime. `on_wake` has an
+opt-in host policy: `Hosted_Runtime_Config.wake_update_policy = .Invalidate_Root`
+makes the host request one root description after each delivered `on_wake`
+(worker wakes and semantic-request deliveries) returns, coalesced across a burst
+and never overriding an invalidation already pending. The zero value is
+`.Explicit`, under which `on_wake` must call `invalidate_root` itself exactly as
+for the other callbacks; `ui.run_hosted_config` and every `ui.run` entry point
+set `.Invalidate_Root` by default. `on_key` returning `true`,
+application-owned text input, and pointer button callbacks already request a
+description. See the [#304 record](research/issue-304-wake-invalidation.md).
 
 ## Application callbacks and host services
 

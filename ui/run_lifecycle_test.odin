@@ -218,6 +218,25 @@ test_runner_keeps_optional_hooks_absent_and_preserves_simple_app_policy :: proc(
 	invalidate(Application_Context(nil))
 }
 
+// Issue #304: the ui.run family describes the application after an ordinary
+// wake callback. The adapter forwards the policy to the native host, and the
+// zero value of an unconfigured state remains the low-level Explicit contract.
+@(test)
+test_runner_forwards_the_wake_update_policy_to_the_native_host :: proc(t: ^testing.T) {
+	app := Run_Lifecycle_Test_App{}
+	defaulted := Hosted_Run_State(Run_Lifecycle_Test_App){
+		app=&app, render=run_lifecycle_test_render, wake_update_policy=.Invalidate_Root,
+		on_wake=run_lifecycle_test_wake,
+	}
+	explicit := Hosted_Run_State(Run_Lifecycle_Test_App){
+		app=&app, render=run_lifecycle_test_render, on_wake=run_lifecycle_test_wake,
+	}
+	testing.expect(t, run_application(&defaulted, "Wake policy", 240, 120).wake_update_policy == .Invalidate_Root,
+		"the ui.run default must reach the native Application")
+	testing.expect(t, run_application(&explicit, "Wake policy", 240, 120).wake_update_policy == .Explicit,
+		"an unconfigured state keeps the low-level Explicit contract")
+}
+
 @(test)
 test_native_ui_run_forwards_application_owned_text_keys :: proc(t: ^testing.T) {
 	app := Run_Lifecycle_Test_App{}
