@@ -66,6 +66,11 @@ changelogs.
   to the dialog and the failure was invisible. The first TestUI turn that opened
   the dialog now fails with `Status.Hard_Error`, which found it; the theme is now
   pushed inside the open dialog like the other gallery overlays.
+- **The hard-error queue could overrun, and overflow counts repeated.** A new
+  error episode that began before a host drained the previous one could write past
+  the fixed queue. Capacity is now checked independently of the episode count,
+  messages beyond the limit are remembered (up to 32) so a repeat is not counted
+  again, and a saturated count is reported as "at least N" once per episode.
 
 ### Changed
 

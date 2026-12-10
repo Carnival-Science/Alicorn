@@ -180,6 +180,67 @@ test_distinct_errors_per_episode_are_bounded :: proc(t: ^testing.T) {
 		"no new messages are queued after the episode limit; only the overflow count changes")
 }
 
+// A clean description ends the episode but keeps reports no host consumed, so a
+// second episode can begin while the queue is still full. It must overflow into
+// the count, not past the end of the queue.
+@(test)
+test_new_episode_before_drain_cannot_overrun_the_queue :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 300, 200})
+	defer destroy_runtime(&rt)
+	for i in 0..<HARD_ERROR_EPISODE_LIMIT {
+		append_diagnostic(&rt, fmt.tprintf("first episode error %d", i))
+	}
+	testing.expect_value(t, rt.hard_errors.queued_count, HARD_ERROR_EPISODE_LIMIT)
+	// Two completed descriptions without a new error: the first only records the
+	// sequence, the second is clean and resets the episode (nothing was drained).
+	hard_error_frame_completed(&rt)
+	hard_error_frame_completed(&rt)
+	testing.expect_value(t, rt.hard_errors.episode_count, 0)
+	testing.expect_value(t, rt.hard_errors.queued_count, HARD_ERROR_EPISODE_LIMIT)
+	for i in 0..<3 {
+		append_diagnostic(&rt, fmt.tprintf("second episode error %d", i))
+	}
+	testing.expect(t, rt.hard_errors.queued_count <= len(rt.hard_errors.queued), "the queue never exceeds its capacity")
+	text, count := hard_error_drain(&rt, "[host]", context.temp_allocator)
+	testing.expect_value(t, count, HARD_ERROR_EPISODE_LIMIT)
+	testing.expect(t, strings.contains(text, "3 further distinct hard authoring errors were not shown"),
+		"the second episode's errors are counted as overflow, once each")
+	testing.expect(t, !hard_error_pending(&rt), "draining empties both the queue and the overflow report")
+	// With the queue empty a later episode is queued normally again.
+	hard_error_frame_completed(&rt)
+	hard_error_frame_completed(&rt)
+	append_diagnostic(&rt, "third episode error")
+	testing.expect_value(t, rt.hard_errors.queued_count, 1)
+}
+
+@(test)
+test_repeated_overflow_errors_are_counted_once_and_bounded :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 300, 200})
+	defer destroy_runtime(&rt)
+	for i in 0..<HARD_ERROR_EPISODE_LIMIT { append_diagnostic(&rt, fmt.tprintf("kept %d", i)) }
+	// The same two over-limit mistakes repeat across several descriptions.
+	for _ in 0..<10 {
+		append_diagnostic(&rt, "over limit A")
+		append_diagnostic(&rt, "over limit B")
+		hard_error_frame_completed(&rt)
+	}
+	text, _ := hard_error_drain(&rt, "", context.temp_allocator)
+	testing.expect(t, strings.contains(text, "2 further distinct hard authoring errors"),
+		"a repeated over-limit message is one distinct error, not one per occurrence")
+
+	// More distinct over-limit messages than are remembered saturate the count:
+	// it becomes a lower bound and asks for one more report, not one per message.
+	for i in 0..<(HARD_ERROR_OVERFLOW_TRACK_LIMIT + 20) {
+		append_diagnostic(&rt, fmt.tprintf("flood %d", i))
+	}
+	testing.expect(t, rt.hard_errors.overflow_saturated, "tracking saturates at its fixed bound")
+	text, _ = hard_error_drain(&rt, "", context.temp_allocator)
+	testing.expect(t, strings.contains(text, "at least "), "a saturated count is reported as a lower bound")
+	testing.expect_value(t, strings.count(text, "further distinct"), 1)
+	for i in 0..<20 { append_diagnostic(&rt, fmt.tprintf("later flood %d", i)) }
+	testing.expect(t, !hard_error_pending(&rt), "further distinct overflow after saturation adds no more reports this episode")
+}
+
 @(test)
 test_valid_frames_do_not_allocate_or_report :: proc(t: ^testing.T) {
 	stats := Runtime_Allocation_Stats{}

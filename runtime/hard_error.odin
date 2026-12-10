@@ -34,6 +34,11 @@ import "core:strings"
 
 HARD_ERROR_EPISODE_LIMIT :: 8
 
+// HARD_ERROR_OVERFLOW_TRACK_LIMIT bounds how many distinct messages beyond the
+// episode limit are remembered so that a repeat of one is not counted again. Past
+// it the overflow count is a lower bound and is reported as such.
+HARD_ERROR_OVERFLOW_TRACK_LIMIT :: 32
+
 // HARD_ERROR_OUTPUT_ENABLED chooses whether a host that flushes hard errors
 // writes them to standard error when no sink is installed. It defaults on for
 // development builds (debug info or an optimization level below -o:speed, which
@@ -59,9 +64,18 @@ Hard_Error_State :: struct {
 	episode_count: int,
 	queued: [HARD_ERROR_EPISODE_LIMIT]string,
 	queued_count: int,
-	// Distinct messages of this episode that did not fit, and exact repeats that
-	// were folded into an earlier report. Neither produces output of its own.
-	overflow: u64,
+	// Distinct messages of this episode that did not fit the episode limit or the
+	// queue, remembered by hash so a repeat is folded instead of counted again.
+	// overflow_saturated means more distinct overflow messages arrived than are
+	// remembered, so the count is a lower bound. overflow_unreported counts the
+	// distinct messages dropped since the last report and survives the end of an
+	// episode until a host drains it. suppressed counts exact repeats folded into
+	// an earlier report. Neither produces output of its own.
+	overflow_hashes: [HARD_ERROR_OVERFLOW_TRACK_LIMIT]u64,
+	overflow_tracked: int,
+	overflow_saturated: bool,
+	overflow_unreported: u64,
+	overflow_unreported_saturated: bool,
 	overflow_pending: bool,
 	suppressed: u64,
 	sink: Hard_Error_Sink_Proc,
@@ -114,15 +128,42 @@ hard_error_record :: proc(rt: ^Runtime, message: string) {
 			return
 		}
 	}
-	if state.episode_count >= HARD_ERROR_EPISODE_LIMIT {
-		state.overflow += 1
-		state.overflow_pending = true
+	for i in 0..<state.overflow_tracked {
+		if state.overflow_hashes[i] == hash {
+			state.suppressed += 1
+			return
+		}
+	}
+	// The episode limit and the queue capacity are separate bounds: a clean
+	// description ends the episode but keeps reports no host has consumed yet, so
+	// a new episode can begin while the queue is still full.
+	if state.episode_count >= HARD_ERROR_EPISODE_LIMIT || state.queued_count >= len(state.queued) {
+		hard_error_record_overflow(state, hash)
 		return
 	}
 	state.episode_hashes[state.episode_count] = hash
 	state.episode_count += 1
 	state.queued[state.queued_count] = owned(message, rt.persistent_allocator)
 	state.queued_count += 1
+}
+
+@(private)
+hard_error_record_overflow :: proc(state: ^Hard_Error_State, hash: u64) {
+	if state.overflow_tracked < len(state.overflow_hashes) {
+		state.overflow_hashes[state.overflow_tracked] = hash
+		state.overflow_tracked += 1
+		state.overflow_unreported += 1
+		state.overflow_pending = true
+		return
+	}
+	// More distinct overflow messages than are remembered: keep counting, but
+	// ask for a report only once per episode so output stays bounded.
+	state.overflow_unreported += 1
+	if !state.overflow_saturated {
+		state.overflow_saturated = true
+		state.overflow_unreported_saturated = true
+		state.overflow_pending = true
+	}
 }
 
 // hard_error_frame_completed is called at the end of every application
@@ -142,8 +183,10 @@ hard_error_frame_completed :: proc(rt: ^Runtime) {
 		rt.diagnostic = ""
 	}
 	state.episode_count = 0
-	state.overflow = 0
-	state.overflow_pending = false
+	state.overflow_tracked = 0
+	state.overflow_saturated = false
+	// Queued messages and the unreported overflow count stay pending until a host
+	// drains them; only the per-episode deduplication state is cleared.
 }
 
 // hard_error_pending reports whether a host has anything left to report.
@@ -169,7 +212,10 @@ hard_error_drain :: proc(rt: ^Runtime, header := "", allocator := context.alloca
 	}
 	state.queued_count = 0
 	if state.overflow_pending {
-		fmt.sbprintf(&sb, "%d further distinct hard authoring errors in this description were not shown; fix the ones above first.\n", state.overflow)
+		qualifier := "at least " if state.overflow_unreported_saturated else ""
+		fmt.sbprintf(&sb, "%s%d further distinct hard authoring errors were not shown; fix the ones above first.\n", qualifier, state.overflow_unreported)
+		state.overflow_unreported = 0
+		state.overflow_unreported_saturated = false
 		state.overflow_pending = false
 	}
 	return strings.to_string(sb), count

@@ -392,3 +392,51 @@ test_deprecated_app_keys_still_reach_the_application_and_generic_bindings_work :
 	testing.expect_value(t, len(probe.commands), 1)
 	if len(probe.commands) == 1 { testing.expect_value(t, probe.commands[0], OPEN_COMMAND) }
 }
+
+// ---------------------------------------------------------------------------
+// Error, recovery and another error inside one stabilization turn.
+// ---------------------------------------------------------------------------
+
+Flapping_App :: struct {
+	pass: int,
+	// pairs is how many distinct repeated-identity mistakes a bad pass describes.
+	pairs: int,
+}
+
+flapping_render :: proc(app: ^Flapping_App, ctx: ^ui.UI) {
+	app.pass += 1
+	if ui.column(ctx) {
+		// Passes 1 and 3 are bad, pass 2 is clean: one turn sees an error episode,
+		// its recovery, and a second episode before anything is drained.
+		if app.pass%2 == 1 {
+			for i in 0..<app.pairs {
+				key := ui.key_string(fmt.tprintf("pair.%d", i))
+				// The same helper (one call site) twice with one key repeats an identity.
+				identity_row(ctx, "row", key)
+				identity_row(ctx, "row", key)
+			}
+		} else {
+			ui.text(ctx, "clean")
+		}
+	}
+	if app.pass < 3 { alicorn.invalidate_root(ctx.runtime, "flapping application") }
+}
+
+@(test)
+test_error_recovery_and_error_within_one_turn_is_reported_without_overrun :: proc(t: ^testing.T) {
+	// More distinct mistakes per bad pass than the runtime queue holds, so the
+	// second episode begins with a full, undrained queue.
+	for pairs in ([]int{1, alicorn.HARD_ERROR_EPISODE_LIMIT + 2}) {
+		app := Flapping_App{pairs=pairs}
+		h, status := open(&app, flapping_render)
+		testing.expect_value(t, status, Status.Hard_Error)
+		testing.expect(t, app.pass >= 3, "the turn described the bad, clean and bad passes")
+		testing.expect(t, strings.contains(hard_error_text(&h), "Repeated widget identity"),
+			"the turn keeps the diagnostic text")
+		if pairs > alicorn.HARD_ERROR_EPISODE_LIMIT {
+			testing.expect(t, strings.contains(hard_error_text(&h), "further distinct hard authoring errors"),
+				"the overflow of the bounded queue is summarized")
+		}
+		close(&h)
+	}
+}
