@@ -170,7 +170,7 @@ test_distinct_errors_per_episode_are_bounded :: proc(t: ^testing.T) {
 	testing.expect_value(t, sink.reports, 1)
 	text := strings.to_string(sink.text)
 	testing.expect_value(t, strings.count(text, "[alicorn] hard authoring error"), HARD_ERROR_EPISODE_LIMIT)
-	testing.expect(t, strings.contains(text, "5 further distinct hard authoring errors"),
+	testing.expect(t, strings.contains(text, "5 further hard authoring errors"),
 		"the overflow is summarized once instead of printed")
 	testing.expect_value(t, rt.hard_errors.queued_count, 0)
 	// More distinct errors in the same episode produce no further output.
@@ -203,7 +203,7 @@ test_new_episode_before_drain_cannot_overrun_the_queue :: proc(t: ^testing.T) {
 	testing.expect(t, rt.hard_errors.queued_count <= len(rt.hard_errors.queued), "the queue never exceeds its capacity")
 	text, count := hard_error_drain(&rt, "[host]", context.temp_allocator)
 	testing.expect_value(t, count, HARD_ERROR_EPISODE_LIMIT)
-	testing.expect(t, strings.contains(text, "3 further distinct hard authoring errors were not shown"),
+	testing.expect(t, strings.contains(text, "3 further hard authoring errors were not shown"),
 		"the second episode's errors are counted as overflow, once each")
 	testing.expect(t, !hard_error_pending(&rt), "draining empties both the queue and the overflow report")
 	// With the queue empty a later episode is queued normally again.
@@ -225,7 +225,7 @@ test_repeated_overflow_errors_are_counted_once_and_bounded :: proc(t: ^testing.T
 		hard_error_frame_completed(&rt)
 	}
 	text, _ := hard_error_drain(&rt, "", context.temp_allocator)
-	testing.expect(t, strings.contains(text, "2 further distinct hard authoring errors"),
+	testing.expect(t, strings.contains(text, "2 further hard authoring errors"),
 		"a repeated over-limit message is one distinct error, not one per occurrence")
 
 	// More distinct over-limit messages than are remembered saturate the count:
@@ -236,9 +236,13 @@ test_repeated_overflow_errors_are_counted_once_and_bounded :: proc(t: ^testing.T
 	testing.expect(t, rt.hard_errors.overflow_saturated, "tracking saturates at its fixed bound")
 	text, _ = hard_error_drain(&rt, "", context.temp_allocator)
 	testing.expect(t, strings.contains(text, "at least "), "a saturated count is reported as a lower bound")
-	testing.expect_value(t, strings.count(text, "further distinct"), 1)
+	testing.expect_value(t, strings.count(text, "further hard authoring errors"), 1)
+	// Two of the 32 tracked slots already hold "over limit A" and "over limit B"
+	// from the first part of the test, so the flood adds the remaining 30.
+	testing.expect(t, strings.contains(text, fmt.tprintf("at least %d further", HARD_ERROR_OVERFLOW_TRACK_LIMIT - 2)),
+		"the saturated count is the tracked lower bound, not inflated by untracked repeats")
 	for i in 0..<20 { append_diagnostic(&rt, fmt.tprintf("later flood %d", i)) }
-	testing.expect(t, !hard_error_pending(&rt), "further distinct overflow after saturation adds no more reports this episode")
+	testing.expect(t, !hard_error_pending(&rt), "further overflow after saturation adds no more reports this episode")
 }
 
 @(test)

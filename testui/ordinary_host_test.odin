@@ -434,7 +434,7 @@ test_error_recovery_and_error_within_one_turn_is_reported_without_overrun :: pro
 		testing.expect(t, strings.contains(hard_error_text(&h), "Repeated widget identity"),
 			"the turn keeps the diagnostic text")
 		if pairs > alicorn.HARD_ERROR_EPISODE_LIMIT {
-			testing.expect(t, strings.contains(hard_error_text(&h), "further distinct hard authoring errors"),
+			testing.expect(t, strings.contains(hard_error_text(&h), "further hard authoring errors"),
 				"the overflow of the bounded queue is summarized")
 		}
 		close(&h)

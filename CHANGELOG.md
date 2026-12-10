@@ -70,7 +70,7 @@ changelogs.
   error episode that began before a host drained the previous one could write past
   the fixed queue. Capacity is now checked independently of the episode count,
   messages beyond the limit are remembered (up to 32) so a repeat is not counted
-  again, and a saturated count is reported as "at least N" once per episode.
+  again, and a saturated count stops growing and is reported as "at least N" once per episode.
 
 ### Changed
 

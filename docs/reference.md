@@ -1532,8 +1532,9 @@ component. Every hard error flows through one producer, so every host and
   Override it with `-define:ALICORN_HARD_ERROR_OUTPUT=true|false`.
 - **Reports are bounded.** Messages are deduplicated within an *episode*, the
   run of frames from the first error to the first clean frame. At most
-  `HARD_ERROR_EPISODE_LIMIT` (8) distinct messages are kept; further distinct
-  messages are counted in one overflow line. The same collision repeated every
+  `HARD_ERROR_EPISODE_LIMIT` (8) distinct messages are kept; further
+  messages are counted in one overflow line (a lower bound, "at least N", once
+  more than 32 are seen in an episode). The same collision repeated every
   frame prints once, and a recurrence after a clean frame prints again. A valid
   frame compares two counters and allocates nothing.
 - **The state recovers.** `Runtime.hard_error` and `Runtime.diagnostic` are cleared
