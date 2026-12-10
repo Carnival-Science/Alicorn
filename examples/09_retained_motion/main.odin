@@ -95,8 +95,7 @@ build_app :: proc(
 		// The new order is laid out and clickable at once; only paint slides.
 		document_labels := [4]string{"notes.md", "main.odin", "theme.json", "todo.txt"}
 		if ui.row(&ctx, height=32, gap=8, label="motion-documents") {
-			row := ctx.runtime.stack[len(ctx.runtime.stack)-1]
-			_ = ui.motion_continuity(&ctx, row)
+			_ = ui.motion_continuity(&ctx, ui.current_container(&ctx))
 			for slot in 0..<len(document_labels) {
 				index := (slot+app.rotation)%len(document_labels)
 				_ = ui.button(&ctx, document_labels[index], key=ui.key_u64(u64(index+1)), width=120, height=32)
@@ -104,7 +103,7 @@ build_app :: proc(
 		}
 		if app.selected == 2 {
 			if ui.panel(&ctx, key="settings-reveal", padding=12, gap=6, fill=ui.rgb(0x1B2430)) {
-				panel := ctx.runtime.stack[len(ctx.runtime.stack)-1]
+				panel := ui.current_container(&ctx)
 				ui.text(&ctx, "Settings preview", size=18)
 				ui.text(&ctx, "A decorative panel reveals without changing target layout or input geometry.")
 				status := ui.motion(

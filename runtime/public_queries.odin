@@ -82,6 +82,68 @@ viewport_bounds :: proc(rt: ^Runtime) -> Rect {
 	return rt.viewport
 }
 
+// description_is_open reports whether an application description is in
+// progress. Composition helpers that must not run between frames use it as a
+// guard instead of reading Runtime state.
+description_is_open :: proc(rt: ^Runtime) -> bool {
+	return rt != nil && rt.frame_open
+}
+
+// description_requested reports whether another application description is
+// queued, because something invalidated the root (an application mutation, a
+// consumed interaction, a viewport or theme change) and no description has run
+// since. Hosts and idle assertions use it: a settled application reports false
+// until new work arrives. It is read-only and does not invalidate.
+description_requested :: proc(rt: ^Runtime) -> bool {
+	return rt != nil && rt.invalidated
+}
+
+// accessibility_preferences returns the accessibility appearance preferences
+// resolved for the current description scope: the host's preferences, with any
+// style_environment_push override applied. Outside a description it reports the
+// root preferences. The result is a value; changing it does not affect the
+// Runtime. Pair it with style_environment_push to derive an override that keeps
+// the user's other preferences.
+accessibility_preferences :: proc(rt: ^Runtime) -> Accessibility_Appearance_Preferences {
+	if rt == nil { return {} }
+	return rt.style_environment.accessibility
+}
+
+// style_environment_snapshot returns a copy of the style environment in effect
+// for the current description scope. Use it to carry the described scope's
+// theme, density, text scale and accessibility preferences to presentation that
+// is described outside that scope, such as an overlay opened after the root
+// closes, by passing the copy to style_environment_push. It is a value
+// snapshot: it does not alias or mutate Runtime state.
+style_environment_snapshot :: proc(rt: ^Runtime) -> Style_Environment {
+	if rt == nil { return DEFAULT_STYLE_ENVIRONMENT }
+	return rt.style_environment
+}
+
+// style_active_theme returns the theme in effect for the current description
+// scope, resolving an unset environment theme to DEFAULT_STYLE_THEME_ID.
+style_active_theme :: proc(rt: ^Runtime) -> Style_Theme_ID {
+	if rt == nil || rt.style_environment.theme == 0 { return DEFAULT_STYLE_THEME_ID }
+	return rt.style_environment.theme
+}
+
+// modal_overlay_pending reports whether a modal overlay other than except has
+// already been described in the current description. modal_overlay_root answers
+// the same question for the retained tree, which only advances during
+// reconciliation; this query closes the same-frame gap so a component can
+// decline to open over another component's modal. It scans the pending
+// description once, so call it at decision points rather than per node.
+modal_overlay_pending :: proc(rt: ^Runtime, except: Node_ID = 0) -> bool {
+	if rt == nil || !rt.frame_open { return false }
+	for index := len(rt.pending)-1; index >= 0; index -= 1 {
+		item := &rt.pending[index]
+		if item.kind == .Description && item.description.kind == .Modal_Overlay && item.description.id != except {
+			return true
+		}
+	}
+	return false
+}
+
 // runtime_set_viewport publishes a host-owned logical viewport. It must be
 // called between frames on the Runtime's owning thread. A changed viewport
 // requests a fresh application description so layout and virtualized content

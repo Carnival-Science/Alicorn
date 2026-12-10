@@ -107,6 +107,25 @@ template](#documentation-template-for-component-pages) encodes this list.
    (with `ui.key_scope`) and assert it opens with `.Ok`. Assert visible text with
    `testui.expect_text`, not by reading application fields.
 
+### Components that own a container
+
+A component that opens a container and lets the caller describe its body is an
+ordinary procedure over the explicit scopes: `ui.panel_begin`/`ui.row_begin`/
+`ui.column_begin` return a `ui.Scope` and `ui.*_end` closes it, normally through
+`defer`. The lexical helpers cannot express this shape because their deferred
+close runs when the wrapping procedure returns. Return the open `Scope` values to
+the caller (a small struct), end them in an `_end` procedure that tolerates a
+zero scope, and use `Scope.node` as the owner for `ui.motion`. Do not read
+`ctx.runtime` fields to find the node or the viewport: `ui.current_container`,
+`ui.viewport_bounds` and `ui.accessibility_preferences` cover composition, and
+[the public read seams](reference.md#public-read-seams) cover the rest.
+
+[`tests/fixtures/composition_consumer/`](../tests/fixtures/composition_consumer/card.odin)
+is a complete copyable example written from outside the repository's packages
+(`tools/test_composition_consumer.ps1`): a collapsible card that owns its toggle,
+is restyled by a typed `Card_Treatment`, nests inside itself, and is tested with
+`testui` at a compact viewport and enlarged text.
+
 ### Behaviors are ordinary Odin procedures
 
 There is no component base type, lifecycle registry, event bus, or second

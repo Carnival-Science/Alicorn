@@ -107,6 +107,10 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test testui "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) -out:out\alicorn_testui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# Issue #303: a reusable component maintained from outside the repository
+# through public packages only.
+& "$PSScriptRoot\test_composition_consumer.ps1" -Odin $Odin
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test theme
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test renderer\cpu -out:out\alicorn_cpu_renderer_tests.exe

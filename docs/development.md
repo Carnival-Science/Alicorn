@@ -28,6 +28,8 @@ host/fonts/       shared desktop font seeding
 host/menus/       shared native menu model and platform adapters
 examples/         numbered native application lessons
 tests/fixtures/   focused runtime and lifecycle validation applications
+                  (composition_consumer/ is built outside the repo by
+                  tools/test_composition_consumer.* against public packages)
 tests/            deterministic foundation tests
 benchmarks/       retained-work benchmark workloads
 third_party/      vendored dependencies and their notices

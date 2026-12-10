@@ -27,7 +27,10 @@ opening calls in procedures or describe children after the invocation block.
 These helpers open an `@(deferred_in_out)` scope that closes at the end of the
 invocation block, not at the end of the enclosing procedure. The compiler accepts
 the wrapped form, but the children then lay out as siblings in the parent and a
-padded fit-content container measures padding only. The
+padded fit-content container measures padding only. A procedure that owns its
+container uses `ui.row_begin`/`ui.column_begin`/`ui.panel_begin` and the matching
+`_end` (normally through `defer`) instead; see
+[guide.md](docs/guide.md#procedures-that-own-a-container). The
 [#206 research record](docs/research/issue-206-fit-content-panel.md) has the
 full evidence.
 

@@ -216,7 +216,7 @@ pilot_run_stock :: proc(metrics: ^Pilot_Metrics, allocation: ^Pilot_Allocation_S
 	}
 	for input in inputs { if pilot_measure_step(metrics, &handle, input) != .Ok { return false } }
 	if testui.advance_time(&handle, 16_000_000) != .Ok { return false }
-	if handle.runtime.invalidated || alicorn.presentation_needs_frame(handle.runtime) { metrics.idle_wakes += 1 }
+	if alicorn.description_requested(handle.runtime) || alicorn.presentation_needs_frame(handle.runtime) { metrics.idle_wakes += 1 }
 	return true
 }
 
@@ -257,7 +257,7 @@ pilot_run_parts :: proc(metrics: ^Pilot_Metrics, allocation: ^Pilot_Allocation_S
 	}
 	for input in inputs { if pilot_measure_step(metrics, &handle, input) != .Ok { return false } }
 	if testui.advance_time(&handle, 16_000_000) != .Ok { return false }
-	if handle.runtime.invalidated || alicorn.presentation_needs_frame(handle.runtime) { metrics.idle_wakes += 1 }
+	if alicorn.description_requested(handle.runtime) || alicorn.presentation_needs_frame(handle.runtime) { metrics.idle_wakes += 1 }
 	return true
 }
 

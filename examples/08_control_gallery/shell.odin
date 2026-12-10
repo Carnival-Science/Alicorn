@@ -14,7 +14,7 @@ GALLERY_THEME_KEY_PALETTE_DEFAULT :: u64(10)
 GALLERY_THEME_KEY_PALETTE_CUSTOM :: u64(11)
 
 gallery_compact_shell :: proc(ctx: ^ui.UI) -> bool {
-	return ctx.runtime.viewport.w < GALLERY_COMPACT_SHELL_WIDTH
+	return ui.viewport_bounds(ctx).w < GALLERY_COMPACT_SHELL_WIDTH
 }
 
 gallery_content_width :: proc(app: ^App, ctx: ^ui.UI) -> f32 {
@@ -25,7 +25,7 @@ gallery_content_width :: proc(app: ^App, ctx: ^ui.UI) -> f32 {
 		nav = 0
 		padding = min(padding, 14)
 	}
-	return ctx.runtime.viewport.w-nav-2*padding
+	return ui.viewport_bounds(ctx).w-nav-2*padding
 }
 
 gallery_theme_choice_key :: proc(choice: Theme_Choice) -> u64 {
@@ -222,7 +222,7 @@ gallery_top_bar :: proc(app: ^App, ctx: ^ui.UI) {
 	spec := gallery_spec(app)
 	if ui.row(ctx, key="gallery-header", height=48, gap=8, align=.Center, padding=0) {
 		_ = gallery_space(ctx, width=6, height=1)
-		if ctx.runtime.viewport.w >= 460 { gallery_wordmark(app, ctx) }
+		if ui.viewport_bounds(ctx).w >= 460 { gallery_wordmark(app, ctx) }
 		options: [GALLERY_SECTION_COUNT]alicorn.Select_Option
 		for title, index in GALLERY_SECTION_TITLES {
 			options[index] = alicorn.Select_Option{key=u64(index+1), label=title}
@@ -256,7 +256,7 @@ gallery_section_content :: proc(app: ^App, ctx: ^ui.UI) {
 gallery_style_environment :: proc(app: ^App, ctx: ^ui.UI) -> alicorn.Style_Environment {
 	environment := alicorn.Style_Environment{theme=gallery_active_theme(app), text_scale=app.text_scale}
 	if app.reduce_motion {
-		preferences := ctx.runtime.style_environment.accessibility
+		preferences := ui.accessibility_preferences(ctx)
 		preferences.reduce_motion = true
 		environment.accessibility = preferences
 		environment.accessibility_set = true

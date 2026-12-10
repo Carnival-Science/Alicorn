@@ -13,8 +13,11 @@ uses the same Runtime as the detailed API below.
 1. **Text, buttons, and application state:** `ui.text`, `ui.button`, and
    `ui.run`; state remains in your struct.
 2. **Containers and layout:** `ui.row`, `ui.column`, and `ui.panel` provide
-   scoped layout, while `ui.box` describes a leaf surface. See the dedicated
-   [layout guide](layout.md) for choosing a layout model by the problem.
+   scoped layout, while `ui.box` describes a leaf surface. A procedure that owns
+   its container uses `ui.row_begin`/`ui.column_begin`/`ui.panel_begin` and
+   their `_end` (see [Procedures that own a container](#procedures-that-own-a-container)).
+   See the dedicated [layout guide](layout.md) for choosing a layout model by the
+   problem.
 3. **Repeated data:** pass stable keys for items that can move or be inserted.
 4. **Scrolling and virtual collections:** use `ui.virtual_list` for a
    fixed-height collection larger than its viewport.
@@ -133,6 +136,59 @@ close the scope at the end of the surrounding lexical scope. An early `return`,
 `break`, or `continue` still closes it. Keep a scoped call as the direct
 condition: assigning its result defers cleanup to the containing scope, and
 short-circuit expressions can prevent a deferred call from being registered.
+
+### Procedures that own a container
+
+A reusable procedure that opens a container and describes its own children
+should use the explicit form, not a wrapped lexical helper. `ui.row_begin`,
+`ui.column_begin` and `ui.panel_begin` take the same arguments as `ui.row`,
+`ui.column` and `ui.panel` and open the same container with the same defaults,
+identity, style and diagnostics. They return a `ui.Scope` and whether anything
+opened; close it with the matching `_end`, normally through `defer`:
+
+```odin
+settings_section :: proc(ctx: ^ui.UI, app: ^App) {
+	section, ok := ui.panel_begin(ctx, key="settings", padding=12, gap=8)
+	defer ui.panel_end(ctx, section)
+	if !ok { return } // a repeated identity or invalid sizing was reported
+	ui.text(ctx, "Settings", size=18)
+	{
+		row, row_ok := ui.row_begin(ctx, key="actions", gap=8)
+		defer ui.row_end(ctx, row)
+		if row_ok { _ = ui.button(ctx, "Reset", key="reset") }
+	}
+}
+```
+
+A procedure can also hand its open scope to the caller, which describes the
+children before ending it. That shape is impossible with the lexical helpers
+(see `tests/fixtures/composition_consumer/card.odin`).
+
+- **Motion and semantics.** `Scope.node` is the retained container, so
+  `ui.motion(ctx, section.node, ...)` and `ui.motion_continuity` attach through
+  the supported handle. For a lexical helper, `ui.current_container(ctx)` returns
+  the innermost open container inside its block. Neither reads Runtime state.
+- **Early exits.** `defer` closes the scope on `return`, `break` and `continue`.
+  A failed begin returns a zero `Scope`; its `_end` is a no-op, so
+  `defer ui.panel_end(ctx, section)` is correct before checking `ok`.
+- **Misuse is reported, never repaired by guessing.** Ending a scope twice, out of
+  order, with an unclosed inner container or `key_scope`, or after its
+  description is a hard authoring error that closes nothing, so a stray end can
+  never pop a container it does not own. A begin that is never ended is reported
+  once when the description ends (`unbalanced container or identity scope at
+  end_frame`) and repaired for the next description. Ending a scope with the wrong
+  helper (`ui.row_end` on a panel) is reported but still balances.
+- **Do not store a `Scope` across descriptions.** It belongs to the description
+  that created it.
+
+Alicorn does not try to diagnose a lexical helper wrapped in a procedure. At run
+time that shape is identical to a valid empty container followed by siblings
+(a swatch, a divider, a spacer panel), which authors write on purpose; any
+automatic check would either miss the mistake or reject valid code. The measure
+trace names the symptom for fit-content containers ("fit-content container has no
+realized children"). Use the explicit form for procedure-owned containers and the
+lexical form directly in an `if`. See
+[issue #303 research](research/issue-303-explicit-composition.md).
 
 ## Keep state in your application
 

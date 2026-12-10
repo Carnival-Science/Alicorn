@@ -789,7 +789,7 @@ gallery_typed_style_candidate_adopt :: proc(app: ^App, rt: ^alicorn.Runtime, can
 	if runtime_replaced { app.theme_generation += 1 }
 	if app.theme_generation == 0 { app.theme_generation = 1 }
 	app.typed_style_last_adoption_ms = f64(time.diff(candidate.requested_at, time.now()))/f64(time.Millisecond)
-	app.typed_style_measurement_before = rt.stats
+	app.typed_style_measurement_before = alicorn.frame_stats_snapshot(rt)
 	app.typed_style_measurement_pending = true
 	alicorn.invalidate_root(rt, "Gallery typed style candidate adopted")
 	gallery_theme_status_set(app, fmt.tprintf(
@@ -845,7 +845,7 @@ gallery_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
 
 	if app.typed_style_measurement_pending {
 		before := app.typed_style_measurement_before
-		after := rt.stats
+		after := alicorn.frame_stats_snapshot(rt)
 		app.typed_style_stage_counters = Gallery_Stage_Counters{
 			descriptions=after.descriptions_emitted-before.descriptions_emitted,
 			reconcile_nodes=after.reconcile_nodes_visited-before.reconcile_nodes_visited,
@@ -1000,7 +1000,7 @@ gallery_apply_command :: proc(app: ^App, command: alicorn.Action_ID) {
 
 gallery_window_appearance :: proc(state: rawptr, rt: ^alicorn.Runtime) -> alicorn.Window_Chrome_Appearance {
 	app := cast(^App)state
-	environment := rt.style_environment
+	environment := alicorn.style_environment_snapshot(rt)
 	if theme_id := gallery_active_theme(app); theme_id != 0 { environment.theme = theme_id }
 	return alicorn.Window_Chrome_Appearance{
 		defined=true,

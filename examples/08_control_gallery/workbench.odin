@@ -133,7 +133,7 @@ gallery_workbench :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 gallery_plot_height :: proc(ctx: ^ui.UI) -> f32 {
-	return clamp(ctx.runtime.viewport.h-440, 170, 360)
+	return clamp(ui.viewport_bounds(ctx).h-440, 170, 360)
 }
 
 gallery_playhead_x :: proc(app: ^App, width: f32) -> f32 {
@@ -493,7 +493,7 @@ gallery_signal_colors :: proc(app: ^App, rt: ^alicorn.Runtime) -> (trace, grid, 
 			ui.rgb(palette.extension[int(Gallery_Color.Grid)]),
 			ui.rgb(palette.extension[int(Gallery_Color.Trace_Fill)])
 	}
-	environment := rt.style_environment
+	environment := alicorn.style_environment_snapshot(rt)
 	environment.theme = gallery_active_theme(app)
 	trace = alicorn.style_environment_color(rt, environment, .Accent)
 	grid = alicorn.style_environment_color(rt, environment, .Border)

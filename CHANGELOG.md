@@ -29,6 +29,34 @@ changelogs.
   `text_diagnostic`, `Query.value`/`match_value`, `Status.Hard_Error`,
   `hard_error_text` and `hard_error_active`.
 
+- **Procedure-owned composition scopes
+  ([#303](https://github.com/Carnival-Science/Alicorn/issues/303)).**
+  `ui.row_begin`, `ui.column_begin` and `ui.panel_begin` open the same container
+  as `ui.row`, `ui.column` and `ui.panel` (the lexical helpers now call the same
+  open implementation, so defaults, caller-location identity, style and
+  diagnostics are shared) and return a `ui.Scope` and an `ok` flag. Close with
+  `ui.row_end`, `ui.column_end` or `ui.panel_end`, normally through `defer`; a
+  zero scope from a failed begin is a no-op, and a repeated, out-of-order,
+  stale or identity-leaking end is a hard authoring error that closes nothing.
+  `ui.current_container(ctx)` returns the innermost open container so
+  `ui.motion` and `ui.motion_continuity` no longer need `ctx.runtime.stack`.
+  The lexical helpers are unchanged. Alicorn does not diagnose a lexical
+  helper wrapped in a procedure: at run time it is identical to a valid empty
+  container followed by siblings, so the guide teaches the explicit form
+  instead.
+- **Read-only public queries replace `Runtime` field reads.**
+  `description_is_open`, `description_requested`, `accessibility_preferences`
+  (and `ui.accessibility_preferences`), `style_environment_snapshot`,
+  `style_active_theme` and `modal_overlay_pending` join `viewport_bounds`,
+  `node_info`, `focused_node` and `frame_stats_snapshot`. None exposes a
+  pending array, node map, the mutable style environment or the text engine.
+- **`tools/test_composition_consumer.*`** builds `tests/fixtures/composition_consumer`
+  from outside the repository against public packages only: a collapsible card
+  that owns its container, is restyled by a typed treatment, nests, and is
+  checked at a compact viewport and enlarged text with TestUI. The script
+  rejects non-public imports, private `Runtime` reads and keyed regions.
+  `benchmarks/explicit_scope` compares the lexical and explicit forms.
+
 ### Fixed
 
 - **Control Gallery's AliKit dialog described a hard authoring error on every
@@ -40,6 +68,12 @@ changelogs.
 
 ### Changed
 
+- **Examples 08 Control Gallery, 09 Retained Motion and 18 Composable Select
+  Parts no longer read private `Runtime` state** in their application and
+  component code. Retained internal access that remains (the Gallery's font
+  registration diagnostics and the structural assertions in its and
+  Select Parts' tests) is enumerated in
+  [the #303 research record](docs/research/issue-303-explicit-composition.md).
 - `Runtime.hard_error` and `Runtime.diagnostic` now clear on the first description
   that completes without a new hard error instead of staying latched for the
   Runtime's lifetime, so a fixed application stops reporting the old failure.

@@ -299,7 +299,7 @@ paint_stroke :: proc(value: Border) -> Paint_Stroke {
 }
 
 @(private)
-scope_end :: proc(
+lexical_container_end :: proc(
 	ui: ^UI,
 	_key: UI_Key,
 	_width, _height, _grow, _padding, _gap: f32,
@@ -313,10 +313,48 @@ scope_end :: proc(
 	if opened { alicorn.container_end(ui) }
 }
 
+// row_open and column_open are the one implementation behind the lexical
+// helpers (row, column) and the explicit scopes (row_begin, column_begin), so
+// both forms share defaults, identity, style and diagnostics.
+@(private)
+row_open :: #force_inline proc(
+	ui: ^UI,
+	key: UI_Key,
+	width, height, grow, padding, gap: f32,
+	align: Align,
+	justify: Main_Axis_Distribution,
+	clip: bool,
+	loc: odin_runtime.Source_Code_Location,
+	label: string,
+) -> Node_ID {
+	style := alicorn.layout_style(.Row, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip)
+	return alicorn.container_begin(ui, .Container, label=label, key=key, style=style, loc=loc)
+}
+
+@(private)
+column_open :: #force_inline proc(
+	ui: ^UI,
+	key: UI_Key,
+	width, height, grow, padding, gap: f32,
+	align: Align,
+	justify: Main_Axis_Distribution,
+	clip: bool,
+	loc: odin_runtime.Source_Code_Location,
+	label: string,
+) -> Node_ID {
+	style := alicorn.layout_style(.Column, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip)
+	return alicorn.container_begin(ui, .Container, label=label, key=key, style=style, loc=loc)
+}
+
 // row and column fill their allocated width and measure their height from
 // their children. Parent main-axis allocation follows Alicorn's usual rules;
 // pass grow=1 when this scope should take a share of its parent's leftover.
-@(deferred_in_out=scope_end)
+//
+// These are lexical scopes: call them directly as an if condition and describe
+// the children in that block. A procedure that wraps one closes it before the
+// caller can describe children. Use row_begin/row_end (scope.odin) when a
+// procedure should own the container.
+@(deferred_in_out=lexical_container_end)
 row :: proc(
 	ui: ^UI,
 	key: UI_Key = alicorn.UI_Unkeyed{},
@@ -331,11 +369,10 @@ row :: proc(
 	loc := #caller_location,
 	label: string = "row",
 ) -> bool {
-	style := alicorn.layout_style(.Row, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip)
-	return alicorn.container_begin(ui, .Container, label=label, key=key, style=style, loc=loc) != 0
+	return row_open(ui, key, width, height, grow, padding, gap, align, justify, clip, loc, label) != 0
 }
 
-@(deferred_in_out=scope_end)
+@(deferred_in_out=lexical_container_end)
 column :: proc(
 	ui: ^UI,
 	key: UI_Key = alicorn.UI_Unkeyed{},
@@ -350,8 +387,7 @@ column :: proc(
 	loc := #caller_location,
 	label: string = "column",
 ) -> bool {
-	style := alicorn.layout_style(.Column, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip)
-	return alicorn.container_begin(ui, .Container, label=label, key=key, style=style, loc=loc) != 0
+	return column_open(ui, key, width, height, grow, padding, gap, align, justify, clip, loc, label) != 0
 }
 
 @(private)
@@ -452,7 +488,7 @@ layout_sized :: proc(
 }
 
 @(private)
-panel_end :: proc(
+lexical_panel_end :: proc(
 	ui: ^UI,
 	_key: UI_Key,
 	_width, _height, _grow, _padding, _gap: f32,
@@ -475,6 +511,61 @@ panel_end :: proc(
 	if opened { alicorn.surface_end(ui) }
 }
 
+// panel_open is the one implementation behind panel (lexical) and panel_begin
+// (explicit). It validates typed sizing, opens the surface owner and registers
+// any percentage-width sidecar; it returns zero, with a source-located
+// diagnostic where applicable, when no scope was opened.
+@(private)
+panel_open :: #force_inline proc(
+	ui: ^UI,
+	key: UI_Key,
+	width, height, grow, padding, gap: f32,
+	align: Align,
+	justify: Main_Axis_Distribution,
+	clip: bool,
+	fill: Color,
+	radius: f32,
+	stroke: Border,
+	loc: odin_runtime.Source_Code_Location,
+	label: string,
+	sizing: Sizing,
+	shape: alicorn.Surface_Shape,
+	material: alicorn.Material_ID,
+	physical_height: f32,
+	backdrop_effect: alicorn.Backdrop_Effect,
+	corner_radii: Surface_Corner_Radii,
+) -> Node_ID {
+	resolved_shape := shape
+	if !alicorn.surface_corner_radii_is_zero(corner_radii) {
+		resolved_shape = alicorn.surface_shape_rounded_corners(corner_radii)
+	} else if radius != 0 {
+		resolved_shape = alicorn.Surface_Shape{kind=.Rounded_Rectangle, corner_radius=radius}
+	}
+	style := alicorn.layout_style(.Column, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip)
+	defaults := alicorn.layout_style(.Column, width=-1, height=alicorn.LAYOUT_SIZE_FIT_CONTENT)
+	resolved_style, valid := resolve_sizing_for_ui(ui, style, sizing, defaults, loc)
+	if !valid { return 0 }
+	id := alicorn.surface_begin(
+		ui,
+		alicorn.surface_core_color_role(.Surface),
+		key=key,
+		style=resolved_style,
+		shape=resolved_shape,
+		material=material,
+		physical_height=physical_height,
+		fill=fill,
+		stroke=paint_stroke(stroke),
+		stroke_placement=stroke.placement,
+		backdrop_effect=backdrop_effect,
+		label=label,
+		loc=loc,
+	)
+	if id != 0 && sizing.width.kind == .Percentage {
+		alicorn.layout_percent_width_register(ui, id, sizing.width.value)
+	}
+	return id
+}
+
 // panel is a layout column with one ordinary retained surface paint command.
 // Its optional typed sizing lowers onto the same surface node; percentage
 // width remains subject to the current parent's definiteness rules. Omitted
@@ -483,7 +574,10 @@ panel_end :: proc(
 // radius retains the uniform legacy API. A nonzero corner_radii value takes
 // precedence and uses independent top-left, top-right, bottom-right, and
 // bottom-left logical radii.
-@(deferred_in_out=panel_end)
+//
+// panel is a lexical scope: call it directly as an if condition. Use
+// panel_begin/panel_end (scope.odin) when a procedure should own the panel.
+@(deferred_in_out=lexical_panel_end)
 panel :: proc(
 	ui: ^UI,
 	key: UI_Key = alicorn.UI_Unkeyed{},
@@ -507,35 +601,8 @@ panel :: proc(
 	backdrop_effect: alicorn.Backdrop_Effect = alicorn.BACKDROP_NONE,
 	corner_radii: Surface_Corner_Radii = {},
 ) -> bool {
-	resolved_shape := shape
-	if !alicorn.surface_corner_radii_is_zero(corner_radii) {
-		resolved_shape = alicorn.surface_shape_rounded_corners(corner_radii)
-	} else if radius != 0 {
-		resolved_shape = alicorn.Surface_Shape{kind=.Rounded_Rectangle, corner_radius=radius}
-	}
-	style := alicorn.layout_style(.Column, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip)
-	defaults := alicorn.layout_style(.Column, width=-1, height=alicorn.LAYOUT_SIZE_FIT_CONTENT)
-	resolved_style, valid := resolve_sizing_for_ui(ui, style, sizing, defaults, loc)
-	if !valid { return false }
-	id := alicorn.surface_begin(
-		ui,
-		alicorn.surface_core_color_role(.Surface),
-		key=key,
-		style=resolved_style,
-		shape=resolved_shape,
-		material=material,
-		physical_height=physical_height,
-		fill=fill,
-		stroke=paint_stroke(stroke),
-		stroke_placement=stroke.placement,
-		backdrop_effect=backdrop_effect,
-		label=label,
-		loc=loc,
-	)
-	if id != 0 && sizing.width.kind == .Percentage {
-		alicorn.layout_percent_width_register(ui, id, sizing.width.value)
-	}
-	return id != 0
+	return panel_open(ui, key, width, height, grow, padding, gap, align, justify, clip, fill, radius, stroke,
+		loc, label, sizing, shape, material, physical_height, backdrop_effect, corner_radii) != 0
 }
 
 // box is a leaf surface. size sets both axes; an explicitly supplied width or
@@ -939,6 +1006,14 @@ display_scale :: proc(ctx: ^UI) -> f32 {
 viewport_bounds :: proc(ctx: ^UI) -> Rect {
 	if ctx == nil || ctx.runtime == nil { return {} }
 	return alicorn.viewport_bounds(ctx.runtime)
+}
+
+// accessibility_preferences returns the accessibility appearance preferences
+// resolved for the current description scope (the host's, plus any
+// style_environment_push override). It is a value copy.
+accessibility_preferences :: proc(ctx: ^UI) -> alicorn.Accessibility_Appearance_Preferences {
+	if ctx == nil || ctx.runtime == nil { return {} }
+	return alicorn.accessibility_preferences(ctx.runtime)
 }
 
 monotonic_now_ns :: proc(ctx: ^UI) -> u64 {

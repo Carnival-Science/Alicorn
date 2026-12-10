@@ -908,7 +908,7 @@ select_parts :: proc(
 	key: ui.UI_Key,
 	instance_id: u64,
 ) -> bool {
-	if ctx == nil || ctx.runtime == nil || !ctx.runtime.frame_open || state == nil ||
+	if ctx == nil || ctx.runtime == nil || !alicorn.description_is_open(ctx.runtime) || state == nil ||
 		instance_id == 0 || instance_id > MAX_INSTANCE_ID || !select_parts_recipe_valid(recipe) {
 		return false
 	}
@@ -955,9 +955,9 @@ select_parts :: proc(
 	state.trigger_node = trigger
 	state.trigger_semantic_id = select_parts_trigger_id(instance_id)
 	state.list_semantic_id = select_parts_list_id(instance_id)
-	state.style_environment = rt.style_environment
+	state.style_environment = alicorn.style_environment_snapshot(rt)
 	if info, ok := alicorn.node_info(rt, trigger); ok { state.anchor = info.bounds }
-	state.viewport = rt.viewport
+	state.viewport = alicorn.viewport_bounds(rt)
 	states := alicorn.Semantic_States{}
 	actions := alicorn.Semantic_Actions{}
 	if !disabled {
@@ -995,7 +995,7 @@ select_parts :: proc(
 			alicorn.popup_typeahead_reset(&state.typeahead)
 			state.typeahead_pending = false
 			if info, ok := alicorn.node_info(rt, trigger); ok { state.anchor = info.bounds }
-			state.viewport = rt.viewport
+			state.viewport = alicorn.viewport_bounds(rt)
 			index := select_parts_active_index(state, groups)
 			if index < 0 { index = selected_index }
 			if index >= 0 {
@@ -1056,16 +1056,16 @@ select_parts_overlay :: proc(
 	row_height := recipe.row_height
 	content_height := f32(row_count)*row_height+2*POPUP_PADDING
 	max_height := f32(recipe.max_visible_rows)*row_height+2*POPUP_PADDING
-	max_height = min(max_height, max(rt.viewport.h-2*VIEWPORT_MARGIN, row_height))
+	max_height = min(max_height, max(alicorn.viewport_bounds(rt).h-2*VIEWPORT_MARGIN, row_height))
 	panel_height := min(content_height, max_height)
-	placement := alicorn.context_menu_placement(rt.viewport, state.anchor, recipe.popup_width, panel_height)
+	placement := alicorn.context_menu_placement(alicorn.viewport_bounds(rt), state.anchor, recipe.popup_width, panel_height)
 	if placement.h <= 0 || placement.w <= 0 { return false }
 
 	state.option_nodes = {}
 	state.option_row = {}
 	state.overlay_node = 0
 	state.panel_node = 0
-	state.viewport = rt.viewport
+	state.viewport = alicorn.viewport_bounds(rt)
 
 	overlay := alicorn.modal_overlay_begin(
 		ctx,
@@ -1108,14 +1108,8 @@ select_parts_overlay :: proc(
 @(private)
 select_parts_foreign_modal_pending :: proc(ctx: ^ui.UI, state: ^Select_Parts_State) -> bool {
 	if ctx == nil || ctx.runtime == nil { return false }
-	for index := len(ctx.runtime.pending)-1; index >= 0; index -= 1 {
-		item := ctx.runtime.pending[index]
-		if item.kind == .Description && item.description.kind == .Modal_Overlay &&
-			(state == nil || item.description.id != state.overlay_node) {
-			return true
-		}
-	}
-	return false
+	except := state.overlay_node if state != nil else alicorn.Node_ID(0)
+	return alicorn.modal_overlay_pending(ctx.runtime, except)
 }
 
 @(private)
@@ -1187,7 +1181,7 @@ select_parts_overlay_panel :: proc(
 		state.active_index = active_index
 		if option, _, found := select_parts_option_at(groups, active_index); found { state.active_key = option.key }
 		if state.reveal_pending || state.typeahead_pending {
-			if _, retained := rt.nodes[state.scroll_node]; retained {
+			if _, retained := alicorn.node_info(rt, state.scroll_node); retained {
 				_ = alicorn.virtual_list_ensure_visible(rt, state.scroll_node, state.option_row[active_index], "select parts active option revealed")
 				state.reveal_pending = false
 				state.typeahead_pending = false

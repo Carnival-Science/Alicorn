@@ -540,6 +540,63 @@ container_end :: proc(ui: ^UI) {
 	pop_identity_scope(ui.runtime)
 }
 
+// Open_Container_Scope records where one explicit begin/end container scope
+// sits in the description stacks. It is a value: the Runtime keeps no record of
+// it, so an abandoned scope costs nothing. The ui package's Scope wraps it.
+Open_Container_Scope :: struct {
+	node: Node_ID,
+	// depth and identity_depth are the layout and identity stack lengths
+	// immediately after the scope opened.
+	depth: int,
+	identity_depth: int,
+}
+
+// container_scope_record captures the stack position of the container that
+// container_begin or surface_begin just opened (id, non-zero). It is the open
+// half of container_end_checked.
+container_scope_record :: proc(ui: ^UI, id: Node_ID) -> Open_Container_Scope {
+	if ui == nil || ui.runtime == nil || id == 0 { return {} }
+	return Open_Container_Scope{
+		node=id,
+		depth=len(ui.runtime.stack),
+		identity_depth=len(ui.runtime.identity_stack),
+	}
+}
+
+// container_end_checked closes a container only when it is provably the
+// innermost open scope: the layout stack must end at scope.depth with
+// scope.node on top, and no identity scope may have been left open above it.
+// A zero scope (the begin call failed) is a deliberate no-op, which makes
+// `defer end(scope)` valid directly after a begin whose result was not
+// checked. Any other mismatch is a hard authoring error that closes nothing, so
+// a stray or repeated end can never pop another scope's container. The
+// unbalanced-scope check at end_frame still reports and repairs what remains.
+// api names the public end procedure in the diagnostic.
+container_end_checked :: proc(ui: ^UI, scope: Open_Container_Scope, api: string) -> bool {
+	if scope.node == 0 { return false }
+	if ui == nil || ui.runtime == nil { return false }
+	rt := ui.runtime
+	if !rt.frame_open {
+		append_diagnostic(rt, fmt.tprintf("%s: scope %d closed outside an open description; it was begun in a previous description or already closed", api, scope.node))
+		return false
+	}
+	depth := len(rt.stack)
+	if depth != scope.depth || rt.stack[depth-1] != scope.node {
+		if depth > scope.depth && scope.depth > 0 && rt.stack[scope.depth-1] == scope.node {
+			append_diagnostic(rt, fmt.tprintf("%s: scope %d still has %d unclosed inner container scope(s); end the inner scopes first. Nothing was closed", api, scope.node, depth-scope.depth))
+		} else {
+			append_diagnostic(rt, fmt.tprintf("%s: scope %d is not the innermost open container (stack depth %d, scope depth %d); it was already closed or ended out of order. Nothing was closed", api, scope.node, depth, scope.depth))
+		}
+		return false
+	}
+	if len(rt.identity_stack) != scope.identity_depth {
+		append_diagnostic(rt, fmt.tprintf("%s: scope %d has an unclosed key_scope or component inside it; close it before the container. Nothing was closed", api, scope.node))
+		return false
+	}
+	container_end(ui)
+	return true
+}
+
 // A structural wrapper can be made identity-transparent when a caller wants a
 // keyed item's descendants to survive that wrapper being introduced or
 // removed. The retained hierarchy still records the wrapper for layout.

@@ -588,7 +588,7 @@ test_select_parts_modal_overlay_blocks_nested_popup_and_teardown_is_clean :: pro
 	app.modal = false
 	status = behavior_rebuild(&handle)
 	testing.expect(t, status == .Ok, "the fixture should settle after removing the modal")
-	testing.expect(t, !handle.runtime.invalidated && !alicorn.presentation_needs_frame(handle.runtime),
+	testing.expect(t, !alicorn.description_requested(handle.runtime) && !alicorn.presentation_needs_frame(handle.runtime),
 		"a settled parts fixture should have no pending descriptions or presentations")
 	_ = behavior_click_trigger(&handle, "First choice")
 	testui.close(&handle)
@@ -670,7 +670,7 @@ test_select_parts_idle_time_and_ime_preedit_leave_no_residual_wake :: proc(t: ^t
 		"IME preedit should be yielded by the modal scope and leave the popup open")
 	status = testui.advance_time(&handle, 16_000_000)
 	testing.expect(t, status == .Ok, testui.last_turn_diagnostic(&handle))
-	testing.expect(t, !handle.runtime.invalidated && !alicorn.presentation_needs_frame(handle.runtime),
+	testing.expect(t, !alicorn.description_requested(handle.runtime) && !alicorn.presentation_needs_frame(handle.runtime),
 		"the settled parts fixture should not schedule another description or presentation wake")
 }
 

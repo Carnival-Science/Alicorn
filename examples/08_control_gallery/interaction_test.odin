@@ -161,7 +161,7 @@ test_gallery_narrow_layout_and_scroll_interactions :: proc(t: ^testing.T) {
 		if previous_bottom > 0 {
 			if !testing.expect(t, node.bounds.y >= previous_bottom-1,
 				fmt.tprintf("stacked cards should not overlap at the narrow breakpoint: viewport=%.1f key=%s x=%.1f y=%.1f w=%.1f h=%.1f previous_bottom=%.1f",
-					handle.runtime.viewport.w, key, node.bounds.x, node.bounds.y, node.bounds.w, node.bounds.h, previous_bottom)) { return }
+					alicorn.viewport_bounds(handle.runtime).w, key, node.bounds.x, node.bounds.y, node.bounds.w, node.bounds.h, previous_bottom)) { return }
 		}
 		previous_bottom = node.bounds.y+node.bounds.h
 	}

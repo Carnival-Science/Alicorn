@@ -101,6 +101,9 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	"-collection:alikit=$ALIKIT_ROOT" "-out:$OUT_DIR/alicorn_gallery_tests"
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test testui "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_testui_tests"
+# Issue #303: a reusable component maintained from outside the repository
+# through public packages only.
+sh "$SCRIPT_DIR/test_composition_consumer.sh" --odin "$ODIN"
 "$ODIN" test theme
 "$ODIN" test renderer/cpu "-out:$OUT_DIR/alicorn_cpu_renderer_tests"
 "$ODIN" build tools/theme "-out:$OUT_DIR/alicorn_theme"

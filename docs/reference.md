@@ -34,7 +34,9 @@ main :: proc() {
 an `if` condition so Odin closes the scope at the end of that block. Describe
 their children in that same block: wrapping the opening call in a procedure or
 describing children after the block leaves them as siblings in the parent, and
-a padded fit-content scope then measures only its padding. Stable keys are
+a padded fit-content scope then measures only its padding. A procedure that owns
+its container uses the explicit form instead (see
+[Explicit composition scopes](#explicit-composition-scopes)). Stable keys are
 optional for one-off controls and should be supplied for repeated items that
 can reorder. `ui.run` selects the native host's bounded corrective
 description policy for consumed UI actions; render may run again after an
@@ -46,6 +48,47 @@ helper name. `ui.layout(ctx, style, key=..., label="layout")` scopes an exact
 choice, hierarchy, sizing defaults, or style normalization. All scoped helpers
 close on ordinary block exit, `return`, `break`, and `continue`, and preserve
 the caller's source location.
+
+### Explicit composition scopes
+
+`ui.row_begin`, `ui.column_begin` and `ui.panel_begin` are the procedure-owned
+counterparts of `ui.row`, `ui.column` and `ui.panel`. They take exactly the same
+arguments, open the same node with the same defaults, caller-location identity,
+style and diagnostics (the lexical helpers call the same implementation), and
+return `(scope: ui.Scope, ok: bool)`. Close with `ui.row_end(ctx, scope)`,
+`ui.column_end(ctx, scope)` or `ui.panel_end(ctx, scope)`, normally through
+`defer`.
+
+| Name | Contract |
+| --- | --- |
+| `ui.Scope` | A value: `node` (the retained container, usable as a motion owner), `kind`, and the stack position its end verifies. Belongs to the description that created it; do not store it. |
+| `ui.scope_is_open(scope)` | True when a begin opened a scope. |
+| `ui.current_container(ctx)` | The innermost open container of the description in progress, or zero. The read-only way to reach the node a lexical helper just opened, for `ui.motion` or `ui.motion_continuity`. |
+| `*_end` on a zero `Scope` | No-op. A failed begin (repeated identity, invalid sizing) already reported its hard error. |
+| `*_end` on a scope that is not the innermost open container, is already closed, has an unclosed inner container or `key_scope`, or outlived its description | Hard authoring error naming the call and the stack depth; closes nothing. |
+| `*_end` with the wrong helper | Hard authoring error; still closes if the position is correct. |
+| A begin never ended | Reported once at `end_frame` (`unbalanced container or identity scope`); the stacks are repaired for the next description. |
+
+The explicit form adds no allocation or retained state: a `Scope` is a small
+value (node, kind and two stack depths), and the checks read two stack lengths. Other scopes
+(`virtual_list`, `scroll_region`, `interaction_scope`, `key_scope`) already have
+runtime begin/end forms and gain no new wrapper here. A custom-role surface
+still uses `alicorn.surface_begin` with `ui.surface_end`.
+
+### Public read seams
+
+These value or boolean queries replace reads of `Runtime` fields. None exposes a
+pending array, node map, the mutable style environment or the text engine.
+
+| Query | Returns |
+| --- | --- |
+| `alicorn.description_is_open(rt)` | Whether an application description is in progress. |
+| `alicorn.description_requested(rt)` | Whether another description is queued (the root was invalidated). Idle assertions use it. |
+| `alicorn.accessibility_preferences(rt)` / `ui.accessibility_preferences(ctx)` | The accessibility appearance preferences resolved for the current scope, as a value. |
+| `alicorn.style_environment_snapshot(rt)` | A copy of the style environment in effect, for `style_environment_push` into an overlay described outside the scope. |
+| `alicorn.style_active_theme(rt)` | The theme in effect, with an unset theme resolved to the default. |
+| `alicorn.modal_overlay_pending(rt, except)` | Whether a modal overlay other than `except` was already described in this description; `modal_overlay_root` answers for the retained tree. |
+| `alicorn.frame_stats_snapshot(rt)`, `alicorn.viewport_bounds(rt)`, `alicorn.paint_display_list(rt)`, `alicorn.node_info(rt, id)` | Existing snapshots for work counters, viewport, last completed paint and per-node geometry. |
 
 | Helper | Additional options |
 | --- | --- |
@@ -602,8 +645,10 @@ implementation details and are not a supported application API. Use
 `node_info`, `text_field_value`, `focused_node`, `captured_node`,
 `pointer_capture_owner`, `viewport_bounds`, `display_scale`,
 `runtime_monotonic_now_ns`, `focusable_descendants`,
-`runtime_scratch_allocator`, and retained text geometry procedures for read
-access. `display_scale` is host-provided UI/text scale, separate from
+`runtime_scratch_allocator`, `description_is_open`, `description_requested`,
+`accessibility_preferences`, `style_environment_snapshot`, `style_active_theme`,
+`modal_overlay_pending`, `frame_stats_snapshot`, and retained text geometry
+procedures for read access (see [Public read seams](#public-read-seams)). `display_scale` is host-provided UI/text scale, separate from
 presentation pixel density. `runtime_monotonic_now_ns` returns the latest
 timestamp supplied by the owning host in the same monotonic domain used by
 runtime deadlines. `focusable_descendants(runtime, root, destination)` writes
