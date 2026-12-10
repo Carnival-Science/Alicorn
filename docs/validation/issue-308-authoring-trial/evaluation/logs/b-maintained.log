@@ -1,0 +1,23 @@
+/private/tmp/alicorn-308/author-b/vendor/alicorn/native/sdl_gpu/menu_rebind_contract_darwin.odin(40:6) Warning: 'native_menu_prepare(&menu)' may keep a reference to the stack memory of the local variable 'menu' after the procedure returns
+	if !native_menu_prepare(&menu) { return native_validation_f ...
+	    ^~~~~~~~~~~~~~~~~~^
+	The call to 'native_menu_prepare' stores its parameter 'menu' in 'darwin_active_menu'
+	Suggestion: If this is intended, make it explicit with a conversion to 'rawptr' or 'uintptr', or a 'transmute'
+[INFO ] --- [2026-12-10 23:32:31] Starting test runner with 8 threads. Set with -define:ODIN_TEST_THREADS=n.
+[INFO ] --- [2026-12-10 23:32:31] The random seed sent to every test is: 492074107771. Set with -define:ODIN_TEST_RANDOM_SEED=n.
+[INFO ] --- [2026-12-10 23:32:31] Memory tracking is enabled. Tests will log their memory usage if there's an issue.
+[INFO ] --- [2026-12-10 23:32:31] < Final Mem/ Total Mem> <  Peak Mem> (#Free/Alloc) :: [package.test_name]
+[ERROR] --- [2026-12-10 23:32:31] [b_adapter_test.odin:46:trial_monitoring()] starts in Stereo
+TRIAL_MENU_NATIVE_POPUP false
+[ERROR] --- [2026-12-10 23:32:31] [acceptance_test.odin:150:test_trial_text_menu_dialog_and_focus()] Actions must expose Menu and Menu_Item semantics
+[ERROR] --- [2026-12-10 23:32:31] [acceptance_test.odin:16:trial_find()] expected one Dialog named "", got None: input=Pointer key=none descriptions=3 stabilized=true layout_pending=false focus=5555131605760548022/5555131605760548022 pointer_target=14366553830197871402/0 revision=17->20 cause=8 work=(reconcile:119 measure:0/280 layout:120 paint:57 semantic:73/3)
+TRIAL_REORDER p50_ns 1593583 p95_ns 1960875 descriptions 68 reconcile 68 layout 37 paint 13 idle_descriptions 0 idle_reconcile 0 idle_layout 0 idle_paint 0
+
+Finished 10 tests in 69.485ms. 2 tests failed.
+ - main.test_trial_compact_appearance_and_monitoring               	starts in Stereo
+ - main.test_trial_text_menu_dialog_and_focus                      	Actions must expose Menu and Menu_Item semantics
+
+To run only the failed tests, use:
+	-define:ODIN_TEST_NAMES=main.test_trial_compact_appearance_and_monitoring,main.test_trial_text_menu_dialog_and_focus,
+
+If your terminal supports OSC 52, you may use -define:ODIN_TEST_CLIPBOARD to have this copied directly to your clipboard.

@@ -1,0 +1,13 @@
+/private/tmp/alicorn-308/author-a/vendor/alicorn/native/sdl_gpu/menu_rebind_contract_darwin.odin(40:6) Warning: 'native_menu_prepare(&menu)' may keep a reference to the stack memory of the local variable 'menu' after the procedure returns
+	if !native_menu_prepare(&menu) { return native_validation_f ...
+	    ^~~~~~~~~~~~~~~~~~^
+	The call to 'native_menu_prepare' stores its parameter 'menu' in 'darwin_active_menu'
+	Suggestion: If this is intended, make it explicit with a conversion to 'rawptr' or 'uintptr', or a 'transmute'
+[INFO ] --- [2026-12-10 22:51:30] Starting test runner with 1 thread. Set with -define:ODIN_TEST_THREADS=n.
+[INFO ] --- [2026-12-10 22:51:30] The random seed sent to every test is: 432998768493. Set with -define:ODIN_TEST_RANDOM_SEED=n.
+[INFO ] --- [2026-12-10 22:51:30] Memory tracking is enabled. Tests will log their memory usage if there's an issue.
+[INFO ] --- [2026-12-10 22:51:30] < Final Mem/ Total Mem> <  Peak Mem> (#Free/Alloc) :: [package.test_name]
+[ERROR] --- [2026-12-10 22:51:30] [acceptance_test.odin:37:trial_visible()] expected exactly one visible static text "Presets ready: 1000" (Not_Found); published static texts: "Preset Workbench" "Profiles" "Preparing presets…" "Preset 0001" "Preset 0002" "Preset 0003" "Preset 0004" "Preset 0005" "Preset 0006" "Preset 0007" "Preset 0008" "Preset 0009"
+
+Finished 1 test in 43.492ms. The test failed.
+ - main.test_trial_wake_virtualization_and_visible_text 	expected exactly one visible static text "Presets ready: 1000" (Not_Found); published static texts: "Preset Workbench" "Profiles" "Preparing presets…" "Preset 0001" "Preset 0002" "Preset 0003" "Preset 0004" "Preset 0005" "Preset 0006" "Preset 0007" "Preset 0008" "Preset 0009"
