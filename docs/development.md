@@ -67,6 +67,22 @@ For focused work:
 ./tools/native_sdl_gpu.sh
 ```
 
+### Release compatibility checks
+
+- Record the exact candidate Alicorn SHA, supported Odin release, and
+  platform prerequisites. Run the checks above and the hosted jobs on that SHA.
+- Verify that the [consumer archive workflow](../.github/workflows/consumer-distribution.yml)
+  builds the external Hello app and runs the migrated GPU surface producer
+  tests from an extracted archive. Record build, tests, and smoke separately.
+- Refresh the upstream revisions in the [consumer upgrade matrix](research/issue-307-consumer-upgrade-matrix.md).
+  Check the consumer's original pin with its matching compiler and the
+  candidate with its supported compiler in separate clean copies. Record
+  unreachable repositories, missing SDKs, and unrun native smokes explicitly.
+  The full consumer matrix is a release review step outside routine CI.
+- Apply the [API support policy](api-compatibility.md). Include old and new
+  calls, compiler requirements, deprecation status, and deliberate breaks in
+  the release's migration notes. Link the notes from the changelog.
+
 ### WebGPU and hosted checks
 
 The default checks never compile wgpu-native. WebGPU-specific work adds:

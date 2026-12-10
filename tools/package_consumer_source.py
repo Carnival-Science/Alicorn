@@ -18,10 +18,12 @@ from urllib.parse import quote, unquote, urlsplit
 
 
 AUTHORING_EXAMPLE_DIRS = (
+    "examples/04_custom_surface",
     "examples/12_custom_segmented_control",
     "examples/18_composable_select_parts",
 )
 AUTHORING_EXAMPLE_TESTS = (
+    "examples/04_custom_surface/upgrade_test.odin",
     "examples/12_custom_segmented_control/main_test.odin",
     "examples/18_composable_select_parts/main_test.odin",
     "examples/18_composable_select_parts/pilot_test.odin",
@@ -64,6 +66,7 @@ CONSUMER_FILES = {
     "dependencies/patches/wgpu-native-v29.0.1.1-device-lost-callback.patch",
     "dependencies/patches/wgpu-native-v29.0.1.1-test-remove-d3d12-device.patch",
     "dependencies/webgpu-toolchain.md",
+    "docs/api-compatibility.md",
     "docs/choosing-alicorn.md",
     COMPONENT_AUTHORING_GUIDE,
     "docs/consumer.md",
@@ -73,6 +76,7 @@ CONSUMER_FILES = {
     "docs/application-mutation-diagnostics.md",
     "docs/getting-started.md",
     "docs/layout.md",
+    "docs/migrations/v0.3.0.md",
     "docs/icon-assets.md",
     "docs/recipes.md",
     "docs/reference.md",

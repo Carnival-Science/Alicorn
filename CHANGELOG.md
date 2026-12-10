@@ -8,6 +8,10 @@ changelogs.
 
 ### Added
 
+- Documented [supported API boundaries](docs/api-compatibility.md) and the
+  [v0.3 migration](docs/migrations/v0.3.0.md). The consumer archive now ships
+  the retained GPU surface example and tests ordered and versioned updates
+  from outside the archive as part of release validation.
 - **Application wake callbacks are safe by default
   ([#304](https://github.com/Carnival-Science/Alicorn/issues/304)).** A worker
   callback that stored its result in `on_wake` but forgot `ui.invalidate` left

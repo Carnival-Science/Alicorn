@@ -250,6 +250,9 @@ jobs:
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/ui" --odin "$(command -v odin)" -target:js_wasm32
           bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/12_custom_segmented_control" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/18_composable_select_parts" --odin "$(command -v odin)"
+          surface_app="$RUNNER_TEMP/external custom surface"
+          cp -R "$ALICORN_ROOT/examples/04_custom_surface" "$surface_app"
+          bash "$ALICORN_ROOT/tools/test.sh" "$surface_app" --odin "$(command -v odin)"
 
       - name: Rebuild offline and check public optional packages
         if: runner.os == 'Windows'
@@ -273,6 +276,10 @@ jobs:
           & (Join-Path $env:ALICORN_ROOT 'tools/test.ps1') (Join-Path $env:ALICORN_ROOT 'examples/12_custom_segmented_control') -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & (Join-Path $env:ALICORN_ROOT 'tools/test.ps1') (Join-Path $env:ALICORN_ROOT 'examples/18_composable_select_parts') -Odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $surfaceApp = Join-Path $env:RUNNER_TEMP 'external custom surface'
+          Copy-Item -Recurse -LiteralPath (Join-Path $env:ALICORN_ROOT 'examples/04_custom_surface') -Destination $surfaceApp
+          & (Join-Path $env:ALICORN_ROOT 'tools/test.ps1') $surfaceApp -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Package and smoke-test external application
@@ -387,6 +394,9 @@ jobs:
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/ui" --odin "$(command -v odin)" -target:js_wasm32
           bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/12_custom_segmented_control" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/test.sh" "$ALICORN_ROOT/examples/18_composable_select_parts" --odin "$(command -v odin)"
+          surface_app="$RUNNER_TEMP/external custom surface"
+          cp -R "$ALICORN_ROOT/examples/04_custom_surface" "$surface_app"
+          bash "$ALICORN_ROOT/tools/test.sh" "$surface_app" --odin "$(command -v odin)"
 
       - name: Launch the external application with X11 and Vulkan lavapipe
         shell: bash

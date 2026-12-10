@@ -1,5 +1,8 @@
 # API reference
 
+For supported API tiers, compatibility policy, and migration guidance, see
+[API compatibility](api-compatibility.md).
+
 This is a map of Alicorn's public programming surface. The compiler's package
 definitions in [`runtime/runtime.odin`](../runtime/runtime.odin) are the source
 of truth for exact parameter types and defaults.

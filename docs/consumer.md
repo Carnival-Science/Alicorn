@@ -9,7 +9,9 @@ repository remains the contributor and maintainer environment.
 For the first-window path, start with [Getting Started](getting-started.md).
 For copyable controls and patterns, see [component authoring](consumer-component-authoring.md)
 and [consumer recipes](consumer-recipes.md). This page records the detailed
-dependency, test, and packaging contracts.
+dependency, test, and packaging contracts. For supported entry points,
+historical compiler pins and upgrade guidance, see the [API compatibility
+policy](api-compatibility.md) and the [v0.3 migration notes](migrations/v0.3.0.md).
 
 For a released version, download the `alicorn-consumer-source-<revision>.tar.gz`
 asset and its `.sha256` file from the Alicorn GitHub release, verify the
