@@ -344,7 +344,7 @@ native_secondary_window_create :: proc(manager: ^Native_Secondary_Window_Manager
 	if application.on_start != nil { application.on_start(application.state, child.application_waker) }
 	child.active = true
 	alicorn.invalidate_root(child.runtime, "secondary native window initial frame")
-	_ = native_application_build_until_stable(&child.application, child.runtime, &child.metrics, &child.timing)
+	_ = native_application_build_until_stable(&child.application, child.runtime, &child.metrics, &child.timing, host_label="native secondary window")
 	when ODIN_OS == .Windows || ODIN_OS == .Darwin {
 		child.accessibility_ready = native_accessibility_host_init(&child.accessibility_host, &child.host_wake_state)
 		if child.accessibility_ready {
@@ -728,7 +728,7 @@ native_secondary_window_live_resize_redraw_once :: proc(
 		"SDL secondary window live-resize viewport changed",
 	)
 	if child.runtime.invalidated {
-		stabilization := native_application_build_until_stable(&child.application, child.runtime, &child.metrics, &child.timing)
+		stabilization := native_application_build_until_stable(&child.application, child.runtime, &child.metrics, &child.timing, host_label="native secondary window")
 		if !stabilization.stable { return }
 	}
 	window_flags := sdl3.GetWindowFlags(child.window)

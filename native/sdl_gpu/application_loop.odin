@@ -684,7 +684,7 @@ run_application_loop :: proc(
 				}
 			}
 			if child.runtime.invalidated {
-				_ = native_application_build_until_stable(&child.application, child.runtime, &child.metrics, &child.timing)
+				_ = native_application_build_until_stable(&child.application, child.runtime, &child.metrics, &child.timing, host_label="native secondary window")
 			}
 			motion_now_ns := u64(sdl3.GetTicksNS())
 			child_window_flags := sdl3.GetWindowFlags(child.window)
@@ -798,6 +798,9 @@ run_application_loop :: proc(
 		if rt.invalidated && (!inspector.enabled || !rt.hard_error) {
 			_ = native_application_build_until_stable(&application_instance, rt, metrics, &timing, stop_on_hard_error=inspector.enabled)
 		}
+		// A callback can record a hard error without invalidating a description
+		// (an unknown region key, for example); report it at this safe point too.
+		alicorn.hard_error_flush(rt, "native window")
 		motion_now_ns := u64(sdl3.GetTicksNS())
 		primary_window_flags := sdl3.GetWindowFlags(window)
 		motion_update := native_motion_scheduler_advance(

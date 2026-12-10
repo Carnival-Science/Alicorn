@@ -29,12 +29,15 @@ Native_Description_Stabilization :: struct {
 // description that raised them. Rebuild a small bounded number of times before
 // the host submits a GPU frame, so transient intermediate descriptions are not
 // visibly presented. Event/button consumption remains owned by the runtime.
+// After the loop it reports any hard authoring errors recorded by the
+// descriptions or by callbacks since the previous build.
 native_application_build_until_stable :: proc(
 	application: ^Application,
 	rt: ^alicorn.Runtime,
 	metrics: ^Window_Metrics,
 	timing: ^Native_Host_Timing,
 	stop_on_hard_error := false,
+	host_label := "native window",
 ) -> Native_Description_Stabilization {
 	result := Native_Description_Stabilization{}
 	for rt.invalidated && (!stop_on_hard_error || !rt.hard_error) && result.passes < NATIVE_DESCRIPTION_STABILIZATION_LIMIT {
@@ -56,6 +59,9 @@ native_application_build_until_stable :: proc(
 		}
 	}
 	result.stable = !rt.invalidated || (stop_on_hard_error && rt.hard_error)
+	// Hard authoring errors reach ordinary development output here, without the
+	// inspector: once per distinct message per error episode (#301).
+	alicorn.hard_error_flush(rt, host_label)
 	if result.passes > 1 { timing.application_stabilization_rebuilds += u64(result.passes-1) }
 	if !result.stable { timing.application_stabilization_limit_hits += 1 }
 	return result

@@ -2553,8 +2553,12 @@ Runtime :: struct {
 	presentation_output_sequence: u64,
 	presentation_outputs: [dynamic]Presentation_Output_State,
 	frame_open:  bool,
+	// hard_error latches a programming mistake recorded by append_diagnostic and
+	// clears when a later description completes without a new one. See
+	// hard_error.odin for the shared outcome and host reporting contract.
 	hard_error:  bool,
 	diagnostic:  string,
+	hard_errors: Hard_Error_State,
 	last_invalidation_reason: string,
 	stats:       Frame_Stats,
 	// description_mark is the monotonic tick captured by begin_frame or

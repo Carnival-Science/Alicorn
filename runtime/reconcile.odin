@@ -1809,6 +1809,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	}
 	if len(rt.last_invalidation_reason) > 0 { delete(rt.last_invalidation_reason, rt.persistent_allocator) }
 	if len(rt.diagnostic) > 0 { delete(rt.diagnostic, rt.persistent_allocator) }
+	hard_errors_destroy(rt)
 	if rt.persistent_allocator_state != nil {
 		free(rt.persistent_allocator_state, allocator=rt.persistent_backing_allocator)
 		rt.persistent_allocator_state = nil
@@ -1913,5 +1914,6 @@ end_frame :: proc(ui: ^UI) {
 	ui.runtime.text_history.described += 1
 	interaction_scopes_publish(ui.runtime)
 	interaction_after_frame_dispatch(ui.runtime)
+	hard_error_frame_completed(ui.runtime)
 	perf_finish_description(ui.runtime)
 }

@@ -961,6 +961,10 @@ hosted_runtime_advance :: proc(
 	result.reconcile_nodes_visited = rt.stats.reconcile_nodes_visited - reconcile_before
 	result.layout_nodes_visited = rt.stats.layout_nodes_visited - layout_before
 	result.paint_nodes_visited = rt.stats.paint_nodes_visited - paint_before
+	// Hard authoring errors from this step's descriptions or callbacks reach the
+	// host's development output (or its installed sink) here, so the SDL3 WebGPU,
+	// browser, and plugin hosts report them like the reference SDL_GPU host.
+	hard_error_flush(rt, "hosted runtime")
 	result.render_required = state.renderable && frame_needs_submission(rt)
 	result.has_more_work = rt.invalidated
 	result.next_wake_ns = hosted_runtime_next_deadline(state, now_ns)

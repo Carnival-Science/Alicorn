@@ -274,8 +274,6 @@ gallery_alikit_dialog_card :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 gallery_alikit_dialog_overlay :: proc(app: ^App, ctx: ^ui.UI) {
-	scope := alicorn.style_environment_push(ctx,
-		alicorn.Style_Environment{theme=gallery_active_theme(app)})
 	visible, event := kit_dialog.begin(
 		ctx,
 		&app.kit_dialog_state,
@@ -300,8 +298,14 @@ gallery_alikit_dialog_overlay :: proc(app: ^App, ctx: ^ui.UI) {
 		if event.kind == .Dismissed {
 			gallery_command_status_set(app, "AliKit dialog cancelled; focus returned to the opener.")
 		}
-		if scope.active { alicorn.style_environment_pop(ctx, scope) }
 		return
+	}
+	// A style environment needs a described container boundary, and a modal
+	// overlay may only open at the root, so the gallery theme is pushed inside
+	// the open dialog (as the other gallery overlays do), not around it.
+	scope := alicorn.Style_Environment_Scope{}
+	if theme_id := gallery_active_theme(app); theme_id != 0 {
+		scope = alicorn.style_environment_push(ctx, alicorn.Style_Environment{theme=theme_id})
 	}
 	kit_dialog.title(ctx, "Export mixdown")
 	kit_dialog.description(ctx, "Keep these settings as a reusable preset for your next session.")
@@ -335,6 +339,6 @@ gallery_alikit_dialog_overlay :: proc(app: ^App, ctx: ^ui.UI) {
 		}
 		kit_dialog.action_row_end(ctx)
 	}
-	kit_dialog.end(ctx, &app.kit_dialog_state)
 	if scope.active { alicorn.style_environment_pop(ctx, scope) }
+	kit_dialog.end(ctx, &app.kit_dialog_state)
 }

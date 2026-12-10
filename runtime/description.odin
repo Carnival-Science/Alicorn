@@ -162,10 +162,17 @@ pop_identity_scope :: proc(rt: ^Runtime) {
 	if len(rt.identity_key_pair) > 0 { pop(&rt.identity_key_pair) }
 }
 
+// append_diagnostic records one hard authoring error. It latches
+// Runtime.hard_error and Runtime.diagnostic until a later description completes
+// without a new error, and queues the message for host reporting (see
+// hard_error.odin). Every hard error in the runtime goes through here.
 append_diagnostic :: proc(rt: ^Runtime, message: string) {
 	rt.hard_error = true
-	if len(rt.diagnostic) > 0 { delete(rt.diagnostic, rt.persistent_allocator) }
-	rt.diagnostic = owned(message, rt.persistent_allocator)
+	if rt.diagnostic != message {
+		if len(rt.diagnostic) > 0 { delete(rt.diagnostic, rt.persistent_allocator) }
+		rt.diagnostic = owned(message, rt.persistent_allocator)
+	}
+	hard_error_record(rt, message)
 	record_trace(rt, .Reconcile, 0, message)
 }
 
