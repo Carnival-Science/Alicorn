@@ -172,9 +172,9 @@ fixture source builds natively in `tools/test.ps1`/`test.sh`. Existing native
 `ui.run` behaviour is unchanged (the suites that cover it pass).
 
 `tools/test_web_lifetime.js` runs the same page in headless Chromium for CI
-(`webgpu-browser.yml`). **It was written against the existing DevTools driver
-pattern but not executed in this session**: no Chrome binary was available
-locally, so only the in-app browser run above and `node --check` back it.
+(`webgpu-browser.yml`). The first recorded session could not run it because no
+Chrome binary was available. A subsequent local run is recorded in section 9;
+it passes all five browser scenarios on the listed macOS/Chrome environment.
 
 ## 6. Not verified, and outstanding
 
@@ -291,3 +291,36 @@ outside this repository and were not pushed.
 - The native SDL_GPU `Application_Waker` is host-owned and is not cancelled here;
   it remains valid only through `on_stop`.
 - Nothing here changes when `on_wake` runs or what invalidates a description.
+
+
+## 9. Follow-up validation: local headless Chromium (2026-12-10)
+
+The automated browser test was subsequently executed against this candidate on
+macOS 27.2.1 (arm64) using Google Chrome 158.0.8127.108 and Odin
+`dev-2026-11-nightly:9a69916`. The browser fixture was built for all three
+variants with the Rust 1.97.1 `wasm-ld` available on `PATH`, then served from a
+temporary localhost directory to Chrome's headless WebGPU host. Results:
+
+| Scenario | Result |
+| --- | --- |
+| `portable normal&clipboard=stub` | PASS |
+| `start_init normal&clipboard=stub` | PASS |
+| `portable init_failure&adapter=none` | PASS |
+| `start_init init_failure&adapter=none` | PASS |
+| `stack_local rejected` | PASS |
+
+The normal scenarios initialized the browser host, then exercised click input,
+clipboard completion after a delayed promise, idle settlement, persisted
+pagehide/pageshow, shutdown with a clipboard request pending, late wake and
+promise settlement, late frame/input events, and repeated shutdown. Both
+initialization-failure variants observed no app callbacks or destruction when
+no session started. The unsafe stack-local variant failed with the documented
+lifetime diagnostic. This is actual headless Chromium execution of the browser
+host, beyond Wasm compilation; it is not visible-tab, physical-GPU performance,
+physical screen-reader, or cross-browser evidence.
+
+The same compiler ran `odin test ui`: 94/94 tests passed, including the
+native-positive ownership/waker tests. The native `tests/fixtures/web_lifetime`
+package also built successfully. The compile emitted existing stack-size and
+borrowed-test-fixture warnings in unrelated packages; none were reported in
+the lifecycle tests.
