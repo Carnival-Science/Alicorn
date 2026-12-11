@@ -262,3 +262,19 @@ smoke is not claimed as passed or as an application defect.
   Scratchpad and Punks interactive smoke, and History baseline parity remain
   outstanding. Scope’s native smoke was blocked before
   app startup by SDL’s missing-display condition.
+
+## Exact-head hosted acceptance
+
+The complete candidate at `472a3c344cb9f43b93c1c9fc8dc735b685c20c6d` completed all five push-triggered workflows successfully on 2026-12-10:
+
+| Workflow | Result | Run |
+| --- | --- | --- |
+| Alicorn foundation | Passed | [48675690341](https://github.com/Carnival-Science/Alicorn/actions/runs/48675690341) |
+| Alicorn foundation (macOS) | Passed | [48675690358](https://github.com/Carnival-Science/Alicorn/actions/runs/48675690358) |
+| Native packaging | Passed | [48675690368](https://github.com/Carnival-Science/Alicorn/actions/runs/48675690368) |
+| Consumer source distribution | Passed | [48675690622](https://github.com/Carnival-Science/Alicorn/actions/runs/48675690622) |
+| Icon asset reproducibility | Passed | [48675690466](https://github.com/Carnival-Science/Alicorn/actions/runs/48675690466) |
+
+The macOS foundation run includes successful Metal readback and retained-effects checks. The consumer source-distribution workflow passed its Linux, Windows, and macOS external-consumer jobs. These checks establish the release procedure at this exact revision; they do not remove the consumer-specific limitations recorded above, including unavailable History baseline provenance, SDL display absence for some physical smokes, and packaging restrictions caused by the temporary SDK path.
+
+With this hosted acceptance complete, issue #307 is closed as completed. The compatibility policy and reproducible upgrade process remain the supported deliverables; universal compatibility and physical smoke coverage for every listed consumer are not claimed.
