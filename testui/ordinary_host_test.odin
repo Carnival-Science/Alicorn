@@ -22,7 +22,7 @@ Counter_App :: struct {
 counter_render :: proc(app: ^Counter_App, ctx: ^ui.UI) {
 	if ui.column(ctx, padding=24, gap=12) {
 		ui.text(ctx, "Hello, Alicorn", size=24)
-		if ui.button(ctx, "Increment", key=ui.key_string("hello.increment")) {
+		if ui.button(ctx, "Increment") {
 			app.count += 1
 		}
 		ui.text(ctx, fmt.tprintf("Count: %d", app.count))
@@ -34,7 +34,7 @@ counter_render :: proc(app: ^Counter_App, ctx: ^ui.UI) {
 counter_label_first_render :: proc(app: ^Counter_App, ctx: ^ui.UI) {
 	if ui.column(ctx, padding=24, gap=12) {
 		ui.text(ctx, fmt.tprintf("Count: %d", app.count))
-		if ui.button(ctx, "Increment", key=ui.key_string("hello.increment")) {
+		if ui.button(ctx, "Increment") {
 			app.count += 1
 		}
 	}

@@ -43,7 +43,7 @@ Counter :: struct { count: int }
 
 render :: proc(app: ^Counter, ctx: ^ui.UI) {
     if ui.column(ctx, padding=24, gap=12) {
-        if ui.button(ctx, "Increment", key=ui.key_string("hello.increment")) { app.count += 1 }
+        if ui.button(ctx, "Increment") { app.count += 1 }
         ui.text(ctx, fmt.tprintf("Count: %d", app.count))
     }
 }
@@ -63,6 +63,13 @@ test_counter :: proc(t: ^testing.T) {
     testing.expect(t, shown.ok, testui.text_diagnostic(&h, "Count: 1", shown))
 }
 ```
+
+This example has one button at a fixed description call site, so its default
+call-site identity is sufficient. Add an explicit stable key when rendering
+repeated data that may reorder, or a reusable helper under one parent more than
+once; see [stable identity](../docs/guide.md#give-repeated-data-stable-identity).
+The counter tests include a negative stale-text check so a test cannot pass
+merely because the application state changed.
 
 For an application whose native build callback owns `begin_frame` and
 `end_frame`, pass that full callback instead of a subtree renderer:

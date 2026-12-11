@@ -12,12 +12,8 @@ App :: struct {
 render :: proc(app: ^App, ctx: ^ui.UI) {
 	if ui.column(ctx, padding=24, gap=12) {
 		ui.text(ctx, "Hello, Alicorn", size=24)
-		// A stable key preserves the button's identity as its label changes.
-		if ui.button(
-			ctx,
-			fmt.tprintf("Count: %d", app.count),
-			key=ui.key_string("hello.increment"),
-		) {
+		// A key is unnecessary for this one button at one stable call site.
+		if ui.button(ctx, fmt.tprintf("Count: %d", app.count)) {
 			app.count += 1
 		}
 	}

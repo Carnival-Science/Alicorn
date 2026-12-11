@@ -9,7 +9,12 @@ not need the full Alicorn development checkout.
 Install the complete Odin distribution from the
 [official Odin installation guide](https://odin-lang.org/docs/install/). Keep
 `odin` with its `base`, `core`, and `vendor` directories. Alicorn currently
-targets Odin `dev-2026-12`.
+targets Odin `dev-2026-12`. Check the selected compiler with `odin version`
+and its SDK root with `odin root`; the root must contain `base/`, `core/`, and
+`vendor/`. If multiple Odin copies are installed, set `ALICORN_ODIN` to the
+intended executable and `ODIN_ROOT` to that installation's root before using
+the helper scripts. They report an actionable install/PATH message if no Odin
+executable is found.
 
 Install host tools:
 
@@ -32,12 +37,23 @@ page and download the `alicorn-consumer-source-<revision>.tar.gz` asset and its
 
 ```sh
 shasum -a 256 -c alicorn-consumer-source-<revision>.tar.gz.sha256
-tar -xzf alicorn-consumer-source-<revision>.tar.gz
+mkdir -p vendor
+tar -xzf alicorn-consumer-source-<revision>.tar.gz -C vendor
 ```
 
-The archive contains the `alicorn/` source directory and a manifest with the
-revision and SHA-256 of every retained file. On Windows, compare the digest
-using `Get-FileHash -Algorithm SHA256`, then extract with `tar`.
+The archive has one top-level `alicorn/` directory containing `README.md`,
+`tools/`, `ui/`, and the other consumer files. Extract it into `vendor/` so the
+scripts and `-collection:alicorn=vendor/alicorn` resolve to the expected path.
+On Linux, use
+`sha256sum -c alicorn-consumer-source-<revision>.tar.gz.sha256` instead. On
+Windows, compare the sidecar's digest with the value returned by
+`(Get-FileHash .\alicorn-consumer-source-<revision>.tar.gz -Algorithm SHA256).Hash`
+before extracting:
+
+```powershell
+New-Item -ItemType Directory -Force .\vendor | Out-Null
+tar -xzf .\alicorn-consumer-source-<revision>.tar.gz -C .\vendor
+```
 
 ## 3. Create and build an application
 
@@ -56,8 +72,8 @@ App :: struct { count: int }
 render :: proc(app: ^App, ctx: ^ui.UI) {
     if ui.column(ctx, padding=24, gap=12) {
         ui.text(ctx, "Hello, Alicorn", size=24)
-        // A stable key keeps the button's identity when its label changes.
-        if ui.button(ctx, fmt.tprintf("Count: %d", app.count), key=ui.key_string("hello.increment")) {
+        // One control at a stable call site needs no explicit key.
+        if ui.button(ctx, fmt.tprintf("Count: %d", app.count)) {
             app.count += 1
         }
     }
@@ -70,8 +86,8 @@ main :: proc() {
 ```
 
 The public scripts work the same way from the full repository and the reduced
-consumer archive. From your application directory, point at the vendored
-Alicorn scripts:
+consumer archive. Run these commands from your application directory after
+extracting the archive into `vendor` (which creates `vendor/alicorn`):
 
 ```sh
 ./vendor/alicorn/tools/run.sh main.odin
@@ -99,8 +115,9 @@ package, and native packaging details, continue to
 
 ## 4. Explore complete examples
 
-- [Hello](../examples/01_hello/main.odin) — `ui.run`, a button, stable identity,
-  and app-owned state.
+- [Hello](../examples/01_hello/main.odin) — `ui.run`, a keyless single button,
+  and app-owned state. See the [stable identity guide](guide.md#give-repeated-data-stable-identity)
+  for when repeated or reorderable data needs explicit keys.
 - [Form](../examples/02_form/main.odin) — text entry, checkbox, slider, and
   layout.
 - [Segmented control](../examples/12_custom_segmented_control/README.md) — a

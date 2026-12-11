@@ -76,8 +76,47 @@ or host services.
 
 Basic key handling can stay in `alicorn:ui`: callbacks use `^ui.Runtime` and
 `ui.Application_Key`, and `ui.key_string` constructs an explicit string
-identity. Import `alicorn:runtime` when the application uses runtime APIs that
-do not have a `ui` wrapper.
+identity. A single control at a stable description call site normally needs no
+explicit key; use data keys when a repeated item can move, be inserted, or be
+removed. Import `alicorn:runtime` when the application uses runtime queries
+that do not have a `ui` wrapper.
+
+### Handle keys for a whole compound control
+
+An `on_key` callback should decide whether a command belongs to a compound
+control by checking the focused node and its ancestors. Checking only whether
+the currently focused child is the first or last option fails as soon as focus
+is on another child. `focused_node` and `node_info` are read-only public runtime
+queries; they do not require reaching into `Runtime` fields.
+
+```odin
+focus_is_inside :: proc(rt: ^alicorn.Runtime, focused, owner: alicorn.Node_ID) -> bool {
+    for node := focused; node != 0; {
+        if node == owner { return true }
+        info, found := alicorn.node_info(rt, node)
+        if !found { return false }
+        node = info.parent
+    }
+    return false
+}
+
+move_selection_to_boundary :: proc(app: ^App, rt: ^alicorn.Runtime, key: alicorn.Application_Key) -> bool {
+    if key != .Home && key != .End { return false }
+    if !focus_is_inside(rt, alicorn.focused_node(rt), app.options_scope) { return false }
+    if key == .Home { app.selected = 0 } else { app.selected = len(app.options)-1 }
+    return true
+}
+```
+
+Save `options_scope` from the `Scope.node` returned by `ui.column_begin` or
+`ui.panel_begin` while describing the control, and pass the callback to
+`ui.run(..., on_key=move_selection_to_boundary)`. Returning `true` tells the
+host that the command was handled and requests the normal bounded description;
+do not also call `invalidate_root`. Keep editing keys with the focused text
+field; this example claims only Home/End for its focused control.
+The `test_control_wide_home_end_works_from_any_focused_child` TestUI conformance
+test keeps focus on one child while moving selection with both keys, then
+verifies the same keys are left alone when focus is outside the control.
 
 Convenience sizing is local to `ui`: the application root fills the viewport;
 rows and columns use their allocated width and fit their children's height;
@@ -197,8 +236,33 @@ time that shape is identical to a valid empty container followed by siblings
 (a swatch, a divider, a spacer panel), which authors write on purpose; any
 automatic check would either miss the mistake or reject valid code. The measure
 trace names the symptom for fit-content containers ("fit-content container has no
-realized children"). Use the explicit form for procedure-owned containers and the
-lexical form directly in an `if`. See
+realized children"). For a procedure that owns its children, this is the
+broken pattern:
+
+```odin
+open_section :: proc(ctx: ^ui.UI) -> bool {
+    return ui.panel(ctx, padding=12)
+}
+
+if open_section(ctx) { // the panel scope has already closed on return
+    ui.text(ctx, "Settings") // this is a sibling, not a panel child
+}
+```
+
+Use an explicit scope so the owner procedure keeps it open while describing
+children:
+
+```odin
+settings_section :: proc(ctx: ^ui.UI) {
+    panel, ok := ui.panel_begin(ctx, padding=12)
+    defer ui.panel_end(ctx, panel)
+    if !ok { return }
+    ui.text(ctx, "Settings")
+}
+```
+
+For non-reusable inline layout, keep the lexical form directly around its
+children: `if ui.panel(ctx, padding=12) { ui.text(ctx, "Settings") }`. See
 [issue #303 research](research/issue-303-explicit-composition.md).
 
 ## Keep state in your application

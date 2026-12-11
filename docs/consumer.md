@@ -15,7 +15,18 @@ policy](api-compatibility.md) and the [v0.3 migration notes](migrations/v0.3.0.m
 
 For a released version, download the `alicorn-consumer-source-<revision>.tar.gz`
 asset and its `.sha256` file from the Alicorn GitHub release, verify the
-checksum, and extract the `alicorn/` directory. The `master` workflow publishes
+checksum, and extract the archive into your application's `vendor/` directory.
+The archive contains a top-level `alicorn/` directory, creating the expected
+`vendor/alicorn/` path. For example, on macOS or Linux:
+
+```sh
+mkdir -p vendor
+tar -xzf alicorn-consumer-source-<revision>.tar.gz -C vendor
+```
+
+On Windows, create `vendor` and run `tar -xzf
+alicorn-consumer-source-<revision>.tar.gz -C vendor` after verifying
+the checksum with `Get-FileHash -Algorithm SHA256`. The `master` workflow publishes
 the same archive as a short-lived Actions artifact. Until a release with the
 asset is published, download the artifact from the
 [Consumer source distribution workflow](https://github.com/Carnival-Science/Alicorn/actions/workflows/consumer-distribution.yml?query=branch%3Amaster);
@@ -33,6 +44,9 @@ sidecar file.
 
 - Install the complete Odin `dev-2026-12` distribution from the
   [official installation guide](https://odin-lang.org/docs/install/).
+  Check `odin version` and `odin root`; the SDK root must contain `base/`,
+  `core/`, and `vendor/`. When multiple compiler copies are installed, point
+  `ALICORN_ODIN` at the chosen executable and `ODIN_ROOT` at its SDK root.
 - Install the platform's native SDL3 development/runtime dependency. On macOS,
   use SDL3 3.4.20 (`brew install sdl3`) and Xcode Command Line Tools. On
   Windows, use an Odin distribution with `vendor/sdl3/SDL3.dll`, MSVC and the
@@ -72,7 +86,7 @@ App :: struct { count: int }
 render :: proc(app: ^App, ctx: ^ui.UI) {
 	if ui.column(ctx, padding=24, gap=12) {
 		ui.text(ctx, "Hello, Alicorn", size=24)
-		if ui.button(ctx, fmt.tprintf("Count: %d", app.count), key=ui.key_string("hello.increment")) {
+		if ui.button(ctx, fmt.tprintf("Count: %d", app.count)) {
 			app.count += 1
 		}
 	}
