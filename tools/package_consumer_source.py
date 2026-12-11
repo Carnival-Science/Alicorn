@@ -21,10 +21,13 @@ AUTHORING_EXAMPLE_DIRS = (
     "examples/04_custom_surface",
     "examples/12_custom_segmented_control",
     "examples/18_composable_select_parts",
+    "examples/20_responsive_overlays",
+    "examples/21_portable_lifetime",
 )
 AUTHORING_EXAMPLE_TESTS = (
     "examples/04_custom_surface/upgrade_test.odin",
     "examples/12_custom_segmented_control/main_test.odin",
+    "examples/20_responsive_overlays/main_test.odin",
     "examples/18_composable_select_parts/main_test.odin",
     "examples/18_composable_select_parts/pilot_test.odin",
     "examples/18_composable_select_parts/roving_pattern_test.odin",

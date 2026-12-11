@@ -47,12 +47,30 @@ For small fixed collections, an ordinary Column is simpler. See the
 [layout guide](layout.md#scrolling-and-virtualization) for viewport and
 measurement behavior.
 
+## Describe menus and confirmation dialogs
+
+The runnable [Recording review example](../examples/20_responsive_overlays/README.md)
+shows both button and secondary-pointer menu activation, a confirmation dialog,
+Escape dismissal, and focus restoration. Put the trigger in `render` and use
+`ui.run(render_overlays=...)` to describe the menu and dialog after the ordinary
+root closes. Pass the same overlay callback to TestUI.
+
 ## Test without a native window
 
 Import `alicorn:testui` from the consumer archive, build a fixture around the
 same render procedure, and inject keyboard or pointer input. Assert the
-application-owned result and relevant semantics. TestUI does not replace a
-native screenshot or a real screen-reader/IME check.
+application-owned result and relevant semantics. Treat `expect_text` as
+a published-text assertion and use `expect_visible_text` for shaped glyphs
+inside the clip at compact sizes and enlarged text. Use native screenshots
+and live accessibility and IME checks for the corresponding host behavior.
+
+## Target both native and the browser
+
+The [Portable Lifetime example](../examples/21_portable_lifetime/README.md)
+runs with the same application model on both targets. It acquires the text
+buffer in `on_start`, releases it in `on_stop`, and illustrates native worker
+completion and browser Promise completion. A native-only application can keep
+its state local to the blocking `ui.run` call.
 
 ## Add optional packages only when needed
 

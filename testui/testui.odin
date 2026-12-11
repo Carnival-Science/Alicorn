@@ -1397,7 +1397,7 @@ Text_Report :: struct {
 	failure: Text_Failure,
 }
 
-// expect_text asserts that exactly one visible static text equals `text`. It owns
+// expect_text asserts that exactly one published static text equals `text`. It owns
 // no element: use find_text when the bounds or an interaction target are needed.
 expect_text :: proc(handle: ^Test_Handle($T), text: string) -> Text_Report {
 	if handle == nil || handle.runtime == nil { return Text_Report{failure=.Invalid_Handle} }

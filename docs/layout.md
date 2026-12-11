@@ -314,6 +314,22 @@ for aligning labels to custom geometry.
 
 ## Bound a scroll viewport or virtualize a large collection
 
+### Keep actions available in a compact window
+
+The runnable [Recording review specimen](../examples/20_responsive_overlays/README.md)
+uses a column with natural-height heading and action bar, and a vertical
+scroll region with `grow=1` between them. The note panels use fit-content
+height and wrapped text. At 430 × 540 with 1.5× text, the panels can become
+taller while the scroll viewport uses the remaining height. The Actions
+button remains outside the clip.
+
+Use `expect_text` to verify that a static string is published. Use
+`expect_visible_text` when the user needs to read that string without
+scrolling. The specimen tests both checks on a note below the clip, then
+scrolls and verifies that the glyphs become visible. Review the native window
+as well to verify its rendered appearance.
+
+
 For a modest list whose rows are all described as retained children, a
 fit-content Scroll Region can size itself to the content and cap its viewport
 with `max_height`. Content beyond that cap remains scrollable:

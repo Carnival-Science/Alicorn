@@ -153,7 +153,7 @@ context_menu_begin :: proc(
 	if ui == nil || ui.runtime == nil || !ui.runtime.frame_open || !ui.runtime.context_menu.open { return false }
 	rt := ui.runtime
 	if len(rt.stack) != 0 {
-		append_diagnostic(rt, "context_menu_begin must follow the ordinary root")
+		append_diagnostic(rt, "context_menu_begin must follow the ordinary root; move the menu description to ui.run(render_overlays=...) or describe it after closing the root")
 		return false
 	}
 	if width > 0 { rt.context_menu.preferred_width = width }

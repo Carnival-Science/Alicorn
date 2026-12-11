@@ -364,6 +364,13 @@ The callback runs after the next reconciled frame and calls
 
 ## Tooltip and single-level context menu
 
+The runnable [Recording review example](../examples/20_responsive_overlays/README.md)
+shows both button and secondary-pointer menu activation, a confirmation dialog,
+Escape dismissal, and focus restoration. Put the trigger in `render` and use
+`ui.run(render_overlays=...)` to describe the menu and dialog after the ordinary
+root closes. Pass the same overlay callback to TestUI.
+
+
 Attach help immediately after the control. Open a context menu from the focused
 control, then describe it after the ordinary root.
 

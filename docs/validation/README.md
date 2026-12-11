@@ -46,6 +46,9 @@ the current project status.
 
 ## Current acceptance and platform limits
 
+- [Issue #308 Cueboard remediation (2026-12-10)](issue-308-remediation/README.md)
+  — repaired copies, frozen acceptance replay, runnable examples, native Metal
+  captures, and Chromium execution.
 - [Issue #308 independent authoring trial 2 (2026-12-10)](issue-308-independent-trial-2/README.md)
   — two fresh Luna authoring/maintenance runs against a frozen archive,
   independent evaluator and preserved source/logs; both reached zero TestUI

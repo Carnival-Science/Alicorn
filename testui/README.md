@@ -144,13 +144,14 @@ as the native host without creating an SDL window or GPU device. Supplying both
   filters can be combined; results distinguish none, unique, and ambiguous.
   `Query.value` with `match_value` matches a published value (a text field's
   contents, a slider's reading, or a static text's string).
-- `find_text(&h, "Count: 1")` and `expect_text(&h, "Count: 1")` assert visible
-  text: exactly one published `Static_Text` whose string equals the argument. A
+- `find_text(&h, "Count: 1")` and `expect_text(&h, "Count: 1")` assert text
+  publication: exactly one published `Static_Text` whose string equals the argument. A
   button's label is its accessible name, so find it with `Query.name`. Matching is
   exact and case-sensitive; two equal texts are `Ambiguous`, decorative and
   virtualized-out text is not found, and the result is about published
   semantics, not pixels. `text_diagnostic` explains a failure and lists the
-  published texts.
+  published texts. For a note that must be readable at a compact size,
+  pair it with the glyph assertion below. See the [responsive specimen tests](../examples/20_responsive_overlays/main_test.odin).
 - Geometry assertions operate on current `Element` snapshots. They check
   finalized logical bounds, so tolerances are logical pixels rather than
   physical display pixels. `expect_no_overflow` checks an element against its

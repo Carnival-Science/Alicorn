@@ -796,6 +796,13 @@ small identity/binding API.
 
 ## Own your state and its lifetime on every target
 
+The [Portable Lifetime example](../examples/21_portable_lifetime/README.md)
+runs with the same application model on both targets. It acquires the text
+buffer in `on_start`, releases it in `on_stop`, and illustrates native worker
+completion and browser Promise completion. A native-only application can keep
+its state local to the blocking `ui.run` call.
+
+
 `ui.run` is the one entry point on native and browser targets, but the two do
 not end at the same place. The native `ui.run` blocks: it returns after the
 window closes and `on_stop` has run, so a local variable in `main` and a
@@ -836,6 +843,7 @@ The rules, which the browser host enforces or tests where it can:
 | Who destroys components? | `on_stop`, exactly once, for a session that started. Do not destroy with `defer` after `ui.run`: in the browser it runs first. On native, `on_stop` has already run by the time `ui.run` returns, so destroying again would double-destroy. |
 | Where do I initialize? | Before `ui.run` (plain data) or, for anything that must be released, in `on_start`. `on_start` and `on_stop` are paired by the host, so a startup that fails before the app starts acquires nothing and releases nothing. Anything you initialize in `main` before a browser startup failure is never stopped; the page is unusable and reload discards it. `on_initialize` runs before `on_start`, so state that `on_initialize` uses (for example a palette it opens) must be initialized before `ui.run`, not in `on_start`. |
 | What can arrive after `ui.run` returns? | Input, frames, `on_wake`, and asynchronous clipboard completions, all on the one browser thread. They are only ever delivered between `on_start` and `on_stop`. |
+| How does a browser completion update the UI? | Store the completion, call `ui.wake`, and register `on_wake` to adopt it. The ordinary wake policy invalidates the root after that callback runs. |
 | What happens to pending work at shutdown? | Clipboard requests still in flight complete once with `.Cancelled`, before `on_stop`, while your state is live. Do not wake or mutate on `.Cancelled`. |
 | What happens to wakers? | The waker from `on_start` is borrowed. After `on_stop` returns it is cancelled: `ui.wake` becomes a no-op. Stop and join your own producers inside `on_stop` regardless. |
 | What is the shutdown order? | Pending clipboard requests are cancelled, input and the accessibility projection detach, the GPU presenter drains, then the wake gate closes, `on_stop` runs, the runtime is destroyed, and the waker is cancelled. The host calls nothing of yours afterwards. |
