@@ -261,3 +261,13 @@ then read `alicorn.semantic_snapshot`, `alicorn.node_info` and `rt.hard_error`.
 | Wrapped `ui.panel` | Children at (8, 32) instead of (20, 20) |
 | Mutation without invalidation | Zero descriptions on the next turn |
 | Click on the Getting Started counter in `testui` | Label still "Count: 0" |
+
+## 2026-12-10 — second independent trial
+
+The second archive-only Luna authoring and maintenance trial is recorded in the
+[dated #308 report](../validation/issue-308-independent-trial-2/README.md),
+including its frozen source archive, both maintained source snapshots, hidden
+acceptance tests, raw logs, hosted CI, and failure classifications. Both apps
+passed their own tests and reached zero TestUI work at idle; independent replay
+still found compact-layout visibility and menu/dialog composition failures.
+The result is **NO-GO** to close #308 or #261. #307 is completed and closed.

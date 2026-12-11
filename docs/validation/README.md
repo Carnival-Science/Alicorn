@@ -46,6 +46,12 @@ the current project status.
 
 ## Current acceptance and platform limits
 
+- [Issue #308 independent authoring trial 2 (2026-12-10)](issue-308-independent-trial-2/README.md)
+  — two fresh Luna authoring/maintenance runs against a frozen archive,
+  independent evaluator and preserved source/logs; both reached zero TestUI
+  work at idle, but compact visibility, transient menu composition and
+  browser lifetime remain below the #308 acceptance gate. #308 and #261 stay
+  open; #307 is completed.
 - [Issue #216 component-authoring skill and matched trials (2026-12-02)](issue-216-authoring-trial/README.md)
   — version-aware source map and Event Filter Bar skill trial, followed by a
   fresh-session audio-control trial with an independent acceptance harness,
