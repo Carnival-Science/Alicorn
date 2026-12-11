@@ -1492,8 +1492,22 @@ semantic_sync_node :: proc(rt: ^Runtime, node: ^Node, semantic: Semantic_Descrip
 		live_atomic=semantic.live_atomic,
 	}
 	if semantic_id_is_valid(semantic.collection_id) {
-		if collection, found := rt.semantic_entities[semantic.collection_id]; found {
-			description.size_of_set = collection.node.logical_count
+		// Prefer the current description when the collection's new logical
+		// count has not yet been reconciled. This also handles a retained
+		// transient menu whose row count changed since its previous opening.
+		pending_collection_found := false
+		for pending in rt.pending {
+			if pending.kind == .Description && pending.semantic.is_collection &&
+			   pending.description.semantic_id == semantic.collection_id {
+				description.size_of_set = pending.semantic.logical_count
+				pending_collection_found = true
+				break
+			}
+		}
+		if !pending_collection_found {
+			if collection, found := rt.semantic_entities[semantic.collection_id]; found {
+				description.size_of_set = collection.node.logical_count
+			}
 		}
 	}
 	_ = semantic_node_set(rt, description)

@@ -221,6 +221,7 @@ context_menu_item :: proc(
 		button_content=button_content_style(.Start, .Center, padding_x=10, padding_y=3),
 		button_variant=.Quiet,
 	)
+	context_menu_semantic_item(ui, id, label, item_enabled)
 	if len(rt.pending) > 0 {
 		pending := &rt.pending[len(rt.pending)-1]
 		if pending.kind == .Description && pending.description.id == id {
@@ -233,6 +234,82 @@ context_menu_item :: proc(
 	}
 	rt.context_menu.content_height += rt.context_menu.item_height
 	rt.context_menu.item_index += 1
+}
+
+// context_menu_semantic_item gives the shared transient menu's command rows
+// their collection relationship. The host adapters already know how to map
+// Menu and Menu_Item; publishing the relationship here keeps generic menus
+// and the built-in text editing menu on the same semantic path.
+context_menu_semantic_item :: proc(ui: ^UI, id: Node_ID, label: string, enabled: bool) {
+	if ui == nil || ui.runtime == nil || id == 0 || ui.runtime.context_menu.panel == 0 { return }
+	rt := ui.runtime
+	panel_semantic_id := semantic_visual_id(rt.context_menu.panel)
+	panel_role := Semantic_Role.None
+	for pending in rt.pending {
+		if pending.kind == .Description && pending.description.id == rt.context_menu.panel {
+			panel_role = pending.semantic.role
+			break
+		}
+	}
+	// Respect a caller that explicitly gives the popup another semantic role.
+	if panel_role != .None && panel_role != .Menu { return }
+
+	position: u64 = 0
+	for pending in rt.pending {
+		if pending.kind == .Description && pending.description.id != id &&
+		   pending.description.parent == rt.context_menu.panel && pending.semantic.role == .Menu_Item {
+			position += 1
+		}
+	}
+	for index := len(rt.pending)-1; index >= rt.context_menu.pending_start; index -= 1 {
+		pending := &rt.pending[index]
+		if pending.kind != .Description || pending.description.id != id { continue }
+		if pending.semantic.role != .None && pending.semantic.role != .Button && pending.semantic.role != .Menu_Item { return }
+		pending.description.semantic_id = semantic_visual_id(id)
+		pending.semantic.role = .Menu_Item
+		pending.semantic.label = label
+		pending.semantic.parent = panel_semantic_id
+		pending.semantic.collection_id = panel_semantic_id
+		pending.semantic.collection_index = position
+		if enabled {
+			pending.semantic.actions = semantic_actions_add({}, .Focus)
+			pending.semantic.actions = semantic_actions_add(pending.semantic.actions, .Press)
+		} else {
+			pending.semantic.states = semantic_states_add({}, .Disabled)
+		}
+		return
+	}
+}
+
+context_menu_publish_semantics :: proc(ui: ^UI) {
+	if ui == nil || ui.runtime == nil || ui.runtime.context_menu.panel == 0 { return }
+	rt := ui.runtime
+	panel_pending := -1
+	item_count: u64 = 0
+	for index := rt.context_menu.pending_start; index < len(rt.pending); index += 1 {
+		pending := rt.pending[index]
+		if pending.kind != .Description { continue }
+		if pending.description.id == rt.context_menu.panel {
+			panel_pending = index
+			continue
+		}
+		if pending.description.parent == rt.context_menu.panel && pending.semantic.role == .Menu_Item {
+			item_count += 1
+		}
+	}
+	if panel_pending < 0 || item_count == 0 { return }
+	role := rt.pending[panel_pending].semantic.role
+	if role != .None && role != .Menu { return }
+	_ = semantic_collection_begin(
+		ui,
+		rt.context_menu.panel,
+		semantic_visual_id(rt.context_menu.panel),
+		.Menu,
+		"Context menu",
+		item_count,
+		realized_last=item_count,
+		actions=semantic_actions_add({}, .Dismiss),
+	)
 }
 
 context_menu_separator :: proc(ui: ^UI, loc := #caller_location) {
@@ -275,6 +352,7 @@ context_menu_end :: proc(ui: ^UI) -> Action_ID {
 	}
 	container_end(ui) // panel
 	container_end(ui) // full-viewport input layer
+	context_menu_publish_semantics(ui)
 
 	content_height := maxf(rt.context_menu.content_height, 2*rt.context_menu.padding+rt.context_menu.item_height)
 	bounds := context_menu_placement(rt.viewport, rt.context_menu.anchor, rt.context_menu.preferred_width, content_height)

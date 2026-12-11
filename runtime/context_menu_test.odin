@@ -31,6 +31,23 @@ context_menu_test_build :: proc(rt: ^Runtime, theme: Style_Theme_ID = DEFAULT_ST
 	return
 }
 
+context_menu_test_build_count :: proc(rt: ^Runtime, item_count: int) {
+	ui, should_build := begin_frame(rt)
+	if !should_build { return }
+	container_begin_simple(&ui, .Root, label="context-menu-test-root", key=key_string("root"), style=layout_style())
+	container_end(&ui)
+	if context_menu_is_open(rt) {
+		if context_menu_begin(&ui, key_string("context-menu-test"), width=180, item_height=28) {
+			labels := [3]string{"First", "Second", "Third"}
+			for index := 0; index < min(item_count, len(labels)); index += 1 {
+				context_menu_item(&ui, Action_ID(100+index), labels[index])
+			}
+			_ = context_menu_end(&ui)
+		}
+	}
+	end_frame(&ui)
+}
+
 @(test)
 test_context_menu_panel_and_separator_use_active_theme :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 400, 300})
@@ -159,6 +176,12 @@ test_context_menu_navigation_skips_disabled_items_and_dispatches_action :: proc(
 	testing.expect(t, context_menu_open(&rt, Rect{380, 280, 0, 0}, opener), "application should be able to open a menu at a pointer point")
 	action, _ := context_menu_test_build(&rt)
 	testing.expect(t, action == 0 && context_menu_is_open(&rt), "a menu with no activation should remain open")
+	menu_semantic_id := semantic_visual_id(rt.context_menu.panel)
+	menu_semantic, menu_semantic_found := semantic_node_lookup(&rt, menu_semantic_id)
+	testing.expect(t, menu_semantic_found && menu_semantic.role == .Menu &&
+		menu_semantic.is_collection && menu_semantic.logical_count == 3 &&
+		semantic_actions_has(menu_semantic.actions, .Dismiss),
+		"generic transient menus publish a dismissible Menu collection")
 	first := context_menu_test_find(&rt, "Rename", .Button)
 	disabled := context_menu_test_find(&rt, "Unavailable", .Button)
 	last := context_menu_test_find(&rt, "Move to Trash", .Button)
@@ -168,6 +191,23 @@ test_context_menu_navigation_skips_disabled_items_and_dispatches_action :: proc(
 	testing.expect(t, first != 0 && disabled != 0 && last != 0, "all menu commands should be retained")
 	testing.expect(t, separator != 0 && separator_line != 0, "the separator should use a transparent spacing slot and a separate line")
 	if first == 0 || disabled == 0 || last == 0 || separator == 0 || separator_line == 0 { return }
+	first_semantic, first_semantic_found := semantic_node_lookup(&rt, semantic_visual_id(first))
+	disabled_semantic, disabled_semantic_found := semantic_node_lookup(&rt, semantic_visual_id(disabled))
+	last_semantic, last_semantic_found := semantic_node_lookup(&rt, semantic_visual_id(last))
+	testing.expect(t, first_semantic_found && first_semantic.role == .Menu_Item &&
+		first_semantic.parent == menu_semantic_id && first_semantic.collection_id == menu_semantic_id &&
+		first_semantic.position_in_set == 0 && first_semantic.size_of_set == 3 &&
+		semantic_actions_has(first_semantic.actions, .Press),
+		"an enabled generic item publishes Menu_Item semantics in the menu collection")
+	testing.expect(t, disabled_semantic_found && disabled_semantic.role == .Menu_Item &&
+		disabled_semantic.parent == menu_semantic_id && disabled_semantic.collection_id == menu_semantic_id &&
+		disabled_semantic.position_in_set == 1 && disabled_semantic.size_of_set == 3 &&
+		semantic_states_has(disabled_semantic.states, .Disabled) &&
+		!semantic_actions_has(disabled_semantic.actions, .Press),
+		"a disabled item retains its collection position without advertising Press")
+	testing.expect(t, last_semantic_found && last_semantic.role == .Menu_Item &&
+		last_semantic.position_in_set == 2 && last_semantic.size_of_set == 3,
+		"separators do not create holes in the menu-item positions")
 	separator_slot_node := rt.nodes[separator]
 	separator_line_node := rt.nodes[separator_line]
 	testing.expect(t, !separator_slot_node.paint_background, "separator spacing should not paint a filled band")
@@ -200,6 +240,39 @@ test_context_menu_navigation_skips_disabled_items_and_dispatches_action :: proc(
 	testing.expect(t, rt.focused == opener, "closing should restore focus to the invoking control")
 	_, _ = context_menu_test_build(&rt)
 	testing.expect(t, !rt.context_menu.dismissed, "the old popup should stop blocking input after it is retired")
+	_, menu_retained := semantic_node_lookup(&rt, menu_semantic_id)
+	_, item_retained := semantic_node_lookup(&rt, semantic_visual_id(first))
+	testing.expect(t, !menu_retained && !item_retained,
+		"dismissal retires the popup collection and its menu-item semantics")
+}
+
+@(test)
+test_context_menu_collection_size_tracks_changed_retained_rows :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 400, 300})
+	defer destroy_runtime(&rt)
+	_, opener := context_menu_test_build(&rt)
+	if opener == 0 { testing.expect(t, false, "test workspace row should be retained"); return }
+	_ = context_menu_open(&rt, Rect{120, 80, 0, 0}, opener)
+	context_menu_test_build_count(&rt, 3)
+	menu_id := semantic_visual_id(rt.context_menu.panel)
+	first := context_menu_test_find(&rt, "First", .Button)
+	first_before, first_before_found := semantic_node_lookup(&rt, semantic_visual_id(first))
+	_, menu_before_found := semantic_node_lookup(&rt, menu_id)
+	if !testing.expect(t, first != 0 && first_before_found && menu_before_found && first_before.size_of_set == 3,
+		"the first description should publish the original three-row set size") { return }
+
+	invalidate_root(&rt, "context menu contents changed")
+	context_menu_test_build_count(&rt, 1)
+	first_after, first_after_found := semantic_node_lookup(&rt, semantic_visual_id(first))
+	menu_after, menu_after_found := semantic_node_lookup(&rt, menu_id)
+	second := context_menu_test_find(&rt, "Second", .Button)
+	_, stale_item_retained := semantic_node_lookup(&rt, semantic_visual_id(second))
+	testing.expect(t, first_after_found && first_after.size_of_set == 1,
+		"a retained menu row uses the current collection count")
+	testing.expect(t, menu_after_found && menu_after.logical_count == 1,
+		"the retained menu collection publishes its new logical count")
+	testing.expect(t, !stale_item_retained,
+		"the removed menu row is retired from semantic publication")
 }
 
 @(test)

@@ -176,6 +176,7 @@ text_menu_item :: proc(ui: ^UI, node: ^Node, command: Text_Menu_Command) {
 		presentation=.Custom,
 	)
 	if id == 0 { return }
+	context_menu_semantic_item(ui, id, label, enabled)
 	rt.text_menu.items[command] = id
 	keyboard_active := rt.focused == id
 	if keyboard_active {

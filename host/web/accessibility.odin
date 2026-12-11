@@ -208,7 +208,7 @@ browser_accessibility_payload_build :: proc(
 			can_scroll_backward=alicorn.semantic_actions_has(node.actions, .Scroll_Backward),
 			can_dismiss=alicorn.semantic_actions_has(node.actions, .Dismiss),
 			collection=node.is_collection,
-			position_in_set=fmt.tprintf("%d", node.position_in_set) if node.position_in_set > 0 else "",
+			position_in_set=fmt.tprintf("%d", node.position_in_set+1) if node.size_of_set > 0 else "",
 			size_of_set=fmt.tprintf("%d", node.size_of_set) if node.size_of_set > 0 else "",
 			selected_id=browser_accessibility_semantic_dom_id(root_id, node.selected_id),
 			current_id=browser_accessibility_semantic_dom_id(root_id, node.current_id),

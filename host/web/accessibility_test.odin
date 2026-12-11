@@ -87,6 +87,52 @@ test_browser_accessibility_payload_preserves_semantics_and_stable_ids :: proc(t:
 }
 
 @(test)
+test_browser_accessibility_payload_publishes_context_menu_collection :: proc(t: ^testing.T) {
+	menu_id := alicorn.Semantic_ID{namespace=0x544553544D454E55, value=1}
+	first_id := alicorn.Semantic_ID{namespace=0x544553544D454E55, value=2}
+	second_id := alicorn.Semantic_ID{namespace=0x544553544D454E55, value=3}
+	dismiss := alicorn.semantic_actions_add({}, .Dismiss)
+	snapshot := alicorn.Semantic_Snapshot{
+		revision=24,
+		nodes=make([dynamic]alicorn.Semantic_Node, 0, 3),
+	}
+	defer delete(snapshot.nodes)
+	append(&snapshot.nodes, alicorn.Semantic_Node{
+		id=menu_id, role=.Menu, label="Text editing", is_collection=true,
+		logical_count=2, realized_last=2, actions=dismiss, tree_order=1,
+	})
+	append(&snapshot.nodes, alicorn.Semantic_Node{
+		id=first_id, role=.Menu_Item, label="Copy", parent=menu_id, collection_id=menu_id,
+		position_in_set=0, size_of_set=2, actions=alicorn.semantic_actions_add({}, .Press), tree_order=2,
+	})
+	append(&snapshot.nodes, alicorn.Semantic_Node{
+		id=second_id, role=.Menu_Item, label="Paste", parent=menu_id, collection_id=menu_id,
+		states=alicorn.semantic_states_add({}, .Disabled), position_in_set=1, size_of_set=2, tree_order=3,
+	})
+	payload, status := browser_accessibility_payload_build(snapshot, "a11y-root", allocator=context.temp_allocator)
+	defer delete(payload.nodes)
+	if !testing.expect(t, status == .Success && len(payload.nodes) == 3, "the transient menu should reach the browser payload") { return }
+	menu_view := payload.nodes[0]
+	copy_view := payload.nodes[1]
+	paste_view := payload.nodes[2]
+	menu_dom_id := browser_accessibility_semantic_dom_id("a11y-root", menu_id)
+	testing.expect(t, menu_view.role == "menu" && menu_view.collection && menu_view.can_dismiss &&
+		copy_view.role == "menuitem" && paste_view.role == "menuitem" &&
+		copy_view.parent == menu_dom_id && paste_view.parent == menu_dom_id &&
+		copy_view.position_in_set == "1" && paste_view.position_in_set == "2" &&
+		copy_view.size_of_set == "2" && paste_view.size_of_set == "2" &&
+		paste_view.disabled && !paste_view.can_press,
+		"browser publication preserves menu roles, parentage, one-based ARIA positions, and disabled state")
+	encoded, json_status := browser_accessibility_payload_json(payload, context.temp_allocator)
+	defer delete(encoded, context.temp_allocator)
+	json_text := string(encoded)
+	testing.expect(t, json_status == .Success && strings.contains(json_text, `"role":"menu"`) &&
+		strings.contains(json_text, `"role":"menuitem"`) &&
+		strings.contains(json_text, `"positionInSet":"1"`),
+		"serialized browser accessibility data retains the menu collection contract")
+}
+
+@(test)
 test_browser_accessibility_projection_rejects_invalid_and_oversized_roots :: proc(t: ^testing.T) {
 	invalid, invalid_status := browser_accessibility_payload_build({}, "unsafe root")
 	_ = invalid

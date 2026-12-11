@@ -34,14 +34,14 @@ secondary :: proc(handle: ^Test_Handle(Edit_App), app: ^Edit_App, x_offset: f32)
 
 @(private="file")
 has_item :: proc(handle: ^Test_Handle(Edit_App), name: string) -> bool {
-	result := find(handle, Query{role=.Button, name=name, match_role=true, match_name=true})
+	result := find(handle, Query{role=.Menu_Item, name=name, match_role=true, match_name=true})
 	defer destroy_find_result(&result)
 	return result.match == .Unique
 }
 
 @(private="file")
 choose :: proc(t: ^testing.T, handle: ^Test_Handle(Edit_App), name: string) {
-	result := find(handle, Query{role=.Button, name=name, match_role=true, match_name=true})
+	result := find(handle, Query{role=.Menu_Item, name=name, match_role=true, match_name=true})
 	defer destroy_find_result(&result)
 	if testing.expectf(t, result.match == .Unique, "menu item %s", name) {
 		_ = click(handle, &result.element)
@@ -71,6 +71,29 @@ test_text_menu_offers_editing_commands :: proc(t: ^testing.T) {
 
 	secondary(&handle, &app, 4)
 	testing.expect(t, alicorn.text_menu_is_open(rt))
+	menu := find(&handle, Query{role=.Menu, match_role=true})
+	if !testing.expect(t, menu.match == .Unique, "the text editing popup publishes a Menu collection") { return }
+	testing.expect(t, menu.element.is_collection && menu.element.logical_count == 7 &&
+		alicorn.semantic_actions_has(menu.element.actions, .Dismiss),
+		"the text editing menu publishes seven command rows and dismiss")
+	menu_id := menu.element.semantic_id
+	destroy_find_result(&menu)
+	menu_names := []string{"Undo", "Redo", "Cut", "Copy", "Paste", "Delete", "Select All"}
+	for name, index in menu_names {
+		item := find(&handle, Query{role=.Menu_Item, name=name, match_role=true, match_name=true})
+		if testing.expectf(t, item.match == .Unique, "semantic menu item %s", name) {
+			enabled := name == "Paste" || name == "Select All"
+			testing.expectf(t, item.element.parent_semantic_id == menu_id, "%s parent is menu", name)
+			testing.expectf(t, item.element.collection_id == menu_id, "%s collection is menu", name)
+			testing.expectf(t, item.element.position_in_set == u64(index), "%s position is %d", name, index)
+			testing.expectf(t, item.element.size_of_set == 7, "%s set size is 7", name)
+			testing.expectf(t, alicorn.semantic_actions_has(item.element.actions, .Press) == enabled,
+				"%s activation matches enabled state", name)
+			testing.expectf(t, alicorn.semantic_states_has(item.element.states, .Disabled) == !enabled,
+				"%s disabled semantic state matches availability", name)
+		}
+		destroy_find_result(&item)
+	}
 	for name in ([]string{"Undo", "Redo", "Cut", "Copy", "Paste", "Delete", "Select All"}) {
 		testing.expectf(t, has_item(&handle, name), "item %s", name)
 	}
@@ -117,9 +140,15 @@ test_text_menu_places_the_caret_and_disables_what_cannot_run :: proc(t: ^testing
 	node := rt.nodes[app.field]
 	testing.expect(t, node.selection_anchor.byte == node.selection_focus.byte && node.caret.byte <= 1)
 	for name in ([]string{"Undo", "Redo", "Cut", "Copy", "Delete"}) {
-		item := find(&handle, Query{role=.Button, name=name, match_role=true, match_name=true})
+		item := find(&handle, Query{role=.Menu_Item, name=name, match_role=true, match_name=true})
 		testing.expectf(t, item.match == .Unique && rt.nodes[item.element.visual_node].disabled, "%s should be disabled", name)
 		destroy_find_result(&item)
+		semantic_item := find(&handle, Query{role=.Menu_Item, name=name, match_role=true, match_name=true})
+		testing.expectf(t, semantic_item.match == .Unique &&
+			alicorn.semantic_states_has(semantic_item.element.states, .Disabled) &&
+			!alicorn.semantic_actions_has(semantic_item.element.actions, .Press),
+			"%s should publish disabled menu-item semantics", name)
+		destroy_find_result(&semantic_item)
 	}
 	press(t, &handle, .Escape)
 	testing.expect(t, !alicorn.context_menu_is_open(rt) && alicorn.focused_node(rt) == app.field)
@@ -200,7 +229,7 @@ row_wash :: proc(handle: ^Test_Handle(Edit_App), row: alicorn.Rect, role: alicor
 
 @(private="file")
 row_bounds :: proc(t: ^testing.T, handle: ^Test_Handle(Edit_App), name: string) -> (bounds: alicorn.Rect, ok: bool) {
-	result := find(handle, Query{role=.Button, name=name, match_role=true, match_name=true})
+	result := find(handle, Query{role=.Menu_Item, name=name, match_role=true, match_name=true})
 	defer destroy_find_result(&result)
 	if !testing.expectf(t, result.match == .Unique, "menu item %s", name) { return {}, false }
 	return handle.runtime.nodes[result.element.visual_node].bounds, true
