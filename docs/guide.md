@@ -500,8 +500,11 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 A change while the application runs describes the root once; there is nothing to
 subscribe to. `ui.system_color_scheme` returns `.Unknown` when the host cannot
 tell, so make that case your default. To offer an in-app override, keep the user's
-choice in `App` and check it first. An overlay described in `render_overlays` is
-outside the pushed scope, so push the theme there too.
+choice in `App` and check it first. A dialog described in `render_overlays` is
+outside the pushed scope: open it first, then push the theme inside it. A push
+needs an open container, so it cannot go at the top of `render_overlays`. The
+built-in context menu chooses its colors before you can push one and keeps the
+default dark theme for now.
 
 [Portable Lifetime](../examples/21_portable_lifetime/appearance.odin) has the full
 light palette and runs unchanged on native and in the browser. Test both with

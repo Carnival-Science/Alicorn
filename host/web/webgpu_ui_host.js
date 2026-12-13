@@ -267,10 +267,31 @@
 		};
 		const canvas = root.document.getElementById(options.canvasId || "alicorn-canvas");
 		if (!canvas) throw new Error("The page must contain the configured Alicorn canvas.");
-		root.addEventListener("resize", () => {
+		// The canvas can change size without the window doing so, for example when a
+		// status line below it disappears. Without this the old frame is stretched
+		// and pointer positions miss their targets.
+		const canvasSize = () => {
+			const rect = canvas.getBoundingClientRect();
+			return rect.width + "x" + rect.height;
+		};
+		const resize = () => {
 			exports.alicorn_browser_resize(context);
 			scheduler.wake();
-		});
+		};
+		root.addEventListener("resize", resize);
+		if (typeof root.ResizeObserver === "function") {
+			let seen = canvasSize();
+			const observer = new root.ResizeObserver(() => {
+				const size = canvasSize();
+				if (disposed || size === seen) return;
+				resize();
+				seen = canvasSize();
+				// Resizing sets the canvas's width and height attributes. If that moved
+				// its layout too, no CSS sizes this canvas, and observing would feed back.
+				if (seen !== size) observer.disconnect();
+			});
+			observer.observe(canvas);
+		}
 		root.document.addEventListener("visibilitychange", () => scheduler.setVisible(!root.document.hidden));
 		root.addEventListener("pagehide", event => {
 			if (disposed) return;

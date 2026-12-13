@@ -9,7 +9,10 @@
 <style>
 html{font-size:10px}
 html,body{margin:0;background:#101319}
-#alicorn-canvas{display:block;width:900px;height:500px;touch-action:none}
+body{display:grid;height:100vh;grid-template-rows:minmax(0,1fr) auto}
+#alicorn-canvas{display:block;width:100%;height:100%;min-height:0;touch-action:none}
+#status{padding:20px;font:16px system-ui}
+#status:empty{display:none}
 #alicorn-text-input{position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;resize:none;overflow:hidden;opacity:0;pointer-events:none}
 </style>
 </head>
@@ -24,7 +27,7 @@ html,body{margin:0;background:#101319}
 <script src="./alicorn_accessibility_dom.js"></script>
 <script src="./alicorn_webgpu_host.js"></script>
 <script>
-AlicornWebGPUHost.start("./app.wasm", { statusElement: document.querySelector("#status") })
+AlicornWebGPUHost.start("./app.wasm", { statusElement: document.querySelector("#status"), readyMessage: "" })
 	.catch(error => { document.querySelector("#status").textContent = "failed: " + error; });
 </script>
 </body>

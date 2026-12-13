@@ -55,6 +55,10 @@ changelogs.
   `readyMessage: ""` to keep its status element for problems. Upgrade note: a
   browser application now starts at the user's text size; remove any page script
   that reported it, because the host's report replaces that value.
+- **The browser canvas follows its own layout.** The host measured the canvas only
+  when the window resized. A canvas that grew because a status line disappeared
+  kept its old size, drew stretched and missed clicks. The page script now observes
+  the canvas itself.
 - **A first build prints no warnings from Alicorn, and a broken Odin install says
   so ([#306](https://github.com/Carnival-Science/Alicorn/issues/306)).** The
   build scripts report a missing `base/`, `core/` or `vendor/` directory, or a

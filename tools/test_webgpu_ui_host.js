@@ -24,6 +24,10 @@ async function makeHost(options = {}) {
 	const mediaListeners = [];
 	let defaultFontSize = options.defaultFontSize || "16px";
 	let probeResized = () => {};
+	let resizeCalls = 0;
+	const canvasRect = { width: 800, height: 560 };
+	const canvasElement = { getBoundingClientRect: () => ({ ...canvasRect }) };
+	let canvasObserver = null;
 	const clipboardBufferPointer = 1024;
 	const statusElement = { textContent: "" };
 	const exports = {
@@ -42,7 +46,7 @@ async function makeHost(options = {}) {
 			return false;
 		},
 		alicorn_browser_next_wake_ns: () => nextWakeNs,
-		alicorn_browser_resize: () => 0,
+		alicorn_browser_resize: () => { resizeCalls++; options.onResize?.(canvasRect); return 0; },
 		alicorn_browser_appearance: (colorScheme, known, values, textScale, context) => {
 			assert.equal(context, 7, "Odin's implicit WASM context follows declared export parameters");
 			appearanceReports.push({ colorScheme, known, values, textScale });
@@ -97,7 +101,7 @@ async function makeHost(options = {}) {
 		} },
 		document: {
 			hidden: false,
-			getElementById: id => id === "alicorn-canvas" ? {} : null,
+			getElementById: id => id === "alicorn-canvas" ? canvasElement : null,
 			addEventListener: () => {},
 		},
 		odin: {
@@ -122,8 +126,15 @@ async function makeHost(options = {}) {
 		root.document.createElement = () => ({ style: {}, setAttribute() {} });
 		root.document.body = { appendChild() {} };
 		root.getComputedStyle = () => ({ fontSize: defaultFontSize });
-		root.ResizeObserver = class { constructor(callback) { probeResized = callback; } observe() {} };
 	}
+	root.ResizeObserver = class {
+		constructor(callback) { this.callback = callback; }
+		observe(element) {
+			if (element === canvasElement) canvasObserver = this;
+			else probeResized = this.callback;
+		}
+		disconnect() { if (canvasObserver === this) canvasObserver = null; }
+	};
 	vm.runInNewContext(fs.readFileSync("host/web/webgpu_ui_host.js", "utf8"), root);
 	await root.AlicornWebGPUHost.start("app.wasm", { statusElement, readyMessage: options.readyMessage });
 	return {
@@ -136,6 +147,11 @@ async function makeHost(options = {}) {
 		setMedia: changes => {
 			for (const [query, matches] of Object.entries(changes)) media.set(query, matches);
 			for (const listener of mediaListeners) listener();
+		},
+		resizeCalls: () => resizeCalls,
+		layoutCanvas: (width, height) => {
+			Object.assign(canvasRect, { width, height });
+			canvasObserver?.callback();
 		},
 		setDefaultFontSize: value => { defaultFontSize = value; probeResized(); },
 		memoryInterface: wasmMemoryInterface,
@@ -241,6 +257,26 @@ async function testAppearanceReportsKnownPreferencesOnceAndWakesOnlyOnChange() {
 	host.listeners.get("pagehide")({ persisted: false });
 	host.setMedia({ "(prefers-color-scheme: dark)": true });
 	assert.equal(host.appearanceReports.length, 4, "a stopped application receives no more reports");
+}
+
+async function testCanvasLayoutChangeResizesWithoutAWindowResize() {
+	const host = await makeHost();
+	const wakes = host.schedulerCalls.wake;
+	host.layoutCanvas(800, 560);
+	assert.equal(host.resizeCalls(), 0, "the observer's first report is not a change");
+	assert.equal(host.schedulerCalls.wake, wakes, "an unchanged canvas leaves the page idle");
+	host.layoutCanvas(800, 598);
+	assert.equal(host.resizeCalls(), 1, "a canvas that grew after startup is measured again");
+	assert.equal(host.schedulerCalls.wake, wakes + 1);
+}
+
+async function testAttributeSizedCanvasDoesNotFeedBack() {
+	// At a pixel ratio of 2 this canvas doubles every time it is measured.
+	const host = await makeHost({ onResize: rect => { rect.width *= 2; rect.height *= 2; } });
+	host.layoutCanvas(800, 598);
+	host.layoutCanvas(1600, 1196);
+	host.layoutCanvas(3200, 2392);
+	assert.equal(host.resizeCalls(), 1, "observation stops once the resize itself changes the layout");
 }
 
 async function testReadyMessageCanBeSuppressed() {
@@ -357,6 +393,8 @@ async function testPendingShutdownRetriesAfterGpuCompletionWake() {
 		testBrowserClipboardReportsPermissionAndUnsupportedResults,
 		testBrowserClipboardBoundsReadsAndIgnoresLateSettlement,
 		testAppearanceReportsKnownPreferencesOnceAndWakesOnlyOnChange,
+		testCanvasLayoutChangeResizesWithoutAWindowResize,
+		testAttributeSizedCanvasDoesNotFeedBack,
 		testReadyMessageCanBeSuppressed,
 		testAdapterFailureShowsActionableStatus,
 		testRecoveryUsesBoundedLifecycleFramesAndReportsOutcome,

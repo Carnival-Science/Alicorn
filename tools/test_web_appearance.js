@@ -164,6 +164,13 @@ async function livePreferences(url) {
 		expect('browser fields are known, non-color is not', await page.value('known'), '7');
 		expect('default text size, despite the page root size', await page.value('scale'), '1.00');
 		expect('contrast off', await page.value('contrast'), 'false');
+		// The status line collapses once the application is ready, so the canvas
+		// grows without a window resize.
+		expect('the canvas follows its own layout', await page.evaluate(`(() => {
+			const canvas = document.getElementById('alicorn-canvas');
+			return Math.abs(canvas.height - canvas.getBoundingClientRect().height * devicePixelRatio) < 1
+				&& canvas.getBoundingClientRect().height === innerHeight;
+		})()`), true);
 		await page.capture('dark');
 
 		const settled = await page.value('renders');
