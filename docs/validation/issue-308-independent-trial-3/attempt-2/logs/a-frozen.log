@@ -1,0 +1,8 @@
+[ERROR] --- [acceptance_test.odin:306:trial_compact_window_at_large_text_stays_usable()] Checkbox "Celadon bowl" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:307:trial_compact_window_at_large_text_stays_usable()] Button "Options for Celadon bowl" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:306:trial_compact_window_at_large_text_stays_usable()] Checkbox "Tea set" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:307:trial_compact_window_at_large_text_stays_usable()] Button "Options for Tea set" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:306:trial_compact_window_at_large_text_stays_usable()] Checkbox "Tall vase" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:307:trial_compact_window_at_large_text_stays_usable()] Button "Options for Tall vase" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:316:trial_compact_window_at_large_text_stays_usable()] Button "Options for Tall vase" cannot be reached at 400x560
+Finished 7 tests in 21.596413s. 1 test failed.
