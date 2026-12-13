@@ -203,8 +203,8 @@ All callbacks execute on the application thread:
 | --- | --- | --- |
 | `on_initialize` | `proc(app: ^App, runtime: ^Runtime)` | Register themes and application resources after Runtime creation and before the first description. |
 | `on_start` | `proc(app: ^App, waker: ui.Application_Waker)` | Start app-owned producers, copying the borrowed thread-safe waker if needed. Runs before the initial description. |
-| `on_wake` | `proc(app: ^App, ctx: ui.Application_Context)` | Adopt synchronized results and (on hosted hosts) queued application-owned accessibility actions. The host requests a root description after it returns unless `wake_update_policy=.Explicit`. |
-| `wake_update_policy` | `alicorn.Wake_Update_Policy` (default `.Invalidate_Root`) | `.Invalidate_Root` describes the root once after an ordinary `on_wake` returns. It coalesces description work, not wake delivery (N native wake requests are still N `on_wake` calls; at most one root description when they are delivered in one turn) and never overrides an invalidation already pending. `.Explicit` keeps the pre-#304 contract: describe only when the callback invalidates. Does not apply to `on_scheduled_wake` or other callbacks. |
+| `on_wake` | `proc(app: ^App, ctx: ui.Application_Context)` | Adopt every synchronized result that is ready and drain queued application-owned accessibility actions. One call can serve both. The host requests a root description after it returns unless `wake_update_policy=.Explicit`. |
+| `wake_update_policy` | `alicorn.Wake_Update_Policy` (default `.Invalidate_Root`) | `.Invalidate_Root` describes the root once after an ordinary `on_wake` returns. Wakes delivered before the next description share it, and an invalidation already pending is never overridden. Separately, each window keeps at most one wake queued, so requests made while one is queued share its `on_wake` call. `.Explicit` keeps the pre-#304 contract: describe only when the callback invalidates. Does not apply to `on_scheduled_wake` or other callbacks. |
 | `on_stop` | `proc(app: ^App)` | Stop and join every producer before returning; release shared result storage after joining. Release app-owned components here, exactly once. |
 
 `ui.wake(waker)` forwards to the existing host event request. The application
@@ -779,7 +779,7 @@ callbacks. This API does not provide a wxWidgets or native renderer adapter.
 | `invalidate_region` | Mark a revisioned region as changed. |
 | `Presentation_Output_ID` / `presentation_output_*` | Register disjoint retained roots as independently visible native outputs, inspect exact pending revisions, and acknowledge only after each target submits successfully. |
 | `region_begin` / `region_end` | Reuse an unchanged described subtree using an application-owned revision. |
-| `Application.wake_update_policy` | Opt a native app into one root description after `on_wake` returns (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Coalesces description work, not wake delivery (each SDL wake event still calls `on_wake`); an invalidation already pending is not overridden; `on_scheduled_wake` is not covered. |
+| `Application.wake_update_policy` | Opt a native app into one root description after `on_wake` returns (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Wakes delivered before the next description share it; an invalidation already pending is not overridden; `on_scheduled_wake` is not covered. |
 | `Application.interaction_update_policy` | Opt a native app into a corrective description after a consumed widget activation or controlled-value change. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
 
 The runtime does not watch Odin memory. A revision is a promise from the
@@ -2246,7 +2246,9 @@ in an `.Async_Wake` cause on the test thread, then describes the root once
 unless the callback already invalidated; it returns `.Unsupported_Input` when
 `open` was given no `on_wake`. `Input_Kind.Wake` records and replays like any
 other input. `wake_update_policy=.Explicit` is the negative control: data adopted
-in the callback is not shown until `refresh(&h)`.
+in the callback is not shown until `refresh(&h)`. A `.Semantic_Action` input that
+queues an application-owned request delivers `on_wake` in the same turn, as the
+hosts do.
 
 - **Hard errors.** `Status.Hard_Error` is returned by `open` or any later turn
   that recorded a hard authoring error, even one a later pass in the same turn

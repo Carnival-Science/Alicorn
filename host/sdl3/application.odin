@@ -361,8 +361,19 @@ sdl3_webgpu_application_accessibility_drain_actions :: proc(
 ) {
 	if application == nil || rt == nil || !application.accessibility_ready { return }
 	sdl_accessibility.native_accessibility_drain_actions(&application.accessibility_host, rt)
-	_ = alicorn.hosted_runtime_deliver_semantic_requests(&application.hosted)
 	sdl3_webgpu_application_accessibility_collect_counters(application, rt)
+}
+
+// The SDL wake event is shared by application workers and the AccessKit adapter.
+// Actions drain first so one on_wake call serves a worker result and any
+// application-owned semantic request that arrive in the same turn.
+@(private)
+sdl3_webgpu_application_handle_wake :: proc(application: ^SDL3_WebGPU_Application) -> alicorn.Hosted_Runtime_Status {
+	rt, status := alicorn.hosted_runtime_borrow(&application.hosted)
+	if status != .Ok { return status }
+	sdl3_webgpu_application_accessibility_drain_actions(application, rt)
+	if status = alicorn.hosted_runtime_deliver_wake(&application.hosted); status != .Ok { return status }
+	return alicorn.hosted_runtime_deliver_semantic_requests(&application.hosted)
 }
 
 // Initialize around an SDL window and WebGPU surface created by the caller.
@@ -953,14 +964,7 @@ sdl3_webgpu_application_handle_event :: proc(
 ) -> SDL3_WebGPU_Application_Event_Result {
 	if application == nil || !application.initialized { return .Failure }
 	if event.type == application.wake_event_type {
-		if status := alicorn.hosted_runtime_deliver_wake(&application.hosted); status != .Ok {
-			return .Failure
-		}
-		if rt, status := alicorn.hosted_runtime_borrow(&application.hosted); status == .Ok {
-			sdl3_webgpu_application_accessibility_drain_actions(application, rt)
-		} else {
-			return .Failure
-		}
+		if sdl3_webgpu_application_handle_wake(application) != .Ok { return .Failure }
 		return .Wake
 	}
 	if event.type == .QUIT { return sdl3_webgpu_application_request_close(application) }

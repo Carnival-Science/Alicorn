@@ -1167,10 +1167,13 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 			numeric_value=input.semantic_numeric, has_numeric_value=input.semantic_has_numeric) {
 			return .Unsupported_Input
 		}
+		// Every host hands application-owned requests to on_wake in the same turn.
+		if handle.on_wake != nil && alicorn.semantic_requests_undelivered(rt) {
+			_ = alicorn.application_wake_deliver(rt, rawptr(handle.state), handle.on_wake, handle.wake_update_policy)
+		}
 	case .Wake:
 		if handle.on_wake == nil { return .Unsupported_Input }
-		handle.on_wake(rawptr(handle.state), rt)
-		_ = alicorn.application_wake_settle(rt, handle.wake_update_policy)
+		_ = alicorn.application_wake_deliver(rt, rawptr(handle.state), handle.on_wake, handle.wake_update_policy)
 	case .Time_Advance:
 		return advance_time(handle, input.delta_ns)
 	}

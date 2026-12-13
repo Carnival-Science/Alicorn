@@ -159,3 +159,44 @@ test_wake_replays_deterministically :: proc(t: ^testing.T) {
 	testing.expect_value(t, mismatch, -1)
 	testing.expect_value(t, second.wakes, 3)
 }
+
+WAKE_APP_LEVEL_ID :: alicorn.Semantic_ID{namespace=309, value=1}
+
+// An application-owned control: its custom semantic identity keeps the action
+// in the application queue instead of the built-in slider path.
+wake_app_render_owned :: proc(app: ^Wake_App, ctx: ^ui.UI) {
+	if ui.column(ctx, padding=16, gap=8) {
+		ui.text(ctx, fmt.tprintf("Result: %d", app.shown))
+		_ = alicorn.text_field(ctx, "level", key="level")
+		_ = alicorn.semantic_describe_as(
+			ctx, WAKE_APP_LEVEL_ID, .Text_Field, "Level",
+			actions=alicorn.semantic_actions_add({}, .Set_Value),
+		)
+	}
+}
+
+wake_app_on_wake_drain :: proc(state: rawptr, rt: ^alicorn.Runtime) {
+	app := cast(^Wake_App)state
+	app.wakes += 1
+	for {
+		event, found := alicorn.semantic_request_pop(rt)
+		if !found { break }
+		if event.id == WAKE_APP_LEVEL_ID { app.shown += 1 }
+		alicorn.semantic_request_event_destroy(rt, &event)
+	}
+}
+
+// Issue #309: the harness hands application-owned accessibility actions to
+// on_wake in the same turn, as every host does.
+@(test)
+test_semantic_action_reaches_on_wake_once :: proc(t: ^testing.T) {
+	app := Wake_App{}
+	h, status := open(&app, wake_app_render_owned, on_wake=wake_app_on_wake_drain)
+	if !testing.expect_value(t, status, Status.Ok) { return }
+	defer close(&h)
+	testing.expect_value(t, step(&h, Input{
+		kind=.Semantic_Action, semantic_id=WAKE_APP_LEVEL_ID, semantic_action=.Set_Value, semantic_text="3",
+	}), Status.Ok)
+	testing.expect_value(t, app.wakes, 1)
+	testing.expect(t, visible(&h, "Result: 1"), "the adopted action is visible in the same turn")
+}

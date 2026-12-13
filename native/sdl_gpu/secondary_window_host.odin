@@ -282,6 +282,7 @@ native_secondary_window_create :: proc(manager: ^Native_Secondary_Window_Manager
 		native_secondary_window_destroy(manager, wait_for_gpu=false)
 		return false
 	}
+	child.wake_state = {}
 	child.wake_state.event_type = sdl3.EventType(sdl3.RegisterEvents(1))
 	child.wake_state.active = child.wake_state.event_type != sdl3.EventType(0)
 	child.host_wake_state.event_type = sdl3.EventType(sdl3.RegisterEvents(1))

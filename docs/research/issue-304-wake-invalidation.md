@@ -346,6 +346,11 @@ What it shows:
 
 ## 9. Follow-up: host wake delivery and parity (draft issue, not filed)
 
+> **Resolved in [#309](https://github.com/Carnival-Science/Alicorn/issues/309).**
+> Items (a) to (d) below are fixed; see
+> [the #309 record](issue-309-host-wake-delivery.md). Sections 1 to 8 describe
+> delivery as it was measured for #304, before that change.
+
 These are pre-existing host findings made visible by the #304 trace and the
 section 8 runs. None was introduced by the policy and none is fixed here; the
 scheduler is not redesigned. They are proposed as one bounded follow-up.

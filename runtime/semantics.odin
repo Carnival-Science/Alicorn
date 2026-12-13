@@ -801,6 +801,7 @@ semantic_text_selection_request :: proc(
 	   !semantic_realized_action_owner_is_eligible(rt, entity.node, .Set_Text_Selection) ||
 	   !semantic_text_selection_valid_for_area(rt, area_id, selection) ||
 	   len(rt.semantic_requests)-rt.semantic_request_read_index >= SEMANTIC_REQUEST_QUEUE_CAPACITY { return false }
+	rt.semantic_request_sequence += 1
 	append(&rt.semantic_requests, Semantic_Request_Event{
 		kind=.Perform,
 		id=area_id,
@@ -1808,6 +1809,7 @@ semantic_action_request :: proc(
 	if len(rt.semantic_requests)-rt.semantic_request_read_index >= SEMANTIC_REQUEST_QUEUE_CAPACITY { return false }
 	copy := owned_with_allocator(text_value, rt.persistent_allocator)
 	if len(text_value) > 0 && len(copy) == 0 { return false }
+	rt.semantic_request_sequence += 1
 	append(&rt.semantic_requests, Semantic_Request_Event{
 		kind=.Perform,
 		id=id,
@@ -1831,6 +1833,7 @@ semantic_reveal_request :: proc(rt: ^Runtime, id: Semantic_ID) -> bool {
 	entity, found := rt.semantic_entities[id]
 	if !found || !semantic_id_is_valid(entity.node.collection_id) { return false }
 	if _, collection_found := rt.semantic_entities[entity.node.collection_id]; !collection_found { return false }
+	rt.semantic_request_sequence += 1
 	append(&rt.semantic_requests, Semantic_Request_Event{kind=.Reveal, id=id})
 	rt.stats.accessibility_reveal_wakes += 1
 	invalidate_root(rt, "logical semantic reveal requested")

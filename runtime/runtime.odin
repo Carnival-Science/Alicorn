@@ -2436,6 +2436,11 @@ Runtime :: struct {
 	semantic_keyboard_focus: Semantic_ID,
 	semantic_keyboard_focus_pending: bool,
 	semantic_requests: [dynamic]Semantic_Request_Event,
+	// semantic_request_sequence counts requests queued for the application;
+	// semantic_request_delivered_sequence is its value at the last on_wake
+	// delivery. They differ only while on_wake has not been told of a request.
+	semantic_request_sequence: u64,
+	semantic_request_delivered_sequence: u64,
 	semantic_request_read_index: int,
 	// ui.run consumes realized built-in slider value actions through the normal
 	// staged-control path. Raw Runtime users retain the semantic request queue

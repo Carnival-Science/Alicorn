@@ -69,8 +69,9 @@ slider's retained pending-value path, then returned as the ordinary
 `Control_Change_F32` result on the next description. They do not enter the
 application semantic-request queue, so an `on_wake` handler cannot apply the
 same slider action twice. Other queued application-owned accessibility actions
-remain available to WebGPU hosts through `semantic_request_pop`; apply those to
-application state and release each event with `semantic_request_event_destroy`.
+reach `on_wake` on every host: drain them there with `semantic_request_pop`,
+apply them to application state, and release each event with
+`semantic_request_event_destroy`.
 Use `host.Run` for runtime/font initialization and additional native events
 or host services.
 
@@ -899,14 +900,13 @@ ordinary `on_wake` callback the host requests one root description
 callback changed is on screen without a manual `ui.invalidate`. The rule is
 conservative and bounded:
 
-- The policy coalesces description work, not wake delivery. Wakes delivered in
-  one turn share one description, and a wake that arrives when a description is
-  already pending adds nothing, but each delivered wake still calls `on_wake`:
-  on the native host N `ui.wake` calls are N SDL events and N callbacks, while
-  the browser, SDL3 WebGPU and plugin wakers merge requests only while one is
-  still queued. Wakes delivered in separate turns, with a description between
-  them, each get a description. An invalidation the callback requested itself
-  (`ui.invalidate`, or a narrower region invalidation) is never overridden.
+- Every host keeps at most one wake queued per window. `ui.wake` calls made
+  while one is queued share its `on_wake` call, so adopt everything that is
+  ready, not one result per callback. A request made after delivery starts, even
+  from inside the callback, queues a new wake. Wakes delivered in separate
+  turns, with a description between them, each get a description. An
+  invalidation the callback requested itself (`ui.invalidate`, or a narrower
+  region invalidation) is never overridden.
 - A wake whose callback adopts nothing still costs one root description. For a
   1000-row list that is about 0.4 ms per delivered wake, and for a region-cached
   scene about 20 µs, because unchanged regions replay their cached output. If
@@ -917,9 +917,10 @@ conservative and bounded:
   `on_scroll` and the other callbacks keep the explicit contract, and
   presentation-only deadlines (caret blink, tooltips, motion) never call the
   application or describe it.
-- Queued application-owned accessibility actions reach `on_wake` on hosted
-  (WebGPU, browser, plugin) hosts; the native SDL_GPU host delivers only worker
-  wakes there.
+- Queued application-owned accessibility actions also reach `on_wake`, on the
+  native, WebGPU, browser and plugin hosts and in TestUI. One call can serve a
+  worker result and an action together. Drain the whole request queue: requests
+  left in it do not call `on_wake` again until another wake or request arrives.
 
 The host's async cause records the callback and the resulting description in
 diagnostics. Keep this borrowed callback context on the application thread and
