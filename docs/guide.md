@@ -19,6 +19,8 @@ uses the same Runtime as the detailed API below.
    See the dedicated [layout guide](layout.md) for choosing a layout model by the
    problem.
 3. **Repeated data:** pass stable keys for items that can move or be inserted.
+   Menus, dialogs and compact windows come together in the
+   [Recording Review example](../examples/20_responsive_overlays/README.md).
 4. **Scrolling and virtual collections:** use `ui.virtual_list` for a
    fixed-height collection larger than its viewport.
 5. **Regions and reuse:** add explicit revisions when a subtree can be reused
@@ -1290,6 +1292,8 @@ test_increment :: proc(t: ^testing.T) {
 
 `expect_text` and `find_text` match the exact text a `ui.text` publishes, not a
 button's accessible name, and report none/unique/ambiguous instead of guessing.
+Published text can still be clipped: use `expect_visible_text` for a string the
+user must be able to read, at the smallest window and largest text you support.
 A hard authoring error at `open` or on any later turn fails with
 `Status.Hard_Error`, keeps the diagnostic in `hard_error_text(&h)`, and refuses
 queries and clicks until the app is repaired and `testui.refresh(&h)` returns

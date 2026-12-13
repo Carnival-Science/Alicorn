@@ -199,6 +199,36 @@ class ConsumerSelectionTests(unittest.TestCase):
                     f"Broken local consumer link in {source_path}: {match.group('target')} -> {resolved}",
                 )
 
+    def test_getting_started_programs_match_the_compiled_starter(self) -> None:
+        """The snippets a newcomer pastes are the example the suite compiles and tests."""
+        root = pathlib.Path(__file__).resolve().parents[1]
+
+        def tokens(source: str) -> str:
+            source = re.sub(r"//[^\n]*", "", source)
+            source = re.sub(r'title="[^"]*"', "title", source)
+            return re.sub(r"[\s,]+", "", source)
+
+        starter = tokens((root / "examples/01_hello/main.odin").read_text(encoding="utf-8"))
+        test = (root / "examples/01_hello/visible_text_test.odin").read_text(encoding="utf-8")
+        for document, expected in (("docs/getting-started.md", 2), ("docs/consumer.md", 1)):
+            text = (root / document).read_text(encoding="utf-8")
+            programs = re.findall(r"```odin\n(package main\n.*?)```", text, re.DOTALL)
+            self.assertEqual(len(programs), expected, document)
+            self.assertEqual(tokens(programs[0]), starter, document)
+            if expected == 2:
+                self.assertEqual(programs[1], test, document)
+
+    def test_entry_documents_name_every_archived_authoring_example(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        for document, examples in (
+            ("docs/getting-started.md", distribution.AUTHORING_EXAMPLE_DIRS[1:]),
+            (distribution.AUTHORING_SKILL, distribution.AUTHORING_EXAMPLE_DIRS[1:]),
+            ("docs/consumer.md", distribution.AUTHORING_EXAMPLE_DIRS),
+        ):
+            text = (root / document).read_text(encoding="utf-8")
+            for example in examples:
+                self.assertIn(example, text, f"{document} should route readers to {example}")
+
     def test_archive_is_reproducible_and_records_source_revision(self) -> None:
         with tempfile.TemporaryDirectory(prefix="alicorn-consumer-test-") as temp:
             root = pathlib.Path(temp) / "source"

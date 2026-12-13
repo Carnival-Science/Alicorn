@@ -17,7 +17,7 @@ follows what changed.
 
 <p align="center">
   <a href="docs/getting-started.md">Getting Started</a> ·
-  <a href="https://carnival-science.github.io/alicorn-website/">Documentation</a> ·
+  <a href="https://alicorn.carnival.science/">Documentation</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
   <a href="https://github.com/Carnival-Science/Alicorn/releases/tag/v0.2.4">Latest release · v0.2.4</a>
 </p>
@@ -50,10 +50,8 @@ main :: proc() {
 
 `ui` lowers into the same retained Runtime as the lower-level API; it adds no
 application state store and no second widget tree. Application developers
-should obtain the reduced source package from
-[Alicorn Releases](https://github.com/Carnival-Science/Alicorn/releases) and
-follow [Getting Started](docs/getting-started.md). The package contains the
-public source and build helpers without Alicorn's maintainer environment.
+should follow [Getting Started](docs/getting-started.md), which covers a pinned
+clone and the reduced source archive.
 Contributors working on Alicorn itself should follow the
 [Development guide](docs/development.md).
 
@@ -126,7 +124,7 @@ Application developers can start from the reduced
 [consumer-first Getting Started](docs/getting-started.md). Contributors should
 use the [Development guide](docs/development.md) and
 [documentation index](docs/README.md). The published site is
-<https://carnival-science.github.io/alicorn-website/>.
+<https://alicorn.carnival.science/>.
 
 - **Guides:** [application guide](docs/guide.md), [recipes](docs/recipes.md),
   [API reference](docs/reference.md), [typed themes](docs/themes.md),

@@ -137,15 +137,23 @@ wrappers.
 The consumer archive retains `alicorn:testui`, the public TestUI package. An
 application test can import it normally and provide its own fixtures. It also
 includes the version-matched `.agents/skills/alicorn-odin-ui/SKILL.md`,
-`docs/component-authoring.md`, and two complete public-API component examples:
-`examples/12_custom_segmented_control` and
-`examples/18_composable_select_parts`. Their five focused `testui` source files
-are included so an external developer can copy the package and inspect its
-verification beside the implementation. The Control Gallery still belongs to
+`docs/component-authoring.md`, and these complete public-API examples:
+
+- `examples/04_custom_surface` — a retained GPU surface with ordered updates.
+- `examples/12_custom_segmented_control` — a custom control with replaceable parts.
+- `examples/18_composable_select_parts` — a Select composed by the application.
+- `examples/20_responsive_overlays` — compact layout, scrolling, a menu and a
+  confirmation dialog.
+- `examples/21_portable_lifetime` — native and browser lifetime and asynchronous
+  completion.
+
+Their `testui` sources are included, where they have them, so an external
+developer can copy the package and inspect its verification beside the
+implementation. The Control Gallery still belongs to
 the full repository because it imports optional AliKit; AliKit remains a
 separate dependency and is not pulled into the Alicorn archive.
 
-Most internal `*_test.odin` files are omitted, except for the five authoring
+Most internal `*_test.odin` files are omitted, except for the authoring
 example tests above and two files needed to type-check Alicorn's shared native
 SDL_GPU package: the text-input contract helpers and their small paint-reference
 dependency. `CONSUMER-DISTRIBUTION.json` records these exceptions; maintainer
@@ -158,12 +166,13 @@ applications:
 ```sh
 ./tools/test.sh examples/12_custom_segmented_control
 ./tools/test.sh examples/18_composable_select_parts
+./tools/test.sh examples/20_responsive_overlays
 ```
 
 The reduced archive does not include the Control Gallery or maintainer
 `docs/validation` records. Some full-repository documentation links point into
 those trees; for complete source and tests available in this archive, use the
-two copyable examples listed above and the included skill's consumer source
+copyable examples listed above and the included skill's consumer source
 map.
 
 Emoji is opt-in: import `alicorn:emoji` and call

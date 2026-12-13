@@ -1,7 +1,7 @@
 # Documentation
 
 The published documentation site is
-<https://carnival-science.github.io/alicorn-website/>. It includes the guide,
+<https://alicorn.carnival.science/>. It includes the guide,
 the reference, the research records, and the AliKit component catalog. The site
 is maintained in the separate
 [Carnival-Science/alicorn-website](https://github.com/Carnival-Science/alicorn-website)
@@ -10,8 +10,8 @@ pinned revision. This repository keeps the former `/Alicorn/` Pages URL as a
 redirect.
 
 Application developers should start with
-[Getting Started](getting-started.md): install Odin, obtain the consumer
-archive, and build an external app with the consumer helper. The detailed
+[Getting Started](getting-started.md): install Odin, vendor Alicorn, and build
+and test an external app. The detailed
 [consumer guide](consumer.md) covers offline rebuilds, TestUI, optional
 packages, and application packaging.
 
