@@ -2,7 +2,7 @@ name: Redirect the retired website URL
 
 # The website moved out of this repository to the private
 # Carnival-Science/alicorn-website repository, published at
-# https://carnival-science.github.io/alicorn-website/.
+# https://alicorn.carnival.science/.
 #
 # This workflow keeps the former project Pages URL alive as a redirect so
 # existing links that point at https://carnival-science.github.io/Alicorn/ still
