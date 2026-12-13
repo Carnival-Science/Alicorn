@@ -216,8 +216,13 @@ test_native_wake_delivery_is_bounded_and_covers_semantic_requests :: proc(t: ^te
 	testing.expect_value(t, rt.stats.wake_root_invalidations, u64(1))
 
 	// A request made after delivery, or while the callback runs, is not lost.
+	// SDL may leave an event pushed by the callback for the next pump (Windows
+	// and Linux do; macOS drains it in this one), so the host's next turn counts.
 	state.rewake = waker
 	application_wake(waker)
+	pump(&rt, &app, &waker_state, &accessibility)
+	testing.expect(t, state.wakes == 3 || wake_delivery_queued(waker_state.event_type) == 1,
+		"a request made inside the callback is delivered or still queued, never lost")
 	pump(&rt, &app, &waker_state, &accessibility)
 	testing.expect_value(t, state.wakes, 3)
 	testing.expect_value(t, wake_delivery_queued(waker_state.event_type), 0)
