@@ -28,6 +28,7 @@ APIs, and do not create a framework.
   to the button that opened it.
 - A **Cone** choice offers Low, Mid and High and starts on Mid. It works with
   pointer and keyboard and exposes each option's name and selected state.
+  All three options stay on screen.
 - A **Firing archive** scrolls through 2500 generated records, `Firing 0001` to
   `Firing 2500`. Only the visible range plus a small margin is realized. The
   records are prepared after the window is already usable: on a worker on
