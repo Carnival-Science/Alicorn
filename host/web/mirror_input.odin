@@ -77,6 +77,7 @@ browser_mirror_control_focused :: proc(input: ^Browser_Input) -> bool {
 browser_mirror_key_down :: proc(event: js.Event) {
 	input := cast(^Browser_Input)event.user_data
 	if input == nil || input.host == nil || input.accessibility == nil { return }
+	if browser_mirror_root_key(input, "alicornClaimed") != "" { return }
 	input.mirror_active = true
 	if !browser_input_route_key(input, event, browser_mirror_control_focused(input)) { return }
 	// The runtime has acted, so neither the browser's default nor a listener on
@@ -105,7 +106,8 @@ browser_mirror_text_key :: proc(input: ^Browser_Input, key: alicorn.Application_
 browser_mirror_before_input :: proc(event: js.Event) {
 	input := cast(^Browser_Input)event.user_data
 	if input == nil || input.host == nil || input.accessibility == nil { return }
-	if event.is_composing || input.composition_active || .Cancelable not_in event.options { return }
+	if event.is_composing || input.composition_active || .Cancelable not_in event.options ||
+	   browser_mirror_root_key(input, "alicornClaimed") != "" { return }
 	if !browser_mirror_control_focused(input) { return }
 	if _, ok := browser_mirror_text_owner(input); !ok { return }
 	kind := browser_mirror_root_key(input, "alicornInputType")

@@ -215,6 +215,24 @@ async function assistive(page) {
 	expect('a slider value set directly is adopted', await page.value('level'), '3');
 }
 
+// A page may keep a key for itself, and applications written before the host
+// handled these keys may still forward them to the canvas.
+async function pageListeners(page) {
+	await tabTo(page, 'Level');
+	const level = await page.value('level');
+	await page.evaluate(`window.__claim = (e) => { if (e.key === 'ArrowRight') e.preventDefault(); };
+		window.addEventListener('keydown', window.__claim, true)`);
+	await page.key('ArrowRight');
+	expect('a key the page claimed is left alone', await page.value('level'), level);
+	await page.evaluate(`window.removeEventListener('keydown', window.__claim, true);
+		window.__forward = (e) => { const c = document.getElementById('alicorn-canvas');
+			if (e.target !== c && !c.dispatchEvent(new KeyboardEvent('keydown', e))) e.preventDefault(); };
+		window.addEventListener('keydown', window.__forward, true)`);
+	await page.key('ArrowRight');
+	expect('a forwarded key acts once', await page.value('level'), String(Number(level) + 1));
+	await page.evaluate(`window.removeEventListener('keydown', window.__forward, true)`);
+}
+
 async function pointerThenKeyboard(page) {
 	await page.evaluate(`document.getElementById('page-before').focus()`);
 	const canvas = await page.evaluate(`(() => { const r = document.getElementById('alicorn-canvas').getBoundingClientRect(); return [r.left, r.top]; })()`);
@@ -235,7 +253,7 @@ async function pointerThenKeyboard(page) {
 	const browser = await launch();
 	try {
 		const page = await openPage(browser, `http://127.0.0.1:${server.address().port}/index.html`);
-		for (const part of [order, controls, overlays, assistive, pointerThenKeyboard]) await part(page);
+		for (const part of [order, controls, overlays, assistive, pageListeners, pointerThenKeyboard]) await part(page);
 	} catch (error) {
 		failures.push(String(error.stack || error));
 	} finally {

@@ -194,6 +194,8 @@
   const recordEvent = (tree, event) => {
     const { root } = tree;
     root.alicornTarget = event.target.id || "";
+    // A page listener that ran first may have claimed the event.
+    root.alicornClaimed = event.defaultPrevented ? "yes" : "";
     if (event.type === "beforeinput") {
       root.alicornInputType = event.inputType || "";
       root.alicornInputData = event.data ?? event.dataTransfer?.getData("text/plain") ?? "";

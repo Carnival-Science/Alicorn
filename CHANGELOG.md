@@ -64,7 +64,9 @@ changelogs.
   runtime can focus are Tab stops. Tab leaves the application at either end. An
   application no longer receives `Set_Value` requests from the browser for a
   built-in text field; it sees an ordinary text change. New
-  `focus_traverse_would_wrap` for hosts.
+  `focus_traverse_would_wrap` for hosts. Upgrade note: remove page script that
+  forwards keys to the canvas. It still works if it calls `preventDefault` on what
+  it forwards, because the host leaves a claimed key alone.
 - **Menus and dialogs wear the right theme.** A context menu always used the
   default dark theme, because it chose its colors before an application could push
   one. It now uses the theme of the control it was opened on. A modal dialog starts
