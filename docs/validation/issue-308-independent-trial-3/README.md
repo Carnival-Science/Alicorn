@@ -1,11 +1,12 @@
 # Issue #308: third independent authoring trial
 
-**Date:** 2026-12-13. **Result: authoring passed, browser target did not.** Two
-fresh authors each built and then changed a new application using only the
-consumer archive. Both meet the acceptance tests once a fault in one test helper
-is corrected. Running their finished browser builds found three Alicorn defects,
-one of them made visible by this repository's own page template. #308 and #261
-stay open.
+**Date:** 2026-12-13. **Result: passed on the corrected revision.** Two fresh
+authors each built and then changed a new application using only the consumer
+archive. Both meet the acceptance tests once a fault in one test helper is
+corrected. Running their finished browser builds found three Alicorn defects, one
+of them made visible by this repository's own page template. All three are fixed,
+and [a replay of both applications](#replay-on-the-corrected-revision) passes with
+no change to their code.
 
 The first attempt was [interrupted by a usage limit](attempt-1/README.md). This
 one started again from empty folders with new authors.
@@ -69,23 +70,51 @@ What transferred, compared with trial 2 and attempt 1:
    on the wrong row ([capture](attempt-2/captures/b-chromium-stretched-dark-menu.png)).
    The gap was old, but the page template changed for #310 is what hid the status
    line, and both authors copied it. Neither noticed.
-2. **The keyboard does not work properly in the browser after Tab.** Open.
-   - Text typed into a field reached with Tab is lost unless the application
-     handles a semantic `Set_Value` request. Alicorn's own
-     [Portable Lifetime](../../../examples/21_portable_lifetime/README.md) loses it.
-     Clicking the field first works.
-   - In B's application, Tab from Potter never reaches Cone. The cause is not
-     established.
+2. **The keyboard did not work properly in the browser after Tab.** Fixed after the
+   trial.
+   - Text typed into a field reached with Tab was lost unless the application
+     handled a semantic `Set_Value` request. Alicorn's own
+     [Portable Lifetime](../../../examples/21_portable_lifetime/README.md) lost it.
+     Clicking the field first worked.
+   - In B's application, Tab from Potter never reached Cone. The list around the
+     options offered a Focus action and took a Tab stop, but the runtime cannot
+     focus a list that only owns its options, so focus bounced back.
    - A found the typing problem and also wrote [25 lines of page
      script](attempt-2/author-a/maintenance/web/index.html) to forward Home, End,
      arrows and Escape, and to correct the tab stops. B shipped without noticing.
-3. **The built-in context menu ignores the application's theme.** Open. It picks its
-   colors before an application can push a theme, so both show a dark menu on a light
-   page. The guide wrongly said to push the theme there; that is corrected.
+3. **The built-in context menu ignored the application's theme.** Fixed after the
+   trial. It picked its colors before an application could push a theme, so both
+   showed a dark menu on a light page. The guide wrongly said to push the theme there.
 
-With the fix for the first defect swapped into the finished browser builds and
-nothing else changed, every Options button responds where it is drawn, and both
-complete open, Escape, remove and confirm by pointer and keyboard.
+## Replay on the corrected revision
+
+The submissions and scores above are unchanged. Copies of both maintained
+applications were rebuilt, for native and browser, against the archive of
+`835f1ecb3f76be3e7ca8b55bb8a3e324f535d1f9` (SHA-256
+`75c81f000d9306610079ed99349de832ff45ac50ffef5f7dcebcfdcaa3a79181`), with all eight
+hosted workflows passing on that revision. Only the vendored Alicorn changed. A third
+copy is A with [its keyboard script deleted](replay/author-a-remediated/web/index.html).
+
+| | A | B | A without its script |
+| --- | --- | --- | --- |
+| Own tests | 8/8 | 6/6 | 8/8 |
+| Acceptance tests as frozen | 6/7 | 6/7 | 6/7 |
+| Acceptance tests with the scroll correction | 7/7 | 7/7 | 7/7 |
+| Keyboard-only product journey, four configurations | 22/22 each | 22/22 each | 22/22 each |
+| Canvas matches its layout; every Options button responds where drawn | Canvas only | Yes | Yes |
+| Native window | Not rerun | Ran | Ran |
+
+[The journey](replay/keyboard_journey.js) was written by the evaluator after the
+trial, not frozen before it. It sends no pointer event and covers typing, a
+composed character, Cone, glazing, moving, the menu and dialog with Escape,
+priority, removal, undo, a live light/dark change with the menu open, and Tab leaving
+the application. It ran in light and dark at 900x820 with 16px text and at 400x560
+with 24px text ([results](replay/logs/keyboard.log)).
+
+Neither application needed new code, so the corrections add nothing to what an author
+has to know. Captures: [A's menu](replay/captures/a-menu-light.png),
+[B's menu](replay/captures/b-menu-light.png),
+[A's dialog, dark and compact](replay/captures/a-dialog-dark-compact.png).
 
 ## Friction
 

@@ -1,0 +1,12 @@
+a 900x820 16px light: PASS 22 checks
+a 900x820 16px dark: PASS 22 checks
+a 400x560 24px light: PASS 22 checks
+a 400x560 24px dark: PASS 22 checks
+b 900x820 16px light: PASS 22 checks
+b 900x820 16px dark: PASS 22 checks
+b 400x560 24px light: PASS 22 checks
+b 400x560 24px dark: PASS 22 checks
+a-remediated 900x820 16px light: PASS 22 checks
+a-remediated 900x820 16px dark: PASS 22 checks
+a-remediated 400x560 24px light: PASS 22 checks
+a-remediated 400x560 24px dark: PASS 22 checks

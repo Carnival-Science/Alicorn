@@ -49,7 +49,8 @@ the current project status.
 - [Issue #308 independent authoring trial 3 (2026-12-13)](issue-308-independent-trial-3/README.md)
   — two fresh authors built and maintained Kiln Desk from the archive. Both pass
   the acceptance tests after one disclosed test-helper correction. Live browser
-  runs found three Alicorn defects, so the browser target is not accepted yet.
+  runs found three Alicorn defects. All are fixed, and both unchanged applications
+  pass a keyboard-only replay on the corrected revision.
 - [Issue #308 Cueboard remediation (2026-12-10)](issue-308-remediation/README.md)
   — repaired copies, frozen acceptance replay, runnable examples, native Metal
   captures, and Chromium execution.
