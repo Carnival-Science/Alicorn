@@ -18,20 +18,15 @@ from urllib.parse import quote, unquote, urlsplit
 
 
 AUTHORING_EXAMPLE_DIRS = (
+    "examples/01_hello",
+    "examples/02_form",
     "examples/04_custom_surface",
     "examples/12_custom_segmented_control",
+    "examples/16_native_webgpu_ui",
+    "examples/17_browser_webgpu_ui",
     "examples/18_composable_select_parts",
     "examples/20_responsive_overlays",
     "examples/21_portable_lifetime",
-)
-AUTHORING_EXAMPLE_TESTS = (
-    "examples/04_custom_surface/upgrade_test.odin",
-    "examples/12_custom_segmented_control/main_test.odin",
-    "examples/20_responsive_overlays/main_test.odin",
-    "examples/18_composable_select_parts/main_test.odin",
-    "examples/18_composable_select_parts/pilot_test.odin",
-    "examples/18_composable_select_parts/roving_pattern_test.odin",
-    "examples/18_composable_select_parts/select_parts/select_parts_test.odin",
 )
 AUTHORING_SKILL = ".agents/skills/alicorn-odin-ui/SKILL.md"
 COMPONENT_AUTHORING_GUIDE = "docs/component-authoring.md"
@@ -41,10 +36,6 @@ CONSUMER_PREFIXES = (
     "assets/icons/generated/",
     "docs/assets/layout/",
     "emoji/",
-    "examples/01_hello/",
-    "examples/02_form/",
-    "examples/16_native_webgpu_ui/",
-    "examples/17_browser_webgpu_ui/",
     *(f"{example}/" for example in AUTHORING_EXAMPLE_DIRS),
     "host/",
     "native/",
@@ -86,7 +77,6 @@ CONSUMER_FILES = {
     "docs/themes.md",
     "docs/unicode-font-fallback.md",
     "docs/webgpu-migration.md",
-    *AUTHORING_EXAMPLE_TESTS,
     "native/sdl_gpu/text_input_test.odin",
     "tests/paint_reference/paint_reference.odin",
     "third_party/windows_caption/LICENSE",
@@ -157,7 +147,7 @@ def include_consumer_path(path: str) -> bool:
         return True
     if path.startswith(CONSUMER_PREFIXES):
         if path.endswith("_test.odin"):
-            return False
+            return path.startswith("examples/")
         if path == "assets/icons/generated/contact_sheet.png":
             return False
         if path.startswith("assets/icons/reicon/"):
@@ -332,7 +322,9 @@ def build_consumer_archive(root: pathlib.Path, revision: str, output: pathlib.Pa
         for example in AUTHORING_EXAMPLE_DIRS
         if any(path.startswith(f"{example}/") for path in files)
     ]
-    included_authoring_tests = [path for path in AUTHORING_EXAMPLE_TESTS if path in files]
+    included_authoring_tests = sorted(
+        path for path in files if path.startswith("examples/") and path.endswith("_test.odin")
+    )
     manifest = {
         "schema": 1,
         "distribution": "alicorn-consumer-source",

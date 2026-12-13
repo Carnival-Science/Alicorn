@@ -33,6 +33,8 @@ class ConsumerSelectionTests(unittest.TestCase):
             "examples/16_native_webgpu_ui/main.odin",
             "examples/17_browser_webgpu_ui/build.sh",
             "examples/17_browser_webgpu_ui/README.md",
+            "examples/01_hello/main.odin",
+            "examples/01_hello/main_test.odin",
             "examples/02_form/main.odin",
             "examples/20_responsive_overlays/main.odin",
             "examples/20_responsive_overlays/main_test.odin",
@@ -224,7 +226,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             (root / "testui/testui.odin").write_bytes(b"package testui\n")
             (root / "examples/12_custom_segmented_control/README.md").write_bytes(b"complete example\n")
             (root / "examples/12_custom_segmented_control/main.odin").write_bytes(b"package main\n")
-            (root / "examples/12_custom_segmented_control/main_test.odin").write_bytes(b"package main\n")
+            (root / "examples/12_custom_segmented_control/reorder_test.odin").write_bytes(b"package main\n")
 
             subprocess.run(["git", "init", "--quiet", str(root)], check=True)
             subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
@@ -252,7 +254,7 @@ class ConsumerSelectionTests(unittest.TestCase):
                 self.assertIn("alicorn/ui/ui.odin", names)
                 self.assertIn("alicorn/.agents/skills/alicorn-odin-ui/SKILL.md", names)
                 self.assertIn("alicorn/docs/component-authoring.md", names)
-                self.assertIn("alicorn/examples/12_custom_segmented_control/main_test.odin", names)
+                self.assertIn("alicorn/examples/12_custom_segmented_control/reorder_test.odin", names)
                 self.assertNotIn("alicorn/runtime/value_test.odin", names)
                 manifest_stream = archive.extractfile("alicorn/CONSUMER-DISTRIBUTION.json")
                 self.assertIsNotNone(manifest_stream)
@@ -271,7 +273,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             self.assertEqual(authoring["skill"], ".agents/skills/alicorn-odin-ui/SKILL.md")
             self.assertEqual(authoring["componentGuide"], "docs/component-authoring.md")
             self.assertEqual(authoring["directories"], ["examples/12_custom_segmented_control"])
-            self.assertEqual(authoring["testFiles"], ["examples/12_custom_segmented_control/main_test.odin"])
+            self.assertEqual(authoring["testFiles"], ["examples/12_custom_segmented_control/reorder_test.odin"])
             license_entry = next(item for item in manifest["files"] if item["path"] == "LICENSE")
             self.assertEqual(license_entry["sha256"], hashlib.sha256(b"license\n").hexdigest())
             self.assertEqual(set(archived_files), {item["path"] for item in manifest["files"]})

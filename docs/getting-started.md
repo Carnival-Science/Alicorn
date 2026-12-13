@@ -1,8 +1,7 @@
 # Getting Started
 
-This is the application path: install Odin, obtain the small consumer source
-archive, write an ordinary Odin package, and build it against Alicorn. You do
-not need the full Alicorn development checkout.
+Build a window with a button that counts clicks. Then run the same interface
+without a window and check that three clicks produce **Count: 3**.
 
 ## 1. Install the prerequisites
 
@@ -16,7 +15,7 @@ intended executable and `ODIN_ROOT` to that installation's root before using
 the helper scripts. They report an actionable install/PATH message if no Odin
 executable is found.
 
-Install host tools:
+Install Git and the tools for your platform. The shell scripts use curl and unzip.
 
 - **Windows:** MSVC and a Windows SDK, plus the Odin SDL3 vendor runtime.
 - **macOS:** Xcode Command Line Tools and SDL3 3.4.20, for example
@@ -31,9 +30,13 @@ subsequent builds use the verified local cache and can run offline.
 
 ## 2. Obtain the consumer source
 
-Open the [Alicorn Releases](https://github.com/Carnival-Science/Alicorn/releases)
-page and download the `alicorn-consumer-source-<revision>.tar.gz` asset and its
-`.sha256` sidecar. Verify the checksum before extracting. On macOS:
+Start in an empty application directory. Download the consumer source archive
+and its SHA-256 file from [Releases](https://github.com/Carnival-Science/Alicorn/releases).
+If the release has no archive, use the artifact from a successful
+[consumer distribution run](https://github.com/Carnival-Science/Alicorn/actions/workflows/consumer-distribution.yml?query=branch%3Amaster)
+and unzip the artifact first. Use the guide and examples from the same revision.
+
+Replace `<revision>` with the revision in the filename. On macOS:
 
 ```sh
 shasum -a 256 -c alicorn-consumer-source-<revision>.tar.gz.sha256
@@ -55,69 +58,40 @@ New-Item -ItemType Directory -Force .\vendor | Out-Null
 tar -xzf .\alicorn-consumer-source-<revision>.tar.gz -C .\vendor
 ```
 
-## 3. Create and build an application
+## 3. Run the counter
 
-Make a separate application directory with `main.odin`. Application state is
-ordinary Odin data; the render procedure describes the interface and handles
-control results:
+Copy [the app](../examples/01_hello/main.odin) and
+[its test](../examples/01_hello/main_test.odin) into your application directory.
+Click **Count: 0** three times, then close the window to run the test.
 
-```odin
-package main
-
-import "core:fmt"
-import ui "alicorn:ui"
-
-App :: struct { count: int }
-
-render :: proc(app: ^App, ctx: ^ui.UI) {
-    if ui.column(ctx, padding=24, gap=12) {
-        ui.text(ctx, "Hello, Alicorn", size=24)
-        // One control at a stable call site needs no explicit key.
-        if ui.button(ctx, fmt.tprintf("Count: %d", app.count)) {
-            app.count += 1
-        }
-    }
-}
-
-main :: proc() {
-    app := App{}
-    ui.run(&app, render, title="Hello", width=720, height=480)
-}
-```
-
-The public scripts work the same way from the full repository and the reduced
-consumer archive. Run these commands from your application directory after
-extracting the archive into `vendor` (which creates `vendor/alicorn`):
+macOS or Linux:
 
 ```sh
-./vendor/alicorn/tools/run.sh main.odin
-./vendor/alicorn/tools/build.sh main.odin --release
+cp vendor/alicorn/examples/01_hello/*.odin .
+./vendor/alicorn/tools/run.sh .
 ./vendor/alicorn/tools/test.sh .
-./vendor/alicorn/tools/check.sh .
 ```
+
+Windows PowerShell:
 
 ```powershell
-./vendor/alicorn/tools/run.ps1 ./main.odin
-./vendor/alicorn/tools/build.ps1 ./main.odin -Release
+Copy-Item ./vendor/alicorn/examples/01_hello/*.odin .
+./vendor/alicorn/tools/run.ps1 .
 ./vendor/alicorn/tools/test.ps1 .
-./vendor/alicorn/tools/check.ps1 .
 ```
 
-The scripts resolve Alicorn from their own location, not the current working
-directory. A source file selects its containing package; add `--file` (or
-`-File`) to ask Odin to compile just that source file. `--odin PATH` selects a
-compiler, `--output FILE` selects the executable path, and ordinary Odin
-compiler arguments pass through unchanged. `run.sh` forwards application
-arguments after `--`; PowerShell uses `-AppArgs @('--debug')`. Windows also
-stages `SDL3.dll` beside the executable. For dependency, TestUI, optional
-package, and native packaging details, continue to
-[Using Alicorn in an application](consumer.md).
+Open `main.odin`. The count lives in `App`. When the button returns true,
+`render` increments the count. The button stays at the same call site even
+as its label changes. [Repeated items need stable keys](guide.md#give-repeated-data-stable-identity).
+
+Try changing `app.count += 1` to `app.count += 2` and rerun the test.
+It should fail on the first click. Change it back and check that it passes.
+
+For release builds, compiler options and packaging, see the
+[consumer guide](consumer.md#build-an-external-application).
 
 ## 4. Explore complete examples
 
-- [Hello](../examples/01_hello/main.odin) — `ui.run`, a keyless single button,
-  and app-owned state. See the [stable identity guide](guide.md#give-repeated-data-stable-identity)
-  for when repeated or reorderable data needs explicit keys.
 - [Form](../examples/02_form/main.odin) — text entry, checkbox, slider, and
   layout.
 - [Segmented control](../examples/12_custom_segmented_control/README.md) — a

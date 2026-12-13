@@ -1,61 +1,19 @@
 # Using Alicorn in an application
 
-This guide is for application developers. It describes the reduced consumer
-source archive: a deterministic snapshot of Alicorn's public packages, their
-compile-time assets, the pinned native accessibility dependency, and the small
-build/packaging helpers needed by an external Odin application. The full Git
-repository remains the contributor and maintainer environment.
+Start with [Getting Started](getting-started.md) to install Odin, verify
+the archive and run the [counter](../examples/01_hello/main.odin) and
+[its test](../examples/01_hello/main_test.odin). The commands below assume
+Alicorn is in `vendor/alicorn` under your application directory.
 
-For the first-window path, start with [Getting Started](getting-started.md).
-For copyable controls and patterns, see [component authoring](consumer-component-authoring.md)
-and [consumer recipes](consumer-recipes.md). This page records the detailed
-dependency, test, and packaging contracts. For supported entry points,
-historical compiler pins and upgrade guidance, see the [API compatibility
-policy](api-compatibility.md) and the [v0.3 migration notes](migrations/v0.3.0.md).
-
-For a released version, download the `alicorn-consumer-source-<revision>.tar.gz`
-asset and its `.sha256` file from the Alicorn GitHub release, verify the
-checksum, and extract the archive into your application's `vendor/` directory.
-The archive contains a top-level `alicorn/` directory, creating the expected
-`vendor/alicorn/` path. For example, on macOS or Linux:
-
-```sh
-mkdir -p vendor
-tar -xzf alicorn-consumer-source-<revision>.tar.gz -C vendor
-```
-
-On Windows, create `vendor` and run `tar -xzf
-alicorn-consumer-source-<revision>.tar.gz -C vendor` after verifying
-the checksum with `Get-FileHash -Algorithm SHA256`. The `master` workflow publishes
-the same archive as a short-lived Actions artifact. Until a release with the
-asset is published, download the artifact from the
-[Consumer source distribution workflow](https://github.com/Carnival-Science/Alicorn/actions/workflows/consumer-distribution.yml?query=branch%3Amaster);
-artifacts are retained for 30 days. Alicorn v0.2.4 predates this workflow and
-does not have the consumer archive asset. `CONSUMER-DISTRIBUTION.json` records
-the exact source revision and SHA-256 of every packaged source file.
-
-On macOS, verify a downloaded release asset with
-`shasum -a 256 -c alicorn-consumer-source-<revision>.tar.gz.sha256`; on Linux
-use `sha256sum -c` with the same sidecar. On Windows, use
-`Get-FileHash -Algorithm SHA256` and compare it with the single digest in the
-sidecar file.
+For supported entry points and upgrades, see the [API compatibility policy](api-compatibility.md)
+and [v0.3 migration notes](migrations/v0.3.0.md). `CONSUMER-DISTRIBUTION.json`
+records the source revision and SHA-256 of each packaged file.
 
 ## Install host prerequisites
 
-- Install the complete Odin `dev-2026-12` distribution from the
-  [official installation guide](https://odin-lang.org/docs/install/).
-  Check `odin version` and `odin root`; the SDK root must contain `base/`,
-  `core/`, and `vendor/`. When multiple compiler copies are installed, point
-  `ALICORN_ODIN` at the chosen executable and `ODIN_ROOT` at its SDK root.
-- Install the platform's native SDL3 development/runtime dependency. On macOS,
-  use SDL3 3.4.20 (`brew install sdl3`) and Xcode Command Line Tools. On
-  Windows, use an Odin distribution with `vendor/sdl3/SDL3.dll`, MSVC and the
-  Windows SDK. On Linux, install the SDL3 development package, a C compiler,
-  Fontconfig, Vulkan development files, and Wayland development files for a
-  Wayland session.
-- Install Git, curl, and unzip. The first native build checks out the exact
-  `odin-accesskit` commit recorded in `dependencies/odin-accesskit.json` and
-  downloads AccessKit C 0.23.1. Its archive is SHA-256 checked before use.
+See [platform requirements](getting-started.md#1-install-the-prerequisites).
+The first native build checks out the `odin-accesskit` revision in
+`dependencies/odin-accesskit.json`.
 
 The default application path uses SDL_GPU. It does not require wgpu-native or
 the optional WebGPU libraries. AccessKit C 0.23.1 downloads as a 66,960,659
@@ -73,46 +31,16 @@ different platform library can be extracted later from the same verified ZIP.
 
 ## Build an external application
 
-Create an ordinary Odin package with `main.odin`:
-
-```odin
-package main
-
-import "core:fmt"
-import ui "alicorn:ui"
-
-App :: struct { count: int }
-
-render :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.column(ctx, padding=24, gap=12) {
-		ui.text(ctx, "Hello, Alicorn", size=24)
-		if ui.button(ctx, fmt.tprintf("Count: %d", app.count)) {
-			app.count += 1
-		}
-	}
-}
-
-main :: proc() {
-	app := App{}
-	ui.run(&app, render, title="Hello", width=720, height=480)
-}
-```
-
-From the application directory, use the scripts in the vendored Alicorn
-folder. They follow Odin's package rules and do not require a project manifest:
+From your application directory, check the package and build a release binary.
 
 ```sh
-./vendor/alicorn/tools/run.sh main.odin
-./vendor/alicorn/tools/build.sh main.odin --release
-./vendor/alicorn/tools/test.sh .
 ./vendor/alicorn/tools/check.sh .
+./vendor/alicorn/tools/build.sh . --release
 ```
 
 ```powershell
-./vendor/alicorn/tools/run.ps1 ./main.odin
-./vendor/alicorn/tools/build.ps1 ./main.odin -Release
-./vendor/alicorn/tools/test.ps1 .
 ./vendor/alicorn/tools/check.ps1 .
+./vendor/alicorn/tools/build.ps1 . -Release
 ```
 
 A source file selects its containing package by default. Add `--file` (or
@@ -134,37 +62,19 @@ wrappers.
 
 ## Test and optional packages
 
-The consumer archive retains `alicorn:testui`, the public TestUI package. An
-application test can import it normally and provide its own fixtures. It also
-includes the version-matched `.agents/skills/alicorn-odin-ui/SKILL.md`,
-`docs/component-authoring.md`, and two complete public-API component examples:
-`examples/12_custom_segmented_control` and
-`examples/18_composable_select_parts`. Their five focused `testui` source files
-are included so an external developer can copy the package and inspect its
-verification beside the implementation. The Control Gallery still belongs to
-the full repository because it imports optional AliKit; AliKit remains a
-separate dependency and is not pulled into the Alicorn archive.
+The archive ships each selected example with its tests. The
+[starter test](../examples/01_hello/main_test.odin) uses `alicorn:testui`
+to click the button and check its accessible name. The archive also includes
+the [authoring skill](../.agents/skills/alicorn-odin-ui/SKILL.md) and
+[component guide](component-authoring.md). The Control Gallery requires
+optional AliKit and lives in the full repository.
 
-Most internal `*_test.odin` files are omitted, except for the five authoring
-example tests above and two files needed to type-check Alicorn's shared native
-SDL_GPU package: the text-input contract helpers and their small paint-reference
-dependency. `CONSUMER-DISTRIBUTION.json` records these exceptions; maintainer
-test trees remain excluded.
-
-Run the included component example tests from the extracted Alicorn directory
-with the `dev-2026-12` compiler and the same targeted test entry point used by
-applications:
+Run these component tests from the extracted Alicorn directory:
 
 ```sh
 ./tools/test.sh examples/12_custom_segmented_control
 ./tools/test.sh examples/18_composable_select_parts
 ```
-
-The reduced archive does not include the Control Gallery or maintainer
-`docs/validation` records. Some full-repository documentation links point into
-those trees; for complete source and tests available in this archive, use the
-two copyable examples listed above and the included skill's consumer source
-map.
 
 Emoji is opt-in: import `alicorn:emoji` and call
 `emoji.load_twemoji_fallback` during initialization. Its 2.7 MB font and
@@ -197,16 +107,16 @@ Use the platform entry point for a normal app package. The macOS wrapper builds 
 
 macOS (from the application directory):
 
-    ../alicorn/tools/package.sh . --metadata package.json --smoke-test
+    ./vendor/alicorn/tools/package.sh . --metadata package.json --smoke-test
 
 Windows PowerShell:
 
-    ../alicorn/tools/package.ps1 . -Metadata package.json -SmokeTest
+    ./vendor/alicorn/tools/package.ps1 . -Metadata package.json -SmokeTest
 
 There is no Linux bundle contract yet; Linux applications can use build.sh and distribute with their chosen system-package format.
 
 The packaging helpers accept an already-built external binary and product
-metadata. Copy `examples/01_hello/package.json` into the application and edit
+metadata. Copy `vendor/alicorn/examples/01_hello/package.json` into the application and edit
 its product name, version, bundle identifier, and executable name. The
 packagers derive SDL runtime/license and AccessKit notices from the ordinary
 build environment and verified `.deps` cache. Explicit input flags remain

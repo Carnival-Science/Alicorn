@@ -27,35 +27,12 @@ open source.
 
 ## Getting started
 
-The smallest Alicorn application is direct code. State lives in your struct, and
-one procedure describes the interface:
+[Run the starter](docs/getting-started.md) and click **Count: 0**.
+The [app](examples/01_hello/main.odin) keeps the count in an Odin struct.
+Its [test](examples/01_hello/main_test.odin) clicks the same button three times
+and checks the label after each click.
 
-```odin
-import ui "alicorn:ui"
-
-App :: struct { saved: bool }
-
-render :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.column(ctx, padding=24, gap=12) {
-		ui.text(ctx, "Hello, Alicorn")
-		if ui.button(ctx, "Save") { app.saved = true }
-	}
-}
-
-main :: proc() {
-	app := App{}
-	ui.run(&app, render, title="Alicorn", width=720, height=480)
-}
-```
-
-`ui` lowers into the same retained Runtime as the lower-level API; it adds no
-application state store and no second widget tree. Application developers
-should obtain the reduced source package from
-[Alicorn Releases](https://github.com/Carnival-Science/Alicorn/releases) and
-follow [Getting Started](docs/getting-started.md). The package contains the
-public source and build helpers without Alicorn's maintainer environment.
-Contributors working on Alicorn itself should follow the
-[Development guide](docs/development.md).
+Working on Alicorn itself? See the [development guide](docs/development.md).
 
 ## What it provides
 

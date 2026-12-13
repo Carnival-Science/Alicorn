@@ -139,7 +139,7 @@ jobs:
           set -euo pipefail
           app="$RUNNER_TEMP/external hello"
           mkdir -p "$app"
-          cp "$ALICORN_ROOT/examples/01_hello/main.odin" "$app/main.odin"
+          cp "$ALICORN_ROOT/examples/01_hello/"*.odin "$app/"
           cp "$ALICORN_ROOT/examples/01_hello/package.json" "$app/package.json"
           echo "EXTERNAL_APP=$app" >> "$GITHUB_ENV"
 
@@ -149,7 +149,7 @@ jobs:
         run: |
           $app = Join-Path $env:RUNNER_TEMP 'external hello'
           New-Item -ItemType Directory -Force -Path $app | Out-Null
-          Copy-Item (Join-Path $env:ALICORN_ROOT 'examples/01_hello/main.odin') (Join-Path $app 'main.odin')
+          Copy-Item (Join-Path $env:ALICORN_ROOT 'examples/01_hello/*.odin') $app
           Copy-Item (Join-Path $env:ALICORN_ROOT 'examples/01_hello/package.json') (Join-Path $app 'package.json')
           "EXTERNAL_APP=$app" >> $env:GITHUB_ENV
 
@@ -245,6 +245,7 @@ jobs:
           export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
           export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
           bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
+          bash "$ALICORN_ROOT/tools/test.sh" "$EXTERNAL_APP" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/testui" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/emoji" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/ui" --odin "$(command -v odin)" -target:js_wasm32
@@ -266,6 +267,8 @@ jobs:
           $env:all_proxy = $env:ALL_PROXY
           $env:GIT_TERMINAL_PROMPT = '0'
           & (Join-Path $env:ALICORN_ROOT 'tools/build.ps1') (Join-Path $env:EXTERNAL_APP 'main.odin') -Odin (Get-Command odin).Source -Output (Join-Path $env:EXTERNAL_APP 'build/offline.exe')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $env:ALICORN_ROOT 'tools/test.ps1') $env:EXTERNAL_APP -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') (Join-Path $env:ALICORN_ROOT 'testui') -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -356,7 +359,7 @@ jobs:
           set -euo pipefail
           app="$RUNNER_TEMP/external hello"
           mkdir -p "$app"
-          cp "$ALICORN_ROOT/examples/01_hello/main.odin" "$app/main.odin"
+          cp "$ALICORN_ROOT/examples/01_hello/"*.odin "$app/"
           cp "$ALICORN_ROOT/examples/01_hello/package.json" "$app/package.json"
           echo "EXTERNAL_APP=$app" >> "$GITHUB_ENV"
 
@@ -389,6 +392,7 @@ jobs:
           export HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9
           export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
           bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
+          bash "$ALICORN_ROOT/tools/test.sh" "$EXTERNAL_APP" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/testui" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/emoji" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/ui" --odin "$(command -v odin)" -target:js_wasm32
