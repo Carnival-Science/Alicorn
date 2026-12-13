@@ -43,6 +43,12 @@ changelogs.
   adopt every ready result in `on_wake` rather than counting calls, and drain the
   semantic request queue completely. New `application_wake_deliver` and
   `semantic_requests_undelivered` for host authors.
+- **A first build prints no warnings from Alicorn, and a broken Odin install says
+  so ([#306](https://github.com/Carnival-Science/Alicorn/issues/306)).** The
+  build scripts report a missing `base/`, `core/` or `vendor/` directory, or a
+  stale `ODIN_ROOT`, instead of surfacing an internal compiler error. Getting
+  Started covers a pinned clone, a visible-text test, and which complete example
+  answers each next question.
 - **Hard authoring errors are reported by every host
   ([#301](https://github.com/Carnival-Science/Alicorn/issues/301)).** A repeated
   widget identity or other hard authoring error was visible only in the opt-in

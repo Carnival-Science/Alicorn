@@ -44,6 +44,33 @@ EOF
 			;;
 	esac
 
+	# A compiler copied without its libraries, or a stale ODIN_ROOT, otherwise
+	# surfaces as an internal compiler error.
+	alicorn_odin_root=$( ("$resolved" root) 2>&1) || true
+	alicorn_odin_root_problem=
+	if [ -d "$alicorn_odin_root" ]; then
+		for alicorn_odin_directory in base core vendor; do
+			if [ ! -d "$alicorn_odin_root/$alicorn_odin_directory" ]; then
+				alicorn_odin_root_problem="it has no $alicorn_odin_directory/ directory: $alicorn_odin_root"
+				break
+			fi
+		done
+	else
+		case "$alicorn_odin_root" in
+			*ODIN_ROOT*) alicorn_odin_root_problem=$(printf '%s\n' "$alicorn_odin_root" | grep ODIN_ROOT | head -n 1) ;;
+		esac
+	fi
+	if [ -n "$alicorn_odin_root_problem" ]; then
+		cat >&2 <<EOF
+The Odin installation for $resolved is incomplete;
+$alicorn_odin_root_problem
+
+Keep odin together with its base/, core/ and vendor/ directories. If ODIN_ROOT is
+set${ODIN_ROOT:+ (now $ODIN_ROOT)}, unset it or point it at that installation.
+EOF
+		return 127
+	fi
+
 	printf '%s\n' "$resolved"
 }
 

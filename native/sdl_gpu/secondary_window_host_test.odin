@@ -14,9 +14,11 @@ native_sdl_event_test_mutex: sync.Mutex
 test_secondary_unavailable_swapchain_does_not_force_idle_spin :: proc(t: ^testing.T) {
 	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
 	defer alicorn.destroy_runtime(&rt)
-	child := Native_Secondary_Window{active=true, runtime=&rt, presentation_suspended=true}
+	child := new(Native_Secondary_Window)
+	defer free(child)
+	child^ = Native_Secondary_Window{active=true, runtime=&rt, presentation_suspended=true}
 	child.native_menu.chrome_redraw_pending = true
-	manager := Native_Secondary_Window_Manager{child=&child}
+	manager := Native_Secondary_Window_Manager{child=child}
 	testing.expect(t, !native_secondary_window_has_work(&manager), "a hidden/minimized child must not keep the host polling for an unavailable swapchain")
 	child.presentation_suspended = false
 	testing.expect(t, native_secondary_window_has_work(&manager), "a restore/input event must make the retained pending frame eligible for submission")
@@ -38,8 +40,10 @@ test_secondary_window_does_not_release_gpu_resources_after_failed_idle_wait :: p
 
 @(test)
 test_live_resize_routes_expose_events_to_the_matching_window_context :: proc(t: ^testing.T) {
-	child := Native_Secondary_Window{active=true, window_id=sdl3.WindowID(22)}
-	manager := Native_Secondary_Window_Manager{child=&child}
+	child := new(Native_Secondary_Window)
+	defer free(child)
+	child^ = Native_Secondary_Window{active=true, window_id=sdl3.WindowID(22)}
+	manager := Native_Secondary_Window_Manager{child=child}
 	state := Native_Live_Resize_State{
 		active=true,
 		window_id=sdl3.WindowID(11),
@@ -82,7 +86,9 @@ test_secondary_window_resize_applies_logical_and_drawable_metrics_together :: pr
 	defer alicorn.destroy_runtime(&rt)
 	_ = alicorn.set_presentation_scale(&rt, 2, 2)
 	rt.invalidated = false
-	child := Native_Secondary_Window{
+	child := new(Native_Secondary_Window)
+	defer free(child)
+	child^ = Native_Secondary_Window{
 		runtime=&rt,
 		metrics=Window_Metrics{
 			logical_width=752, logical_height=620, window_logical_height=620,
@@ -140,13 +146,15 @@ test_secondary_window_topmost_updates_are_idempotent :: proc(t: ^testing.T) {
 
 @(test)
 test_secondary_window_event_routing_isolated_by_window_and_wake_id :: proc(t: ^testing.T) {
-	child := Native_Secondary_Window{
+	child := new(Native_Secondary_Window)
+	defer free(child)
+	child^ = Native_Secondary_Window{
 		active=true,
 		window_id=sdl3.WindowID(22),
 		wake_state=Native_Application_Waker{event_type=sdl3.EventType(0x8001), active=true},
 		host_wake_state=Native_Host_Event_Waker{event_type=sdl3.EventType(0x8002), active=true},
 	}
-	manager := Native_Secondary_Window_Manager{child=&child}
+	manager := Native_Secondary_Window_Manager{child=child}
 
 	primary_focus := sdl3.Event{type=.WINDOW_FOCUS_GAINED}
 	primary_focus.window.windowID = sdl3.WindowID(11)
@@ -216,8 +224,10 @@ test_secondary_window_request_is_deferred_single_slot_and_closable :: proc(t: ^t
 			"open requests should defer SDL/GPU creation to the host's safe point")
 		testing.expect(t, !application_open_window(service, description), "the v1 host should reject a second live or pending secondary window")
 
-		child := Native_Secondary_Window{active=true}
-		manager.child = &child
+		child := new(Native_Secondary_Window)
+		defer free(child)
+		child^ = Native_Secondary_Window{active=true}
+		manager.child = child
 		manager.pending = false
 		manager.pending_close = false
 		testing.expect(t, native_secondary_window_lifecycle(&manager) == .Live, "an active child context should report Live")
@@ -234,28 +244,32 @@ test_secondary_window_request_is_deferred_single_slot_and_closable :: proc(t: ^t
 
 @(test)
 test_secondary_window_event_queue_is_bounded_and_preserves_order :: proc(t: ^testing.T) {
-	child := Native_Secondary_Window{active=true}
+	child := new(Native_Secondary_Window)
+	defer free(child)
+	child^ = Native_Secondary_Window{active=true}
 	child.event_queue = make([dynamic]Native_Secondary_Window_Queued_Event, 0, allocator=context.allocator)
 	defer delete(child.event_queue)
-	manager := Native_Secondary_Window_Manager{child=&child}
+	manager := Native_Secondary_Window_Manager{child=child}
 	first := sdl3.Event{type=.WINDOW_FOCUS_GAINED}
 	second := sdl3.Event{type=.WINDOW_DISPLAY_SCALE_CHANGED}
 
 	testing.expect(t, native_secondary_window_enqueue_event(&manager, first), "the child should accept routed SDL events")
 	testing.expect(t, native_secondary_window_enqueue_event(&manager, second), "the child should queue independent scale events")
 	got: sdl3.Event
-	testing.expect(t, native_secondary_window_pop_event(&child, &got) && got.type == first.type, "child events should retain FIFO order")
-	testing.expect(t, native_secondary_window_pop_event(&child, &got) && got.type == second.type, "the second child event should follow the first")
-	testing.expect(t, !native_secondary_window_pop_event(&child, &got), "draining the child queue should leave no stale input")
+	testing.expect(t, native_secondary_window_pop_event(child, &got) && got.type == first.type, "child events should retain FIFO order")
+	testing.expect(t, native_secondary_window_pop_event(child, &got) && got.type == second.type, "the second child event should follow the first")
+	testing.expect(t, !native_secondary_window_pop_event(child, &got), "draining the child queue should leave no stale input")
 }
 
 @(test)
 test_secondary_window_full_motion_queue_delivers_critical_events :: proc(t: ^testing.T) {
-	child := Native_Secondary_Window{active=true, window_id=sdl3.WindowID(22)}
+	child := new(Native_Secondary_Window)
+	defer free(child)
+	child^ = Native_Secondary_Window{active=true, window_id=sdl3.WindowID(22)}
 	child.event_queue = make([dynamic]Native_Secondary_Window_Queued_Event, 0, allocator=context.allocator)
 	defer delete(child.event_queue)
-	defer native_secondary_window_event_queue_clear(&child)
-	manager := Native_Secondary_Window_Manager{child=&child}
+	defer native_secondary_window_event_queue_clear(child)
+	manager := Native_Secondary_Window_Manager{child=child}
 	motion := sdl3.Event{type=.MOUSE_MOTION}
 	motion.motion.windowID = child.window_id
 	for index in 0..<NATIVE_SECONDARY_EVENT_CAPACITY {
@@ -288,7 +302,7 @@ test_secondary_window_full_motion_queue_delivers_critical_events :: proc(t: ^tes
 	expected := [4]sdl3.EventType{.KEY_UP, .WINDOW_FOCUS_LOST, .TEXT_INPUT, .WINDOW_CLOSE_REQUESTED}
 	delivered := 0
 	got: sdl3.Event
-	for native_event_next(&got, &child, true) {
+	for native_event_next(&got, child, true) {
 		if got.type == .MOUSE_MOTION { continue }
 		if delivered < len(expected) {
 			testing.expect_value(t, got.type, expected[delivered])
@@ -382,11 +396,13 @@ test_secondary_window_full_queue_backpressures_sdl_pump :: proc(t: ^testing.T) {
 
 @(test)
 test_secondary_window_failed_enqueue_releases_owned_payloads :: proc(t: ^testing.T) {
-	child := Native_Secondary_Window{active=true}
+	child := new(Native_Secondary_Window)
+	defer free(child)
+	child^ = Native_Secondary_Window{active=true}
 	child.event_queue = make([dynamic]Native_Secondary_Window_Queued_Event, 0, allocator=mem.nil_allocator())
 	defer delete(child.event_queue)
-	defer native_secondary_window_event_queue_clear(&child)
-	manager := Native_Secondary_Window_Manager{child=&child}
+	defer native_secondary_window_event_queue_clear(child)
+	manager := Native_Secondary_Window_Manager{child=child}
 	text := sdl3.Event{type=.TEXT_INPUT}
 	text.text.text = cstring("commit")
 	preedit := sdl3.Event{type=.TEXT_EDITING}
@@ -400,10 +416,12 @@ test_secondary_window_failed_enqueue_releases_owned_payloads :: proc(t: ^testing
 
 @(test)
 test_secondary_window_event_queue_owns_variable_text_payloads :: proc(t: ^testing.T) {
-	child := Native_Secondary_Window{active=true}
+	child := new(Native_Secondary_Window)
+	defer free(child)
+	child^ = Native_Secondary_Window{active=true}
 	child.event_queue = make([dynamic]Native_Secondary_Window_Queued_Event, 0, allocator=context.allocator)
 	defer delete(child.event_queue)
-	manager := Native_Secondary_Window_Manager{child=&child}
+	manager := Native_Secondary_Window_Manager{child=child}
 
 	committed := [6]u8{'h', 'e', 'l', 'l', 'o', 0}
 	commit := sdl3.Event{type=.TEXT_INPUT}
@@ -411,7 +429,7 @@ test_secondary_window_event_queue_owns_variable_text_payloads :: proc(t: ^testin
 	testing.expect(t, native_secondary_window_enqueue_event(&manager, commit), "the child should accept committed text")
 	committed[0] = 'x'
 	got: sdl3.Event
-	testing.expect(t, native_secondary_window_pop_event(&child, &got), "the committed text event should dequeue")
+	testing.expect(t, native_secondary_window_pop_event(child, &got), "the committed text event should dequeue")
 	testing.expect(t, string(got.text.text) == "hello", "queued committed text must not borrow SDL's temporary event payload")
 
 	preedit_bytes := [5]u8{'i', 'm', 'e', 0, 0}
@@ -421,7 +439,7 @@ test_secondary_window_event_queue_owns_variable_text_payloads :: proc(t: ^testin
 	preedit.edit.length = 1
 	testing.expect(t, native_secondary_window_enqueue_event(&manager, preedit), "the child should accept composition text")
 	preedit_bytes[0] = 'x'
-	testing.expect(t, native_secondary_window_pop_event(&child, &got), "the composition event should dequeue")
+	testing.expect(t, native_secondary_window_pop_event(child, &got), "the composition event should dequeue")
 	testing.expect(t, string(got.edit.text) == "ime" && got.edit.start == 1 && got.edit.length == 1,
 		"queued composition text must retain its bytes and selection range")
 
@@ -439,18 +457,18 @@ test_secondary_window_event_queue_owns_variable_text_payloads :: proc(t: ^testin
 	first_candidate[0] = 'x'
 	second_candidate[0] = 'x'
 	candidate_pointers[0] = cast(cstring)raw_data(second_candidate[:])
-	testing.expect(t, native_secondary_window_pop_event(&child, &got), "the candidates event should dequeue")
+	testing.expect(t, native_secondary_window_pop_event(child, &got), "the candidates event should dequeue")
 	testing.expect(t, got.edit_candidates.num_candidates == 2 &&
 		string(got.edit_candidates.candidates[0]) == "one" &&
 		string(got.edit_candidates.candidates[1]) == "two" &&
 		got.edit_candidates.selected_candidate == 1,
 		"queued candidate strings and their pointer array must be independently owned")
-	testing.expect(t, !native_secondary_window_pop_event(&child, &got), "draining owned text events should release the replay payload")
+	testing.expect(t, !native_secondary_window_pop_event(child, &got), "draining owned text events should release the replay payload")
 
 	pending := sdl3.Event{type=.TEXT_INPUT}
 	pending.text.text = cast(cstring)raw_data(committed[:])
 	testing.expect(t, native_secondary_window_enqueue_event(&manager, pending), "the child should accept text before queue teardown")
-	native_secondary_window_event_queue_clear(&child)
+	native_secondary_window_event_queue_clear(child)
 	testing.expect(t, len(child.event_queue) == 0 && child.event_queue_read == 0 && child.replay_event.owned_text == nil,
 		"destroying an undrained child queue should release its owned event payloads")
 }

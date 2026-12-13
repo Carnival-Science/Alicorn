@@ -53,6 +53,35 @@ function Initialize-AlicornMsvcEnvironment {
     }
 }
 
+# A compiler copied without its libraries, or a stale ODIN_ROOT, otherwise
+# surfaces as an internal compiler error.
+function Assert-AlicornOdinRoot {
+    param([Parameter(Mandatory)][string]$Executable)
+
+    $root = ''
+    try { $root = (& $Executable root 2>&1 | Out-String).Trim() } catch { return }
+    $problem = $null
+    if ($root -and (Test-Path -LiteralPath $root -PathType Container)) {
+        foreach ($directory in 'base', 'core', 'vendor') {
+            if (-not (Test-Path -LiteralPath (Join-Path $root $directory) -PathType Container)) {
+                $problem = "it has no $directory directory: $root"
+                break
+            }
+        }
+    } elseif ($root -like '*ODIN_ROOT*') {
+        $problem = $root
+    }
+    if ($problem) {
+        throw @"
+The Odin installation for $Executable is incomplete;
+$problem
+
+Keep odin together with its base, core and vendor directories. If ODIN_ROOT is
+set, unset it or point it at that installation.
+"@
+    }
+}
+
 function Resolve-AlicornOdin {
     param(
         [AllowNull()]
@@ -78,12 +107,15 @@ function Resolve-AlicornOdin {
             throw "Odin executable not found at '$candidate' (from $source)."
         }
 
-        return (Resolve-Path -LiteralPath $candidate).Path
+        $executable = (Resolve-Path -LiteralPath $candidate).Path
+        Assert-AlicornOdinRoot -Executable $executable
+        return $executable
     }
 
     $command = Get-Command -Name $candidate -CommandType Application -ErrorAction SilentlyContinue |
         Select-Object -First 1
     if ($command) {
+        Assert-AlicornOdinRoot -Executable $command.Source
         return $command.Source
     }
 

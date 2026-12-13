@@ -40,7 +40,8 @@ test_hud_scales_glyphs_for_high_dpi_targets :: proc(t: ^testing.T) {
 	recorder: Recorder
 	record(&recorder, Sample{timestamp_ns=1_000, app_builds=1})
 	small: [4096]Quad
-	large: [16384]Quad
+	large := make([]Quad, 16384)
+	defer delete(large)
 	small_count, large_count := 0, 0
 	_ = emit_quads(Quad_Target{data=rawptr(&Target_Probe{quads=small[:], count=&small_count}), emit=probe_emit},
 		&recorder, 1_000, {}, false, 800, 600, 1, 1)

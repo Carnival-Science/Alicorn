@@ -121,8 +121,19 @@ native_rebind_batch_test_run :: proc(
 	}
 	service: host_bindings.Binding_Service
 	host_bindings.binding_service_init(&service, application.bindings, rawptr(&application), native_binding_dispatch)
-	rebind^ = Native_Rebind_State{bindings=&service, application=&application}
-	app.bindings = bindings
+	// The resolver, application and binding table are locals of this run. The
+	// deferred clear removes them from the caller's records on every exit, so the
+	// explicit conversions below are safe.
+	defer {
+		rebind.bindings = nil
+		rebind.application = nil
+		app.bindings = nil
+	}
+	rebind^ = Native_Rebind_State{
+		bindings=cast(^host_bindings.Binding_Service)rawptr(&service),
+		application=cast(^Application)rawptr(&application),
+	}
+	app.bindings = (cast([^]alicorn.Command_Binding)rawptr(raw_data(bindings)))[:len(bindings)]
 	app.request = Application_Rebind_Request{data=rawptr(rebind), request=native_application_request_rebind}
 	app.remap_on_wake = remap_on_wake
 
@@ -154,9 +165,6 @@ native_rebind_batch_test_run :: proc(
 		bindings=&service,
 	)
 	testing.expect_value(t, app.wakes, 1)
-	// The resolver and application were locals of this run.
-	rebind.bindings = nil
-	rebind.application = nil
 }
 
 @(test)

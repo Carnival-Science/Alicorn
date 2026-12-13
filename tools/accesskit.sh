@@ -50,7 +50,10 @@ alicorn_accesskit_binding_root() (
 
 alicorn_accesskit_linker_flags() (
     binding_root=$(alicorn_accesskit_binding_root) || exit 1
-    sh "$binding_root/tools/bootstrap.sh" --cache-root "$REPO_ROOT/.deps/accesskit"
+    flags=$(sh "$binding_root/tools/bootstrap.sh" --cache-root "$REPO_ROOT/.deps/accesskit") || exit 1
+    # Odin's macOS runtime already links libobjc; naming it twice makes ld warn
+    # on every application build.
+    printf '%s\n' "$flags" | sed -e 's/ -lobjc / /' -e 's/ -lobjc$//'
 )
 
 alicorn_accesskit_library_directory() (
