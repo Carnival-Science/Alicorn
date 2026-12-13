@@ -400,8 +400,8 @@ async function menuChecks(page, platform, name) {
 	const value = () => page.value('name');
 	const read = () => page.evaluate('navigator.clipboard.readText()');
 	const write = (text) => page.evaluate(`navigator.clipboard.writeText(${JSON.stringify(text)})`);
-	const items = () => page.evaluate(`[...document.querySelectorAll('#alicorn-accessibility button, #alicorn-accessibility [role=button]')]
-		.map((e) => e.getAttribute('aria-label') || e.textContent).filter((l) => l !== 'Read clipboard').join('|')`);
+	const items = () => page.evaluate(`[...document.querySelectorAll('#alicorn-accessibility [role=menuitem]')]
+		.map((e) => e.getAttribute('aria-label') || e.textContent).join('|')`);
 	await page.evaluate(`window.__native = []; document.addEventListener('contextmenu', (e) => window.__native.push(e.defaultPrevented))`);
 	const at = { x: field.left + 300, y: field.y };
 	const open = async () => {
