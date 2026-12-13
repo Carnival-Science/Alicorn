@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiln Desk</title>
+<link rel="icon" href="data:,">
+<style>
+:root { color-scheme: light dark; background: #eee9e0; }
+@media (prefers-color-scheme: dark) { :root { background: #1c1e1a; } }
+body { margin: 0; font-family: system-ui, sans-serif; }
+#alicorn-canvas { display: block; width: 100%; height: 100dvh; touch-action: none; }
+#alicorn-text-input { position: fixed; left: 0; top: 0; width: 1px; height: 1px; box-sizing: border-box; padding: 0; border: 0; resize: none; overflow: hidden; opacity: 0; color: transparent; background: transparent; caret-color: transparent; font: 1px/1px monospace; white-space: pre; pointer-events: none; z-index: 1; }
+#text-size { position: fixed; width: 1rem; height: 1px; visibility: hidden; }
+#status { position: fixed; left: 1rem; bottom: 1rem; margin: 0; }
+</style>
+</head>
+<body>
+<canvas id="alicorn-canvas" tabindex="0" aria-label="Kiln Desk"></canvas>
+<textarea id="alicorn-text-input" tabindex="-1" aria-label="Potter text input" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<div id="alicorn-accessibility"></div>
+<div id="text-size" aria-hidden="true"></div>
+<p id="status" role="status">Starting Kiln Desk…</p>
+<script src="./odin.js"></script>
+<script src="./wgpu.js"></script>
+<script src="./alicorn_demand_scheduler.js"></script>
+<script src="./alicorn_accessibility_dom.js"></script>
+<script src="./alicorn_webgpu_host.js"></script>
+<script>
+const status = document.querySelector("#status");
+const textSize = document.querySelector("#text-size");
+const scheme = matchMedia("(prefers-color-scheme: dark)");
+
+new MutationObserver(() => {
+    status.hidden = status.textContent.startsWith("WebGPU UI ready.");
+}).observe(status, { childList: true });
+
+AlicornWebGPUHost.start("./app.wasm", { statusElement: status }).then(({ exports, scheduler }) => {
+    const context = exports.default_context_ptr();
+    const preferences = () => {
+        exports.kiln_browser_preferences(scheme.matches, textSize.getBoundingClientRect().width / 16, context);
+        scheduler.wake();
+    };
+    const observer = new ResizeObserver(preferences);
+    observer.observe(textSize);
+    scheme.addEventListener("change", preferences);
+    window.addEventListener("pagehide", event => {
+        if (event.persisted) return;
+        observer.disconnect();
+        scheme.removeEventListener("change", preferences);
+    });
+    preferences();
+}).catch(error => {
+    status.textContent = "Kiln Desk startup failed: " + error.message;
+    console.error(error);
+});
+</script>
+</body>
+</html>
