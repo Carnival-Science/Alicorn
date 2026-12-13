@@ -1924,6 +1924,14 @@ Context_Menu_State :: struct {
 	item_index: int,
 	activation_action: Action_ID,
 	pending_start: int,
+	// environment_owner is the control whose theme the menu wears. environment is
+	// the last one found for it.
+	environment_owner: Node_ID,
+	environment: Style_Environment,
+	environment_known: bool,
+	// outer_environment is restored when the application closes the menu's scope.
+	outer_environment: Style_Environment,
+	outer_environment_set: bool,
 }
 
 Context_Menu_Key :: enum {
@@ -2502,6 +2510,11 @@ Runtime :: struct {
 	style_theme_appearance_generations: [dynamic]u64,
 	style_materials: [dynamic]Style_Material,
 	style_scope_stack: [dynamic]Style_Environment_Scope,
+	// pending_root is the ordinary root of the open description, 0 until described.
+	pending_root: Node_ID,
+	application_style_scope: Application_Style_Scope,
+	// overlay_outer_environment is restored when a modal overlay closes.
+	overlay_outer_environment: Style_Environment,
 	adaptive_description_scopes: [dynamic]Adaptive_Description_Scope,
 	layout_roots: [dynamic]Node_ID,
 	layout_visit_probe: map[Node_ID]u64,

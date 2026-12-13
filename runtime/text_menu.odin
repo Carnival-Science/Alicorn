@@ -214,8 +214,8 @@ text_menu_overlay_describe :: proc(ui: ^UI) {
 	// The menu wears the theme of the field it belongs to.
 	previous := rt.style_environment
 	defer rt.style_environment = previous
-	rt.style_environment = node.style_environment
-	if !context_menu_begin(ui, key_pair(u64(node.id), 0x54455854), width=TEXT_MENU_WIDTH) { return }
+	if environment, found := overlay_owner_environment(rt, node.id); found { rt.style_environment = environment }
+	if !context_menu_begin_in_environment(ui, key_pair(u64(node.id), 0x54455854), TEXT_MENU_WIDTH, CONTEXT_MENU_DEFAULT_ITEM_HEIGHT) { return }
 	text_menu_item(ui, node, .Undo)
 	text_menu_item(ui, node, .Redo)
 	context_menu_separator(ui)

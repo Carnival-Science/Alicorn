@@ -65,6 +65,13 @@ changelogs.
   application no longer receives `Set_Value` requests from the browser for a
   built-in text field; it sees an ordinary text change. New
   `focus_traverse_would_wrap` for hosts.
+- **Menus and dialogs wear the right theme.** A context menu always used the
+  default dark theme, because it chose its colors before an application could push
+  one. It now uses the theme of the control it was opened on. A modal dialog starts
+  in the application's theme when a single scope covers the window. The text editing
+  menu no longer lags one update behind a live theme change. Upgrade note: an
+  application that themed its root but not its dialogs will see them change; push a
+  theme inside the dialog to choose another.
 - **The browser canvas follows its own layout.** The host measured the canvas only
   when the window resized. A canvas that grew because a status line disappeared
   kept its old size, drew stretched and missed clicks. The page script now observes

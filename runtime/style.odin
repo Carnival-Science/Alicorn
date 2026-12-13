@@ -1114,6 +1114,7 @@ style_environment_push :: proc(
 		previous=rt.style_environment,
 		active=true,
 	}
+	if len(rt.style_scope_stack) == 0 { application_style_scope_record(rt, boundary, resolved) }
 	append(&rt.style_scope_stack, scope)
 	scope.depth = len(rt.style_scope_stack)-1
 	rt.style_scope_stack[len(rt.style_scope_stack)-1].depth = scope.depth

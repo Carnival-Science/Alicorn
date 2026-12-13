@@ -62,6 +62,8 @@ context_menu_open :: proc(
 	rt.context_menu.focus_initial_pending = !was_open
 	rt.context_menu.anchor = anchor
 	rt.context_menu.restore_focus = restore
+	rt.context_menu.environment_owner = context_menu_environment_owner(rt, anchor, restore_focus_to)
+	rt.context_menu.environment_known = false
 	rt.context_menu.preferred_width = width
 	rt.context_menu.item_height = item_height
 	rt.context_menu.separator_height = CONTEXT_MENU_DEFAULT_SEPARATOR_HEIGHT
@@ -142,12 +144,36 @@ context_menu_close :: proc(rt: ^Runtime) {
 }
 
 // context_menu_begin adds the active context menu after the ordinary root has
-// been closed. Pair a true result with context_menu_end.
+// been closed. Pair a true result with context_menu_end. The menu is described in
+// the style environment of the control it was opened on, so it needs no theme of
+// its own; style_environment_push can still override it for the items.
 context_menu_begin :: proc(
 	ui: ^UI,
 	key: UI_Key,
 	width: f32 = CONTEXT_MENU_DEFAULT_WIDTH,
 	item_height: f32 = CONTEXT_MENU_DEFAULT_ITEM_HEIGHT,
+	loc := #caller_location,
+) -> bool {
+	if ui == nil || ui.runtime == nil || !ui.runtime.frame_open || !ui.runtime.context_menu.open { return false }
+	rt := ui.runtime
+	outer := rt.style_environment
+	if len(rt.stack) == 0 { rt.style_environment = context_menu_environment(rt) }
+	if !context_menu_begin_in_environment(ui, key, width, item_height, loc) {
+		rt.style_environment = outer
+		return false
+	}
+	rt.context_menu.outer_environment, rt.context_menu.outer_environment_set = outer, true
+	return true
+}
+
+// context_menu_begin_in_environment is the shared popup for owners that have
+// already chosen the environment: Select and the text editing menu.
+@(private)
+context_menu_begin_in_environment :: proc(
+	ui: ^UI,
+	key: UI_Key,
+	width: f32,
+	item_height: f32,
 	loc := #caller_location,
 ) -> bool {
 	if ui == nil || ui.runtime == nil || !ui.runtime.frame_open || !ui.runtime.context_menu.open { return false }
@@ -352,6 +378,10 @@ context_menu_end :: proc(ui: ^UI) -> Action_ID {
 	}
 	container_end(ui) // panel
 	container_end(ui) // full-viewport input layer
+	if rt.context_menu.outer_environment_set {
+		rt.style_environment = rt.context_menu.outer_environment
+		rt.context_menu.outer_environment_set = false
+	}
 	context_menu_publish_semantics(ui)
 
 	content_height := maxf(rt.context_menu.content_height, 2*rt.context_menu.padding+rt.context_menu.item_height)

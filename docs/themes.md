@@ -83,6 +83,21 @@ customization should refer to typed roles and explicit component options rather
 than hard-coded colors or recipe forks. See the [third-party Mode Rail
 example](../examples/11_third_party_component/README.md).
 
+## Surfaces outside the root
+
+Menus, popups and dialogs are described after the ordinary root closes. Each starts
+in the style environment it belongs to, looked up again in every description so a
+live theme change reaches an open surface:
+
+| Surface | Environment |
+| --- | --- |
+| Context menu | The control it was opened on. For a pointer menu, whatever is under the pointer, even when focus is elsewhere; on the window's background, the application's |
+| Text editing menu | The text field |
+| Select popup | The Select |
+| Modal dialog | The application's, when one outermost scope covers the whole root. Otherwise the default |
+
+`style_environment_push` inside an open menu or dialog overrides it as usual.
+
 ## Accessibility appearance inputs
 
 `Style_Environment.accessibility` carries normalized visual preferences from

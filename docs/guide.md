@@ -500,11 +500,14 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 A change while the application runs describes the root once; there is nothing to
 subscribe to. `ui.system_color_scheme` returns `.Unknown` when the host cannot
 tell, so make that case your default. To offer an in-app override, keep the user's
-choice in `App` and check it first. A dialog described in `render_overlays` is
-outside the pushed scope: open it first, then push the theme inside it. A push
-needs an open container, so it cannot go at the top of `render_overlays`. The
-built-in context menu chooses its colors before you can push one and keeps the
-default dark theme for now.
+choice in `App` and check it first.
+
+Menus and dialogs need no theme of their own. A context menu, the text editing
+menu and a Select popup wear the theme of the control they belong to, including a
+nested one. A modal dialog wears the application's theme when one scope covers the
+whole window, as above. To give a dialog a different theme, push it after
+`modal_overlay_begin`; a push needs an open container, so it cannot go at the top of
+`render_overlays`.
 
 [Portable Lifetime](../examples/21_portable_lifetime/appearance.odin) has the full
 light palette and runs unchanged on native and in the browser. Test both with
@@ -516,6 +519,10 @@ the page itself are worth having, and the example's `web/index.html` includes bo
 - `<meta name="text-scale" content="scale">` adds the operating system's text size
   to the browser's own setting. Browsers that do not know it ignore it.
 - `color-scheme: light dark` in CSS colors the page around the canvas.
+
+The page needs no keyboard script either. Tab enters the application from the page
+and leaves it at either end, and every control receives the same keys whether it was
+clicked or reached with Tab.
 
 Page zoom is already part of the canvas size and does not change the text scale.
 [Themes](themes.md#accessibility-appearance-inputs) lists what each host reports.
