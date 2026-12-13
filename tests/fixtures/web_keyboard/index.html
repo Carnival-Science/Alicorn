@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Alicorn keyboard fixture</title>
+<!-- This page deliberately has no keyboard script. -->
+<style>
+html,body{margin:0;background:#101319;color:#dfe6e8}
+#alicorn-canvas{display:block;width:900px;height:560px;touch-action:none}
+#alicorn-text-input{position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;resize:none;overflow:hidden;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<button id="page-before">Before</button>
+<canvas id="alicorn-canvas" tabindex="0" aria-label="Alicorn keyboard fixture"></canvas>
+<textarea id="alicorn-text-input" tabindex="-1" aria-label="Alicorn text input" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<div id="alicorn-accessibility"></div>
+<button id="page-after">After</button>
+<div id="status" role="status"></div>
+<script src="./odin.js"></script>
+<script src="./wgpu.js"></script>
+<script src="./alicorn_demand_scheduler.js"></script>
+<script src="./alicorn_accessibility_dom.js"></script>
+<script src="./alicorn_webgpu_host.js"></script>
+<script>
+AlicornWebGPUHost.start("./app.wasm", { statusElement: document.querySelector("#status"), readyMessage: "" })
+	.catch(error => { document.querySelector("#status").textContent = "failed: " + error; });
+</script>
+</body>
+</html>

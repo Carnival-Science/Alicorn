@@ -63,6 +63,7 @@ class FakeElement {
 		return this === element || this.children.some(child => child.contains(element));
 	}
 	addEventListener(name, callback) { this.listeners.set(name, callback); }
+	removeEventListener(name) { this.listeners.delete(name); }
 	focus(options = {}) {
 		this.focusOptions = options;
 		this.ownerDocument.activeElement = this;

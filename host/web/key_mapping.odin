@@ -395,3 +395,32 @@ web_text_navigation_key :: proc(
 	mapped.super = event.meta
 	return mapped, true
 }
+
+Web_Input_Edit_Kind :: enum { Native, Insert, Insert_Line, Paste, Key }
+
+Web_Input_Edit :: struct {
+	kind: Web_Input_Edit_Kind,
+	key: alicorn.Application_Text_Navigation_Key,
+}
+
+// web_input_edit maps a beforeinput type to the runtime's editing vocabulary.
+// Keyboard editing keys are handled before the browser sees them; these arrive
+// from the browser's own menus, drag and drop, and on-screen keyboards. An
+// unlisted type keeps its native effect, which the host adopts afterwards.
+web_input_edit :: proc(input_type: string) -> Web_Input_Edit {
+	switch input_type {
+	case "insertText": return {kind=.Insert}
+	case "insertLineBreak", "insertParagraph": return {kind=.Insert_Line}
+	case "insertFromPaste", "insertFromPasteAsQuotation", "insertFromDrop", "insertFromYank": return {kind=.Paste}
+	case "historyUndo": return {kind=.Key, key=.Undo}
+	case "historyRedo": return {kind=.Key, key=.Redo}
+	case "deleteContentBackward": return {kind=.Key, key=.Backspace}
+	case "deleteContentForward": return {kind=.Key, key=.Delete}
+	case "deleteWordBackward": return {kind=.Key, key=.Delete_Word_Backward}
+	case "deleteWordForward": return {kind=.Key, key=.Delete_Word_Forward}
+	case "deleteSoftLineBackward", "deleteHardLineBackward": return {kind=.Key, key=.Delete_Line_Backward}
+	case "deleteSoftLineForward", "deleteHardLineForward": return {kind=.Key, key=.Delete_Line_Forward}
+	case "deleteByCut": return {kind=.Key, key=.Cut}
+	}
+	return {}
+}

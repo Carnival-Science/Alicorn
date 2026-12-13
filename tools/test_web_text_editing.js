@@ -2,7 +2,11 @@
 // Real-browser Text_Field editing acceptance for tests/fixtures/web_text_editing.
 //
 //   sh tests/fixtures/web_text_editing/build.sh
-//   node tools/test_web_text_editing.js [directory-or-url]
+//   node tools/test_web_text_editing.js [--keyboard-focus] [directory-or-url]
+//
+// --keyboard-focus reaches fields with Tab instead of a click, so DOM focus and
+// every edit are in the accessibility tree's own field rather than the hidden text
+// input. The same checks must pass; only those about the pointer are skipped.
 //
 // Chrome is driven over the DevTools protocol with no npm dependencies. Every
 // action is a browser input event, and every assertion reads the application's
@@ -29,6 +33,7 @@ const PLATFORMS = {
 	linux: { platform: 'Linux x86_64', brand: 'Linux', primary: MOD.control, word: MOD.control },
 };
 const KEYS = {
+	Tab: ['Tab', 9],
 	Backspace: ['Backspace', 8], Delete: ['Delete', 46], ArrowLeft: ['ArrowLeft', 37],
 	ArrowRight: ['ArrowRight', 39], End: ['End', 35], Home: ['Home', 36],
 	a: ['KeyA', 65], c: ['KeyC', 67], v: ['KeyV', 86], x: ['KeyX', 88], y: ['KeyY', 89], z: ['KeyZ', 90],
@@ -38,6 +43,8 @@ const KEYS = {
 // The fixture lays out two 600x32 fields at fixed positions.
 const field = { left: 20, right: 620, y: 67, lockedY: 140 };
 const button = { x: 90, y: 300 };
+
+const keyboardFocus = process.argv.includes('--keyboard-focus');
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -189,15 +196,23 @@ async function openPage(browser, url, platform) {
 	};
 	// Replace the Name field's value by ordinary editing, leaving the caret at
 	// its end. The pause keeps this click out of a later multi-click sequence.
+	const enter = async (name) => {
+		if (!keyboardFocus) { await click(field.right - 10, name === 'locked' ? field.lockedY : field.y); return; }
+		// Step out of the application, then come back in with the keyboard.
+		await evaluate(`window.alicornAccessibilityLeave('alicorn-accessibility', true)`);
+		await key('Tab');
+		if (name === 'locked') await key('Tab');
+		else await key('End');
+	};
 	const reset = async (text) => {
 		await sleep(600);
-		await click(field.right - 10, field.y);
+		await enter('name');
 		await key('a', platform.primary);
 		await key('Backspace');
 		if (text) await type(text);
 		await sleep(600);
 	};
-	return { send, evaluate, value, key, type, click, mouse, reset, field, close: () => browser.send('Target.closeTarget', { targetId }) };
+	return { send, evaluate, value, key, type, click, mouse, enter, reset, field, close: () => browser.send('Target.closeTarget', { targetId }) };
 }
 
 const failures = [];
@@ -208,6 +223,37 @@ function expect(label, actual, expected) {
 	lastCheck = label;
 	if (actual === expected) return;
 	failures.push(`${label}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+}
+
+async function pointerEditing(page, is, value) {
+	// The first word starts at the field's left edge.
+	const x = page.field.left + 20;
+	await page.reset('alpha beta');
+	await page.click(x, page.field.y, 2);
+	await page.type('X');
+	expect(is('double-click selects a word'), await value(), 'X beta');
+
+	await page.reset('alpha beta');
+	await page.click(x, page.field.y, 3);
+	await page.type('X');
+	expect(is('triple-click selects the line'), await value(), 'X');
+
+	await page.reset('alpha beta gamma');
+	await page.mouse('mousePressed', x, page.field.y, 1);
+	await page.mouse('mouseReleased', x, page.field.y, 1);
+	await page.mouse('mousePressed', x, page.field.y, 2);
+	await page.mouse('mouseMoved', x + 55, page.field.y, 2);
+	await page.mouse('mouseReleased', x + 55, page.field.y, 2);
+	await sleep(120);
+	await page.type('X');
+	expect(is('double-click drag selects whole words'), await value(), 'X gamma');
+
+	await page.reset('alpha beta');
+	await page.click(x, page.field.y);
+	await sleep(700);
+	await page.click(x, page.field.y);
+	await page.type('X');
+	expect(is('slow clicks do not select'), (await value()).length, 'alpha beta'.length + 1);
 }
 
 async function editing(page, platform, name) {
@@ -243,34 +289,7 @@ async function editing(page, platform, name) {
 	await page.type('2');
 	expect(is('Shift extends by word'), await value(), 'one 2');
 
-	// Pointer: the first word starts at the field's left edge.
-	const x = page.field.left + 20;
-	await page.reset('alpha beta');
-	await page.click(x, page.field.y, 2);
-	await page.type('X');
-	expect(is('double-click selects a word'), await value(), 'X beta');
-
-	await page.reset('alpha beta');
-	await page.click(x, page.field.y, 3);
-	await page.type('X');
-	expect(is('triple-click selects the line'), await value(), 'X');
-
-	await page.reset('alpha beta gamma');
-	await page.mouse('mousePressed', x, page.field.y, 1);
-	await page.mouse('mouseReleased', x, page.field.y, 1);
-	await page.mouse('mousePressed', x, page.field.y, 2);
-	await page.mouse('mouseMoved', x + 55, page.field.y, 2);
-	await page.mouse('mouseReleased', x + 55, page.field.y, 2);
-	await sleep(120);
-	await page.type('X');
-	expect(is('double-click drag selects whole words'), await value(), 'X gamma');
-
-	await page.reset('alpha beta');
-	await page.click(x, page.field.y);
-	await sleep(700);
-	await page.click(x, page.field.y);
-	await page.type('X');
-	expect(is('slow clicks do not select'), (await value()).length, 'alpha beta'.length + 1);
+	if (!keyboardFocus) await pointerEditing(page, is, value);
 
 	// Grapheme clusters delete whole.
 	await page.reset('');
@@ -347,7 +366,7 @@ async function clipboardChecks(page, platform, name) {
 
 	await page.key('a', platform.primary);
 	await page.key('x', platform.primary);
-	await page.click(page.field.left + 20, page.field.lockedY); // the other field
+	await page.enter('locked'); // the other field
 	await page.evaluate('window.__resolve()');
 	await sleep(200);
 	expect(is('cut is dropped after focus moves'), await value(), 'typed');
@@ -378,9 +397,9 @@ async function historyChecks(page, platform, name) {
 
 	// History survives a visit to another control.
 	await sleep(700);
-	await page.click(field.right - 10, field.lockedY);
+	await page.enter('locked');
 	await sleep(700);
-	await page.click(field.right - 10, field.y);
+	await page.enter('name');
 	await undo();
 	expect(is('undo after returning to the field'), await value(), 'one');
 	await redo();
@@ -465,14 +484,19 @@ async function menuChecks(page, platform, name) {
 async function ownershipChecks(page, platform, name) {
 	const is = (label) => `${name}: ${label}`;
 	await sleep(700);
-	await page.click(page.field.right - 10, page.field.lockedY);
+	await page.enter('locked');
 	await page.key('a', platform.primary);
 	await page.key('x', platform.primary);
 	await sleep(250);
 	expect(is('application rejects a cut'), await page.value('locked'), 'locked value');
 	await page.type('!');
 	expect(is('application rejects typing'), await page.value('locked'), 'locked value');
-	expect(is('focus stays on the text input'), await page.evaluate('document.activeElement.id'), 'alicorn-text-input');
+	expect(is('focus stays on the text input'), await page.evaluate(keyboardFocus
+		? `document.activeElement.getAttribute('aria-label')` : 'document.activeElement.id'),
+		keyboardFocus ? 'Locked' : 'alicorn-text-input');
+	if (keyboardFocus) {
+		expect(is('the accessible field shows the accepted value'), await page.evaluate('document.activeElement.value'), 'locked value');
+	}
 
 	const renders = await page.value('renders');
 	await sleep(1500);
@@ -480,7 +504,7 @@ async function ownershipChecks(page, platform, name) {
 }
 
 async function main() {
-	const target = process.argv[2] || path.join(__dirname, '..', 'out', 'web_text_editing');
+	const target = process.argv.slice(2).find((argument) => argument !== '--keyboard-focus') || path.join(__dirname, '..', 'out', 'web_text_editing');
 	const server = /^https?:/.test(target) ? null : await serve(path.resolve(target));
 	const url = server ? `http://127.0.0.1:${server.address().port}/index.html` : target;
 	const browser = await launch();
@@ -490,7 +514,7 @@ async function main() {
 			await editing(page, platform, name);
 			await clipboardChecks(page, platform, name);
 			await historyChecks(page, platform, name);
-			await menuChecks(page, platform, name);
+			if (!keyboardFocus) await menuChecks(page, platform, name);
 			await ownershipChecks(page, platform, name);
 			await page.close();
 		}
@@ -507,7 +531,7 @@ async function main() {
 		console.error(`web text editing: FAIL (${failures.length} of ${checks})`);
 		process.exit(1);
 	}
-	console.log(`web text editing: PASS (${checks} checks on mac, windows and linux conventions)`);
+	console.log(`web text editing${keyboardFocus ? ' after Tab' : ''}: PASS (${checks} checks on mac, windows and linux conventions)`);
 	process.exit(0);
 }
 

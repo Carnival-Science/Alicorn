@@ -243,6 +243,15 @@ browser_application_init :: proc(
 		application^ = {}
 		return .Input_Failure
 	}
+	if application.accessibility.initialized &&
+	   !browser_input_attach_accessibility(&application.input, &application.accessibility) {
+		browser_accessibility_destroy(&application.accessibility)
+		browser_input_detach(&application.input)
+		_ = browser_surface_presenter_destroy(&application.presenter)
+		_ = alicorn.hosted_runtime_destroy(&application.hosted)
+		application^ = {}
+		return .Input_Failure
+	}
 	application.initialized = true
 	return .Ok
 }
@@ -348,6 +357,7 @@ browser_application_destroy :: proc(application: ^Browser_Application) -> bool {
 	if application == nil { return false }
 	if !application.initialized { return true }
 	if !application.input_detached {
+		browser_input_detach_accessibility(&application.input)
 		browser_input_detach(&application.input)
 		application.input_detached = true
 	}

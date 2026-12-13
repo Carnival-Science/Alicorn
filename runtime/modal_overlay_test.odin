@@ -446,3 +446,38 @@ test_modal_overlay_explicit_panel_height_fits_eight_results :: proc(t: ^testing.
 			"visible palette rows should fit completely inside the explicitly sized panel")
 	}
 }
+
+@(test)
+test_focus_traverse_would_wrap_only_at_the_ends_without_a_modal :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 400, 200})
+	defer destroy_runtime(&rt)
+	describe :: proc(rt: ^Runtime, modal: bool) -> (ids: [2]Node_ID, inside: Node_ID) {
+		ui, _ := begin_frame(rt)
+		container_begin(&ui, .Root, key="root", style=layout_style(.Column))
+		ids[0], _ = button_ex(&ui, "First")
+		_, _ = button_begin(&ui, "Disabled", state=Button_State{disabled=true}); button_end(&ui)
+		ids[1], _ = button_ex(&ui, "Last")
+		_, _ = button_begin(&ui, "Also disabled", state=Button_State{disabled=true}); button_end(&ui)
+		container_end(&ui)
+		if modal {
+			modal_overlay_begin(&ui, "modal", style=layout_style(.Column))
+			inside, _ = button_ex(&ui, "Inside")
+			modal_overlay_end(&ui)
+		}
+		end_frame(&ui)
+		return
+	}
+	ids, _ := describe(&rt, false)
+	testing.expect(t, !focus_traverse_would_wrap(&rt, .Next), "nothing focused starts inside, not past the end")
+	_ = focus(&rt, ids[0])
+	testing.expect(t, !focus_traverse_would_wrap(&rt, .Next) && focus_traverse_would_wrap(&rt, .Previous))
+	_ = focus(&rt, ids[1])
+	testing.expect(t, focus_traverse_would_wrap(&rt, .Next) && !focus_traverse_would_wrap(&rt, .Previous),
+		"a disabled control after the last one does not count")
+
+	invalidate_root(&rt, "open the modal")
+	_, inside := describe(&rt, true)
+	testing.expect(t, focus(&rt, inside))
+	testing.expect(t, !focus_traverse_would_wrap(&rt, .Next) && !focus_traverse_would_wrap(&rt, .Previous),
+		"a modal keeps Tab inside itself")
+}

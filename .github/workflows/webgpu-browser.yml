@@ -43,6 +43,9 @@ on:
       - 'tests/fixtures/web_lifetime/**'
       - 'tools/test_web_appearance.js'
       - 'tests/fixtures/web_appearance/**'
+      - 'tools/web_test_browser.js'
+      - 'tools/test_web_keyboard.js'
+      - 'tests/fixtures/web_keyboard/**'
       - 'text_interaction/**'
       - 'tools/setup_linux_odin.sh'
       - 'tools/setup_linux_wgpu_native.sh'
@@ -88,6 +91,9 @@ on:
       - 'tests/fixtures/web_lifetime/**'
       - 'tools/test_web_appearance.js'
       - 'tests/fixtures/web_appearance/**'
+      - 'tools/web_test_browser.js'
+      - 'tools/test_web_keyboard.js'
+      - 'tests/fixtures/web_keyboard/**'
       - 'text_interaction/**'
       - 'tools/setup_linux_odin.sh'
       - 'tools/setup_linux_wgpu_native.sh'
@@ -237,6 +243,7 @@ jobs:
           export CHROME_BIN="$(node -p "require('playwright').chromium.executablePath()")"
           export CHROME_ARGS="--no-sandbox --disable-gpu-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --enable-features=Vulkan --disable-vulkan-surface --use-angle=swiftshader --use-webgpu-adapter=swiftshader"
           node tools/test_web_text_editing.js
+          node tools/test_web_text_editing.js --keyboard-focus
 
       - name: Browser ui.run application lifetime (#305)
         shell: bash
@@ -259,6 +266,15 @@ jobs:
           export CHROME_BIN="$(NODE_PATH="$RUNNER_TEMP/playwright/node_modules" node -p "require('playwright').chromium.executablePath()")"
           export CHROME_ARGS="--no-sandbox --disable-gpu-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --enable-features=Vulkan --disable-vulkan-surface --use-angle=swiftshader --use-webgpu-adapter=swiftshader"
           node tools/test_web_appearance.js
+
+      - name: Keyboard-only use without page script (#308)
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh tests/fixtures/web_keyboard/build.sh
+          export CHROME_BIN="$(NODE_PATH="$RUNNER_TEMP/playwright/node_modules" node -p "require('playwright').chromium.executablePath()")"
+          export CHROME_ARGS="--no-sandbox --disable-gpu-sandbox --disable-dev-shm-usage --enable-unsafe-swiftshader --enable-features=Vulkan --disable-vulkan-surface --use-angle=swiftshader --use-webgpu-adapter=swiftshader"
+          node tools/test_web_keyboard.js
 
       - name: Summarize browser adapter and readback result
         if: always()

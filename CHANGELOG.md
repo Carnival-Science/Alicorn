@@ -55,6 +55,16 @@ changelogs.
   `readyMessage: ""` to keep its status element for problems. Upgrade note: a
   browser application now starts at the user's text size; remove any page script
   that reported it, because the host's report replaces that value.
+- **Browser applications work from the keyboard without page script.** Text typed
+  into a field reached with Tab was lost, arrows, Home, End and Escape did not
+  reach the focused control, and Tab could stick on one control or never leave the
+  application. Keys in the accessibility tree now take the same route as keys on
+  the canvas, text goes through the ordinary editing path (including input methods,
+  paste, undo and edits made by assistive technology), and only controls the
+  runtime can focus are Tab stops. Tab leaves the application at either end. An
+  application no longer receives `Set_Value` requests from the browser for a
+  built-in text field; it sees an ordinary text change. New
+  `focus_traverse_would_wrap` for hosts.
 - **The browser canvas follows its own layout.** The host measured the canvas only
   when the window resized. A canvas that grew because a status line disappeared
   kept its old size, drew stretched and missed clicks. The page script now observes
