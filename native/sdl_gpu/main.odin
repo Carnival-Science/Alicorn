@@ -175,6 +175,8 @@ native_run_application :: proc(
 	defer alicorn.destroy_runtime(&rt)
 	phase_start = time.tick_now()
 	live_before := rt.allocation_stats.persistent_requested_bytes_live
+	// Before any callback, so on_initialize and the first description see it.
+	_ = native_color_scheme_refresh(&rt, sdl3.GetSystemTheme())
 	if application.on_initialize != nil { application.on_initialize(application.state, &rt) }
 	startup.app_init_requested_bytes = rt.allocation_stats.persistent_requested_bytes_live - live_before
 	startup.app_init_ns = native_startup_elapsed_ns(phase_start)

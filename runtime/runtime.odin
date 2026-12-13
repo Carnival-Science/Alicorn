@@ -814,16 +814,26 @@ Accessibility_Appearance_Field :: enum {
 
 Accessibility_Appearance_Known_Fields :: distinct bit_set[Accessibility_Appearance_Field; u8]
 
+// Color_Scheme is the light or dark appearance the user chose for their system
+// or browser. Unknown means the host could not report one.
+Color_Scheme :: enum u8 {
+	Unknown,
+	Light,
+	Dark,
+}
+
 // Accessibility_Appearance_Observation is the normalized host preference
 // snapshot plus the fields the platform could actually report. An unset
 // known bit means unsupported or unavailable, not a known false preference.
 // text_scale_known independently reports whether the host has a coherent
-// system text scale. Unknown scale observations preserve the previous value.
+// system text scale. Unknown scale and color scheme observations preserve the
+// previous value.
 Accessibility_Appearance_Observation :: struct {
 	preferences:     Accessibility_Appearance_Preferences,
 	known:           Accessibility_Appearance_Known_Fields,
 	text_scale:      f32,
 	text_scale_known: bool,
+	color_scheme:    Color_Scheme,
 }
 
 Style_Color_Role :: enum {
@@ -1192,6 +1202,7 @@ Style_Appearance_Revision :: struct {
 	text_scale: f32,
 	accent: Style_Accent,
 	accessibility: Accessibility_Appearance_Preferences,
+	color_scheme: Color_Scheme,
 }
 
 // Description keeps only the compact, frequently hashed style values here;
@@ -2486,6 +2497,7 @@ Runtime :: struct {
 	root_accessibility_appearance_known: Accessibility_Appearance_Known_Fields,
 	root_text_scale: f32,
 	root_text_scale_known: bool,
+	root_color_scheme: Color_Scheme,
 	style_themes: [dynamic]Style_Theme,
 	style_theme_appearance_generations: [dynamic]u64,
 	style_materials: [dynamic]Style_Material,

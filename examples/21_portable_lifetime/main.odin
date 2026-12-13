@@ -1,6 +1,7 @@
 package main
 
 import "core:fmt"
+import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 
 Completion :: enum { Idle, Pending, Done, Unavailable }
@@ -15,13 +16,16 @@ App :: struct {
 	pending_completion: Completion,
 	request: ui.UI_Clipboard_Request_ID,
 	byte_count: int,
+	light_theme: alicorn.Style_Theme_ID,
 }
 
 // Package storage survives main returning on the browser target.
 app: App
 
 render :: proc(state: ^App, ctx: ^ui.UI) {
-	if ui.column(ctx, padding=24, gap=12) {
+	scope := appearance_push(state, ctx)
+	defer alicorn.style_environment_pop(ctx, scope)
+	if ui.panel(ctx, grow=1, padding=24, gap=12, fill=alicorn.style_color(ctx, .Window_Background)) {
 		ui.text(ctx, "Portable app lifetime", size=24)
 		if !state.buffer_ready {
 			ui.text(ctx, "The text editor could not be initialized.")
@@ -92,9 +96,9 @@ stop :: proc(state: ^App) {
 main :: proc() {
 	when ODIN_OS == .JS {
 		ui.run(&app, render, title="Alicorn · Portable Lifetime",
-			on_start=start, on_services=services, on_wake=browser_wake, on_stop=stop)
+			on_initialize=appearance_initialize, on_start=start, on_services=services, on_wake=browser_wake, on_stop=stop)
 	} else {
 		ui.run(&app, render, title="Alicorn · Portable Lifetime",
-			on_start=start, on_wake=native_wake, on_stop=stop_and_join)
+			on_initialize=appearance_initialize, on_start=start, on_wake=native_wake, on_stop=stop_and_join)
 	}
 }

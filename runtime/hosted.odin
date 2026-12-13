@@ -286,6 +286,10 @@ Hosted_Runtime_Config :: struct {
 	// viewport. The host updates it with hosted_runtime_set_content_inset when
 	// native geometry changes.
 	content_inset_top: f32,
+	// appearance is the host's first preference observation. It is applied before
+	// any application callback, so the first description already sees it. Later
+	// changes go through hosted_runtime_set_appearance.
+	appearance: Accessibility_Appearance_Observation,
 	// wake_allocator must be thread-safe because retained wakers may be released
 	// by worker threads. The default context allocator is used when omitted.
 	wake_allocator: mem.Allocator,
@@ -562,6 +566,7 @@ hosted_runtime_init :: proc(host: ^Hosted_Runtime, config: Hosted_Runtime_Config
 		)
 	}
 	_ = runtime_set_display_scale(&state.runtime, config.dpi_scale)
+	_ = style_root_accessibility_observation_set(&state.runtime, config.appearance)
 	initial_now := hosted_runtime_clock_now(state)
 	_ = motion_clock_set_time(&state.runtime, Motion_Time(i64(initial_now)), .Native_Monotonic)
 	wake_control := new(Hosted_Wake_Control, allocator=wake_allocator)
@@ -591,6 +596,19 @@ hosted_runtime_borrow :: proc(host: ^Hosted_Runtime) -> (^Runtime, Hosted_Runtim
 	state, status := hosted_runtime_get_state(host)
 	if status != .Ok { return nil, status }
 	return &state.runtime, .Ok
+}
+
+// hosted_runtime_set_appearance adopts a changed host preference observation
+// between frames. changed is false when nothing the application can see changed,
+// so a host can skip waking its frame loop.
+hosted_runtime_set_appearance :: proc(
+	host: ^Hosted_Runtime,
+	observation: Accessibility_Appearance_Observation,
+) -> (changed: bool, status: Hosted_Runtime_Status) {
+	state: ^Hosted_Runtime_State
+	state, status = hosted_runtime_get_state(host)
+	if status != .Ok { return }
+	return style_root_accessibility_observation_set(&state.runtime, observation), .Ok
 }
 
 // hosted_runtime_clock_now reads the host's monotonic clock. A host that does

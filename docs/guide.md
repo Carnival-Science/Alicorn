@@ -471,6 +471,52 @@ limited to the platform mappings above; Alicorn does not scan font directories,
 download fonts, or infer licenses. Keep third-party attribution with the
 application's distributed assets.
 
+## Follow the user's appearance settings
+
+The host applies the user's text size, contrast, reduced motion and reduced
+transparency for you. Light or dark is the one choice you make, because only your
+application knows its themes. Alicorn's default theme is dark, so register a light
+one and choose during description:
+
+```odin
+initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
+	light := alicorn.DEFAULT_STYLE_THEME
+	// Set every color role; see the complete example below.
+	app.light_theme = alicorn.style_theme_register(rt, light)
+}
+
+render :: proc(app: ^App, ctx: ^ui.UI) {
+	theme := alicorn.DEFAULT_STYLE_THEME_ID
+	if ui.system_color_scheme(ctx) == .Light { theme = app.light_theme }
+	scope := alicorn.style_environment_push(ctx, {theme=theme})
+	defer alicorn.style_environment_pop(ctx, scope)
+
+	if ui.panel(ctx, grow=1, padding=24, fill=alicorn.style_color(ctx, .Window_Background)) {
+		// Describe the interface.
+	}
+}
+```
+
+A change while the application runs describes the root once; there is nothing to
+subscribe to. `ui.system_color_scheme` returns `.Unknown` when the host cannot
+tell, so make that case your default. To offer an in-app override, keep the user's
+choice in `App` and check it first. An overlay described in `render_overlays` is
+outside the pushed scope, so push the theme there too.
+
+[Portable Lifetime](../examples/21_portable_lifetime/appearance.odin) has the full
+light palette and runs unchanged on native and in the browser. Test both with
+[`testui.set_appearance`](../testui/README.md).
+
+**In the browser** the page needs no script for any of this. Two declarations in
+the page itself are worth having, and the example's `web/index.html` includes both:
+
+- `<meta name="text-scale" content="scale">` adds the operating system's text size
+  to the browser's own setting. Browsers that do not know it ignore it.
+- `color-scheme: light dark` in CSS colors the page around the canvas.
+
+Page zoom is already part of the canvas size and does not change the text scale.
+[Themes](themes.md#accessibility-appearance-inputs) lists what each host reports.
+
 ## Place labels at surface-local coordinates
 
 Rulers, meters, timelines, and similar visualizations often need labels at
@@ -1240,8 +1286,8 @@ this is not comprehensive accessibility conformance. See the
 preferences such as increased contrast, reduced transparency, reduced motion,
 and non-color state cues. These inputs affect visual recipes/materials only;
 they do not create, rename, or modify semantic entities. The Windows/macOS
-native host imports supported system appearance preferences as a persistent
-base and refreshes them on OS notifications, without polling. Application
+native host and the browser host import supported appearance preferences as a
+persistent base and refresh them on change notifications, without polling. Application
 scopes may explicitly override that base.
 
 This remains an **experimental integration**, not a certification of

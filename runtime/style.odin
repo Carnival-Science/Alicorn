@@ -85,7 +85,9 @@ style_root_accessibility_set :: proc(
 
 // style_root_accessibility_observation_set updates the normalized host input
 // and its support/availability mask. It invalidates the root when either
-// values or availability change so diagnostic UI can report fresh state.
+// values or availability change so diagnostic UI can report fresh state. A
+// color scheme change invalidates it too, because only the application knows
+// which theme belongs to which scheme.
 style_root_accessibility_observation_set :: proc(
 	rt: ^Runtime,
 	observation: Accessibility_Appearance_Observation,
@@ -97,14 +99,17 @@ style_root_accessibility_observation_set :: proc(
 	}
 	text_scale_changed := observation.text_scale_known &&
 		(!rt.root_text_scale_known || rt.root_text_scale != observation.text_scale)
+	color_scheme_changed := observation.color_scheme != .Unknown && rt.root_color_scheme != observation.color_scheme
 	if rt.root_accessibility_appearance == observation.preferences &&
-		rt.root_accessibility_appearance_known == observation.known && !text_scale_changed { return false }
+		rt.root_accessibility_appearance_known == observation.known &&
+		!text_scale_changed && !color_scheme_changed { return false }
 	rt.root_accessibility_appearance = observation.preferences
 	rt.root_accessibility_appearance_known = observation.known
 	if observation.text_scale_known {
 		rt.root_text_scale = observation.text_scale
 		rt.root_text_scale_known = true
 	}
+	if color_scheme_changed { rt.root_color_scheme = observation.color_scheme }
 	invalidate_root(rt, "root accessibility appearance observation changed")
 	return true
 }
@@ -118,6 +123,7 @@ style_root_accessibility_observation_get :: proc(rt: ^Runtime) -> Accessibility_
 		known=rt.root_accessibility_appearance_known,
 		text_scale=rt.root_text_scale,
 		text_scale_known=rt.root_text_scale_known,
+		color_scheme=rt.root_color_scheme,
 	}
 }
 
@@ -143,6 +149,7 @@ style_appearance_revision :: proc(rt: ^Runtime) -> Style_Appearance_Revision {
 		text_scale=environment.text_scale,
 		accent=environment.accent,
 		accessibility=environment.accessibility,
+		color_scheme=rt.root_color_scheme,
 	}
 }
 

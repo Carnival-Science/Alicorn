@@ -564,6 +564,25 @@ resize :: proc(handle: ^Test_Handle($T), width, height: int) -> Status {
 		semantic_revision_before=semantic_revision_before)
 }
 
+// set_appearance changes the user preferences a host would report (color scheme,
+// contrast, motion, transparency, text scale) and completes one bounded turn. Use
+// it to test a dark theme or enlarged text. An observation that changes nothing
+// describes nothing. A browser or window host reports the real preferences.
+set_appearance :: proc(
+	handle: ^Test_Handle($T),
+	observation: alicorn.Accessibility_Appearance_Observation,
+) -> Status {
+	if handle == nil || handle.runtime == nil { return .Invalid_Application }
+	stats_before := alicorn.frame_stats_snapshot(handle.runtime)
+	trace_sequence_before := alicorn.trace_sequence(handle.runtime)
+	semantic_revision_before := alicorn.semantic_revision(handle.runtime)
+	_ = alicorn.style_root_accessibility_observation_set(handle.runtime, observation)
+	return run_descriptions(handle, .Time_Advance,
+		stats_before=stats_before,
+		trace_sequence_before=trace_sequence_before,
+		semantic_revision_before=semantic_revision_before)
+}
+
 describe_once :: proc(handle: ^Test_Handle($T)) -> bool {
 	rt := handle.runtime
 	interaction_sequence := rt.interaction_consumption_sequence

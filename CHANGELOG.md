@@ -43,6 +43,18 @@ changelogs.
   adopt every ready result in `on_wake` rather than counting calls, and drain the
   semantic request queue completely. New `application_wake_deliver` and
   `semantic_requests_undelivered` for host authors.
+- **Applications can follow light and dark, and the browser host reports the
+  user's preferences ([#310](https://github.com/Carnival-Science/Alicorn/issues/310)).**
+  `system_color_scheme` (`alicorn` and `ui`) returns `.Light`, `.Dark` or
+  `.Unknown` on the native SDL_GPU, SDL3 WebGPU and browser hosts. The browser host
+  also reports contrast, reduced motion, reduced transparency and the browser's
+  text size, live, so a page needs no script for them. Page zoom and pixel density
+  do not change the text scale. Alicorn never switches themes itself. New
+  `testui.set_appearance`, `Hosted_Runtime_Config.appearance` and
+  `hosted_runtime_set_appearance`. The browser page script accepts
+  `readyMessage: ""` to keep its status element for problems. Upgrade note: a
+  browser application now starts at the user's text size; remove any page script
+  that reported it, because the host's report replaces that value.
 - **A first build prints no warnings from Alicorn, and a broken Odin install says
   so ([#306](https://github.com/Carnival-Science/Alicorn/issues/306)).** The
   build scripts report a missing `base/`, `core/` or `vendor/` directory, or a

@@ -88,6 +88,7 @@ pending array, node map, the mutable style environment or the text engine.
 | `alicorn.description_is_open(rt)` | Whether an application description is in progress. |
 | `alicorn.description_requested(rt)` | Whether another description is queued (the root was invalidated). Idle assertions use it. |
 | `alicorn.accessibility_preferences(rt)` / `ui.accessibility_preferences(ctx)` | The accessibility appearance preferences resolved for the current scope, as a value. |
+| `alicorn.system_color_scheme(rt)` / `ui.system_color_scheme(ctx)` | `.Light`, `.Dark`, or `.Unknown` when the host cannot report it. Use it to choose a theme. |
 | `alicorn.style_environment_snapshot(rt)` | A copy of the style environment in effect, for `style_environment_push` into an overlay described outside the scope. |
 | `alicorn.style_active_theme(rt)` | The theme in effect, with an unset theme resolved to the default. |
 | `alicorn.modal_overlay_pending(rt, except)` | Whether a modal overlay other than `except` was already described in this description; `modal_overlay_root` answers for the retained tree. |
@@ -1117,12 +1118,14 @@ alpha. Accent overrides are opaque and quantized to 8-bit RGB.
 
 The native SDL host imports supported Windows/macOS accessibility-appearance
 preferences into a persistent runtime base. Windows also maps its system
-`UISettings.TextScaleFactor` to Alicorn's normalized text scale. Applications
+`UISettings.TextScaleFactor` to Alicorn's normalized text scale. The browser host
+imports the matching media preferences and the browser's default text size, and
+every windowed host reports the color scheme. Applications
 that host their own preference source can update appearance preferences
 between frames with `style_root_accessibility_set(&runtime, preferences)`, or
 pass a known-field `Accessibility_Appearance_Observation` to
 `style_root_accessibility_observation_set` when they also have a system text
-scale. The observation setter returns `false` when the normalized value is
+scale or color scheme. The observation setter returns `false` when the normalized value is
 unchanged, invalid, or a frame is open. A pushed scope can explicitly override
 text scale or the accessibility bundle for its subtree.
 
@@ -1151,8 +1154,8 @@ parent-assigned bounds stable while its contents reflow. Theme IDs are immutable
 and local to a runtime; do not reuse IDs across runtimes.
 
 `style_appearance_revision(rt)` returns a Runtime-local equality snapshot of
-the resolved theme ID and content generation, density, text scale, accent, and
-accessibility appearance preferences. Compare it only within that Runtime when an
+the resolved theme ID and content generation, density, text scale, accent,
+accessibility appearance preferences, and system color scheme. Compare it only within that Runtime when an
 application caches values it resolved from the active style scope.
 `region_begin`
 records this snapshot in sparse region side storage and reuses a cached region

@@ -30,6 +30,7 @@ repository's versioned public docs and complete examples define the API.
 | Customize anatomy | Compose public visual parts around the existing control owner. See `examples/12_custom_segmented_control/` and `examples/18_composable_select_parts/`. |
 | Menu, dialog, or compact window | Describe transient surfaces in `ui.run(render_overlays=...)`, after the ordinary root closes; opening one inside a column is a hard error. Keep actions and status outside the scroll area. Copy `examples/20_responsive_overlays/`. |
 | Worker result or browser target | Keep `App` in package storage, acquire in `on_start`, release in `on_stop`, and adopt every ready result in `on_wake`. Copy `examples/21_portable_lifetime/`. |
+| Light and dark, or enlarged text | Choose a registered theme from `ui.system_color_scheme(ctx)` on every target. The host applies text size, contrast and reduced motion; write no page script or SDL code for them. Copy `examples/21_portable_lifetime/appearance.odin` and test with `testui.set_appearance`. |
 | Add a distinct behavior | Use ordinary Odin state and public interaction scopes. The complete rotary/playhead implementation is in the full-repository Control Gallery; the reduced consumer archive includes the complete custom Select and segmented-control examples. |
 | Need a higher-level reusable part | Check optional AliKit at the application's pinned revision. In a full repository checkout, start with `examples/08_control_gallery/alikit_showcase.odin` and its README for the exact source pin, then read the matching AliKit component guide and source. The reduced consumer archive omits AliKit; use the consumer application's own lock. Alicorn does not depend on AliKit. |
 
@@ -120,7 +121,8 @@ host hooks, and tests are part of a working example.
   clipped scrolling, a menu, a confirmation dialog, focus restoration and
   visible-text tests; included in the reduced consumer archive.
 - `examples/21_portable_lifetime/` — application-owned resources, worker and
-  browser completions through `on_wake`, and a browser build script; included in
+  browser completions through `on_wake`, a light theme that follows the user's
+  setting, and a browser build script; included in
   the reduced consumer archive.
 - `examples/08_control_gallery/alikit_showcase.odin` and its README — full
   repository references for runnable usage against pinned AliKit packages;

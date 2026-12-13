@@ -109,6 +109,15 @@ accessibility_preferences :: proc(rt: ^Runtime) -> Accessibility_Appearance_Pref
 	return rt.style_environment.accessibility
 }
 
+// system_color_scheme returns the light or dark appearance the host last
+// reported, or Unknown when it cannot report one. Alicorn never switches themes
+// by itself: choose the application's theme from this value during description.
+// A change requests one root description, and cached regions are described again.
+system_color_scheme :: proc(rt: ^Runtime) -> Color_Scheme {
+	if rt == nil { return .Unknown }
+	return rt.root_color_scheme
+}
+
 // style_environment_snapshot returns a copy of the style environment in effect
 // for the current description scope. Use it to carry the described scope's
 // theme, density, text scale and accessibility preferences to presentation that

@@ -73,3 +73,28 @@ test_native_text_scale_updates_root_once_and_preserves_unknown_reads :: proc(t: 
 	testing.expect(t, root.text_scale == 1.75 && root.text_scale_known,
 		"unavailable native scale reads must preserve the last known system setting")
 }
+
+@(test)
+test_native_color_scheme_refresh_keeps_other_preferences :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 180})
+	defer alicorn.destroy_runtime(&rt)
+	monitor := Native_Appearance_Monitor{}
+	preferences := Native_Appearance_Snapshot{
+		preferences={reduce_motion=true}, known={.Reduce_Motion},
+		text_scale=1.5, text_scale_known=true,
+	}
+	_ = native_appearance_monitor_apply_snapshot(&monitor, &rt, preferences)
+	testing.expect(t, native_color_scheme_refresh(&rt, .DARK), "a new system theme is adopted")
+	root := alicorn.style_root_accessibility_observation_get(&rt)
+	testing.expect(t, root.color_scheme == .Dark && root.preferences.reduce_motion && root.text_scale == 1.5,
+		"the color scheme joins the preferences the platform monitor reported")
+
+	rt.invalidated = false
+	testing.expect(t, !native_color_scheme_refresh(&rt, .DARK) && !native_color_scheme_refresh(&rt, .UNKNOWN) && !rt.invalidated,
+		"the check after every event pump does no work until the theme changes")
+	testing.expect(t, !native_appearance_monitor_apply_snapshot(&monitor, &rt, preferences) && !rt.invalidated &&
+		alicorn.system_color_scheme(&rt) == .Dark,
+		"a platform preference refresh does not erase the color scheme")
+	testing.expect(t, native_color_scheme_refresh(&rt, .LIGHT) && alicorn.system_color_scheme(&rt) == .Light,
+		"a later change is adopted")
+}

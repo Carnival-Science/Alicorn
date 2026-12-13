@@ -287,6 +287,18 @@ alicorn_browser_resize :: proc() -> i32 {
 	return i32(result)
 }
 
+// alicorn_browser_appearance receives the user's browser preferences from the
+// host script, so a page needs no script of its own for them. It returns true
+// when another frame is needed. See host.browser_appearance_observation for the
+// argument encoding.
+@(export)
+alicorn_browser_appearance :: proc(color_scheme, known, values: u32, text_scale: f32) -> bool {
+	return host.browser_webgpu_run_set_appearance(
+		&browser_ui_run.runner,
+		host.browser_appearance_observation(color_scheme, known, values, text_scale),
+	)
+}
+
 @(export)
 alicorn_browser_clipboard_read_buffer :: proc(token: u32, byte_length: u32) -> u32 {
 	return host.browser_webgpu_run_clipboard_read_buffer(&browser_ui_run.runner, token, byte_length)

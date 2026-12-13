@@ -952,6 +952,7 @@ pump_events :: proc(
 			)
 		}
 	}
+	_ = native_color_scheme_refresh(rt, sdl3.GetSystemTheme())
 	native_inspector_finish_input_pump(inspector, text_input_state)
 	if telemetry != nil { native_finish_input_pump(telemetry) }
 }

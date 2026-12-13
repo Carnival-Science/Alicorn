@@ -175,6 +175,7 @@ browser_application_init :: proc(
 	text_input_id: string = "",
 	clear_color: wgpu.Color = {0.04, 0.06, 0.08, 1},
 	accessibility_root_id: string = "",
+	appearance: alicorn.Accessibility_Appearance_Observation = {},
 ) -> Browser_Application_Result {
 	if application == nil || application.initialized || hosted_config.render == nil ||
 	   surface == nil || device == nil || queue == nil || wake == nil ||
@@ -199,6 +200,7 @@ browser_application_init :: proc(
 	config.logical_width, config.logical_height = metrics.logical_width, metrics.logical_height
 	config.pixel_width, config.pixel_height = metrics.pixel_width, metrics.pixel_height
 	config.dpi_scale = metrics.dpi
+	config.appearance = appearance
 	config.post_wake_data = rawptr(application)
 	config.post_wake = browser_application_post_wake
 	if status := alicorn.hosted_runtime_init(&application.hosted, config); status != .Ok {

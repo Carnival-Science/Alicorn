@@ -18,6 +18,10 @@ requests a new description.
 Clipboard permission denial is reported in the app. The example displays no
 clipboard contents.
 
+[`appearance.odin`](appearance.odin) registers a light theme and follows the
+user's light or dark setting on both targets. Neither the page nor the native code
+watches for it.
+
 From the repository root:
 
 ```sh

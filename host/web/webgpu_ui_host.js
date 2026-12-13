@@ -15,6 +15,66 @@
 		}
 	}
 
+	// observeAppearance reports the user's preferences now and whenever one
+	// changes. It only listens: nothing polls, and an unchanged result is dropped.
+	function observeAppearance(root, deliver) {
+		if (typeof root.matchMedia !== "function") return { report() {} };
+		const media = query => root.matchMedia(query);
+		const dark = media("(prefers-color-scheme: dark)");
+		const light = media("(prefers-color-scheme: light)");
+		// Each entry is [bit, query that turns it on, queries that prove support].
+		// A browser without the feature matches none of them, which stays unknown.
+		// The bits are Accessibility_Appearance_Field values. There is no browser
+		// feature for "differentiate without color".
+		const fields = [
+			[0, media("(prefers-contrast: more)"), media("(prefers-contrast: no-preference)"),
+				media("(prefers-contrast: less)"), media("(prefers-contrast: custom)"), media("(forced-colors: active)")],
+			[1, media("(prefers-reduced-motion: reduce)"), media("(prefers-reduced-motion: no-preference)")],
+			[2, media("(prefers-reduced-transparency: reduce)"), media("(prefers-reduced-transparency: no-preference)")],
+		];
+		const forcedColors = fields[0][5];
+
+		// "medium" is the browser's own default text size, 16px when untouched. It
+		// is in CSS pixels, so page zoom and device-pixel ratio do not change it,
+		// and unlike 1rem the page's own styles cannot either. A page that declares
+		// <meta name="text-scale" content="scale"> also gets the system text size
+		// here. Multiplying by env(preferred-text-scale) would count that twice.
+		let probe = null;
+		if (root.document.createElement && root.document.body && typeof root.getComputedStyle === "function") {
+			probe = root.document.createElement("div");
+			probe.setAttribute("aria-hidden", "true");
+			probe.style.cssText = "all:initial;position:fixed;top:0;left:0;width:1em;height:0;visibility:hidden;pointer-events:none;font:medium sans-serif";
+			root.document.body.appendChild(probe);
+		}
+		const textScale = () => {
+			if (!probe) return 0;
+			const scale = Math.round(parseFloat(root.getComputedStyle(probe).fontSize)/16*100)/100;
+			return scale > 0 ? scale : 0;
+		};
+
+		let last = "";
+		const report = () => {
+			let known = 0, values = 0;
+			for (const [bit, ...queries] of fields) {
+				if (queries.some(query => query.matches)) known |= 1 << bit;
+				if (queries[0].matches) values |= 1 << bit;
+			}
+			// Windows contrast themes report forced colors with a custom contrast.
+			if (forcedColors.matches) values |= 1;
+			const colorScheme = dark.matches ? 2 : light.matches ? 1 : 0;
+			const scale = textScale();
+			const next = [colorScheme, known, values, scale].join();
+			if (next === last) return;
+			last = next;
+			deliver(colorScheme, known, values, scale);
+		};
+		for (const query of [dark, light, ...fields.flatMap(([, ...queries]) => queries)]) {
+			query.addEventListener("change", report);
+		}
+		if (probe && typeof root.ResizeObserver === "function") new root.ResizeObserver(report).observe(probe);
+		return { report };
+	}
+
 	async function start(wasmUrl, options = {}) {
 		if (!root.isSecureContext) {
 			throw new Error("WebGPU requires a secure context. Serve this app over HTTPS or localhost.");
@@ -140,7 +200,8 @@
 			},
 		};
 		const status = options.statusElement || null;
-		const readyMessage = "WebGPU UI ready. Resize, click, or type to exercise the retained host.";
+		// A page that shows only problems passes readyMessage: "".
+		const readyMessage = options.readyMessage ?? "WebGPU UI ready. Resize, click, or type to exercise the retained host.";
 		const recoveringMessage = "WebGPU device lost. Rebuilding presentation while preserving retained UI state…";
 		let disposed = false;
 		const scheduler = new root.AlicornDemandScheduler({
@@ -227,10 +288,17 @@
 		root.addEventListener("pageshow", () => {
 			if (!disposed) scheduler.setVisible(!root.document.hidden);
 		});
+		const appearance = observeAppearance(root, (colorScheme, known, values, textScale) => {
+			// An application built before this export existed keeps working.
+			if (disposed || !exports.alicorn_browser_appearance) return;
+			if (exports.alicorn_browser_appearance(colorScheme, known, values, textScale, context)) scheduler.wake();
+		});
 		root.addEventListener("error", event => {
 			if (status) status.textContent = "Browser runtime error: " + String(event.message || event.error || "unknown error");
 		}, { once: true });
 		exports._start();
+		// Device setup is asynchronous, so this arrives before the first description.
+		appearance.report();
 		scheduler.wake();
 		return { instance, exports, scheduler };
 	}

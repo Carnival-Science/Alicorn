@@ -259,6 +259,7 @@ native_secondary_window_create :: proc(manager: ^Native_Secondary_Window_Manager
 		f32(child.metrics.pixel_width)/f32(child.metrics.logical_width),
 		f32(child.metrics.pixel_height)/f32(child.metrics.window_logical_height),
 	)
+	_ = native_color_scheme_refresh(child.runtime, sdl3.GetSystemTheme())
 	if application.on_initialize != nil { application.on_initialize(application.state, child.runtime) }
 	if !native_load_default_fonts(child.runtime) {
 		native_secondary_window_destroy(manager, wait_for_gpu=false)

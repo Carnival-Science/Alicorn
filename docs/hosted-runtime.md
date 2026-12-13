@@ -247,6 +247,12 @@ set `.Invalidate_Root` by default. `on_key` returning `true`,
 application-owned text input, and pointer button callbacks already request a
 description. See the [#304 record](research/issue-304-wake-invalidation.md).
 
+A host that can observe the user's appearance settings passes the first
+observation as `Hosted_Runtime_Config.appearance`; it applies before any
+application callback. Report a later change with `hosted_runtime_set_appearance`
+between steps. Its `changed` result is false for an identical report, so wake the
+frame loop only when it is true.
+
 ## Application callbacks and host services
 
 `Hosted_Runtime_Config` exposes the full application callback surface used by
