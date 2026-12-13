@@ -15,7 +15,7 @@ repository's versioned public docs and complete examples define the API.
    not whichever repository docs happen to be nearby.
 2. Read `docs/getting-started.md` for the compiler baseline and consumer setup.
    This skill was checked against Odin `dev-2026-12` and Alicorn
-   `af12a70dea336f7f9a8ba0bb8d8f11df6344009c`; verify current docs when either
+   `0d4e8d2b19138940f7c07eeffa2fcc187ea4724b`; verify current docs when either
    pin differs. Use the actual Alicorn revision pinned by the target application.
 3. Read `docs/reference.md` for exact signatures and public contracts. Treat
    research and prototype pages as non-contractual unless the app's pinned
@@ -28,7 +28,7 @@ repository's versioned public docs and complete examples define the API.
 | Standard control | Use Alicorn's one-call control and the matching recipe in `docs/recipes.md`. |
 | Restyle a control | Keep its built-in behavior; change its typed recipe, style, or registered theme. Use `docs/themes.md`; the full-repository Control Gallery `treatments.odin` and `motion_themes.odin` show complete appearances. |
 | Customize anatomy | Compose public visual parts around the existing control owner. See `examples/12_custom_segmented_control/` and `examples/18_composable_select_parts/`. |
-| Menu, dialog, or compact window | Describe transient surfaces in `ui.run(render_overlays=...)`, after the ordinary root closes; opening one inside a column is a hard error. Keep actions and status outside the scroll area. Copy `examples/20_responsive_overlays/`. |
+| Menu, dialog, or compact window | Describe transient surfaces in `ui.run(render_overlays=...)`, after the ordinary root closes; opening one inside a column is a hard error. They already wear the theme of their owner; push one only to change it. Keep actions and status outside the scroll area. Copy `examples/20_responsive_overlays/`. |
 | Worker result or browser target | Keep `App` in package storage, acquire in `on_start`, release in `on_stop`, and adopt every ready result in `on_wake`. Copy `examples/21_portable_lifetime/`. |
 | Light and dark, or enlarged text | Choose a registered theme from `ui.system_color_scheme(ctx)` on every target. The host applies text size, contrast and reduced motion; write no page script or SDL code for them. Copy `examples/21_portable_lifetime/appearance.odin` and test with `testui.set_appearance`. |
 | Add a distinct behavior | Use ordinary Odin state and public interaction scopes. The complete rotary/playhead implementation is in the full-repository Control Gallery; the reduced consumer archive includes the complete custom Select and segmented-control examples. |
