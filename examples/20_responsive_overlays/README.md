@@ -11,7 +11,9 @@ From the repository root:
 ./tools/test.sh examples/20_responsive_overlays
 ```
 
-Omit `--large-text` for the ordinary desktop window. Resize the window and
+The `--large-text` preview sets the scale on the content so a later system
+appearance update keeps the preview intact. Omit the flag to follow the
+system text size. Resize the window and
 scroll to “The original recording is preserved in the session archive.” The
 Actions button stays available at the bottom.
 

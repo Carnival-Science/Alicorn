@@ -25,17 +25,13 @@ main :: proc() {
 	width, height := 750, 600
 	if app.text_scale > 0 { width, height = 430, 540 }
 	ui.run(&app, render, title="Review a recording", width=width, height=height,
-		render_overlays=render_overlays, on_pointer=on_pointer, on_initialize=initialize)
-}
-
-initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
-	if app.text_scale > 0 {
-		_ = alicorn.style_root_accessibility_observation_set(rt,
-			{text_scale=app.text_scale, text_scale_known=true})
-	}
+		render_overlays=render_overlays, on_pointer=on_pointer)
 }
 
 render :: proc(app: ^App, ctx: ^ui.UI) {
+	// Zero follows the host. --large-text previews a local scale.
+	scope := alicorn.style_environment_push(ctx, {text_scale=app.text_scale})
+	defer alicorn.style_environment_pop(ctx, scope)
 	if ui.column(ctx, grow=1, padding=16, gap=12, clip=true) {
 		ui.text(ctx, "Recording review", size=22, text_style={overflow=.Wrap})
 		if ui.scroll_column(ctx, "Recording details", key="review-scroll", gap=12) {
