@@ -335,6 +335,12 @@ See the [complete form](../examples/02_form/main.odin) and its
 [Recording review](../examples/20_responsive_overlays/README.md) applies the
 same layout to wrapping note cards at 430 × 540 with 1.5× text.
 
+`scroll_column` is a distinct, keyboard-focusable Scroll View: it owns a
+retained offset and measures vertical content. It defaults to taking remaining
+height; a plain `column(clip=true)` only clips and keeps the ordinary fit/grow
+rules. See the [overflow API review](research/scroll-overflow-property-review.md)
+for why these contracts are not currently one property.
+
 Use `expect_text` to verify that a static string is published. Use
 `expect_visible_text` when the user needs to read that string without
 scrolling. The specimen tests both checks on a note below the clip, then

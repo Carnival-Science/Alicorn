@@ -16,7 +16,7 @@ App :: struct {
 render :: proc(app: ^App, ctx: ^ui.UI) {
 	if ui.column(ctx, grow=1, padding=20, gap=12) {
 		ui.text(ctx, "A small form", size=24)
-		if ui.scroll_column(ctx, "Settings", gap=14) {
+		if ui.scroll_column(ctx, "Settings", key="form-settings", gap=14) {
 			ui.text_field(ctx, "Name", &app.name)
 			ui.checkbox(ctx, "Show grid", &app.show_grid)
 			ui.slider_f32(ctx, "Gain", &app.gain, 0, 1, step=0.05)

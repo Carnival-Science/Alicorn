@@ -893,6 +893,7 @@ scroll_column_end :: proc(
 
 // The region itself lays out the children. Measure them at the viewport
 // width and let the retained scroll region own clipping, focus and offsets.
+// label is also the accessible name of the Scroll View.
 @(deferred_in_out=scroll_column_end)
 scroll_column :: proc(
 	ui: ^UI,
@@ -906,6 +907,10 @@ scroll_column :: proc(
 	style := alicorn.layout_style(.Column, height=height, grow=1 if height < 0 else 0, gap=gap, clip=true)
 	region := alicorn.scroll_region_begin(ui, key=key, label=label, loc=loc, style=style,
 		axes=.Vertical, content_height_auto=true, line_height=line_height, focusable=true)
+	if region.id != 0 {
+		_ = alicorn.semantic_description(ui, .Scroll_View, label,
+			actions=alicorn.semantic_actions_add({}, .Focus))
+	}
 	return region.id != 0
 }
 

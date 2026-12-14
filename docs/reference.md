@@ -1602,12 +1602,14 @@ diagnostics) remain non-hard; this contract does not promote them.
 ## Collections and panes
 
 - `if ui.scroll_column(ctx, "Settings", gap=12) { ... }` opens one vertical,
-  clipped, keyboard-focusable region. Describe all its children directly in
-  the block. Alicorn measures them at the available width and closes the
-  region on block exit. In a column it takes the remaining height by default
-  (`height=-1`). Set a positive `height` for a fixed viewport. `gap` defaults
-  to zero and `line_height` to 24 logical units per arrow-key step. Use a
-  stable `key` for repeated regions. [Form example](../examples/02_form/main.odin).
+  clipped, keyboard-focusable region. It is published as a named Scroll View;
+  `label` is its accessible name and its semantic Focus action targets the same
+  retained region. Describe all its children directly in the block. Alicorn
+  measures them at the available width and closes the region on block exit. In
+  a column it takes the remaining height by default (`height=-1`). Set a
+  positive `height` for a fixed viewport. `gap` defaults to zero and
+  `line_height` to 24 logical units per arrow-key step. Use a stable `key` for
+  repeated regions. [Form example](../examples/02_form/main.odin).
 - `if list, ok := ui.virtual_list(ctx, item_count, row_height, key=...); ok { ... }`
   opens the existing retained fixed-height list and closes both scroll/content
   scopes automatically on block exit, including `return`, `break` and
