@@ -914,7 +914,7 @@ secondary window with its own chrome, menus, dialogs, close policy, input, and
 deadline. Both `ui/webgpu.run` and the reference SDL_GPU `ui.run` expose those
 services through `UI_Host_Services` and `Hosted_Window_Description`; the
 reference path translates the hosted description at its boundary. See
-[`webgpu-migration.md`](webgpu-migration.md) for the slice record and
+the [migration journal](archive/webgpu-migration-journal.md) for the slice record and
 [`validation/webgpu-chrome-interactive-windows-2026-11-19.md`](validation/webgpu-chrome-interactive-windows-2026-11-19.md)
 for Windows interaction evidence.
 

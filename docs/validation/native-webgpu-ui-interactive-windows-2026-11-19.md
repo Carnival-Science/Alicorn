@@ -123,7 +123,7 @@ the same harness on both backends with
 `buttons=[Increment,Queue application wake,Open auxiliary window] notFocusable=[]`;
 the post-fix trees are in
 `docs/validation/raw/native-webgpu-ui-uia-focus-{d3d12,vulkan}-2026-11-19.txt`.
-See `docs/webgpu-migration.md` for the full chain.
+See `docs/archive/webgpu-migration-journal.md` for the full chain.
 
 ## Regression checks
 

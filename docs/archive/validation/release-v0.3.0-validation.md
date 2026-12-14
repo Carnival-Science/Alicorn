@@ -7,7 +7,7 @@ the v0.3.0 performance evidence. It does **not** cut a release: no tag, package,
 or publish step was performed, and no GitHub issue was updated.
 
 The performance evidence itself is in the
-[v0.3.0 measured performance ledger](../benchmarks/v030-performance-ledger.md).
+[v0.3.0 measured performance ledger](../../benchmarks/v030-performance-ledger.md).
 
 ## Environment
 
@@ -138,18 +138,18 @@ No new benchmark run was performed for this documentation pass. The ledger
 reuses the dated v0.3.0 captures and their raw files, all taken on this host and
 this nightly compiler:
 
-- [#190 sparse updates](../benchmarks/issue190-sparse-updates-windows-2026-11-21.md)
+- [#190 sparse updates](../../benchmarks/issue190-sparse-updates-windows-2026-11-21.md)
   with its #227, #228 m1/m2, and #230 m1 addenda;
-- [#229 phase 1](../validation/issue-229-phase1-baseline-2026-11-21.md) and
-  [phase 2](../validation/issue-229-phase2-description-reuse-2026-11-21.md);
-- Scratchpad [A/B](../benchmarks/scratchpad-ab-windows-2026-11-21.md),
-  [phase 2 A/B](../benchmarks/scratchpad-ab-phase2-windows-2026-11-21.md),
-  [region pilot](../benchmarks/scratchpad-region-pilot-windows-2026-11-21.md),
-  and [region adoption](../benchmarks/scratchpad-region-adoption-windows-2026-11-21.md).
+- [#229 phase 1](../../validation/issue-229-phase1-baseline-2026-11-21.md) and
+  [phase 2](../../validation/issue-229-phase2-description-reuse-2026-11-21.md);
+- Scratchpad [A/B](../../benchmarks/scratchpad-ab-windows-2026-11-21.md),
+  [phase 2 A/B](../../benchmarks/scratchpad-ab-phase2-windows-2026-11-21.md),
+  [region pilot](../../benchmarks/scratchpad-region-pilot-windows-2026-11-21.md),
+  and [region adoption](../../benchmarks/scratchpad-region-adoption-windows-2026-11-21.md).
 
 The consolidated stage tables, the #231 localization map, the Scratchpad
 headline, and the limitation list are in the
-[ledger](../benchmarks/v030-performance-ledger.md). The short version:
+[ledger](../../benchmarks/v030-performance-ledger.md). The short version:
 
 - Synthetic fixture: large deterministic stage reductions (hover 7,003 → 2
   composition visits; width 2,013 → 11 layout visits; typing description p95
@@ -179,7 +179,7 @@ run on the final SHA. Applying that convention:
       (Metal readback), native packaging (Windows static SDL, macOS), icon
       reproducibility, browser WebGPU, Linux WebGPU, macOS WebGPU. All seven
       workflows are green at `ac469a4`; the run table and per-item status are in
-      the [#146 matrix final-validation section](issue-146-motion-acceptance-matrix-2026-11-21.md#final-v030-validation-2026-11-22).
+      the [#146 matrix final-validation section](../../validation/issue-146-motion-acceptance-matrix-2026-11-21.md#final-v030-validation-2026-11-22).
 - [ ] `tools/test.ps1` and `tools/test.sh` run end to end on the official
       `dev-2026-11` release, confirming the testui argument fix and the wasm
       package check.

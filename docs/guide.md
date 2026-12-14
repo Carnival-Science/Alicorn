@@ -1307,8 +1307,9 @@ of bounded virtualized content. Exact versions, display scales, and some traces
 were not recorded; Linux has no platform adapter. The Alicorn runtime and
 native bridge support a Text_Area/Text_Run projection and queued text
 selection/replacement actions; applications still need to supply a complete
-text model and handle those requests. Alicorn-rendered context menus and some
-custom controls may have incomplete platform semantics. Native menus and
+text model and handle those requests. Alicorn-rendered context menus publish
+menu and menu-item roles, but have not been checked with a physical screen
+reader. Some custom controls may have incomplete platform semantics. Native menus and
 dialogs continue to use OS facilities. See the
 [final acceptance matrix](validation/issue-103-final.md) and the
 [screen-reader validation record](validation/accessibility-screen-reader.md).

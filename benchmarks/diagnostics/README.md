@@ -58,7 +58,7 @@ $Odin = Resolve-AlicornOdin
 ```
 
 The Windows capture from 2026-10-30 is in
-[`raw/issue109-percent-sidecar-windows-2026-10-30.txt`](raw/issue109-percent-sidecar-windows-2026-10-30.txt).
+[`raw/issue109-percent-sidecar-windows-2026-10-30.txt`](../../docs/benchmarks/raw/issue109-percent-sidecar-windows-2026-10-30.txt).
 
 ## Percentage-width production validation
 

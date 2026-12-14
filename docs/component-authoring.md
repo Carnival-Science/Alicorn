@@ -50,6 +50,10 @@ identities. A component receives a caller-owned state pointer for ephemeral
 interaction such as an open flag, an active row, or a query buffer. Alicorn
 retains no pointer into application values.
 
+Return a `bool` for a simple activation or change, and a typed event when the
+caller must tell several actions apart. Report a failed resource or setup step
+separately from UI events.
+
 If a component needs private runtime storage or a new host hook, stop and make
 that a focused Alicorn API proposal. Do not add a component-local workaround
 that reads private state, and do not grow AliKit into a second runtime.
@@ -95,8 +99,9 @@ template](#documentation-template-for-component-pages) encodes this list.
    pointer, and semantic activation parity; focus and selection continuity;
    removal, reorder, and disabled behavior; and an idle-settle assertion. Use
    `testui.pattern_check` where a documented pattern fits, and add a negative
-   control that fails at a named contract step. The two current patterns are
-   `.Combobox_Listbox` and `.Modal_Dialog`; see [pattern conformance
+   control that fails at a named contract step. The patterns cover
+   combobox lists, modal dialogs, roving lists and grids, radio groups, static
+   tables and data grids; see [pattern conformance
    checks](reference.md#pattern-conformance-checks-testui).
 
    Conformance tests open the component with the default
@@ -104,8 +109,9 @@ template](#documentation-template-for-component-pages) encodes this list.
    cadence as `ui.run`. A component that is described twice under one parent
    without distinct identity fails the turn with `testui.Status.Hard_Error` and
    the diagnostic text, so include one test that composes the component twice
-   (with `ui.key_scope`) and assert it opens with `.Ok`. Assert visible text with
-   `testui.expect_text`, not by reading application fields.
+   (with `ui.key_scope`) and assert it opens with `.Ok`. Use
+   `testui.expect_visible_text` for text the user must be able to read;
+   `testui.expect_text` only proves that a string was published.
 
 ### Components that own a container
 
@@ -291,13 +297,10 @@ layer.
 | [Component recipes](recipes.md) | Compact, copyable excerpts from the Control Gallery. Useful building blocks, not a substitute for a complete component page. |
 | [Pattern conformance checks](reference.md#pattern-conformance-checks-testui) | The `testui.pattern_check` API, part contract, and negative-control recipe. |
 
-Radio groups, progress indicators, and tables are not yet shipped components.
-The semantic foundation they need—explicit `Radio_Button`/`Radio_Group`,
-`Progress`, and `Table`/`Table_Row`/`Table_Cell` roles with nested
-collections—is covered by `runtime/semantic_compound_roles_test.odin` and the
-UI-level `ui/ui_semantic_compound_test.odin` fixture. The AliKit radio,
-progress, and table components should treat those tests as their parts-and-
-semantics reference before extracting shared code.
+For radio groups and progress indicators, start from AliKit's `radio_group` and
+`progress` packages. Alicorn ships the semantic roles for them and for tables;
+`runtime/semantic_compound_roles_test.odin` and
+`ui/ui_semantic_compound_test.odin` show the expected structure.
 
 ## Documentation template for component pages
 

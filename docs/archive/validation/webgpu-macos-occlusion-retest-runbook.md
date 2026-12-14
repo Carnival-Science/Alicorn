@@ -6,7 +6,7 @@ does the hosted WebGPU window repaint on its own after it has been hidden or
 covered? It needs a physical Apple Silicon Mac. Merging
 [#282](https://github.com/Carnival-Science/Alicorn/pull/282) waits for it.
 
-It is not the full [macOS hardware session](hardware-validation-macos.md) and
+It is not the full [macOS hardware session](../../validation/hardware-validation-macos.md) and
 does not close any of
 [#211](https://github.com/Carnival-Science/Alicorn/issues/211) by itself.
 
@@ -42,7 +42,7 @@ open -n --stdout "$PWD/out/macos-retest/stdout.log" --stderr "$PWD/out/macos-ret
 
 A first diagnostics bundle is written about two seconds after launch. The route was confirmed on macOS 27.2.1: the arguments reach
 the process and both logs are filled. The first recorded run is in
-[the 2026-12-09 retest](webgpu-macos-occlusion-retest-2026-12-09.md).
+[the 2026-12-09 retest](../../validation/webgpu-macos-occlusion-retest-2026-12-09.md).
 
 ## Steps
 

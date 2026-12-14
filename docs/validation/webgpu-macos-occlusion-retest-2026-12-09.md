@@ -1,10 +1,10 @@
 # Physical macOS occlusion retest — PR #282 head `f5353de` (2026-12-09)
 
-This executes the [physical macOS occlusion retest runbook](webgpu-macos-occlusion-retest-runbook.md)
+This executes the [physical macOS occlusion retest runbook](../archive/validation/webgpu-macos-occlusion-retest-runbook.md)
 against [PR #282](https://github.com/Carnival-Science/Alicorn/pull/282) head
 `f5353de8404ecd22a3400a00c2700745c4b9c686`, which contains the occlusion and
 exposure fix `83398fa` and its record `0ebd2e7`. It follows the
-[2026-12-07 reactivation finding](webgpu-ci-continuation-2026-12-03.md#physical-macos-reactivation-finding--2026-12-07)
+[2026-12-07 reactivation finding](../archive/validation/webgpu-ci-continuation-2026-12-03.md#physical-macos-reactivation-finding--2026-12-07)
 and replaces the earlier attempt that could not capture arguments, stdout or an
 adapter line.
 

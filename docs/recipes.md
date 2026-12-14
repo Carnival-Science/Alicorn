@@ -12,8 +12,8 @@ standard](component-authoring.md): complete copyable source, composable parts,
 styling and motion, keyboard/accessibility contracts, and `testui` conformance.
 The excerpts below are not standalone programs. Use this source map when you
 need complete imports, state, initialization, teardown, host hooks, and tests.
-The reduced consumer archive includes the complete copyable examples 12 and
-18, plus the Hello and WebGPU entry examples. Rows that point into the Control
+The reduced consumer archive includes complete examples 04, 12, 18, 20 and 21,
+plus the Hello, Form and WebGPU entry examples. Rows that point into the Control
 Gallery, other maintainer examples, or `docs/validation` describe sources in a
 full repository checkout; those files are deliberately omitted from the
 reduced archive. See [`docs/consumer.md`](consumer.md) for the exact bundle.
@@ -370,7 +370,6 @@ Escape dismissal, and focus restoration. Put the trigger in `render` and use
 `ui.run(render_overlays=...)` to describe the menu and dialog after the ordinary
 root closes. Pass the same overlay callback to TestUI.
 
-
 Attach help immediately after the control. Open a context menu from the focused
 control, then describe it after the ordinary root.
 
@@ -549,6 +548,26 @@ Source: `motion_themes.odin` (`gallery_motion_demo`) and `shell.odin`
 (`gallery_nav_indicator`). Reference:
 [text, runtime, and presentation](reference.md#text-runtime-and-presentation)
 and the [retained motion example](../examples/09_retained_motion/main.odin).
+
+## Test without a native window
+
+Import `alicorn:testui`, open the same render procedure the application uses, and
+send pointer or keyboard input. Assert the application's own result first, then
+what the user can read. `expect_text` only proves a string was published;
+`expect_visible_text` checks the glyphs inside the clip, so use it at your smallest
+window and with enlarged text. Complete tests:
+[Hello](../examples/01_hello/visible_text_test.odin) and
+[Recording Review](../examples/20_responsive_overlays/main_test.odin). Reference:
+[TestUI](../testui/README.md).
+
+## Target both native and the browser
+
+Keep the application in package storage, acquire in `on_start`, release in
+`on_stop`, and adopt worker or Promise results in `on_wake`. The complete program,
+with its browser build script, is
+[Portable Lifetime](../examples/21_portable_lifetime/README.md). A native-only
+application can keep its state local to the blocking `ui.run` call. Reference:
+[lifetime on every target](guide.md#own-your-state-and-its-lifetime-on-every-target).
 
 ## Where to go next
 

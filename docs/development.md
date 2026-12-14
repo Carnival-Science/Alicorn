@@ -67,8 +67,18 @@ For focused work:
 ./tools/native_sdl_gpu.sh
 ```
 
-### Release compatibility checks
+### Release checklist
 
+- Set the release date in the changelog heading, then update the anchors that use
+  it in `docs/README.md` and the commit ledger. Point the latest-release links in
+  `README.md` and `docs/README.md` at the new tag.
+- Extend the commit ledger in `docs/releases/` to the candidate. Every commit since
+  the previous tag belongs in it, merges included.
+- Update the checked revision in the
+  [authoring skill](../.agents/skills/alicorn-odin-ui/SKILL.md).
+- Attach the consumer archive and its `.sha256` to the release, and then update the
+  source instructions in [Getting Started](getting-started.md) and
+  [the consumer guide](consumer.md).
 - Record the exact candidate Alicorn SHA, supported Odin release, and
   platform prerequisites. Run the checks above and the hosted jobs on that SHA.
 - Verify that the [consumer archive workflow](../.github/workflows/consumer-distribution.yml)

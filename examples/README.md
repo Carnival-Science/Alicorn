@@ -195,11 +195,10 @@ bash tools/build_native_release.sh \
   --output out/native-package/macos-webgpu
 ```
 
-The command needs the Odin `dev-2026-11` SDK with the hash-verified macOS
+The command needs the Odin `dev-2026-12` SDK with the hash-verified macOS
 arm64 wgpu-native v29.0.1.1 library installed as described in
-[`webgpu-toolchain.md`](../dependencies/webgpu-toolchain.md). The hosted
-macOS package job is configured to run this command; its result is pending,
-and a hosted package build is not physical-GPU acceptance evidence.
+[`webgpu-toolchain.md`](../dependencies/webgpu-toolchain.md). Hosted CI builds and
+launches a WebGPU package on macOS; that is not physical-GPU acceptance evidence.
 
 Examples 17 and 19 have browser build scripts and must be served over localhost
 because WebGPU requires a secure context. Example 19 also builds as a native

@@ -56,7 +56,7 @@ that case. This is a conservative deadline, not an exact physical settlement
 time.
 
 The sampling path calls no allocator and has no frame-history state. The
-existing Windows motion validation for [issue #146](../validation/issue-146-progress-2026-10-30.md)
+existing Windows motion validation for [issue #146](../archive/validation/issue-146-progress-2026-10-30.md)
 also recorded zero allocations in active `motion_tick` sampling loops and in
 1,000 retarget calls. That benchmark measures the retained runtime path, not a
 standalone microbenchmark of `motion_scalar_sample`.
@@ -108,6 +108,6 @@ by this kernel-focused pass.
 - [`runtime/motion_math.odin`](../../runtime/motion_math.odin)
 - [`runtime/motion_math_test.odin`](../../runtime/motion_math_test.odin)
 - [`runtime/motion_replay_test.odin`](../../runtime/motion_replay_test.odin)
-- [Issue #146 retained-motion benchmark and native validation](../validation/issue-146-progress-2026-10-30.md)
+- [Issue #146 retained-motion benchmark and native validation](../archive/validation/issue-146-progress-2026-10-30.md)
 - [Odin language reference: basic types and floating-point operators](https://odin-lang.org/docs/overview/#basic-types)
 - [IEEE 754-2019, IEEE Standard for Floating-Point Arithmetic](https://standards.ieee.org/ieee/754/6210/)

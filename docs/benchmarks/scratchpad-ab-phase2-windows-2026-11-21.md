@@ -506,4 +506,4 @@ that.
 - [Sequence per-step phase-2 counters](raw/scratchpad-ab-phase2-windows-2026-11-21/diagnostics/counters/)
 - [Typing primary, confirmation, and combined CSVs](raw/scratchpad-ab-phase2-windows-2026-11-21/typing/)
 - [Typing per-character phase-2 counters](raw/scratchpad-ab-phase2-windows-2026-11-21/typing/counters/)
-- [All build logs](raw/scratchpad-ab-phase2-windows-2026-11-21/build-logs/)
+- Build logs were kept locally and are not in the repository.

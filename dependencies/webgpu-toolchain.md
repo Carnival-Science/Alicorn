@@ -188,8 +188,8 @@ The patch covers only queue submission and surface texture acquisition. Other
 native C API operations may still use the fatal path, and the Odin SDK's
 installed library remains unmodified. The patch has not been integrated into
 the supported dependency bootstrap. The macOS native validation script now
-applies both patches and runs this regression; its updated hosted result is
-pending. Neither this probe nor explicit-destroy callbacks establish genuine
+applies both patches and runs this regression. Hosted macOS CI builds the probes
+but does not run them. Neither this probe nor explicit-destroy callbacks establish genuine
 driver/OS loss or successful recovery.
 
 ### Native AccessKit linkage
@@ -214,7 +214,8 @@ wgpu-native v29.0.1.1 static library, AccessKit C 0.23.1, SDL3, and an NVIDIA
 RTX 2080 SUPER on D3D12. The package audit found `SDL3.dll` and `accesskit.dll`
 as bundled dependencies, no `wgpu_native.dll`, and `VCRUNTIME140.dll` as an
 installed prerequisite. This is physical local hardware evidence, not clean
-machine installation evidence; the matching hosted packaging check is pending.
+machine installation evidence. Hosted Windows CI builds and audits the same package
+without running it on a GPU.
 Static wgpu-native plus static AccessKit remains unsupported. The native SDL_GPU
 consumers continue using their existing link mode.
 
@@ -233,8 +234,8 @@ unchanged. The package bundles AccessKit, checks that the executable has no
 `libwgpu_native.dylib` dependency, records the static library checksum, and
 requires an adapter plus a presented frame. This mode addresses the same Rust
 runtime collision without adding a second renderer or changing the ordinary
-native build defaults. Hosted macOS packaging validation for this new mode is
-pending; it will not count as physical Metal or clean-machine evidence. Other
+native build defaults. Hosted macOS CI builds, audits and launches this package; that
+is not physical Metal or clean-machine evidence. Other
 platform runtime linkage and redistribution behavior remain unverified.
 
 ### wgpu-native package notices and provenance

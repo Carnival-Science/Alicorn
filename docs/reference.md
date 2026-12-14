@@ -567,7 +567,7 @@ reuses the same application callback vocabulary and the shared
 `ui.run` for the default SDL_GPU host, or use the `hosted_runtime_*` API
 directly when the application owns its window and event loop. See
 [Host-owned UI loops](hosted-runtime.md) and the
-[WebGPU migration plan](webgpu-migration.md).
+[WebGPU status page](webgpu-migration.md).
 
 ### Host-owned SDL_GPU presentation
 

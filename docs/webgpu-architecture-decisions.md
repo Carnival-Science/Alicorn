@@ -1,7 +1,7 @@
 # WebGPU migration architecture decisions
 
 Status: accepted constraints for the staged migration. Implementation and
-validation status live in [the migration tracker](webgpu-migration.md); this
+validation status live on [the WebGPU status page](webgpu-migration.md); this
 log records why the boundaries are being kept.
 
 Reviewed 2026-12-02 against the current migration branch and Odin

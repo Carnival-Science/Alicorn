@@ -3,7 +3,7 @@
 ## Integration with `master` — 2026-12-08
 
 The candidate now includes `master` at `6d1bc8b`. Results for it are in the
-[integration record](webgpu-integration-pr282-2026-12-08.md). The sections below
+[integration record](../../validation/webgpu-integration-pr282-2026-12-08.md). The sections below
 describe earlier heads. The physical Mac steps are superseded by the
 [occlusion retest runbook](webgpu-macos-occlusion-retest-runbook.md).
 
@@ -19,7 +19,7 @@ each backend; the clean-environment package loaded only the executable, SDL3,
 wgpu-native, and system modules. Physical mixed-DPI movement, a true clean
 Windows installation, Punks re-run at this head, and genuine OS/driver loss
 remain open. See the
-[Windows Phase 4 live interaction and clean-machine record](webgpu-windows-phase4-live-and-clean-2026-12-08.md).
+[Windows Phase 4 live interaction and clean-machine record](../../validation/webgpu-windows-phase4-live-and-clean-2026-12-08.md).
 
 ## Physical macOS reactivation finding — 2026-12-07
 
@@ -31,7 +31,7 @@ stayed live, keyboard input worked, resizing changed the bounds, and no pixels
 appeared. The runtime adapter-selection line was not captured.
 
 **Status: diagnosed and fixed in code; physical Mac retest passed on 2026-12-09
-(see the [retest record](webgpu-macos-occlusion-retest-2026-12-09.md)), and repeated by
+(see the [retest record](../../validation/webgpu-macos-occlusion-retest-2026-12-09.md)), and repeated by
 hand with a real Dock click, Cmd+Tab and fn+F12, reported as passing.** The fix
 commit is `83398fa` on `codex/webgpu-migration-continue`. This record was
 written without a Mac, so the fix is verified by code review and the headless
@@ -131,7 +131,7 @@ capture-side problem.
 ### Physical retest steps
 
 Result 2026-12-09: all steps drew without a click, resize or key press; see the
-[retest record](webgpu-macos-occlusion-retest-2026-12-09.md) for the evidence and
+[retest record](../../validation/webgpu-macos-occlusion-retest-2026-12-09.md) for the evidence and
 the substitutions made.
 
 1. Launch the packaged Example 16 WebGPU app, confirm the first frame.
@@ -172,7 +172,7 @@ movement, physical Mac/Linux application validation, clean-machine package
 installation, human-audible confirmation of Punks playback, genuine
 OS/driver-initiated device loss, and physical browser IME/accessibility
 validation remain open. Punks full-track playback itself is now recorded in the
-[2026-12-07 full-track follow-up](punks-webgpu-full-track-windows-2026-12-07.md);
+[2026-12-07 full-track follow-up](../../validation/punks-webgpu-full-track-windows-2026-12-07.md);
 that run used the application's audio-session meter as the audibility proxy.
 SDL_GPU remains the production default and Phase 5 removal remains gated.
 
@@ -191,7 +191,7 @@ This closes the "full-track playback" gap at the session-meter and UI level.
 It does not establish that a person heard sound, and it does not cover files
 past the 120-second preview threshold, other formats, playlists, or interactive
 transport changes. Full method, screenshots, counters, and limits are in
-[Punks full-track audio through the WebGPU renderer — Windows (2026-12-07)](punks-webgpu-full-track-windows-2026-12-07.md).
+[Punks full-track audio through the WebGPU renderer — Windows (2026-12-07)](../../validation/punks-webgpu-full-track-windows-2026-12-07.md).
 
 ## Integrated Windows acceptance checkpoint — `cd1e7bc` (2026-12-05)
 
@@ -246,7 +246,7 @@ application validation, clean-machine package installation, human-audible
 confirmation of Punks playback, genuine OS/driver-initiated device loss, and
 physical browser IME/accessibility checks also remain open. Punks full-track
 playback itself is recorded in the
-[2026-12-07 full-track follow-up](punks-webgpu-full-track-windows-2026-12-07.md).
+[2026-12-07 full-track follow-up](../../validation/punks-webgpu-full-track-windows-2026-12-07.md).
 SDL_GPU remains the production default; Phase 5 remains gated on Phase 4
 acceptance.
 
@@ -591,7 +591,7 @@ The browser workflow builds Example 17 and drives synthetic composition events
 through the example's actual hidden textarea and retained text field. The smoke
 verified composition commit, Escape cancellation, and duplicate post-composition
 input suppression. The script is
-[`tools/webgpu_ui_input_smoke.js`](../../tools/webgpu_ui_input_smoke.js).
+[`tools/webgpu_ui_input_smoke.js`](../../../tools/webgpu_ui_input_smoke.js).
 This exercises the Chromium DOM-to-Hosted_Runtime path; it does not validate a
 physical operating-system IME, candidate window, or assistive technology.
 

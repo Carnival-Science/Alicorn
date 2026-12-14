@@ -34,4 +34,4 @@ Phase 4 desktop acceptance remains open for physical platform sessions,
 clean-machine distribution, and sustained Scratchpad/Punks consumer validation.
 Phase 5 SDL_GPU removal has not started; SDL_GPU remains the default renderer.
 Browser host and release-readiness gates remain open as recorded in
-[`docs/webgpu-migration.md`](../webgpu-migration.md).
+[`docs/webgpu-migration.md`](../webgpu-migration-journal.md).

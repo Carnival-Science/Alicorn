@@ -2,7 +2,7 @@
 
 Validated source baseline: `974d74cde2c2e38f931c1cfb74280dfc5966f680`.
 The final release includes the complete v0.2.0-to-v0.2.1 history documented in
-[`CHANGELOG.md`](../../CHANGELOG.md). Toolchain: Odin `dev-2026-11:9a6991685`.
+[`CHANGELOG.md`](../../../CHANGELOG.md). Toolchain: Odin `dev-2026-11:9a6991685`.
 Local host: Apple Silicon, macOS 27.2 (build 26B123).
 
 ## Hosted checks

@@ -287,10 +287,10 @@ costs 8.98 ms under root invalidation versus 1.48 ms under keyed regions at
 1,000 controls (with measure, layout, paint, and composition staying O(1)),
 an identical-value write returns to true idle in 0.2 ms under regions, and
 hover is runtime-owned in every mode. It is equally explicit about the
-remaining O(n) stages — application description still scales with tree size
-even in region mode, and layout and display finalization currently rescan the
-full tree for local changes — so developers can judge both the win and the
-cost before adopting region bookkeeping. A later matched Scratchpad A/B
+stages that scaled with the whole tree on that date, so developers can judge
+both the win and the cost before adopting region bookkeeping. Ordinary root
+rebuilds have become about 40% cheaper since; see the
+[December campaign](benchmarks/ordinary-path-campaign-dec-2026-macos-arm64.md). A later matched Scratchpad A/B
 ([keyed-region pilot](benchmarks/scratchpad-region-pilot-windows-2026-11-21.md))
 measures the same trade-off on a real application: about -6% cumulative
 application build during text editing, no reliable gain in a command sequence,

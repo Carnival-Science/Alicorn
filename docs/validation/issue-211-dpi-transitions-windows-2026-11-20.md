@@ -9,7 +9,7 @@
 
 Because both monitors report 96 DPI, this session cannot originate a real
 cross-monitor WM_DPICHANGED. The fixture splits the OS sequence into the two
-observable halves described in `docs/webgpu-migration.md`: posted window
+observable halves described in `docs/archive/webgpu-migration-journal.md`: posted window
 messages for the window-proc/chrome branch, and explicit metric adoption for
 the drawable/display-scale transition. The founder's physical drag remains the
 final confirmation; the checklist is in the migration record.

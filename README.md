@@ -73,9 +73,10 @@ your own code. See its [component catalog](https://github.com/samanshaiza004/ali
 
 Also available, each documented separately:
 
-- An opt-in **WebGPU renderer** for native SDL3 hosts and Chromium-family
-  browsers. It is experimental and does not replace SDL_GPU, the default native
-  renderer and visual reference.
+- An opt-in **WebGPU renderer** for native SDL3 hosts, and the renderer for
+  Chromium-family browsers. SDL_GPU is the native default in v0.2.5. v0.3.0 is
+  planned to use only WebGPU, so please
+  [try it in your application](docs/webgpu-migration.md#try-webgpu).
 - Optional **color emoji** through `alicorn:emoji`; applications that don't
   import it don't include the font
   ([guide](docs/unicode-font-fallback.md#optional-deterministic-color-emoji)).
@@ -135,7 +136,7 @@ use the [Development guide](docs/development.md) and
 - **Hosting:** [hosted UI loop](docs/hosted-runtime.md),
   [embeddable editor](docs/plugin-host.md),
   [packaging](docs/packaging.md),
-  [WebGPU migration plan](docs/webgpu-migration.md).
+  [WebGPU status and testing](docs/webgpu-migration.md).
 - **Project:** [contributor guide](docs/development.md), which also covers the
   opt-in native [visual inspector](docs/development.md#native-diagnostics), and
   the [changelog](CHANGELOG.md).
@@ -147,8 +148,9 @@ production-ready.
 
 - **Windows:** the native SDL3 host is validated on D3D12 and Vulkan, including
   UI Automation, hosted chrome, and the opt-in WebGPU path.
-- **macOS:** the native SDL3/Metal host is validated. WebGPU has CI smoke and
-  compile-checked chrome, but physical macOS runs are pending. Development
+- **macOS:** the native SDL3/Metal host is validated. WebGPU has hosted CI and one
+  physical session on an Apple M1 covering occlusion, live resize and input; its
+  integrated title bar is only compile-checked. Development
   packages are ad-hoc signed; distribution signing and notarization remain
   application responsibilities.
 - **Linux (Wayland):** conditional native evidence from one NixOS/Mango machine,
@@ -156,8 +158,9 @@ production-ready.
   only. See the
   [NixOS/Mango validation report](docs/validation/linux-nixos-mangowc-2026-10-23.md).
 - **Browser:** the same `alicorn:ui` sources run on `js_wasm32` with WebGPU in
-  Chromium-family browsers over HTTPS or localhost. Firefox/Safari, native
-  menus, dialogs, close policy, and synchronous clipboard are not covered.
+  Chromium-family browsers over HTTPS or localhost, with keyboard input and the
+  user's appearance settings. Firefox/Safari, native menus, dialogs, close policy,
+  and synchronous clipboard are not covered.
 - **Accessibility:** an experimental AccessKit bridge serves Windows UI
   Automation and macOS accessibility. The maintainer physically checked
   Narrator/NVDA and VoiceOver interaction, editable controls, modal boundaries,

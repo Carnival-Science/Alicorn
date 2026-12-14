@@ -42,8 +42,8 @@ git -C vendor/alicorn rev-parse HEAD
 ```
 
 **Reduced archive.** It contains the public packages, examples, docs and build
-scripts without the maintainer tree. No release carries it yet: v0.2.4 predates
-it. Until the next release, sign in to GitHub and download the artifact from the
+scripts without the maintainer tree. v0.2.5 is the first release planned to carry
+it. Until then, sign in to GitHub and download the artifact from the
 latest successful
 [Consumer source distribution run](https://github.com/Carnival-Science/Alicorn/actions/workflows/consumer-distribution.yml?query=branch%3Amaster).
 GitHub wraps it in a ZIP and keeps it for 30 days; unzip it to get the two files
@@ -189,7 +189,7 @@ To build your own application for the browser, copy `build.sh` and
 Region caching and revisions are an optimization for a measured cost. Leave them
 until a profile asks for them.
 
-Then continue with [Application recipes](consumer-recipes.md), the
+Then continue with [component recipes](recipes.md), the
 [layout guide](layout.md), and the [public API reference](reference.md).
 
 ## Contributor setup

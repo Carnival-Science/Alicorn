@@ -6,7 +6,7 @@
 # and UI/host consumers opt into WGPU_SHARED=true plus wgpu_native.dll. The
 # shared build/test selection and the static packaging opt-out
 # (tools/build_native_release.sh) are both exercised by
-# .github/workflows/webgpu-macos.yml; see docs/webgpu-migration.md.
+# .github/workflows/webgpu-macos.yml; see docs/archive/webgpu-migration-journal.md.
 
 set -eu
 

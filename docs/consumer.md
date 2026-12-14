@@ -7,16 +7,16 @@ build/packaging helpers needed by an external Odin application. The full Git
 repository remains the contributor and maintainer environment.
 
 For the first-window path, start with [Getting Started](getting-started.md).
-For copyable controls and patterns, see [component authoring](consumer-component-authoring.md)
-and [consumer recipes](consumer-recipes.md). This page records the detailed
+For copyable controls and patterns, see [component authoring](component-authoring.md)
+and [recipes](recipes.md). This page records the detailed
 dependency, test, and packaging contracts. For supported entry points,
 historical compiler pins and upgrade guidance, see the [API compatibility
-policy](api-compatibility.md) and the [v0.3 migration notes](migrations/v0.3.0.md).
+policy](api-compatibility.md) and the [v0.2.5 migration notes](migrations/v0.2.5.md).
 
 For a released version, download the `alicorn-consumer-source-<revision>.tar.gz`
 asset and its `.sha256` file from the Alicorn GitHub release, verify the
 checksum, and extract the archive into your application's `vendor/` directory.
-The archive contains a top-level `alicorn/` directory, creating the expected
+v0.2.5 is the first release planned to carry it. The archive contains a top-level `alicorn/` directory, creating the expected
 `vendor/alicorn/` path. For example, on macOS or Linux:
 
 ```sh
@@ -26,13 +26,12 @@ tar -xzf alicorn-consumer-source-<revision>.tar.gz -C vendor
 
 On Windows, create `vendor` and run `tar -xzf
 alicorn-consumer-source-<revision>.tar.gz -C vendor` after verifying
-the checksum with `Get-FileHash -Algorithm SHA256`. The `master` workflow publishes
-the same archive as a short-lived Actions artifact. Until a release with the
-asset is published, download the artifact from the
-[Consumer source distribution workflow](https://github.com/Carnival-Science/Alicorn/actions/workflows/consumer-distribution.yml?query=branch%3Amaster);
-artifacts are retained for 30 days. Alicorn v0.2.4 predates this workflow and
-does not have the consumer archive asset. `CONSUMER-DISTRIBUTION.json` records
-the exact source revision and SHA-256 of every packaged source file.
+the checksum with `Get-FileHash -Algorithm SHA256`. For an unreleased revision, or
+until v0.2.5 is published, the
+[Consumer source distribution workflow](https://github.com/Carnival-Science/Alicorn/actions/workflows/consumer-distribution.yml?query=branch%3Amaster)
+keeps the same archive as an Actions artifact for 30 days.
+`CONSUMER-DISTRIBUTION.json` records the exact source revision and SHA-256 of
+every packaged source file.
 
 On macOS, verify a downloaded release asset with
 `shasum -a 256 -c alicorn-consumer-source-<revision>.tar.gz.sha256`; on Linux

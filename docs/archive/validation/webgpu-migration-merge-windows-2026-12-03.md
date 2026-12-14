@@ -98,7 +98,7 @@ Validation on the merged tree:
   visual check of waveform rendering, seeking, and play/pause on Vulkan on the
   RTX 2080 SUPER. D3D12 visual rendering, audible output, folder switching,
   resize, and idle shutdown remain unverified; details are in the
-  [Punks Windows follow-up](punks-webgpu-consumer-windows-2026-12-03.md).
+  [Punks Windows follow-up](../../validation/punks-webgpu-consumer-windows-2026-12-03.md).
 - All five hosted workflows passed on merged candidate `da334ba` (2026-12-03):
   Windows and macOS foundation, native packaging, browser Chromium feasibility,
   and icon reproducibility. See the
