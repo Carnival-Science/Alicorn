@@ -833,7 +833,8 @@ pick_font_for_grapheme :: proc(stack: Font_Stack, cluster: string) -> (picked: ^
 	return stack[0], false
 }
 
-@(private)
+// font_covers_grapheme reports whether one face maps every non-ignorable
+// scalar in `cluster`; this is the test Font_Stack selection applies.
 font_covers_grapheme :: proc(font: ^Font, cluster: string) -> bool {
 	if font == nil { return false }
 	byte_offset := 0
@@ -845,7 +846,7 @@ font_covers_grapheme :: proc(font: ^Font, cluster: string) -> bool {
 	return true
 }
 
-@(private)
+// font_coverage_ignorable reports the scalars a face need not map.
 font_coverage_ignorable :: proc(r: rune) -> bool {
 	switch {
 	case r == 0x00AD || r == 0x034F || r == 0x061C || r == 0x115F || r == 0x1160 || r == 0x17B4 || r == 0x17B5:
@@ -872,7 +873,6 @@ font_coverage_ignorable :: proc(r: rune) -> bool {
 	return false
 }
 
-@(private)
 grapheme_has_default_emoji_presentation :: proc(cluster: string) -> bool {
 	byte_offset := 0
 	for byte_offset < len(cluster) {
@@ -1430,6 +1430,19 @@ font_reset_variations :: proc(f: ^Font) {
 	if !f._has_fvar { return }
 	for i in 0..<len(f._axis_values) { f._axis_values[i] = 0 }
 	apply_mvar_metrics(f)
+}
+
+// font_cmap_ranges appends the inclusive codepoint ranges named by the face's
+// selected cmap subtable. It is a superset of the mapped codepoints (a format 4
+// segment can send an individual codepoint to .notdef), so it can rule a face
+// out without keeping its bytes, while font_lookup_glyph stays authoritative.
+font_cmap_ranges :: proc(f: ^Font, ranges: ^[dynamic][2]rune) {
+	for i in 0..<min(len(f._cmap.seg_start), len(f._cmap.seg_end)) {
+		append(ranges, [2]rune{rune(f._cmap.seg_start[i]), rune(f._cmap.seg_end[i])})
+	}
+	for group in f._cmap.groups {
+		append(ranges, [2]rune{rune(group.start_char), rune(group.end_char)})
+	}
 }
 
 // font_lookup_glyph returns the glyph ID for `codepoint`, or 0

@@ -95,16 +95,26 @@ Text_Engine :: struct {
 	font_face_ids_by_pointer: map[rawptr]Font_Face_ID,
 	fallback_faces_by_role: [3]Text_Font_Fallback_List,
 	font_families:         [dynamic]Text_Font_Family,
-	// Platform fallbacks can be resolved lazily. A host arms a loader before
-	// the first frame; shaping calls it once, synchronously, on the first run
-	// whose clusters no loaded face covers.
-	system_fallback_loader:    Text_System_Fallback_Loader,
-	system_fallback_context:   rawptr,
-	system_fallback_armed:     bool,
-	system_fallback_attempted: bool,
-	system_fallback_faces:     int,
-	system_fallback_ns:        u64,
-	system_fallback_fired_at:  time.Tick,
+	// Platform fallbacks are resolved per need. A host arms a resolver before
+	// the first frame; shaping asks it, synchronously, once for each grapheme
+	// cluster that no loaded face covers, or that wants color no loaded face
+	// draws.
+	system_fallback_resolver: Text_System_Fallback_Resolver,
+	system_fallback_release:  Text_System_Fallback_Release,
+	system_fallback_context:  rawptr,
+	system_fallback_asked:    map[u64]bool,
+	system_fallback_armed:    bool,
+	system_fallback_requests: int,
+	system_fallback_faces:    int,
+	// Time spent resolving, in total and for the longest single shaping pass.
+	system_fallback_ns:       u64,
+	system_fallback_max_ns:   u64,
+	system_fallback_fired_at: time.Tick,
+	// Platform faces occupy one region of each role's fallback list, ordered by
+	// the rank the host gave them. Faces registered before the resolver was
+	// armed stay ahead of the region; later application faces follow it.
+	platform_fallback_start: [3]int,
+	platform_fallback_ranks: [3][dynamic]u8,
 	font_file_bytes:      int,
 	next_font_file_id:    u32,
 	next_font_face_id:    u32,
@@ -116,7 +126,6 @@ Text_Engine :: struct {
 Text_Font_File :: struct {
 	id: Font_File_ID,
 	data: []u8,
-	hash: u64,
 }
 
 Text_Font_Face :: struct {
@@ -139,12 +148,35 @@ Text_Font_Family :: struct {
 	fallbacks: [dynamic]Font_Face_ID,
 }
 
-// Text_System_Fallback_Loader is the host-owned platform font resolver. It is
-// called at most once per Text_Engine, synchronously on the shaping thread, and
-// must not shape text or re-enter the text engine. `ctx` is the pointer the
-// host supplied when arming the loader. The return value is the number of
-// fallback faces added to the engine.
-Text_System_Fallback_Loader :: #type proc(ctx: rawptr) -> int
+// Text_System_Fallback_Request describes one grapheme cluster that shaping
+// could not satisfy. `cluster` is borrowed for the duration of the call.
+Text_System_Fallback_Request :: struct {
+	// .UI or .Monospace; Display text resolves through the .UI stack.
+	role:       Font_Role,
+	cluster:    string,
+	// The cluster asks for emoji presentation.
+	wants_color: bool,
+	// A loaded face already covers the cluster, so only a color face improves it.
+	covered:    bool,
+}
+
+// Text_System_Fallback_Resolver is the host-owned platform font resolver. It
+// runs synchronously on the shaping thread, must not shape text or re-enter the
+// text engine beyond registering faces with `engine`, and returns the number of
+// faces it added. A cluster is asked about once. `engine` is the one doing the
+// shaping and `ctx` is the pointer the host supplied when arming the resolver.
+Text_System_Fallback_Resolver :: #type proc(
+	ctx: rawptr,
+	engine: ^Text_Engine,
+	request: Text_System_Fallback_Request,
+) -> int
+
+// Text_System_Fallback_Release frees the resolver context with the engine.
+Text_System_Fallback_Release :: #type proc(ctx: rawptr)
+
+// The record of clusters already asked about is bounded; it is cleared when
+// full, which costs the resolver a repeated lookup and nothing else.
+TEXT_SYSTEM_FALLBACK_MEMO_LIMIT :: 8192
 
 Text_Font_Source :: enum u8 {
 	Primary,
@@ -309,6 +341,12 @@ new_text_engine :: proc(name := "unconfigured", available := false, allocator :=
 		Text_Font_Fallback_List{ids=make([dynamic]Font_Face_ID, 0, 4, allocator)},
 	},
 	font_families=make([dynamic]Text_Font_Family, 0, 4, allocator),
+		system_fallback_asked=make(map[u64]bool, allocator=allocator),
+		platform_fallback_ranks={
+			make([dynamic]u8, 0, 4, allocator),
+			make([dynamic]u8, 0, 4, allocator),
+			make([dynamic]u8, 0, 4, allocator),
+		},
 		next_font_file_id=1,
 		next_font_face_id=1,
 	}
@@ -328,31 +366,17 @@ text_engine_allocate_font_face_id :: proc(engine: ^Text_Engine) -> Font_Face_ID 
 	return id
 }
 
-text_font_bytes_hash :: proc(data: []u8) -> u64 {
-	h: u64 = 0xCBF29CE484222325
-	for b in data {
-		h ~= u64(b)
-		h *= 0x100000001B3
-	}
-	return h
-}
-
-text_font_bytes_equal :: proc(a, b: []u8) -> bool {
-	if len(a) != len(b) { return false }
-	for i in 0..<len(a) { if a[i] != b[i] { return false } }
-	return true
-}
-
 // text_engine_font_file_load_bytes retains one bounded, deduplicated copy of
 // an SFNT/TTC file. The input remains application-owned and can be discarded
 // after this call. The backing bytes live until Runtime destruction so every
 // parsed collection face keeps a valid source buffer.
 text_engine_font_file_load_bytes :: proc(engine: ^Text_Engine, data: []u8) -> Font_File_ID {
 	if engine == nil || len(data) == 0 || len(data) > FONT_FACE_FILE_BYTE_LIMIT { return 0 }
-	hash := text_font_bytes_hash(data)
+	// Compare lengths, then memory. Hashing a multi-megabyte face byte by byte
+	// cost several times more than reading it.
 	for id in engine.font_file_order {
 		file, found := engine.font_files[id]
-		if found && file != nil && file.hash == hash && text_font_bytes_equal(file.data, data) {
+		if found && file != nil && len(file.data) == len(data) && mem.compare(file.data, data) == 0 {
 			return id
 		}
 	}
@@ -374,7 +398,7 @@ text_engine_font_file_load_bytes :: proc(engine: ^Text_Engine, data: []u8) -> Fo
 		delete(copy_data, engine.allocator)
 		return 0
 	}
-	file^ = Text_Font_File{id=id, data=copy_data, hash=hash}
+	file^ = Text_Font_File{id=id, data=copy_data}
 	engine.font_files[id] = file
 	append(&engine.font_file_order, id)
 	engine.font_file_bytes += len(copy_data)
@@ -498,6 +522,7 @@ text_engine_font_face_add_fallback :: proc(
 	if prepend {
 		for i := len(ids^)-1; i > 0; i -= 1 { ids^[i] = ids^[i-1] }
 		ids^[0] = id
+		engine.platform_fallback_start[index] += 1
 	}
 	engine.font_fallback_generation[index] += 1
 	if engine.font_fallback_generation[index] == 0 { engine.font_fallback_generation[index] = 1 }
@@ -556,35 +581,146 @@ text_engine_font_stack :: proc(engine: ^Text_Engine, role: Font_Role, allocator 
 	return stack[:]
 }
 
-// text_engine_arm_system_fallback_loader defers platform fallback discovery
-// until shaping misses a face. The loader runs at most once; a miss that no
-// platform face resolves is terminal because repeating the synchronous query
-// for every later run would charge the same cost again.
-text_engine_arm_system_fallback_loader :: proc(
+// text_engine_font_face_add_platform_fallback registers a face the armed
+// resolver chose. A lower rank is searched first, whatever order the faces
+// arrived in, so shared codepoints resolve the same way however the text that
+// needed them was ordered. It does not invalidate the application: the resolver
+// calls it while shaping.
+text_engine_font_face_add_platform_fallback :: proc(
 	engine: ^Text_Engine,
-	ctx: rawptr,
-	loader: Text_System_Fallback_Loader,
+	role: Font_Role,
+	id: Font_Face_ID,
+	rank: u8,
 ) -> bool {
-	if engine == nil || loader == nil { return false }
-	engine.system_fallback_loader = loader
-	engine.system_fallback_context = ctx
-	engine.system_fallback_armed = true
-	engine.system_fallback_attempted = false
+	if engine == nil || !engine.system_fallback_armed || id == 0 { return false }
+	face, found := text_engine_font_face(engine, id)
+	if !found || face == nil { return false }
+	primary, primary_loaded := text_engine_font(engine, role)
+	if primary_loaded && primary == &face.font { return false }
+	index := text_font_role_index(role)
+	ids := &engine.fallback_faces_by_role[index].ids
+	for prior in ids^ {
+		if prior == id { return false }
+	}
+	ranks := &engine.platform_fallback_ranks[index]
+	at := 0
+	for at < len(ranks^) && ranks[at] <= rank { at += 1 }
+	// Inserting ahead of a loaded face can change text that already resolved.
+	reorders := at < len(ranks^)
+	inject_at(ids, engine.platform_fallback_start[index]+at, id)
+	inject_at(ranks, at, rank)
+	engine.font_fallback_generation[index] += 1
+	if engine.font_fallback_generation[index] == 0 { engine.font_fallback_generation[index] = 1 }
+	if reorders {
+		engine.font_preferred_fallback_generation[index] += 1
+		if engine.font_preferred_fallback_generation[index] == 0 {
+			engine.font_preferred_fallback_generation[index] = 1
+		}
+	}
 	return true
 }
 
-// text_engine_system_fallback_load runs the armed loader once and records the
-// synchronous cost. It is called from shaping, so the caller owns the
-// resulting interactive latency; there is no background timer or worker.
-text_engine_system_fallback_load :: proc(engine: ^Text_Engine) -> int {
-	if engine == nil || !engine.system_fallback_armed || engine.system_fallback_attempted { return 0 }
-	engine.system_fallback_attempted = true
-	started := time.tick_now()
-	added := engine.system_fallback_loader(engine.system_fallback_context)
-	engine.system_fallback_ns = u64(time.duration_nanoseconds(time.tick_since(started)))
-	engine.system_fallback_faces = added
-	if added > 0 { engine.system_fallback_fired_at = started }
-	return added
+// text_engine_arm_system_fallback_resolver resolves platform fallback faces as
+// text needs them. The resolver runs on the shaping thread and the runtime
+// records its cost; nothing is loaded or scheduled while idle. `release`, when
+// given, runs once when the engine is destroyed or the resolver is replaced.
+text_engine_arm_system_fallback_resolver :: proc(
+	engine: ^Text_Engine,
+	ctx: rawptr,
+	resolver: Text_System_Fallback_Resolver,
+	release: Text_System_Fallback_Release = nil,
+) -> bool {
+	if engine == nil || resolver == nil { return false }
+	if engine.system_fallback_release != nil { engine.system_fallback_release(engine.system_fallback_context) }
+	engine.system_fallback_resolver = resolver
+	engine.system_fallback_release = release
+	engine.system_fallback_context = ctx
+	engine.system_fallback_armed = true
+	clear(&engine.system_fallback_asked)
+	for i in 0..<len(engine.fallback_faces_by_role) {
+		engine.platform_fallback_start[i] = len(engine.fallback_faces_by_role[i].ids)
+		clear(&engine.platform_fallback_ranks[i])
+	}
+	return true
+}
+
+@(private)
+text_cluster_wants_color :: proc(cluster: string) -> bool {
+	if strings.contains_rune(cluster, 0xFE0E) { return false }
+	return strings.contains_rune(cluster, 0xFE0F) || runa.grapheme_has_default_emoji_presentation(cluster)
+}
+
+@(private)
+text_value_may_want_color :: proc(value: string) -> bool {
+	for i in 0..<len(value) {
+		if value[i] < utf8.RUNE_SELF { continue }
+		return strings.contains_rune(value, 0xFE0F) || runa.grapheme_has_default_emoji_presentation(value)
+	}
+	return false
+}
+
+@(private)
+text_font_draws_cluster_in_color :: proc(font: ^runa.Font, cluster: string) -> bool {
+	if runa.font_has_color_glyphs(font) { return true }
+	base, _ := utf8.decode_rune_in_string(cluster)
+	return runa.font_has_color_layers(font, runa.font_lookup_glyph(font, base))
+}
+
+// text_engine_request_system_fallbacks asks the armed resolver about every
+// cluster of one shaped value that the stack cannot satisfy, and returns how
+// many faces it added. The caller reshapes when that is not zero.
+@(private)
+text_engine_request_system_fallbacks :: proc(
+	engine: ^Text_Engine,
+	role: Font_Role,
+	stack: []^runa.Font,
+	value: string,
+	unresolved: bool,
+) -> (added: int) {
+	if engine.system_fallback_resolver == nil { return }
+	if !unresolved && !text_value_may_want_color(value) { return }
+	request_role := Font_Role.UI if role == .Display else role
+	started: time.Tick
+	iter := runa.grapheme_iter_make(value)
+	for {
+		lo, hi, more := runa.grapheme_iter_next(&iter)
+		if !more { break }
+		cluster := value[lo:hi]
+		first, _ := utf8.decode_rune_in_string(cluster)
+		// Line and tab controls never draw, so no face is wanted for them.
+		if unicode.is_control(first) || first == 0x2028 || first == 0x2029 { continue }
+		wants_color := text_cluster_wants_color(cluster)
+		covered, in_color := false, false
+		for font in stack {
+			if !runa.font_covers_grapheme(font, cluster) { continue }
+			covered = true
+			if !wants_color { break }
+			if text_font_draws_cluster_in_color(font, cluster) {
+				in_color = true
+				break
+			}
+		}
+		if covered && (!wants_color || in_color) { continue }
+		key := hash_mix(hash_string(cluster), u64(request_role))
+		if key in engine.system_fallback_asked { continue }
+		if len(engine.system_fallback_asked) >= TEXT_SYSTEM_FALLBACK_MEMO_LIMIT { clear(&engine.system_fallback_asked) }
+		engine.system_fallback_asked[key] = true
+		if started == (time.Tick{}) { started = time.tick_now() }
+		engine.system_fallback_requests += 1
+		added += engine.system_fallback_resolver(engine.system_fallback_context, engine, Text_System_Fallback_Request{
+			role=request_role, cluster=cluster, wants_color=wants_color, covered=covered,
+		})
+	}
+	if started != (time.Tick{}) {
+		elapsed := u64(time.duration_nanoseconds(time.tick_since(started)))
+		engine.system_fallback_ns += elapsed
+		engine.system_fallback_max_ns = max(engine.system_fallback_max_ns, elapsed)
+	}
+	if added > 0 {
+		engine.system_fallback_faces += added
+		if engine.system_fallback_fired_at == (time.Tick{}) { engine.system_fallback_fired_at = started }
+	}
+	return
 }
 
 text_engine_registered_font_file_count :: proc(engine: ^Text_Engine) -> int {
@@ -954,6 +1090,9 @@ text_engine_load_fallback_font_role :: proc(engine: ^Text_Engine, role: Font_Rol
 }
 
 text_engine_destroy :: proc(engine: ^Text_Engine) {
+	if engine.system_fallback_release != nil { engine.system_fallback_release(engine.system_fallback_context) }
+	delete(engine.system_fallback_asked)
+	for ranks in engine.platform_fallback_ranks { delete(ranks) }
 	if engine.cache_initialized {
 		runa.cache_destroy(&engine.cache)
 	}
@@ -1398,10 +1537,10 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 	opts := runa.Paragraph_Opts{size=size, direction=.Auto, align=.Start, max_width=wrap_width, features=features}
 	opts.font_style_spans = resolved_style_spans[:]
 	lines: []runa.Line
-	// A lazily armed platform fallback stack is resolved on the first run that
-	// no loaded face covers, then the run is shaped once more against the
-	// widened stack. A host that loads platform faces eagerly leaves the loader
-	// unarmed and this loop runs exactly once.
+	// An armed resolver is asked for faces for the clusters this stack cannot
+	// satisfy, then the run is shaped once more against the widened stack. A
+	// host that loads platform faces eagerly leaves it unarmed and this loop
+	// runs exactly once.
 	for attempt in 0..=1 {
 		_ = text_engine_apply_font_weight(font, text_engine_role_weight_axis_for_font(engine, font_role, font), resolved_font_weight)
 		for candidate in font_stack_storage[1:] {
@@ -1415,8 +1554,9 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 		lines, err = runa.layout_paragraph(normalized_value, opts, &engine.cache, allocator=allocator)
 		context.temp_allocator = previous_temp_allocator
 		if err != .None { return }
-		if attempt == 1 || !text_lines_have_unresolved_fallback(lines) { break }
-		if text_engine_system_fallback_load(engine) == 0 { break }
+		if attempt == 1 || text_engine_request_system_fallbacks(
+			engine, font_role, font_stack_storage, normalized_value, text_lines_have_unresolved_fallback(lines),
+		) == 0 { break }
 		for i := 0; i < len(lines); i += 1 { runa.line_destroy(&lines[i], allocator) }
 		delete(lines, allocator)
 		for candidate in font_stack_storage { runa.font_reset_variations(candidate) }

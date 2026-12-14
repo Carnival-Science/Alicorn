@@ -1,5 +1,6 @@
 package alicorn_emoji
 
+import "core:mem"
 import "core:testing"
 import alicorn "../runtime"
 import runa "../third_party/Runa"
@@ -9,13 +10,17 @@ Emoji_Test_Sequence :: struct {
 	base: rune,
 }
 
+emoji_bytes_match :: proc(data: []u8) -> bool {
+	return len(data) == len(TWEMOJI_FONT_DATA) && mem.compare(data, TWEMOJI_FONT_DATA) == 0
+}
+
 emoji_twemoji_face_id :: proc(rt: ^alicorn.Runtime) -> alicorn.Font_Face_ID {
 	if rt == nil { return 0 }
 	for id in rt.text_engine.font_face_order {
 		face, found := alicorn.text_engine_font_face(&rt.text_engine, id)
 		if !found || face == nil || face.file == 0 { continue }
 		font_file, file_found := rt.text_engine.font_files[face.file]
-		if file_found && font_file.hash == alicorn.text_font_bytes_hash(TWEMOJI_FONT_DATA) { return id }
+		if file_found && emoji_bytes_match(font_file.data) { return id }
 	}
 	return 0
 }
@@ -45,7 +50,7 @@ test_twemoji_fallback_is_opt_in_idempotent_and_preferred :: proc(t: ^testing.T) 
 		face, found := alicorn.text_engine_font_face(&rt.text_engine, id)
 		if found && face != nil && face.file != 0 {
 			font_file, file_found := rt.text_engine.font_files[face.file]
-			if file_found && font_file.hash == alicorn.text_font_bytes_hash(TWEMOJI_FONT_DATA) { face_id = id; break }
+			if file_found && emoji_bytes_match(font_file.data) { face_id = id; break }
 		}
 	}
 	face, face_found := alicorn.text_engine_font_face(&rt.text_engine, face_id)

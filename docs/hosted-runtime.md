@@ -55,8 +55,9 @@ same hook as `on_after_frame`.
 
 Desktop font initialization is part of the same parity contract. `ui.run` and
 the hosted SDL3/WebGPU `ui/webgpu.run` install the canonical stack through
-`alicorn:host/fonts` (`load_default_fonts`): bundled Atkinson faces first, then
-the bounded platform/DirectWrite fallbacks. A host that creates
+`alicorn:host/fonts` (`load_default_fonts`): bundled Atkinson faces at once, and
+the platform/DirectWrite fallbacks [as text needs
+them](unicode-font-fallback.md#platform-fallbacks-load-per-need). A host that creates
 `Hosted_Runtime` directly owns this step; calling only
 `text_engine_load_default_fonts` leaves the runtime without system fallbacks and
 will resolve CJK, emoji, and symbols differently from the SDL_GPU reference.

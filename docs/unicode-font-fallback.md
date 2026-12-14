@@ -26,25 +26,59 @@ retained run for that role is reshaped: an existing lower-priority fallback may
 have resolved a cluster that the newly preferred face should now own. Normal
 font replacement still uses the existing full font generation.
 
-On Windows, native startup uses DirectWrite `IDWriteFontFallback::MapCharacters`
-to resolve a bounded set of locale-aware CJK, Arabic, and emoji samples. The
-mapped local SFNT/TTC faces are copied into the Runtime and made available to
-both UI and monospace roles. This deliberately avoids font discovery and file
-I/O during typing, scrolling, and IME composition. It accepts only DirectWrite
-local-file loaders; remote/cloud-backed mappings are skipped so copying a face
-cannot trigger a synchronous font download. Mappings whose DirectWrite em
-scale is not 1 are also skipped because the current face-stack API does not yet
-carry per-face scaling. The provider is a startup-seeded fallback stack, not a
-general asynchronous resolver for arbitrary later scripts or document
-languages.
+## Platform fallbacks load per need
+
+Desktop hosts read a platform face the first time some text needs it. Startup
+reads the bundled faces only, and an application whose text they cover never
+reads a system font.
 
 The seeding lives in `alicorn:host/fonts`; `load_default_fonts` is the single
-entry point that installs bundled defaults and then the optional platform
-fallbacks. The SDL_GPU reference host, `ui.run`'s native path, and the hosted
-SDL3/WebGPU path (`ui/webgpu.run`) all call it, so both desktop backends load an
-identical stack. The browser `ui/webgpu.run` path still loads bundled defaults
-only: a browser cannot read local font files, and a DOM/network font source is a
-separate feature.
+entry point that installs the bundled faces and arms per-need resolution. The
+SDL_GPU reference host, `ui.run`'s native path, and the hosted SDL3/WebGPU path
+(`ui/webgpu.run`) all call it, so both desktop backends resolve text the same
+way. The browser `ui/webgpu.run` path loads bundled defaults only: a browser
+cannot read local font files, and a DOM/network font source is a separate
+feature.
+
+When shaping finds a grapheme cluster that no loaded face covers, or an
+emoji-presentation cluster that no loaded color face draws, the host loads the
+first candidate that covers it and the run is shaped again in the same call.
+Text therefore measures correctly the first time it appears, in labels, text
+fields and IME preedit alike. Each cluster is asked about once; a face that
+cannot be read or parsed is not tried again.
+
+| Platform | Candidates, in rank order |
+| --- | --- |
+| Windows | Segoe UI (`.UI`) or Consolas (`.Monospace`); DirectWrite's face for the user's Han locale, then Japanese, Simplified Chinese, Traditional Chinese, Korean, Arabic and emoji samples; Noto Sans JP (`.UI`), where installed |
+| macOS | SF NS (`.UI`), SF NS Mono (`.Monospace`) |
+| Linux | Fontconfig's `sans-serif` (`.UI`) and `monospace` faces covering the UI arrows; Fontconfig is not queried until first need |
+
+Faces sit in the font stack in this rank order whichever text arrived first.
+Two are loaded ahead of the face a cluster asked for, so that shared characters
+do not change face later: the role's general face, and, for Han text, the face
+with the user's preferred Han forms. A face that does have to be inserted ahead
+of a loaded one marks that role's resolved runs for reshaping.
+
+Faces registered before the resolver is armed (for example from
+`on_initialize`) stay ahead of the platform faces; later application faces
+follow them, and `prepend=true` still puts a face first.
+
+The load is synchronous on the shaping thread, so the first text that needs a
+large face costs one long frame (see the
+[measurements](benchmarks/font-fallback-per-need-2026-12-14.md)). An application
+whose first screen is known to need them can pay at startup instead by calling
+`load_system_fallback_fonts(rt)` from `on_initialize`, or by passing `.Eager` to
+`load_default_fonts` in its own host.
+
+On Windows the mapping accepts only DirectWrite local-file loaders;
+remote/cloud-backed mappings are skipped so copying a face cannot trigger a
+synchronous font download. Mappings whose DirectWrite em scale is not 1 are also
+skipped, because the current face-stack API does not yet carry per-face scaling.
+This is a bounded candidate list, not a
+general resolver for arbitrary later scripts or document languages.
+
+macOS and Linux have no CJK or emoji system fallback: those characters render as
+`.notdef` unless the application supplies a face.
 
 ## Optional deterministic color emoji
 
@@ -155,15 +189,20 @@ glyph ID, and raster size so bitmap strikes and vector glyphs cannot collide.
 - Alicorn tests cover targeted refresh when registered fallback coverage is
   added. Windows native tests verify DirectWrite CJK selection and color emoji
   atlas output when the OS provides a compatible COLR face.
-- `host/fonts` tests verify that both desktop host initializations build the
-  same face stack and resolve U+22EF to the same face and glyph (or record
-  unresolved `.notdef` coverage when the machine has no covering system face).
+- `host/fonts` tests verify per-need loading over repository fonts on every
+  platform (nothing read for covered text, rank order independent of text order,
+  one request per uncovered cluster, color presentation, first-frame layout and
+  IME preedit), and that on the running machine per need covers what the eager
+  stack covers.
+- They also verify that both desktop host initializations build the same face
+  stack and resolve U+22EF to the same face and glyph (or record unresolved
+  `.notdef` coverage when the machine has no covering system face).
   Runtime tests pin the inspector's `faces=`/`unresolved=` and fallback-glyph
   provenance, and the icon tests pin the font-independent `More_Horizontal`
   control.
 - Native Windows launch/build and visual checks still need to be recorded on
   supported Windows versions. Verify the emoji RGBA colors, alpha, syntax-color
   interaction, wrapping, caret/source-byte behavior, and detached windows.
-- CoreText and Fontconfig provider support, document-language-aware Han
+- CoreText discovery on macOS, script-aware Fontconfig queries on Linux, document-language-aware Han
   preference, dynamic asynchronous lookup, non-unit DirectWrite scaling, and
   `sbix`/`CBDT`/`CBLC` rasterization remain follow-up work.

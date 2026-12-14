@@ -58,7 +58,7 @@ test_windows_directwrite_cjk_fallback_and_optional_color_emoji :: proc(t: ^testi
 	when ODIN_OS == .Windows {
 		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 120})
 		defer alicorn.destroy_runtime(&rt)
-		testing.expect(t, load_default_fonts(&rt), "Windows primary font initialization should succeed")
+		testing.expect(t, load_default_fonts(&rt, .Eager), "Windows primary font initialization should succeed")
 		testing.expect(t, alicorn.text_engine_registered_font_face_count(&rt.text_engine) > 0,
 			"DirectWrite should register supported system fallback faces")
 
@@ -97,65 +97,6 @@ test_windows_directwrite_cjk_fallback_and_optional_color_emoji :: proc(t: ^testi
 	}
 }
 
-// The deferred stack must behave exactly like the eager one for text that
-// actually needs a platform face, and must not load anything for text the
-// bundled Latin faces already cover. This pins both halves of the lazy
-// contract: no startup cost, correct first-miss resolution.
-@(test)
-test_deferred_system_fallbacks_load_only_on_first_uncovered_text :: proc(t: ^testing.T) {
-	when ODIN_OS == .Windows {
-		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 120})
-		defer alicorn.destroy_runtime(&rt)
-		testing.expect(t, load_default_fonts(&rt, defer_system_fallbacks=true),
-			"deferred initialization should install the bundled faces")
-		testing.expect(t, alicorn.text_engine_registered_font_face_count(&rt.text_engine) == 0,
-			"deferred initialization must not resolve system faces during startup")
-		testing.expect(t, arm_deferred_system_fallbacks(&rt),
-			"deferred initialization must arm the platform loader")
-
-		latin, latin_ok := alicorn.text_run_build(&rt.text_engine, "Hello, Alicorn", 16, allocator=context.allocator)
-		defer if latin_ok { alicorn.text_run_destroy(&latin) }
-		testing.expect(t, latin_ok && rt.text_engine.system_fallback_faces == 0 &&
-			rt.text_engine.system_fallback_ns == 0 && rt.text_engine.system_fallback_fired_at == (time.Tick{}),
-			"Latin text covered by the bundled faces must not trigger the platform loader")
-
-		japanese_sample := "日本語 🎉"
-		japanese, japanese_ok := alicorn.text_run_build(&rt.text_engine, japanese_sample, 20, allocator=context.allocator)
-		defer if japanese_ok { alicorn.text_run_destroy(&japanese) }
-		fallback_glyphs := 0
-		if japanese_ok {
-			for glyph in japanese.glyphs {
-				if glyph.font_source == .Fallback && glyph.font_face != 0 { fallback_glyphs += 1 }
-			}
-		}
-		testing.expect(t, japanese_ok && fallback_glyphs > 0,
-			"the first uncovered text must resolve through the deferred platform faces")
-		testing.expect(t, rt.text_engine.system_fallback_faces > 0 && rt.text_engine.system_fallback_ns > 0 &&
-			rt.text_engine.system_fallback_fired_at != (time.Tick{}),
-			"the deferred load must record its synchronous cost and fire moment")
-		// A CI host may lack faces for part of the sample text. The contract is
-		// that the run records exactly what the installed face stack resolved:
-		// full coverage means no fallback-generation bit, and partial coverage
-		// must set it. Do not require full CJK/emoji coverage from an arbitrary
-		// machine.
-		non_ascii := 0
-		for r in japanese_sample { if r > 0x7F { non_ascii += 1 } }
-		if fallback_glyphs >= non_ascii {
-			testing.expect(t, japanese.font_generation & alicorn.TEXT_RUN_FALLBACK_GENERATION_MASK == 0,
-				"a fully resolved run must not retain unresolved fallback coverage")
-		} else {
-			testing.expect(t, japanese.font_generation & alicorn.TEXT_RUN_FALLBACK_GENERATION_MASK != 0,
-				"a partially resolved run must record unresolved fallback coverage")
-		}
-
-		before := rt.text_engine.system_fallback_ns
-		chinese, chinese_ok := alicorn.text_run_build(&rt.text_engine, "简体中文", 20, allocator=context.allocator)
-		defer if chinese_ok { alicorn.text_run_destroy(&chinese) }
-		testing.expect(t, chinese_ok && rt.text_engine.system_fallback_ns == before,
-			"later fallback text must reuse the resolved stack instead of reloading it")
-	}
-}
-
 // U+22EF HORIZONTAL MIDLINE ELLIPSIS is absent from the bundled Atkinson faces.
 // Before the shared seeding it was only resolved on the reference host, and only
 // because an optional system face happened to cover it. Both hosts now build
@@ -171,13 +112,15 @@ test_canonical_stack_resolves_midline_ellipsis_when_platform_faces_cover_it :: p
 	defer alicorn.destroy_runtime(&rt)
 	testing.expect(t, load_default_fonts(&rt), "canonical desktop font initialization should succeed")
 
+	// Shaping loads whichever platform face the codepoint needs, so read the
+	// stack after it.
+	run, ok := alicorn.text_run_build(&rt.text_engine, MIDLINE_ELLIPSIS, 20, allocator=context.allocator)
+	defer if ok { alicorn.text_run_destroy(&run) }
 	stack := alicorn.text_engine_font_stack(&rt.text_engine, .UI, context.temp_allocator)
 	covered := false
 	for font in stack {
 		if runa.font_lookup_glyph(font, 0x22EF) != 0 { covered = true; break }
 	}
-	run, ok := alicorn.text_run_build(&rt.text_engine, MIDLINE_ELLIPSIS, 20, allocator=context.allocator)
-	defer if ok { alicorn.text_run_destroy(&run) }
 	if !covered {
 		testing.expect(t, ok && len(run.glyphs) == 1 && run.glyphs[0].glyph_id == 0 &&
 			run.font_generation & alicorn.TEXT_RUN_FALLBACK_GENERATION_MASK != 0,

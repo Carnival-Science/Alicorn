@@ -7,6 +7,7 @@ import "core:strings"
 import win "core:sys/windows"
 import "core:unicode/utf8"
 import alicorn "../../runtime"
+import runa "../../third_party/Runa"
 
 foreign import alicorn_dwrite "system:Dwrite.lib"
 foreign alicorn_dwrite {
@@ -218,9 +219,18 @@ win32_dwrite_locale_reading_direction :: proc(locale: string) -> i32 {
 }
 
 win32_dwrite_load_face_bytes :: proc(fallback: rawptr, sample: string, locale_name: string) -> (data: []u8, face_index: int, ok: bool) {
+	mapped_font := win32_dwrite_map_font(fallback, sample, locale_name)
+	if mapped_font == nil { return }
+	defer { win32_dwrite_release(mapped_font) }
+	return win32_dwrite_font_bytes(mapped_font)
+}
+
+// win32_dwrite_map_font returns the IDWriteFont the system fallback would use
+// for one sample, without reading its file. The caller releases it.
+win32_dwrite_map_font :: proc(fallback: rawptr, sample: string, locale_name: string) -> rawptr {
 	text := win32_dwrite_utf16(sample)
 	locale := win32_dwrite_utf16_locale(locale_name)
-	if len(text) == 0 { return }
+	if len(text) == 0 { return nil }
 	source_vtable := [?]rawptr{
 		transmute(rawptr)win32_dwrite_source_query_interface,
 		transmute(rawptr)win32_dwrite_source_add_ref,
@@ -241,16 +251,21 @@ win32_dwrite_load_face_bytes :: proc(fallback: rawptr, sample: string, locale_na
 	map_result := map_characters(fallback, rawptr(&source), 0, u32(len(text)), nil, nil, 400, 0, 5, &mapped_length, &mapped_font, &scale)
 	if !win32_dwrite_succeeded(map_result) || mapped_font == nil || mapped_length != u32(len(text)) {
 		if mapped_font != nil { win32_dwrite_release(mapped_font) }
-		return
+		return nil
 	}
 	// The retained face stack has no per-face em-scale field yet. Refuse
 	// non-unit DirectWrite mappings rather than silently producing incorrect
 	// glyph size and line metrics.
 	if scale < 0.999 || scale > 1.001 {
 		win32_dwrite_release(mapped_font)
-		return
+		return nil
 	}
-	defer { win32_dwrite_release(mapped_font) }
+	return mapped_font
+}
+
+// win32_dwrite_font_bytes reads the whole local file behind a mapped font into
+// the temp allocator.
+win32_dwrite_font_bytes :: proc(mapped_font: rawptr) -> (data: []u8, face_index: int, ok: bool) {
 	// IDWriteFont has 11 methods after IUnknown; CreateFontFace is slot 13.
 	create_face := transmute(Win32_DWrite_Font_Create_Face)(win32_dwrite_method(mapped_font, 13))
 	font_face: rawptr
@@ -325,22 +340,27 @@ win32_dwrite_load_face_bytes :: proc(fallback: rawptr, sample: string, locale_na
 	return
 }
 
-// Resolve a small locale-aware set during startup. This avoids loading fonts or
-// synchronously querying DirectWrite from typing, scrolling, or composition.
-// Each mapping is for a complete UTF-16 sample; Runa still performs cluster-
-// atomic cmap selection over the resulting immutable face stack.
-load_directwrite_fallback_faces :: proc(rt: ^alicorn.Runtime) -> int {
+win32_dwrite_system_fallback :: proc() -> rawptr {
 	factory: rawptr
 	factory_iid := WIN32_DWRITE_FACTORY2_IID
-	if !win32_dwrite_succeeded(DWriteCreateFactory(0, &factory_iid, &factory)) || factory == nil { return 0 }
+	if !win32_dwrite_succeeded(DWriteCreateFactory(0, &factory_iid, &factory)) || factory == nil { return nil }
 	defer { win32_dwrite_release(factory) }
 	get_fallback := transmute(Win32_DWrite_Get_System_Font_Fallback)(win32_dwrite_method(factory, 26))
 	fallback: rawptr
-	if !win32_dwrite_succeeded(get_fallback(factory, &fallback)) || fallback == nil { return 0 }
+	if !win32_dwrite_succeeded(get_fallback(factory, &fallback)) { return nil }
+	return fallback
+}
+
+// The whole locale-aware set at once, for hosts that load eagerly. Each mapping
+// is for a complete UTF-16 sample; Runa still performs cluster-atomic cmap
+// selection over the resulting immutable face stack.
+load_directwrite_fallback_faces :: proc(rt: ^alicorn.Runtime) -> int {
+	fallback := win32_dwrite_system_fallback()
+	if fallback == nil { return 0 }
 	defer { win32_dwrite_release(fallback) }
 	loaded_faces := 0
 	for sample in win32_dwrite_localized_samples() {
-	font_bytes, face_index, ok := win32_dwrite_load_face_bytes(fallback, sample.text, sample.locale)
+		font_bytes, face_index, ok := win32_dwrite_load_face_bytes(fallback, sample.text, sample.locale)
 		if !ok { continue }
 		file := alicorn.font_file_load_bytes(rt, font_bytes)
 		delete(font_bytes, context.temp_allocator)
@@ -352,4 +372,62 @@ load_directwrite_fallback_faces :: proc(rt: ^alicorn.Runtime) -> int {
 		if added_ui || added_monospace { loaded_faces += 1 }
 	}
 	return loaded_faces
+}
+
+// The per-need candidates: the general UI and monospace faces, then the same
+// locale-aware samples as the eager set, then the Japanese UI face.
+windows_fallback_candidates :: proc(list: ^[dynamic]Fallback_Candidate) {
+	append(list,
+		Fallback_Candidate{rank=0, roles={.UI}, general=true, path="C:/Windows/Fonts/segoeui.ttf"},
+		Fallback_Candidate{rank=0, roles={.Monospace}, general=true, path=monospace_fallback_font_path()},
+	)
+	rank := u8(1)
+	for sample, index in win32_dwrite_localized_samples() {
+		append(list, Fallback_Candidate{
+			rank=rank, roles={.UI, .Monospace}, sample=sample.text, locale=sample.locale,
+			// The first sample carries the user's preferred Han locale.
+			preferred_han=index == 0,
+			color=sample.text == "🎉" || sample.text == "❤️" || sample.text == "👍🏽" ||
+				sample.text == "👩‍💻" || sample.text == "🇯🇵",
+		})
+		rank += 1
+	}
+	append(list, Fallback_Candidate{rank=rank, roles={.UI}, path="C:/Windows/Fonts/NotoSansJP-VF.ttf"})
+}
+
+// IDWriteFont::HasCharacter answers coverage without reading the font file.
+Win32_DWrite_Font_Has_Character :: proc "system" (self: rawptr, codepoint: u32, exists: ^win.BOOL) -> win.HRESULT
+
+// windows_fallback_map asks DirectWrite, once per candidate, which font its
+// sample maps to.
+windows_fallback_map :: proc(candidate: ^Fallback_Candidate) -> bool {
+	if candidate.native != nil { return true }
+	fallback := win32_dwrite_system_fallback()
+	if fallback != nil {
+		defer { win32_dwrite_release(fallback) }
+		candidate.native = win32_dwrite_map_font(fallback, candidate.sample, candidate.locale)
+	}
+	if candidate.native == nil { candidate.status = .Unavailable }
+	return candidate.native != nil
+}
+
+windows_fallback_covers :: proc(candidate: ^Fallback_Candidate, cluster: string) -> bool {
+	if !windows_fallback_map(candidate) { return false }
+	has_character := transmute(Win32_DWrite_Font_Has_Character)(win32_dwrite_method(candidate.native, 12))
+	for r in cluster {
+		if runa.font_coverage_ignorable(r) { continue }
+		exists: win.BOOL
+		if !win32_dwrite_succeeded(has_character(candidate.native, u32(r), &exists)) || !bool(exists) { return false }
+	}
+	return true
+}
+
+windows_fallback_bytes :: proc(candidate: ^Fallback_Candidate) -> (data: []u8, face_index: int, ok: bool) {
+	if !windows_fallback_map(candidate) { return }
+	return win32_dwrite_font_bytes(candidate.native)
+}
+
+windows_fallback_release :: proc(candidate: ^Fallback_Candidate) {
+	win32_dwrite_release(candidate.native)
+	candidate.native = nil
 }

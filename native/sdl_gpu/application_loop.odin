@@ -1251,10 +1251,12 @@ run_application_loop :: proc(
 	}
 	deferred_font_faces := 0
 	deferred_font_ns: u64 = 0
+	deferred_font_max_ns: u64 = 0
 	deferred_font_at_ns: u64 = 0
 	if rt != nil {
 		deferred_font_faces = rt.text_engine.system_fallback_faces
 		deferred_font_ns = rt.text_engine.system_fallback_ns
+		deferred_font_max_ns = rt.text_engine.system_fallback_max_ns
 		deferred_font_at_ns = native_tick_elapsed_ns(startup_origin, rt.text_engine.system_fallback_fired_at)
 	}
 	deferred_font_before_first_submit :=
@@ -1291,6 +1293,7 @@ run_application_loop :: proc(
 		"deferred_system_font_faces", deferred_font_faces,
 		"deferred_system_fonts_enabled", int(rt != nil && rt.text_engine.system_fallback_armed),
 		"deferred_system_font_ns", deferred_font_ns,
+		"deferred_system_font_max_ns", deferred_font_max_ns,
 		"deferred_system_font_at_ns", deferred_font_at_ns,
 		"deferred_system_font_before_first_submit", int(deferred_font_before_first_submit),
 		"fallback_probe_build_ns", fallback_probe_build_ns,

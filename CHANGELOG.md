@@ -4,6 +4,37 @@ All notable Alicorn releases are recorded here. The project release notes are
 consolidated in this file; vendored components retain their own upstream
 changelogs.
 
+## [Unreleased]
+
+### Changed
+
+- **Desktop hosts read a fallback font only when text needs it**
+  ([#233](https://github.com/Carnival-Science/Alicorn/issues/233)). Startup no
+  longer reads the system stack. The first text that needs a face loads only that
+  face, in the same shaping call, so it measures correctly on its first frame.
+  An application whose text the bundled faces cover reads no system font. See
+  [Unicode font fallback](docs/unicode-font-fallback.md#platform-fallbacks-load-per-need)
+  and the [measurements](docs/benchmarks/font-fallback-per-need-2026-12-14.md).
+- **Windows fallback faces can differ for shared characters.** Characters that
+  Segoe UI or Consolas cover (Greek, Cyrillic, Arabic, arrows) now use those
+  faces; before, a CJK face that also covered them came first.
+- **Loading fonts costs less.** Font files are deduplicated by comparing bytes
+  instead of hashing every byte.
+
+### Upgrade notes
+
+- An application that wants the whole stack at startup, as before, calls
+  `load_system_fallback_fonts(rt)` (`alicorn:host/fonts`) from `on_initialize`.
+- `load_default_fonts` takes `System_Fallbacks` (`.Per_Need`, the default, or
+  `.Eager`) in place of the `defer_system_fallbacks` flag.
+  `arm_deferred_system_fallbacks` is now `arm_system_fallbacks`, and
+  `load_default_fonts` calls it.
+- `text_engine_arm_system_fallback_loader` is replaced by
+  `text_engine_arm_system_fallback_resolver`, which is asked per grapheme
+  cluster.
+- The native host flag `--deferred-system-fonts` is gone;
+  `--eager-system-fonts` selects the old behavior.
+
 ## [0.2.5] - 2026-12-13
 
 Alicorn is an experimental native GUI runtime for Odin. v0.2.5 is an authoring
