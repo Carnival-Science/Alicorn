@@ -37,7 +37,8 @@ Steps for a person at a real machine, each with an evidence template.
 ## Controls, accessibility and testing
 
 - [Control Gallery on Windows](issue-181-control-gallery-2026-12-01.md) and
-  [macOS](issue-181-control-gallery-macos-2026-12-09.md)
+  [macOS](issue-181-control-gallery-macos-2026-12-09.md), with the
+  [current-master keyboard review](issue-181-control-gallery-keyboard-2026-12-14.md)
 - [Pattern checks: list, combobox, dialog](issue-217-pattern-checks-2026-11-21.md),
   [radio, table and data grid](issue-238-compound-patterns-2026-11-22.md),
   [roving focus](issue-225-roving-focus-2026-11-21.md)
