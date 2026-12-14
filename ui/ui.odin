@@ -1,5 +1,6 @@
 package ui
 
+import "core:fmt"
 import "core:mem"
 import "core:math"
 import alicorn "alicorn:runtime"
@@ -19,6 +20,9 @@ Surface_Shape :: alicorn.Surface_Shape
 Stroke_Placement :: alicorn.Paint_Stroke_Placement
 Align :: alicorn.Align
 Main_Axis_Distribution :: alicorn.Main_Axis_Distribution
+// Overflow is independent of container sizing. The first slice implements
+// these modes on Columns incrementally; see docs/decisions/overflow-properties.md.
+Overflow :: enum u8 { Default, Visible, Clip, Scroll_X, Scroll_Y, Scroll_Both }
 UI_Key :: alicorn.UI_Key
 UI_Key_Pair :: alicorn.UI_Key_Pair
 Layout_Direction :: alicorn.Layout_Direction
@@ -313,9 +317,29 @@ lexical_container_end :: proc(
 	if opened { alicorn.container_end(ui) }
 }
 
-// row_open and column_open are the one implementation behind the lexical
-// helpers (row, column) and the explicit scopes (row_begin, column_begin), so
-// both forms share defaults, identity, style and diagnostics.
+@(private)
+lexical_column_end :: proc(
+	ui: ^UI,
+	_key: UI_Key,
+	_width, _height, _grow, _padding, _gap: f32,
+	_align: Align,
+	_justify: Main_Axis_Distribution,
+	_clip: bool,
+	_loc: odin_runtime.Source_Code_Location,
+	_label: string,
+	_overflow: Overflow,
+	_sizing: Sizing,
+	opened: bool,
+) {
+	if !opened { return }
+	if _overflow == .Scroll_X || _overflow == .Scroll_Y || _overflow == .Scroll_Both {
+		alicorn.scroll_region_end(ui)
+	}
+	else { alicorn.container_end(ui) }
+}
+
+// row_open and column_open back both lexical and explicit scopes. Columns
+// resolve overflow and typed sizing here so those public forms stay identical.
 @(private)
 row_open :: #force_inline proc(
 	ui: ^UI,
@@ -332,18 +356,82 @@ row_open :: #force_inline proc(
 }
 
 @(private)
-column_open :: #force_inline proc(
+column_open :: proc(
 	ui: ^UI,
 	key: UI_Key,
 	width, height, grow, padding, gap: f32,
 	align: Align,
 	justify: Main_Axis_Distribution,
 	clip: bool,
+	overflow: Overflow,
 	loc: odin_runtime.Source_Code_Location,
 	label: string,
+	sizing: Sizing,
 ) -> Node_ID {
+	if ui == nil || ui.runtime == nil { return 0 }
 	style := alicorn.layout_style(.Column, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip)
-	return alicorn.container_begin(ui, .Container, label=label, key=key, style=style, loc=loc)
+	resolved_style := style
+	typed_sizing := sizing.width.kind != .Unspecified || sizing.height.kind != .Unspecified ||
+		sizing.min_width.kind != .Unspecified || sizing.max_width.kind != .Unspecified ||
+		sizing.min_height.kind != .Unspecified || sizing.max_height.kind != .Unspecified || sizing.grow.defined
+	if typed_sizing {
+		defaults := alicorn.layout_style(.Column, width=-1, height=alicorn.LAYOUT_SIZE_FIT_CONTENT)
+		valid: bool
+		resolved_style, valid = resolve_sizing_for_ui(ui, style, sizing, defaults, loc)
+		if !valid { return 0 }
+	}
+	resolved_clip := clip
+	switch overflow {
+	case .Default:
+		resolved_clip = clip
+	case .Visible:
+		if clip {
+			column_overflow_error(ui, loc, "clip=true cannot be combined with overflow=.Visible")
+			return 0
+		}
+		resolved_clip = false
+	case .Clip:
+		resolved_clip = true
+	case .Scroll_Y:
+		resolved_style.clip = true
+		region := alicorn.scroll_region_begin(
+			ui,
+			key=key,
+			style=resolved_style,
+			label=label,
+			loc=loc,
+			axes=.Vertical,
+			content_height_auto=true,
+			focusable=true,
+			source=alicorn.caller_site("container", loc),
+		)
+		if region.id != 0 {
+			_ = alicorn.semantic_description(ui, .Scroll_View, label,
+				actions=alicorn.semantic_actions_add({}, .Focus))
+			if sizing.width.kind == .Percentage {
+				alicorn.layout_percent_width_register(ui, region.id, sizing.width.value)
+			}
+		}
+		return region.id
+	case .Scroll_X, .Scroll_Both:
+		column_overflow_error(ui, loc, "horizontal and both-axis scrolling are not implemented on ui.column yet; use .Scroll_Y")
+		return 0
+	case:
+		column_overflow_error(ui, loc, "unknown overflow value")
+		return 0
+	}
+	resolved_style.clip = resolved_clip
+	id := alicorn.container_begin(ui, .Container, label=label, key=key, style=resolved_style, loc=loc)
+	if id != 0 && sizing.width.kind == .Percentage {
+		alicorn.layout_percent_width_register(ui, id, sizing.width.value)
+	}
+	return id
+}
+
+@(private)
+column_overflow_error :: proc(ui: ^UI, loc: odin_runtime.Source_Code_Location, message: string) {
+	alicorn.append_diagnostic(ui.runtime,
+		fmt.tprintf("Invalid ui.column overflow at %s:%d:%d: %s", loc.file_path, loc.line, loc.column, message))
 }
 
 // row and column fill their allocated width and measure their height from
@@ -372,7 +460,7 @@ row :: proc(
 	return row_open(ui, key, width, height, grow, padding, gap, align, justify, clip, loc, label) != 0
 }
 
-@(deferred_in_out=lexical_container_end)
+@(deferred_in_out=lexical_column_end)
 column :: proc(
 	ui: ^UI,
 	key: UI_Key = alicorn.UI_Unkeyed{},
@@ -386,8 +474,10 @@ column :: proc(
 	clip: bool = false,
 	loc := #caller_location,
 	label: string = "column",
+	overflow: Overflow = .Default,
+	sizing: Sizing = {},
 ) -> bool {
-	return column_open(ui, key, width, height, grow, padding, gap, align, justify, clip, loc, label) != 0
+	return column_open(ui, key, width, height, grow, padding, gap, align, justify, clip, overflow, loc, label, sizing) != 0
 }
 
 @(private)

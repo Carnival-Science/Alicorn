@@ -1,7 +1,12 @@
 # Review: scroll behavior as container overflow
 
 Date: 2026-12-14
-Decision: keep `ui.scroll_column`; do not add a general `Overflow` property yet.
+Historical recommendation: keep `ui.scroll_column`; defer a general `Overflow` property.
+
+This review predates the owner's decision to pursue overflow as an expressive
+container property. Its implementation risks remain relevant; the accepted
+contract and phased plan now live in
+[`docs/decisions/overflow-properties.md`](../decisions/overflow-properties.md).
 
 The proposal has a sound UI vocabulary: authors think of clipping and scrolling
 as overflow behavior on a bounded box. But Alicorn currently models a scroll

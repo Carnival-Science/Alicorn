@@ -194,6 +194,9 @@ Scroll_Region_Handle :: struct {
 	horizontal_bar_visible: bool,
 }
 
+// source normally resolves to the scroll_region call site. A higher-level
+// container property may override it to keep the same retained owner identity
+// while lowering between Container and Scroll_Region node kinds.
 scroll_region_begin :: proc(
 	ui: ^UI,
 	key: UI_Key = UI_Unkeyed{},
@@ -215,9 +218,10 @@ scroll_region_begin :: proc(
 	focus_visual := Scroll_Focus_Visual.Outline,
 	content_height_auto := false,
 	scrollbar_thumb_role: Style_Extension_Color_Role_ID = 0,
+	source := Source_Site{},
 ) -> Scroll_Region_Handle {
 	rt := ui.runtime
-	resolved_source := resolve_source(Source_Site{}, "scroll_region", loc)
+	resolved_source := resolve_source(source, "scroll_region", loc)
 	resolved_color, paints, _ := resolve_container_color(rt, .Scroll_Region, color)
 	resolved_content_height := content_height
 	if content_height_auto {

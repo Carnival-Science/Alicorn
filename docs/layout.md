@@ -62,6 +62,36 @@ the main axis. A Row's main axis is horizontal; a Column's is vertical. The
 default `align=.Stretch` fills an available cross axis for children whose
 dimension is unspecified.
 
+### Choose what happens when content overflows
+
+`ui.column` accepts an `overflow` property. Overflow controls content inside
+the allocated container; it does not choose the container's size or make it
+grow:
+
+```odin
+if ui.column(ctx, key="settings", height=-1, grow=1, gap=14,
+    overflow=.Scroll_Y, label="Settings") {
+    ui.text_field(ctx, "Name", &app.name)
+    ui.checkbox(ctx, "Show grid", &app.show_grid)
+}
+```
+
+`Overflow.Default` preserves the existing `clip` argument. `Visible` allows
+content outside the bounds; `Clip` clips without scrolling; `Scroll_Y` creates
+the existing focusable, retained vertical Scroll View. A fixed `height` makes a
+fixed viewport. `grow=1` gives the column a share of remaining parent space.
+With fit-content sizing, content determines the height; a typed `sizing`
+constraint such as `sizing(max_height=ui.logical(280))` caps that height and
+scrolls the excess. `ui.column_begin` exposes the same property for explicit
+begin/end composition.
+
+The legacy `clip=true` remains supported. It conflicts with
+`overflow=.Visible` and reports a hard authoring error; `clip=true` with
+`.Clip` or `.Scroll_Y` is harmless. `.Scroll_X` and `.Scroll_Both` are reserved
+in the enum but are not implemented on Columns yet. Rows and Panels do not
+accept `overflow` in this first slice. See the
+[overflow decision and phase tracker](decisions/overflow-properties.md).
+
 ## Fill the space left over with grow
 
 A positive `grow` weight receives a share of **surplus main-axis space** after
@@ -316,13 +346,14 @@ for aligning labels to custom geometry.
 
 ### Keep actions available in a compact window
 
-Put only the moving content in `ui.scroll_column`. The heading and actions
-keep their natural height. The fields get the space between them.
+Put only the moving content in a Column with `.Scroll_Y`. The heading and
+actions keep their natural height. The fields get the space between them.
 
 ```odin
 if ui.column(ctx, grow=1, padding=20, gap=12) {
     ui.text(ctx, "Settings", size=24)
-    if ui.scroll_column(ctx, "Fields", gap=14) {
+    if ui.column(ctx, key="fields", height=-1, grow=1, gap=14,
+        overflow=.Scroll_Y, label="Fields") {
         ui.text_field(ctx, "Name", &app.name)
         ui.checkbox(ctx, "Show grid", &app.show_grid)
     }
@@ -335,11 +366,11 @@ See the [complete form](../examples/02_form/main.odin) and its
 [Recording review](../examples/20_responsive_overlays/README.md) applies the
 same layout to wrapping note cards at 430 × 540 with 1.5× text.
 
-`scroll_column` is a distinct, keyboard-focusable Scroll View: it owns a
-retained offset and measures vertical content. It defaults to taking remaining
-height; a plain `column(clip=true)` only clips and keeps the ordinary fit/grow
-rules. See the [overflow API review](research/scroll-overflow-property-review.md)
-for why these contracts are not currently one property.
+`ui.scroll_column` remains a convenience for the same vertical Scroll View. It
+defaults to taking remaining height and lets the author set the arrow-key
+`line_height`. `ui.column(overflow=.Scroll_Y)` instead keeps ordinary Column
+sizing defaults; set `height`, `grow`, and optional typed `sizing` explicitly.
+Both use the same retained scroll runtime.
 
 Use `expect_text` to verify that a static string is published. Use
 `expect_visible_text` when the user needs to read that string without

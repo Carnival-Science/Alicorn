@@ -153,9 +153,11 @@ column_begin :: proc(
 	clip: bool = false,
 	loc := #caller_location,
 	label: string = "column",
+	overflow: Overflow = .Default,
+	sizing: Sizing = {},
 ) -> (scope: Scope, ok: bool) {
 	if ctx == nil || ctx.runtime == nil { return }
-	return scope_make(ctx, column_open(ctx, key, width, height, grow, padding, gap, align, justify, clip, loc, label), .Column)
+	return scope_make(ctx, column_open(ctx, key, width, height, grow, padding, gap, align, justify, clip, overflow, loc, label, sizing), .Column)
 }
 
 column_end :: proc(ctx: ^UI, scope: Scope) {

@@ -492,6 +492,19 @@ copy_node_description :: proc(
 	overflow_changed := node.text_style.overflow != d.text_style.overflow
 	slant_changed := node.text_style.slant != d.text_style.slant
 	kind_changed := node.kind != d.kind
+	if kind_changed && node.kind == .Scroll_Region && d.kind != .Scroll_Region {
+		// A scrollbar drag belongs to the scrolling capability. If a retained
+		// owner changes back to an ordinary container, release pointer capture
+		// before the next input event can address the old scrollbar geometry.
+		if rt.scrollbar_drag_node == node.id {
+			rt.scrollbar_drag_node = 0
+			if rt.captured_node == node.id { rt.captured_node = 0 }
+			rt.scrollbar_drag_axis = .Vertical
+			record_trace_literal(rt, .Pointer, node.id, "scrollbar drag canceled when scrolling was disabled")
+		} else if rt.captured_node == node.id {
+			rt.captured_node = 0
+		}
+	}
 	if kind_changed { style_transition_owner_cancel(rt, node.id) }
 	if kind_changed && node.kind == .Text_Field {
 		text_history_release(rt, node.id)

@@ -1,0 +1,102 @@
+# Decision: overflow as a container property
+
+Date: 2026-12-14  
+Status: accepted; vertical Column slice implemented
+
+## Intent
+
+Overflow is a natural property of a layout container. Scrolling is the runtime
+behavior that implements that property. Authors should be able to choose
+visible, clipped, or scrollable contents without learning the retained scroll
+machinery, while sizing continues to decide the container's viewport.
+
+## Decision
+
+Add a typed `ui.Overflow` vocabulary with `Default`, `Visible`, `Clip`,
+`Scroll_X`, `Scroll_Y`, and `Scroll_Both`. Implement it incrementally. The first
+slice adds the property to lexical and explicit Columns and supports
+`.Default`, `.Visible`, `.Clip`, and `.Scroll_Y`. Other axes are present in the
+enum for a consistent direction, but a Column using `.Scroll_X` or `.Scroll_Both`
+currently receives a source-located hard authoring error. Rows and Panels do not
+yet accept the property.
+
+`.Scroll_Y` lowers to Alicorn's existing retained `.Scroll_Region` with
+automatic vertical content measurement, clipping, keyboard focus, scrollbar,
+wheel routing, nested scrolling, and a named semantic Scroll View. It does not
+create another scroll system or add fields to ordinary runtime nodes.
+
+The generated Scroll Region uses the same source identity component (`container`)
+as an ordinary Column. A keyed owner therefore retains its `Node_ID` when
+overflow changes; its children keep their parent identity and retain their own
+IDs. A kind transition still triggers the existing reconciliation work.
+
+## Sizing and state contract
+
+Overflow does not assign size or growth. The existing Column sizing arguments
+remain authoritative, and Columns accept the existing typed `Sizing` declaration
+for bounds such as `max_height`:
+
+| Sizing | `.Scroll_Y` behavior |
+| --- | --- |
+| Fit content | Grows to the measured content extent, subject to min/max bounds |
+| Fixed height | Uses that height as the viewport |
+| Positive `grow` | Receives the parent's ordinary remaining-space allocation |
+| Maximum height | Grows naturally up to the maximum, then scrolls excess content |
+
+Unlike `scroll_column`, `column(overflow=.Scroll_Y)` does not imply `grow=1`.
+Authors can keep `scroll_column` when its remaining-height default and custom
+`line_height` are useful.
+
+The existing Scroll Region owns offset behavior. Resize preserves the offset
+when possible and clamps it to the new extent. Content growth preserves it;
+content shrink clamps it. Disabling scrolling changes the owner back to an
+ordinary Container and resets scroll offsets. Re-enabling scrolling starts at
+zero. Descendant identities and descendant focus survive. If the Scroll View
+itself had focus, normal focus validation moves focus to a valid fallback when
+scrolling is disabled. A scrollbar drag is canceled when its owner stops being
+a Scroll Region.
+
+## Compatibility
+
+- `.Default` preserves the current `clip` behavior.
+- `.Visible` means no clipping. `clip=true` with `.Visible` is a hard error.
+- `.Clip` enables clipping; combining it with `clip=true` is harmless.
+- `.Scroll_Y` owns its viewport clip; legacy `clip=true` is redundant and
+  accepted.
+- The API cannot distinguish omitted `clip` from an explicitly supplied
+  `clip=false`; no diagnostic is promised for that case.
+- `scroll_column` and lower-level `scroll_region_begin/end` remain available.
+
+## Phases
+
+| Phase | Work | Status |
+| --- | --- | --- |
+| M0 | Set overflow, sizing, compatibility, identity, and state rules | Complete in this decision |
+| M1 | Vertical overflow on Columns; lexical/explicit parity, semantics, dynamic identity, sizing, and focus behavior | Implemented; full Windows suite and example builds pass |
+| M2 | Measure natural horizontal content width; define finite constraints, grow, stretch, padding, gaps, and text wrapping | Not started |
+| M3 | Add horizontal and both-axis scrolling to Rows and Columns; make scrollbar measurement converge deterministically | Not started |
+| M4 | Add Panel overflow while preserving its surface, shape, material, backdrop, and identity | Not started |
+| M5 | Compatibility and performance acceptance across ordinary, nested, and scrolling layouts; independent consumer dogfood | Not started |
+
+## Open engineering questions
+
+Horizontal scrolling needs intrinsic width measurement without treating an
+unbounded axis as infinite grow space. Both-axis scrolling needs a precise text
+wrapping rule and deterministic scrollbar convergence. Panel overflow must keep
+the existing surface as the paint owner without adding a hidden wrapper that
+changes descendant identity. These are gates for their phases, not reasons to
+delay the vertical Column slice.
+
+## Evidence
+
+The vertical implementation reuses `scroll_region_begin` and the retained
+scroll layout, input, focus, and semantic paths. Regression tests cover legacy
+clip behavior, conflicting settings, fixed/fit/max/grow sizing, nested regions,
+the Scroll View semantic action, source identity and descendant focus across
+mode changes, content-shrink clamping, scroll reset, pointer-capture
+cancellation, and lexical/explicit parity. The form example now uses
+`column(overflow=.Scroll_Y)`. On Windows, `tools/test.ps1` passed, the UI package
+reported 99 passing tests, and `tools/build_examples.ps1` built all examples.
+
+No performance benchmark or native visual capture has been run for this
+change. The ordinary-container cost and scrolling workloads remain in M5.

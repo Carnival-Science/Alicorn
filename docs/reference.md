@@ -1601,15 +1601,28 @@ diagnostics) remain non-hard; this contract does not promote them.
 
 ## Collections and panes
 
+- `ui.Overflow` currently defines `Default`, `Visible`, `Clip`, `Scroll_X`,
+  `Scroll_Y`, and `Scroll_Both`. The first implementation slice accepts the
+  property on `ui.column` and `ui.column_begin`: `.Default` preserves `clip`,
+  `.Visible` removes clipping, `.Clip` clips, and `.Scroll_Y` lowers to the
+  existing focusable, accessible Scroll Region. The Scroll View reuses the
+  Column's source identity and preserves descendant identities across dynamic
+  mode changes. Sizing remains independent; `.Scroll_Y` does not imply growth.
+  `column` and `column_begin` accept the existing typed `sizing` declaration
+  for constraints such as `max_height`. `clip=true` with `.Visible` is a hard
+  error. Horizontal modes are declared but not implemented on Columns yet; Rows
+  and Panels do not accept the property yet. See the
+  [overflow decision](decisions/overflow-properties.md).
 - `if ui.scroll_column(ctx, "Settings", gap=12) { ... }` opens one vertical,
   clipped, keyboard-focusable region. It is published as a named Scroll View;
   `label` is its accessible name and its semantic Focus action targets the same
   retained region. Describe all its children directly in the block. Alicorn
-  measures them at the available width and closes the region on block exit. In
-  a column it takes the remaining height by default (`height=-1`). Set a
-  positive `height` for a fixed viewport. `gap` defaults to zero and
-  `line_height` to 24 logical units per arrow-key step. Use a stable `key` for
-  repeated regions. [Form example](../examples/02_form/main.odin).
+  measures them at the available width and closes the region on block exit. It
+  takes the remaining height by default (`height=-1`, `grow=1`). Set a positive
+  `height` for a fixed viewport. `gap` defaults to zero and `line_height` to 24
+  logical units per arrow-key step. Use a stable `key` for repeated regions.
+  Prefer `column(overflow=.Scroll_Y)` when sizing should follow the ordinary
+  Column rules. [Form example](../examples/02_form/main.odin).
 - `if list, ok := ui.virtual_list(ctx, item_count, row_height, key=...); ok { ... }`
   opens the existing retained fixed-height list and closes both scroll/content
   scopes automatically on block exit, including `return`, `break` and
