@@ -4,412 +4,388 @@ All notable Alicorn releases are recorded here. The project release notes are
 consolidated in this file; vendored components retain their own upstream
 changelogs.
 
-## [Unreleased]
+## [0.2.5] - Unreleased
+
+Alicorn is an experimental native GUI runtime for Odin. v0.2.5 is an authoring
+and stability release: ordinary applications fail loudly instead of silently,
+behave the same on native and browser hosts, and can be tested the way they run.
+
+**This is the last release planned with SDL_GPU as the default renderer.**
+WebGPU stays opt-in here, and this is the release to try it in a real
+application: see [Try WebGPU](docs/webgpu-migration.md#try-webgpu). v0.3.0 is
+planned to make WebGPU the only renderer. SDL3 stays as the native platform host.
+
+Compare: [v0.2.4...master](https://github.com/Carnival-Science/Alicorn/compare/v0.2.4...master).
+The [commit ledger](docs/releases/v0.2.5-commit-ledger.md) lists all 230 commits
+since v0.2.4, through `d076bf0b`.
+
+### Upgrade notes
+
+Most applications only need the new compiler. The
+[v0.2.5 migration notes](docs/migrations/v0.2.5.md) have the exact changes.
+
+- **Compiler.** Odin `dev-2026-12` is required.
+- **Tests.** `testui.open` now updates after an interaction as `ui.run` does, and
+  a hard authoring error fails the turn with `Status.Hard_Error`.
+- **Wake callbacks.** Several wake requests can arrive as one `on_wake` call, so
+  adopt every ready result in it. An ordinary wake now requests a description
+  unless you pass `wake_update_policy=.Explicit`.
+- **Browser applications.** Keep application state in package-level or heap
+  storage. Remove page script that reports text size or forwards keys.
+- **Dialogs and context menus** now follow the application's theme. One that
+  relied on the old default looks different.
+- **Text fields** open an editing menu on a secondary click. Pass
+  `context_menu=false` if the application uses that click itself.
+- **Exhaustive switches** over `Application_Text_Navigation_Key`, `Text_Command`,
+  `Font_Role`, `testui.Key` or `testui.Status` need the new cases.
+
+### Highlights
+
+- **Mistakes are visible.** Every host reports a hard authoring error instead of
+  silently dropping a widget ([#301](https://github.com/Carnival-Science/Alicorn/issues/301)).
+- **Tests behave like the application.** TestUI matches the ordinary host and can
+  check the text a user can actually read
+  ([#302](https://github.com/Carnival-Science/Alicorn/issues/302)).
+- **Procedures can own containers** through matched begin and end calls
+  ([#303](https://github.com/Carnival-Science/Alicorn/issues/303)).
+- **Asynchronous work is safe by default** and is delivered the same way on every
+  host ([#304](https://github.com/Carnival-Science/Alicorn/issues/304),
+  [#309](https://github.com/Carnival-Science/Alicorn/issues/309)).
+- **Browser applications** have a stated lifetime contract, follow the user's
+  appearance settings, and work from the keyboard without page script
+  ([#305](https://github.com/Carnival-Science/Alicorn/issues/305),
+  [#310](https://github.com/Carnival-Science/Alicorn/issues/310),
+  [#308](https://github.com/Carnival-Science/Alicorn/issues/308)).
+- **Text fields** have undo, redo, an editing menu and matching clipboard
+  behavior on every host ([#293](https://github.com/Carnival-Science/Alicorn/issues/293)–[#295](https://github.com/Carnival-Science/Alicorn/issues/295),
+  [#297](https://github.com/Carnival-Science/Alicorn/issues/297)).
+- **Typography.** Themes can bind font families, italics and a display role
+  ([#274](https://github.com/Carnival-Science/Alicorn/issues/274)).
+- **Faster ordinary rebuilds** and far fewer native render passes
+  ([#260](https://github.com/Carnival-Science/Alicorn/issues/260),
+  [#283](https://github.com/Carnival-Science/Alicorn/issues/283),
+  [#284](https://github.com/Carnival-Science/Alicorn/issues/284),
+  [#171](https://github.com/Carnival-Science/Alicorn/issues/171)).
+- **Simpler onboarding.** A reduced source archive, one set of application
+  scripts, and a support policy for upgrades
+  ([#281](https://github.com/Carnival-Science/Alicorn/issues/281),
+  [#306](https://github.com/Carnival-Science/Alicorn/issues/306),
+  [#307](https://github.com/Carnival-Science/Alicorn/issues/307)).
 
 ### Added
 
-- Documented [supported API boundaries](docs/api-compatibility.md) and the
-  [v0.3 migration](docs/migrations/v0.3.0.md). The consumer archive now ships
-  the retained GPU surface example and tests ordered and versioned updates
-  from outside the archive as part of release validation.
-- **Application wake callbacks are safe by default
-  ([#304](https://github.com/Carnival-Science/Alicorn/issues/304)).** A worker
-  callback that stored its result in `on_wake` but forgot `ui.invalidate` left
-  the old text on screen. `Wake_Update_Policy` (`.Explicit`, `.Invalidate_Root`)
-  makes the host request one root description after an ordinary `on_wake`
-  returns. Wakes delivered before the next description share it, and an
-  invalidation already pending is never overridden. `ui.run`, `ui/webgpu.run`, the browser `run` and
-  `testui.open` default to `.Invalidate_Root`; `host.Application` and
-  `Hosted_Runtime_Config` keep `.Explicit` as the zero value, and
-  `wake_update_policy=.Explicit` opts out. `on_scheduled_wake` and every other
-  callback are unchanged, and presentation-only deadlines still describe
-  nothing. New `testui.wake` / `Input_Kind.Wake` and
-  `Frame_Stats.application_wake_callbacks` / `wake_root_invalidations`.
-  `examples/03_async_list` no longer invalidates by hand. A wake whose callback
-  adopts nothing now costs one root description (about 0.4 ms for 1000 rows,
-  20 µs for a region-cached scene); see
-  [the research record](docs/research/issue-304-wake-invalidation.md) for
-  timings and the opt-out. Upgrade note: a callback that already invalidates is
-  unaffected, and one with a high wake rate that adopts nothing should pass
-  `wake_update_policy=.Explicit`.
-- **Wake delivery is bounded and the same on every host
-  ([#309](https://github.com/Carnival-Science/Alicorn/issues/309)).** The native
-  SDL_GPU waker queued one SDL event and one `on_wake` call per request; it now
-  keeps one queued per window, as the hosted waker does. Native hosts and TestUI
-  hand application-owned accessibility actions to `on_wake`, which previously
-  only the hosted runtime did. A worker wake and pending semantic requests in one
-  turn share one callback, and requests the callback leaves queued no longer
-  repeat it. Hosted `on_wake` runs in an `.Async_Wake` cause. Upgrade note:
-  adopt every ready result in `on_wake` rather than counting calls, and drain the
-  semantic request queue completely. New `application_wake_deliver` and
-  `semantic_requests_undelivered` for host authors.
-- **Applications can follow light and dark, and the browser host reports the
-  user's preferences ([#310](https://github.com/Carnival-Science/Alicorn/issues/310)).**
-  `system_color_scheme` (`alicorn` and `ui`) returns `.Light`, `.Dark` or
-  `.Unknown` on the native SDL_GPU, SDL3 WebGPU and browser hosts. The browser host
-  also reports contrast, reduced motion, reduced transparency and the browser's
-  text size, live, so a page needs no script for them. Page zoom and pixel density
-  do not change the text scale. Alicorn never switches themes itself. New
-  `testui.set_appearance`, `Hosted_Runtime_Config.appearance` and
-  `hosted_runtime_set_appearance`. The browser page script accepts
-  `readyMessage: ""` to keep its status element for problems. Upgrade note: a
-  browser application now starts at the user's text size; remove any page script
-  that reported it, because the host's report replaces that value.
-- **Browser applications work from the keyboard without page script.** Text typed
-  into a field reached with Tab was lost, arrows, Home, End and Escape did not
-  reach the focused control, and Tab could stick on one control or never leave the
-  application. Keys in the accessibility tree now take the same route as keys on
-  the canvas, text goes through the ordinary editing path (including input methods,
-  paste, undo and edits made by assistive technology), and only controls the
-  runtime can focus are Tab stops. Tab leaves the application at either end. An
-  application no longer receives `Set_Value` requests from the browser for a
-  built-in text field; it sees an ordinary text change. New
-  `focus_traverse_would_wrap` for hosts. Upgrade note: remove page script that
-  forwards keys to the canvas. It still works if it calls `preventDefault` on what
-  it forwards, because the host leaves a claimed key alone.
-- **Menus and dialogs wear the right theme.** A context menu always used the
-  default dark theme, because it chose its colors before an application could push
-  one. It now uses the theme of the control it was opened on. A modal dialog starts
-  in the application's theme when a single scope covers the window. The text editing
-  menu no longer lags one update behind a live theme change. Upgrade note: an
-  application that themed its root but not its dialogs will see them change; push a
-  theme inside the dialog to choose another.
-- **The browser canvas follows its own layout.** The host measured the canvas only
-  when the window resized. A canvas that grew because a status line disappeared
-  kept its old size, drew stretched and missed clicks. The page script now observes
-  the canvas itself.
-- **A first build prints no warnings from Alicorn, and a broken Odin install says
-  so ([#306](https://github.com/Carnival-Science/Alicorn/issues/306)).** The
-  build scripts report a missing `base/`, `core/` or `vendor/` directory, or a
-  stale `ODIN_ROOT`, instead of surfacing an internal compiler error. Getting
-  Started covers a pinned clone, a visible-text test, and which complete example
-  answers each next question.
-- **Hard authoring errors are reported by every host
-  ([#301](https://github.com/Carnival-Science/Alicorn/issues/301)).** A repeated
-  widget identity or other hard authoring error was visible only in the opt-in
-  inspector. Native windows (including secondary windows), the SDL3 WebGPU,
-  browser and plugin hosts now print one `[alicorn] hard authoring error (<host>)`
-  report to standard error (the browser console on js), once per error episode and bounded to eight distinct
-  messages, in debug and unoptimized builds (`-define:ALICORN_HARD_ERROR_OUTPUT`
-  overrides). New `hard_error_outcome`, `hard_error_sequence`,
-  `hard_error_set_sink`, `hard_error_drain`, `hard_error_pending` and
-  `hard_error_flush` let a host or test route the same text. Collision rejection
-  is unchanged and identical in release builds: first declaration wins, never a
-  positional identity.
-- **`testui` behaves like the ordinary host
-  ([#302](https://github.com/Carnival-Science/Alicorn/issues/302)).**
-  `testui.open` takes `interaction_update_policy`, defaulting to
-  `.Correct_After_Interaction` like `ui.run`, so the unmodified Getting Started
-  render logic shows `Count: 1` after one click whether the label is described
-  before or after the button. New `testui.refresh`, `find_text`, `expect_text`,
-  `text_diagnostic`, `Query.value`/`match_value`, `Status.Hard_Error`,
-  `hard_error_text` and `hard_error_active`.
+**Authoring**
 
-- **`ui.run` application ownership and lifetime on native and browser
-  ([#305](https://github.com/Carnival-Science/Alicorn/issues/305)).** The
-  browser `ui.run` returns before the session starts, so a local `App` dangled
-  and a `defer destroy` in `main` ran before the first description. The contract
-  is now stated and enforced: keep state in package-level or heap storage and
-  acquire and release what the app owns in `on_start` and `on_stop`, which the
-  host pairs and runs exactly once. The browser `ui.run` panics, naming the rule,
-  if the state pointer is into `main`'s stack; after shutdown it retires its
-  callback state so nothing reaches the application, shutdown is idempotent, and
-  the borrowed waker is cancelled right after `on_stop` (a late `ui.wake` is a
-  no-op) for the browser and `ui/webgpu.run`. Native `ui.run` is unchanged. New
-  `tests/fixtures/web_lifetime` and `tools/test_web_lifetime.js` run the fixture
-  through a real browser (startup failure, input, an asynchronous clipboard
-  result, suspension, shutdown with a request pending, late callbacks); see the
-  [record](docs/research/issue-305-ui-run-ownership-and-lifetime.md). Firefox,
-  Safari and physical IME and clipboard-permission behavior remain untested.
+- **Procedure-owned composition scopes ([#303](https://github.com/Carnival-Science/Alicorn/issues/303)).**
+  `ui.row_begin`, `ui.column_begin` and `ui.panel_begin` open the same containers
+  as the lexical helpers and return a `ui.Scope` and an `ok` flag. Close with the
+  matching `_end`, normally through `defer`. A repeated, out-of-order, stale or
+  wrong-helper end is a hard authoring error that closes nothing.
+  `ui.current_container` returns the innermost open container. Alicorn does not
+  diagnose a lexical helper wrapped in a procedure, because at run time it looks
+  like a valid empty container; the guide teaches the explicit form.
+- **Read-only public queries.** `description_is_open`, `description_requested`,
+  `accessibility_preferences`, `style_environment_snapshot`, `style_active_theme`
+  and `modal_overlay_pending` replace reads of private `Runtime` fields.
+- **Hard authoring errors on every host ([#301](https://github.com/Carnival-Science/Alicorn/issues/301)).**
+  Native, SDL3 WebGPU, browser and plugin hosts print one
+  `[alicorn] hard authoring error` report per episode, to standard error or the
+  browser console, in debug and unoptimized builds.
+  `-define:ALICORN_HARD_ERROR_OUTPUT` overrides the default, and the
+  `hard_error_*` procedures let a host route the text. A repeated identity is
+  still rejected in every build: the first declaration wins.
+- **Safe wake callbacks ([#304](https://github.com/Carnival-Science/Alicorn/issues/304)).**
+  `Wake_Update_Policy` makes the host request one description after an ordinary
+  `on_wake`. `ui.run`, `ui/webgpu.run`, the browser `run` and `testui.open`
+  default to `.Invalidate_Root`; `host.Application` and `Hosted_Runtime_Config`
+  default to `.Explicit`. Scheduled wakes are unchanged. A wake that adopts
+  nothing now costs one description: about 0.4 ms for 1,000 rows in the
+  [recorded fixture](docs/research/issue-304-wake-invalidation.md).
+- **Keyboard modifiers in interaction scopes ([#286](https://github.com/Carnival-Science/Alicorn/issues/286)).**
+  `Interaction_Event.modifiers` reports the physical modifiers held for a key
+  event, separately from the platform-normalized shortcut modifiers.
+- **Layout continuity ([#143](https://github.com/Carnival-Science/Alicorn/issues/143)).**
+  `ui.motion_continuity` slides the direct children of a container from their old
+  position when a description moves them without resizing them. Movement is paint
+  only. `Tab_Bar_Options.layout_continuity` and `Virtual_List_Handle.content`
+  apply it to tabs and virtual rows.
 
-- **Procedure-owned composition scopes
-  ([#303](https://github.com/Carnival-Science/Alicorn/issues/303)).**
-  `ui.row_begin`, `ui.column_begin` and `ui.panel_begin` open the same container
-  as `ui.row`, `ui.column` and `ui.panel` (the lexical helpers now call the same
-  open implementation, so defaults, caller-location identity, style and
-  diagnostics are shared) and return a `ui.Scope` and an `ok` flag. Close with
-  `ui.row_end`, `ui.column_end` or `ui.panel_end`, normally through `defer`; a
-  zero scope from a failed begin is a no-op, and a repeated, out-of-order,
-  stale (from an earlier description or another Runtime), wrong-helper or
-  identity-leaking end is a hard authoring error that closes nothing.
-  `ui.current_container(ctx)` returns the innermost open container so
-  `ui.motion` and `ui.motion_continuity` no longer need `ctx.runtime.stack`.
-  The lexical helpers are unchanged. Alicorn does not diagnose a lexical
-  helper wrapped in a procedure: at run time it is identical to a valid empty
-  container followed by siblings, so the guide teaches the explicit form
-  instead.
-- **Read-only public queries replace `Runtime` field reads.**
-  `description_is_open`, `description_requested`, `accessibility_preferences`
-  (and `ui.accessibility_preferences`), `style_environment_snapshot`,
-  `style_active_theme` and `modal_overlay_pending` join `viewport_bounds`,
-  `node_info`, `focused_node` and `frame_stats_snapshot`. None exposes a
-  pending array, node map, the mutable style environment or the text engine.
-- **`tools/test_composition_consumer.*`** builds `tests/fixtures/composition_consumer`
-  from outside the repository against public packages only: a collapsible card
-  that owns its container, is restyled by a typed treatment, nests, and is
-  checked at a compact viewport and enlarged text with TestUI. The script
-  rejects non-public imports, private `Runtime` reads and keyed regions.
-  `benchmarks/explicit_scope` compares the lexical and explicit forms.
+**Testing**
 
-### Fixed
+- **TestUI matches the ordinary host ([#302](https://github.com/Carnival-Science/Alicorn/issues/302)).**
+  `interaction_update_policy` defaults to `.Correct_After_Interaction`. New
+  `testui.refresh`, `find_text`, `expect_text`, `text_diagnostic`,
+  `Query.value`, `hard_error_text` and `hard_error_active`.
+- **Wakes and appearance in tests.** `testui.wake`, `Input_Kind.Wake` and
+  `testui.set_appearance`, with `Frame_Stats.application_wake_callbacks` and
+  `wake_root_invalidations` to assert the work.
 
-- **Control Gallery's AliKit dialog described a hard authoring error on every
-  open.** `gallery_alikit_dialog_overlay` pushed a style environment at the
-  root, where no container boundary exists, so the gallery theme was never applied
-  to the dialog and the failure was invisible. The first TestUI turn that opened
-  the dialog now fails with `Status.Hard_Error`, which found it; the theme is now
-  pushed inside the open dialog like the other gallery overlays.
-- **The hard-error queue could overrun, and overflow counts repeated.** A new
-  error episode that began before a host drained the previous one could write past
-  the fixed queue. Capacity is now checked independently of the episode count,
-  messages beyond the limit are remembered (up to 32) so a repeat is not counted
-  again, and a saturated count stops growing and is reported as "at least N" once per episode.
+**Text and controls**
+
+- **Undo and redo ([#295](https://github.com/Carnival-Science/Alicorn/issues/295)).**
+  Each field keeps a bounded history under one 256 KiB budget. The application
+  still owns the value and receives an undo as an ordinary change; replacing the
+  value discards that field's history.
+- **Editing menu ([#297](https://github.com/Carnival-Science/Alicorn/issues/297)).**
+  A secondary click, Control+click on macOS or the Context Menu key offers Undo,
+  Redo, Cut, Copy, Paste, Delete and Select All. Application menus take
+  precedence. Transient menus publish `Menu` and `Menu_Item` semantics with
+  positions, counts and disabled states.
+- **Caret and cursor.** A focused caret blinks, and stays solid with a selection
+  or composition, under reduced motion and in an inactive window. A blink
+  repaints only the field. `pointer_cursor` reports text and resize cursors.
+- **Interaction feedback.** Editing-menu, context-menu and Select rows show
+  hover, keyboard-active and pressed states through the new `Owner_Pressed`
+  visual-part visibility. `focus_visual=.Content` leaves a field's focus to its
+  caret.
+- **Font families ([#274](https://github.com/Carnival-Science/Alicorn/issues/274)).**
+  Themes bind registered families to roles, with a new `.Display` role, real
+  italic and oblique faces, and ordered fallback. The built-in UI and Monospace
+  defaults are unchanged.
+- **Gradients on circles ([#273](https://github.com/Carnival-Science/Alicorn/issues/273)).**
+  Filled Circles accept the two-stop semantic gradients. Arc and Bezier strokes,
+  Circle relief and backdrop effects remain unsupported.
+
+**Hosts**
+
+- **Appearance settings ([#310](https://github.com/Carnival-Science/Alicorn/issues/310)).**
+  `system_color_scheme` returns `.Light`, `.Dark` or `.Unknown` on the SDL_GPU,
+  SDL3 WebGPU and browser hosts. The browser also reports contrast, reduced
+  motion, reduced transparency and text size, live. Alicorn never switches themes
+  itself. The [research record](docs/research/issue-310-host-appearance.md) lists
+  what each host reports.
+- **Browser ownership and lifetime ([#305](https://github.com/Carnival-Science/Alicorn/issues/305)).**
+  `ui.run` states where state may live and when `on_start` and `on_stop` run. The
+  browser host panics, naming the rule, if the state is on `main`'s stack, and
+  nothing reaches the application after shutdown.
+- **Opt-in WebGPU ([#282](https://github.com/Carnival-Science/Alicorn/pull/282)).**
+  Native WebGPU applications can be packaged on Windows and macOS, with license
+  notices and a provenance manifest. SDL_GPU remains the default.
+
+**Tools and examples**
+
+- **Consumer source archive ([#281](https://github.com/Carnival-Science/Alicorn/issues/281)).**
+  A deterministic archive of the public packages, assets, pins, build helpers,
+  authoring skill and five complete examples, without the maintainer tree. The
+  AccessKit cache expands only the files the host needs, checks each against a
+  pinned hash, and repairs damage from the retained download.
+- **Application scripts ([#288](https://github.com/Carnival-Science/Alicorn/pull/288)).**
+  `tools/run`, `build`, `test`, `check` and `package` work the same on a
+  repository example and on an application that vendors Alicorn.
+- **API support policy ([#307](https://github.com/Carnival-Science/Alicorn/issues/307)).**
+  [Supported surfaces and change rules](docs/api-compatibility.md), checked
+  against real consumers.
+- **Examples.** [Timeline Lab](examples/19_timeline_lab/README.md) for native
+  scrolling, an [AliKit showcase](examples/19_browser_alikit_showcase/README.md)
+  shared by native and browser WebGPU,
+  [Recording Review](examples/20_responsive_overlays/README.md) for compact
+  layouts and overlays, and [Portable Lifetime](examples/21_portable_lifetime/README.md)
+  for native and browser lifetime, asynchronous work and appearance.
+- **Authoring skill.** A [version-aware source map](.agents/skills/alicorn-odin-ui/SKILL.md)
+  for agents that build Alicorn interfaces.
 
 ### Changed
 
-- **Examples 08 Control Gallery, 09 Retained Motion and 18 Composable Select
-  Parts no longer read private `Runtime` state** in their application and
-  component code. Retained internal access that remains (the Gallery's font
-  registration diagnostics and the structural assertions in its and
-  Select Parts' tests) is enumerated in
-  [the #303 research record](docs/research/issue-303-explicit-composition.md).
-- **The Control Gallery's AliKit lock moves to `9ae0359`**, which reads viewport,
-  theme and invalidation state through the new public queries instead of
-  `Runtime` fields. Example 17 gains a procedure-owned `ui.panel_begin` card that
-  the browser smoke test clicks.
-- `Runtime.hard_error` and `Runtime.diagnostic` now clear on the first description
-  that completes without a new hard error instead of staying latched for the
-  Runtime's lifetime, so a fixed application stops reporting the old failure.
-- `testui` turns fail with `Status.Hard_Error`, keeping the diagnostic text, when
-  the application records a hard authoring error at `open` or on a later turn;
-  `find`, `find_text` and `click` refuse to use the mistaken tree until a clean
-  turn. Existing tests that relied on the previous default of describing only
-  when invalidated select `interaction_update_policy=.Explicit`.
+- **Wake delivery is bounded ([#309](https://github.com/Carnival-Science/Alicorn/issues/309)).**
+  Each native window queues at most one wake event. Native hosts and TestUI now
+  hand application-owned accessibility actions to `on_wake`, as hosted ones did.
+  A worker wake and pending requests in one turn share one callback.
+- **Dialogs, menus and editing menus use the application's theme.** A context menu
+  takes the theme of the control it was opened on. A dialog starts in the
+  application's theme when one scope covers the window. Push a theme inside the
+  dialog to choose another.
+- **Split dividers follow the theme ([#272](https://github.com/Carnival-Science/Alicorn/issues/272)).**
+  `split_divider` rests in the `Border` role and accepts a role or color override.
+- **Hard errors clear.** `Runtime.hard_error` and `Runtime.diagnostic` clear on the
+  first clean description instead of lasting for the Runtime's lifetime.
+- **Examples use public API only.** Control Gallery, Retained Motion and Composable
+  Select no longer read private `Runtime` state in application code; the
+  [#303 record](docs/research/issue-303-explicit-composition.md) lists what
+  remains in tests and diagnostics.
 
 ### Deprecated
 
-- The application-specific `testui.Key` values `Fit_Selection`, `Open_Repository`,
-  `Workspace_Search`, `Workspace_Rename`, `Open_Command_Palette`, `Find`,
-  `Find_Next`, `Find_Previous`, `Context_Menu`, `Command_1..3`, `Toggle`,
-  `Tab_Next`, `Tab_Previous` and `Zoom_*` remain as compatibility aliases. New
-  tests should use a physical key with modifiers through a `Binding_Table`, or a
-  semantic action.
-
-### Performance
-
-- **WebGPU uploads each glyph atlas page once.** A page with new glyphs was
-  written again for every text draw that used it. On a cold first frame of a
-  Scratchpad-shaped scene on an M1 Mac, 50 uploads become 1 and text
-  preparation falls from about 7 ms to 3.4 ms. Rendered pixels are unchanged.
-- **Fewer native render passes and text draw calls ([#171](https://github.com/Carnival-Science/Alicorn/issues/171)).**
-  The SDL_GPU renderer records a display list into one render pass, breaking only
-  for custom geometry and retained effects, and draws adjacent glyphs of a text
-  command in one call. Rendered pixels are unchanged. On an M1 Mac a
-  Scratchpad-shaped frame falls from 115 Metal passes to 2 and encodes in about
-  0.4 ms instead of 3 ms; 150 rows of text encode in under 0.4 ms instead of
-  about 6 ms. See the
-  [measurements](docs/research/issue-168-native-presentation.md).
-
-### Documentation
-
-- **Control Gallery reproduced on macOS/Metal ([#181](https://github.com/Carnival-Science/Alicorn/issues/181)).**
-  A fresh clone, bootstrap, smoke run and three readback screenshots at 2.0
-  display scale on an Apple M1 are recorded in
-  `docs/validation/issue-181-control-gallery-macos-2026-12-09.md`. It is a
-  maintainer run; the independent new-user trial and physical keyboard review
-  remain open.
-- **Observed regions and keyed selection researched; NO-GO
-  ([#191](https://github.com/Carnival-Science/Alicorn/issues/191),
-  [#192](https://github.com/Carnival-Science/Alicorn/issues/192)).** A userland
-  dependency ledger (observed reads and typed change receipts) and a keyed
-  selection receipt were built beside the public region API and measured
-  against explicit regions on the #190 workload. They saved no description
-  work, left the dominant stale-output mistakes in place, and cost about 2 KB
-  per live row against 24 B for hand-kept revisions; one shared selected value
-  read by every row measured slower than `invalidate_root`. No runtime API
-  changed. The reference now states that a nested region change must also
-  invalidate its enclosing regions (the one silent trap the ledger removed), and
-  a new [selection recipe](docs/recipes.md#selection-without-waking-every-row)
-  records the two-key pattern. See the
-  [record](docs/research/issue-191-192-observed-regions.md).
-
-### Added
-
-- **Interaction polish for text fields and menus.**
-  - **Caret blink.** A focused `Text_Field` caret blinks on one scheduled
-    deadline (Windows' user-configured period, or 500 ms on macOS).
-    Typing, caret moves, pointer presses and focus changes show it and restart
-    the cycle. It stays solid with a selection or IME composition, under reduced
-    motion, in an inactive window, and when the platform turns blinking off. A
-    blink frame repaints the field only: no description, layout or text shaping.
-  - **Pointer cursor.** `pointer_cursor` reports a text cursor over editable
-    fields and selectable text and resize cursors over split handles; the SDL_GPU,
-    SDL3 WebGPU, browser and plugin hosts apply it.
-  - **Editing-menu states.** The default editing menu's rows show hover,
-    keyboard-active and pressed states (new `Owner_Pressed` visual-part
-    visibility) in the same colours as the Quiet recipe's selected and pressed
-    states, with an accent hover wash. Ordinary context-menu and Select rows
-    also receive scoped hover, keyboard-active and pressed feedback; disabled
-    rows keep their disabled recipe. The global Quiet recipe and its frozen
-    compatibility snapshots remain unchanged, so Quiet toolbar buttons retain
-    their existing appearance. The menu edge is easier to see on dark content.
-  - **`Text_Field_Focus_Visual.Content`.** `text_field_focus_visual` (and
-    `ui.text_field(..., focus_visual=.Content)`) leaves a field's focus to its
-    caret: no canvas ring, no focused border colour and no browser focus marker.
-    Keyboard and accessibility focus are unchanged.
-  - **Browser scheduler fix.** A deadline that came due while its frame was still
-    running left the page idle; the scheduler now runs the next frame.
-- **Text_Field undo and redo ([#295](https://github.com/Carnival-Science/Alicorn/issues/295)).**
-  Bounded per-field history under one 256 KiB Runtime budget, allocated on the
-  first edit, kept across focus changes and released with the field. The
-  application still owns the value and receives undo as an ordinary change;
-  replacing the value discards that field's history.
-- **Default Text_Field editing menu ([#297](https://github.com/Carnival-Science/Alicorn/issues/297)).**
-  Secondary click, Control+click on macOS and the Context Menu key offer Undo,
-  Redo, Cut, Copy, Paste, Delete and Select All. Application menus take
-  precedence, and `context_menu=false` suppresses it. **Behavior change:** an
-  application that used a secondary click on a field for something other than
-  opening a menu should suppress it.
-- **Source compatibility.** `Application_Text_Navigation_Key` gains `Undo` and
-  `Redo`.
-
-- **Two-stop gradients on Circle surfaces ([#273](https://github.com/Carnival-Science/Alicorn/issues/273)).**
-  Filled Circles can use the existing horizontal or vertical semantic gradient.
-  The renderer samples the field at its existing fan and antialias-fringe
-  vertices, preserving geometry size and keeping strokes solid. Arc and Bezier
-  strokes, Circle relief, and backdrop effects remain explicitly unsupported.
-- **Theme-bound typography ([#274](https://github.com/Carnival-Science/Alicorn/issues/274)).**
-  Add the semantic `.Display` font role, Runtime-local immutable font families,
-  theme role bindings, authentic italic and oblique faces, and ordered
-  grapheme-safe fallback. Theme family replacement requests the required
-  retained description/measurement pass and reshapes only text nodes using the
-  changed role without resetting the shared shaping cache. Existing built-in
-  UI and Monospace defaults remain unchanged. The Control Gallery now maps
-  Paper's Display role to Newsreader and Hardware's to Atkinson Hyperlegible
-  Mono; both use real italic faces for their captions. The optional Gallery
-  Newsreader payload is 947,348 bytes and is not part of ordinary Runtime apps.
-
-### Build
-
-- **External consumer distribution ([#281](https://github.com/Carnival-Science/Alicorn/issues/281)).**
-  Add a deterministic source archive containing Alicorn's public packages,
-  compile-time assets, dependency pins, and consumer build/packaging helpers,
-  while excluding research, validation, benchmarks, and internal test sources.
-  Add a small external-app build helper for shell and PowerShell. Native package
-  manifests now read the pinned consumer source revision when a release archive
-  has no `.git` metadata. Make consumer onboarding the primary Getting Started
-  path, include archive-compatible component guidance and recipes, and reduce
-  the pinned AccessKit cache by extracting only the current host library,
-  contract header, and required notices while retaining the verified ZIP for
-  offline builds. Verify extracted cache files against pinned per-file hashes
-  on reuse and atomically repair corruption from the retained archive.
+- **Application-specific `testui.Key` values** such as `Workspace_Search`,
+  `Find_Next`, `Tab_Next` and `Zoom_*` remain as aliases. Use a physical key with
+  modifiers through a `Binding_Table`, or a semantic action. The
+  [migration notes](docs/migrations/v0.2.5.md#testui-shortcuts) list them all.
 
 ### Fixed
 
-- **Replaced SDL_GPU presenters draw text again ([#168](https://github.com/Carnival-Science/Alicorn/issues/168)).**
-  A presenter or renderer created for a Runtime that had already presented never
-  received the glyph atlas pages uploaded before it, so text was missing. It now
-  uploads every page it has not submitted itself.
-- **Text_Field editing parity ([#293](https://github.com/Carnival-Science/Alicorn/issues/293)).**
-  The browser host now detects the platform (it always reported `.Other`, so Macs
-  got Windows conventions) and counts multi-clicks. Line deletion, including
-  Command+Backspace, and Select All work through the one text-field path every
-  host uses. `Line_Start`/`Line_End` stop at line breaks. A scope's
-  `text_preempt_keys` no longer takes Control, Alt or Super chords on
-  Left/Right/Home/End from a built-in field.
-- **Text_Field copy, cut and paste ([#294](https://github.com/Carnival-Science/Alicorn/issues/294)).**
-  A refused or stale clipboard operation never changes text, and each accepted
-  edit reaches the application once. Pasted line breaks become spaces.
-- **Browser clipboard completions.** The host script passed the Odin context as
-  the first argument instead of the last, so no browser clipboard request,
-  including application requests, ever completed.
-- **Source compatibility.** `Application_Text_Navigation_Key` gains
-  `Select_All`, `Copy`, `Cut` and `Paste`, and `Text_Command` gains
-  `Delete_Line_Backward` and `Delete_Line_Forward`. Exhaustive switches over
-  either enum need the new cases.
-- **Themeable Split dividers ([#272](https://github.com/Carnival-Science/Alicorn/issues/272)).**
-  `split_divider` now resolves its resting color from the active theme's
-  `Border` role, with optional semantic-role or explicit-color overrides.
-  Hover and drag feedback use `Accent_Hover` and `Accent_Pressed`; the Control
-  Gallery demonstrates the default across Ember, Paper, and Hardware.
-- **Theme-bound font weight resolution ([#274](https://github.com/Carnival-Science/Alicorn/issues/274)).**
-  Resolve the requested weight against the selected slant face instead of
-  clamping it first to the regular face. Retained text runs now keep the
-  normalized requested weight as their identity, so unchanged requests do not
-  reshape when a static face clamps its glyph weight.
-- **Built-in slider accessibility actions ([#279](https://github.com/Carnival-Science/Alicorn/issues/279)).**
-  `ui.run` now applies advertised Increment, Decrement, and numeric Set_Value
-  actions through the controlled slider path. The next `slider_f32` description
-  reports the change, and the action is not also queued for an application
-  `on_wake` handler. Sliders with an application-assigned semantic ID retain
-  the application request-queue contract. Low-level Runtime users also retain
-  that explicit queue behavior.
-- **Persistent memory accounting under churn.** Retired nodes and other
-  per-object state are freed with their size, so
-  `persistent_requested_bytes_live` no longer grows with every retirement.
-- **Identity hash collisions ([#283](https://github.com/Carnival-Science/Alicorn/issues/283)).**
-  A repeated node identity is verified against the real first declaration; a
-  true 64-bit collision is reported as such with both declarations' own
-  sites, keys and labels instead of being described as a same-site duplicate.
-- **Stale placement after a measurement-only change in clamped fit-content
-  ([#265](https://github.com/Carnival-Science/Alicorn/issues/265)).** A
-  text-scale or other dependency change could leave text inside a clamped
-  nested fit-content chain at its old height until an unrelated width change.
-  The retained measurement queue now re-places a node whose size changed when
-  an ancestor already re-measured it in the same drain. Regression since
-  nested fit-content composition (`b0624f0a`).
+**Text fields**
 
-### Performance
+- The browser host detects the platform, counts multi-clicks, and handles line
+  deletion, Select All and line edges as native hosts do
+  ([#293](https://github.com/Carnival-Science/Alicorn/issues/293)).
+- Copy, cut and paste never change text after a refused or stale clipboard
+  result, and each edit reaches the application once. Pasted line breaks become
+  spaces ([#294](https://github.com/Carnival-Science/Alicorn/issues/294)).
+- Browser clipboard requests complete. The page script passed the Odin context in
+  the wrong position, so none ever did.
+- A scope's `text_preempt_keys` no longer takes modified arrows, Home or End from
+  a built-in field.
 
-- **Ordinary description path ([#260](https://github.com/Carnival-Science/Alicorn/issues/260)).**
-  Pending descriptions are filled in place and iterated by reference instead of
-  copied per node, about 10% faster on ordinary root rebuilds at 18k nodes and
-  13.5% faster on Scratchpad's unchanged Settings rebuilds.
-- **Sidecar cleanup and pending-buffer retention ([#260](https://github.com/Carnival-Science/Alicorn/issues/260)).**
-  Computed styles and region appearance revisions are dropped on ownership
-  transitions instead of on every description, so checkbox and slider styles
-  stay cached. The pending description buffer releases growth slack and
-  capacity left by a shrunken tree after a short window: a steady 18k-node
-  tree retains 17 MB less, with unchanged peak memory and CPU.
-- **Semantic synchronization on reused descriptions ([#284](https://github.com/Carnival-Science/Alicorn/issues/284)).**
-  Unchanged ordinary controls skip re-synchronizing semantics when their
-  entity already matches and no semantic publication or structure changed;
-  entity lookups no longer copy entities. Semantic snapshots and update
-  streams are identical to the reference path. Unchanged root rebuilds at 18k
-  nodes are about 8% faster, the mixer workload 13%, and Scratchpad's
-  unchanged Settings rebuild 15%.
-- **Identity generation ([#283](https://github.com/Carnival-Science/Alicorn/issues/283)).**
-  Source-site file and component hashes are memoized exactly, and the
-  per-pass identity map keeps only the label and node kind of each first
-  declaration. Node IDs and duplicate diagnostics are unchanged. Unchanged
-  root rebuilds at 18k nodes are about 25% faster; Scratchpad's unchanged
-  Settings rebuild is about 32% faster.
-- **Phase 2 work-count guards ([#265](https://github.com/Carnival-Science/Alicorn/issues/265)).**
-  Deterministic ceilings for clamped resize, threshold oscillation, wrapped
-  text edits, text-scale changes and structural churn, each with fresh-runtime
-  parity. See the [Phase 2 record](docs/research/issue-265-phase2-algorithmic-scaling.md).
+**Browser**
 
-### Build
+- Typing, arrows, Home, End and Escape reach a control focused with Tab, only
+  controls the runtime can focus are Tab stops, and Tab leaves the application at
+  either end. Input methods, paste and undo take the same route.
+- The host leaves a key alone when the page has already handled it.
+- The canvas follows its own layout size instead of only the window's, so it no
+  longer draws stretched or misses clicks after the page around it changes.
+- A deadline that passed while its frame was running no longer leaves the page
+  idle.
 
-- Adopt the official Odin `dev-2026-12` toolchain across Windows CI, the
-  hash-verified macOS/Linux bootstraps, and current setup documentation. Unix
-  test runs compile-check Windows-only SDL test packages because the December
-  compiler rejects `odin test` when a package has no active `@(test)` procedure.
-  See the [migration validation record](docs/validation/odin-dev-2026-12.md).
+**Layout, identity and semantics**
+
+- Text inside a clamped, nested fit-content container no longer keeps its old
+  height after a text-scale change
+  ([#265](https://github.com/Carnival-Science/Alicorn/issues/265)).
+- A true 64-bit identity collision is reported with both declarations instead of
+  being described as a duplicate at one site
+  ([#283](https://github.com/Carnival-Science/Alicorn/issues/283)).
+- `ui.run` applies assistive Increment, Decrement and numeric Set_Value actions
+  to built-in sliders ([#279](https://github.com/Carnival-Science/Alicorn/issues/279)).
+  Sliders with an application-assigned semantic ID keep the request queue.
+- The requested font weight is resolved against the selected slant's face.
+- `persistent_requested_bytes_live` no longer grows with every retired node.
+
+**Rendering and windows**
+
+- A presenter created for a Runtime that had already presented draws its text
+  ([#168](https://github.com/Carnival-Science/Alicorn/issues/168)).
+- A hosted WebGPU window repaints after being hidden, covered or reactivated on
+  macOS instead of staying black.
+- Opening a second hosted WebGPU window no longer fails with
+  `secondary runtime step failed`.
+
+**Build and packaging**
+
+- A first build prints no warnings from Alicorn, and an incomplete Odin install or
+  stale `ODIN_ROOT` is named before compiling
+  ([#306](https://github.com/Carnival-Science/Alicorn/issues/306)).
+- The packagers find the shared AccessKit library on a fresh checkout.
+- The retired documentation URL redirects to the live site.
+
+**Control Gallery**
+
+- The AliKit dialog pushed its theme where no container existed, so the theme was
+  never applied. The new TestUI error check found it.
+
+### Performance and measurement
+
+Each result is one machine and one workload; the linked records have the method.
+
+- **Ordinary rebuilds.** An unchanged root rebuild of an 18,000-node tree falls
+  from 15.8 ms to 9.6 ms on an Apple M1, and a 1,000-row scene by about half. The
+  gains come from in-place descriptions
+  ([#260](docs/research/issue-260-sidecar-and-pending-pilot.md)), cheaper identity
+  ([#283](docs/research/issue-283-identity-generation.md)) and semantic reuse
+  ([#284](docs/research/issue-284-semantic-sync.md)). See the
+  [campaign report](docs/benchmarks/ordinary-path-campaign-dec-2026-macos-arm64.md).
+- **Memory.** The same steady tree keeps 123 MB instead of 146 MB.
+- **Native presentation ([#171](docs/research/issue-168-native-presentation.md)).**
+  A Scratchpad-shaped frame falls from 115 Metal passes to 2 and encodes in about
+  0.4 ms instead of 3 ms, with identical pixels.
+- **WebGPU glyph uploads.** Each atlas page uploads once per frame. A cold first
+  frame falls from 50 uploads to 1.
+- **Motion ([#145](docs/research/issue-145-motion-qos.md)).** Motion is sampled
+  once per timestamp. A drag beside 1,000 animating owners falls from 2.03 ms to
+  1.04 ms at p95 on an M1.
+- **Benchmark correction.** The shared Scratchpad-shaped scene drew one editor row
+  and one tree row until 2026-12-07. Do not compare numbers across that date; see
+  the [repair record](docs/benchmarks/scratchpad-scene-repair-dec-2026-macos-arm64.md).
+  Performance runs now fail when their workload does not appear.
+
+### Decisions recorded
+
+- **No observed-region or keyed-selection API**
+  ([#191 and #192](docs/research/issue-191-192-observed-regions.md)). Both saved no
+  description work. A [selection recipe](docs/recipes.md#selection-without-waking-every-row)
+  covers the case.
+- **No motion priority classes and no second clock**
+  ([#145](docs/research/issue-145-motion-qos.md)).
+- **No per-owner mesh cache or damage repaint for SDL_GPU**
+  ([#168–#171](docs/research/issue-168-native-presentation.md)).
 
 ### Documentation
 
-- **Dense point markers on Metal ([#201](https://github.com/Carnival-Science/Alicorn/issues/201)).**
-  Recorded the Metal readback, the comparison with Audacity's wxOSX ellipses
-  (which need a host-side diameter of `tickSize + 1`), and GPU execution time
-  from Metal System Trace (`tools/point_marker_gpu_time.py`). The validation
-  fixture now paints its own backdrop so its tolerances do not follow the
-  default theme.
+- New [layout guide](docs/layout.md), rewritten
+  [Getting Started](docs/getting-started.md), and a
+  [research index](docs/research/README.md) with each record's outcome.
+- The WebGPU page is now a short status and test guide. Its 5,500-line slice
+  journal moved to the [archive](docs/archive/webgpu-migration-journal.md).
+- Two short consumer guides were folded into the [recipes](docs/recipes.md) and the
+  [component standard](docs/component-authoring.md), which the source archive
+  already carried. The validation, benchmark and archive indexes were rewritten.
 
-- Add a [problem-driven layout guide](docs/layout.md) with visual sizing
-  diagrams, copyable Odin patterns, a layout problem index, and links to the
-  runnable Control Gallery. The website now has a matching guide and an
-  interactive grow-allocation diagram.
+### Validation
+
+- **Hosted CI.** All eight workflows passed on `835f1ecb`, the last revision that
+  changed product code: foundation on Windows and macOS, native packaging,
+  consumer distribution, icon reproducibility, and WebGPU on Linux, macOS and
+  Chromium.
+- **Independent authoring trial ([#308](docs/validation/issue-308-independent-trial-3/README.md)).**
+  Two fresh authors built and then changed an application using only the consumer
+  archive. Both applications pass the corrected acceptance tests and a
+  keyboard-only run of the whole brief, with no change to their code. One frozen
+  acceptance helper had a scroll fault; the record keeps both scores. The authors
+  were agents, not human newcomers.
+- **Consumer upgrades ([#307](docs/research/issue-307-consumer-upgrade-matrix.md)).**
+  Scratchpad, Punks, Acetate, AliKit, Scope, History and Monitor were checked
+  against revision `37c625e`. The matrix has not been refreshed for this release.
+- **WebGPU.** Windows D3D12 and Vulkan runs are in the
+  [integration record](docs/validation/webgpu-integration-pr282-2026-12-08.md), and
+  the [physical macOS retest](docs/validation/webgpu-macos-occlusion-retest-2026-12-09.md)
+  covers occlusion, live resize and input on one M1.
+
+### Dependencies and toolchain
+
+- **Toolchain:** Odin [`dev-2026-12`](docs/validation/odin-dev-2026-12.md);
+  SDL 3.4.20; vendored Runa 1.5.3; AccessKit C ABI 0.23.1;
+  wgpu-native v29.0.1.1 for opt-in WebGPU.
+- **AliKit:** pinned at `9ae0359` by
+  `examples/08_control_gallery/dependencies.lock.json` (examples only).
+
+### Scope and known limitations
+
+- **WebGPU is not accepted as the default.** Physical mixed-DPI, Linux hardware,
+  clean-machine installs, real device loss and sustained application use remain
+  open under [#211](https://github.com/Carnival-Science/Alicorn/issues/211).
+  Removing SDL_GPU is [#212](https://github.com/Carnival-Science/Alicorn/issues/212).
+- **Native WebGPU reports fewer preferences.** It reports light or dark only.
+  Contrast, reduced motion, reduced transparency and text size still need the
+  SDL_GPU or browser host.
+- **Browser evidence is Chromium only.** Firefox, Safari, a physical input method,
+  clipboard prompts and a real screen reader remain open under
+  [#210](https://github.com/Carnival-Science/Alicorn/issues/210).
+- **Native assistive text entry.** On native hosts, an assistive `Set_Value` on a
+  built-in text field still goes to the application's request queue.
+- **Appearance changes** were observed live on macOS and in Chromium, not on
+  Windows or Linux.
+- **Nested scrolling.** Scrolling sideways in a nested region can also move the list around it.
+  The [#180 record](docs/research/issue-180-native-scroll.md) has the cause; it is
+  not fixed.
+- **Dependency cache.** It still lives inside the vendored Alicorn folder
+  ([#311](https://github.com/Carnival-Science/Alicorn/issues/311)).
+
+### Merged pull requests
+
+- [#282 — Staged SDL_GPU to WebGPU migration](https://github.com/Carnival-Science/Alicorn/pull/282)
+- [#285 — Make split dividers themeable](https://github.com/Carnival-Science/Alicorn/pull/285)
+- [#288 — Unify Alicorn application workflows](https://github.com/Carnival-Science/Alicorn/pull/288)
+- [#289 — Exclude native identity tests from wasm](https://github.com/Carnival-Science/Alicorn/pull/289)
+- [#291 — Expose keyboard modifiers to interaction scopes](https://github.com/Carnival-Science/Alicorn/pull/291)
+- [#296 — Text_Field editing parity and clipboard](https://github.com/Carnival-Science/Alicorn/pull/296)
+- [#298 — Text_Field undo/redo and a default editing menu](https://github.com/Carnival-Science/Alicorn/pull/298)
+- [#300 — Caret blink, text cursor, and menu/focus polish](https://github.com/Carnival-Science/Alicorn/pull/300)
+
+Everything else landed directly on `master`.
+
+### Commit ledger
+
+Every commit since v0.2.4, including merges, is in the
+[v0.2.5 commit ledger](docs/releases/v0.2.5-commit-ledger.md).
 
 ## [0.2.4] - 2026-12-01
 
@@ -853,6 +829,7 @@ Data_Grid pattern kinds, and the earlier gallery refresh.
 
 The complete list of the 133 non-merge commits since v0.2.3 is in the
 [v0.2.4 commit ledger](docs/releases/v0.2.4-commit-ledger.md).
+
 ## [0.2.3] - 2026-11-22
 
 Alicorn is an experimental native GUI runtime for Odin. This release collects
@@ -1163,7 +1140,7 @@ records were written under the v0.3.0 working name; the released version is
   not run on the local nightly compiler, which compiles `*_test.odin` files and
   therefore pulls `core:testing`/`core:os` into the `js_wasm32` target; the CI
   job on the official `dev-2026-11` release covers that step. See the
-  [line validation record](docs/validation/release-v0.3.0-validation.md) for
+  [line validation record](docs/archive/validation/release-v0.3.0-validation.md) for
   counts, harness deviations, and stage details.
 - The [issue #146 motion matrix](docs/validation/issue-146-motion-acceptance-matrix-2026-11-21.md)
   records core evidence for 9 of 9 required edge cases, with documented
@@ -1722,7 +1699,7 @@ Compare: [v0.2.0...v0.2.1](https://github.com/Carnival-Science/Alicorn/compare/v
   passed all five hosted checks, including macOS Metal and Windows D3D12 effect
   readback. Release-preparation documentation checks also passed; current
   evidence and limits are in the
-  [release validation report](docs/validation/release-v0.2.1.md).
+  [release validation report](docs/archive/validation/release-v0.2.1.md).
 - Local `tools/check.sh` and `tools/test.sh` passed with Odin `dev-2026-11`.
   Local Metal readback could not start because the available SDL environment
   enumerated no displays; the hosted Metal readback passed.
