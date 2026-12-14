@@ -9,7 +9,7 @@ first-parent commits. The complete commit and merged-PR inventory is in the
 
 | Area | Result | Evidence |
 | --- | --- | --- |
-| Odin `dev-2026-11` Windows migration | PASS | [Migration record](../../validation/odin-dev-2026-11.md): runtime, UI, theme, native SDL GPU, scroll/capture, and accessibility contract suites; examples, ABI, package smoke, and atomic-access checks. |
+| Odin `dev-2026-11` Windows migration | PASS | [Migration record](odin-dev-2026-11.md): runtime, UI, theme, native SDL GPU, scroll/capture, and accessibility contract suites; examples, ABI, package smoke, and atomic-access checks. |
 | Connected-tab close refinement | PASS | [PR #176](https://github.com/Carnival-Science/Alicorn/pull/176), head `8137bc3fa3a3aacc6856ce5d6dae5a1427b8f33c`: headless, Windows static SDL, macOS SDL, and icon regeneration jobs succeeded. |
 | CPU paint reference | PASS | [PR #161](https://github.com/Carnival-Science/Alicorn/pull/161), head `875e189f870cdf0246811101920ffedf64cc58c9`: Windows/macOS foundation and packaging plus icon reproducibility checks succeeded. |
 | Construction attribution | PASS | [PR #160](https://github.com/Carnival-Science/Alicorn/pull/160), head `fb5b060d96dbb830454b4fabfeca16165a5f6453`: Windows/macOS foundation, packaging, and icon jobs succeeded. |

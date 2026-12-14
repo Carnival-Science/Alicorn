@@ -2,6 +2,7 @@ package alicorn_sdl_gpu
 
 import "base:runtime"
 import "core:fmt"
+import "core:sync"
 import "core:time"
 import alicorn "../../runtime"
 import sdl_host "alicorn:host/sdl3/input"
@@ -179,6 +180,9 @@ native_menu_dispatch_command :: proc(menu: ^Native_Menu_Runtime, command: Applic
 Native_Application_Waker :: struct {
 	event_type: sdl3.EventType,
 	active:     bool,
+	// wake_queued is nonzero from the request that posts an SDL event until the
+	// owner thread delivers on_wake. Requests made meanwhile share that event.
+	wake_queued: u32,
 }
 
 NATIVE_OPPORTUNISTIC_QUIET_NS :: u64(150_000_000)
@@ -244,8 +248,35 @@ native_dispatch_scheduled_wakes :: proc(
 native_application_wake :: proc(data: rawptr) {
 	state := cast(^Native_Application_Waker)data
 	if state == nil || !state.active { return }
+	// One queued event per window bounds the SDL queue however fast workers
+	// publish. The application drains all published results in one on_wake.
+	if sync.atomic_exchange(&state.wake_queued, 1) != 0 { return }
 	event := sdl3.Event{type=state.event_type}
-	_ = sdl3.PushEvent(&event)
+	if !sdl3.PushEvent(&event) { sync.atomic_store(&state.wake_queued, 0) }
+}
+
+// native_application_wake_take consumes a queued application wake. It returns
+// false when a delivery earlier in the same turn already served it. A nil waker
+// means the caller injected the event itself, so every event is delivered.
+native_application_wake_take :: proc(waker: ^Native_Application_Waker) -> bool {
+	if waker == nil { return true }
+	return sync.atomic_exchange(&waker.wake_queued, 0) != 0
+}
+
+// native_application_deliver_wake runs on_wake once on the owner thread for a
+// queued worker wake, for pending application-owned semantic requests, or for
+// both. The wake flag clears before the callback, so a worker that publishes
+// while it runs posts a new event.
+native_application_deliver_wake :: proc(
+	application: ^Application,
+	rt: ^alicorn.Runtime,
+	waker: ^Native_Application_Waker,
+	devtools_last_cause: ^alicorn.Cause_Context = nil,
+) {
+	if application == nil || application.on_wake == nil || rt == nil { return }
+	if waker != nil { sync.atomic_store(&waker.wake_queued, 0) }
+	cause := alicorn.application_wake_deliver(rt, application.state, application.on_wake, application.wake_update_policy)
+	if devtools_last_cause != nil { devtools_last_cause^ = cause }
 }
 
 native_application_request_quit :: proc(data: rawptr) {

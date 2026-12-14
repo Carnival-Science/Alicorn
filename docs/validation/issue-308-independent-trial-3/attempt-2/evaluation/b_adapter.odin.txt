@@ -1,0 +1,20 @@
+#+build !js
+package main
+
+import "core:testing"
+import alicorn "alicorn:runtime"
+import testui "alicorn:testui"
+import ui "alicorn:ui"
+
+trial_new_app :: proc(app: ^App) { start(app, {}); app.archive.queued = true }
+trial_open_app :: proc(app: ^App, width, height: int) -> (testui.Test_Handle(App), testui.Status) {
+	return testui.open(app, render, width=width, height=height, render_overlays=render_overlays,
+		initialize=proc(data: rawptr, rt: ^alicorn.Runtime) { initialize(cast(^App)data, rt) },
+		on_wake=proc(data: rawptr, rt: ^alicorn.Runtime) { adopt_archive(cast(^App)data, ui.Application_Context(rt)) })
+}
+trial_complete_archive :: proc(t: ^testing.T, h: ^testui.Test_Handle(App), app: ^App) {
+	prepare_firings(&app.archive.records)
+	app.archive.worker.finished = true
+	testing.expect_value(t, testui.wake(h), testui.Status.Ok)
+}
+trial_release_app :: proc(h: ^testui.Test_Handle(App), app: ^App) { testui.close(h); stop(app) }

@@ -18,6 +18,16 @@ async function makeHost(options = {}) {
 	let wasmMemoryInterface;
 	let clipboardLive = true;
 	const clipboardCompletions = [];
+	const appearanceReports = [];
+	let appearanceChanged = true;
+	const media = new Map(Object.entries(options.media || {}));
+	const mediaListeners = [];
+	let defaultFontSize = options.defaultFontSize || "16px";
+	let probeResized = () => {};
+	let resizeCalls = 0;
+	const canvasRect = { width: 800, height: 560 };
+	const canvasElement = { getBoundingClientRect: () => ({ ...canvasRect }) };
+	let canvasObserver = null;
 	const clipboardBufferPointer = 1024;
 	const statusElement = { textContent: "" };
 	const exports = {
@@ -36,7 +46,12 @@ async function makeHost(options = {}) {
 			return false;
 		},
 		alicorn_browser_next_wake_ns: () => nextWakeNs,
-		alicorn_browser_resize: () => 0,
+		alicorn_browser_resize: () => { resizeCalls++; options.onResize?.(canvasRect); return 0; },
+		alicorn_browser_appearance: (colorScheme, known, values, textScale, context) => {
+			assert.equal(context, 7, "Odin's implicit WASM context follows declared export parameters");
+			appearanceReports.push({ colorScheme, known, values, textScale });
+			return appearanceChanged;
+		},
 		// Odin exports take their arguments first and the context last.
 		alicorn_browser_clipboard_read_buffer: (token, length, context) => {
 			assert.equal(context, 7, "Odin's implicit WASM context follows declared export parameters");
@@ -86,7 +101,7 @@ async function makeHost(options = {}) {
 		} },
 		document: {
 			hidden: false,
-			getElementById: id => id === "alicorn-canvas" ? {} : null,
+			getElementById: id => id === "alicorn-canvas" ? canvasElement : null,
 			addEventListener: () => {},
 		},
 		odin: {
@@ -103,12 +118,42 @@ async function makeHost(options = {}) {
 		console: { error: () => {} },
 		addEventListener: (name, callback) => listeners.set(name, callback),
 	};
+	if (options.media) {
+		root.matchMedia = query => ({
+			get matches() { return media.get(query) === true; },
+			addEventListener: (_name, callback) => mediaListeners.push(callback),
+		});
+		root.document.createElement = () => ({ style: {}, setAttribute() {} });
+		root.document.body = { appendChild() {} };
+		root.getComputedStyle = () => ({ fontSize: defaultFontSize });
+	}
+	root.ResizeObserver = class {
+		constructor(callback) { this.callback = callback; }
+		observe(element) {
+			if (element === canvasElement) canvasObserver = this;
+			else probeResized = this.callback;
+		}
+		disconnect() { if (canvasObserver === this) canvasObserver = null; }
+	};
 	vm.runInNewContext(fs.readFileSync("host/web/webgpu_ui_host.js", "utf8"), root);
-	await root.AlicornWebGPUHost.start("app.wasm", { statusElement });
+	await root.AlicornWebGPUHost.start("app.wasm", { statusElement, readyMessage: options.readyMessage });
 	return {
 		root,
 		clipboard: root.__alicornWebGPUClipboard,
 		clipboardCompletions,
+		appearanceReports,
+		setAppearanceChanged: value => { appearanceChanged = value; },
+		// One user setting can flip several queries, and each one notifies.
+		setMedia: changes => {
+			for (const [query, matches] of Object.entries(changes)) media.set(query, matches);
+			for (const listener of mediaListeners) listener();
+		},
+		resizeCalls: () => resizeCalls,
+		layoutCanvas: (width, height) => {
+			Object.assign(canvasRect, { width, height });
+			canvasObserver?.callback();
+		},
+		setDefaultFontSize: value => { defaultFontSize = value; probeResized(); },
 		memoryInterface: wasmMemoryInterface,
 		setClipboardLive: value => { clipboardLive = value; },
 		listeners,
@@ -181,6 +226,63 @@ async function testBrowserClipboardBoundsReadsAndIgnoresLateSettlement() {
 	resolveRead("late result");
 	for (let count = 0; count < 5; count++) await Promise.resolve();
 	assert.equal(late.clipboardCompletions.length, 0, "a settled promise after host teardown is ignored");
+}
+
+async function testAppearanceReportsKnownPreferencesOnceAndWakesOnlyOnChange() {
+	const host = await makeHost({ media: {
+		"(prefers-color-scheme: dark)": true,
+		"(prefers-reduced-motion: reduce)": true,
+		"(prefers-contrast: no-preference)": true,
+		// No prefers-reduced-transparency entry: this browser does not support it.
+	} });
+	assert.deepEqual(host.appearanceReports, [{ colorScheme: 2, known: 0b011, values: 0b010, textScale: 1 }],
+		"startup reports supported preferences before the first frame and leaves unsupported ones unknown");
+
+	const wakes = host.schedulerCalls.wake;
+	host.setMedia({});
+	assert.equal(host.appearanceReports.length, 1, "an unchanged notification is dropped");
+	host.setMedia({ "(prefers-color-scheme: dark)": false, "(prefers-color-scheme: light)": true });
+	assert.equal(host.appearanceReports.length, 2, "a change that notifies several queries is reported once");
+	assert.equal(host.appearanceReports[1].colorScheme, 1);
+	assert.equal(host.schedulerCalls.wake, wakes + 1, "a change the application can see wakes it once");
+
+	host.setAppearanceChanged(false);
+	host.setDefaultFontSize("24px");
+	assert.equal(host.appearanceReports[2].textScale, 1.5, "the browser default text size is relative to 16px");
+	assert.equal(host.schedulerCalls.wake, wakes + 1, "a report that changed nothing leaves the page idle");
+
+	host.setMedia({ "(prefers-contrast: no-preference)": false, "(forced-colors: active)": true });
+	assert.equal(host.appearanceReports[3].values & 1, 1, "forced colors count as increased contrast");
+
+	host.listeners.get("pagehide")({ persisted: false });
+	host.setMedia({ "(prefers-color-scheme: dark)": true });
+	assert.equal(host.appearanceReports.length, 4, "a stopped application receives no more reports");
+}
+
+async function testCanvasLayoutChangeResizesWithoutAWindowResize() {
+	const host = await makeHost();
+	const wakes = host.schedulerCalls.wake;
+	host.layoutCanvas(800, 560);
+	assert.equal(host.resizeCalls(), 0, "the observer's first report is not a change");
+	assert.equal(host.schedulerCalls.wake, wakes, "an unchanged canvas leaves the page idle");
+	host.layoutCanvas(800, 598);
+	assert.equal(host.resizeCalls(), 1, "a canvas that grew after startup is measured again");
+	assert.equal(host.schedulerCalls.wake, wakes + 1);
+}
+
+async function testAttributeSizedCanvasDoesNotFeedBack() {
+	// At a pixel ratio of 2 this canvas doubles every time it is measured.
+	const host = await makeHost({ onResize: rect => { rect.width *= 2; rect.height *= 2; } });
+	host.layoutCanvas(800, 598);
+	host.layoutCanvas(1600, 1196);
+	host.layoutCanvas(3200, 2392);
+	assert.equal(host.resizeCalls(), 1, "observation stops once the resize itself changes the layout");
+}
+
+async function testReadyMessageCanBeSuppressed() {
+	const host = await makeHost({ readyMessage: "" });
+	host.runFrame(1n);
+	assert.equal(host.statusText(), "", "a page can keep its status element for problems only");
 }
 
 async function testWebGPUStartupExplainsUnavailableCapabilitiesBeforeLoadingWasm() {
@@ -290,6 +392,10 @@ async function testPendingShutdownRetriesAfterGpuCompletionWake() {
 		testBrowserClipboardReadsAndWritesUnicodeText,
 		testBrowserClipboardReportsPermissionAndUnsupportedResults,
 		testBrowserClipboardBoundsReadsAndIgnoresLateSettlement,
+		testAppearanceReportsKnownPreferencesOnceAndWakesOnlyOnChange,
+		testCanvasLayoutChangeResizesWithoutAWindowResize,
+		testAttributeSizedCanvasDoesNotFeedBack,
+		testReadyMessageCanBeSuppressed,
 		testAdapterFailureShowsActionableStatus,
 		testRecoveryUsesBoundedLifecycleFramesAndReportsOutcome,
 		testBackForwardCacheSuspendsAndResumesExistingHost,

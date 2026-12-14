@@ -361,8 +361,19 @@ sdl3_webgpu_application_accessibility_drain_actions :: proc(
 ) {
 	if application == nil || rt == nil || !application.accessibility_ready { return }
 	sdl_accessibility.native_accessibility_drain_actions(&application.accessibility_host, rt)
-	_ = alicorn.hosted_runtime_deliver_semantic_requests(&application.hosted)
 	sdl3_webgpu_application_accessibility_collect_counters(application, rt)
+}
+
+// The SDL wake event is shared by application workers and the AccessKit adapter.
+// Actions drain first so one on_wake call serves a worker result and any
+// application-owned semantic request that arrive in the same turn.
+@(private)
+sdl3_webgpu_application_handle_wake :: proc(application: ^SDL3_WebGPU_Application) -> alicorn.Hosted_Runtime_Status {
+	rt, status := alicorn.hosted_runtime_borrow(&application.hosted)
+	if status != .Ok { return status }
+	sdl3_webgpu_application_accessibility_drain_actions(application, rt)
+	if status = alicorn.hosted_runtime_deliver_wake(&application.hosted); status != .Ok { return status }
+	return alicorn.hosted_runtime_deliver_semantic_requests(&application.hosted)
 }
 
 // Initialize around an SDL window and WebGPU surface created by the caller.
@@ -487,6 +498,9 @@ sdl3_webgpu_application_init :: proc(
 	application.bindings = hosted_config.bindings
 	if config.monotonic_now == nil {
 		config.monotonic_now = sdl3_webgpu_application_now
+	}
+	if scheme := sdl3_webgpu_color_scheme(sdl3.GetSystemTheme()); scheme != .Unknown {
+		config.appearance.color_scheme = scheme
 	}
 	if alicorn.hosted_runtime_init(&application.hosted, config) != .Ok {
 		sdl3_dialogs.native_dialog_bridge_release(application.dialog_bridge)
@@ -946,6 +960,31 @@ sdl3_webgpu_application_request_close :: proc(
 	return .Close_Deferred if result == .Defer else .Close_Requested
 }
 
+@(private)
+sdl3_webgpu_color_scheme :: proc(theme: sdl3.SystemTheme) -> alicorn.Color_Scheme {
+	switch theme {
+	case .LIGHT: return .Light
+	case .DARK: return .Dark
+	case .UNKNOWN: return .Unknown
+	}
+	return .Unknown
+}
+
+// sdl3_webgpu_application_set_color_scheme replaces only the light/dark part of
+// the runtime's preferences; this host observes no other ones yet.
+@(private)
+sdl3_webgpu_application_set_color_scheme :: proc(
+	application: ^SDL3_WebGPU_Application,
+	theme: sdl3.SystemTheme,
+) -> alicorn.Hosted_Runtime_Status {
+	rt, status := alicorn.hosted_runtime_borrow(&application.hosted)
+	if status != .Ok { return status }
+	observation := alicorn.style_root_accessibility_observation_get(rt)
+	observation.color_scheme = sdl3_webgpu_color_scheme(theme)
+	_, status = alicorn.hosted_runtime_set_appearance(&application.hosted, observation)
+	return status
+}
+
 // Route native input to the retained Runtime without exposing SDL types to it.
 sdl3_webgpu_application_handle_event :: proc(
 	application: ^SDL3_WebGPU_Application,
@@ -953,17 +992,14 @@ sdl3_webgpu_application_handle_event :: proc(
 ) -> SDL3_WebGPU_Application_Event_Result {
 	if application == nil || !application.initialized { return .Failure }
 	if event.type == application.wake_event_type {
-		if status := alicorn.hosted_runtime_deliver_wake(&application.hosted); status != .Ok {
-			return .Failure
-		}
-		if rt, status := alicorn.hosted_runtime_borrow(&application.hosted); status == .Ok {
-			sdl3_webgpu_application_accessibility_drain_actions(application, rt)
-		} else {
-			return .Failure
-		}
+		if sdl3_webgpu_application_handle_wake(application) != .Ok { return .Failure }
 		return .Wake
 	}
 	if event.type == .QUIT { return sdl3_webgpu_application_request_close(application) }
+	if event.type == .SYSTEM_THEME_CHANGED {
+		if sdl3_webgpu_application_set_color_scheme(application, sdl3.GetSystemTheme()) != .Ok { return .Failure }
+		return .Handled
+	}
 	if event.type == .WINDOW_CLOSE_REQUESTED && event.window.windowID == application.window_id {
 		return sdl3_webgpu_application_request_close(application)
 	}

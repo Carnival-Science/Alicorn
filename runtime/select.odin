@@ -238,12 +238,7 @@ select_state_apply :: proc(
 
 select_trigger_environment :: proc(rt: ^Runtime, trigger: Node_ID) -> Style_Environment {
 	if rt == nil { return DEFAULT_STYLE_ENVIRONMENT }
-	for index := len(rt.pending)-1; index >= 0; index -= 1 {
-		item := rt.pending[index]
-		if item.kind == .Description && item.description.id == trigger {
-			return style_environment_with_accessibility(item.description.style_environment, item.accessibility)
-		}
-	}
+	if environment, found := overlay_owner_environment(rt, trigger); found { return environment }
 	return rt.style_environment
 }
 
@@ -725,7 +720,7 @@ select_overlay_describe :: proc(ui: ^UI) {
 	previous_environment := rt.style_environment
 	rt.style_environment = state.style_environment
 	overlay_key := key_pair(u64(state.trigger_node), 0x53454C454354)
-	if !context_menu_begin(ui, overlay_key, width=maxf(state.anchor.w, SELECT_DEFAULT_WIDTH), item_height=SELECT_OPTION_HEIGHT) {
+	if !context_menu_begin_in_environment(ui, overlay_key, width=maxf(state.anchor.w, SELECT_DEFAULT_WIDTH), item_height=SELECT_OPTION_HEIGHT) {
 		rt.style_environment = previous_environment
 		return
 	}

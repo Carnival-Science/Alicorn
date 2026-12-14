@@ -6,6 +6,10 @@ can someone build and change a real Alicorn interface without learning private
 retained-runtime machinery? This record ranks the friction found and separates
 what was reproduced from what was read in code.
 
+> **Status, 2026-12-13:** completed. The friction below was fixed in #301–#310 and
+> checked by the [third #308 trial](../validation/issue-308-independent-trial-3/README.md).
+> The text is the audit as written on 2026-12-09.
+
 **Answer today: not reliably.** The most ordinary composition mistakes fail
 silently. The flagship application and the canonical examples reach into
 private Runtime state. Existing applications break on upgrade.

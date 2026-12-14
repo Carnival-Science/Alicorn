@@ -24,6 +24,8 @@ SDL3_WebGPU_Application_Wake_Test_State :: struct {
 	last_dpi: f32,
 }
 
+SDL3_WAKE_TEST_FIELD_ID :: alicorn.Semantic_ID{namespace=309, value=1}
+
 sdl3_webgpu_application_wake_test_close :: proc(
 	data: rawptr,
 	_rt: ^alicorn.Runtime,
@@ -35,12 +37,19 @@ sdl3_webgpu_application_wake_test_close :: proc(
 
 sdl3_webgpu_application_wake_test_render :: proc(
 	data: rawptr,
-	_ui: ^alicorn.UI,
+	ui: ^alicorn.UI,
 	_width, _height: int,
 	dpi: f32,
 ) {
 	state := cast(^SDL3_WebGPU_Application_Wake_Test_State)data
 	if state != nil { state.last_dpi = dpi }
+	if alicorn.container_begin(ui, .Root, label="wake-test", key="wake-test") == 0 { return }
+	_ = alicorn.text_field(ui, "seed", key="wake-test-field")
+	_ = alicorn.semantic_describe_as(
+		ui, SDL3_WAKE_TEST_FIELD_ID, .Text_Field, "Field",
+		actions=alicorn.semantic_actions_add({}, .Set_Value),
+	)
+	alicorn.container_end(ui)
 }
 
 sdl3_webgpu_application_wake_test_start :: proc(data: rawptr, waker: alicorn.Hosted_Waker) {
@@ -172,6 +181,24 @@ test_sdl3_webgpu_application_delivers_posted_wake_on_registered_event :: proc(t:
 	}
 	testing.expect(t, posted && observed && delivery == .Wake && state.wake_count == 1,
 		"SDL3 consumes the queued Hosted_Waker event and delivers on_wake on the owner thread")
+
+	// Issue #309: a worker wake and an application-owned semantic request that
+	// meet in one SDL wake event share one on_wake call.
+	rt, _ := alicorn.hosted_runtime_borrow(&application.hosted)
+	_ = alicorn.hosted_runtime_step(&application.hosted, 1)
+	posted = alicorn.hosted_waker_notify(state.waker)
+	requested := alicorn.semantic_action_request(rt, SDL3_WAKE_TEST_FIELD_ID, .Set_Value, text_value="assistive value")
+	if sdl3.PeepEvents(&event, 1, .GETEVENT, wake_event, wake_event) == 1 {
+		delivery = sdl3_webgpu_application_handle_event(&application, event)
+	}
+	testing.expect(t, posted && requested && delivery == .Wake)
+	testing.expect_value(t, state.wake_count, 2)
+
+	// An action alone arrives on the same SDL event through the adapter's waker.
+	requested = alicorn.semantic_action_request(rt, SDL3_WAKE_TEST_FIELD_ID, .Set_Value, text_value="second value")
+	delivery = sdl3_webgpu_application_handle_event(&application, sdl3.Event{type=wake_event})
+	testing.expect(t, requested && delivery == .Wake)
+	testing.expect_value(t, state.wake_count, 3)
 }
 
 
@@ -508,4 +535,24 @@ test_sdl3_webgpu_application_minimize_restore_republishes_once :: proc(t: ^testi
 	after := alicorn.hosted_runtime_step(&application.hosted, 5)
 	testing.expect(t, !after.render_required,
 		"the restored surface must settle again instead of presenting every turn")
+}
+
+@(test)
+test_sdl3_webgpu_application_color_scheme_joins_the_runtime_preferences :: proc(t: ^testing.T) {
+	application := SDL3_WebGPU_Application{initialized=true}
+	if alicorn.hosted_runtime_init(&application.hosted, alicorn.Hosted_Runtime_Config{
+		logical_width=160, logical_height=100, pixel_width=160, pixel_height=100, dpi_scale=1,
+		appearance={text_scale=1.5, text_scale_known=true},
+		post_wake=proc(data: rawptr) -> bool { return true },
+		render=proc(data: rawptr, ui: ^alicorn.UI, _, _: int, _: f32) {},
+	}) != .Ok {
+		testing.expect(t, false, "Hosted_Runtime must initialize before the theme change")
+		return
+	}
+	defer alicorn.hosted_runtime_destroy(&application.hosted)
+	testing.expect(t, sdl3_webgpu_application_set_color_scheme(&application, .DARK) == .Ok, "the host adopts a theme change")
+	rt, _ := alicorn.hosted_runtime_borrow(&application.hosted)
+	root := alicorn.style_root_accessibility_observation_get(rt)
+	testing.expect(t, root.color_scheme == .Dark && root.text_scale == 1.5,
+		"a theme change leaves the other preferences alone")
 }

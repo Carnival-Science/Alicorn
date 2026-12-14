@@ -1,0 +1,9 @@
+[ERROR] --- [acceptance_test.odin:306:trial_compact_window_at_large_text_stays_usable()] Checkbox "Moon jar" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:307:trial_compact_window_at_large_text_stays_usable()] Button "Options for Moon jar" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:306:trial_compact_window_at_large_text_stays_usable()] Checkbox "Wall tiles" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:307:trial_compact_window_at_large_text_stays_usable()] Button "Options for Wall tiles" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:306:trial_compact_window_at_large_text_stays_usable()] Checkbox "Celadon bowl" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:307:trial_compact_window_at_large_text_stays_usable()] Button "Options for Celadon bowl" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:306:trial_compact_window_at_large_text_stays_usable()] Checkbox "Tea set" cannot be reached at 400x560
+[ERROR] --- [acceptance_test.odin:307:trial_compact_window_at_large_text_stays_usable()] Button "Options for Tea set" cannot be reached at 400x560
+Finished 7 tests in 2.197611s. 1 test failed.

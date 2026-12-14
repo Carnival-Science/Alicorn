@@ -286,6 +286,10 @@ Hosted_Runtime_Config :: struct {
 	// viewport. The host updates it with hosted_runtime_set_content_inset when
 	// native geometry changes.
 	content_inset_top: f32,
+	// appearance is the host's first preference observation. It is applied before
+	// any application callback, so the first description already sees it. Later
+	// changes go through hosted_runtime_set_appearance.
+	appearance: Accessibility_Appearance_Observation,
 	// wake_allocator must be thread-safe because retained wakers may be released
 	// by worker threads. The default context allocator is used when omitted.
 	wake_allocator: mem.Allocator,
@@ -562,6 +566,7 @@ hosted_runtime_init :: proc(host: ^Hosted_Runtime, config: Hosted_Runtime_Config
 		)
 	}
 	_ = runtime_set_display_scale(&state.runtime, config.dpi_scale)
+	_ = style_root_accessibility_observation_set(&state.runtime, config.appearance)
 	initial_now := hosted_runtime_clock_now(state)
 	_ = motion_clock_set_time(&state.runtime, Motion_Time(i64(initial_now)), .Native_Monotonic)
 	wake_control := new(Hosted_Wake_Control, allocator=wake_allocator)
@@ -591,6 +596,19 @@ hosted_runtime_borrow :: proc(host: ^Hosted_Runtime) -> (^Runtime, Hosted_Runtim
 	state, status := hosted_runtime_get_state(host)
 	if status != .Ok { return nil, status }
 	return &state.runtime, .Ok
+}
+
+// hosted_runtime_set_appearance adopts a changed host preference observation
+// between frames. changed is false when nothing the application can see changed,
+// so a host can skip waking its frame loop.
+hosted_runtime_set_appearance :: proc(
+	host: ^Hosted_Runtime,
+	observation: Accessibility_Appearance_Observation,
+) -> (changed: bool, status: Hosted_Runtime_Status) {
+	state: ^Hosted_Runtime_State
+	state, status = hosted_runtime_get_state(host)
+	if status != .Ok { return }
+	return style_root_accessibility_observation_set(&state.runtime, observation), .Ok
 }
 
 // hosted_runtime_clock_now reads the host's monotonic clock. A host that does
@@ -1659,34 +1677,41 @@ hosted_runtime_accessibility_action :: proc(
 ) -> (handled: bool, status: Hosted_Runtime_Status) {
 	state, access_status := hosted_runtime_get_state(host)
 	if access_status != .Ok { return false, access_status }
-	pending_before := len(state.runtime.semantic_requests)-state.runtime.semantic_request_read_index
 	handled = semantic_action_request(&state.runtime, id, action, text_value, numeric_value, has_numeric_value)
-	if handled && state.on_wake != nil &&
-	   len(state.runtime.semantic_requests)-state.runtime.semantic_request_read_index > pending_before {
-		_ = hosted_runtime_deliver_semantic_requests(host)
-	}
+	if handled { _ = hosted_runtime_deliver_semantic_requests(host) }
 	return handled, .Ok
 }
 
 // hosted_call_on_wake is the single place the hosted runtime delivers an
-// application wake (a posted worker wake or pending semantic requests). The
-// Wake_Update_Policy applies after the callback returns, so an ordinary
-// application that adopts a result without invalidating still describes it.
+// application wake (a posted worker wake or pending semantic requests). One
+// call covers both: it consumes a worker wake that is still queued, and
+// application_wake_deliver marks every queued semantic request delivered, so
+// whichever trigger the host handles second in a turn finds nothing to do. The
+// wake flag clears before the callback, so a worker that publishes while the
+// callback runs posts a new wake. The Wake_Update_Policy applies after the
+// callback returns, so an ordinary application that adopts a result without
+// invalidating still describes it.
 @(private)
 hosted_call_on_wake :: proc(state: ^Hosted_Runtime_State) {
-	state.on_wake(state.app_state, &state.runtime)
-	_ = application_wake_settle(&state.runtime, state.wake_update_policy)
+	control := state.wake_control
+	if control != nil {
+		sync.mutex_lock(&control.mutex)
+		control.wake_queued = false
+		sync.mutex_unlock(&control.mutex)
+	}
+	_ = application_wake_deliver(&state.runtime, state.app_state, state.on_wake, state.wake_update_policy)
 }
 
 // hosted_runtime_deliver_semantic_requests invokes the application callback
-// when app-owned semantic requests are pending. Hosts call it after draining
-// platform accessibility actions into Runtime; the callback owns the request
-// policy and should drain events with semantic_request_pop.
+// when app-owned semantic requests were queued since the last on_wake call.
+// Hosts call it after draining platform accessibility actions into Runtime; the
+// callback owns the request policy and should drain every event with
+// semantic_request_pop. Requests it leaves queued do not repeat the callback;
+// the next wake or new request offers them again.
 hosted_runtime_deliver_semantic_requests :: proc(host: ^Hosted_Runtime) -> Hosted_Runtime_Status {
 	state, status := hosted_runtime_get_state(host)
 	if status != .Ok { return status }
-	pending := len(state.runtime.semantic_requests)-state.runtime.semantic_request_read_index
-	if pending > 0 && state.on_wake != nil { hosted_call_on_wake(state) }
+	if state.on_wake != nil && semantic_requests_undelivered(&state.runtime) { hosted_call_on_wake(state) }
 	return .Ok
 }
 
@@ -1835,7 +1860,10 @@ hosted_waker_release :: proc(waker: ^Hosted_Waker) {
 }
 
 // hosted_runtime_deliver_wake runs on the UI thread after the host consumes its
-// posted wake event. Queued wake events delivered after close are ignored.
+// posted wake event. Queued wake events delivered after close are ignored, as is
+// an event whose wake a semantic-request delivery already consumed. A host that
+// also drains platform accessibility actions drains them first, so one on_wake
+// call serves both.
 hosted_runtime_deliver_wake :: proc(host: ^Hosted_Runtime) -> Hosted_Runtime_Status {
 	state, status := hosted_runtime_get_state(host)
 	if status != .Ok { return status }

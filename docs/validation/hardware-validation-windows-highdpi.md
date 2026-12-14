@@ -18,7 +18,7 @@ physical passes below are what it cannot cover.
 
 If both monitors are at 100% (the current state of this machine), set different
 scales in **Settings → System → Display** before the physical passes. The
-expanded founder checklist is in `docs/webgpu-migration.md` (Stage C slice 6):
+expanded founder checklist is in `docs/archive/webgpu-migration-journal.md` (Stage C slice 6):
 mid-drag DPI change, per-monitor scale, text sharpness, chrome band metrics, and
 hit-test validity after landing.
 

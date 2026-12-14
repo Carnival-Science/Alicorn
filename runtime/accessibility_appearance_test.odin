@@ -329,3 +329,68 @@ test_root_text_scale_observation_is_persistent_and_idempotent :: proc(t: ^testin
 	testing.expect(t, !style_root_accessibility_observation_set(&rt, invalid) && !rt.invalidated,
 		"invalid normalized scales should be ignored")
 }
+
+@(test)
+test_root_color_scheme_invalidates_once_and_survives_unknown_reports :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 180})
+	defer destroy_runtime(&rt)
+	testing.expect_value(t, system_color_scheme(&rt), Color_Scheme.Unknown)
+	rt.invalidated = false
+	before := style_appearance_revision(&rt)
+	dark := Accessibility_Appearance_Observation{color_scheme=.Dark}
+	testing.expect(t, style_root_accessibility_observation_set(&rt, dark) && rt.invalidated,
+		"a newly reported color scheme should request one description")
+	testing.expect_value(t, system_color_scheme(&rt), Color_Scheme.Dark)
+	testing.expect(t, style_appearance_revision(&rt) != before,
+		"a cached region must not outlive the color scheme it was described under")
+	testing.expect(t, style_active_theme(&rt) == DEFAULT_STYLE_THEME_ID,
+		"the runtime reports the scheme and leaves the theme to the application")
+
+	rt.invalidated = false
+	testing.expect(t, !style_root_accessibility_observation_set(&rt, dark) && !rt.invalidated,
+		"an identical report should not schedule work")
+	testing.expect(t, !style_root_accessibility_observation_set(&rt, {}) && !rt.invalidated &&
+		system_color_scheme(&rt) == .Dark,
+		"a host that cannot report the scheme must not erase the last known one")
+}
+
+Hosted_Appearance_App :: struct { initialized, described: Color_Scheme, text_scale: f32, renders: int }
+
+@(test)
+test_hosted_runtime_applies_appearance_before_application_callbacks :: proc(t: ^testing.T) {
+	app: Hosted_Appearance_App
+	host: Hosted_Runtime
+	status := hosted_runtime_init(&host, Hosted_Runtime_Config{
+		state=rawptr(&app),
+		logical_width=300, logical_height=200, pixel_width=300, pixel_height=200, dpi_scale=1,
+		appearance={color_scheme=.Dark, text_scale=1.5, text_scale_known=true},
+		post_wake=proc(data: rawptr) -> bool { return true },
+		on_initialize=proc(data: rawptr, rt: ^Runtime) {
+			(cast(^Hosted_Appearance_App)data).initialized = system_color_scheme(rt)
+		},
+		render=proc(data: rawptr, ui: ^UI, _, _: int, _: f32) {
+			app := cast(^Hosted_Appearance_App)data
+			app.renders += 1
+			app.described = system_color_scheme(ui.runtime)
+			app.text_scale = ui.runtime.style_environment.text_scale
+		},
+	})
+	if !testing.expect_value(t, status, Hosted_Runtime_Status.Ok) { return }
+	defer hosted_runtime_destroy(&host)
+	_ = hosted_runtime_step(&host, 1)
+	testing.expect_value(t, app.initialized, Color_Scheme.Dark)
+	testing.expect_value(t, app.described, Color_Scheme.Dark)
+	testing.expect_value(t, app.text_scale, 1.5)
+
+	renders := app.renders
+	changed: bool
+	changed, status = hosted_runtime_set_appearance(&host, {color_scheme=.Dark})
+	testing.expect(t, status == .Ok && !changed, "an unchanged report tells the host to stay idle")
+	_ = hosted_runtime_step(&host, 2)
+	testing.expect_value(t, app.renders, renders)
+	changed, status = hosted_runtime_set_appearance(&host, {color_scheme=.Light})
+	testing.expect(t, status == .Ok && changed, "a changed report needs a frame")
+	_ = hosted_runtime_step(&host, 3)
+	testing.expect_value(t, app.described, Color_Scheme.Light)
+	testing.expect_value(t, app.renders, renders+1)
+}

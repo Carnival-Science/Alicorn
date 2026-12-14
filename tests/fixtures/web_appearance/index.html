@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="text-scale" content="scale">
+<title>Alicorn appearance fixture</title>
+<!-- This page deliberately has no script that reads preferences, and it changes
+     the root font size, which must not change the reported text scale. -->
+<style>
+html{font-size:10px}
+html,body{margin:0;background:#101319}
+body{display:grid;height:100vh;grid-template-rows:minmax(0,1fr) auto}
+#alicorn-canvas{display:block;width:100%;height:100%;min-height:0;touch-action:none}
+#status{padding:20px;font:16px system-ui}
+#status:empty{display:none}
+#alicorn-text-input{position:fixed;left:0;top:0;width:1px;height:1px;padding:0;border:0;resize:none;overflow:hidden;opacity:0;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="alicorn-canvas" tabindex="0" aria-label="Alicorn appearance fixture"></canvas>
+<textarea id="alicorn-text-input" tabindex="-1" aria-label="Alicorn text input" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<div id="alicorn-accessibility"></div>
+<div id="status" role="status">Starting</div>
+<script src="./odin.js"></script>
+<script src="./wgpu.js"></script>
+<script src="./alicorn_demand_scheduler.js"></script>
+<script src="./alicorn_accessibility_dom.js"></script>
+<script src="./alicorn_webgpu_host.js"></script>
+<script>
+AlicornWebGPUHost.start("./app.wasm", { statusElement: document.querySelector("#status"), readyMessage: "" })
+	.catch(error => { document.querySelector("#status").textContent = "failed: " + error; });
+</script>
+</body>
+</html>

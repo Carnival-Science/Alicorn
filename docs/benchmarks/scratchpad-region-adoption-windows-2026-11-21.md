@@ -466,6 +466,5 @@ consistent, no regression, but not a stronger claim than "a few percent."
   [confirmation](raw/scratchpad-region-adoption-windows-2026-11-21/quickopen-confirmation/),
   [combined](raw/scratchpad-region-adoption-windows-2026-11-21/quickopen/combined/)
 - [Sequence per-step counters](raw/scratchpad-region-adoption-windows-2026-11-21/diagnostics/sequence/)
-- [Process logs](raw/scratchpad-region-adoption-windows-2026-11-21/typing/logs/) are
-  in each scenario's `logs/` directory; build/test logs and artifact manifests
-  are in [`logs/`](raw/scratchpad-region-adoption-windows-2026-11-21/logs/)
+- Per-scenario process logs were kept locally and are not in the repository;
+  build/test logs and artifact manifests are in [`logs/`](raw/scratchpad-region-adoption-windows-2026-11-21/logs/)

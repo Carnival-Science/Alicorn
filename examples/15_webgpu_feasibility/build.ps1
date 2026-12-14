@@ -4,7 +4,7 @@
 # static wgpu-native each ship a Rust runtime defining rust_eh_personality,
 # which the MSVC linker rejects. Keep the WGPU_SHARED=true variants paired with
 # the wgpu_native.dll copy below. Validated configurations are recorded in
-# docs/webgpu-migration.md ("Native AccessKit extraction and WebGPU host
+# docs/archive/webgpu-migration-journal.md ("Native AccessKit extraction and WebGPU host
 # integration" and "Cross-platform CI feasibility matrix").
 param([string]$Odin='C:\odin\odin.exe')
 $ErrorActionPreference='Stop'

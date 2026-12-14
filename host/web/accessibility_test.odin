@@ -263,3 +263,80 @@ test_browser_focus_marker_is_omitted_for_a_content_focus_field :: proc(t: ^testi
 	testing.expect(t, status == .Success && !payload.show_focus && payload.focus != "",
 		"a content-focus field keeps its semantic focus but asks the host to draw no marker")
 }
+
+// The third #308 trial: a list that only owns its options offered Focus, took a
+// Tab stop, and bounced focus back to the previous control forever.
+@(test)
+test_browser_tab_stops_are_only_what_the_runtime_can_focus :: proc(t: ^testing.T) {
+	list_id := alicorn.Semantic_ID{namespace=0x42524F5753455401, value=1}
+	chosen_id := alicorn.Semantic_ID{namespace=0x42524F5753455401, value=2}
+	other_id := alicorn.Semantic_ID{namespace=0x42524F5753455401, value=3}
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 400, 200})
+	defer alicorn.destroy_runtime(&rt)
+	ui, ok := alicorn.begin_frame(&rt)
+	if !testing.expect(t, ok) { return }
+	row := alicorn.container_begin(&ui, .Root, key="root", style=alicorn.layout_style(.Row))
+	focus_action := alicorn.semantic_actions_add({}, .Focus)
+	collection := alicorn.semantic_collection_begin(&ui, row, list_id, .List_Box, "Cone", 2,
+		selected_id=chosen_id, realized_last=2, actions=focus_action)
+	for id, index in ([2]alicorn.Semantic_ID{chosen_id, other_id}) {
+		_, _ = alicorn.button_begin(&ui, "Option", key=alicorn.key_u64(u64(index)+1), focusable=index == 0)
+		_ = alicorn.semantic_collection_item(&ui, collection, u64(index), {
+			id=id, role=.List_Box_Option, label="Option", actions=alicorn.semantic_actions_add(focus_action, .Select),
+		})
+		alicorn.button_end(&ui)
+	}
+	alicorn.container_end(&ui)
+	alicorn.end_frame(&ui)
+
+	snapshot := alicorn.semantic_snapshot(&rt)
+	defer alicorn.semantic_snapshot_destroy(&snapshot)
+	payload, status := browser_accessibility_payload_build(snapshot, "a11y-root", rt=&rt)
+	defer delete(payload.nodes)
+	if !testing.expect_value(t, status, Browser_Accessibility_Projection_Status.Success) { return }
+	stops := 0
+	for node in payload.nodes {
+		if node.tab_stop { stops += 1 }
+		if node.role == "listbox" { testing.expect(t, node.can_focus && !node.tab_stop, "the list is not a Tab stop") }
+	}
+	testing.expect_value(t, stops, 1)
+}
+
+@(test)
+test_browser_text_edit_is_one_scalar_safe_replacement :: proc(t: ^testing.T) {
+	start, end, replacement := browser_accessibility_text_edit("a🐉b", "a🦊b")
+	testing.expect_value(t, start, 1)
+	testing.expect_value(t, end, 5)
+	testing.expect_value(t, replacement, "🦊")
+	start, end, replacement = browser_accessibility_text_edit("one two", "one")
+	testing.expect_value(t, start, 3)
+	testing.expect_value(t, end, 7)
+	testing.expect_value(t, replacement, "")
+}
+
+@(test)
+test_browser_caret_offsets_count_utf16_units :: proc(t: ^testing.T) {
+	owner := alicorn.Semantic_ID{namespace=0x42524F5753455402, value=1}
+	run := alicorn.Semantic_ID{namespace=0x42524F5753455402, value=2}
+	snapshot := alicorn.Semantic_Snapshot{nodes=make([dynamic]alicorn.Semantic_Node, 0, 1)}
+	defer delete(snapshot.nodes)
+	append(&snapshot.nodes, alicorn.Semantic_Node{
+		id=run, role=.Text_Run, parent=owner, value="é🐉x", text_run_character_lengths=[]u8{2, 4, 1}, tree_order=1,
+	})
+	for expected, index in ([4]int{0, 1, 3, 4}) {
+		offset, ok := browser_accessibility_text_offset_utf16(snapshot, owner, {run_id=run, character_index=u64(index)})
+		testing.expect(t, ok)
+		testing.expect_value(t, offset, expected)
+	}
+	_, ok := browser_accessibility_text_offset_utf16(snapshot, owner, {run_id=run, character_index=4})
+	testing.expect(t, !ok, "a position past the run is rejected")
+}
+
+@(test)
+test_browser_input_types_map_to_runtime_editing :: proc(t: ^testing.T) {
+	testing.expect_value(t, web_input_edit("insertText").kind, Web_Input_Edit_Kind.Insert)
+	testing.expect_value(t, web_input_edit("insertFromPaste").kind, Web_Input_Edit_Kind.Paste)
+	testing.expect_value(t, web_input_edit("historyUndo").key, alicorn.Application_Text_Navigation_Key.Undo)
+	testing.expect_value(t, web_input_edit("insertReplacementText").kind, Web_Input_Edit_Kind.Native)
+	testing.expect_value(t, web_input_edit("insertCompositionText").kind, Web_Input_Edit_Kind.Native)
+}

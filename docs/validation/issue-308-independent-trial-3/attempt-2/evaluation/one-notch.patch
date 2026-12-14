@@ -1,0 +1,13 @@
+--- acceptance_test.odin
++++ acceptance_one_notch.odin
+@@ -44,8 +44,8 @@
+ // the control is wholly inside the viewport and is what a pointer would hit.
+ reach :: proc(t: ^testing.T, h: ^H, role: alicorn.Semantic_Role, name: string, w, hh: f32, loc := #caller_location) -> bool {
+ 	for y_fraction in ([5]f32{0.5, 0.7, 0.35, 0.85, 0.2}) {
+-		for delta in ([2]f32{-60, 60}) {
+-			for _ in 0..<60 {
++		for delta in ([2]f32{-1, 1}) {
++			for _ in 0..<120 {
+ 				r := find(h, role, name)
+ 				done := r.match == .Unique && inside(&r.element, w, hh) && hit(h, &r.element)
+ 				testui.destroy_find_result(&r)

@@ -58,6 +58,7 @@ pump_events :: proc(
 	telemetry: ^Native_Text_Event_Telemetry = nil,
 	wake_event: sdl3.EventType = .FIRST,
 	wake_event_enabled := false,
+	application_waker: ^Native_Application_Waker = nil,
 	host_wake_event: sdl3.EventType = .FIRST,
 	host_wake_event_enabled := false,
 	wait_for_event := false,
@@ -155,6 +156,11 @@ pump_events :: proc(
 			event_window := native_event_window_id(event)
 			if native_secondary_window_routes_event(secondary_manager, event) {
 				if !native_secondary_window_enqueue_event(secondary_manager, event) {
+					// A dropped wake must not leave its flag set, or every later
+					// request would coalesce into an event that no longer exists.
+					if event.type == secondary_manager.child.wake_state.event_type {
+						_ = native_application_wake_take(&secondary_manager.child.wake_state)
+					}
 					fmt.println("secondary_window", "event_delivery_failed", "window", secondary_manager.child.window_id,
 						"event", event.type, "payload copy or queue allocation failed")
 				}
@@ -193,6 +199,7 @@ pump_events :: proc(
 				diagnostics_capture_requested=diagnostics_capture_requested,
 				wake_event=child.wake_state.event_type,
 				wake_event_enabled=true,
+				application_waker=&child.wake_state,
 				host_wake_event=child.host_wake_state.event_type,
 				host_wake_event_enabled=true,
 				native_host_wake_events=&child.timing.native_host_wake_events,
@@ -228,7 +235,11 @@ pump_events :: proc(
 			// AccessKit action callbacks can arrive off the window thread. They
 			// enqueue immutable requests and use this host-only wake to route them
 			// through Alicorn's semantic action path on the UI thread.
+			// Application-owned requests then reach on_wake here, as on every host.
 			if accessibility != nil { native_accessibility_drain_actions(accessibility, rt) }
+			if alicorn.semantic_requests_undelivered(rt) {
+				native_application_deliver_wake(application, rt, application_waker, devtools_last_cause)
+			}
 			has_event = native_event_next(&event, secondary_child, replay_secondary_events)
 			continue
 		}
@@ -394,15 +405,16 @@ pump_events :: proc(
 		if event.type == .WINDOW_FOCUS_GAINED {
 			native_accessibility_focus_changed(accessibility, true)
 		}
-		if application != nil && application.on_wake != nil && wake_event_enabled && event.type == wake_event {
+		// One bounded turn: every wake delivered in this event batch shares the
+		// single description the host builds after the batch (#304). Draining
+		// accessibility actions first lets one on_wake serve them as well (#309).
+		// The flag is consumed even without an on_wake, so later requests still
+		// wake the loop.
+		if wake_event_enabled && event.type == wake_event && native_application_wake_take(application_waker) &&
+			application != nil && application.on_wake != nil {
 			if wake_events != nil { wake_events^ += 1 }
-			wake_cause := alicorn.cause_begin(rt, .Async_Wake, "application wake event")
-			if devtools_last_cause != nil { devtools_last_cause^ = wake_cause.cause }
-			application.on_wake(application.state, rt)
-			// One bounded turn: every wake delivered in this event batch shares the
-			// single description the host builds after the batch (#304).
-			_ = alicorn.application_wake_settle(rt, application.wake_update_policy)
-			alicorn.cause_end(rt, wake_cause)
+			if accessibility != nil { native_accessibility_drain_actions(accessibility, rt) }
+			native_application_deliver_wake(application, rt, application_waker, devtools_last_cause)
 		}
 		pointer_target := alicorn.Node_ID(0)
 		pointer_cause_id: u64 = 0
@@ -940,6 +952,7 @@ pump_events :: proc(
 			)
 		}
 	}
+	_ = native_color_scheme_refresh(rt, sdl3.GetSystemTheme())
 	native_inspector_finish_input_pump(inspector, text_input_state)
 	if telemetry != nil { native_finish_input_pump(telemetry) }
 }

@@ -1,0 +1,105 @@
+# Research records
+
+Each record states a question, what was measured or read, and a decision. They are
+dated. Where a record and the [reference](../reference.md) disagree, the reference
+is right.
+
+**GO** means it shipped, in whole or in the part named. **NO-GO** means it was
+tried or studied and not adopted. Most NO-GO records say what would reopen the
+question.
+
+## Authoring and consumers
+
+| Record | Outcome |
+| --- | --- |
+| [#261 authoring audit](issue-261-authoring-audit.md) | Completed. It ranked the friction that #301–#310 then fixed. |
+| [#301 and #302 hard errors and TestUI](issue-301-302-hard-errors-and-testui.md) | GO. Errors are reported by every host; TestUI matches `ui.run`. |
+| [#303 explicit composition](issue-303-explicit-composition.md) | GO. `ui.row_begin` and friends, plus public read queries. |
+| [#304 wake callbacks](issue-304-wake-invalidation.md) and [#309 host delivery](issue-309-host-wake-delivery.md) | GO. Safe by default, bounded, and the same on every host. |
+| [#305 ownership and lifetime](issue-305-ui-run-ownership-and-lifetime.md) | GO. One lifetime contract for native and browser. |
+| [#307 consumer upgrade matrix](issue-307-consumer-upgrade-matrix.md) | Completed at `37c625e`. Refresh it for each release. |
+| [#310 appearance settings](issue-310-host-appearance.md) | GO. Native WebGPU still reports only light or dark. |
+| [#281 consumer archive](issue-281-consumer-distribution.md) and [AccessKit cache](issue-281-accesskit-cache.md) | GO. |
+| [#206 fit-content panel](issue-206-fit-content-panel.md) | No layout defect. Deferred scopes must open where their children are described. |
+| [AliKit proposal](alicorn-kit.md) | GO as a separate, optional repository. |
+
+## Invalidation and regions
+
+| Record | Outcome |
+| --- | --- |
+| [#231 re-describable subtrees](description-locality-re-describable-subtrees.md) | Keyed regions work and help text editing. The cost is proving a revision covers every input. |
+| [#191 and #192 observed regions and keyed selection](issue-191-192-observed-regions.md) | NO-GO for an API. GO for a [selection recipe](../recipes.md#selection-without-waking-every-row). |
+
+## Layout
+
+| Record | Outcome |
+| --- | --- |
+| [#240 layout composition](issue-240-layout-composition.md) | GO. Natural height inside a fit-content boundary. |
+| [#109 typed sizing](issue-109-completion-plan.md) | Partial. Percentage width shipped; a broader sizing algebra is deferred. |
+| [#265 ordinary path](issue-265-ordinary-path.md) and [phase 2](issue-265-phase2-algorithmic-scaling.md) | GO for measurement reuse. NO-GO for a persistent signature cache. |
+| [#207 surface-local text](issue-207-surface-local-text.md) | GO. |
+
+## Controls, text and input
+
+| Record | Outcome |
+| --- | --- |
+| [#295 undo and redo](issue-295-text-field-undo.md) | GO. Per-field history under one shared budget. |
+| [#297 context-menu semantics](issue-297-context-menu-semantics.md) | GO. |
+| [#279 slider accessibility actions](issue-279-built-in-slider-accessibility.md) | GO. |
+| [#274 typography](issue-274-typography.md) | GO. Font families, italics and a display role. |
+| [Color emoji](emoji-support.md) | GO as the optional `alicorn:emoji` package. |
+| [#220–#242 interaction primitives](issue-220-239-public-interaction-primitives.md) | GO. |
+| [#222 and #224 transient popups](issue-222-transient-popup-policy.md) | GO, bounded. |
+| [#180 native scrolling](issue-180-native-scroll.md) | NO-GO for synthetic inertia. A nested-axis leak is recorded and not fixed. |
+
+## Styling and paint
+
+| Record | Outcome |
+| --- | --- |
+| [#244 and #246 styling foundation](issue-244-246-styling-foundation.md) | Typed properties and named parts, piloted in AliKit. |
+| [#245 composable styles](issue-245-composable-styles.md) | NO-GO for a public API. |
+| [#249 visual-state transitions](visual-state-transitions.md) | GO for buttons. |
+| [#252 style reload and inspection](issue-252-typed-style-reload-inspection.md) | GO as developer tooling. |
+| [#110 shapes](issue-110-shape-primitives.md) | GO. Circle, arc and cubic Bezier. |
+| [#247 compound shapes](issue-247-compound-shapes.md) | NO-GO. |
+| [#119 two-stop gradients](issue-119-two-stop-gradients.md) and [#273 curved surfaces](issue-273-curved-surface-styling.md) | GO. Gradients on rectangles and filled circles. |
+| [#248 effects](issue-248-effects.md): [linear](issue-248-gpu-gradients.md), [radial](issue-248-radial-gradients.md), [shadows](issue-248-independent-shadows.md), [M1 capture](issue-248-physical-m1-2026-11-30.md) | Private renderer capability. No public API until a consumer needs one. |
+| [#111 retained effects](retained-effects-issue-111.md) | GO for bounded backdrop blur. |
+| [#105 scene lighting](issue-105-lighting.md) | NO-GO. |
+
+## Motion
+
+| Record | Outcome |
+| --- | --- |
+| [#137 response math](issue-137-analytic-residual-motion.md) and [#138 ownership](issue-138-motion-ownership.md) | GO. The current motion contract. |
+| [#143 layout continuity](issue-143-layout-continuity.md) | GO for direct children that move without resizing. |
+| [#145 priority and clocks](issue-145-motion-qos.md) | NO-GO for both. |
+| [#142 visual exits](issue-142-bounded-visual-exits.md) | NO-GO until a real consumer needs one. |
+
+## Rendering and hosts
+
+| Record | Outcome |
+| --- | --- |
+| [#168–#171 native presentation](issue-168-native-presentation.md) | GO for one render pass and merged glyph draws. NO-GO for per-owner meshes and damage repaint in SDL_GPU. |
+| [#169 mesh locality](issue-169-native-mesh-locality.md) | GO. Text meshes survive unrelated selection changes. |
+| [#162 host-owned presentation](issue-162-host-owned-presentation.md) | GO. WebGPU follows the same contract. |
+| [#164 GPU canvas](issue-164-gpu-canvas.md) | NO-GO for a public API. |
+| [#196 host loop integration](issue-196-host-loop-integration.md) | GO. Became the [hosted runtime](../hosted-runtime.md). |
+| [#205 multiple surfaces](issue-205-multisurface-presentation.md) | GO. |
+| [#201 point markers](issue-201-dense-retained-markers.md) | GO on D3D12, Vulkan and Metal. |
+
+The WebGPU decisions are in the
+[decision log](../webgpu-architecture-decisions.md).
+
+## Runtime cost
+
+| Record | Outcome |
+| --- | --- |
+| [#260 sidecars and pending buffer](issue-260-sidecar-and-pending-pilot.md) | GO. |
+| [#283 identity generation](issue-283-identity-generation.md) | GO. |
+| [#284 semantic synchronization](issue-284-semantic-sync.md) | GO. |
+| [#203 node size](issue-203-retained-node-size.md) | `Node` stays within 2,048 bytes. |
+| [#157 construction history](issue-157-construction-history.md) and [hot-path audit](issue-157-current-hot-path-audit-2026-11-04.md) | Background for the November construction work. |
+
+The [performance page](../performance.md) has current results. The `.txt` and
+`.txt.gz` files beside these records are their raw captures.

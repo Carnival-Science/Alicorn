@@ -175,6 +175,7 @@ browser_application_init :: proc(
 	text_input_id: string = "",
 	clear_color: wgpu.Color = {0.04, 0.06, 0.08, 1},
 	accessibility_root_id: string = "",
+	appearance: alicorn.Accessibility_Appearance_Observation = {},
 ) -> Browser_Application_Result {
 	if application == nil || application.initialized || hosted_config.render == nil ||
 	   surface == nil || device == nil || queue == nil || wake == nil ||
@@ -199,6 +200,7 @@ browser_application_init :: proc(
 	config.logical_width, config.logical_height = metrics.logical_width, metrics.logical_height
 	config.pixel_width, config.pixel_height = metrics.pixel_width, metrics.pixel_height
 	config.dpi_scale = metrics.dpi
+	config.appearance = appearance
 	config.post_wake_data = rawptr(application)
 	config.post_wake = browser_application_post_wake
 	if status := alicorn.hosted_runtime_init(&application.hosted, config); status != .Ok {
@@ -235,6 +237,15 @@ browser_application_init :: proc(
 		rawptr(application),
 		browser_application_wake,
 	) {
+		browser_input_detach(&application.input)
+		_ = browser_surface_presenter_destroy(&application.presenter)
+		_ = alicorn.hosted_runtime_destroy(&application.hosted)
+		application^ = {}
+		return .Input_Failure
+	}
+	if application.accessibility.initialized &&
+	   !browser_input_attach_accessibility(&application.input, &application.accessibility) {
+		browser_accessibility_destroy(&application.accessibility)
 		browser_input_detach(&application.input)
 		_ = browser_surface_presenter_destroy(&application.presenter)
 		_ = alicorn.hosted_runtime_destroy(&application.hosted)
@@ -346,6 +357,7 @@ browser_application_destroy :: proc(application: ^Browser_Application) -> bool {
 	if application == nil { return false }
 	if !application.initialized { return true }
 	if !application.input_detached {
+		browser_input_detach_accessibility(&application.input)
 		browser_input_detach(&application.input)
 		application.input_detached = true
 	}

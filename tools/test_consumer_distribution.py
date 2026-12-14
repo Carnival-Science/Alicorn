@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import textwrap
 import unittest
 from urllib.parse import unquote, urlsplit
 
@@ -35,6 +36,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             "examples/17_browser_webgpu_ui/README.md",
             "examples/01_hello/main.odin",
             "examples/01_hello/main_test.odin",
+            "examples/01_hello/visible_text_test.odin",
             "examples/02_form/main.odin",
             "examples/20_responsive_overlays/main.odin",
             "examples/20_responsive_overlays/main_test.odin",
@@ -45,7 +47,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             "examples/04_custom_surface/main.odin",
             "examples/04_custom_surface/upgrade_test.odin",
             "docs/api-compatibility.md",
-            "docs/migrations/v0.3.0.md",
+            "docs/migrations/v0.2.5.md",
             "examples/12_custom_segmented_control/README.md",
             "examples/12_custom_segmented_control/main.odin",
             "examples/12_custom_segmented_control/main_test.odin",
@@ -59,8 +61,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             "docs/component-authoring.md",
             "docs/application-mutation-diagnostics.md",
             "docs/getting-started.md",
-            "docs/consumer-component-authoring.md",
-            "docs/consumer-recipes.md",
+            "docs/recipes.md",
             "docs/assets/layout/grow-allocation.svg",
             "assets/fonts/emoji/Twemoji-17.0.3.ttf",
             "native/sdl_gpu/gradient_shaders.odin",
@@ -200,6 +201,33 @@ class ConsumerSelectionTests(unittest.TestCase):
                     exists,
                     f"Broken local consumer link in {source_path}: {match.group('target')} -> {resolved}",
                 )
+
+    def test_getting_started_copies_the_complete_starter(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        starter = (root / "examples/01_hello/main.odin").read_text(encoding="utf-8")
+        excerpt = readme.split("```odin\n", 1)[1].split("```", 1)[0]
+        self.assertIn(textwrap.indent(excerpt, "\t\t"), starter)
+        guide = (root / "docs/getting-started.md").read_text(encoding="utf-8")
+        for suffix, copy in (("sh", "cp vendor"), ("ps1", "Copy-Item ./vendor")):
+            start = guide.index(f"{copy}/alicorn/examples/01_hello/*.odin .")
+            run = guide.index(f"./vendor/alicorn/tools/run.{suffix} .")
+            test = guide.index(f"./vendor/alicorn/tools/test.{suffix} .")
+            self.assertLess(start, run)
+            self.assertLess(run, test)
+
+    def test_entry_documents_name_every_archived_authoring_example(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        components = ("examples/12_custom_segmented_control", "examples/18_composable_select_parts",
+                      "examples/20_responsive_overlays", "examples/21_portable_lifetime")
+        for document, examples in (
+            ("docs/getting-started.md", components),
+            (distribution.AUTHORING_SKILL, components),
+            ("docs/consumer.md", distribution.AUTHORING_EXAMPLE_DIRS),
+        ):
+            text = (root / document).read_text(encoding="utf-8")
+            for example in examples:
+                self.assertIn(example, text, f"{document} should route readers to {example}")
 
     def test_archive_is_reproducible_and_records_source_revision(self) -> None:
         with tempfile.TemporaryDirectory(prefix="alicorn-consumer-test-") as temp:

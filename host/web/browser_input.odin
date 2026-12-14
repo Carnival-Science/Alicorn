@@ -35,6 +35,12 @@ Browser_Input :: struct {
 	keyboard_modality: bool,
 	focused: bool,
 	focus_transfer: bool,
+	// accessibility is set while the page has a mirrored control tree. mirror_active
+	// means DOM focus is on one of its controls instead of the canvas or textarea.
+	accessibility: ^Browser_Accessibility,
+	mirror_active: bool,
+	mirror_left, mirror_top: f64,
+	mirror_geometry_valid: bool,
 	dom_focus_known: bool,
 	dom_focus_is_text: bool,
 	composition_active: bool,
@@ -316,6 +322,7 @@ browser_input_composition_end :: proc(event: js.Event) {
 // surface at the retained caret so browser IME candidate UI follows Alicorn's
 // shaped text geometry. Call after the Hosted_Runtime step and layout update.
 browser_input_update_text_input_area :: proc(input: ^Browser_Input) {
+	if input != nil && input.mirror_active { browser_input_update_mirror_area(input); return }
 	rt, owner, text_target := browser_input_text_owner(input)
 	if !text_target || rt == nil { return }
 	area, ok := alicorn.text_input_area(rt, owner)
@@ -333,7 +340,9 @@ browser_input_update_text_input_area :: proc(input: ^Browser_Input) {
 }
 
 browser_input_sync_focus_target :: proc(input: ^Browser_Input) {
-	if input == nil || !input.focused || input.text_input_id == "" { return }
+	if input == nil || !input.focused { return }
+	if input.mirror_active { browser_accessibility_focus_current(input.accessibility); return }
+	if input.text_input_id == "" { return }
 	_, _, wants_text := browser_input_text_owner(input)
 	browser_input_focus_dom_target(input, wants_text)
 }
@@ -344,6 +353,7 @@ browser_input_focus_lost :: proc(input: ^Browser_Input) {
 	input.pointer_active = false
 	input.active_pointer_id = 0
 	input.dom_focus_known = false
+	input.mirror_active = false
 	if input.focused {
 		input.focused = false
 		_ = alicorn.hosted_runtime_focus_changed(input.host, false)
@@ -425,6 +435,8 @@ browser_input_dispatch_pointer :: proc(input: ^Browser_Input, event: js.Event, k
 		input.active_pointer_id = event.mouse.pointer.pointer_id
 		input.keyboard_modality = false
 		input.focused = true
+		// Pointer focus goes to the canvas or the textarea, not to a mirrored control.
+		if input.mirror_active { input.mirror_active, input.dom_focus_known = false, false }
 		_ = alicorn.hosted_runtime_focus_changed(input.host, true, false)
 	}
 	_, status := alicorn.hosted_runtime_pointer(input.host, alicorn.Pointer_Event{
@@ -524,52 +536,56 @@ browser_input_context_key :: proc(code: string) -> alicorn.Context_Menu_Key {
 browser_input_key_down :: proc(event: js.Event) {
 	input := cast(^Browser_Input)event.user_data
 	if input == nil || input.host == nil { return }
+	if !browser_input_route_key(input, event) { return }
+	js.event_prevent_default()
+	// Keyboard navigation continues in the mirrored controls, where assistive
+	// technology can follow it and Tab can leave the application.
+	if event.key.code == "Tab" && input.accessibility != nil {
+		input.focus_transfer = true
+		browser_accessibility_focus_current(input.accessibility)
+		input.focus_transfer = false
+	}
+	browser_input_sync_focus_target(input)
+	input.wake(input.wake_data)
+}
+
+// browser_input_route_key offers one key to the application and its focused
+// control. It is the same for every element that can hold DOM focus. The result
+// says whether the key was used; an unused key keeps the browser's own behavior.
+// control_focused is false when DOM focus is on something the runtime cannot
+// focus; such a control keeps its native activation.
+browser_input_route_key :: proc(input: ^Browser_Input, event: js.Event, control_focused := true) -> bool {
 	input.keyboard_modality = true
 	input.focused = true
 	input.paste_pending = false
 	_ = alicorn.hosted_runtime_focus_changed(input.host, true, true)
 	key_event := browser_input_key(event)
+	rt, status := alicorn.hosted_runtime_borrow(input.host)
+	if status != .Ok { return false }
 	if event.is_composing {
 		if key_event.code == "Escape" && input.composition_active {
 			input.composition_cancel_on_end = true
 		}
-		if rt, status := alicorn.hosted_runtime_borrow(input.host); status == .Ok {
-			owner := alicorn.focused_node(rt)
-			info, has_focus := alicorn.node_info(rt, owner)
-			text_focused := has_focus && (info.kind == .Text_Field || info.text_input_target)
-			composed := web_key_event(
-				key_event, input.platform, text_focused, true, event.key.repeat,
-			)
-			if handled, key_status := alicorn.hosted_runtime_key_event(input.host, composed);
-				key_status == .Ok && handled {
-				js.event_prevent_default()
-				browser_input_sync_focus_target(input)
-				input.wake(input.wake_data)
-			}
-		}
-		return
+		owner := alicorn.focused_node(rt)
+		info, has_focus := alicorn.node_info(rt, owner)
+		text_focused := has_focus && (info.kind == .Text_Field || info.text_input_target)
+		handled, key_status := alicorn.hosted_runtime_key_event(input.host, web_key_event(
+			key_event, input.platform, text_focused, true, event.key.repeat,
+		))
+		return key_status == .Ok && handled
 	}
-	rt, status := alicorn.hosted_runtime_borrow(input.host)
-	if status != .Ok { return }
 
-	if key_event.code == "Tab" && !key_event.control {
-		if alicorn.application_dispatch_overlay_key(rt, .Other, is_tab=true, reverse_tab=key_event.shift) {
-			js.event_prevent_default()
-			browser_input_sync_focus_target(input)
-			input.wake(input.wake_data)
-			return
-		}
+	is_tab := key_event.code == "Tab" && !key_event.control
+	if is_tab {
+		if alicorn.application_dispatch_overlay_key(rt, .Other, is_tab=true, reverse_tab=key_event.shift) { return true }
 	} else if alicorn.application_dispatch_overlay_key(rt, browser_input_context_key(key_event.code)) {
-		js.event_prevent_default()
-		browser_input_sync_focus_target(input)
-		input.wake(input.wake_data)
-		return
+		return true
 	}
 
 	owner := alicorn.focused_node(rt)
 	info, has_focus := alicorn.node_info(rt, owner)
-	text_input_focused := has_focus && (info.kind == .Text_Field || info.text_input_target)
-	composition_active := event.is_composing || input.composition_active
+	text_input_focused := control_focused && has_focus && (info.kind == .Text_Field || info.text_input_target)
+	composition_active := input.composition_active
 	if has_focus && info.kind == .Text_Field {
 		if interaction, ok := alicorn.text_field_interaction(rt, owner); ok {
 			composition_active = composition_active || interaction.composition_active
@@ -586,50 +602,41 @@ browser_input_key_down :: proc(event: js.Event) {
 		app_event.application_key = app_key
 		app_event.has_application_key = true
 	}
-	if app_handled, key_status := alicorn.hosted_runtime_key_event(input.host, app_event);
-		key_status == .Ok && app_handled {
-		js.event_prevent_default()
-		browser_input_sync_focus_target(input)
-		input.wake(input.wake_data)
-		return
+	activates := key_event.code == "Enter" || key_event.code == "NumpadEnter" || key_event.code == "Space"
+	if control_focused || !activates {
+		if app_handled, key_status := alicorn.hosted_runtime_key_event(input.host, app_event);
+			key_status == .Ok && app_handled {
+			return true
+		}
 	}
 	if text_input_focused && !composition_active {
 		text_key, mapped := web_text_navigation_key(key_event, input.platform)
 		// With a text proxy, let the browser paste into it: that needs no
 		// clipboard permission.
-		if mapped && text_key.key == .Paste && input.text_input_id != "" { return }
+		if mapped && text_key.key == .Paste && (input.text_input_id != "" || input.mirror_active) { return false }
 		if mapped {
 			result, text_status := alicorn.hosted_runtime_text_key(input.host, text_key, composition_active)
-			if text_status == .Ok && result != .Unhandled {
-				js.event_prevent_default()
-				browser_input_sync_focus_target(input)
-				input.wake(input.wake_data)
-				return
-			}
+			if text_status == .Ok && result != .Unhandled { return true }
 		}
 	}
 
-	if key_event.code == "Tab" && !key_event.control {
-		if alicorn.application_dispatch_tab_focus(rt, key_event.shift) {
-			js.event_prevent_default()
-			browser_input_sync_focus_target(input)
-			input.wake(input.wake_data)
+	if is_tab {
+		if alicorn.focus_traverse_would_wrap(rt, .Previous if key_event.shift else .Next) {
+			// Let the browser continue to the next control of the page.
+			browser_accessibility_leave(input.accessibility, key_event.shift)
+			return false
 		}
-		return
+		return alicorn.application_dispatch_tab_focus(rt, key_event.shift)
 	}
 
-	key, mapped := app_key, app_mapped
-	if !mapped || (text_input_focused && !alicorn.application_key_can_preempt_text_field(key, composition_active)) { return }
-	if alicorn.application_route_focused_control_key(rt, key, alicorn.Input_Modifiers{
+	if !control_focused || !app_mapped ||
+	   (text_input_focused && !alicorn.application_key_can_preempt_text_field(app_key, composition_active)) { return false }
+	return alicorn.application_route_focused_control_key(rt, app_key, alicorn.Input_Modifiers{
 		shift=key_event.shift,
 		control=key_event.control,
 		alt=key_event.alt,
 		super=key_event.meta,
-	}) {
-		js.event_prevent_default()
-		browser_input_sync_focus_target(input)
-		input.wake(input.wake_data)
-	}
+	})
 }
 
 // Observe document-level keyboard modality so a canvas that receives focus via

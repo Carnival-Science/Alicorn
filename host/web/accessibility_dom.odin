@@ -42,6 +42,10 @@ Browser_Accessibility :: struct {
 	synced_viewport_width: f64,
 	synced_viewport_height: f64,
 	has_synced_viewport: bool,
+	// input is set while a Browser_Input handles this tree's keys and text.
+	input: ^Browser_Input,
+	// force_sync rewrites the DOM after the browser edited a field's own value.
+	force_sync: bool,
 }
 
 browser_accessibility_init :: proc(
@@ -101,7 +105,7 @@ browser_accessibility_sync :: proc(accessibility: ^Browser_Accessibility) -> boo
 	viewport_changed := !accessibility.has_synced_viewport ||
 		viewport_width != accessibility.synced_viewport_width ||
 		viewport_height != accessibility.synced_viewport_height
-	if accessibility.has_revision && revision == accessibility.revision &&
+	if accessibility.has_revision && revision == accessibility.revision && !accessibility.force_sync &&
 		!show_focus_changed && !viewport_changed { return true }
 
 	snapshot, truncated := alicorn.semantic_snapshot_bounded(
@@ -121,7 +125,10 @@ browser_accessibility_sync :: proc(accessibility: ^Browser_Accessibility) -> boo
 		viewport_width=viewport_width,
 		viewport_height=viewport_height,
 		allocator=context.temp_allocator,
+		rt=rt,
 	)
+	payload.force = accessibility.force_sync
+	accessibility.force_sync = false
 	if projection_status != .Success {
 		return browser_accessibility_sync_unavailable(accessibility, revision, viewport_width, viewport_height)
 	}
@@ -352,6 +359,30 @@ browser_accessibility_click :: proc(event: js.Event) {
 	}
 }
 
+// browser_accessibility_current_dom_id names the mirrored control for the
+// runtime's keyboard focus, or "" when nothing is focused.
+browser_accessibility_current_dom_id :: proc(accessibility: ^Browser_Accessibility) -> string {
+	if accessibility == nil { return "" }
+	rt, status := alicorn.hosted_runtime_borrow(accessibility.host)
+	if status != .Ok { return "" }
+	id := alicorn.semantic_keyboard_focus_resolve(rt)
+	if !alicorn.semantic_id_is_valid(id) { return "" }
+	return browser_accessibility_semantic_dom_id(accessibility.root_id, id)
+}
+
+// browser_accessibility_focus_current moves DOM focus to the control the runtime
+// has focused. A control that is not mirrored yet receives it with the next sync.
+browser_accessibility_focus_current :: proc(accessibility: ^Browser_Accessibility) {
+	if accessibility == nil || !accessibility.initialized { return }
+	js.evaluate(fmt.tprintf("window.alicornAccessibilityFocus('%s','%s')",
+		accessibility.root_id, browser_accessibility_current_dom_id(accessibility)))
+}
+
+browser_accessibility_leave :: proc(accessibility: ^Browser_Accessibility, backward: bool) {
+	if accessibility == nil || !accessibility.initialized { return }
+	js.evaluate(fmt.tprintf("window.alicornAccessibilityLeave('%s',%v)", accessibility.root_id, backward))
+}
+
 browser_accessibility_focus :: proc(event: js.Event) {
 	binding := cast(^Browser_Accessibility_Binding)event.user_data
 	if binding == nil || !alicorn.semantic_actions_has(binding.actions, .Focus) { return }
@@ -362,12 +393,18 @@ browser_accessibility_input :: proc(event: js.Event) {
 	if event.is_composing { return }
 	binding := cast(^Browser_Accessibility_Binding)event.user_data
 	if binding == nil { return }
+	if binding.role == .Text_Field && binding.accessibility != nil && binding.accessibility.input != nil {
+		value := browser_accessibility_dom_value(binding.dom_id)
+		if value != binding.value { browser_mirror_adopt_edit(binding.accessibility.input, binding, value, event.timestamp) }
+		return
+	}
 	browser_accessibility_input_commit(binding)
 }
 
 browser_accessibility_composition_end :: proc(event: js.Event) {
 	binding := cast(^Browser_Accessibility_Binding)event.user_data
-	if binding == nil { return }
+	// The input host commits compositions in the field that has runtime focus.
+	if binding == nil || (binding.accessibility != nil && binding.accessibility.input != nil) { return }
 	browser_accessibility_input_commit(binding)
 }
 
@@ -406,8 +443,13 @@ browser_accessibility_selection :: proc(event: js.Event) {
 	   !alicorn.semantic_actions_has(binding.actions, .Set_Text_Selection) { return }
 	rt, status := alicorn.hosted_runtime_borrow(binding.accessibility.host)
 	if status != .Ok || rt == nil { return }
+	if binding.accessibility.input != nil && binding.accessibility.input.composition_active { return }
 	start := int(max(js.get_element_key_f64(binding.dom_id, "selectionStart"), 0))
 	end := int(max(js.get_element_key_f64(binding.dom_id, "selectionEnd"), 0))
+	// The host sets the DOM selection itself after every edit. Reporting that back
+	// would undo typing that happened in between.
+	if start == int(js.get_element_key_f64(binding.dom_id, "alicornSelectionStart")) &&
+	   end == int(js.get_element_key_f64(binding.dom_id, "alicornSelectionEnd")) { return }
 	anchor, anchor_ok := browser_accessibility_text_position(rt, binding.id, start, round_up=false)
 	focus, focus_ok := browser_accessibility_text_position(rt, binding.id, end, round_up=true)
 	if !anchor_ok || !focus_ok { return }

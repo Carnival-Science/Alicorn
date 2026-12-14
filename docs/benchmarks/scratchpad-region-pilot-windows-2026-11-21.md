@@ -351,5 +351,5 @@ by this workload. The pilot is orthogonal to those mechanisms.
 - [Typing primary, confirmation, and combined CSVs](raw/scratchpad-region-pilot-windows-2026-11-21/typing/)
 - [Sequence diagnostic counters](raw/scratchpad-region-pilot-windows-2026-11-21/diagnostics/counters/)
 - [Typing per-character counters](raw/scratchpad-region-pilot-windows-2026-11-21/typing/counters/)
-- [Build and test logs](raw/scratchpad-region-pilot-windows-2026-11-21/logs/)
+- Build and test logs were kept locally and are not in the repository.
 - [Research record](../research/description-locality-re-describable-subtrees.md)

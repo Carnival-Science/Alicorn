@@ -684,6 +684,8 @@ begin_frame :: proc(rt: ^Runtime) -> (ui: UI, should_build: bool) {
 	rt.style_environment.accessibility = rt.root_accessibility_appearance
 	rt.style_environment.accessibility_set = true
 	clear(&rt.style_scope_stack)
+	rt.pending_root = 0
+	rt.application_style_scope = {}
 	clear(&rt.adaptive_description_scopes)
 	// Interaction invalidation may have queued a retained node before the
 	// next frame begins. update_paint clears the queue after consuming it;

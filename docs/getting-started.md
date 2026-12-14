@@ -28,15 +28,34 @@ The default native renderer is SDL_GPU. WebGPU, emoji, and AliKit are optional.
 The first native build downloads the pinned AccessKit artifact and binding;
 subsequent builds use the verified local cache and can run offline.
 
-## 2. Obtain the consumer source
+## 2. Obtain the source
 
-Start in an empty application directory. Download the consumer source archive
-and its SHA-256 file from [Releases](https://github.com/Carnival-Science/Alicorn/releases).
-If the release has no archive, use the artifact from a successful
-[consumer distribution run](https://github.com/Carnival-Science/Alicorn/actions/workflows/consumer-distribution.yml?query=branch%3Amaster)
-and unzip the artifact first. Use the guide and examples from the same revision.
+Start in an empty application directory. Both options put Alicorn in
+`vendor/alicorn`. Run the commands from the application directory.
 
-Replace `<revision>` with the revision in the filename. On macOS:
+**Clone** to use current development sources. Record the revision for future builds.
+
+```sh
+git clone https://github.com/Carnival-Science/Alicorn.git vendor/alicorn
+git -C vendor/alicorn rev-parse HEAD
+```
+
+**Reduced archive.** It contains the public packages, examples, docs and build
+scripts without the maintainer tree. From v0.2.5, each
+[release](https://github.com/Carnival-Science/Alicorn/releases) lists the two
+files below. For an unreleased revision, sign in to GitHub and download the
+artifact from the latest successful
+[Consumer source distribution run](https://github.com/Carnival-Science/Alicorn/actions/workflows/consumer-distribution.yml?query=branch%3Amaster).
+GitHub wraps it in a ZIP and keeps it for 30 days; unzip it to get the two files
+below.
+
+Use the guide inside your archive for the matching revision. The v0.2.5
+archive predates bundled Hello tests. For that release, save both Odin
+blocks from [its guide](https://github.com/Carnival-Science/Alicorn/blob/v0.2.5/docs/getting-started.md)
+before running the test command. Skip the copy step below for that release.
+
+Replace `<revision>` with the revision in the filename. Verify the checksum
+before extracting. On macOS:
 
 ```sh
 shasum -a 256 -c alicorn-consumer-source-<revision>.tar.gz.sha256
@@ -60,9 +79,9 @@ tar -xzf .\alicorn-consumer-source-<revision>.tar.gz -C .\vendor
 
 ## 3. Run the counter
 
-Copy [the app](../examples/01_hello/main.odin) and
-[its test](../examples/01_hello/main_test.odin) into your application directory.
-Click **Count: 0** three times, then close the window to run the test.
+Copy [the app](../examples/01_hello/main.odin) and its tests into your application directory.
+Click the button three times. When it reads **Count: 3**, close the window
+to run the tests.
 
 macOS or Linux:
 
@@ -80,6 +99,12 @@ Copy-Item ./vendor/alicorn/examples/01_hello/*.odin .
 ./vendor/alicorn/tools/test.ps1 .
 ```
 
+[The click test](../examples/01_hello/main_test.odin) checks the count and
+button identity. [The small-window test](../examples/01_hello/visible_text_test.odin)
+checks that **Count: 1** is readable at 430 × 540. An accessible name can
+still be correct when the text is clipped. Use `testui.expect_visible_text`
+at your smallest window and with enlarged text.
+
 Open `main.odin`. The count lives in `App`. When the button returns true,
 `render` increments the count. The button stays at the same call site even
 as its label changes. [Repeated items need stable keys](guide.md#give-repeated-data-stable-identity).
@@ -90,22 +115,36 @@ It should fail on the first click. Change it back and check that it passes.
 For release builds, compiler options and packaging, see the
 [consumer guide](consumer.md#build-an-external-application).
 
-## 4. Explore complete examples
+## 4. Grow the application
 
-- [Form](../examples/02_form/main.odin) — text entry, checkbox, slider, and
-  layout.
-- [Segmented control](../examples/12_custom_segmented_control/README.md) — a
-  complete component with replaceable visual parts.
-- [Composable Select](../examples/18_composable_select_parts/README.md) —
-  custom presentation around reusable selection behavior.
+Take these in order. Each row links to a complete program that uses public
+packages only.
 
-See [Application recipes](consumer-recipes.md), the
-[layout guide](layout.md), and [public API reference](reference.md) as you
-continue.
+| When you need | Do this | Complete example |
+| --- | --- | --- |
+| Fields, checkboxes, sliders | Keep values in `App` and pass pointers | [Form](../examples/02_form/main.odin) |
+| A helper used more than once, or rows that reorder | Wrap each instance in [`ui.key_scope(ctx, item.id)`](guide.md#give-repeated-data-stable-identity); a single control needs no key | [Async List](../examples/03_async_list/main.odin) |
+| A procedure that owns its container | Use [`ui.panel_begin` and `ui.panel_end`](guide.md#procedures-that-own-a-container), not a wrapped `ui.panel` | [Recording Review](../examples/20_responsive_overlays/README.md) |
+| A small window or large text | Keep actions and status outside the scroll area and let the rest scroll | [Recording Review](../examples/20_responsive_overlays/README.md) |
+| A menu or a confirmation | Describe it in `ui.run(render_overlays=...)`, after the ordinary root closes | [Recording Review](../examples/20_responsive_overlays/README.md) |
+| A result from a worker or a browser Promise | Store it, call `ui.wake`, and adopt it in `on_wake` | [Portable Lifetime](../examples/21_portable_lifetime/README.md) |
+| A browser build | Keep `App` in package storage, acquire in `on_start`, release in `on_stop` | [Portable Lifetime](../examples/21_portable_lifetime/README.md) |
+| Light and dark, or enlarged text | [Choose a theme from `ui.system_color_scheme`](guide.md#follow-the-users-appearance-settings); the host applies text size | [Portable Lifetime](../examples/21_portable_lifetime/README.md) |
+| Keys for a whole custom control | [Check the focused node and its ancestors](guide.md#handle-keys-for-a-whole-compound-control) with `focused_node` and `node_info` | [Segmented Control](../examples/12_custom_segmented_control/README.md) |
+| Your own look on existing behavior | Compose parts around a built-in owner | [Composable Select](../examples/18_composable_select_parts/README.md) |
+
+To build your own application for the browser, copy `build.sh` and
+`web/index.html` from Portable Lifetime and point the script's `REPO_ROOT` at
+`vendor/alicorn`. It needs `wasm-ld` and Node.js on `PATH`.
+
+Region caching and revisions are an optimization for a measured cost. Leave them
+until a profile asks for them.
+
+Then continue with [component recipes](recipes.md), the
+[layout guide](layout.md), and the [public API reference](reference.md).
 
 ## Contributor setup
 
 Contributing to Alicorn itself requires the full Git checkout, maintainer
 dependencies, and repository checks. Start with the
-[Contributor guide](development.md); application developers can stay on the
-consumer archive path above.
+[Contributor guide](development.md).

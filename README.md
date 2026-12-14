@@ -17,9 +17,9 @@ follows what changed.
 
 <p align="center">
   <a href="docs/getting-started.md">Getting Started</a> ·
-  <a href="https://carnival-science.github.io/alicorn-website/">Documentation</a> ·
+  <a href="https://alicorn.carnival.science/">Documentation</a> ·
   <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/Carnival-Science/Alicorn/releases/tag/v0.2.4">Latest release · v0.2.4</a>
+  <a href="https://github.com/Carnival-Science/Alicorn/releases/tag/v0.2.5">Latest release · v0.2.5</a>
 </p>
 
 An experimental GUI runtime for [Odin](https://odin-lang.org/). Native-first,
@@ -27,10 +27,17 @@ open source.
 
 ## Getting started
 
-[Run the starter](docs/getting-started.md) and click **Count: 0**.
-The [app](examples/01_hello/main.odin) keeps the count in an Odin struct.
-Its [test](examples/01_hello/main_test.odin) clicks the same button three times
-and checks the label after each click.
+[Run the counter](docs/getting-started.md) and click **Count: 0**.
+You own the count. Alicorn remembers the button as its label changes.
+
+```odin
+if ui.button(ctx, fmt.tprintf("Count: %d", app.count)) {
+	app.count += 1
+}
+```
+
+See the [complete app](examples/01_hello/main.odin) and
+[the test that clicks it](examples/01_hello/main_test.odin).
 
 Working on Alicorn itself? See the [development guide](docs/development.md).
 
@@ -52,9 +59,10 @@ your own code. See its [component catalog](https://github.com/samanshaiza004/ali
 
 Also available, each documented separately:
 
-- An opt-in **WebGPU renderer** for native SDL3 hosts and Chromium-family
-  browsers. It is experimental and does not replace SDL_GPU, the default native
-  renderer and visual reference.
+- An opt-in **WebGPU renderer** for native SDL3 hosts, and the renderer for
+  Chromium-family browsers. SDL_GPU is the native default in v0.2.5. v0.3.0 is
+  planned to use only WebGPU, so please
+  [try it in your application](docs/webgpu-migration.md#try-webgpu).
 - Optional **color emoji** through `alicorn:emoji`; applications that don't
   import it don't include the font
   ([guide](docs/unicode-font-fallback.md#optional-deterministic-color-emoji)).
@@ -103,7 +111,7 @@ Application developers can start from the reduced
 [consumer-first Getting Started](docs/getting-started.md). Contributors should
 use the [Development guide](docs/development.md) and
 [documentation index](docs/README.md). The published site is
-<https://carnival-science.github.io/alicorn-website/>.
+<https://alicorn.carnival.science/>.
 
 - **Guides:** [application guide](docs/guide.md), [recipes](docs/recipes.md),
   [API reference](docs/reference.md), [typed themes](docs/themes.md),
@@ -114,7 +122,7 @@ use the [Development guide](docs/development.md) and
 - **Hosting:** [hosted UI loop](docs/hosted-runtime.md),
   [embeddable editor](docs/plugin-host.md),
   [packaging](docs/packaging.md),
-  [WebGPU migration plan](docs/webgpu-migration.md).
+  [WebGPU status and testing](docs/webgpu-migration.md).
 - **Project:** [contributor guide](docs/development.md), which also covers the
   opt-in native [visual inspector](docs/development.md#native-diagnostics), and
   the [changelog](CHANGELOG.md).
@@ -126,8 +134,9 @@ production-ready.
 
 - **Windows:** the native SDL3 host is validated on D3D12 and Vulkan, including
   UI Automation, hosted chrome, and the opt-in WebGPU path.
-- **macOS:** the native SDL3/Metal host is validated. WebGPU has CI smoke and
-  compile-checked chrome, but physical macOS runs are pending. Development
+- **macOS:** the native SDL3/Metal host is validated. WebGPU has hosted CI and one
+  physical session on an Apple M1 covering occlusion, live resize and input; its
+  integrated title bar is only compile-checked. Development
   packages are ad-hoc signed; distribution signing and notarization remain
   application responsibilities.
 - **Linux (Wayland):** conditional native evidence from one NixOS/Mango machine,
@@ -135,8 +144,9 @@ production-ready.
   only. See the
   [NixOS/Mango validation report](docs/validation/linux-nixos-mangowc-2026-10-23.md).
 - **Browser:** the same `alicorn:ui` sources run on `js_wasm32` with WebGPU in
-  Chromium-family browsers over HTTPS or localhost. Firefox/Safari, native
-  menus, dialogs, close policy, and synchronous clipboard are not covered.
+  Chromium-family browsers over HTTPS or localhost, with keyboard input and the
+  user's appearance settings. Firefox/Safari, native menus, dialogs, close policy,
+  and synchronous clipboard are not covered.
 - **Accessibility:** an experimental AccessKit bridge serves Windows UI
   Automation and macOS accessibility. The maintainer physically checked
   Narrator/NVDA and VoiceOver interaction, editable controls, modal boundaries,

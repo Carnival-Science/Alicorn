@@ -384,3 +384,102 @@ test_hosted_presentation_only_deadlines_and_scheduled_wakes_describe_nothing :: 
 	testing.expect(t, !settled.description_built && !settled.has_more_work && app.renders == renders,
 		"a settled window has no work and no description")
 }
+
+// wake_policy_queue_request queues one application-owned semantic request the
+// way a platform adapter drain does: into the Runtime, without calling on_wake.
+wake_policy_queue_request :: proc(rt: ^Runtime, app: ^Wake_Policy_App) -> bool {
+	node, found := rt.nodes[app.field]
+	if !found || node == nil { return false }
+	return semantic_action_request(rt, node.semantic_id, .Set_Value, text_value="assistive value")
+}
+
+// Issue #309 (c): a worker wake and pending semantic requests that meet in one
+// host turn share one on_wake call, whichever the host handles first. The three
+// orders are the ones the hosts use: SDL3 WebGPU drains platform actions and
+// then delivers the wake, the browser delivers an action from its DOM event
+// before the scheduled step consumes the wake, and a plugin editor delivers the
+// wake message before its step drains actions.
+@(test)
+test_hosted_worker_wake_and_semantic_requests_share_one_callback :: proc(t: ^testing.T) {
+	host: Hosted_Runtime
+	app: Wake_Policy_App
+	if wake_policy_open(&host, &app, .Invalidate_Root) != .Ok { testing.expect(t, false, "open failed"); return }
+	defer hosted_waker_release(&app.waker)
+	defer hosted_runtime_destroy(&host)
+	_ = wake_policy_settle(&host, 1)
+	rt, _ := hosted_runtime_borrow(&host)
+
+	// SDL3 WebGPU.
+	testing.expect(t, hosted_waker_notify(app.waker) && wake_policy_queue_request(rt, &app))
+	_ = hosted_runtime_deliver_wake(&host)
+	_ = hosted_runtime_deliver_semantic_requests(&host)
+	testing.expect_value(t, app.wakes, 1)
+
+	// Browser: the DOM event's delivery also consumes the queued worker wake.
+	testing.expect(t, hosted_waker_notify(app.waker))
+	handled, status := hosted_runtime_accessibility_action(&host, rt.nodes[app.field].semantic_id, .Set_Value, text_value="b")
+	testing.expect(t, handled && status == .Ok)
+	testing.expect_value(t, app.wakes, 2)
+	_ = hosted_runtime_deliver_wake(&host)
+	testing.expect_value(t, app.wakes, 2)
+
+	// Plugin: an action drained before the wake message is served by it.
+	testing.expect(t, wake_policy_queue_request(rt, &app) && hosted_waker_notify(app.waker))
+	_ = hosted_runtime_deliver_wake(&host)
+	_ = hosted_runtime_deliver_semantic_requests(&host)
+	testing.expect_value(t, app.wakes, 3)
+	testing.expect_value(t, rt.stats.application_wake_callbacks, u64(3))
+
+	// Consuming the wake early does not lose the next one.
+	posts := app.posts
+	testing.expect(t, hosted_waker_notify(app.waker) && app.posts == posts+1, "a later request posts a new host event")
+	_ = hosted_runtime_deliver_wake(&host)
+	testing.expect_value(t, app.wakes, 4)
+}
+
+@(test)
+test_hosted_semantic_requests_left_queued_do_not_repeat_the_callback :: proc(t: ^testing.T) {
+	host: Hosted_Runtime
+	app: Wake_Policy_App
+	if wake_policy_open(&host, &app, .Invalidate_Root) != .Ok { testing.expect(t, false, "open failed"); return }
+	defer hosted_waker_release(&app.waker)
+	defer hosted_runtime_destroy(&host)
+	_ = wake_policy_settle(&host, 1)
+	rt, _ := hosted_runtime_borrow(&host)
+
+	// This callback never pops. Repeated host triggers used to call it each time.
+	testing.expect(t, wake_policy_queue_request(rt, &app))
+	for _ in 0..<5 { _ = hosted_runtime_deliver_semantic_requests(&host) }
+	testing.expect_value(t, app.wakes, 1)
+
+	testing.expect(t, wake_policy_queue_request(rt, &app))
+	for _ in 0..<5 { _ = hosted_runtime_deliver_semantic_requests(&host) }
+	testing.expect_value(t, app.wakes, 2)
+	queued := 0
+	for {
+		event, found := semantic_request_pop(rt)
+		if !found { break }
+		queued += 1
+		semantic_request_event_destroy(rt, &event)
+	}
+	testing.expect_value(t, queued, 2)
+}
+
+// Issue #309 (d): hosted deliveries carry the same cause as native and TestUI.
+@(test)
+test_hosted_wake_attributes_its_description_to_async_wake :: proc(t: ^testing.T) {
+	host: Hosted_Runtime
+	app: Wake_Policy_App
+	if wake_policy_open(&host, &app, .Invalidate_Root) != .Ok { testing.expect(t, false, "open failed"); return }
+	defer hosted_waker_release(&app.waker)
+	defer hosted_runtime_destroy(&host)
+	_ = wake_policy_settle(&host, 1)
+	rt, _ := hosted_runtime_borrow(&host)
+
+	_ = hosted_waker_notify(app.waker)
+	_ = hosted_runtime_deliver_wake(&host)
+	testing.expect_value(t, app.wakes, 1)
+	testing.expect_value(t, rt.pending_work_cause.kind, Cause_Kind.Async_Wake)
+	testing.expect(t, !rt.pending_work_mixed && rt.active_cause.id == 0,
+		"one cause covers the callback and its invalidation, and closes with the delivery")
+}

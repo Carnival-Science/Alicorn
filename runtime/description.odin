@@ -659,6 +659,7 @@ container_begin_simple :: proc(ui: ^UI, kind: Node_Kind, label := "", key: UI_Ke
 			ui.runtime.pending[last].description.layout_boundary_axes = layout_boundary_axes
 			if layout_boundary || kind == .Root { ui.runtime.pending[last].description.layout_boundary_axes = {.Width, .Height} }
 		}
+		if kind == .Root && len(ui.runtime.stack) == 0 && ui.runtime.pending_root == 0 { ui.runtime.pending_root = id }
 		append(&ui.runtime.stack, id)
 		push_identity_scope(ui.runtime, id, "", 0)
 	}
@@ -701,7 +702,10 @@ modal_overlay_begin :: proc(
 		return 0
 	}
 	tooltip_dismiss(ui.runtime)
-	return container_begin_simple(
+	rt := ui.runtime
+	outer := rt.style_environment
+	if environment, found := application_style_environment(rt); found { rt.style_environment = environment }
+	id := container_begin_simple(
 		ui,
 		.Modal_Overlay,
 		label="modal-overlay",
@@ -710,6 +714,8 @@ modal_overlay_begin :: proc(
 		color=backdrop_color,
 		loc=loc,
 	)
+	if id == 0 { rt.style_environment = outer } else { rt.overlay_outer_environment = outer }
+	return id
 }
 
 modal_overlay_end :: proc(ui: ^UI) {
@@ -730,4 +736,5 @@ modal_overlay_end :: proc(ui: ^UI) {
 		return
 	}
 	container_end(ui)
+	ui.runtime.style_environment = ui.runtime.overlay_outer_environment
 }

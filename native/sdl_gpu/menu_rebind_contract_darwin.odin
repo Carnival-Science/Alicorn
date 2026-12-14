@@ -37,7 +37,10 @@ native_menu_rebind_contract_test :: proc() -> (result: Native_Validation_Result,
 	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
 	defer alicorn.destroy_runtime(&rt)
 	menu := Native_Menu_Runtime{window=window, application=&application, runtime=&rt}
-	if !native_menu_prepare(&menu) { return native_validation_failed(), ran }
+	// The host keeps this pointer in darwin_active_menu until native_menu_destroy
+	// clears it below, before menu goes out of scope. The explicit conversion
+	// tells the compiler that is intended.
+	if !native_menu_prepare(cast(^Native_Menu_Runtime)rawptr(&menu)) { return native_validation_failed(), ran }
 	defer native_menu_destroy(&menu)
 	native := cast(^Darwin_Menu_State)menu.platform_data
 	if native == nil || native.main_menu == nil { return native_validation_failed(), ran }

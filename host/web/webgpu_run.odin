@@ -59,6 +59,9 @@ Browser_WebGPU_Run :: struct {
 	application: Browser_Application,
 	clipboard: Browser_Clipboard,
 	hosted_config: alicorn.Hosted_Runtime_Config,
+	// appearance holds the page's latest preferences. They can arrive before the
+	// asynchronous device setup has created the application.
+	appearance: alicorn.Accessibility_Appearance_Observation,
 	canvas_id: string,
 	text_input_id: string,
 	accessibility_root_id: string,
@@ -100,6 +103,7 @@ browser_webgpu_run_start :: proc(
 	host^ = Browser_WebGPU_Run{
 		ctx=context,
 		hosted_config=hosted_config,
+		appearance=hosted_config.appearance,
 		canvas_id=canvas_id,
 		text_input_id=text_input_id,
 		accessibility_root_id=accessibility_root_id,
@@ -359,6 +363,7 @@ browser_webgpu_run_device_callback :: proc "c" (
 			host.text_input_id,
 			host.clear_color,
 			host.accessibility_root_id,
+			host.appearance,
 		)
 	}
 	if app_result == .Ok {
@@ -502,6 +507,22 @@ browser_webgpu_run_resize :: proc(host: ^Browser_WebGPU_Run) -> Browser_Surface_
 	if host == nil || host.status != .Ready { return .Invalid_Input }
 	context = host.ctx
 	return browser_application_resize(&host.application)
+}
+
+// browser_webgpu_run_set_appearance adopts the preferences the page observed. It
+// returns true when the application must describe itself again, so an unchanged
+// report leaves a settled page idle. Before the application exists, the value is
+// kept for its first description.
+browser_webgpu_run_set_appearance :: proc(
+	host: ^Browser_WebGPU_Run,
+	observation: alicorn.Accessibility_Appearance_Observation,
+) -> bool {
+	if host == nil || !host.initialized || host.destroy_requested { return false }
+	context = host.ctx
+	host.appearance = observation
+	if !host.application.initialized { return false }
+	changed, status := alicorn.hosted_runtime_set_appearance(&host.application.hosted, observation)
+	return status == .Ok && changed
 }
 
 // Request nonblocking shutdown. While adapter/device setup, the device-lost

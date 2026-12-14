@@ -83,6 +83,21 @@ customization should refer to typed roles and explicit component options rather
 than hard-coded colors or recipe forks. See the [third-party Mode Rail
 example](../examples/11_third_party_component/README.md).
 
+## Surfaces outside the root
+
+Menus, popups and dialogs are described after the ordinary root closes. Each starts
+in the style environment it belongs to, looked up again in every description so a
+live theme change reaches an open surface:
+
+| Surface | Environment |
+| --- | --- |
+| Context menu | The control it was opened on. For a pointer menu, whatever is under the pointer, even when focus is elsewhere; on the window's background, the application's |
+| Text editing menu | The text field |
+| Select popup | The Select |
+| Modal dialog | The application's, when one outermost scope covers the whole root. Otherwise the default |
+
+`style_environment_push` inside an open menu or dialog overrides it as usual.
+
 ## Accessibility appearance inputs
 
 `Style_Environment.accessibility` carries normalized visual preferences from
@@ -144,6 +159,15 @@ Failed or unsupported native queries preserve the last known value rather than
 turning it into `false` or resetting the scale. Linux currently uses the
 default appearance and text scale and has no native preference monitor.
 
+The browser host reports contrast (including forced colors), reduced motion,
+reduced transparency and the browser's default text size, live and without page
+script. There is no browser feature for non-color cues, so that field stays
+unknown. Every windowed host also reports whether the user prefers light or dark;
+read it with `system_color_scheme` and choose a theme, as the
+[guide](guide.md#follow-the-users-appearance-settings) shows. The
+[#310 record](research/issue-310-host-appearance.md) has the complete table and
+explains how text size relates to page zoom.
+
 The host base contains the normalized text scale and
 `Accessibility_Appearance_Preferences`, rather than a complete persistent
 `Style_Environment`. `style_root_accessibility_observation_set` accepts the
@@ -156,7 +180,7 @@ text scale or the complete accessibility bundle with
 and do not mutate semantic roles, labels, values, actions, or states. Windows
 integrated menu/title-bar chrome consumes the same normalized increased-
 contrast value. Native high-contrast system-palette integration remains
-separate; Alicorn does not yet resolve an application-wide system color theme.
+separate; Alicorn reports the system color scheme but never switches themes itself.
 
 ```odin
 appearance := alicorn.Accessibility_Appearance_Preferences{

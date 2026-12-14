@@ -95,6 +95,6 @@ branch for the build.
 
 The physical runner uses the fixture child, not Scratchpad's floating window.
 The founder checklist in
-[`../webgpu-migration.md`](../webgpu-migration.md#stage-d-slice-1-topmost-floating-window-re-entry-position-windows-2026-11-20)
+[`../archive/webgpu-migration-journal.md`](../archive/webgpu-migration-journal.md#stage-d-slice-1-topmost-floating-window-re-entry-position-windows-2026-11-20)
 still applies to the real detach/on-top flow, multi-monitor scales, and
 partially off-screen placement.

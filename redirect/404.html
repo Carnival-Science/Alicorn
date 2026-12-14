@@ -8,9 +8,9 @@
     <script>
       // Preserve deep links: /Alicorn/components/radio-group/ and
       // /Alicorn/docs/guides/component-authoring/ keep their sub-path on the
-      // consolidated site, which is served from /alicorn-website/.
+      // consolidated site, which is served from the domain root.
       (function () {
-        var target = 'https://carnival-science.github.io/alicorn-website/';
+        var target = 'https://alicorn.carnival.science/';
         var path = window.location.pathname.replace(/^\/alicorn(?:\/|$)/i, '');
         window.location.replace(target + path + window.location.search + window.location.hash);
       })();
@@ -36,7 +36,7 @@
       <h1>The Alicorn documentation site moved.</h1>
       <p>
         This page moved to the consolidated Alicorn documentation site.
-        <a href="https://carnival-science.github.io/alicorn-website/">Continue to the documentation</a>.
+        <a href="https://alicorn.carnival.science/">Continue to the documentation</a>.
       </p>
     </main>
   </body>

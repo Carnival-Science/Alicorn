@@ -89,7 +89,7 @@ hosted macOS packaging and the physical retest exercise it.
 ## Open before merge
 
 - Hosted CI on the pushed head (results are recorded on the PR).
-- The [physical macOS occlusion retest](webgpu-macos-occlusion-retest-runbook.md):
+- The [physical macOS occlusion retest](../archive/validation/webgpu-macos-occlusion-retest-runbook.md):
   run on 2026-12-09 at `f5353de`, passed, with the Dock click, Cmd+Tab and fn+F12
   repeated by hand and reported as passing; see the
   [record](webgpu-macos-occlusion-retest-2026-12-09.md).

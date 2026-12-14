@@ -96,3 +96,25 @@ native_appearance_monitor_apply_snapshot :: proc(
 }
 
 // Platform-specific implementations live in appearance_preferences_{windows,darwin,other}.odin.
+
+native_color_scheme_from_sdl :: proc(theme: sdl3.SystemTheme) -> alicorn.Color_Scheme {
+	switch theme {
+	case .LIGHT: return .Light
+	case .DARK: return .Dark
+	case .UNKNOWN: return .Unknown
+	}
+	return .Unknown
+}
+
+// native_color_scheme_refresh adopts SDL's cached system theme. SDL posts
+// SYSTEM_THEME_CHANGED, which wakes the loop, but that event belongs to no
+// window; reading the cached value after every pump keeps each window current
+// without routing it. An unchanged value does no work.
+native_color_scheme_refresh :: proc(rt: ^alicorn.Runtime, theme: sdl3.SystemTheme) -> bool {
+	if rt == nil { return false }
+	observation := alicorn.style_root_accessibility_observation_get(rt)
+	scheme := native_color_scheme_from_sdl(theme)
+	if scheme == .Unknown || scheme == observation.color_scheme { return false }
+	observation.color_scheme = scheme
+	return alicorn.style_root_accessibility_observation_set(rt, observation)
+}

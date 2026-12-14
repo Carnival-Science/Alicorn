@@ -31,6 +31,11 @@ Browser_Accessibility_Node_View :: struct {
 	bounds_width: f64 "json:\"boundsWidth\"",
 	bounds_height: f64 "json:\"boundsHeight\"",
 	can_press: bool "json:\"canPress\"",
+	tab_stop: bool "json:\"tabStop\"",
+	has_text_selection: bool "json:\"hasTextSelection\"",
+	selection_start: int "json:\"selectionStart\"",
+	selection_end: int "json:\"selectionEnd\"",
+	selection_backward: bool "json:\"selectionBackward\"",
 	can_focus: bool "json:\"canFocus\"",
 	can_set_value: bool "json:\"canSetValue\"",
 	can_set_text_selection: bool "json:\"canSetTextSelection\"",
@@ -63,6 +68,9 @@ Browser_Accessibility_Payload :: struct {
 	root: string "json:\"root\"",
 	revision: u64 "json:\"revision\"",
 	focus: string "json:\"focus\"",
+	// force reapplies an unchanged revision after the browser edited an element's
+	// own value, which the runtime may have rejected or normalized.
+	force: bool "json:\"force\"",
 	show_focus: bool "json:\"showFocus\"",
 	viewport_width: f64 "json:\"viewportWidth\"",
 	viewport_height: f64 "json:\"viewportHeight\"",
@@ -143,6 +151,7 @@ browser_accessibility_payload_build :: proc(
 	viewport_width: f64 = 0,
 	viewport_height: f64 = 0,
 	allocator := context.allocator,
+	rt: ^alicorn.Runtime = nil,
 ) -> (payload: Browser_Accessibility_Payload, status: Browser_Accessibility_Projection_Status) {
 	if !browser_accessibility_dom_id_is_safe(root_id) { return {}, .Invalid_Root_ID }
 	payload = Browser_Accessibility_Payload{
@@ -221,8 +230,22 @@ browser_accessibility_payload_build :: proc(
 			live_atomic=node.live_atomic,
 			order=node.tree_order,
 		}
+		// A Tab stop must be something the runtime can focus. Many nodes offer
+		// actions without being focusable: a list that owns its options, an
+		// unselected option of a roving group, a control behind a modal.
+		view.tab_stop = view.can_focus && !view.disabled
+		if rt != nil { view.tab_stop = node.visual_node != 0 && alicorn.focus_candidate_is_valid(rt, node.visual_node) }
+		if node.id == snapshot.keyboard_focus {
+			payload.focus = view.id
+			if node.text_selection.valid {
+				start, start_ok := browser_accessibility_text_offset_utf16(snapshot, node.id, node.text_selection.anchor)
+				end, end_ok := browser_accessibility_text_offset_utf16(snapshot, node.id, node.text_selection.focus)
+				view.has_text_selection = start_ok && end_ok
+				view.selection_start, view.selection_end = min(start, end), max(start, end)
+				view.selection_backward = end < start
+			}
+		}
 		append(&payload.nodes, view)
-		if node.id == snapshot.keyboard_focus { payload.focus = view.id }
 	}
 	return payload, .Success
 }
@@ -242,9 +265,17 @@ browser_accessibility_payload_json :: proc(
 }
 
 // text_difference returns the inserted/replacement UTF-8 slice for semantic
-// Replace_Selected_Text requests. Boundaries are backed up to scalar edges so
-// supplementary characters are never split into malformed byte sequences.
+// Replace_Selected_Text requests.
 browser_accessibility_text_difference :: proc(previous, current: string) -> string {
+	_, _, replacement := browser_accessibility_text_edit(previous, current)
+	return replacement
+}
+
+// browser_accessibility_text_edit describes a change as one replacement: the byte
+// range of previous that was replaced, and what replaced it. Boundaries are backed
+// up to scalar edges so supplementary characters are never split into malformed
+// byte sequences.
+browser_accessibility_text_edit :: proc(previous, current: string) -> (start, end: int, replacement: string) {
 	prefix := 0
 	for prefix < len(previous) && prefix < len(current) && previous[prefix] == current[prefix] { prefix += 1 }
 	for prefix > 0 && (browser_accessibility_utf8_continuation(previous, prefix) ||
@@ -254,7 +285,7 @@ browser_accessibility_text_difference :: proc(previous, current: string) -> stri
 	     previous[len(previous)-suffix-1] == current[len(current)-suffix-1] { suffix += 1 }
 	for suffix > 0 && (browser_accessibility_utf8_continuation(previous, len(previous)-suffix) ||
 	                   browser_accessibility_utf8_continuation(current, len(current)-suffix)) { suffix -= 1 }
-	return current[prefix:len(current)-suffix]
+	return prefix, len(previous)-suffix, current[prefix:len(current)-suffix]
 }
 
 browser_accessibility_utf8_continuation :: proc(value: string, index: int) -> bool {
@@ -277,6 +308,38 @@ browser_accessibility_run_utf16_length :: proc(run: alicorn.Semantic_Node) -> in
 	}
 	if byte_offset != len(run.value) { return -1 }
 	return total
+}
+
+// browser_accessibility_text_offset_utf16 is the inverse: the offset of a text
+// position in its owner's DOM value.
+browser_accessibility_text_offset_utf16 :: proc(
+	snapshot: alicorn.Semantic_Snapshot,
+	owner: alicorn.Semantic_ID,
+	position: alicorn.Semantic_Text_Position,
+) -> (offset: int, ok: bool) {
+	order: u64
+	for run in snapshot.nodes {
+		if run.role != .Text_Run || run.parent != owner || run.id != position.run_id { continue }
+		if position.character_index > u64(len(run.text_run_character_lengths)) { return 0, false }
+		before := run
+		before.text_run_character_lengths = run.text_run_character_lengths[:position.character_index]
+		bytes := 0
+		for length in before.text_run_character_lengths { bytes += int(length) }
+		if bytes > len(run.value) { return 0, false }
+		before.value = run.value[:bytes]
+		offset = browser_accessibility_run_utf16_length(before)
+		order = run.tree_order
+		ok = offset >= 0
+		break
+	}
+	if !ok { return 0, false }
+	for run in snapshot.nodes {
+		if run.role != .Text_Run || run.parent != owner || run.tree_order >= order { continue }
+		length := browser_accessibility_run_utf16_length(run)
+		if length < 0 { return 0, false }
+		offset += length
+	}
+	return offset, true
 }
 
 browser_accessibility_run_unit_index :: proc(

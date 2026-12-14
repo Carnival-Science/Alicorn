@@ -232,16 +232,26 @@ The Runtime cannot observe arbitrary application memory. If `on_scheduled_wake`,
 callback must call `invalidate_root` on its supplied Runtime. `on_wake` has an
 opt-in host policy: `Hosted_Runtime_Config.wake_update_policy = .Invalidate_Root`
 makes the host request one root description after each delivered `on_wake`
-(worker wakes and semantic-request deliveries) returns. That coalesces
-description work, not wake delivery: the hosted waker merges requests only while
-one is still queued, every delivered wake still calls `on_wake`, and one root
-description serves all deliveries before the host's next description. It never
-overrides an invalidation already pending. The zero value is
+(worker wakes and semantic-request deliveries) returns. One root description
+serves all deliveries before the host's next description, and the policy never
+overrides an invalidation already pending. Delivery is bounded too: the waker
+keeps one wake queued, a delivery consumes that wake and marks every pending
+semantic request delivered, and `hosted_runtime_deliver_wake` and
+`hosted_runtime_deliver_semantic_requests` then do nothing until new work
+arrives. A worker wake and an accessibility action in one turn therefore cost one
+callback. Drain platform actions into the Runtime before calling
+`hosted_runtime_deliver_wake`. Every delivery runs in an `.Async_Wake` cause. The zero value is
 `.Explicit`, under which `on_wake` must call `invalidate_root` itself exactly as
 for the other callbacks; `ui.run_hosted_config` and every `ui.run` entry point
 set `.Invalidate_Root` by default. `on_key` returning `true`,
 application-owned text input, and pointer button callbacks already request a
 description. See the [#304 record](research/issue-304-wake-invalidation.md).
+
+A host that can observe the user's appearance settings passes the first
+observation as `Hosted_Runtime_Config.appearance`; it applies before any
+application callback. Report a later change with `hosted_runtime_set_appearance`
+between steps. Its `changed` result is false for an identical report, so wake the
+frame loop only when it is true.
 
 ## Application callbacks and host services
 
@@ -904,7 +914,7 @@ secondary window with its own chrome, menus, dialogs, close policy, input, and
 deadline. Both `ui/webgpu.run` and the reference SDL_GPU `ui.run` expose those
 services through `UI_Host_Services` and `Hosted_Window_Description`; the
 reference path translates the hosted description at its boundary. See
-[`webgpu-migration.md`](webgpu-migration.md) for the slice record and
+the [migration journal](archive/webgpu-migration-journal.md) for the slice record and
 [`validation/webgpu-chrome-interactive-windows-2026-11-19.md`](validation/webgpu-chrome-interactive-windows-2026-11-19.md)
 for Windows interaction evidence.
 

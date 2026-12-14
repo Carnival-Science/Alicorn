@@ -50,6 +50,8 @@ linker dependencies, builds the selected program, and launches it:
 ./tools/run_example.sh 19_timeline_lab --renderer=sdl_gpu
 ./tools/run_example.sh 19_timeline_lab --renderer=webgpu
 ./tools/run_example.sh 19_browser_alikit_showcase
+./tools/run_example.sh 20_responsive_overlays --large-text
+./tools/run_example.sh 21_portable_lifetime
 ```
 
 ```powershell
@@ -63,6 +65,8 @@ linker dependencies, builds the selected program, and launches it:
 .\tools\run_example.ps1 -Example 18_composable_select_parts
 .\tools\run_example.ps1 -Example 19_timeline_lab -AppArgs @('--renderer=webgpu')
 .\tools\run_example.ps1 -Example 19_browser_alikit_showcase
+.\tools\run_example.ps1 -Example 20_responsive_overlays -AppArgs @('--large-text')
+.\tools\run_example.ps1 -Example 21_portable_lifetime
 ```
 
 Use `--odin PATH` on the shell runner or `-Odin PATH` on PowerShell to select
@@ -165,7 +169,7 @@ build. Program arguments follow the example name on the shell runner and use
 `19_browser_alikit_showcase` use the WebGPU renderer. (`15_host_owned_sdl_gpu`
 is the SDL_GPU host-owned presentation lesson.) These examples are opt-in and
 need the pinned wgpu-native `v29.0.1.1` runtime described
-in [Getting Started](../docs/getting-started.md#native-webgpu-builds-are-opt-in-and-need-wgpu-native).
+in [`webgpu-toolchain.md`](../dependencies/webgpu-toolchain.md).
 Build them with `tools/build_examples.ps1` or `tools/build_examples.sh`, which
 pass `-define:WGPU_SHARED=true` for example 16; on Windows the script also
 stages `SDL3.dll` and `wgpu_native.dll` beside the executable:
@@ -191,11 +195,10 @@ bash tools/build_native_release.sh \
   --output out/native-package/macos-webgpu
 ```
 
-The command needs the Odin `dev-2026-11` SDK with the hash-verified macOS
+The command needs the Odin `dev-2026-12` SDK with the hash-verified macOS
 arm64 wgpu-native v29.0.1.1 library installed as described in
-[`webgpu-toolchain.md`](../dependencies/webgpu-toolchain.md). The hosted
-macOS package job is configured to run this command; its result is pending,
-and a hosted package build is not physical-GPU acceptance evidence.
+[`webgpu-toolchain.md`](../dependencies/webgpu-toolchain.md). Hosted CI builds and
+launches a WebGPU package on macOS; that is not physical-GPU acceptance evidence.
 
 Examples 17 and 19 have browser build scripts and must be served over localhost
 because WebGPU requires a secure context. Example 19 also builds as a native

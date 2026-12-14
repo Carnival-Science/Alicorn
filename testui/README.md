@@ -122,7 +122,11 @@ as the native host without creating an SDL window or GPU device. Supplying both
   describes the root once (default `.Invalidate_Root`, like `ui.run`) unless the
   callback already invalidated. `wake_update_policy=.Explicit` is the negative
   control that shows the pre-#304 stale output until `refresh(&h)`. `wake`
-  returns `.Unsupported_Input` without an `on_wake`.
+  returns `.Unsupported_Input` without an `on_wake`. An application-owned
+  semantic action also reaches `on_wake`, in the turn that queued it.
+- `set_appearance(&h, {color_scheme=.Light, text_scale=1.5, text_scale_known=true})`
+  reports the user preferences a host would. Use it to test a light theme and
+  enlarged text. The harness starts with `.Unknown` and a text scale of 1.
 - A hard authoring error (a repeated widget identity, an unbalanced scope, an
   invalid component argument) fails `open` or the turn with `Status.Hard_Error`.
   `hard_error_text(&h)` and `last_turn_diagnostic(&h)` keep the diagnostic, and

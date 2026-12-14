@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kiln Desk</title>
+<link rel="icon" href="data:,">
+<style>
+html { color-scheme: light dark; }
+body { margin: 0; background: #f1ece4; color: #29241e; font-family: system-ui; }
+@media (prefers-color-scheme: dark) {
+  body { background: #1e1c19; color: #f4ede2; }
+}
+#alicorn-canvas { width: 100%; height: 100dvh; display: block; touch-action: none; }
+#alicorn-canvas:focus { outline: none; }
+#alicorn-text-input {
+  position: fixed; top: 0; left: 0; width: 1px; height: 1px; box-sizing: border-box;
+  padding: 0; border: 0; resize: none; overflow: hidden; opacity: 0;
+  color: transparent; background: transparent; caret-color: transparent;
+  font: 1px/1px monospace; white-space: pre; pointer-events: none; z-index: 1;
+}
+#text-scale { position: fixed; width: 1rem; height: 1px; visibility: hidden; }
+#status { position: fixed; inset: 0 0 auto; padding: 1em; background: Canvas; }
+#status:empty { display: none; }
+</style>
+</head>
+<body>
+<canvas id="alicorn-canvas" tabindex="0" aria-label="Kiln Desk"></canvas>
+<textarea id="alicorn-text-input" tabindex="-1" aria-label="Text input" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+<div id="alicorn-accessibility"></div>
+<div id="text-scale" aria-hidden="true"></div>
+<div id="status" role="status">Starting Kiln Desk…</div>
+<script src="./odin.js"></script>
+<script src="./wgpu.js"></script>
+<script src="./alicorn_demand_scheduler.js"></script>
+<script src="./alicorn_accessibility_dom.js"></script>
+<script src="./alicorn_webgpu_host.js"></script>
+<script>
+const status = document.querySelector("#status");
+const hostStatus = document.createElement("span");
+const statusObserver = new MutationObserver(() => {
+  const message = hostStatus.textContent;
+  status.textContent = message.startsWith("WebGPU UI ready.") ? "" : message;
+});
+statusObserver.observe(hostStatus, { childList: true });
+AlicornWebGPUHost.start("./app.wasm", { statusElement: hostStatus }).then(({ exports }) => {
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+  const probe = document.querySelector("#text-scale");
+  const context = exports.default_context_ptr();
+  let last;
+  function applyAppearance() {
+    const scale = probe.getBoundingClientRect().width / 16;
+    const value = [dark.matches, scale].join();
+    if (value === last) return;
+    last = value;
+    exports.kiln_browser_appearance(Number(dark.matches), scale, context);
+  }
+  const observer = new ResizeObserver(applyAppearance);
+  observer.observe(probe);
+  dark.addEventListener("change", applyAppearance);
+  window.addEventListener("pagehide", event => {
+    if (event.persisted) return;
+    observer.disconnect();
+    dark.removeEventListener("change", applyAppearance);
+    statusObserver.disconnect();
+  });
+  applyAppearance();
+}).catch(error => {
+  status.textContent = "WebGPU startup failed: " + error.message;
+  console.error(error);
+});
+</script>
+</body>
+</html>

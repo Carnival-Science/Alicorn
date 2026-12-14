@@ -19,6 +19,8 @@ uses the same Runtime as the detailed API below.
    See the dedicated [layout guide](layout.md) for choosing a layout model by the
    problem.
 3. **Repeated data:** pass stable keys for items that can move or be inserted.
+   Menus, dialogs and compact windows come together in the
+   [Recording Review example](../examples/20_responsive_overlays/README.md).
 4. **Scrolling and virtual collections:** use `ui.virtual_list` for a
    fixed-height collection larger than its viewport.
 5. **Regions and reuse:** add explicit revisions when a subtree can be reused
@@ -69,8 +71,9 @@ slider's retained pending-value path, then returned as the ordinary
 `Control_Change_F32` result on the next description. They do not enter the
 application semantic-request queue, so an `on_wake` handler cannot apply the
 same slider action twice. Other queued application-owned accessibility actions
-remain available to WebGPU hosts through `semantic_request_pop`; apply those to
-application state and release each event with `semantic_request_event_destroy`.
+reach `on_wake` on every host: drain them there with `semantic_request_pop`,
+apply them to application state, and release each event with
+`semantic_request_event_destroy`.
 Use `host.Run` for runtime/font initialization and additional native events
 or host services.
 
@@ -467,6 +470,62 @@ The built-in decoder is intentionally small: PNG and QOI only, bounded to
 limited to the platform mappings above; Alicorn does not scan font directories,
 download fonts, or infer licenses. Keep third-party attribution with the
 application's distributed assets.
+
+## Follow the user's appearance settings
+
+The host applies the user's text size, contrast, reduced motion and reduced
+transparency for you. Light or dark is the one choice you make, because only your
+application knows its themes. Alicorn's default theme is dark, so register a light
+one and choose during description:
+
+```odin
+initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
+	light := alicorn.DEFAULT_STYLE_THEME
+	// Set every color role; see the complete example below.
+	app.light_theme = alicorn.style_theme_register(rt, light)
+}
+
+render :: proc(app: ^App, ctx: ^ui.UI) {
+	theme := alicorn.DEFAULT_STYLE_THEME_ID
+	if ui.system_color_scheme(ctx) == .Light { theme = app.light_theme }
+	scope := alicorn.style_environment_push(ctx, {theme=theme})
+	defer alicorn.style_environment_pop(ctx, scope)
+
+	if ui.panel(ctx, grow=1, padding=24, fill=alicorn.style_color(ctx, .Window_Background)) {
+		// Describe the interface.
+	}
+}
+```
+
+A change while the application runs describes the root once; there is nothing to
+subscribe to. `ui.system_color_scheme` returns `.Unknown` when the host cannot
+tell, so make that case your default. To offer an in-app override, keep the user's
+choice in `App` and check it first.
+
+Menus and dialogs need no theme of their own. A context menu, the text editing
+menu and a Select popup wear the theme of the control they belong to, including a
+nested one. A modal dialog wears the application's theme when one scope covers the
+whole window, as above. To give a dialog a different theme, push it after
+`modal_overlay_begin`; a push needs an open container, so it cannot go at the top of
+`render_overlays`.
+
+[Portable Lifetime](../examples/21_portable_lifetime/appearance.odin) has the full
+light palette and runs unchanged on native and in the browser. Test both with
+[`testui.set_appearance`](../testui/README.md).
+
+**In the browser** the page needs no script for any of this. Two declarations in
+the page itself are worth having, and the example's `web/index.html` includes both:
+
+- `<meta name="text-scale" content="scale">` adds the operating system's text size
+  to the browser's own setting. Browsers that do not know it ignore it.
+- `color-scheme: light dark` in CSS colors the page around the canvas.
+
+The page needs no keyboard script either. Tab enters the application from the page
+and leaves it at either end, and every control receives the same keys whether it was
+clicked or reached with Tab.
+
+Page zoom is already part of the canvas size and does not change the text scale.
+[Themes](themes.md#accessibility-appearance-inputs) lists what each host reports.
 
 ## Place labels at surface-local coordinates
 
@@ -899,14 +958,13 @@ ordinary `on_wake` callback the host requests one root description
 callback changed is on screen without a manual `ui.invalidate`. The rule is
 conservative and bounded:
 
-- The policy coalesces description work, not wake delivery. Wakes delivered in
-  one turn share one description, and a wake that arrives when a description is
-  already pending adds nothing, but each delivered wake still calls `on_wake`:
-  on the native host N `ui.wake` calls are N SDL events and N callbacks, while
-  the browser, SDL3 WebGPU and plugin wakers merge requests only while one is
-  still queued. Wakes delivered in separate turns, with a description between
-  them, each get a description. An invalidation the callback requested itself
-  (`ui.invalidate`, or a narrower region invalidation) is never overridden.
+- Every host keeps at most one wake queued per window. `ui.wake` calls made
+  while one is queued share its `on_wake` call, so adopt everything that is
+  ready, not one result per callback. A request made after delivery starts, even
+  from inside the callback, queues a new wake. Wakes delivered in separate
+  turns, with a description between them, each get a description. An
+  invalidation the callback requested itself (`ui.invalidate`, or a narrower
+  region invalidation) is never overridden.
 - A wake whose callback adopts nothing still costs one root description. For a
   1000-row list that is about 0.4 ms per delivered wake, and for a region-cached
   scene about 20 µs, because unchanged regions replay their cached output. If
@@ -917,9 +975,10 @@ conservative and bounded:
   `on_scroll` and the other callbacks keep the explicit contract, and
   presentation-only deadlines (caret blink, tooltips, motion) never call the
   application or describe it.
-- Queued application-owned accessibility actions reach `on_wake` on hosted
-  (WebGPU, browser, plugin) hosts; the native SDL_GPU host delivers only worker
-  wakes there.
+- Queued application-owned accessibility actions also reach `on_wake`, on the
+  native, WebGPU, browser and plugin hosts and in TestUI. One call can serve a
+  worker result and an action together. Drain the whole request queue: requests
+  left in it do not call `on_wake` again until another wake or request arrives.
 
 The host's async cause records the callback and the resulting description in
 diagnostics. Keep this borrowed callback context on the application thread and
@@ -1237,8 +1296,8 @@ this is not comprehensive accessibility conformance. See the
 preferences such as increased contrast, reduced transparency, reduced motion,
 and non-color state cues. These inputs affect visual recipes/materials only;
 they do not create, rename, or modify semantic entities. The Windows/macOS
-native host imports supported system appearance preferences as a persistent
-base and refreshes them on OS notifications, without polling. Application
+native host and the browser host import supported appearance preferences as a
+persistent base and refresh them on change notifications, without polling. Application
 scopes may explicitly override that base.
 
 This remains an **experimental integration**, not a certification of
@@ -1248,8 +1307,9 @@ of bounded virtualized content. Exact versions, display scales, and some traces
 were not recorded; Linux has no platform adapter. The Alicorn runtime and
 native bridge support a Text_Area/Text_Run projection and queued text
 selection/replacement actions; applications still need to supply a complete
-text model and handle those requests. Alicorn-rendered context menus and some
-custom controls may have incomplete platform semantics. Native menus and
+text model and handle those requests. Alicorn-rendered context menus publish
+menu and menu-item roles, but have not been checked with a physical screen
+reader. Some custom controls may have incomplete platform semantics. Native menus and
 dialogs continue to use OS facilities. See the
 [final acceptance matrix](validation/issue-103-final.md) and the
 [screen-reader validation record](validation/accessibility-screen-reader.md).
@@ -1289,6 +1349,8 @@ test_increment :: proc(t: ^testing.T) {
 
 `expect_text` and `find_text` match the exact text a `ui.text` publishes, not a
 button's accessible name, and report none/unique/ambiguous instead of guessing.
+Published text can still be clipped: use `expect_visible_text` for a string the
+user must be able to read, at the smallest window and largest text you support.
 A hard authoring error at `open` or on any later turn fails with
 `Status.Hard_Error`, keeps the diagnostic in `hard_error_text(&h)`, and refuses
 queries and clicks until the app is repaired and `testui.refresh(&h)` returns

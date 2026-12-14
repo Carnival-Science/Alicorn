@@ -195,6 +195,7 @@ test_geometry_dispatch_is_opt_in_and_move_gated :: proc(t: ^testing.T) {
 @(test)
 test_start_requires_render :: proc(t: ^testing.T) {
 	core := Core{}
-	testing.expect(t, !live_resize_start(&core, Ops{}), "a core without a renderer cannot start")
+	// A failed start never publishes the core, so the stack pointer is intended.
+	testing.expect(t, !live_resize_start(cast(^Core)rawptr(&core), Ops{}), "a core without a renderer cannot start")
 	testing.expect(t, !core.active, "a failed start leaves the core inactive")
 }

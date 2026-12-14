@@ -352,7 +352,7 @@ Two concrete failure modes follow directly from the measurements:
    not advanced with the content silently retains stale output; the runtime has
    no way to know which app memory changed. The #106 oracle exists precisely to
    catch that in tests, and
-   [`docs/architecture.md:193`](../architecture.md#L193) states the contract:
+   [the architecture guide](../architecture.md#work-and-invalidation) states the contract:
    "A stale region revision can produce stale content." The app-mode label case
    adds a second edge: even a correct child revision is unreachable while the
    enclosing shell is reused, so a valid revision alone is not sufficient

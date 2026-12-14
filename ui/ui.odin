@@ -1016,6 +1016,14 @@ accessibility_preferences :: proc(ctx: ^UI) -> alicorn.Accessibility_Appearance_
 	return alicorn.accessibility_preferences(ctx.runtime)
 }
 
+// system_color_scheme returns the light or dark appearance the host last
+// reported, or Unknown when it cannot report one. Use it to choose a theme; see
+// alicorn.system_color_scheme.
+system_color_scheme :: proc(ctx: ^UI) -> alicorn.Color_Scheme {
+	if ctx == nil || ctx.runtime == nil { return .Unknown }
+	return alicorn.system_color_scheme(ctx.runtime)
+}
+
 monotonic_now_ns :: proc(ctx: ^UI) -> u64 {
 	if ctx == nil || ctx.runtime == nil { return 0 }
 	return alicorn.runtime_monotonic_now_ns(ctx.runtime)

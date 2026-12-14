@@ -6,7 +6,7 @@ the archive and run the [counter](../examples/01_hello/main.odin) and
 Alicorn is in `vendor/alicorn` under your application directory.
 
 For supported entry points and upgrades, see the [API compatibility policy](api-compatibility.md)
-and [v0.3 migration notes](migrations/v0.3.0.md). `CONSUMER-DISTRIBUTION.json`
+and [v0.2.5 migration notes](migrations/v0.2.5.md). `CONSUMER-DISTRIBUTION.json`
 records the source revision and SHA-256 of each packaged file.
 
 ## Install host prerequisites
@@ -62,18 +62,29 @@ wrappers.
 
 ## Test and optional packages
 
-The archive ships each selected example with its tests. The
-[starter test](../examples/01_hello/main_test.odin) uses `alicorn:testui`
-to click the button and check its accessible name. The archive also includes
-the [authoring skill](../.agents/skills/alicorn-odin-ui/SKILL.md) and
-[component guide](component-authoring.md). The Control Gallery requires
-optional AliKit and lives in the full repository.
+The consumer archive retains `alicorn:testui`, the public TestUI package. An
+application test can import it normally and provide its own fixtures. It also
+includes the version-matched `.agents/skills/alicorn-odin-ui/SKILL.md`,
+`docs/component-authoring.md`, and these complete public-API examples:
 
-Run these component tests from the extracted Alicorn directory:
+- `examples/02_form` — fields, checkboxes and sliders.
+- `examples/04_custom_surface` — a retained GPU surface with ordered updates.
+- `examples/12_custom_segmented_control` — a custom control with replaceable parts.
+- `examples/18_composable_select_parts` — a Select composed by the application.
+- `examples/20_responsive_overlays` — compact layout, scrolling, a menu and a
+  confirmation dialog.
+- `examples/21_portable_lifetime` — native and browser lifetime and asynchronous
+  completion.
+
+Each selected example ships with its tests. The manifest lists the files.
+The Control Gallery needs AliKit and lives in the full checkout.
+
+Run the component tests from the extracted Alicorn directory:
 
 ```sh
 ./tools/test.sh examples/12_custom_segmented_control
 ./tools/test.sh examples/18_composable_select_parts
+./tools/test.sh examples/20_responsive_overlays
 ```
 
 Emoji is opt-in: import `alicorn:emoji` and call

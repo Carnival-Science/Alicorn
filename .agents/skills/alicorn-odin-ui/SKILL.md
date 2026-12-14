@@ -15,9 +15,8 @@ repository's versioned public docs and complete examples define the API.
    not whichever repository docs happen to be nearby.
 2. Read `docs/getting-started.md` for the compiler baseline and consumer setup.
    This skill was checked against Odin `dev-2026-12` and Alicorn
-   `ce787a09b22cd033d0b2bd2a90d0e73a30915c6d`; verify current docs when either
-   pin differs. That revision is the v0.3 onboarding and consumer-contract
-   baseline; use the actual Alicorn revision pinned by the target application.
+   `548b1046dfb88268a7df8b3cad9cc93a274f46f0`; verify current docs when either
+   pin differs. Use the actual Alicorn revision pinned by the target application.
 3. Read `docs/reference.md` for exact signatures and public contracts. Treat
    research and prototype pages as non-contractual unless the app's pinned
    source exports the API and its docs mark it stable.
@@ -29,6 +28,9 @@ repository's versioned public docs and complete examples define the API.
 | Standard control | Use Alicorn's one-call control and the matching recipe in `docs/recipes.md`. |
 | Restyle a control | Keep its built-in behavior; change its typed recipe, style, or registered theme. Use `docs/themes.md`; the full-repository Control Gallery `treatments.odin` and `motion_themes.odin` show complete appearances. |
 | Customize anatomy | Compose public visual parts around the existing control owner. See `examples/12_custom_segmented_control/` and `examples/18_composable_select_parts/`. |
+| Menu, dialog, or compact window | Describe transient surfaces in `ui.run(render_overlays=...)`, after the ordinary root closes; opening one inside a column is a hard error. They already wear the theme of their owner; push one only to change it. Keep actions and status outside the scroll area. Copy `examples/20_responsive_overlays/`. |
+| Worker result or browser target | Keep `App` in package storage, acquire in `on_start`, release in `on_stop`, and adopt every ready result in `on_wake`. Copy `examples/21_portable_lifetime/`. |
+| Light and dark, or enlarged text | Choose a registered theme from `ui.system_color_scheme(ctx)` on every target. The host applies text size, contrast and reduced motion; write no page script or SDL code for them. Copy `examples/21_portable_lifetime/appearance.odin` and test with `testui.set_appearance`. |
 | Add a distinct behavior | Use ordinary Odin state and public interaction scopes. The complete rotary/playhead implementation is in the full-repository Control Gallery; the reduced consumer archive includes the complete custom Select and segmented-control examples. |
 | Need a higher-level reusable part | Check optional AliKit at the application's pinned revision. In a full repository checkout, start with `examples/08_control_gallery/alikit_showcase.odin` and its README for the exact source pin, then read the matching AliKit component guide and source. The reduced consumer archive omits AliKit; use the consumer application's own lock. Alicorn does not depend on AliKit. |
 
@@ -78,7 +80,9 @@ host hooks, and tests are part of a working example.
    Alicorn and optional AliKit collections. Use the repository runner where it
    applies; never silently substitute a different compiler or checkout.
 2. Use `alicorn:testui` for deterministic input and semantic/layout checks.
-   Cover pointer and keyboard paths, disabled behavior, focus, reorder/removal,
+   `expect_text` proves a string was published, not that it can be read: use
+   `expect_visible_text` and `element.bounds` at the smallest window and enlarged
+   text the app supports. Cover pointer and keyboard paths, disabled behavior, focus, reorder/removal,
    stable identities, selection semantics, narrow layout, text scale, and idle
    settlement. Add a seeded regression and verify it fails before its fix.
    Use `testui.pattern_check` only when the published semantic contract matches
@@ -112,6 +116,13 @@ host hooks, and tests are part of a working example.
   copyable example is included in the reduced consumer archive.
 - `examples/18_composable_select_parts/` — complete public-API Select parts
   implementation and interaction tests; this copyable example is included in
+  the reduced consumer archive.
+- `examples/20_responsive_overlays/` — compact layout with pinned actions,
+  clipped scrolling, a menu, a confirmation dialog, focus restoration and
+  visible-text tests; included in the reduced consumer archive.
+- `examples/21_portable_lifetime/` — application-owned resources, worker and
+  browser completions through `on_wake`, a light theme that follows the user's
+  setting, and a browser build script; included in
   the reduced consumer archive.
 - `examples/08_control_gallery/alikit_showcase.odin` and its README — full
   repository references for runnable usage against pinned AliKit packages;

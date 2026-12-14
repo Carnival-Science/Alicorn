@@ -449,6 +449,27 @@ focus_traverse :: proc(rt: ^Runtime, direction: Focus_Direction) -> Node_ID {
 	return 0
 }
 
+// focus_traverse_would_wrap reports whether focus_traverse would move past the
+// last control (or before the first) and start again from the other end. A host
+// embedded in a larger document, such as a browser page, lets its own Tab order
+// continue there instead. It is false when nothing is focused and while a modal
+// overlay is open, because a modal keeps Tab inside itself.
+focus_traverse_would_wrap :: proc(rt: ^Runtime, direction: Focus_Direction) -> bool {
+	if rt == nil || rt.focused == 0 || modal_overlay_root(rt) != 0 { return false }
+	start := -1
+	for id, index in rt.order {
+		if id == rt.focused { start = index; break }
+	}
+	if start < 0 { return false }
+	step := 1 if direction == .Next else -1
+	for index := start+step; index >= 0 && index < len(rt.order); index += step {
+		id := rt.order[index]
+		node, ok := rt.nodes[id]
+		if ok && node_is_presentation_active(rt, id) && node.focusable && !node.disabled { return false }
+	}
+	return true
+}
+
 // activate_focused feeds a keyboard activation through the same retained
 // contract used by pointer-up. Enter activates buttons; Space activates both
 // buttons and checkboxes, matching the usual checkbox keyboard convention.

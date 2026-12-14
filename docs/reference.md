@@ -88,6 +88,7 @@ pending array, node map, the mutable style environment or the text engine.
 | `alicorn.description_is_open(rt)` | Whether an application description is in progress. |
 | `alicorn.description_requested(rt)` | Whether another description is queued (the root was invalidated). Idle assertions use it. |
 | `alicorn.accessibility_preferences(rt)` / `ui.accessibility_preferences(ctx)` | The accessibility appearance preferences resolved for the current scope, as a value. |
+| `alicorn.system_color_scheme(rt)` / `ui.system_color_scheme(ctx)` | `.Light`, `.Dark`, or `.Unknown` when the host cannot report it. Use it to choose a theme. |
 | `alicorn.style_environment_snapshot(rt)` | A copy of the style environment in effect, for `style_environment_push` into an overlay described outside the scope. |
 | `alicorn.style_active_theme(rt)` | The theme in effect, with an unset theme resolved to the default. |
 | `alicorn.modal_overlay_pending(rt, except)` | Whether a modal overlay other than `except` was already described in this description; `modal_overlay_root` answers for the retained tree. |
@@ -203,8 +204,8 @@ All callbacks execute on the application thread:
 | --- | --- | --- |
 | `on_initialize` | `proc(app: ^App, runtime: ^Runtime)` | Register themes and application resources after Runtime creation and before the first description. |
 | `on_start` | `proc(app: ^App, waker: ui.Application_Waker)` | Start app-owned producers, copying the borrowed thread-safe waker if needed. Runs before the initial description. |
-| `on_wake` | `proc(app: ^App, ctx: ui.Application_Context)` | Adopt synchronized results and (on hosted hosts) queued application-owned accessibility actions. The host requests a root description after it returns unless `wake_update_policy=.Explicit`. |
-| `wake_update_policy` | `alicorn.Wake_Update_Policy` (default `.Invalidate_Root`) | `.Invalidate_Root` describes the root once after an ordinary `on_wake` returns. It coalesces description work, not wake delivery (N native wake requests are still N `on_wake` calls; at most one root description when they are delivered in one turn) and never overrides an invalidation already pending. `.Explicit` keeps the pre-#304 contract: describe only when the callback invalidates. Does not apply to `on_scheduled_wake` or other callbacks. |
+| `on_wake` | `proc(app: ^App, ctx: ui.Application_Context)` | Adopt every synchronized result that is ready and drain queued application-owned accessibility actions. One call can serve both. The host requests a root description after it returns unless `wake_update_policy=.Explicit`. |
+| `wake_update_policy` | `alicorn.Wake_Update_Policy` (default `.Invalidate_Root`) | `.Invalidate_Root` describes the root once after an ordinary `on_wake` returns. Wakes delivered before the next description share it, and an invalidation already pending is never overridden. Separately, each window keeps at most one wake queued, so requests made while one is queued share its `on_wake` call. `.Explicit` keeps the pre-#304 contract: describe only when the callback invalidates. Does not apply to `on_scheduled_wake` or other callbacks. |
 | `on_stop` | `proc(app: ^App)` | Stop and join every producer before returning; release shared result storage after joining. Release app-owned components here, exactly once. |
 
 `ui.wake(waker)` forwards to the existing host event request. The application
@@ -566,7 +567,7 @@ reuses the same application callback vocabulary and the shared
 `ui.run` for the default SDL_GPU host, or use the `hosted_runtime_*` API
 directly when the application owns its window and event loop. See
 [Host-owned UI loops](hosted-runtime.md) and the
-[WebGPU migration plan](webgpu-migration.md).
+[WebGPU status page](webgpu-migration.md).
 
 ### Host-owned SDL_GPU presentation
 
@@ -779,7 +780,7 @@ callbacks. This API does not provide a wxWidgets or native renderer adapter.
 | `invalidate_region` | Mark a revisioned region as changed. |
 | `Presentation_Output_ID` / `presentation_output_*` | Register disjoint retained roots as independently visible native outputs, inspect exact pending revisions, and acknowledge only after each target submits successfully. |
 | `region_begin` / `region_end` | Reuse an unchanged described subtree using an application-owned revision. |
-| `Application.wake_update_policy` | Opt a native app into one root description after `on_wake` returns (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Coalesces description work, not wake delivery (each SDL wake event still calls `on_wake`); an invalidation already pending is not overridden; `on_scheduled_wake` is not covered. |
+| `Application.wake_update_policy` | Opt a native app into one root description after `on_wake` returns (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Wakes delivered before the next description share it; an invalidation already pending is not overridden; `on_scheduled_wake` is not covered. |
 | `Application.interaction_update_policy` | Opt a native app into a corrective description after a consumed widget activation or controlled-value change. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
 
 The runtime does not watch Odin memory. A revision is a promise from the
@@ -1117,12 +1118,14 @@ alpha. Accent overrides are opaque and quantized to 8-bit RGB.
 
 The native SDL host imports supported Windows/macOS accessibility-appearance
 preferences into a persistent runtime base. Windows also maps its system
-`UISettings.TextScaleFactor` to Alicorn's normalized text scale. Applications
+`UISettings.TextScaleFactor` to Alicorn's normalized text scale. The browser host
+imports the matching media preferences and the browser's default text size, and
+every windowed host reports the color scheme. Applications
 that host their own preference source can update appearance preferences
 between frames with `style_root_accessibility_set(&runtime, preferences)`, or
 pass a known-field `Accessibility_Appearance_Observation` to
 `style_root_accessibility_observation_set` when they also have a system text
-scale. The observation setter returns `false` when the normalized value is
+scale or color scheme. The observation setter returns `false` when the normalized value is
 unchanged, invalid, or a frame is open. A pushed scope can explicitly override
 text scale or the accessibility bundle for its subtree.
 
@@ -1151,8 +1154,8 @@ parent-assigned bounds stable while its contents reflow. Theme IDs are immutable
 and local to a runtime; do not reuse IDs across runtimes.
 
 `style_appearance_revision(rt)` returns a Runtime-local equality snapshot of
-the resolved theme ID and content generation, density, text scale, accent, and
-accessibility appearance preferences. Compare it only within that Runtime when an
+the resolved theme ID and content generation, density, text scale, accent,
+accessibility appearance preferences, and system color scheme. Compare it only within that Runtime when an
 application caches values it resolved from the active style scope.
 `region_begin`
 records this snapshot in sparse region side storage and reuses a cached region
@@ -2246,7 +2249,9 @@ in an `.Async_Wake` cause on the test thread, then describes the root once
 unless the callback already invalidated; it returns `.Unsupported_Input` when
 `open` was given no `on_wake`. `Input_Kind.Wake` records and replays like any
 other input. `wake_update_policy=.Explicit` is the negative control: data adopted
-in the callback is not shown until `refresh(&h)`.
+in the callback is not shown until `refresh(&h)`. A `.Semantic_Action` input that
+queues an application-owned request delivers `on_wake` in the same turn, as the
+hosts do.
 
 - **Hard errors.** `Status.Hard_Error` is returned by `open` or any later turn
   that recorded a hard authoring error, even one a later pass in the same turn

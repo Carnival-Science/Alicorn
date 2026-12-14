@@ -106,7 +106,7 @@ This is one paired observation, not a latency distribution. Its wall-time
 difference is process and environment noise; the useful result is that hiding
 the inspector added no observed wake, event wait, GPU submission, or inspector
 submission. Existing multi-process sampling measurements are recorded in the
-[#146 progress report](issue-146-progress-2026-10-30.md): closed-visual-inspector
+[#146 progress report](../archive/validation/issue-146-progress-2026-10-30.md): closed-visual-inspector
 motion sampling p95 changed by 0% at one owner, −0.6% at 100 owners, and +2.2%
 at 1,000 owners, with zero per-tick sampling allocations on both revisions.
 Those measurements cover the diagnostics path while the visual inspector is

@@ -49,7 +49,7 @@ report says otherwise.
 
 CI pins the official Odin `dev-2026-11` release, not this nightly. The local
 nightly is the compiler the captures were taken with; see
-[the validation record](../validation/release-v0.3.0-validation.md) for the
+[the validation record](../archive/validation/release-v0.3.0-validation.md) for the
 harness difference.
 
 ## Stage ledger
@@ -385,5 +385,5 @@ reproduction artifacts. They are not reproducible from this repository alone.
   — mechanism map, burden, invariants, GO/NO-GO.
 - [Scratchpad keyed-region pilot (2026-11-21)](scratchpad-region-pilot-windows-2026-11-21.md)
   and [adoption + Quick Open (2026-11-21)](scratchpad-region-adoption-windows-2026-11-21.md).
-- [v0.3.0 release validation](../validation/release-v0.3.0-validation.md) — the
+- [v0.3.0 release validation](../archive/validation/release-v0.3.0-validation.md) — the
   local suite, examples, smoke, harness deviations, and remaining release gates.

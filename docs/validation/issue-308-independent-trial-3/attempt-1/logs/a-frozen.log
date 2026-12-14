@@ -1,0 +1,21 @@
+[ERROR] --- [acceptance_test.odin:249:trial_cone_keyboard_works_from_any_option()] expected one Cone option "Low", got 0
+[ERROR] --- [acceptance_test.odin:249:trial_cone_keyboard_works_from_any_option()] expected one Cone option "Mid", got 0
+[ERROR] --- [acceptance_test.odin:150:trial_queue_state_and_identity_follow_the_piece()] "Wall tiles" is out of order
+[ERROR] --- [acceptance_test.odin:249:trial_cone_keyboard_works_from_any_option()] expected one Cone option "High", got 0
+[ERROR] --- [acceptance_test.odin:250:trial_cone_keyboard_works_from_any_option()] expected one Cone option "Mid", got 0
+[ERROR] --- [acceptance_test.odin:150:trial_queue_state_and_identity_follow_the_piece()] "Celadon bowl" is out of order
+[ERROR] --- [acceptance_test.odin:150:trial_queue_state_and_identity_follow_the_piece()] "Tall vase" is out of order
+[ERROR] --- [acceptance_test.odin:230:trial_removal_confirms_and_undo_restores_the_piece()] "Wall tiles" is out of order
+[ERROR] --- [acceptance_test.odin:230:trial_removal_confirms_and_undo_restores_the_piece()] "Celadon bowl" is out of order
+[ERROR] --- [acceptance_test.odin:230:trial_removal_confirms_and_undo_restores_the_piece()] "Tall vase" is out of order
+[ERROR] --- [acceptance_test.odin:235:trial_removal_confirms_and_undo_restores_the_piece()] "Wall tiles" is out of order
+[ERROR] --- [acceptance_test.odin:235:trial_removal_confirms_and_undo_restores_the_piece()] "Celadon bowl" is out of order
+[ERROR] --- [acceptance_test.odin:301:trial_compact_window_at_large_text_stays_usable()] "Priority: none": visible text assertion failed: reason=No_Visible_Glyphs matching-glyphs=14 visible-glyphs=0
+[ERROR] --- [acceptance_test.odin:302:trial_compact_window_at_large_text_stays_usable()] "Archive ready: 2500 firings": visible text assertion failed: reason=No_Visible_Glyphs matching-glyphs=27 visible-glyphs=0
+[ERROR] --- [acceptance_test.odin:303:trial_compact_window_at_large_text_stays_usable()] expected exactly one visible static text "The kiln is free tonight" (Not_Found); published static texts: "Kiln Desk" "Queue" "Glazed" "Priority: none" "Firing archive" "Archive ready: 2500 firings" "Firing 0001" "Firing 0002" "Firing 0003" "Firing 0004"
+[ERROR] --- [acceptance_test.odin:310:trial_compact_window_at_large_text_stays_usable()] expected one Cone option "Low", got 0
+[ERROR] --- [acceptance_test.odin:310:trial_compact_window_at_large_text_stays_usable()] expected one Cone option "Mid", got 0
+[ERROR] --- [acceptance_test.odin:310:trial_compact_window_at_large_text_stays_usable()] expected one Cone option "High", got 0
+[ERROR] --- [acceptance_test.odin:236:trial_removal_confirms_and_undo_restores_the_piece()] Button "Undo remove" cannot be reached at 900x820
+[ERROR] --- [acceptance_test.odin:159:trial_queue_state_and_identity_follow_the_piece()] Button "Move Celadon bowl up" cannot be reached at 900x820
+Finished 7 tests in 87.314ms. 4 tests failed.

@@ -14,7 +14,7 @@ param(
 #
 # This covers everything short of physically dragging the window between two
 # monitors with different Windows display scales; see
-# docs/webgpu-migration.md Stage C slice 6 for the founder's hands-on checklist.
+# docs/archive/webgpu-migration-journal.md Stage C slice 6 for the founder's hands-on checklist.
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\common.ps1"

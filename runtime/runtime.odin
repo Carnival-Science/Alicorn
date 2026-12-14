@@ -814,16 +814,26 @@ Accessibility_Appearance_Field :: enum {
 
 Accessibility_Appearance_Known_Fields :: distinct bit_set[Accessibility_Appearance_Field; u8]
 
+// Color_Scheme is the light or dark appearance the user chose for their system
+// or browser. Unknown means the host could not report one.
+Color_Scheme :: enum u8 {
+	Unknown,
+	Light,
+	Dark,
+}
+
 // Accessibility_Appearance_Observation is the normalized host preference
 // snapshot plus the fields the platform could actually report. An unset
 // known bit means unsupported or unavailable, not a known false preference.
 // text_scale_known independently reports whether the host has a coherent
-// system text scale. Unknown scale observations preserve the previous value.
+// system text scale. Unknown scale and color scheme observations preserve the
+// previous value.
 Accessibility_Appearance_Observation :: struct {
 	preferences:     Accessibility_Appearance_Preferences,
 	known:           Accessibility_Appearance_Known_Fields,
 	text_scale:      f32,
 	text_scale_known: bool,
+	color_scheme:    Color_Scheme,
 }
 
 Style_Color_Role :: enum {
@@ -1192,6 +1202,7 @@ Style_Appearance_Revision :: struct {
 	text_scale: f32,
 	accent: Style_Accent,
 	accessibility: Accessibility_Appearance_Preferences,
+	color_scheme: Color_Scheme,
 }
 
 // Description keeps only the compact, frequently hashed style values here;
@@ -1913,6 +1924,14 @@ Context_Menu_State :: struct {
 	item_index: int,
 	activation_action: Action_ID,
 	pending_start: int,
+	// environment_owner is the control whose theme the menu wears. environment is
+	// the last one found for it.
+	environment_owner: Node_ID,
+	environment: Style_Environment,
+	environment_known: bool,
+	// outer_environment is restored when the application closes the menu's scope.
+	outer_environment: Style_Environment,
+	outer_environment_set: bool,
 }
 
 Context_Menu_Key :: enum {
@@ -2436,6 +2455,11 @@ Runtime :: struct {
 	semantic_keyboard_focus: Semantic_ID,
 	semantic_keyboard_focus_pending: bool,
 	semantic_requests: [dynamic]Semantic_Request_Event,
+	// semantic_request_sequence counts requests queued for the application;
+	// semantic_request_delivered_sequence is its value at the last on_wake
+	// delivery. They differ only while on_wake has not been told of a request.
+	semantic_request_sequence: u64,
+	semantic_request_delivered_sequence: u64,
 	semantic_request_read_index: int,
 	// ui.run consumes realized built-in slider value actions through the normal
 	// staged-control path. Raw Runtime users retain the semantic request queue
@@ -2481,10 +2505,16 @@ Runtime :: struct {
 	root_accessibility_appearance_known: Accessibility_Appearance_Known_Fields,
 	root_text_scale: f32,
 	root_text_scale_known: bool,
+	root_color_scheme: Color_Scheme,
 	style_themes: [dynamic]Style_Theme,
 	style_theme_appearance_generations: [dynamic]u64,
 	style_materials: [dynamic]Style_Material,
 	style_scope_stack: [dynamic]Style_Environment_Scope,
+	// pending_root is the ordinary root of the open description, 0 until described.
+	pending_root: Node_ID,
+	application_style_scope: Application_Style_Scope,
+	// overlay_outer_environment is restored when a modal overlay closes.
+	overlay_outer_environment: Style_Environment,
 	adaptive_description_scopes: [dynamic]Adaptive_Description_Scope,
 	layout_roots: [dynamic]Node_ID,
 	layout_visit_probe: map[Node_ID]u64,
