@@ -74,24 +74,25 @@ load_optional_fallback_font :: proc(
 	return alicorn.text_engine_load_fallback_font_role(&rt.text_engine, role, data)
 }
 
-// load_system_fallback_fonts loads the whole platform fallback stack at once:
-// DirectWrite's locale-aware mappings on Windows plus the optional UI and
-// monospace faces. Hosts load faces per need by default; call this to pay the
-// cost up front instead, for example from an application's on_initialize when
-// its first screen is known to need them. Each face is validated before
-// registration, so a missing platform font stays optional.
+// load_system_fallback_fonts loads the whole platform fallback stack at once.
+// Hosts load faces per need by default; call this to pay the cost up front
+// instead, for example from an application's on_initialize when its first screen
+// is known to need them. Each face is validated before registration, so a missing
+// platform font stays optional.
 load_system_fallback_fonts :: proc(rt: ^alicorn.Runtime) -> int {
-	added := 0
+	if rt == nil { return 0 }
 	when ODIN_OS == .Windows {
-		added += load_directwrite_fallback_faces(rt)
+		added := load_directwrite_fallback_faces(rt)
+		if !rt.text_engine.fallback_font_loaded && !rt.text_engine.application_fallback_font[.UI] {
+			if load_optional_fallback_font(rt, .UI, ui_fallback_font_path(), FALLBACK_CODEPOINTS) { added += 1 }
+		}
+		if !rt.text_engine.monospace_fallback_font_loaded && !rt.text_engine.application_fallback_font[.Monospace] {
+			if load_optional_fallback_font(rt, .Monospace, monospace_fallback_font_path(), FALLBACK_CODEPOINTS) { added += 1 }
+		}
+		return added
+	} else {
+		return load_all_fallback_candidates(rt)
 	}
-	if !rt.text_engine.fallback_font_loaded && !rt.text_engine.application_fallback_font[.UI] {
-		if load_optional_fallback_font(rt, .UI, ui_fallback_font_path(), FALLBACK_CODEPOINTS) { added += 1 }
-	}
-	if !rt.text_engine.monospace_fallback_font_loaded && !rt.text_engine.application_fallback_font[.Monospace] {
-		if load_optional_fallback_font(rt, .Monospace, monospace_fallback_font_path(), FALLBACK_CODEPOINTS) { added += 1 }
-	}
-	return added
 }
 
 // System_Fallbacks selects when the platform fallback faces are read.

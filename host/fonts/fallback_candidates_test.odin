@@ -5,9 +5,12 @@
 // Newsreader, from the control gallery, the face that covers U+014B.
 package alicorn_host_fonts
 
+import "core:log"
 import "core:os"
+import "core:strings"
 import "core:testing"
 import alicorn "../../runtime"
+import runa "../../third_party/Runa"
 
 TEST_EMOJI_FONT :: #directory + "../../assets/fonts/emoji/Twemoji-17.0.3.ttf"
 TEST_SERIF_FONT :: #directory + "../../examples/08_control_gallery/assets/fonts/newsreader/Newsreader-Variable.ttf"
@@ -291,5 +294,220 @@ test_platform_per_need_covers_what_eager_covers :: proc(t: ^testing.T) {
 			"%s: per need left %d/%d .notdef glyphs, eager %d", sample, forward_missing, backward_missing, eager_missing)
 		testing.expectf(t, forward_width == backward_width,
 			"%s: width must not depend on which text loaded faces first (%v vs %v)", sample, forward_width, backward_width)
+	}
+}
+
+// Twemoji covers U+3030, which sits in the Chinese, Japanese and Korean blocks.
+TEST_CJK_BLOCK_GLYPH :: "\u3030"
+
+@(test)
+test_per_need_cjk_order_follows_the_users_languages :: proc(t: ^testing.T) {
+	neutral := fallback_cjk_order({"en-US", "fr-FR", "kok-IN"})
+	testing.expect(t, neutral == {.Japanese, .Simplified_Chinese, .Traditional_Chinese, .Korean},
+		"a list without these languages keeps the default order")
+	testing.expect(t, fallback_cjk_order({"ko-KR", "ja-JP"}) == {.Korean, .Japanese, .Simplified_Chinese, .Traditional_Chinese},
+		"named languages come first, in the user's order")
+	for tag in ([?]string{"zh-Hant-TW", "zh_TW.UTF-8", "zh-HK"}) {
+		testing.expectf(t, fallback_cjk_order({"en-US", tag})[0] == .Traditional_Chinese, "%s reads Traditional Chinese", tag)
+	}
+	for tag in ([?]string{"zh-Hans-TW", "zh_CN.UTF-8", "zh"}) {
+		testing.expectf(t, fallback_cjk_order({tag})[0] == .Simplified_Chinese, "%s reads Simplified Chinese", tag)
+	}
+}
+
+@(test)
+test_per_need_never_reads_a_face_outside_its_blocks :: proc(t: ^testing.T) {
+	if !test_fonts_present() { return }
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 120})
+	defer alicorn.destroy_runtime(&rt)
+	arabic := [?][2]rune{{0x0600, 0x06FF}}
+	candidates := test_candidates()
+	candidates[0].serves = arabic[:]
+	if !testing.expect(t, test_arm(&rt, candidates), "per-need resolution should arm") { return }
+	_, notdef, _ := test_shape(&rt, TEST_EMOJI_ONLY)
+	testing.expect(t, notdef == 0 && !test_state(&rt).candidates[0].probed,
+		"a face consulted only for Arabic must not be read for a symbol")
+	_, notdef, _ = test_shape(&rt, TEST_SERIF_ONLY)
+	testing.expect(t, notdef == 1 && !test_state(&rt).candidates[0].probed,
+		"nor for Latin text it happens to cover")
+}
+
+@(test)
+test_per_need_loads_the_preferred_cjk_face_ahead :: proc(t: ^testing.T) {
+	if !test_fonts_present() { return }
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 120})
+	defer alicorn.destroy_runtime(&rt)
+	candidates := test_candidates()
+	candidates[0].leads_cjk = true
+	if !testing.expect(t, test_arm(&rt, candidates), "per-need resolution should arm") { return }
+	_, _, _ = test_shape(&rt, TEST_EMOJI_ONLY)
+	testing.expect(t, test_state(&rt).candidates[0].status == .Unprobed,
+		"text outside those blocks does not bring in the preferred face")
+
+	other := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 120})
+	defer alicorn.destroy_runtime(&other)
+	if !testing.expect(t, test_arm(&other, candidates), "per-need resolution should arm") { return }
+	_, notdef, _ := test_shape(&other, TEST_CJK_BLOCK_GLYPH)
+	testing.expect(t, notdef == 0 && test_state(&other).candidates[0].status == .Loaded &&
+		len(test_stack_files(&other, .UI)) == 2,
+		"the preferred face goes in ahead of the face that covers the cluster")
+}
+
+@(test)
+test_per_need_rejects_a_bitmap_color_face :: proc(t: ^testing.T) {
+	if !test_fonts_present() { return }
+	// Twemoji with its COLR table renamed to sbix: outlines remain, but they are
+	// no longer what the font means to draw.
+	data, err := os.read_entire_file_from_path(TEST_EMOJI_FONT, context.allocator)
+	if !testing.expect(t, err == nil, "the emoji face should be readable") { return }
+	defer delete(data)
+	tables := int(data[4]) << 8 | int(data[5])
+	for i in 0..<tables {
+		record := data[12+16*i:][:4]
+		if string(record) == "COLR" { copy(record, "sbix") }
+	}
+	directory, dir_err := os.make_directory_temp("", "alicorn-fonts-*", context.temp_allocator)
+	if !testing.expect(t, dir_err == nil, "temporary directory") { return }
+	defer os.remove_all(directory)
+	path := strings.concatenate({directory, "/bitmap.ttf"}, context.temp_allocator)
+	if !testing.expect(t, os.write_entire_file(path, data) == nil, "write the modified face") { return }
+
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 120})
+	defer alicorn.destroy_runtime(&rt)
+	candidates := make([]Fallback_Candidate, 1, context.temp_allocator)
+	candidates[0] = Fallback_Candidate{rank=0, roles={.UI}, path=path}
+	if !testing.expect(t, test_arm(&rt, candidates), "per-need resolution should arm") { return }
+	_, notdef, _ := test_shape(&rt, TEST_EMOJI_ONLY)
+	testing.expect(t, notdef == 1 && test_state(&rt).candidates[0].status == .Unavailable,
+		"a bitmap color face must be passed over, not drawn from its placeholders")
+}
+
+test_find_serif :: proc(query: Fallback_Query) -> (string, int) {
+	if len(query.codepoints) == 2 && query.codepoints[0] == 'ŋ' && query.codepoints[1] == 'n' { return TEST_SERIF_FONT, 0 }
+	return "", 0
+}
+
+@(test)
+test_per_need_keeps_its_own_copy_of_a_query :: proc(t: ^testing.T) {
+	if !test_fonts_present() { return }
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 120})
+	defer alicorn.destroy_runtime(&rt)
+	codepoints := [2]rune{'ŋ', 'n'}
+	candidates := make([]Fallback_Candidate, 1, context.temp_allocator)
+	candidates[0] = Fallback_Candidate{rank=0, roles={.UI}, find=test_find_serif, query={codepoints=codepoints[:]}}
+	if !testing.expect(t, test_arm(&rt, candidates), "per-need resolution should arm") { return }
+	codepoints = {}
+	_, notdef, _ := test_shape(&rt, TEST_SERIF_ONLY)
+	testing.expect(t, notdef == 0, "the face must be looked up with the codepoints the candidate was listed with")
+}
+
+@(test)
+test_per_need_stops_at_a_preferred_face_that_covers_the_cluster :: proc(t: ^testing.T) {
+	if !test_fonts_present() { return }
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 120})
+	defer alicorn.destroy_runtime(&rt)
+	arabic := [?][2]rune{{0x0600, 0x06FF}}
+	candidates := make([]Fallback_Candidate, 2, context.temp_allocator)
+	// The preferred face covers the cluster but is not consulted for it, as a
+	// Japanese pan-CJK face is not consulted for Hangul.
+	candidates[0] = Fallback_Candidate{rank=1, roles={.UI}, path=TEST_EMOJI_FONT, leads_cjk=true, serves=arabic[:]}
+	candidates[1] = Fallback_Candidate{rank=2, roles={.UI}, path=TEST_EMOJI_FONT}
+	if !testing.expect(t, test_arm(&rt, candidates), "per-need resolution should arm") { return }
+	_, notdef, _ := test_shape(&rt, TEST_CJK_BLOCK_GLYPH)
+	state := test_state(&rt)
+	testing.expect(t, notdef == 0 && state.candidates[0].status == .Loaded &&
+		state.candidates[1].status == .Unprobed && state.candidates[1].data == nil,
+		"the later face is neither loaded nor held once an earlier one draws the cluster")
+}
+
+@(test)
+test_per_need_serves_the_role_that_asked :: proc(t: ^testing.T) {
+	if !test_fonts_present() { return }
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 120})
+	defer alicorn.destroy_runtime(&rt)
+	candidates := make([]Fallback_Candidate, 2, context.temp_allocator)
+	// A UI-only face loaded ahead covers the cluster a monospace run asked about.
+	candidates[0] = Fallback_Candidate{rank=0, roles={.UI}, general=true, path=TEST_EMOJI_FONT}
+	candidates[1] = Fallback_Candidate{rank=1, roles={.UI, .Monospace}, path=TEST_EMOJI_FONT}
+	if !testing.expect(t, test_arm(&rt, candidates), "per-need resolution should arm") { return }
+	run, ok := alicorn.text_run_build(&rt.text_engine, TEST_EMOJI_ONLY, 20, font_role=.Monospace, allocator=context.allocator)
+	if !testing.expect(t, ok && len(run.glyphs) == 1, "the monospace run should build") { return }
+	defer alicorn.text_run_destroy(&run)
+	testing.expect(t, run.glyphs[0].glyph_id != 0,
+		"a face that joins only another role's stack must not end the search")
+}
+
+// The faces macOS ships are fixed, so their coverage is asserted outright. Linux
+// depends on what is installed and is asserted where Fontconfig finds a face.
+@(test)
+test_platform_resolves_east_asian_and_arabic_text :: proc(t: ^testing.T) {
+	when ODIN_OS == .Darwin || ODIN_OS == .Linux {
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 640, 120})
+		defer alicorn.destroy_runtime(&rt)
+		if !testing.expect(t, load_default_fonts(&rt), "per-need initialization") { return }
+		for sample in ([?]string{"日本語 かな", "简体中文", "繁體中文", "한국어", "مرحبا"}) {
+			_, notdef, width := test_shape(&rt, sample)
+			when ODIN_OS == .Darwin {
+				testing.expectf(t, notdef == 0 && width > 0, "%s left %d .notdef glyphs", sample, notdef)
+			} else {
+				if notdef > 0 { log.infof("%s: no installed face covers it", sample) }
+				testing.expectf(t, width > 0, "%s should still measure", sample)
+			}
+		}
+		_, _, _ = test_shape(&rt, "Ελληνικά ←")
+		when ODIN_OS == .Darwin {
+			for sample in ([?]string{"日本語 かな", "简体中文", "한국어", "مرحبا"}) {
+				run, ok := alicorn.text_run_build(&rt.text_engine, sample, 20, font_role=.Monospace, allocator=context.allocator)
+				missing := 0
+				if ok { for glyph in run.glyphs { if glyph.glyph_id == 0 { missing += 1 } } }
+				testing.expectf(t, ok && missing == 0, "monospace %s left %d .notdef glyphs", sample, missing)
+				if ok { alicorn.text_run_destroy(&run) }
+			}
+		}
+		for &candidate in test_state(&rt).candidates {
+			when ODIN_OS == .Darwin {
+				testing.expectf(t, candidate.status != .Unavailable,
+					"%s was rejected: every script together must fit the registry", candidate.path)
+			} else {
+				testing.expectf(t, !candidate.general || candidate.status != .Unavailable || ui_fallback_font_path() == "",
+					"a general face was not found although Fontconfig has one")
+			}
+		}
+	}
+}
+
+// Color emoji on macOS needs alicorn:emoji. Asking must not read the script faces.
+@(test)
+test_darwin_emoji_does_not_read_script_faces :: proc(t: ^testing.T) {
+	when ODIN_OS == .Darwin {
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 120})
+		defer alicorn.destroy_runtime(&rt)
+		if !testing.expect(t, load_default_fonts(&rt), "per-need initialization") { return }
+		_, _, _ = test_shape(&rt, "🎉")
+		for &candidate in test_state(&rt).candidates {
+			testing.expectf(t, candidate.general || !candidate.probed, "%s was read for an emoji", candidate.path)
+		}
+	}
+}
+
+@(test)
+test_darwin_arabic_joins_and_runs_right_to_left :: proc(t: ^testing.T) {
+	when ODIN_OS == .Darwin {
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 120})
+		defer alicorn.destroy_runtime(&rt)
+		if !testing.expect(t, load_default_fonts(&rt), "per-need initialization") { return }
+		// seen, lam, alef, meem
+		run, ok := alicorn.text_run_build(&rt.text_engine, "سلام", 20, allocator=context.allocator)
+		if !testing.expect(t, ok && len(run.glyphs) > 0, "the Arabic run should build") { return }
+		defer alicorn.text_run_destroy(&run)
+		face, found := alicorn.text_engine_font_face(&rt.text_engine, run.glyphs[0].font_face)
+		if !testing.expect(t, found, "Arabic text should use a registered face") { return }
+		seen_alone := runa.font_lookup_glyph(&face.font, 'س')
+		joined := true
+		for glyph in run.glyphs { joined &&= glyph.glyph_id != seen_alone }
+		testing.expect(t, len(run.glyphs) < 4 && joined,
+			"letters must take their joined forms and lam-alef must ligate")
+		testing.expect(t, run.glyphs[0].cluster_start > run.glyphs[len(run.glyphs)-1].cluster_start,
+			"glyphs must be ordered right to left")
 	}
 }

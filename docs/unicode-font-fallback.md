@@ -50,14 +50,22 @@ cannot be read or parsed is not tried again.
 | Platform | Candidates, in rank order |
 | --- | --- |
 | Windows | Segoe UI (`.UI`) or Consolas (`.Monospace`); DirectWrite's face for the user's Han locale, then Japanese, Simplified Chinese, Traditional Chinese, Korean, Arabic and emoji samples; Noto Sans JP (`.UI`), where installed |
-| macOS | SF NS (`.UI`), SF NS Mono (`.Monospace`) |
-| Linux | Fontconfig's `sans-serif` (`.UI`) and `monospace` faces covering the UI arrows; Fontconfig is not queried until first need |
+| macOS | SF NS (`.UI`), SF NS Mono (`.Monospace`); Hiragino Sans (Japanese), Hiragino Sans GB (Chinese), AppleGothic (Korean); SF Arabic |
+| Linux | Fontconfig's `sans-serif` (`.UI`) and `monospace` faces covering the UI arrows; its `sans-serif` face for Japanese, Simplified Chinese, Traditional Chinese, Korean and Arabic; its `emoji` face, then Twemoji Mozilla, Noto Emoji and Symbola |
+
+On macOS and Linux the Chinese, Japanese and Korean faces are ranked by the
+user's languages (the system language list on macOS; `LC_ALL`, `LC_CTYPE` and
+`LANG` on Linux), Japanese first when the list names none of them. Each script
+face is consulted only for clusters in its own Unicode blocks, so asking about
+an emoji does not read a CJK font. Neither the language list nor Fontconfig is
+asked until some text first needs a face.
 
 Faces sit in the font stack in this rank order whichever text arrived first.
 Two are loaded ahead of the face a cluster asked for, so that shared characters
-do not change face later: the role's general face, and, for Han text, the face
-with the user's preferred Han forms. A face that does have to be inserted ahead
-of a loaded one marks that role's resolved runs for reshaping.
+do not change face later: the role's general face, and the face with the user's
+preferred forms (for Han text on Windows; for any Chinese, Japanese or Korean
+text on macOS and Linux). A face that does have to be inserted ahead of a loaded
+one marks that role's resolved runs for reshaping.
 
 Faces registered before the resolver is armed (for example from
 `on_initialize`) stay ahead of the platform faces; later application faces
@@ -77,8 +85,26 @@ skipped, because the current face-stack API does not yet carry per-face scaling.
 This is a bounded candidate list, not a
 general resolver for arbitrary later scripts or document languages.
 
-macOS and Linux have no CJK or emoji system fallback: those characters render as
-`.notdef` unless the application supplies a face.
+### Limits on macOS and Linux
+
+- macOS has no system color emoji here. Apple Color Emoji is larger than the
+  font registry accepts and stores `sbix` bitmaps, which are not drawn. Use
+  [`alicorn:emoji`](#optional-deterministic-color-emoji); without it emoji
+  render as `.notdef`.
+- macOS has no Traditional Chinese face here, so it gets Japanese or Mainland
+  glyph forms. PingFang, the system's own Chinese face, uses an outline format
+  (`hvgl`) the shaper cannot read.
+- macOS ideographs come from the user's first Chinese, Japanese or Korean face
+  where it has them. With no such language listed, Chinese text takes shared
+  characters from the Japanese face and the rest from Hiragino Sans GB.
+- Linux draws whatever Fontconfig finds, so coverage depends on what is
+  installed. A `CBDT` color font, which is how many distributions package Noto
+  Color Emoji, cannot be drawn and is passed over for the next emoji family.
+- Other scripts, such as Hebrew, Thai and Devanagari, have no platform face on
+  macOS or Linux unless the general face covers them.
+- The registry's 64 MiB is shared with application fonts. The macOS faces take
+  about 53 MiB when every script appears, leaving about 11 MiB; a face that does
+  not fit is not retried, and its text renders as `.notdef`.
 
 ## Optional deterministic color emoji
 
@@ -148,9 +174,9 @@ Runa can inspect table presence for `COLR`, `CPAL`, `sbix`, `CBDT`, and `CBLC`,
 but table detection does not imply raster support. `sbix` bitmap strikes and
 `CBDT`/`CBLC` bitmap glyph data are not decoded yet. On Windows, DirectWrite
 fallback can use system emoji when the selected face uses supported COLR data.
-On macOS and Linux, native system-font discovery and color emoji rendering
-remain unimplemented in this work. Finding Apple Color Emoji or Noto Color
-Emoji does not make its `sbix` or `CBDT`/`CBLC` glyphs drawable by Runa.
+On Linux a system emoji face is used when Fontconfig finds a COLR or outline
+one. Finding Apple Color Emoji or a `CBDT` Noto Color Emoji does not make its
+`sbix` or `CBDT`/`CBLC` glyphs drawable by Runa.
 
 ### Bitmap-font implementation investigation
 
@@ -203,6 +229,7 @@ glyph ID, and raster size so bitmap strikes and vector glyphs cannot collide.
 - Native Windows launch/build and visual checks still need to be recorded on
   supported Windows versions. Verify the emoji RGBA colors, alpha, syntax-color
   interaction, wrapping, caret/source-byte behavior, and detached windows.
-- CoreText discovery on macOS, script-aware Fontconfig queries on Linux, document-language-aware Han
-  preference, dynamic asynchronous lookup, non-unit DirectWrite scaling, and
-  `sbix`/`CBDT`/`CBLC` rasterization remain follow-up work.
+- CoreText discovery on macOS, system faces for further scripts,
+  document-language-aware Han preference, dynamic asynchronous lookup, non-unit
+  DirectWrite scaling, `hvgl` outlines, and `sbix`/`CBDT`/`CBLC` rasterization
+  remain follow-up work.

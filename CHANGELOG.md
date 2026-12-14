@@ -6,6 +6,14 @@ changelogs.
 
 ## [Unreleased]
 
+### Added
+
+- **Chinese, Japanese, Korean and Arabic text renders on macOS and Linux.** It
+  showed `.notdef` boxes before. Each face is read only when text needs it, so
+  startup is unchanged. macOS uses fixed system fonts and Linux asks Fontconfig.
+  macOS color emoji still needs `alicorn:emoji`. See the
+  [limits](docs/unicode-font-fallback.md#limits-on-macos-and-linux).
+
 ### Changed
 
 - **Desktop hosts read a fallback font only when text needs it**
@@ -25,6 +33,8 @@ changelogs.
 
 - An application that wants the whole stack at startup, as before, calls
   `load_system_fallback_fonts(rt)` (`alicorn:host/fonts`) from `on_initialize`.
+  On macOS and Linux that now includes the Chinese, Japanese, Korean and Arabic
+  faces, about 53 MiB on macOS.
 - `load_default_fonts` takes `System_Fallbacks` (`.Per_Need`, the default, or
   `.Eager`) in place of the `defer_system_fallbacks` flag.
   `arm_deferred_system_fallbacks` is now `arm_system_fallbacks`, and
