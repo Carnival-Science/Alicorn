@@ -38,30 +38,20 @@ initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
 render :: proc(app: ^App, ctx: ^ui.UI) {
 	if ui.column(ctx, grow=1, padding=16, gap=12, clip=true) {
 		ui.text(ctx, "Recording review", size=22, text_style={overflow=.Wrap})
-		// Give the scroll viewport the remaining height. Its content can grow
-		// without moving the action bar below the window.
-		region := alicorn.scroll_region_begin(ctx, key="review-scroll", label="Recording details",
-			content_height_auto=true, axes=.Vertical, focusable=true,
-			style=ui.layout_style(.Column, grow=1, clip=true))
-		if region.id != 0 {
-			if ui.column(ctx, gap=12) {
-				if ui.panel(ctx, key="status", height=alicorn.LAYOUT_SIZE_FIT_CONTENT,
-					padding=14, gap=8) {
-					ui.text(ctx, "Room microphone", size=18, text_style={overflow=.Wrap})
-					ui.text(ctx, STATUS if !app.removed else "Removed from the review queue",
-						key="status-note", text_style={overflow=.Wrap})
-				}
-				for note, index in NOTES {
-					if ui.panel(ctx, key=ui.key_u64(u64(index+1)),
-						height=alicorn.LAYOUT_SIZE_FIT_CONTENT, padding=14) {
-						ui.text(ctx, note, text_style={overflow=.Wrap})
-					}
-				}
-				ui.text(ctx, DETAIL, text_style={overflow=.Wrap})
+		if ui.scroll_column(ctx, "Recording details", key="review-scroll", gap=12) {
+			if ui.panel(ctx, key="status", padding=14, gap=8) {
+				ui.text(ctx, "Room microphone", size=18, text_style={overflow=.Wrap})
+				ui.text(ctx, STATUS if !app.removed else "Removed from the review queue",
+					key="status-note", text_style={overflow=.Wrap})
 			}
-			alicorn.scroll_region_end(ctx)
+			for note, index in NOTES {
+				if ui.panel(ctx, key=ui.key_u64(u64(index+1)), padding=14) {
+					ui.text(ctx, note, text_style={overflow=.Wrap})
+				}
+			}
+			ui.text(ctx, DETAIL, text_style={overflow=.Wrap})
 		}
-		if ui.row(ctx, height=alicorn.LAYOUT_SIZE_FIT_CONTENT) {
+		if ui.row(ctx) {
 			id, clicked := alicorn.button_ex(ctx, "Actions", key="actions", variant=.Primary,
 				style=ui.layout_style(width=140, height=46))
 			app.actions = id
@@ -109,12 +99,12 @@ render_overlays :: proc(app: ^App, ctx: ^ui.UI) {
 		close_dialog(app, ctx)
 	}
 	if ui.panel(ctx, sizing=ui.sizing(width=ui.fit_content(), max_width=ui.logical(370)),
-		height=alicorn.LAYOUT_SIZE_FIT_CONTENT, padding=16, gap=12) {
+		padding=16, gap=12) {
 		_ = alicorn.semantic_description(ctx, .Dialog, "Remove recording")
 		ui.text(ctx, "Remove this recording from the review queue?", size=18,
 			text_style={overflow=.Wrap})
 		ui.text(ctx, DETAIL, text_style={overflow=.Wrap})
-		if ui.row(ctx, height=alicorn.LAYOUT_SIZE_FIT_CONTENT, gap=8) {
+		if ui.row(ctx, gap=8) {
 			if ui.button(ctx, "Cancel", key="cancel", width=112, height=46) {
 				close_dialog(app, ctx)
 			}

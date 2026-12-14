@@ -74,8 +74,8 @@ return `(scope: ui.Scope, ok: bool)`. Close with `ui.row_end(ctx, scope)`,
 
 The explicit form adds no allocation or retained state: a `Scope` is a small
 value (node, kind and two stack depths), and the checks read two stack lengths. Other scopes
-(`virtual_list`, `scroll_region`, `interaction_scope`, `key_scope`) already have
-runtime begin/end forms and gain no new wrapper here. A custom-role surface
+(`virtual_list`, `scroll_region`, `interaction_scope`, `key_scope`) have
+their own runtime begin/end forms. A custom-role surface
 still uses `alicorn.surface_begin` with `ui.surface_end`.
 
 ### Public read seams
@@ -1601,6 +1601,13 @@ diagnostics) remain non-hard; this contract does not promote them.
 
 ## Collections and panes
 
+- `if ui.scroll_column(ctx, "Settings", gap=12) { ... }` opens one vertical,
+  clipped, keyboard-focusable region. Describe all its children directly in
+  the block. Alicorn measures them at the available width and closes the
+  region on block exit. In a column it takes the remaining height by default
+  (`height=-1`). Set a positive `height` for a fixed viewport. `gap` defaults
+  to zero and `line_height` to 24 logical units per arrow-key step. Use a
+  stable `key` for repeated regions. [Form example](../examples/02_form/main.odin).
 - `if list, ok := ui.virtual_list(ctx, item_count, row_height, key=...); ok { ... }`
   opens the existing retained fixed-height list and closes both scroll/content
   scopes automatically on block exit, including `return`, `break` and

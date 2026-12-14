@@ -316,12 +316,24 @@ for aligning labels to custom geometry.
 
 ### Keep actions available in a compact window
 
-The runnable [Recording review specimen](../examples/20_responsive_overlays/README.md)
-uses a column with natural-height heading and action bar, and a vertical
-scroll region with `grow=1` between them. The note panels use fit-content
-height and wrapped text. At 430 × 540 with 1.5× text, the panels can become
-taller while the scroll viewport uses the remaining height. The Actions
-button remains outside the clip.
+Put only the moving content in `ui.scroll_column`. The heading and actions
+keep their natural height. The fields get the space between them.
+
+```odin
+if ui.column(ctx, grow=1, padding=20, gap=12) {
+    ui.text(ctx, "Settings", size=24)
+    if ui.scroll_column(ctx, "Fields", gap=14) {
+        ui.text_field(ctx, "Name", &app.name)
+        ui.checkbox(ctx, "Show grid", &app.show_grid)
+    }
+    if ui.button(ctx, "Reset") { app.show_grid = true }
+}
+```
+
+See the [complete form](../examples/02_form/main.odin) and its
+[short-window test](../examples/02_form/main_test.odin).
+[Recording review](../examples/20_responsive_overlays/README.md) applies the
+same layout to wrapping note cards at 430 × 540 with 1.5× text.
 
 Use `expect_text` to verify that a static string is published. Use
 `expect_visible_text` when the user needs to read that string without

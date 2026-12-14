@@ -122,7 +122,7 @@ packages only.
 
 | When you need | Do this | Complete example |
 | --- | --- | --- |
-| Fields, checkboxes, sliders | Keep values in `App` and pass pointers | [Form](../examples/02_form/main.odin) |
+| A form that works in short windows | Pass pointers to fields in `ui.scroll_column`. Keep actions below it. | [Form](../examples/02_form/main.odin) |
 | A helper used more than once, or rows that reorder | Wrap each instance in [`ui.key_scope(ctx, item.id)`](guide.md#give-repeated-data-stable-identity); a single control needs no key | [Async List](../examples/03_async_list/main.odin) |
 | A procedure that owns its container | Use [`ui.panel_begin` and `ui.panel_end`](guide.md#procedures-that-own-a-container), not a wrapped `ui.panel` | [Recording Review](../examples/20_responsive_overlays/README.md) |
 | A small window or large text | Keep actions and status outside the scroll area and let the rest scroll | [Recording Review](../examples/20_responsive_overlays/README.md) |

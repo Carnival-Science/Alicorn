@@ -884,6 +884,32 @@ button :: proc(
 }
 
 @(private)
+scroll_column_end :: proc(
+	ui: ^UI, _label: string, _key: UI_Key, _height, _gap, _line_height: f32,
+	_loc: odin_runtime.Source_Code_Location, opened: bool,
+) {
+	if opened { alicorn.scroll_region_end(ui) }
+}
+
+// The region itself lays out the children. Measure them at the viewport
+// width and let the retained scroll region own clipping, focus and offsets.
+@(deferred_in_out=scroll_column_end)
+scroll_column :: proc(
+	ui: ^UI,
+	label: string,
+	key: UI_Key = alicorn.UI_Unkeyed{},
+	height: f32 = -1,
+	gap: f32 = 0,
+	line_height: f32 = 24,
+	loc := #caller_location,
+) -> bool {
+	style := alicorn.layout_style(.Column, height=height, grow=1 if height < 0 else 0, gap=gap, clip=true)
+	region := alicorn.scroll_region_begin(ui, key=key, label=label, loc=loc, style=style,
+		axes=.Vertical, content_height_auto=true, line_height=line_height, focusable=true)
+	return region.id != 0
+}
+
+@(private)
 virtual_list_end :: proc(
 	ui: ^UI, _item_count: int, _row_height: f32, _key: UI_Key,
 	_width, _height, _grow: f32, _label: string, _loc: odin_runtime.Source_Code_Location,

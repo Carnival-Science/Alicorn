@@ -208,20 +208,8 @@ gallery_virtual_records :: proc(app: ^App, ctx: ^ui.UI) {
 
 gallery_scroll_lines :: proc(app: ^App, ctx: ^ui.UI) {
 	spec := gallery_spec(app)
-	region := alicorn.scroll_region_begin(
-		ctx,
-		key="gallery-scroll-region",
-		viewport_height=118,
-		content_height_auto=true,
-		line_height=22,
-		style=ui.layout_style(.Column, height=118, clip=true),
-		label="Session log",
-		axes=.Vertical,
-		focusable=true,
-	)
-	if region.id == 0 { return }
 	events := [5]string{"armed track", "buffer flushed", "take committed", "meter reset", "clip normalized"}
-	if ui.column(ctx, gap=0, label="gallery-scroll-content") {
+	if ui.scroll_column(ctx, "Session log", key="gallery-scroll-region", height=118, line_height=22) {
 		for line in 0..<22 {
 			ui.text(
 				ctx,
@@ -235,7 +223,6 @@ gallery_scroll_lines :: proc(app: ^App, ctx: ^ui.UI) {
 			)
 		}
 	}
-	alicorn.scroll_region_end(ctx)
 }
 
 gallery_preset_less :: proc(app: ^App, a, b: Preset_Row) -> bool {

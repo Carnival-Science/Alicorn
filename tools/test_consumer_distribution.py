@@ -38,6 +38,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             "examples/01_hello/main_test.odin",
             "examples/01_hello/visible_text_test.odin",
             "examples/02_form/main.odin",
+            "examples/02_form/main_test.odin",
             "examples/20_responsive_overlays/main.odin",
             "examples/20_responsive_overlays/main_test.odin",
             "examples/21_portable_lifetime/main.odin",
