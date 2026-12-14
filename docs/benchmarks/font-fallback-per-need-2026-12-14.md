@@ -80,9 +80,10 @@ Apple M1, 8 GB, macOS 27.2.1.
 | 日本語 | 3.7 ms, +7.77 MiB | 2.2 ms, +0.02 MiB |
 
 Greek takes 3.8 ms per need. Chinese, Korean, Arabic and emoji each take about
-2 ms, and they still render `.notdef`: macOS has no system fallback for those
-scripts in Alicorn, before or after this change. Reading a candidate to check
-its coverage raises the peak to about 10 MiB, but nothing is retained.
+2 ms, and they still render `.notdef`: this change added no macOS faces for
+those scripts. Reading a candidate to check its coverage raises the peak to
+about 10 MiB, but nothing is retained. The faces were added next; see
+[below](#macos-east-asian-and-arabic-faces).
 
 The release build of `examples/01_hello`, 12 runs per build:
 
@@ -96,11 +97,74 @@ The release build of `examples/01_hello`, 12 runs per build:
 In the running app, `--fallback-probe-after-first-frame` loaded one face in
 about 30 ms, several times the probe's figure.
 
+## macOS East Asian and Arabic faces
+
+The same probe on the same M1, comparing `8269edb9` (per need, with no faces for
+these scripts) with the build that adds them. Twelve runs per build and sample.
+Startup is 0.16 ms and 0.35 MiB retained in both. A process that needs no
+fallback peaks at 2.8 MiB, up from 2.4 MiB.
+
+| Text | First use | Retained | Peak | Faces | Unresolved, before → after |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 日本語 かな | 11.7 ms | +15.6 MiB | 27 MiB | 3 | 5 → 0 of 6 |
+| 简体中文 | 23.4 ms | +38.6 MiB | 72 MiB | 4 | 4 → 0 of 4 |
+| 繁體中文 | 11.6 ms | +15.6 MiB | 27 MiB | 3 | 4 → 0 of 4 |
+| 한국어 | 17.5 ms | +30.2 MiB | 56 MiB | 4 | 3 → 0 of 3 |
+| سلام | 8.8 ms | +8.5 MiB | 20 MiB | 3 | 4 → 0 of 4 |
+| 🎉 | 5.7 ms | +0.02 MiB | 11 MiB | 0 | 1 → 1 of 1 |
+| all of the above in one run | 28.7 ms | +54.0 MiB | 89 MiB | 6 | 21 → 1 of 27 |
+
+First use now includes about 4 ms to ask macOS for the user's languages, which
+is why it is not asked during startup. One of the twelve all-in-one runs took
+146 ms; no other single run exceeded 32 ms. These runs had the font files in the
+file cache.
+
+In the running release build of `examples/01_hello`, with
+`--fallback-probe-after-first-frame` shaping `日本語 🎉 →`, twelve alternating runs:
+
+| Median (range) | Before | After |
+| --- | ---: | ---: |
+| First shaping of the probe text | 7.9 ms (6.8-27.8) | 17.2 ms (13.4-46.8) |
+| Faces loaded | 1 | 3 |
+| Peak memory footprint | 67.9 MiB | 76.2 MiB |
+| `fonts_ns` at startup | 0.17 ms | 0.17 ms |
+
+The Japanese was `.notdef` before. An earlier batch of eight runs of a newly
+signed bundle had a median near 55 ms, so expect more than two frames on some
+first launches.
+
+The samples were also shaped and rasterized through the runtime's glyph path
+into an image and checked by eye: kana, both Chinese scripts, Hangul, and Arabic
+joined and running right to left.
+
+## Linux East Asian, Arabic and emoji faces
+
+GitHub-hosted runner, Ubuntu 26.04, with `fonts-noto-cjk`, `fonts-noto-color-emoji`,
+`fonts-noto-core` and `fonts-symbola` installed. The same two builds and probe.
+Startup is 0.2 ms and 0.35 MiB retained in both.
+
+| Text | First use | Retained | Peak | Faces | Unresolved, before → after |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 日本語 かな | 23.9 ms | +20.4 MiB | 48 MiB | 3 | 5 → 0 of 6 |
+| 简体中文 | 23.9 ms | +20.4 MiB | 48 MiB | 3 | 4 → 0 of 4 |
+| 繁體中文 | 24.0 ms | +20.4 MiB | 48 MiB | 3 | 4 → 0 of 4 |
+| 한국어 | 33.8 ms | +20.4 MiB | 66 MiB | 3 | 3 → 0 of 3 |
+| سلام | 4.8 ms | +0.8 MiB | 10 MiB | 1 | 0 → 0 of 3 |
+| 🎉 | 13.6 ms | +4.2 MiB | 19 MiB | 3 | 1 → 0 of 1 |
+| all of the above in one run | 34.9 ms | +23.6 MiB | 48 MiB | 4 | 17 → 0 of 26 |
+
+Fontconfig answered with DejaVu Sans, Noto Sans CJK and Symbola. The `CBDT`
+Noto Color Emoji was passed over, so the emoji is monochrome. Korean and the
+all-in-one run sit at about two frames. The font tests also pass on the runner
+before those packages are installed, and the rendered samples were checked by
+eye.
+
 ## Not measured
 
-- Linux. The code type-checks for `linux_amd64` and was not run.
+- A Linux desktop, or a distribution other than Ubuntu.
 - A Windows desktop: no application launch, visual check, working set, private
   bytes, GPU memory or idle sample.
-- Rendered output and input from a physical IME, on any platform. The tests
-  cover IME preedit and committed text through shaping and layout.
+- What a running application's window shows, and input from a physical IME, on
+  any platform. The tests cover IME preedit and committed text through shaping and
+  layout.
 - The browser. It uses bundled fonts only and this change does not touch it.
