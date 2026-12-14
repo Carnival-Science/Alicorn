@@ -15,7 +15,7 @@ test_hello_counts_once_per_click :: proc(t: ^testing.T) {
 	// Query the current label after each click. The button keeps its identity.
 	initial_id: ui.Node_ID
 	for count in 0..=3 {
-		testing.expect_value(t, app.count, count)
+		if !testing.expect_value(t, app.count, count) { return }
 		testing.expect(t, testui.expect_text(&h, "Hello, Alicorn").ok)
 		name := fmt.tprintf("Count: %d", count)
 		button := testui.find(&h, {role=.Button, name=name, match_role=true, match_name=true})
