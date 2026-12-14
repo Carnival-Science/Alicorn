@@ -42,13 +42,13 @@ git -C vendor/alicorn rev-parse HEAD
 ```
 
 **Reduced archive.** It contains the public packages, examples, docs and build
-scripts without the maintainer tree. v0.2.5 is the first release planned to carry
-it. Until then, sign in to GitHub and download the artifact from the
-latest successful
+scripts without the maintainer tree. From v0.2.5, each
+[release](https://github.com/Carnival-Science/Alicorn/releases) lists the two
+files below. For an unreleased revision, sign in to GitHub and download the
+artifact from the latest successful
 [Consumer source distribution run](https://github.com/Carnival-Science/Alicorn/actions/workflows/consumer-distribution.yml?query=branch%3Amaster).
 GitHub wraps it in a ZIP and keeps it for 30 days; unzip it to get the two files
-below. Later releases will list both on the
-[Releases](https://github.com/Carnival-Science/Alicorn/releases) page.
+below.
 
 Verify the checksum before extracting. On macOS:
 

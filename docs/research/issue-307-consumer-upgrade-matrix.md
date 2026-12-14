@@ -278,3 +278,36 @@ The complete candidate at `472a3c344cb9f43b93c1c9fc8dc735b685c20c6d` completed a
 The macOS foundation run includes successful Metal readback and retained-effects checks. The consumer source-distribution workflow passed its Linux, Windows, and macOS external-consumer jobs. These checks establish the release procedure at this exact revision; they do not remove the consumer-specific limitations recorded above, including unavailable History baseline provenance, SDL display absence for some physical smokes, and packaging restrictions caused by the temporary SDK path.
 
 With this hosted acceptance complete, issue #307 is closed as completed. The compatibility policy and reproducible upgrade process remain the supported deliverables; universal compatibility and physical smoke coverage for every listed consumer are not claimed.
+
+## Refresh for v0.2.5 (2026-12-13)
+
+Scratchpad, Punks and AliKit were run again from clean clones on a MacBook Air
+M1 (macOS 27.2.1) with Odin `dev-2026-12-nightly:709b1cf`, against Alicorn
+`548b10463` with SDL_GPU. Acetate, Scope, History and Monitor were not run again.
+
+| Consumer and head | Build and tests | GUI smoke | Notes |
+| --- | --- | --- | --- |
+| Scratchpad `a493aa8` | Go suites, bridge tests and native build pass. Frontend tests: 260 of 262 unchanged; 262 of 262 after the edit described below. | Launched on a sample workspace, rendered a file, switched sidebar tabs, moved the caret. Typing was not exercised. | Two pinned-menu tests look up rows by the `Button` role. |
+| Punks `4813c1a` | Native build and 11 of 11 tests pass. | Launched and opened a second tab. No folder or audio was opened. | macOS packaging refuses the executable's Odin SDK `LC_RPATH`; it was removed by hand for the smoke. |
+| AliKit `9ad5d95` | Every library package's tests pass and four quick starts build. | Command palette quick start launched and opened its palette. | Two frozen trials under `docs/research` do not pass; see below. |
+
+**Scratchpad's two failures** start at `a6812bb0`
+([#297](https://github.com/Carnival-Science/Alicorn/issues/297)), found by
+bisecting from `37c625e`. Context menu rows now publish `Menu_Item` instead of
+`Button`. Accepting both roles in the two lookups in
+`frontends/alicorn/pinned_surface_test.odin` passes them. This is a deliberate
+change and is listed in the [migration notes](../migrations/v0.2.5.md#menu-roles).
+
+**AliKit trials.** The `command-palette` trial under
+`docs/research/authoring-reliability` fails one layout assertion, identically
+against `37c625e`. The `data-grid` trial beside it needs its original directory
+layout and was not run.
+
+**Packaging `LC_RPATH`.** `tools/common.sh` adds an rpath into the Odin SDK to
+every macOS build made through `alicorn_odin_with_linker_flags`, and
+`tools/package_macos.py` rejects it. An application that builds with that helper
+and then packages, as Punks does, has to remove the rpath first. The helper
+predates v0.2.4.
+
+**Quit on `SIGTERM`.** The Scratchpad and Punks smoke builds did not quit promptly on
+`SIGTERM`. `examples/01_hello` behaves the same at `v0.2.4`.

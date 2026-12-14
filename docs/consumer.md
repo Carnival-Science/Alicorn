@@ -16,7 +16,7 @@ policy](api-compatibility.md) and the [v0.2.5 migration notes](migrations/v0.2.5
 For a released version, download the `alicorn-consumer-source-<revision>.tar.gz`
 asset and its `.sha256` file from the Alicorn GitHub release, verify the
 checksum, and extract the archive into your application's `vendor/` directory.
-v0.2.5 is the first release planned to carry it. The archive contains a top-level `alicorn/` directory, creating the expected
+Releases from v0.2.5 carry it. The archive contains a top-level `alicorn/` directory, creating the expected
 `vendor/alicorn/` path. For example, on macOS or Linux:
 
 ```sh
@@ -26,8 +26,8 @@ tar -xzf alicorn-consumer-source-<revision>.tar.gz -C vendor
 
 On Windows, create `vendor` and run `tar -xzf
 alicorn-consumer-source-<revision>.tar.gz -C vendor` after verifying
-the checksum with `Get-FileHash -Algorithm SHA256`. For an unreleased revision, or
-until v0.2.5 is published, the
+the checksum with `Get-FileHash -Algorithm SHA256`. For an unreleased revision,
+the
 [Consumer source distribution workflow](https://github.com/Carnival-Science/Alicorn/actions/workflows/consumer-distribution.yml?query=branch%3Amaster)
 keeps the same archive as an Actions artifact for 30 days.
 `CONSUMER-DISTRIBUTION.json` records the exact source revision and SHA-256 of

@@ -4,7 +4,7 @@ All notable Alicorn releases are recorded here. The project release notes are
 consolidated in this file; vendored components retain their own upstream
 changelogs.
 
-## [0.2.5] - Unreleased
+## [0.2.5] - 2026-12-13
 
 Alicorn is an experimental native GUI runtime for Odin. v0.2.5 is an authoring
 and stability release: ordinary applications fail loudly instead of silently,
@@ -15,7 +15,7 @@ WebGPU stays opt-in here, and this is the release to try it in a real
 application: see [Try WebGPU](docs/webgpu-migration.md#try-webgpu). v0.3.0 is
 planned to make WebGPU the only renderer. SDL3 stays as the native platform host.
 
-Compare: [v0.2.4...master](https://github.com/Carnival-Science/Alicorn/compare/v0.2.4...master).
+Compare: [v0.2.4...v0.2.5](https://github.com/Carnival-Science/Alicorn/compare/v0.2.4...v0.2.5).
 The [commit ledger](docs/releases/v0.2.5-commit-ledger.md) lists all 230 commits
 since v0.2.4, through `d076bf0b`.
 
@@ -34,6 +34,8 @@ Most applications only need the new compiler. The
   storage. Remove page script that reports text size or forwards keys.
 - **Dialogs and context menus** now follow the application's theme. One that
   relied on the old default looks different.
+- **Context menu rows** publish `Menu_Item`, not `Button`. Tests or tools that
+  look them up by semantic role need the new one.
 - **Text fields** open an editing menu on a secondary click. Pass
   `context_menu=false` if the application uses that click itself.
 - **Exhaustive switches** over `Application_Text_Navigation_Key`, `Text_Command`,
@@ -333,7 +335,9 @@ Each result is one machine and one workload; the linked records have the method.
   were agents, not human newcomers.
 - **Consumer upgrades ([#307](docs/research/issue-307-consumer-upgrade-matrix.md)).**
   Scratchpad, Punks, Acetate, AliKit, Scope, History and Monitor were checked
-  against revision `37c625e`. The matrix has not been refreshed for this release.
+  against revision `37c625e`. Scratchpad, Punks and AliKit were run again on
+  macOS against `548b104`; Scratchpad needs the menu role change in two test
+  lookups. Acetate, Scope, History and Monitor were not run again.
 - **WebGPU.** Windows D3D12 and Vulkan runs are in the
   [integration record](docs/validation/webgpu-integration-pr282-2026-12-08.md), and
   the [physical macOS retest](docs/validation/webgpu-macos-occlusion-retest-2026-12-09.md)
