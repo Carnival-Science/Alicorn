@@ -78,6 +78,11 @@ whose first screen is known to need them can pay at startup instead by calling
 `load_system_fallback_fonts(rt)` from `on_initialize`, or by passing `.Eager` to
 `load_default_fonts` in its own host.
 
+**Known problem on Windows:** that eager set is larger than the registry's 64 MiB
+limit, so some faces are silently left out (Korean and emoji on the runner that
+was measured). Per-need loading is not affected for the platform faces alone. See
+the [budget investigation](benchmarks/font-registry-budget-2026-12-14.md).
+
 On Windows the mapping accepts only DirectWrite local-file loaders;
 remote/cloud-backed mappings are skipped so copying a face cannot trigger a
 synchronous font download. Mappings whose DirectWrite em scale is not 1 are also

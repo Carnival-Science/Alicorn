@@ -1,0 +1,156 @@
+## sequences
+app=0.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=NotoSansCJK-Regular.ttc registry=19.63 MiB
+  zh-hans  notdef=0 faces=NotoSansCJK-Regular.ttc registry=19.63 MiB
+  zh-hant  notdef=0 faces=NotoSansCJK-Regular.ttc registry=19.63 MiB
+  ko       notdef=0 faces=NotoSansCJK-Regular.ttc registry=19.63 MiB
+  ar       notdef=0 faces=DejaVuSans.ttf registry=19.63 MiB
+  emoji    notdef=1 faces= registry=19.63 MiB
+  arrows   notdef=0 faces=DejaVuSans.ttf registry=19.63 MiB
+  registry: 3 files, 3 faces, 19.63 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded DejaVuSans.ttf 0.72 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded DejaVuSansMono.ttf 0.33 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded NotoSansCJK-Regular.ttc 18.58 MiB 
+    rank=6 roles=bit_set[Font_Role]{UI, Monospace} Unavailable NotoColorEmoji.ttf 10.51 MiB unreadable-format
+    rank=7 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=8 roles=bit_set[Font_Role]{UI, Monospace} Unavailable NotoColorEmoji.ttf 10.51 MiB unreadable-format
+    rank=9 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+
+app=0.00 MiB twemoji=true role=UI
+  ja       notdef=0 faces=NotoSansCJK-Regular.ttc registry=22.20 MiB
+  zh-hans  notdef=0 faces=NotoSansCJK-Regular.ttc registry=22.20 MiB
+  zh-hant  notdef=0 faces=NotoSansCJK-Regular.ttc registry=22.20 MiB
+  ko       notdef=0 faces=NotoSansCJK-Regular.ttc registry=22.20 MiB
+  ar       notdef=0 faces=DejaVuSans.ttf registry=22.20 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=22.20 MiB
+  arrows   notdef=0 faces=DejaVuSans.ttf registry=22.20 MiB
+  registry: 4 files, 4 faces, 22.20 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded DejaVuSans.ttf 0.72 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded DejaVuSansMono.ttf 0.33 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded NotoSansCJK-Regular.ttc 18.58 MiB 
+
+app=8.00 MiB twemoji=true role=UI
+  ja       notdef=0 faces=NotoSansCJK-Regular.ttc registry=30.20 MiB
+  zh-hans  notdef=0 faces=NotoSansCJK-Regular.ttc registry=30.20 MiB
+  zh-hant  notdef=0 faces=NotoSansCJK-Regular.ttc registry=30.20 MiB
+  ko       notdef=0 faces=NotoSansCJK-Regular.ttc registry=30.20 MiB
+  ar       notdef=0 faces=DejaVuSans.ttf registry=30.20 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=30.20 MiB
+  arrows   notdef=0 faces=DejaVuSans.ttf registry=30.20 MiB
+  registry: 5 files, 4 faces, 30.20 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded DejaVuSans.ttf 0.72 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded DejaVuSansMono.ttf 0.33 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded NotoSansCJK-Regular.ttc 18.58 MiB 
+
+app=12.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=NotoSansCJK-Regular.ttc registry=31.63 MiB
+  zh-hans  notdef=0 faces=NotoSansCJK-Regular.ttc registry=31.63 MiB
+  zh-hant  notdef=0 faces=NotoSansCJK-Regular.ttc registry=31.63 MiB
+  ko       notdef=0 faces=NotoSansCJK-Regular.ttc registry=31.63 MiB
+  ar       notdef=0 faces=DejaVuSans.ttf registry=31.63 MiB
+  emoji    notdef=1 faces= registry=31.63 MiB
+  arrows   notdef=0 faces=DejaVuSans.ttf registry=31.63 MiB
+  registry: 4 files, 3 faces, 31.63 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded DejaVuSans.ttf 0.72 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded DejaVuSansMono.ttf 0.33 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded NotoSansCJK-Regular.ttc 18.58 MiB 
+    rank=6 roles=bit_set[Font_Role]{UI, Monospace} Unavailable NotoColorEmoji.ttf 10.51 MiB unreadable-format
+    rank=7 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=8 roles=bit_set[Font_Role]{UI, Monospace} Unavailable NotoColorEmoji.ttf 10.51 MiB unreadable-format
+    rank=9 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+
+app=0.00 MiB twemoji=true role=Monospace
+  ja       notdef=0 faces=NotoSansCJK-Regular.ttc registry=22.20 MiB
+  zh-hans  notdef=0 faces=NotoSansCJK-Regular.ttc registry=22.20 MiB
+  zh-hant  notdef=0 faces=NotoSansCJK-Regular.ttc registry=22.20 MiB
+  ko       notdef=0 faces=NotoSansCJK-Regular.ttc registry=22.20 MiB
+  ar       notdef=0 faces=DejaVuSansMono.ttf registry=22.20 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=22.20 MiB
+  arrows   notdef=0 faces=DejaVuSansMono.ttf registry=22.20 MiB
+  registry: 4 files, 4 faces, 22.20 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded DejaVuSans.ttf 0.72 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded DejaVuSansMono.ttf 0.33 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded NotoSansCJK-Regular.ttc 18.58 MiB 
+
+## arrival orders
+app=0.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+
+app=0.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+app=8.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+
+app=8.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+app=12.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+
+app=20.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+app=32.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+
+## phases (median of 10 fresh processes, ms)
+ 0 DejaVuSans.ttf                         0.72MiB discover=5.15 read=0.63 parse=0.02 coverage=0.00 copy=0.30 compare=0.03 map=0.02 parse_mapped=0.04
+ 1 DejaVuSansMono.ttf                     0.33MiB discover=5.15 read=0.31 parse=0.02 coverage=0.00 copy=0.14 compare=0.01 map=0.02 parse_mapped=0.02
+ 2 NotoSansCJK-Regular.ttc               18.58MiB discover=5.28 read=15.37 parse=0.67 coverage=0.11 copy=8.98 compare=1.32 map=0.05 parse_mapped=0.71
+ 3 NotoSansCJK-Regular.ttc               18.58MiB discover=5.22 read=15.63 parse=0.70 coverage=0.12 copy=9.55 compare=1.47 map=0.06 parse_mapped=0.74
+ 4 NotoSansCJK-Regular.ttc               18.58MiB discover=5.33 read=15.85 parse=0.72 coverage=0.14 copy=9.55 compare=1.47 map=0.07 parse_mapped=0.74
+ 5 NotoSansCJK-Regular.ttc               18.58MiB discover=5.33 read=15.67 parse=0.72 coverage=0.12 copy=9.34 compare=1.47 map=0.06 parse_mapped=0.73
+ 6 DejaVuSans.ttf                         0.72MiB discover=5.06 read=0.61 parse=0.02 coverage=0.00 copy=0.30 compare=0.04 map=0.02 parse_mapped=0.03
+7 skip unparsed NotoColorEmoji.ttf
+ 8 DejaVuSans.ttf                         0.72MiB discover=4.99 read=0.60 parse=0.02 coverage=0.00 copy=0.30 compare=0.03 map=0.02 parse_mapped=0.03
+9 skip unparsed NotoColorEmoji.ttf
+10 DejaVuSans.ttf                         0.72MiB discover=5.05 read=0.62 parse=0.02 coverage=0.00 copy=0.30 compare=0.03 map=0.02 parse_mapped=0.03
+candidate list ms median 0.02
+## copied against mapped (median of 10 fresh processes)
+windows=1 ja                 copy   private=21.90MiB resident=23.73MiB registry=19.63MiB | w0 ja first=35.29 again=0.06 draw=0.93 notdef=0
+windows=1 ja                 move   private=21.50MiB resident=23.34MiB registry=19.63MiB | w0 ja first=24.16 again=0.06 draw=0.92 notdef=0
+windows=1 ja                 mapped private=1.83MiB resident=5.98MiB registry=0.00MiB | w0 ja first=7.39 again=0.06 draw=0.91 notdef=0
+windows=1 ko                 copy   private=21.64MiB resident=23.48MiB registry=19.63MiB | w0 ko first=53.18 again=0.04 draw=0.49 notdef=0
+windows=1 ko                 move   private=21.20MiB resident=23.05MiB registry=19.63MiB | w0 ko first=41.79 again=0.04 draw=0.47 notdef=0
+windows=1 ko                 mapped private=1.55MiB resident=5.53MiB registry=0.00MiB | w0 ko first=7.92 again=0.03 draw=0.47 notdef=0
+windows=1 ja,zh-hans,ko,ar   copy   private=22.48MiB resident=24.32MiB registry=19.63MiB | w0 ja first=35.04 again=0.06 draw=0.91 notdef=0 | w0 zh-hans first=0.03 again=0.03 draw=0.75 notdef=0 | w0 ko first=0.02 again=0.03 draw=0.41 notdef=0 | w0 ar first=0.14 again=0.03 draw=0.05 notdef=0
+windows=1 ja,zh-hans,ko,ar   move   private=22.12MiB resident=23.97MiB registry=19.63MiB | w0 ja first=23.75 again=0.06 draw=0.91 notdef=0 | w0 zh-hans first=0.03 again=0.03 draw=0.75 notdef=0 | w0 ko first=0.02 again=0.03 draw=0.41 notdef=0 | w0 ar first=0.14 again=0.03 draw=0.05 notdef=0
+windows=1 ja,zh-hans,ko,ar   mapped private=2.45MiB resident=7.92MiB registry=0.00MiB | w0 ja first=7.49 again=0.06 draw=0.91 notdef=0 | w0 zh-hans first=0.03 again=0.03 draw=0.76 notdef=0 | w0 ko first=0.02 again=0.03 draw=0.42 notdef=0 | w0 ar first=0.14 again=0.03 draw=0.06 notdef=0
+windows=2 ja                 copy   private=61.37MiB resident=63.21MiB registry=19.63MiB | w0 ja first=35.07 again=0.06 draw=0.93 notdef=0 | w1 ja first=22.38 again=0.06 draw=0.90 notdef=0
+windows=2 ja                 move   private=42.44MiB resident=44.27MiB registry=19.63MiB | w0 ja first=24.03 again=0.06 draw=0.91 notdef=0 | w1 ja first=18.41 again=0.06 draw=0.89 notdef=0
+windows=2 ja                 mapped private=3.18MiB resident=9.63MiB registry=0.00MiB | w0 ja first=7.48 again=0.06 draw=0.92 notdef=0 | w1 ja first=2.27 again=0.06 draw=0.91 notdef=0
+windows=2 ko                 copy   private=79.41MiB resident=81.25MiB registry=19.63MiB | w0 ko first=51.99 again=0.04 draw=0.48 notdef=0 | w1 ko first=32.00 again=0.04 draw=0.46 notdef=0
+windows=2 ko                 move   private=60.41MiB resident=62.25MiB registry=19.63MiB | w0 ko first=40.62 again=0.03 draw=0.45 notdef=0 | w1 ko first=22.37 again=0.03 draw=0.44 notdef=0
+windows=2 ko                 mapped private=2.63MiB resident=8.72MiB registry=0.00MiB | w0 ko first=7.77 again=0.03 draw=0.46 notdef=0 | w1 ko first=2.60 again=0.03 draw=0.45 notdef=0
+windows=2 ja,zh-hans,ko,ar   copy   private=62.49MiB resident=64.36MiB registry=19.63MiB | w0 ja first=34.46 again=0.06 draw=0.93 notdef=0 | w0 zh-hans first=0.03 again=0.03 draw=0.75 notdef=0 | w0 ko first=0.02 again=0.03 draw=0.43 notdef=0 | w0 ar first=0.14 again=0.03 draw=0.05 notdef=0 | w1 ja first=21.72 again=0.06 draw=0.89 notdef=0 | w1 zh-hans first=0.02 again=0.03 draw=0.74 notdef=0 | w1 ko first=0.02 again=0.03 draw=0.41 notdef=0 | w1 ar first=0.02 again=0.03 draw=0.05 notdef=0
+windows=2 ja,zh-hans,ko,ar   move   private=43.70MiB resident=45.54MiB registry=19.63MiB | w0 ja first=23.86 again=0.06 draw=0.92 notdef=0 | w0 zh-hans first=0.03 again=0.03 draw=0.74 notdef=0 | w0 ko first=0.02 again=0.03 draw=0.42 notdef=0 | w0 ar first=0.14 again=0.03 draw=0.05 notdef=0 | w1 ja first=18.20 again=0.06 draw=0.90 notdef=0 | w1 zh-hans first=0.03 again=0.03 draw=0.74 notdef=0 | w1 ko first=0.02 again=0.03 draw=0.41 notdef=0 | w1 ar first=0.02 again=0.03 draw=0.05 notdef=0
+windows=2 ja,zh-hans,ko,ar   mapped private=4.41MiB resident=13.46MiB registry=0.00MiB | w0 ja first=7.43 again=0.06 draw=0.91 notdef=0 | w0 zh-hans first=0.03 again=0.03 draw=0.75 notdef=0 | w0 ko first=0.02 again=0.03 draw=0.42 notdef=0 | w0 ar first=0.14 again=0.03 draw=0.06 notdef=0 | w1 ja first=2.27 again=0.06 draw=0.89 notdef=0 | w1 zh-hans first=0.03 again=0.03 draw=0.74 notdef=0 | w1 ko first=0.02 again=0.03 draw=0.42 notdef=0 | w1 ar first=0.02 again=0.03 draw=0.06 notdef=0

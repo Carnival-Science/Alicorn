@@ -1,0 +1,243 @@
+## system language en-US
+app=0.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=sample:語(en-US) registry=14.61 MiB
+  zh-hans  notdef=0 faces=sample:简体中文(zh-CN)+sample:語(en-US) registry=33.40 MiB
+  zh-hant  notdef=0 faces=sample:語(en-US) registry=33.40 MiB
+  ko       notdef=0 faces=sample:한국어(ko-KR) registry=46.24 MiB
+  ar       notdef=0 faces=segoeui.ttf registry=46.24 MiB
+  emoji    notdef=0 faces=sample:🎉(en-US) registry=58.11 MiB
+  arrows   notdef=0 faces=segoeui.ttf registry=58.11 MiB
+  registry: 6 files, 6 faces, 58.11 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded segoeui.ttf 0.92 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded consola.ttf 0.43 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:語(en-US) 13.26 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:简体中文(zh-CN) 18.79 MiB 
+    rank=5 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:한국어(ko-KR) 12.84 MiB 
+    rank=7 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:🎉(en-US) 11.87 MiB 
+
+app=0.00 MiB twemoji=true role=UI
+  ja       notdef=0 faces=sample:語(en-US) registry=17.18 MiB
+  zh-hans  notdef=0 faces=sample:简体中文(zh-CN)+sample:語(en-US) registry=35.97 MiB
+  zh-hant  notdef=0 faces=sample:語(en-US) registry=35.97 MiB
+  ko       notdef=0 faces=sample:한국어(ko-KR) registry=48.81 MiB
+  ar       notdef=0 faces=segoeui.ttf registry=48.81 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=48.81 MiB
+  arrows   notdef=0 faces=segoeui.ttf registry=48.81 MiB
+  registry: 6 files, 6 faces, 48.81 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded segoeui.ttf 0.92 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded consola.ttf 0.43 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:語(en-US) 13.26 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:简体中文(zh-CN) 18.79 MiB 
+    rank=5 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:한국어(ko-KR) 12.84 MiB 
+
+app=0.00 MiB twemoji=false: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 sample:語(en-US)]
+  zh-hans  [120 orders: notdef=0 sample:简体中文(zh-CN)+sample:語(en-US)]
+  ko       [120 orders: notdef=0 sample:한국어(ko-KR)]
+  ar       [120 orders: notdef=0 segoeui.ttf]
+  emoji    [120 orders: notdef=0 sample:🎉(en-US)]
+
+app=0.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 sample:語(en-US)]
+  zh-hans  [120 orders: notdef=0 sample:简体中文(zh-CN)+sample:語(en-US)]
+  ko       [120 orders: notdef=0 sample:한국어(ko-KR)]
+  ar       [120 orders: notdef=0 segoeui.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+## system language ja-JP
+app=0.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=sample:語(ja-JP) registry=14.61 MiB
+  zh-hans  notdef=0 faces=sample:简体中文(zh-CN)+sample:語(ja-JP) registry=33.40 MiB
+  zh-hant  notdef=0 faces=sample:語(ja-JP) registry=33.40 MiB
+  ko       notdef=0 faces=sample:한국어(ko-KR) registry=46.24 MiB
+  ar       notdef=0 faces=segoeui.ttf registry=46.24 MiB
+  emoji    notdef=0 faces=sample:🎉(en-US) registry=58.11 MiB
+  arrows   notdef=0 faces=segoeui.ttf registry=58.11 MiB
+  registry: 6 files, 6 faces, 58.11 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded segoeui.ttf 0.92 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded consola.ttf 0.43 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:語(ja-JP) 13.26 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:简体中文(zh-CN) 18.79 MiB 
+    rank=5 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:한국어(ko-KR) 12.84 MiB 
+    rank=7 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:🎉(en-US) 11.87 MiB 
+
+app=0.00 MiB twemoji=true role=UI
+  ja       notdef=0 faces=sample:語(ja-JP) registry=17.18 MiB
+  zh-hans  notdef=0 faces=sample:简体中文(zh-CN)+sample:語(ja-JP) registry=35.97 MiB
+  zh-hant  notdef=0 faces=sample:語(ja-JP) registry=35.97 MiB
+  ko       notdef=0 faces=sample:한국어(ko-KR) registry=48.81 MiB
+  ar       notdef=0 faces=segoeui.ttf registry=48.81 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=48.81 MiB
+  arrows   notdef=0 faces=segoeui.ttf registry=48.81 MiB
+  registry: 6 files, 6 faces, 48.81 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded segoeui.ttf 0.92 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded consola.ttf 0.43 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:語(ja-JP) 13.26 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:简体中文(zh-CN) 18.79 MiB 
+    rank=5 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:한국어(ko-KR) 12.84 MiB 
+
+app=0.00 MiB twemoji=false: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 sample:語(ja-JP)]
+  zh-hans  [120 orders: notdef=0 sample:简体中文(zh-CN)+sample:語(ja-JP)]
+  ko       [120 orders: notdef=0 sample:한국어(ko-KR)]
+  ar       [120 orders: notdef=0 segoeui.ttf]
+  emoji    [120 orders: notdef=0 sample:🎉(en-US)]
+
+app=0.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 sample:語(ja-JP)]
+  zh-hans  [120 orders: notdef=0 sample:简体中文(zh-CN)+sample:語(ja-JP)]
+  ko       [120 orders: notdef=0 sample:한국어(ko-KR)]
+  ar       [120 orders: notdef=0 segoeui.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+## system language ko-KR
+app=0.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=sample:語(ko-KR) registry=14.18 MiB
+  zh-hans  notdef=0 faces=sample:简体中文(zh-CN)+sample:語(ko-KR) registry=32.97 MiB
+  zh-hant  notdef=0 faces=sample:語(ko-KR) registry=32.97 MiB
+  ko       notdef=0 faces=sample:語(ko-KR) registry=32.97 MiB
+  ar       notdef=0 faces=segoeui.ttf registry=32.97 MiB
+  emoji    notdef=0 faces=sample:🎉(en-US) registry=44.85 MiB
+  arrows   notdef=0 faces=segoeui.ttf registry=44.85 MiB
+  registry: 5 files, 5 faces, 44.85 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded segoeui.ttf 0.92 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded consola.ttf 0.43 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:語(ko-KR) 12.84 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:简体中文(zh-CN) 18.79 MiB 
+    rank=7 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:🎉(en-US) 11.87 MiB 
+
+app=0.00 MiB twemoji=true role=UI
+  ja       notdef=0 faces=sample:語(ko-KR) registry=16.75 MiB
+  zh-hans  notdef=0 faces=sample:简体中文(zh-CN)+sample:語(ko-KR) registry=35.54 MiB
+  zh-hant  notdef=0 faces=sample:語(ko-KR) registry=35.54 MiB
+  ko       notdef=0 faces=sample:語(ko-KR) registry=35.54 MiB
+  ar       notdef=0 faces=segoeui.ttf registry=35.54 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=35.54 MiB
+  arrows   notdef=0 faces=segoeui.ttf registry=35.54 MiB
+  registry: 5 files, 5 faces, 35.54 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded segoeui.ttf 0.92 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded consola.ttf 0.43 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:語(ko-KR) 12.84 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:简体中文(zh-CN) 18.79 MiB 
+
+app=0.00 MiB twemoji=false: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 sample:語(ko-KR)]
+  zh-hans  [120 orders: notdef=0 sample:简体中文(zh-CN)+sample:語(ko-KR)]
+  ko       [120 orders: notdef=0 sample:語(ko-KR)]
+  ar       [120 orders: notdef=0 segoeui.ttf]
+  emoji    [120 orders: notdef=0 sample:🎉(en-US)]
+
+app=0.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 sample:語(ko-KR)]
+  zh-hans  [120 orders: notdef=0 sample:简体中文(zh-CN)+sample:語(ko-KR)]
+  ko       [120 orders: notdef=0 sample:語(ko-KR)]
+  ar       [120 orders: notdef=0 segoeui.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+## system language zh-TW
+app=0.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=sample:語(zh-TW) registry=21.76 MiB
+  zh-hans  notdef=0 faces=sample:語(zh-TW) registry=21.76 MiB
+  zh-hant  notdef=0 faces=sample:語(zh-TW) registry=21.76 MiB
+  ko       notdef=0 faces=sample:한국어(ko-KR) registry=34.60 MiB
+  ar       notdef=0 faces=segoeui.ttf registry=34.60 MiB
+  emoji    notdef=0 faces=sample:🎉(en-US) registry=46.47 MiB
+  arrows   notdef=0 faces=segoeui.ttf registry=46.47 MiB
+  registry: 5 files, 5 faces, 46.47 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded segoeui.ttf 0.92 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded consola.ttf 0.43 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:語(zh-TW) 20.41 MiB 
+    rank=5 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:한국어(ko-KR) 12.84 MiB 
+    rank=7 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:🎉(en-US) 11.87 MiB 
+
+app=0.00 MiB twemoji=true role=UI
+  ja       notdef=0 faces=sample:語(zh-TW) registry=24.33 MiB
+  zh-hans  notdef=0 faces=sample:語(zh-TW) registry=24.33 MiB
+  zh-hant  notdef=0 faces=sample:語(zh-TW) registry=24.33 MiB
+  ko       notdef=0 faces=sample:한국어(ko-KR) registry=37.17 MiB
+  ar       notdef=0 faces=segoeui.ttf registry=37.17 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=37.17 MiB
+  arrows   notdef=0 faces=segoeui.ttf registry=37.17 MiB
+  registry: 5 files, 5 faces, 37.17 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded segoeui.ttf 0.92 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded consola.ttf 0.43 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:語(zh-TW) 20.41 MiB 
+    rank=5 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:한국어(ko-KR) 12.84 MiB 
+
+app=0.00 MiB twemoji=false: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 sample:語(zh-TW)]
+  zh-hans  [120 orders: notdef=0 sample:語(zh-TW)]
+  ko       [120 orders: notdef=0 sample:한국어(ko-KR)]
+  ar       [120 orders: notdef=0 segoeui.ttf]
+  emoji    [120 orders: notdef=0 sample:🎉(en-US)]
+
+app=0.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 sample:語(zh-TW)]
+  zh-hans  [120 orders: notdef=0 sample:語(zh-TW)]
+  ko       [120 orders: notdef=0 sample:한국어(ko-KR)]
+  ar       [120 orders: notdef=0 segoeui.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+## system language zh-CN
+app=0.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=sample:語(zh-CN) registry=20.14 MiB
+  zh-hans  notdef=0 faces=sample:語(zh-CN) registry=20.14 MiB
+  zh-hant  notdef=0 faces=sample:語(zh-CN) registry=20.14 MiB
+  ko       notdef=0 faces=sample:한국어(ko-KR) registry=32.97 MiB
+  ar       notdef=0 faces=segoeui.ttf registry=32.97 MiB
+  emoji    notdef=0 faces=sample:🎉(en-US) registry=44.85 MiB
+  arrows   notdef=0 faces=segoeui.ttf registry=44.85 MiB
+  registry: 5 files, 5 faces, 44.85 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded segoeui.ttf 0.92 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded consola.ttf 0.43 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:語(zh-CN) 18.79 MiB 
+    rank=5 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:한국어(ko-KR) 12.84 MiB 
+    rank=7 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:🎉(en-US) 11.87 MiB 
+
+app=0.00 MiB twemoji=true role=UI
+  ja       notdef=0 faces=sample:語(zh-CN) registry=22.71 MiB
+  zh-hans  notdef=0 faces=sample:語(zh-CN) registry=22.71 MiB
+  zh-hant  notdef=0 faces=sample:語(zh-CN) registry=22.71 MiB
+  ko       notdef=0 faces=sample:한국어(ko-KR) registry=35.54 MiB
+  ar       notdef=0 faces=segoeui.ttf registry=35.54 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=35.54 MiB
+  arrows   notdef=0 faces=segoeui.ttf registry=35.54 MiB
+  registry: 5 files, 5 faces, 35.54 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded segoeui.ttf 0.92 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded consola.ttf 0.43 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:語(zh-CN) 18.79 MiB 
+    rank=5 roles=bit_set[Font_Role]{UI, Monospace} Loaded sample:한국어(ko-KR) 12.84 MiB 
+
+app=0.00 MiB twemoji=false: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 sample:語(zh-CN)]
+  zh-hans  [120 orders: notdef=0 sample:語(zh-CN)]
+  ko       [120 orders: notdef=0 sample:한국어(ko-KR)]
+  ar       [120 orders: notdef=0 segoeui.ttf]
+  emoji    [120 orders: notdef=0 sample:🎉(en-US)]
+
+app=0.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 sample:語(zh-CN)]
+  zh-hans  [120 orders: notdef=0 sample:語(zh-CN)]
+  ko       [120 orders: notdef=0 sample:한국어(ko-KR)]
+  ar       [120 orders: notdef=0 segoeui.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+## copied against mapped (median of 10 fresh processes)
+windows=1 ja                 copy   private=16.27MiB resident=16.03MiB registry=14.61MiB | w0 ja first=11.74 again=0.03 draw=0.15 notdef=0
+windows=1 ja                 move   private=16.19MiB resident=16.12MiB registry=14.61MiB | w0 ja first=4.91 again=0.03 draw=0.14 notdef=0
+windows=1 ja                 mapped private=1.45MiB resident=1.87MiB registry=0.00MiB | w0 ja first=1.65 again=0.03 draw=0.15 notdef=0
+windows=1 ko                 copy   private=15.84MiB resident=15.58MiB registry=14.18MiB | w0 ko first=11.17 again=0.03 draw=0.09 notdef=0
+windows=1 ko                 move   private=15.76MiB resident=15.72MiB registry=14.18MiB | w0 ko first=4.77 again=0.03 draw=0.08 notdef=0
+windows=1 ko                 mapped private=1.35MiB resident=1.65MiB registry=0.00MiB | w0 ko first=1.58 again=0.03 draw=0.09 notdef=0
+windows=1 ja,zh-hans,ko,ar   copy   private=48.81MiB resident=48.20MiB registry=46.24MiB | w0 ja first=11.83 again=0.03 draw=0.15 notdef=0 | w0 zh-hans first=13.08 again=0.03 draw=0.11 notdef=0 | w0 ko first=9.08 again=0.03 draw=0.07 notdef=0 | w0 ar first=0.15 again=0.04 draw=0.05 notdef=0
+windows=1 ja,zh-hans,ko,ar   move   private=48.12MiB resident=48.16MiB registry=46.24MiB | w0 ja first=4.87 again=0.03 draw=0.14 notdef=0 | w0 zh-hans first=4.46 again=0.02 draw=0.10 notdef=0 | w0 ko first=3.33 again=0.03 draw=0.06 notdef=0 | w0 ar first=0.16 again=0.04 draw=0.05 notdef=0
+windows=1 ja,zh-hans,ko,ar   mapped private=1.87MiB resident=2.94MiB registry=0.00MiB | w0 ja first=1.68 again=0.04 draw=0.15 notdef=0 | w0 zh-hans first=0.42 again=0.02 draw=0.10 notdef=0 | w0 ko first=0.45 again=0.03 draw=0.06 notdef=0 | w0 ar first=0.16 again=0.04 draw=0.05 notdef=0
+windows=2 ja                 copy   private=32.39MiB resident=31.17MiB registry=14.61MiB | w0 ja first=11.90 again=0.03 draw=0.15 notdef=0 | w1 ja first=10.85 again=0.03 draw=0.14 notdef=0
+windows=2 ja                 move   private=32.11MiB resident=31.00MiB registry=14.61MiB | w0 ja first=5.04 again=0.03 draw=0.14 notdef=0 | w1 ja first=4.27 again=0.03 draw=0.13 notdef=0
+windows=2 ja                 mapped private=2.83MiB resident=2.76MiB registry=0.00MiB | w0 ja first=1.65 again=0.03 draw=0.15 notdef=0 | w1 ja first=0.75 again=0.03 draw=0.13 notdef=0
+windows=2 ko                 copy   private=31.52MiB resident=30.23MiB registry=14.18MiB | w0 ko first=11.18 again=0.04 draw=0.09 notdef=0 | w1 ko first=10.36 again=0.03 draw=0.08 notdef=0
+windows=2 ko                 move   private=31.02MiB resident=29.97MiB registry=14.18MiB | w0 ko first=4.73 again=0.03 draw=0.08 notdef=0 | w1 ko first=3.96 again=0.03 draw=0.08 notdef=0
+windows=2 ko                 mapped private=2.65MiB resident=2.27MiB registry=0.00MiB | w0 ko first=1.58 again=0.03 draw=0.09 notdef=0 | w1 ko first=0.65 again=0.03 draw=0.08 notdef=0
+windows=2 ja,zh-hans,ko,ar   copy   private=96.16MiB resident=95.24MiB registry=46.24MiB | w0 ja first=11.77 again=0.04 draw=0.15 notdef=0 | w0 zh-hans first=13.10 again=0.03 draw=0.11 notdef=0 | w0 ko first=9.15 again=0.03 draw=0.07 notdef=0 | w0 ar first=0.15 again=0.04 draw=0.05 notdef=0 | w1 ja first=10.81 again=0.03 draw=0.14 notdef=0 | w1 zh-hans first=13.00 again=0.03 draw=0.11 notdef=0 | w1 ko first=9.03 again=0.03 draw=0.07 notdef=0 | w1 ar first=0.04 again=0.04 draw=0.05 notdef=0
+windows=2 ja,zh-hans,ko,ar   move   private=96.14MiB resident=95.21MiB registry=46.24MiB | w0 ja first=4.98 again=0.03 draw=0.15 notdef=0 | w0 zh-hans first=4.52 again=0.02 draw=0.10 notdef=0 | w0 ko first=3.22 again=0.03 draw=0.06 notdef=0 | w0 ar first=0.15 again=0.04 draw=0.05 notdef=0 | w1 ja first=4.24 again=0.03 draw=0.14 notdef=0 | w1 zh-hans first=4.40 again=0.03 draw=0.10 notdef=0 | w1 ko first=3.16 again=0.03 draw=0.06 notdef=0 | w1 ar first=0.03 again=0.04 draw=0.05 notdef=0
+windows=2 ja,zh-hans,ko,ar   mapped private=3.66MiB resident=4.82MiB registry=0.00MiB | w0 ja first=1.71 again=0.03 draw=0.15 notdef=0 | w0 zh-hans first=0.41 again=0.02 draw=0.10 notdef=0 | w0 ko first=0.45 again=0.03 draw=0.07 notdef=0 | w0 ar first=0.16 again=0.04 draw=0.05 notdef=0 | w1 ja first=0.78 again=0.03 draw=0.14 notdef=0 | w1 zh-hans first=0.34 again=0.02 draw=0.10 notdef=0 | w1 ko first=0.36 again=0.03 draw=0.06 notdef=0 | w1 ar first=0.04 again=0.04 draw=0.05 notdef=0

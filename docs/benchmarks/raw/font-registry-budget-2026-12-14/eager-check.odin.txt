@@ -1,0 +1,26 @@
+// Which system fallback faces does the eager startup load actually keep?
+package eager
+
+import "core:fmt"
+import alicorn "alicorn:runtime"
+import fonts "alicorn:host/fonts"
+
+Sample :: struct { name, text: string }
+
+main :: proc() {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 640, 480})
+	defer alicorn.destroy_runtime(&rt)
+	if !alicorn.text_engine_load_default_fonts(&rt) { panic("fonts") }
+	added := fonts.load_system_fallback_fonts(&rt)
+	fmt.printfln("eager: %d faces added, %d files registered, %.2f MiB of %.0f", added,
+		alicorn.text_engine_registered_font_file_count(&rt.text_engine),
+		f64(rt.text_engine.font_file_bytes)/1048576, f64(alicorn.FONT_FACE_FILE_BYTE_LIMIT)/1048576)
+	for s in ([]Sample{{"ja", "日本語 かな"}, {"zh-hans", "简体中文"}, {"zh-hant", "繁體中文"}, {"ko", "한국어"}, {"ar", "سلام"}, {"emoji", "🎉"}}) {
+		run, ok := alicorn.text_run_build(&rt.text_engine, s.text, 16, allocator=context.allocator)
+		if !ok { fmt.println(s.name, "shape failed"); continue }
+		notdef := 0
+		for g in run.glyphs { if g.glyph_id == 0 { notdef += 1 } }
+		fmt.printfln("  %-8s glyphs=%d notdef=%d", s.name, len(run.glyphs), notdef)
+		alicorn.text_run_destroy(&run)
+	}
+}

@@ -1,0 +1,166 @@
+## sequences
+app=0.00 MiB twemoji=false role=UI
+  ja       notdef=5 faces= registry=0.00 MiB
+  zh-hans  notdef=4 faces= registry=0.00 MiB
+  zh-hant  notdef=4 faces= registry=0.00 MiB
+  ko       notdef=3 faces= registry=0.00 MiB
+  ar       notdef=0 faces=DejaVuSans.ttf registry=0.72 MiB
+  emoji    notdef=1 faces= registry=0.72 MiB
+  arrows   notdef=0 faces=DejaVuSans.ttf registry=0.72 MiB
+  registry: 1 files, 1 faces, 0.72 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded DejaVuSans.ttf 0.72 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=2 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=4 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=6 roles=bit_set[Font_Role]{UI, Monospace} Unavailable NotoColorEmoji.ttf 10.51 MiB unreadable-format
+    rank=7 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=8 roles=bit_set[Font_Role]{UI, Monospace} Unavailable NotoColorEmoji.ttf 10.51 MiB unreadable-format
+    rank=9 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+
+app=0.00 MiB twemoji=true role=UI
+  ja       notdef=5 faces= registry=2.57 MiB
+  zh-hans  notdef=4 faces= registry=2.57 MiB
+  zh-hant  notdef=4 faces= registry=2.57 MiB
+  ko       notdef=3 faces= registry=2.57 MiB
+  ar       notdef=0 faces=DejaVuSans.ttf registry=3.29 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=3.29 MiB
+  arrows   notdef=0 faces=DejaVuSans.ttf registry=3.29 MiB
+  registry: 2 files, 2 faces, 3.29 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded DejaVuSans.ttf 0.72 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=2 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=4 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+
+app=8.00 MiB twemoji=true role=UI
+  ja       notdef=5 faces= registry=10.57 MiB
+  zh-hans  notdef=4 faces= registry=10.57 MiB
+  zh-hant  notdef=4 faces= registry=10.57 MiB
+  ko       notdef=3 faces= registry=10.57 MiB
+  ar       notdef=0 faces=DejaVuSans.ttf registry=11.29 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=11.29 MiB
+  arrows   notdef=0 faces=DejaVuSans.ttf registry=11.29 MiB
+  registry: 3 files, 2 faces, 11.29 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded DejaVuSans.ttf 0.72 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=2 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=4 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+
+app=12.00 MiB twemoji=false role=UI
+  ja       notdef=5 faces= registry=12.00 MiB
+  zh-hans  notdef=4 faces= registry=12.00 MiB
+  zh-hant  notdef=4 faces= registry=12.00 MiB
+  ko       notdef=3 faces= registry=12.00 MiB
+  ar       notdef=0 faces=DejaVuSans.ttf registry=12.72 MiB
+  emoji    notdef=1 faces= registry=12.72 MiB
+  arrows   notdef=0 faces=DejaVuSans.ttf registry=12.72 MiB
+  registry: 2 files, 1 faces, 12.72 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded DejaVuSans.ttf 0.72 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=2 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=4 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=6 roles=bit_set[Font_Role]{UI, Monospace} Unavailable NotoColorEmoji.ttf 10.51 MiB unreadable-format
+    rank=7 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=8 roles=bit_set[Font_Role]{UI, Monospace} Unavailable NotoColorEmoji.ttf 10.51 MiB unreadable-format
+    rank=9 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+
+app=0.00 MiB twemoji=true role=Monospace
+  ja       notdef=5 faces= registry=2.57 MiB
+  zh-hans  notdef=4 faces= registry=2.57 MiB
+  zh-hant  notdef=4 faces= registry=2.57 MiB
+  ko       notdef=3 faces= registry=2.57 MiB
+  ar       notdef=0 faces=DejaVuSansMono.ttf registry=2.90 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=2.90 MiB
+  arrows   notdef=0 faces=DejaVuSansMono.ttf registry=2.90 MiB
+  registry: 2 files, 2 faces, 2.90 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded DejaVuSansMono.ttf 0.33 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=2 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+    rank=4 roles=bit_set[Font_Role]{UI, Monospace} Unprobed DejaVuSans.ttf 0.72 MiB 
+
+## arrival orders
+app=0.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=5 ]
+  zh-hans  [120 orders: notdef=4 ]
+  ko       [120 orders: notdef=3 ]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+
+app=0.00 MiB twemoji=true: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=5 ]
+  zh-hans  [120 orders: notdef=4 ]
+  ko       [120 orders: notdef=3 ]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+app=8.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=5 ]
+  zh-hans  [120 orders: notdef=4 ]
+  ko       [120 orders: notdef=3 ]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+
+app=8.00 MiB twemoji=true: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=5 ]
+  zh-hans  [120 orders: notdef=4 ]
+  ko       [120 orders: notdef=3 ]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+app=12.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=5 ]
+  zh-hans  [120 orders: notdef=4 ]
+  ko       [120 orders: notdef=3 ]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+
+app=20.00 MiB twemoji=true: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=5 ]
+  zh-hans  [120 orders: notdef=4 ]
+  ko       [120 orders: notdef=3 ]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+app=32.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=5 ]
+  zh-hans  [120 orders: notdef=4 ]
+  ko       [120 orders: notdef=3 ]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+
+## phases (median of 10 fresh processes, ms)
+ 0 DejaVuSans.ttf                         0.72MiB discover=2.64 read=0.21 parse=0.01 coverage=0.00 copy=0.22 compare=0.03 map=0.01 parse_mapped=0.02
+ 1 DejaVuSansMono.ttf                     0.33MiB discover=2.61 read=0.11 parse=0.01 coverage=0.00 copy=0.09 compare=0.01 map=0.01 parse_mapped=0.01
+ 2 DejaVuSans.ttf                         0.72MiB discover=2.63 read=0.20 parse=0.01 coverage=0.00 copy=0.21 compare=0.03 map=0.01 parse_mapped=0.02
+ 3 DejaVuSans.ttf                         0.72MiB discover=2.62 read=0.20 parse=0.01 coverage=0.00 copy=0.21 compare=0.03 map=0.01 parse_mapped=0.02
+ 4 DejaVuSans.ttf                         0.72MiB discover=2.62 read=0.20 parse=0.01 coverage=0.00 copy=0.20 compare=0.03 map=0.01 parse_mapped=0.02
+ 5 DejaVuSans.ttf                         0.72MiB discover=2.64 read=0.20 parse=0.01 coverage=0.00 copy=0.21 compare=0.03 map=0.01 parse_mapped=0.02
+ 6 DejaVuSans.ttf                         0.72MiB discover=2.63 read=0.20 parse=0.01 coverage=0.00 copy=0.21 compare=0.03 map=0.01 parse_mapped=0.02
+7 skip unparsed NotoColorEmoji.ttf
+ 8 DejaVuSans.ttf                         0.72MiB discover=2.65 read=0.20 parse=0.01 coverage=0.00 copy=0.20 compare=0.03 map=0.01 parse_mapped=0.02
+9 skip unparsed NotoColorEmoji.ttf
+10 DejaVuSans.ttf                         0.72MiB discover=2.63 read=0.20 parse=0.01 coverage=0.00 copy=0.21 compare=0.03 map=0.01 parse_mapped=0.02
+candidate list ms median 0.01
+## copied against mapped (median of 10 fresh processes)
+windows=1 ja                 copy   private=1.30MiB resident=2.61MiB registry=0.00MiB | w0 ja first=3.79 again=0.02 draw=0.04 notdef=5
+windows=1 ja                 move   private=1.30MiB resident=2.61MiB registry=0.00MiB | w0 ja first=3.79 again=0.02 draw=0.04 notdef=5
+windows=1 ja                 mapped private=0.58MiB resident=1.90MiB registry=0.00MiB | w0 ja first=3.27 again=0.02 draw=0.04 notdef=5
+windows=1 ko                 copy   private=1.30MiB resident=2.61MiB registry=0.00MiB | w0 ko first=3.27 again=0.01 draw=0.04 notdef=3
+windows=1 ko                 move   private=1.30MiB resident=2.60MiB registry=0.00MiB | w0 ko first=3.31 again=0.01 draw=0.04 notdef=3
+windows=1 ko                 mapped private=0.57MiB resident=1.86MiB registry=0.00MiB | w0 ko first=2.86 again=0.01 draw=0.03 notdef=3
+windows=1 ja,zh-hans,ko,ar   copy   private=2.24MiB resident=3.54MiB registry=0.72MiB | w0 ja first=3.84 again=0.02 draw=0.04 notdef=5 | w0 zh-hans first=0.01 again=0.01 draw=0.01 notdef=4 | w0 ko first=0.01 again=0.01 draw=0.01 notdef=3 | w0 ar first=0.42 again=0.02 draw=0.05 notdef=0
+windows=1 ja,zh-hans,ko,ar   move   private=1.51MiB resident=2.84MiB registry=0.72MiB | w0 ja first=3.84 again=0.02 draw=0.04 notdef=5 | w0 zh-hans first=0.01 again=0.01 draw=0.01 notdef=4 | w0 ko first=0.01 again=0.01 draw=0.01 notdef=3 | w0 ar first=0.18 again=0.02 draw=0.05 notdef=0
+windows=1 ja,zh-hans,ko,ar   mapped private=0.79MiB resident=2.57MiB registry=0.00MiB | w0 ja first=3.29 again=0.02 draw=0.04 notdef=5 | w0 zh-hans first=0.01 again=0.01 draw=0.01 notdef=4 | w0 ko first=0.01 again=0.01 draw=0.00 notdef=3 | w0 ar first=0.13 again=0.02 draw=0.05 notdef=0
+windows=2 ja                 copy   private=1.38MiB resident=2.70MiB registry=0.00MiB | w0 ja first=3.79 again=0.02 draw=0.04 notdef=5 | w1 ja first=0.89 again=0.02 draw=0.03 notdef=5
+windows=2 ja                 move   private=1.38MiB resident=2.70MiB registry=0.00MiB | w0 ja first=3.79 again=0.02 draw=0.04 notdef=5 | w1 ja first=0.90 again=0.02 draw=0.03 notdef=5
+windows=2 ja                 mapped private=0.66MiB resident=1.99MiB registry=0.00MiB | w0 ja first=3.25 again=0.02 draw=0.04 notdef=5 | w1 ja first=0.69 again=0.02 draw=0.03 notdef=5
+windows=2 ko                 copy   private=1.34MiB resident=2.65MiB registry=0.00MiB | w0 ko first=3.25 again=0.01 draw=0.04 notdef=3 | w1 ko first=0.38 again=0.01 draw=0.03 notdef=3
+windows=2 ko                 move   private=1.34MiB resident=2.65MiB registry=0.00MiB | w0 ko first=3.27 again=0.01 draw=0.04 notdef=3 | w1 ko first=0.39 again=0.01 draw=0.03 notdef=3
+windows=2 ko                 mapped private=0.62MiB resident=1.95MiB registry=0.00MiB | w0 ko first=2.85 again=0.01 draw=0.03 notdef=3 | w1 ko first=0.29 again=0.01 draw=0.02 notdef=3
+windows=2 ja,zh-hans,ko,ar   copy   private=3.89MiB resident=5.19MiB registry=0.72MiB | w0 ja first=3.84 again=0.02 draw=0.04 notdef=5 | w0 zh-hans first=0.01 again=0.01 draw=0.01 notdef=4 | w0 ko first=0.01 again=0.01 draw=0.01 notdef=3 | w0 ar first=0.42 again=0.02 draw=0.05 notdef=0 | w1 ja first=1.13 again=0.02 draw=0.04 notdef=5 | w1 zh-hans first=0.01 again=0.01 draw=0.01 notdef=4 | w1 ko first=0.01 again=0.01 draw=0.01 notdef=3 | w1 ar first=0.33 again=0.02 draw=0.05 notdef=0
+windows=2 ja,zh-hans,ko,ar   move   private=2.51MiB resident=3.81MiB registry=0.72MiB | w0 ja first=3.82 again=0.02 draw=0.04 notdef=5 | w0 zh-hans first=0.01 again=0.01 draw=0.01 notdef=4 | w0 ko first=0.01 again=0.01 draw=0.01 notdef=3 | w0 ar first=0.17 again=0.02 draw=0.05 notdef=0 | w1 ja first=1.16 again=0.02 draw=0.04 notdef=5 | w1 zh-hans first=0.01 again=0.01 draw=0.01 notdef=4 | w1 ko first=0.01 again=0.01 draw=0.01 notdef=3 | w1 ar first=0.08 again=0.02 draw=0.04 notdef=0
+windows=2 ja,zh-hans,ko,ar   mapped private=1.06MiB resident=3.34MiB registry=0.00MiB | w0 ja first=3.28 again=0.02 draw=0.04 notdef=5 | w0 zh-hans first=0.01 again=0.01 draw=0.01 notdef=4 | w0 ko first=0.01 again=0.01 draw=0.00 notdef=3 | w0 ar first=0.12 again=0.02 draw=0.05 notdef=0 | w1 ja first=0.75 again=0.02 draw=0.03 notdef=5 | w1 zh-hans first=0.01 again=0.01 draw=0.01 notdef=4 | w1 ko first=0.01 again=0.01 draw=0.01 notdef=3 | w1 ar first=0.04 again=0.02 draw=0.04 notdef=0

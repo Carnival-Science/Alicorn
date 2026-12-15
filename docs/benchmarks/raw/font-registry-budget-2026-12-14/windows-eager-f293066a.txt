@@ -1,0 +1,8 @@
+Eager startup load at f293066a, windows-latest, run 49436097247
+eager: 6 faces added, 4 files registered, 53.38 MiB of 64
+  ja       glyphs=6 notdef=0
+  zh-hans  glyphs=4 notdef=0
+  zh-hant  glyphs=4 notdef=0
+  ko       glyphs=3 notdef=3
+  ar       glyphs=4 notdef=0
+  emoji    glyphs=1 notdef=1
