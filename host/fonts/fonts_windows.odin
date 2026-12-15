@@ -218,19 +218,20 @@ win32_dwrite_locale_reading_direction :: proc(locale: string) -> i32 {
 	return 0 // DWRITE_READING_DIRECTION_LEFT_TO_RIGHT
 }
 
-win32_dwrite_load_face_bytes :: proc(fallback: rawptr, sample: string, locale_name: string) -> (data: []u8, face_index: int, ok: bool) {
-	mapped_font := win32_dwrite_map_font(fallback, sample, locale_name)
-	if mapped_font == nil { return }
+win32_dwrite_load_face_bytes :: proc(fallback: rawptr, sample: string, locale_name: string) -> (data: []u8, face_index: int, rejection: alicorn.Font_Rejection, ok: bool) {
+	mapped_font, map_rejection := win32_dwrite_map_font(fallback, sample, locale_name)
+	if mapped_font == nil { return nil, 0, map_rejection, false }
 	defer { win32_dwrite_release(mapped_font) }
 	return win32_dwrite_font_bytes(mapped_font)
 }
 
 // win32_dwrite_map_font returns the IDWriteFont the system fallback would use
 // for one sample, without reading its file. The caller releases it.
-win32_dwrite_map_font :: proc(fallback: rawptr, sample: string, locale_name: string) -> rawptr {
+win32_dwrite_map_font :: proc(fallback: rawptr, sample: string, locale_name: string) -> (font: rawptr, rejection: alicorn.Font_Rejection) {
 	text := win32_dwrite_utf16(sample)
 	locale := win32_dwrite_utf16_locale(locale_name)
-	if len(text) == 0 { return nil }
+	rejection = .Unavailable
+	if len(text) == 0 { return }
 	source_vtable := [?]rawptr{
 		transmute(rawptr)win32_dwrite_source_query_interface,
 		transmute(rawptr)win32_dwrite_source_add_ref,
@@ -251,21 +252,22 @@ win32_dwrite_map_font :: proc(fallback: rawptr, sample: string, locale_name: str
 	map_result := map_characters(fallback, rawptr(&source), 0, u32(len(text)), nil, nil, 400, 0, 5, &mapped_length, &mapped_font, &scale)
 	if !win32_dwrite_succeeded(map_result) || mapped_font == nil || mapped_length != u32(len(text)) {
 		if mapped_font != nil { win32_dwrite_release(mapped_font) }
-		return nil
+		return
 	}
 	// The retained face stack has no per-face em-scale field yet. Refuse
 	// non-unit DirectWrite mappings rather than silently producing incorrect
 	// glyph size and line metrics.
 	if scale < 0.999 || scale > 1.001 {
 		win32_dwrite_release(mapped_font)
-		return nil
+		return nil, .Unsupported_Format
 	}
-	return mapped_font
+	return mapped_font, rejection
 }
 
 // win32_dwrite_font_bytes reads the whole local file behind a mapped font into
 // the temp allocator.
-win32_dwrite_font_bytes :: proc(mapped_font: rawptr) -> (data: []u8, face_index: int, ok: bool) {
+win32_dwrite_font_bytes :: proc(mapped_font: rawptr) -> (data: []u8, face_index: int, rejection: alicorn.Font_Rejection, ok: bool) {
+	rejection = .Unavailable
 	// IDWriteFont has 11 methods after IUnknown; CreateFontFace is slot 13.
 	create_face := transmute(Win32_DWrite_Font_Create_Face)(win32_dwrite_method(mapped_font, 13))
 	font_face: rawptr
@@ -281,7 +283,11 @@ win32_dwrite_font_bytes :: proc(mapped_font: rawptr) -> (data: []u8, face_index:
 	// cannot be registered by Runa's current face loader. Query the count first
 	// as required by IDWriteFontFace::GetFiles, then accept exactly one file.
 	file_count: u32
-	if !win32_dwrite_succeeded(get_files(font_face, &file_count, nil)) || file_count != 1 { return }
+	if !win32_dwrite_succeeded(get_files(font_face, &file_count, nil)) { return }
+	if file_count != 1 {
+		rejection = .Unsupported_Format
+		return
+	}
 	file: rawptr
 	requested_file_count := u32(1)
 	if !win32_dwrite_succeeded(get_files(font_face, &requested_file_count, &file)) || file == nil {
@@ -320,7 +326,11 @@ win32_dwrite_font_bytes :: proc(mapped_font: rawptr) -> (data: []u8, face_index:
 	defer { win32_dwrite_release(stream) }
 	get_size := transmute(Win32_DWrite_Stream_Get_Size)(win32_dwrite_method(stream, 5))
 	file_size: u64
-	if !win32_dwrite_succeeded(get_size(stream, &file_size)) || file_size == 0 || file_size > u64(alicorn.FONT_FACE_FILE_BYTE_LIMIT) { return }
+	if !win32_dwrite_succeeded(get_size(stream, &file_size)) || file_size == 0 { return }
+	if file_size > u64(alicorn.FONT_FACE_FILE_BYTE_LIMIT) {
+		rejection = .File_Too_Large
+		return
+	}
 	read_fragment := transmute(Win32_DWrite_Stream_Read_Fragment)(win32_dwrite_method(stream, 3))
 	fragment: ^u8
 	fragment_context: rawptr
@@ -333,7 +343,7 @@ win32_dwrite_font_bytes :: proc(mapped_font: rawptr) -> (data: []u8, face_index:
 		release_fragment(stream, fragment_context)
 	}
 	data = make([]u8, int(file_size), context.temp_allocator)
-	if data == nil { return {}, face_index, false }
+	if data == nil { return }
 	fragment_bytes := cast([^]u8)fragment
 	for index in 0..<len(data) { data[index] = fragment_bytes[index] }
 	ok = true
@@ -360,8 +370,11 @@ load_directwrite_fallback_faces :: proc(rt: ^alicorn.Runtime) -> int {
 	defer { win32_dwrite_release(fallback) }
 	loaded_faces := 0
 	for sample in win32_dwrite_localized_samples() {
-		font_bytes, face_index, ok := win32_dwrite_load_face_bytes(fallback, sample.text, sample.locale)
-		if !ok { continue }
+		font_bytes, face_index, rejection, ok := win32_dwrite_load_face_bytes(fallback, sample.text, sample.locale)
+		if !ok {
+			alicorn.font_report_rejection(rt, rejection, sample.locale)
+			continue
+		}
 		file := alicorn.font_file_load_bytes(rt, font_bytes)
 		delete(font_bytes, context.temp_allocator)
 		if file == 0 { continue }
@@ -405,7 +418,7 @@ windows_fallback_map :: proc(candidate: ^Fallback_Candidate) -> bool {
 	fallback := win32_dwrite_system_fallback()
 	if fallback != nil {
 		defer { win32_dwrite_release(fallback) }
-		candidate.native = win32_dwrite_map_font(fallback, candidate.sample, candidate.locale)
+		candidate.native, candidate.rejection = win32_dwrite_map_font(fallback, candidate.sample, candidate.locale)
 	}
 	if candidate.native == nil { candidate.status = .Unavailable }
 	return candidate.native != nil
@@ -422,8 +435,8 @@ windows_fallback_covers :: proc(candidate: ^Fallback_Candidate, cluster: string)
 	return true
 }
 
-windows_fallback_bytes :: proc(candidate: ^Fallback_Candidate) -> (data: []u8, face_index: int, ok: bool) {
-	if !windows_fallback_map(candidate) { return }
+windows_fallback_bytes :: proc(candidate: ^Fallback_Candidate) -> (data: []u8, face_index: int, rejection: alicorn.Font_Rejection, ok: bool) {
+	if !windows_fallback_map(candidate) { return nil, 0, candidate.rejection, false }
 	return win32_dwrite_font_bytes(candidate.native)
 }
 

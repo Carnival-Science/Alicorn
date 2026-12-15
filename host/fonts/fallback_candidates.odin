@@ -97,8 +97,9 @@ Fallback_Candidate :: struct {
 	probed:        bool,
 	// Bytes read by a probe that matched, held until the face is registered.
 	data:          []u8,
-	// Platform handle of a sample candidate's mapped font.
+	// Platform handle of a sample candidate's mapped font, or why there is none.
 	native:        rawptr,
+	rejection:     alicorn.Font_Rejection,
 }
 
 // The state holds no Runtime pointer: the engine that is shaping is passed to
@@ -311,7 +312,7 @@ fallback_find_path :: proc(state: ^Fallback_State, candidate: ^Fallback_Candidat
 // fallback_probe_file reads a face once to learn its coverage. The bytes are
 // kept only when the face covers the cluster that prompted the probe.
 @(private)
-fallback_probe_file :: proc(state: ^Fallback_State, candidate: ^Fallback_Candidate, cluster: string) {
+fallback_probe_file :: proc(state: ^Fallback_State, engine: ^alicorn.Text_Engine, candidate: ^Fallback_Candidate, cluster: string) {
 	allocator := state.allocator
 	candidate.probed = true
 	fallback_find_path(state, candidate)
@@ -324,7 +325,7 @@ fallback_probe_file :: proc(state: ^Fallback_State, candidate: ^Fallback_Candida
 	}
 	data, err := os.read_entire_file_from_path(candidate.path, allocator)
 	if err != nil {
-		candidate.status = .Unavailable
+		fallback_reject(engine, candidate, .Unavailable)
 		return
 	}
 	font, font_err := runa.font_load_face(data, candidate.face_index, allocator)
@@ -338,7 +339,7 @@ fallback_probe_file :: proc(state: ^Fallback_State, candidate: ^Fallback_Candida
 	}
 	if font_err != .None {
 		delete(data, allocator)
-		candidate.status = .Unavailable
+		fallback_reject(engine, candidate, .Unsupported_Format)
 		return
 	}
 	runa.font_cmap_ranges(&font, &candidate.ranges)
@@ -349,6 +350,13 @@ fallback_probe_file :: proc(state: ^Fallback_State, candidate: ^Fallback_Candida
 	} else {
 		delete(data, allocator)
 	}
+}
+
+// An unavailable candidate is not tried again, so each is reported once.
+@(private)
+fallback_reject :: proc(engine: ^alicorn.Text_Engine, candidate: ^Fallback_Candidate, rejection: alicorn.Font_Rejection) {
+	candidate.status = .Unavailable
+	alicorn.text_engine_reject_font(engine, rejection, candidate.path if candidate.path != "" else candidate.locale)
 }
 
 @(private)
@@ -367,10 +375,14 @@ fallback_covers :: proc(
 	case .Unprobed:
 	}
 	if candidate.sample != "" {
-		when ODIN_OS == .Windows { return windows_fallback_covers(candidate, cluster) }
+		when ODIN_OS == .Windows {
+			covers := windows_fallback_covers(candidate, cluster)
+			if candidate.status == .Unavailable { fallback_reject(engine, candidate, candidate.rejection) }
+			return covers
+		}
 		else { return false }
 	}
-	if !candidate.probed { fallback_probe_file(state, candidate, cluster) }
+	if !candidate.probed { fallback_probe_file(state, engine, candidate, cluster) }
 	return candidate.status == .Unprobed && fallback_ranges_cover(candidate.ranges[:], cluster)
 }
 
@@ -382,11 +394,14 @@ fallback_load :: proc(state: ^Fallback_State, engine: ^alicorn.Text_Engine, cand
 	allocator := state.allocator
 	file: alicorn.Font_File_ID
 	face_index := candidate.face_index
+	rejection := alicorn.Font_Rejection.Unavailable
+	rejected := false
 	if candidate.sample != "" {
 		when ODIN_OS == .Windows {
-			data, index, ok := windows_fallback_bytes(candidate)
+			data, index, read_rejection, ok := windows_fallback_bytes(candidate)
+			rejection = read_rejection
 			if ok {
-				file = alicorn.text_engine_font_file_load_bytes(engine, data)
+				file, rejection, rejected = alicorn.text_engine_font_file_register(engine, data)
 				face_index = index
 				delete(data, context.temp_allocator)
 			}
@@ -398,14 +413,18 @@ fallback_load :: proc(state: ^Fallback_State, engine: ^alicorn.Text_Engine, cand
 			if err == nil { candidate.data = data }
 		}
 		if candidate.data != nil {
-			file = alicorn.text_engine_font_file_load_bytes(engine, candidate.data)
+			file, rejection, rejected = alicorn.text_engine_font_file_register(engine, candidate.data)
 			delete(candidate.data, allocator)
 			candidate.data = nil
 		}
 	}
 	face := alicorn.text_engine_font_face_load(engine, file, face_index) if file != 0 else 0
 	if face == 0 {
-		candidate.status = .Unavailable
+		if file != 0 && !rejected {
+			full := alicorn.text_engine_registered_font_face_count(engine) >= alicorn.FONT_FACE_COUNT_LIMIT
+			rejection = .Registry_Full if full else .Unsupported_Format
+		}
+		fallback_reject(engine, candidate, rejection)
 		return 0
 	}
 	candidate.face = face

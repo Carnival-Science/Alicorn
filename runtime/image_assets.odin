@@ -3,6 +3,8 @@ package alicorn
 
 import "core:mem"
 import "core:bytes"
+import "core:fmt"
+import runa "../third_party/Runa"
 import odin_image "core:image"
 import odin_png "core:image/png"
 import odin_qoi "core:image/qoi"
@@ -188,7 +190,44 @@ font_load_fallback_bytes :: proc(rt: ^Runtime, role: Font_Role, data: []u8) -> b
 // collection faces reference it.
 font_file_load_bytes :: proc(rt: ^Runtime, data: []u8) -> Font_File_ID {
 	if rt == nil { return 0 }
-	return text_engine_font_file_load_bytes(&rt.text_engine, data)
+	id, rejection, rejected := text_engine_font_file_register(&rt.text_engine, data)
+	if rejected { font_report_rejection(rt, rejection, fmt.tprintf("%d byte file", len(data))) }
+	return id
+}
+
+// font_report_rejection counts a font that did not reach the registry and
+// records a .Font_Diagnostic trace event. Hosts call it for platform fonts they
+// could not read.
+font_report_rejection :: proc(rt: ^Runtime, rejection: Font_Rejection, detail: string) {
+	if rt == nil { return }
+	text_engine_reject_font(&rt.text_engine, rejection, detail)
+	font_rejections_trace(rt)
+}
+
+// font_rejections_trace records rejections the engine counted, including those
+// found while shaping, which has no Runtime to trace into.
+@(private)
+font_rejections_trace :: proc(rt: ^Runtime) {
+	engine := &rt.text_engine
+	if len(engine.font_rejection_notes) == 0 { return }
+	for note in engine.font_rejection_notes {
+		record_trace(rt, .Font_Diagnostic, 0, fmt.tprintf(
+			"font rejected (%v): %s; registry holds %d of %d bytes in %d files and %d faces",
+			note.rejection, note.detail, engine.font_file_bytes, FONT_REGISTRY_BYTE_LIMIT,
+			len(engine.font_file_order), len(engine.font_face_order)))
+		if len(note.detail) > 0 { delete(note.detail, engine.allocator) }
+	}
+	clear(&engine.font_rejection_notes)
+}
+
+// font_registry_stats reports registry use and rejections.
+font_registry_stats :: proc(rt: ^Runtime) -> Font_Registry_Stats {
+	if rt == nil { return {} }
+	engine := &rt.text_engine
+	return Font_Registry_Stats{
+		file_bytes=engine.font_file_bytes, files=len(engine.font_file_order),
+		faces=len(engine.font_face_order), rejections=engine.font_rejections,
+	}
 }
 
 // font_face_load parses one face from a registered font file and returns its
@@ -197,7 +236,18 @@ font_file_load_bytes :: proc(rt: ^Runtime, data: []u8) -> Font_File_ID {
 // not change current typography.
 font_face_load :: proc(rt: ^Runtime, file: Font_File_ID, face_index: int) -> Font_Face_ID {
 	if rt == nil { return 0 }
-	return text_engine_font_face_load(&rt.text_engine, file, face_index)
+	id := text_engine_font_face_load(&rt.text_engine, file, face_index)
+	if id == 0 {
+		// A new face can fail only at the face limit or in the parser. An unknown
+		// file or index is a caller mistake, not a font rejection.
+		stored, found := rt.text_engine.font_files[file]
+		if found && stored != nil && face_index >= 0 && face_index < runa.font_num_faces(stored.data) {
+			full := len(rt.text_engine.font_face_order) >= FONT_FACE_COUNT_LIMIT
+			font_report_rejection(rt, .Registry_Full if full else .Unsupported_Format,
+				fmt.tprintf("face %d of a %d byte file", face_index, len(stored.data)))
+		}
+	}
+	return id
 }
 
 // font_family_register creates an immutable Runtime-local family from

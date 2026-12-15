@@ -3,6 +3,7 @@ package alicorn
 
 import "core:testing"
 import "core:mem"
+import "core:strings"
 import runa "../third_party/Runa"
 
 IMAGE_ASSET_TEST_FONT :: #load("../assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf")
@@ -358,4 +359,48 @@ test_failed_image_decode_releases_partial_scratch_image :: proc(t: ^testing.T) {
 	testing.expect(t, err == .Decode_Failed, "truncated QOI data should report a decode failure")
 	testing.expect(t, tracking.current_memory_allocated == 0,
 		"a failed decoder result must release any partially allocated image and pixels")
+}
+
+// font_test_padded returns a valid face padded to size, distinct for each tag.
+font_test_padded :: proc(size: int, tag: u8) -> []u8 {
+	data := make([]u8, size, context.allocator)
+	copy(data, IMAGE_ASSET_TEST_FONT)
+	data[size-1] = tag
+	return data
+}
+
+@(test)
+test_font_registry_holds_more_than_one_maximum_file_and_names_rejections :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0,0,80,50}, Runtime_Config{trace_capacity=32})
+	defer destroy_runtime(&rt)
+	MIB :: 1024 * 1024
+
+	too_large := font_test_padded(FONT_FACE_FILE_BYTE_LIMIT+1, 1)
+	defer delete(too_large)
+	testing.expect(t, font_file_load_bytes(&rt, too_large) == 0, "one file over the per-file limit should be rejected")
+
+	// About the size of the eager Windows stack: more than one maximum file.
+	first := font_test_padded(48*MIB, 2)
+	defer delete(first)
+	second := font_test_padded(48*MIB, 3)
+	defer delete(second)
+	third := font_test_padded(48*MIB, 4)
+	defer delete(third)
+	testing.expect(t, font_file_load_bytes(&rt, first) != 0 && font_file_load_bytes(&rt, second) != 0,
+		"the registry should hold more than the per-file limit in total")
+	testing.expect(t, font_file_load_bytes(&rt, third) == 0, "the total limit should still apply")
+	testing.expect(t, font_file_load_bytes(&rt, []u8{0, 1, 2, 3}) == 0, "garbage should be rejected")
+
+	stats := font_registry_stats(&rt)
+	testing.expect(t, stats.files == 2 && stats.file_bytes == 96*MIB, "rejected files must not be retained")
+	testing.expect(t, stats.rejections[.File_Too_Large] == 1 && stats.rejections[.Registry_Full] == 1 &&
+		stats.rejections[.Unsupported_Format] == 1 && stats.rejections[.Unavailable] == 0,
+		"each rejection should be counted under its own reason")
+	full_traced := false
+	events := trace_snapshot(&rt)
+	defer delete(events)
+	for event in events {
+		if event.kind == .Font_Diagnostic && strings.contains(event.reason, "Registry_Full") { full_traced = true }
+	}
+	testing.expect(t, full_traced, "a budget rejection should be traced as one, not as an unsupported font")
 }

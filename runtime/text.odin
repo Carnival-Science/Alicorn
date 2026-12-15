@@ -9,9 +9,43 @@ import "core:unicode/utf8"
 import runa "../third_party/Runa"
 
 FONT_WEIGHT_AXIS_TAG :: runa.Axis_Tag(0x77676874)
+// FONT_FACE_FILE_BYTE_LIMIT bounds one font file.
 FONT_FACE_FILE_BYTE_LIMIT :: 64 * 1024 * 1024
+// FONT_REGISTRY_BYTE_LIMIT bounds all files the registry retains together. Only
+// registered fonts use memory. The eager Windows fallback stack needs about
+// 80 MiB, so this is larger than the per-file limit.
+FONT_REGISTRY_BYTE_LIMIT :: 128 * 1024 * 1024
 FONT_FILE_COUNT_LIMIT :: 64
 FONT_FACE_COUNT_LIMIT :: 32
+
+// Font_Rejection says why a font did not reach the registry.
+Font_Rejection :: enum u8 {
+	// The platform had no readable local file for the request.
+	Unavailable,
+	// The bytes or face are not something the text engine can load.
+	Unsupported_Format,
+	// The file is larger than FONT_FACE_FILE_BYTE_LIMIT.
+	File_Too_Large,
+	// Registering it would pass a registry-wide byte, file or face limit.
+	Registry_Full,
+}
+
+// Rejections waiting to be traced are bounded; the counts are always exact.
+FONT_REJECTION_NOTE_LIMIT :: 16
+
+Font_Rejection_Note :: struct {
+	rejection: Font_Rejection,
+	detail:    string,
+}
+
+// Font_Registry_Stats reports registry use and every rejection since the
+// Runtime was created.
+Font_Registry_Stats :: struct {
+	file_bytes: int,
+	files:      int,
+	faces:      int,
+	rejections: [Font_Rejection]u32,
+}
 
 // Font_File_ID identifies one Runtime-owned copy of a font file. Multiple
 // collection faces can reference the same backing bytes.
@@ -116,6 +150,8 @@ Text_Engine :: struct {
 	platform_fallback_start: [3]int,
 	platform_fallback_ranks: [3][dynamic]u8,
 	font_file_bytes:      int,
+	font_rejections:      [Font_Rejection]u32,
+	font_rejection_notes: [dynamic]Font_Rejection_Note,
 	next_font_file_id:    u32,
 	next_font_face_id:    u32,
 	atlas:                 runa.Atlas,
@@ -342,6 +378,7 @@ new_text_engine :: proc(name := "unconfigured", available := false, allocator :=
 	},
 	font_families=make([dynamic]Text_Font_Family, 0, 4, allocator),
 		system_fallback_asked=make(map[u64]bool, allocator=allocator),
+		font_rejection_notes=make([dynamic]Font_Rejection_Note, 0, 0, allocator),
 		platform_fallback_ranks={
 			make([dynamic]u8, 0, 4, allocator),
 			make([dynamic]u8, 0, 4, allocator),
@@ -371,38 +408,64 @@ text_engine_allocate_font_face_id :: proc(engine: ^Text_Engine) -> Font_Face_ID 
 // after this call. The backing bytes live until Runtime destruction so every
 // parsed collection face keeps a valid source buffer.
 text_engine_font_file_load_bytes :: proc(engine: ^Text_Engine, data: []u8) -> Font_File_ID {
-	if engine == nil || len(data) == 0 || len(data) > FONT_FACE_FILE_BYTE_LIMIT { return 0 }
+	id, _, _ := text_engine_font_file_register(engine, data)
+	return id
+}
+
+// text_engine_font_file_register is the registration behind
+// text_engine_font_file_load_bytes. rejected is set when the registry refused
+// the bytes, and rejection then says why.
+text_engine_font_file_register :: proc(engine: ^Text_Engine, data: []u8) -> (id: Font_File_ID, rejection: Font_Rejection, rejected: bool) {
+	if engine == nil || len(data) == 0 { return }
+	if len(data) > FONT_FACE_FILE_BYTE_LIMIT { return 0, .File_Too_Large, true }
 	// Compare lengths, then memory. Hashing a multi-megabyte face byte by byte
 	// cost several times more than reading it.
-	for id in engine.font_file_order {
-		file, found := engine.font_files[id]
+	for existing in engine.font_file_order {
+		file, found := engine.font_files[existing]
 		if found && file != nil && len(file.data) == len(data) && mem.compare(file.data, data) == 0 {
-			return id
+			return existing, {}, false
 		}
 	}
-	if len(data) > FONT_FACE_FILE_BYTE_LIMIT-engine.font_file_bytes || len(engine.font_file_order) >= FONT_FILE_COUNT_LIMIT { return 0 }
-	if runa.font_num_faces(data) <= 0 { return 0 }
-	// Runa's face-count helper only reads the TTC header (and reports one face
-	// for any nonempty SFNT candidate). Parse face zero before retaining bytes
-	// so malformed or unsupported files cannot occupy the Runtime registry.
-	probe, probe_err := runa.font_load_face(data, 0, engine.allocator)
-	if probe_err != .None { return 0 }
-	runa.font_destroy(&probe)
-	id := text_engine_allocate_font_file_id(engine)
-	if id == 0 { return 0 }
+	if len(data) > FONT_REGISTRY_BYTE_LIMIT-engine.font_file_bytes || len(engine.font_file_order) >= FONT_FILE_COUNT_LIMIT { return 0, .Registry_Full, true }
+	if !text_font_bytes_parse(data, engine.allocator) { return 0, .Unsupported_Format, true }
+	new_id := text_engine_allocate_font_file_id(engine)
+	if new_id == 0 { return }
 	copy_data := make([]u8, len(data), engine.allocator)
-	if copy_data == nil { return 0 }
+	if copy_data == nil { return }
 	copy(copy_data, data)
 	file := new(Text_Font_File, allocator=engine.allocator)
 	if file == nil {
 		delete(copy_data, engine.allocator)
-		return 0
+		return
 	}
-	file^ = Text_Font_File{id=id, data=copy_data}
-	engine.font_files[id] = file
-	append(&engine.font_file_order, id)
+	file^ = Text_Font_File{id=new_id, data=copy_data}
+	engine.font_files[new_id] = file
+	append(&engine.font_file_order, new_id)
 	engine.font_file_bytes += len(copy_data)
-	return id
+	return new_id, {}, false
+}
+
+// Runa's face-count helper only reads the TTC header (and reports one face for
+// any nonempty SFNT candidate). Parse face zero before retaining bytes so
+// malformed or unsupported files cannot occupy the Runtime registry.
+@(private)
+text_font_bytes_parse :: proc(data: []u8, allocator: mem.Allocator) -> bool {
+	if runa.font_num_faces(data) <= 0 { return false }
+	probe, probe_err := runa.font_load_face(data, 0, allocator)
+	if probe_err != .None { return false }
+	runa.font_destroy(&probe)
+	return true
+}
+
+// text_engine_reject_font counts a font that did not reach the registry. The
+// note is traced by the Runtime that owns the engine.
+text_engine_reject_font :: proc(engine: ^Text_Engine, rejection: Font_Rejection, detail: string) {
+	if engine == nil { return }
+	engine.font_rejections[rejection] += 1
+	if len(engine.font_rejection_notes) >= FONT_REJECTION_NOTE_LIMIT { return }
+	append(&engine.font_rejection_notes, Font_Rejection_Note{
+		rejection=rejection, detail=owned_with_allocator(detail, engine.allocator),
+	})
 }
 
 // text_engine_font_face_load registers a face from an owned file. The parsed
@@ -1092,6 +1155,8 @@ text_engine_load_fallback_font_role :: proc(engine: ^Text_Engine, role: Font_Rol
 text_engine_destroy :: proc(engine: ^Text_Engine) {
 	if engine.system_fallback_release != nil { engine.system_fallback_release(engine.system_fallback_context) }
 	delete(engine.system_fallback_asked)
+	for note in engine.font_rejection_notes { if len(note.detail) > 0 { delete(note.detail, engine.allocator) } }
+	delete(engine.font_rejection_notes)
 	for ranks in engine.platform_fallback_ranks { delete(ranks) }
 	if engine.cache_initialized {
 		runa.cache_destroy(&engine.cache)

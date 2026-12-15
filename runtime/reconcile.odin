@@ -1857,6 +1857,7 @@ end_frame :: proc(ui: ^UI) {
 		append_diagnostic(ui.runtime, "unbalanced adaptive owner or alternative scope at end_frame")
 		clear(&ui.runtime.adaptive_description_scopes)
 	}
+	font_rejections_trace(ui.runtime)
 	ui.runtime.style_environment = DEFAULT_STYLE_ENVIRONMENT
 	ui.runtime.style_environment.text_scale = ui.runtime.root_text_scale
 	ui.runtime.style_environment.accessibility = ui.runtime.root_accessibility_appearance
