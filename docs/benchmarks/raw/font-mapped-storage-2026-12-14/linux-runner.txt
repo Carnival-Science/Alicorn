@@ -1,0 +1,107 @@
+#### copied
+app=0.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=NotoSansCJK-Regular.ttc
+  zh-hans  notdef=0 faces=NotoSansCJK-Regular.ttc
+  zh-hant  notdef=0 faces=NotoSansCJK-Regular.ttc
+  ko       notdef=0 faces=NotoSansCJK-Regular.ttc
+  ar       notdef=0 faces=DejaVuSans.ttf
+  emoji    notdef=1 faces=
+  arrows   notdef=0 faces=DejaVuSans.ttf
+  registry: 3 files, 3 faces, copied 19.63 MiB, rejections [.Unavailable = 0, .Unsupported_Format = 1, .File_Too_Large = 0, .Registry_Full = 0]
+app=0.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+app=8.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+app=12.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+app=90.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+app=120.00 MiB twemoji=true: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=5 ]
+  zh-hans  [120 orders: notdef=4 ]
+  ko       [120 orders: notdef=3 ]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+app=120.00 MiB twemoji=true role=UI
+  ja       notdef=5 faces=
+  zh-hans  notdef=4 faces=
+  ko       notdef=3 faces=
+  ar       notdef=0 faces=DejaVuSans.ttf
+  emoji    notdef=0 faces=app(2.57 MiB)
+  registry: 6 files, 3 faces, copied 123.62 MiB, rejections [.Unavailable = 0, .Unsupported_Format = 0, .File_Too_Large = 0, .Registry_Full = 4]
+#### mapped
+app=0.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=NotoSansCJK-Regular.ttc
+  zh-hans  notdef=0 faces=NotoSansCJK-Regular.ttc
+  zh-hant  notdef=0 faces=NotoSansCJK-Regular.ttc
+  ko       notdef=0 faces=NotoSansCJK-Regular.ttc
+  ar       notdef=0 faces=DejaVuSans.ttf
+  emoji    notdef=1 faces=
+  arrows   notdef=0 faces=DejaVuSans.ttf
+  registry: 3 files (1 mapped), 3 faces, copied 1.05 MiB, mapped 18.58 MiB, rejections [.Unavailable = 0, .Unsupported_Format = 1, .File_Too_Large = 0, .Registry_Full = 0]
+app=0.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+app=8.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+app=12.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=1 ]
+app=90.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+app=120.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  zh-hans  [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ko       [120 orders: notdef=0 NotoSansCJK-Regular.ttc]
+  ar       [120 orders: notdef=0 DejaVuSans.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+app=120.00 MiB twemoji=true role=UI
+  ja       notdef=0 faces=NotoSansCJK-Regular.ttc
+  zh-hans  notdef=0 faces=NotoSansCJK-Regular.ttc
+  ko       notdef=0 faces=NotoSansCJK-Regular.ttc
+  ar       notdef=0 faces=DejaVuSans.ttf
+  emoji    notdef=0 faces=app(2.57 MiB)
+  registry: 7 files (1 mapped), 4 faces, copied 123.62 MiB, mapped 18.58 MiB, rejections [.Unavailable = 0, .Unsupported_Format = 0, .File_Too_Large = 0, .Registry_Full = 0]
+#### memory
+windows=1 ja                 copied private=21.73MiB resident=23.14MiB | w0 ja first=20.81 [20.49..21.41]
+windows=1 ja                 mapped private=3.07MiB resident=6.39MiB | w0 ja first=5.58 [5.42..6.19]
+windows=1 ko                 copied private=21.44MiB resident=22.82MiB | w0 ko first=27.90 [27.61..28.90]
+windows=1 ko                 mapped private=2.78MiB resident=5.92MiB | w0 ko first=5.74 [5.57..6.03]
+windows=1 ja,zh-hans,ko,ar   copied private=21.73MiB resident=23.12MiB | w0 ja first=20.74 [20.39..20.90] | w0 zh-hans first=0.02 [0.01..0.02] | w0 ko first=0.01 [0.01..0.02] | w0 ar first=0.09 [0.09..0.10]
+windows=1 ja,zh-hans,ko,ar   mapped private=3.11MiB resident=7.63MiB | w0 ja first=5.56 [5.45..5.89] | w0 zh-hans first=0.02 [0.01..0.02] | w0 ko first=0.01 [0.01..0.02] | w0 ar first=0.09 [0.08..0.09]
+windows=2 ja                 copied private=60.71MiB resident=62.12MiB | w0 ja first=20.56 [20.33..21.18] | w1 ja first=17.92 [17.68..18.18]
+windows=2 ja                 mapped private=4.96MiB resident=10.21MiB | w0 ja first=5.70 [5.47..5.80] | w1 ja first=2.43 [2.28..2.50]
+windows=2 ko                 copied private=79.00MiB resident=80.40MiB | w0 ko first=28.29 [27.79..29.06] | w1 ko first=24.55 [23.13..25.88]
+windows=2 ko                 mapped private=4.67MiB resident=9.58MiB | w0 ko first=5.88 [5.57..5.98] | w1 ko first=2.55 [2.43..2.73]
+windows=2 ja,zh-hans,ko,ar   copied private=60.71MiB resident=62.10MiB | w0 ja first=20.53 [20.21..21.02] | w0 zh-hans first=0.02 [0.01..0.03] | w0 ko first=0.01 [0.01..0.01] | w0 ar first=0.09 [0.09..0.09] | w1 ja first=17.73 [17.51..17.98] | w1 zh-hans first=0.02 [0.02..0.02] | w1 ko first=0.01 [0.01..0.01] | w1 ar first=0.02 [0.02..0.02]
+windows=2 ja,zh-hans,ko,ar   mapped private=5.03MiB resident=12.64MiB | w0 ja first=5.63 [5.40..5.93] | w0 zh-hans first=0.01 [0.01..0.02] | w0 ko first=0.01 [0.01..0.01] | w0 ar first=0.09 [0.09..0.10] | w1 ja first=2.42 [2.31..2.60] | w1 zh-hans first=0.01 [0.01..0.02] | w1 ko first=0.01 [0.01..0.01] | w1 ar first=0.01 [0.01..0.01]

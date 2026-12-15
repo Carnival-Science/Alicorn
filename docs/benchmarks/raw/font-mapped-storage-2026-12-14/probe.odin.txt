@@ -1,0 +1,208 @@
+// Font registry budget probe. Shapes mixed-script text through the shipped
+// per-need resolver and reports what was registered, which face drew each
+// sample, what stayed .notdef and why.
+//
+//   budget seq  <appMiB> <twemoji 0|1> <ui|mono> ja,zh-hans,ko,...
+//   budget perm <appMiB> <twemoji 0|1> ja,zh-hans,ko,...
+#+feature dynamic-literals
+package budget
+
+import "core:fmt"
+import "core:time"
+import "core:os"
+import "core:path/filepath"
+import "core:slice"
+import "core:strconv"
+import "core:strings"
+import alicorn "alicorn:runtime"
+import fonts "alicorn:host/fonts"
+import emoji "alicorn:emoji"
+
+Sample :: struct { name, text: string }
+SAMPLES := [?]Sample{
+	{"ja", "日本語 かな"}, {"zh-hans", "简体中文"}, {"zh-hant", "繁體中文"}, {"ko", "한국어"},
+	{"ar", "سلام"}, {"emoji", "🎉"}, {"arrows", "→ × —"},
+}
+
+MiB :: 1024.0 * 1024.0
+
+sample_text :: proc(name: string) -> string {
+	for s in SAMPLES { if s.name == name { return s.text } }
+	fmt.panicf("unknown sample %s", name)
+}
+
+// A stand-in for an application-owned font: the bundled monospace face padded
+// with zeros, which parses like the original and occupies the requested bytes.
+load_app_font :: proc(rt: ^alicorn.Runtime, mib: f64) -> bool {
+	// Several files of at most 48 MiB, each distinct.
+	left := int(mib*MiB)
+	for index := 0; left > 0; index += 1 {
+		size := min(left, 48*1024*1024)
+		data := make([]u8, size, context.allocator)
+		defer delete(data)
+		copy(data, alicorn.DEFAULT_MONO_FONT_DATA)
+		data[size-1] = u8(index+1)
+		if alicorn.font_file_load_bytes(rt, data) == 0 { return false }
+		left -= size
+	}
+	return true
+}
+
+setup :: proc(rt: ^alicorn.Runtime, app_mib: f64, twemoji: bool) {
+	if !fonts.load_default_fonts(rt) { panic("fonts") }
+	// Stand in for another system UI language, which picks the preferred Han face.
+	if locale := os.get_env("PROBE_UI_LOCALE", context.temp_allocator); locale != "" {
+		list := fonts.platform_fallback_candidates(context.temp_allocator)
+		for &candidate in list {
+			if candidate.preferred_han && candidate.sample != "" { candidate.locale = locale }
+		}
+		if !fonts.arm_fallback_candidates(rt, list) { panic("arm") }
+	}
+	if !load_app_font(rt, app_mib) { fmt.println("  APP FONT REJECTED") }
+	if twemoji && !emoji.load_twemoji_fallback(rt) { fmt.println("  TWEMOJI REJECTED") }
+}
+
+candidate_name :: proc(candidate: ^fonts.Fallback_Candidate) -> string {
+	if candidate.sample != "" { return fmt.tprintf("sample:%s(%s)", candidate.sample, candidate.locale) }
+	if candidate.path == "" { return "(not found)" }
+	return filepath.base(candidate.path)
+}
+
+face_label :: proc(rt: ^alicorn.Runtime, id: alicorn.Font_Face_ID) -> string {
+	face, found := alicorn.text_engine_font_face(&rt.text_engine, id)
+	if !found { return "primary" }
+	state := (^fonts.Fallback_State)(rt.text_engine.system_fallback_context)
+	for &candidate in state.candidates {
+		if candidate.status == .Loaded && candidate.face == id { return candidate_name(&candidate) }
+	}
+	return fmt.tprintf("app(%.2f MiB)", f64(len(rt.text_engine.font_files[face.file].data))/MiB)
+}
+
+// Returns the notdef count and the sorted set of faces that drew the sample.
+shape :: proc(rt: ^alicorn.Runtime, text: string, role: alicorn.Font_Role) -> (notdef: int, faces: string) {
+	run, ok := alicorn.text_run_build(&rt.text_engine, text, 16, allocator=context.allocator, font_role=role)
+	if !ok { return -1, "shape failed" }
+	defer alicorn.text_run_destroy(&run)
+	labels := make([dynamic]string, context.temp_allocator)
+	for g in run.glyphs {
+		if g.glyph_id == 0 { notdef += 1; continue }
+		label := face_label(rt, g.font_face)
+		if label != "primary" && !slice.contains(labels[:], label) { append(&labels, label) }
+	}
+	slice.sort(labels[:])
+	return notdef, strings.join(labels[:], "+", context.temp_allocator)
+}
+
+report_registry :: proc(rt: ^alicorn.Runtime) {
+	stats := alicorn.font_registry_stats(rt)
+	fmt.printfln("  registry: %d files (%d mapped), %d faces, copied %.2f MiB, mapped %.2f MiB, rejections %v",
+		stats.files, stats.mapped_files, stats.faces, f64(stats.file_bytes)/MiB, f64(stats.mapped_bytes)/MiB, stats.rejections)
+}
+
+Outcome :: struct { notdef: int, faces: string }
+
+permute :: proc(names: []string, k: int, out: ^[dynamic][]string) {
+	if k == len(names) { append(out, slice.clone(names)); return }
+	for i in k..<len(names) {
+		names[k], names[i] = names[i], names[k]
+		permute(names, k+1, out)
+		names[k], names[i] = names[i], names[k]
+	}
+}
+
+main :: proc() {
+	mode := os.args[1]
+	if mode == "mem" { memory(os.args[2], strings.split(os.args[3], ",")); return }
+	app_mib, _ := strconv.parse_f64(os.args[2])
+	twemoji := os.args[3] == "1"
+	if mode == "seq" {
+		role := alicorn.Font_Role.Monospace if os.args[4] == "mono" else alicorn.Font_Role.UI
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 640, 480})
+		defer alicorn.destroy_runtime(&rt)
+		setup(&rt, app_mib, twemoji)
+		fmt.printfln("app=%.2f MiB twemoji=%v role=%v", app_mib, twemoji, role)
+		for name in strings.split(os.args[5], ",") {
+			notdef, faces := shape(&rt, sample_text(name), role)
+			fmt.printfln("  %-8s notdef=%d faces=%s", name, notdef, faces)
+		}
+		report_registry(&rt)
+		return
+	}
+	names := strings.split(os.args[4], ",")
+	orders := make([dynamic][]string)
+	permute(names, 0, &orders)
+	outcomes: map[string]map[Outcome]int
+	missing_orders := 0
+	for order in orders {
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 640, 480})
+		setup(&rt, app_mib, twemoji)
+		for name in order { shape(&rt, sample_text(name), .UI) }
+		any_missing := false
+		// Read every sample back once all have appeared: what the screen shows.
+		for name in names {
+			notdef, faces := shape(&rt, sample_text(name), .UI)
+			if notdef > 0 { any_missing = true }
+			per := outcomes[name]
+			per[Outcome{notdef, strings.clone(faces)}] += 1
+			outcomes[name] = per
+		}
+		if any_missing { missing_orders += 1 }
+		alicorn.destroy_runtime(&rt)
+		free_all(context.temp_allocator)
+	}
+	fmt.printfln("app=%.2f MiB twemoji=%v: %d arrival orders, %d leave something missing", app_mib, twemoji, len(orders), missing_orders)
+	for name in names {
+		fmt.printf("  %-8s", name)
+		for outcome, count in outcomes[name] { fmt.printf(" [%d orders: notdef=%d %s]", count, outcome.notdef, outcome.faces) }
+		fmt.println()
+	}
+}
+
+ms :: proc(t: time.Tick) -> f64 { return time.duration_milliseconds(time.tick_since(t)) }
+
+SECOND := map[string]string{
+	"ja" = "設定を開く ひらがな", "zh-hans" = "打开设置页面", "zh-hant" = "開啟設定頁面", "ko" = "설정 열기", "ar" = "افتح الإعدادات", "emoji" = "🎈🎊", "arrows" = "← ↑ ↓",
+}
+
+// Draws the glyphs, so the outlines a screen would need are paged in.
+raster :: proc(rt: ^alicorn.Runtime, text: string) {
+	run, ok := alicorn.text_run_build(&rt.text_engine, text, 34, allocator=context.allocator)
+	if !ok { return }
+	defer alicorn.text_run_destroy(&run)
+	for g in run.glyphs {
+		_, _, _ = alicorn.text_engine_glyph(&rt.text_engine, g.glyph_id, 34, font_source=g.font_source, face_id=g.font_face)
+	}
+}
+
+memory :: proc(window_count: string, names: []string) {
+	count, _ := strconv.parse_int(window_count)
+	runtimes := make([]alicorn.Runtime, count)
+	for &rt in runtimes {
+		rt = alicorn.new_runtime(alicorn.Rect{0, 0, 640, 480})
+		setup(&rt, 0, false)
+		shape(&rt, "Hello, Alicorn 123", .UI)
+	}
+	before := sample_memory()
+	for &rt, w in runtimes {
+		for name in names {
+			t := time.tick_now()
+			notdef, _ := shape(&rt, sample_text(name), .UI)
+			first := ms(t)
+			free_all(context.temp_allocator)
+			t = time.tick_now()
+			raster(&rt, sample_text(name))
+			drawn := ms(t)
+			t = time.tick_now()
+			shape(&rt, SECOND[name], .UI)
+			again := ms(t)
+			raster(&rt, SECOND[name])
+			free_all(context.temp_allocator)
+			fmt.printfln("use window=%d name=%s first=%.3f again=%.3f notdef=%d draw=%.3f", w, name, first, again, notdef, drawn)
+		}
+	}
+	after := sample_memory()
+	fmt.printfln("mem private=%d resident=%d registry=%d", after.private-before.private, after.resident-before.resident, runtimes[0].text_engine.font_file_bytes)
+	report_registry(&runtimes[0])
+	for &rt in runtimes { alicorn.destroy_runtime(&rt) }
+}
+

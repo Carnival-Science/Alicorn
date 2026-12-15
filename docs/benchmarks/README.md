@@ -38,6 +38,7 @@ tree row.** Do not compare its older numbers with newer ones; the
 | [#172 deferred fallback fonts](native-startup-deferred-fallback-windows-2026-11-22.md) | NO-GO as a default: saves about 118 ms, then stalls on first use |
 | [#233 per-need fallback fonts](font-fallback-per-need-2026-12-14.md) | Adopted: one face at the text that needs it; CJK and Arabic on macOS and Linux |
 | [Font registry budget](font-registry-budget-2026-12-14.md) | Investigation: eager load drops Korean and emoji on Windows; map system fonts |
+| [Mapped system fonts](font-mapped-storage-2026-12-14.md) | Adopted: system fonts mapped; 2–3 MiB private for four scripts |
 | [Native hello, macOS](native-hello-macos.md) | Idle, memory and binary size |
 | [Native and dogfood apps, Windows](native-dogfood-windows.md) | Idle, startup and short application runs |
 

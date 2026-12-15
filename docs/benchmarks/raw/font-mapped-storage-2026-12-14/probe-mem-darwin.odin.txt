@@ -1,0 +1,17 @@
+package budget
+
+import "core:sys/posix"
+
+foreign import libproc "system:proc"
+foreign libproc {
+	proc_pid_rusage :: proc "c" (pid: i32, flavor: i32, buffer: rawptr) -> i32 ---
+}
+
+Memory :: struct { private, resident: int }
+
+// private is the physical footprint Activity Monitor reports.
+sample_memory :: proc() -> Memory {
+	info: struct { uuid: [16]u8, fields: [18]u64 }
+	assert(proc_pid_rusage(i32(posix.getpid()), 2, &info) == 0)
+	return {private=int(info.fields[7]), resident=int(info.fields[6])}
+}

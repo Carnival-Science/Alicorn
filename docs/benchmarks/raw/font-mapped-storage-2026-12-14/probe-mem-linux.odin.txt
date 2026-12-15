@@ -1,0 +1,22 @@
+package budget
+
+import "core:os"
+import "core:strconv"
+import "core:strings"
+
+Memory :: struct { private, resident: int }
+
+// private is Private_Dirty: pages the kernel cannot drop or share.
+sample_memory :: proc() -> (result: Memory) {
+	data, err := os.read_entire_file_from_path("/proc/self/smaps_rollup", context.temp_allocator)
+	assert(err == nil)
+	text := string(data)
+	for line in strings.split_lines_iterator(&text) {
+		parts := strings.fields(line, context.temp_allocator)
+		if len(parts) < 2 { continue }
+		value, _ := strconv.parse_int(parts[1])
+		if parts[0] == "Rss:" { result.resident = value*1024 }
+		if parts[0] == "Private_Dirty:" { result.private = value*1024 }
+	}
+	return
+}
