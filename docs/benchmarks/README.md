@@ -39,6 +39,7 @@ tree row.** Do not compare its older numbers with newer ones; the
 | [#233 per-need fallback fonts](font-fallback-per-need-2026-12-14.md) | Adopted: one face at the text that needs it; CJK and Arabic on macOS and Linux |
 | [Font registry budget](font-registry-budget-2026-12-14.md) | Investigation: eager load drops Korean and emoji on Windows; map system fonts |
 | [Mapped system fonts](font-mapped-storage-2026-12-14.md) | Adopted: system fonts mapped; 2–3 MiB private for four scripts |
+| [Per-need fonts acceptance](font-acceptance-2026-12-14.md) | #233: warm first use p95 under 13 ms; cold Linux 118 ms |
 | [Native hello, macOS](native-hello-macos.md) | Idle, memory and binary size |
 | [Native and dogfood apps, Windows](native-dogfood-windows.md) | Idle, startup and short application runs |
 

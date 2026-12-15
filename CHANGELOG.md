@@ -20,6 +20,10 @@ changelogs.
 
 ### Changed
 
+- **The native host's `deferred_system_fonts_enabled` result field reads 0 for
+  `--eager-system-fonts`.** It read 1 on macOS and Linux, where eager loading also
+  installs the on-demand resolver.
+
 - **Installed system fonts are mapped, not copied.** Their pages are shared and
   no longer count against the registry's copy budget, so application fonts and
   the platform faces stop competing for it. Application bytes and other files are

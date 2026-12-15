@@ -208,5 +208,5 @@ native_run_application :: proc(
 	if !solid_ok { fail("application solid rectangle pipeline initialization failed") }
 	defer native_solid_destroy(&solid_renderer)
 	startup.renderers_make_ns = native_startup_elapsed_ns(renderers_start)
-	run_application_loop(window, device, &rt, &text_renderer, &surface_renderer, &solid_renderer, &metrics, application, smoke, input_debug, string(selected_driver), validation_timeout_seconds=validation_timeout_seconds, native_menu=&native_menu, startup=startup, startup_origin=startup_origin_tick, fallback_probe=fallback_probe)
+	run_application_loop(window, device, &rt, &text_renderer, &surface_renderer, &solid_renderer, &metrics, application, smoke, input_debug, string(selected_driver), validation_timeout_seconds=validation_timeout_seconds, native_menu=&native_menu, startup=startup, startup_origin=startup_origin_tick, fallback_probe=fallback_probe, eager_system_fonts=eager_system_fonts)
 }

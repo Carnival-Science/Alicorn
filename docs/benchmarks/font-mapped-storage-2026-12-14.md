@@ -75,6 +75,12 @@ is the median physical footprint of those runs.
 | Scratchpad | 46.9 → 2.9 | 60.3 → 7.9 | 95.2 → 72.4 MiB |
 | Punks | 22.9 → 6.9 | 59.0 → 8.5 | 113.1 → 90.1 MiB |
 
+The time covers reading the face and shaping the text, not drawing it. The copied
+median is not stable between sessions (Hello measured 54.5 ms in the
+[acceptance run](font-acceptance-2026-12-14.md)), so use the p95 and not a
+speedup factor. On macOS the emoji never resolves, so these rows time Japanese
+plus a failed emoji lookup.
+
 The mapped p95 is under 9 ms in all three apps, inside one 60 Hz frame; only
 Punks is over one 120 Hz frame. The load average was 3 to 5.
 
@@ -97,8 +103,7 @@ overlap between the arms in every app.
 
 ## Not measured
 
-- A cold file cache, which needs a reboot or `purge`.
-- GPU memory apart from the total footprint; macOS memory is unified.
-- The application comparison on Windows or Linux, physical Windows and Linux
-  desktops, and input through a real IME.
+- Anything the [acceptance run](font-acceptance-2026-12-14.md) lists as not
+  measured: cold caches other than Linux, physical Windows and Linux desktops,
+  and input through a real IME.
 - A system font replaced by an operating system update while mapped.
