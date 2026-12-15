@@ -824,6 +824,7 @@ checker verifies only the mutation scopes the application explicitly reports.
 | `Image_Handle` / `Image_Load_Error` | Identify a retained image resource and report bounded decode failures. |
 | `font_load_bytes` / `font_load_italic_bytes` / `font_load_fallback_bytes` | Install app-owned `.UI` or `.Monospace` fonts; the host keeps defaults for faces not supplied. Use registered families for `.Display`. |
 | `font_file_load_bytes` / `font_face_load` | Register a bounded, Runtime-owned SFNT/TTC file and parse one face by collection index, returning stable `Font_File_ID` / `Font_Face_ID` values. |
+| `font_registry_stats` / `font_report_rejection` | Read registry use and rejection counts by reason; a host reports a platform font it could not read. Each rejection is also a `.Font_Diagnostic` trace event. |
 | `Font_Family` / `font_family_register` | Register an immutable family from a regular face, optional authentic italic/oblique faces, and an ordered fallback slice. The Runtime copies fallback IDs and owns all font resources until destruction. Family fallbacks precede role fallbacks; `.Display` inherits host `.UI` fallbacks. |
 | `Style_Theme.font_families` | Bind a registered family to `.UI`, `.Monospace`, or `.Display`. Unbound roles keep their existing built-in font behavior; `.Display` defaults to `.UI`. |
 | `font_face_add_fallback` | Append a registered face to a built-in role's ordered fallback stack; a candidate must cover every non-ignorable scalar in an extended grapheme cluster, and only unresolved retained runs for that role are reshaped. |

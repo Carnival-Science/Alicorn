@@ -4,8 +4,8 @@ The published site is <https://alicorn.carnival.science/>. It is maintained in
 [alicorn-website](https://github.com/Carnival-Science/alicorn-website), with
 component pages synced from AliKit at a pinned revision.
 
-The current release is [v0.2.5](../CHANGELOG.md#025---2026-12-13). Read its
-[upgrade notes](migrations/v0.2.5.md) before moving from v0.2.4. `master` may be
+The current release is [v0.2.6](../CHANGELOG.md#026---2026-12-14). Read the
+[v0.2.5 upgrade notes](migrations/v0.2.5.md) before moving from v0.2.4. `master` may be
 ahead of the release.
 
 ## Build an application

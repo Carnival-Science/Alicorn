@@ -223,3 +223,27 @@ test_hosted_and_reference_initialization_choose_the_same_face :: proc(t: ^testin
 		hosted_glyph.font_source == reference_glyph.font_source,
 		"hosted and reference initialization must resolve the same face and glyph")
 }
+
+// The eager stack is larger than one maximum file. Korean and emoji are the
+// last faces it registers, so they were the ones a 64 MiB total left out.
+@(test)
+test_windows_eager_fallbacks_cover_korean_and_emoji :: proc(t: ^testing.T) {
+	when ODIN_OS == .Windows {
+		if !os.exists("C:/Windows/Fonts/malgun.ttf") || !os.exists("C:/Windows/Fonts/seguiemj.ttf") { return }
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 120})
+		defer alicorn.destroy_runtime(&rt)
+		testing.expect(t, load_default_fonts(&rt), "eager font initialization should succeed")
+
+		for sample in ([]string{"日本語", "简体中文", "繁體中文", "한국어", "🎉"}) {
+			run, ok := alicorn.text_run_build(&rt.text_engine, sample, 20, allocator=context.allocator)
+			defer if ok { alicorn.text_run_destroy(&run) }
+			testing.expectf(t, ok && len(run.glyphs) > 0, "%q should shape", sample)
+			for glyph in run.glyphs {
+				testing.expectf(t, glyph.glyph_id != 0, "%q should not shape to .notdef", sample)
+			}
+		}
+		stats := alicorn.font_registry_stats(&rt)
+		testing.expectf(t, stats.rejections[.Registry_Full] == 0,
+			"the platform stack must fit the registry; it holds %d bytes", stats.file_bytes)
+	}
+}

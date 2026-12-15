@@ -65,12 +65,22 @@ load_optional_fallback_font :: proc(
 	path: string,
 	required_codepoints: []rune = nil,
 ) -> bool {
-	if !os.exists(path) { return false }
+	if !os.exists(path) {
+		alicorn.font_report_rejection(rt, .Unavailable, path)
+		return false
+	}
 	data, err := os.read_entire_file_from_path(path, context.allocator)
-	if err != nil { return false }
+	if err != nil {
+		alicorn.font_report_rejection(rt, .Unavailable, path)
+		return false
+	}
 	defer delete(data)
 	if len(required_codepoints) > 0 && !font_data_covers(data, required_codepoints) { return false }
-	return alicorn.text_engine_load_fallback_font_role(&rt.text_engine, role, data)
+	if !alicorn.text_engine_load_fallback_font_role(&rt.text_engine, role, data) {
+		alicorn.font_report_rejection(rt, .Unsupported_Format, path)
+		return false
+	}
+	return true
 }
 
 // load_system_fallback_fonts resolves the bounded platform fallback stack:

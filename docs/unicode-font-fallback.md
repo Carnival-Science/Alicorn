@@ -6,8 +6,9 @@ Applications register fonts through Alicorn's Runtime-owned font-file and face
 registry. `font_file_load_bytes` copies and deduplicates SFNT/TTC bytes;
 `font_face_load` retains a stable `Font_Face_ID` and a stable-address Runa face
 for the Runtime lifetime. Each text role can hold an ordered list of these
-faces. Registry storage is bounded to 64 MiB, 64 unique files, and 32 faces per
-Runtime.
+faces. Registry storage is bounded to 128 MiB (64 MiB for one file), 64 unique
+files, and 32 faces per Runtime. `font_registry_stats` reports use and why any
+font was rejected.
 
 Runa chooses a single face for each extended grapheme cluster. A candidate must
 have cmap entries for each non-ignorable scalar in that cluster; combining

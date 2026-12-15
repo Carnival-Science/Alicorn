@@ -217,9 +217,10 @@ win32_dwrite_locale_reading_direction :: proc(locale: string) -> i32 {
 	return 0 // DWRITE_READING_DIRECTION_LEFT_TO_RIGHT
 }
 
-win32_dwrite_load_face_bytes :: proc(fallback: rawptr, sample: string, locale_name: string) -> (data: []u8, face_index: int, ok: bool) {
+win32_dwrite_load_face_bytes :: proc(fallback: rawptr, sample: string, locale_name: string) -> (data: []u8, face_index: int, rejection: alicorn.Font_Rejection, ok: bool) {
 	text := win32_dwrite_utf16(sample)
 	locale := win32_dwrite_utf16_locale(locale_name)
+	rejection = .Unavailable
 	if len(text) == 0 { return }
 	source_vtable := [?]rawptr{
 		transmute(rawptr)win32_dwrite_source_query_interface,
@@ -247,6 +248,7 @@ win32_dwrite_load_face_bytes :: proc(fallback: rawptr, sample: string, locale_na
 	// non-unit DirectWrite mappings rather than silently producing incorrect
 	// glyph size and line metrics.
 	if scale < 0.999 || scale > 1.001 {
+		rejection = .Unsupported_Format
 		win32_dwrite_release(mapped_font)
 		return
 	}
@@ -266,7 +268,11 @@ win32_dwrite_load_face_bytes :: proc(fallback: rawptr, sample: string, locale_na
 	// cannot be registered by Runa's current face loader. Query the count first
 	// as required by IDWriteFontFace::GetFiles, then accept exactly one file.
 	file_count: u32
-	if !win32_dwrite_succeeded(get_files(font_face, &file_count, nil)) || file_count != 1 { return }
+	if !win32_dwrite_succeeded(get_files(font_face, &file_count, nil)) { return }
+	if file_count != 1 {
+		rejection = .Unsupported_Format
+		return
+	}
 	file: rawptr
 	requested_file_count := u32(1)
 	if !win32_dwrite_succeeded(get_files(font_face, &requested_file_count, &file)) || file == nil {
@@ -305,7 +311,11 @@ win32_dwrite_load_face_bytes :: proc(fallback: rawptr, sample: string, locale_na
 	defer { win32_dwrite_release(stream) }
 	get_size := transmute(Win32_DWrite_Stream_Get_Size)(win32_dwrite_method(stream, 5))
 	file_size: u64
-	if !win32_dwrite_succeeded(get_size(stream, &file_size)) || file_size == 0 || file_size > u64(alicorn.FONT_FACE_FILE_BYTE_LIMIT) { return }
+	if !win32_dwrite_succeeded(get_size(stream, &file_size)) || file_size == 0 { return }
+	if file_size > u64(alicorn.FONT_FACE_FILE_BYTE_LIMIT) {
+		rejection = .File_Too_Large
+		return
+	}
 	read_fragment := transmute(Win32_DWrite_Stream_Read_Fragment)(win32_dwrite_method(stream, 3))
 	fragment: ^u8
 	fragment_context: rawptr
@@ -318,7 +328,7 @@ win32_dwrite_load_face_bytes :: proc(fallback: rawptr, sample: string, locale_na
 		release_fragment(stream, fragment_context)
 	}
 	data = make([]u8, int(file_size), context.temp_allocator)
-	if data == nil { return {}, face_index, false }
+	if data == nil { return }
 	fragment_bytes := cast([^]u8)fragment
 	for index in 0..<len(data) { data[index] = fragment_bytes[index] }
 	ok = true
@@ -340,8 +350,11 @@ load_directwrite_fallback_faces :: proc(rt: ^alicorn.Runtime) -> int {
 	defer { win32_dwrite_release(fallback) }
 	loaded_faces := 0
 	for sample in win32_dwrite_localized_samples() {
-	font_bytes, face_index, ok := win32_dwrite_load_face_bytes(fallback, sample.text, sample.locale)
-		if !ok { continue }
+		font_bytes, face_index, rejection, ok := win32_dwrite_load_face_bytes(fallback, sample.text, sample.locale)
+		if !ok {
+			alicorn.font_report_rejection(rt, rejection, sample.locale)
+			continue
+		}
 		file := alicorn.font_file_load_bytes(rt, font_bytes)
 		delete(font_bytes, context.temp_allocator)
 		if file == 0 { continue }

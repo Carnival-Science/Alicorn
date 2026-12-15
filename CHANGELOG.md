@@ -4,6 +4,26 @@ All notable Alicorn releases are recorded here. The project release notes are
 consolidated in this file; vendored components retain their own upstream
 changelogs.
 
+## [0.2.6] - 2026-12-14
+
+A corrective release for v0.2.5. Source compatible; no migration is needed.
+
+Compare: [v0.2.5...v0.2.6](https://github.com/Carnival-Science/Alicorn/compare/v0.2.5...v0.2.6).
+
+### Fixed
+
+- **Korean and emoji render on Windows.** The fallback fonts need more than the
+  font registry's 64 MiB, so the last ones, Korean and color emoji, were silently
+  left out. The total is now 128 MiB; one file is still limited to 64 MiB. Only
+  fonts that are registered use memory, so these two now add about 25 MiB.
+
+### Added
+
+- **A rejected font says why.** `alicorn.font_registry_stats(rt)` counts
+  rejections as unavailable, unsupported format, file too large or registry
+  full, and each records a `.Font_Diagnostic` trace event. `Trace_Kind` gains
+  that member.
+
 ## [0.2.5] - 2026-12-13
 
 Alicorn is an experimental native GUI runtime for Odin. v0.2.5 is an authoring
