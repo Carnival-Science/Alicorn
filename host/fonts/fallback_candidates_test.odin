@@ -145,7 +145,7 @@ test_per_need_asks_once_about_uncovered_text :: proc(t: ^testing.T) {
 	testing.expect(t, glyphs == 1 && notdef == 1 && requests == 1 && rt.text_engine.system_fallback_requests == 1,
 		"a cluster nothing covers stays .notdef and is asked about once")
 	testing.expect(t, alicorn.text_engine_registered_font_face_count(&rt.text_engine) == 0 &&
-		state.candidates[1].probed && state.candidates[1].data == nil && state.candidates[2].data == nil,
+		state.candidates[1].probed && state.candidates[1].bytes.data == nil && state.candidates[2].bytes.data == nil,
 		"a face that does not cover the text must not be retained")
 	testing.expect(t, state.candidates[0].status == .Unavailable,
 		"a missing face is recorded so it is not probed again")
@@ -416,7 +416,7 @@ test_per_need_stops_at_a_preferred_face_that_covers_the_cluster :: proc(t: ^test
 	_, notdef, _ := test_shape(&rt, TEST_CJK_BLOCK_GLYPH)
 	state := test_state(&rt)
 	testing.expect(t, notdef == 0 && state.candidates[0].status == .Loaded &&
-		state.candidates[1].status == .Unprobed && state.candidates[1].data == nil,
+		state.candidates[1].status == .Unprobed && state.candidates[1].bytes.data == nil,
 		"the later face is neither loaded nor held once an earlier one draws the cluster")
 }
 

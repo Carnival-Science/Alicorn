@@ -11,10 +11,14 @@ import runa "../third_party/Runa"
 FONT_WEIGHT_AXIS_TAG :: runa.Axis_Tag(0x77676874)
 // FONT_FACE_FILE_BYTE_LIMIT bounds one font file.
 FONT_FACE_FILE_BYTE_LIMIT :: 64 * 1024 * 1024
-// FONT_REGISTRY_BYTE_LIMIT bounds all files the registry retains together. Only
-// registered fonts use memory. The eager Windows fallback stack needs about
-// 80 MiB, so this is larger than the per-file limit.
+// FONT_REGISTRY_BYTE_LIMIT bounds the copies the registry owns. Only registered
+// fonts use memory. The eager Windows fallback stack needs about 80 MiB, so this
+// is larger than the per-file limit.
 FONT_REGISTRY_BYTE_LIMIT :: 128 * 1024 * 1024
+// FONT_REGISTRY_MAPPED_BYTE_LIMIT bounds the files the registry holds as
+// read-only mappings. Their pages are file-backed, so they do not count against
+// the copied limit. Both kinds count against FONT_FILE_COUNT_LIMIT.
+FONT_REGISTRY_MAPPED_BYTE_LIMIT :: 512 * 1024 * 1024
 FONT_FILE_COUNT_LIMIT :: 64
 FONT_FACE_COUNT_LIMIT :: 32
 
@@ -41,11 +45,19 @@ Font_Rejection_Note :: struct {
 // Font_Registry_Stats reports registry use and every rejection since the
 // Runtime was created.
 Font_Registry_Stats :: struct {
-	file_bytes: int,
-	files:      int,
-	faces:      int,
-	rejections: [Font_Rejection]u32,
+	// Bytes of the copies the registry owns.
+	file_bytes:   int,
+	// Bytes of the files it holds as mappings.
+	mapped_bytes: int,
+	// Registered files of both kinds, and how many of them are mappings.
+	files:        int,
+	mapped_files: int,
+	faces:        int,
+	rejections:   [Font_Rejection]u32,
 }
+
+// Font_Bytes_Release frees the bytes of a file the registry did not copy.
+Font_Bytes_Release :: proc(data: []u8)
 
 // Font_File_ID identifies one Runtime-owned copy of a font file. Multiple
 // collection faces can reference the same backing bytes.
@@ -150,6 +162,8 @@ Text_Engine :: struct {
 	platform_fallback_start: [3]int,
 	platform_fallback_ranks: [3][dynamic]u8,
 	font_file_bytes:      int,
+	font_mapped_bytes:    int,
+	font_mapped_files:    int,
 	font_rejections:      [Font_Rejection]u32,
 	font_rejection_notes: [dynamic]Font_Rejection_Note,
 	next_font_file_id:    u32,
@@ -162,6 +176,9 @@ Text_Engine :: struct {
 Text_Font_File :: struct {
 	id: Font_File_ID,
 	data: []u8,
+	// Set for a file the registry did not copy, along with the source it names.
+	release: Font_Bytes_Release,
+	source:  string,
 }
 
 Text_Font_Face :: struct {
@@ -422,7 +439,9 @@ text_engine_font_file_register :: proc(engine: ^Text_Engine, data: []u8) -> (id:
 	// cost several times more than reading it.
 	for existing in engine.font_file_order {
 		file, found := engine.font_files[existing]
-		if found && file != nil && len(file.data) == len(data) && mem.compare(file.data, data) == 0 {
+		// A mapped file is not a match: bytes an application supplied stay in a
+		// copy the registry owns.
+		if found && file != nil && file.release == nil && len(file.data) == len(data) && mem.compare(file.data, data) == 0 {
 			return existing, {}, false
 		}
 	}
@@ -442,6 +461,41 @@ text_engine_font_file_register :: proc(engine: ^Text_Engine, data: []u8) -> (id:
 	engine.font_files[new_id] = file
 	append(&engine.font_file_order, new_id)
 	engine.font_file_bytes += len(copy_data)
+	return new_id, {}, false
+}
+
+// text_engine_font_file_adopt registers bytes without copying them, for a host
+// that maps an installed font file. The engine takes ownership: it calls release
+// exactly once, before returning when it does not keep the bytes and otherwise
+// when it is destroyed. The bytes must not change until then. source names the
+// mapped file, so that a second mapping of it reuses the first.
+text_engine_font_file_adopt :: proc(engine: ^Text_Engine, data: []u8, source: string, release: Font_Bytes_Release) -> (id: Font_File_ID, rejection: Font_Rejection, rejected: bool) {
+	if release == nil { return }
+	kept := false
+	defer if !kept { release(data) }
+	if engine == nil || len(data) == 0 { return }
+	if len(data) > FONT_FACE_FILE_BYTE_LIMIT { return 0, .File_Too_Large, true }
+	for existing in engine.font_file_order {
+		file, found := engine.font_files[existing]
+		if !found || file == nil { continue }
+		if file.release != nil {
+			if source != "" && file.source == source { return existing, {}, false }
+		} else if len(file.data) == len(data) && mem.compare(file.data, data) == 0 {
+			return existing, {}, false
+		}
+	}
+	if len(data) > FONT_REGISTRY_MAPPED_BYTE_LIMIT-engine.font_mapped_bytes || len(engine.font_file_order) >= FONT_FILE_COUNT_LIMIT { return 0, .Registry_Full, true }
+	if !text_font_bytes_parse(data, engine.allocator) { return 0, .Unsupported_Format, true }
+	new_id := text_engine_allocate_font_file_id(engine)
+	if new_id == 0 { return }
+	file := new(Text_Font_File, allocator=engine.allocator)
+	if file == nil { return }
+	file^ = Text_Font_File{id=new_id, data=data, release=release, source=owned_with_allocator(source, engine.allocator)}
+	engine.font_files[new_id] = file
+	append(&engine.font_file_order, new_id)
+	engine.font_mapped_bytes += len(data)
+	engine.font_mapped_files += 1
+	kept = true
 	return new_id, {}, false
 }
 
@@ -1192,7 +1246,12 @@ text_engine_destroy :: proc(engine: ^Text_Engine) {
 	}
 	for id in engine.font_file_order {
 		if file, found := engine.font_files[id]; found && file != nil {
-			delete(file.data, engine.allocator)
+			if file.release != nil {
+				file.release(file.data)
+				if len(file.source) > 0 { delete(file.source, engine.allocator) }
+			} else {
+				delete(file.data, engine.allocator)
+			}
 			free(file, allocator=engine.allocator)
 		}
 	}

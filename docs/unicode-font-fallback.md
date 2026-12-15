@@ -6,9 +6,40 @@ Applications register fonts through Alicorn's Runtime-owned font-file and face
 registry. `font_file_load_bytes` copies and deduplicates SFNT/TTC bytes;
 `font_face_load` retains a stable `Font_Face_ID` and a stable-address Runa face
 for the Runtime lifetime. Each text role can hold an ordered list of these
-faces. Registry storage is bounded to 128 MiB (64 MiB for one file), 64 unique
-files, and 32 faces per Runtime. `font_registry_stats` reports use and why any
-font was rejected.
+faces. A Runtime holds at most 64 files and 32 faces, one file of at most
+64 MiB, 128 MiB of copies and 512 MiB of mappings. `font_registry_stats` reports
+use and why any font was rejected.
+
+### How font files are held
+
+| Source | Storage |
+| --- | --- |
+| Installed system font | Mapped read-only |
+| Bytes from the application (`font_file_load_bytes`, `alicorn:emoji`) | Copied |
+| Any other font file a host reads | Copied |
+| Bundled faces and `font_load_bytes` role fonts | Copied |
+| Browser | Bundled faces only |
+
+A mapped file's pages belong to the file cache: they are not private memory,
+every Runtime and process that maps the file shares them, and they are read in
+only as they are used. A mapping is not a snapshot, so only files the system
+manages are mapped:
+
+- macOS: under `/System/Library/`.
+- Windows: under the Windows font directory. Per-user fonts are copied.
+- Linux: under `/usr/share/fonts/` or `/nix/store/`.
+
+On macOS and Linux the resolved file must also be owned by the superuser and
+writable by nobody else; some container images ship world-writable fonts, which
+are therefore copied. Truncating a mapped file there faults the process on
+its next read; package managers replace fonts by renaming over them, which
+leaves the old mapping intact. Windows refuses to truncate or delete a mapped
+file, so a system font cannot be removed while an application that drew with it
+is running.
+
+A custom host that maps a file itself registers it with
+`text_engine_font_file_adopt`, which calls the host's release proc when the
+Runtime is destroyed.
 
 Runa chooses a single face for each extended grapheme cluster. A candidate must
 have cmap entries for each non-ignorable scalar in that cluster; combining
@@ -79,11 +110,6 @@ whose first screen is known to need them can pay at startup instead by calling
 `load_system_fallback_fonts(rt)` from `on_initialize`, or by passing `.Eager` to
 `load_default_fonts` in its own host.
 
-**Known problem on Windows:** that eager set is larger than the registry's 64 MiB
-limit, so some faces are silently left out (Korean and emoji on the runner that
-was measured). Per-need loading is not affected for the platform faces alone. See
-the [budget investigation](benchmarks/font-registry-budget-2026-12-14.md).
-
 On Windows the mapping accepts only DirectWrite local-file loaders;
 remote/cloud-backed mappings are skipped so copying a face cannot trigger a
 synchronous font download. Mappings whose DirectWrite em scale is not 1 are also
@@ -108,9 +134,6 @@ general resolver for arbitrary later scripts or document languages.
   Color Emoji, cannot be drawn and is passed over for the next emoji family.
 - Other scripts, such as Hebrew, Thai and Devanagari, have no platform face on
   macOS or Linux unless the general face covers them.
-- The registry's 64 MiB is shared with application fonts. The macOS faces take
-  about 53 MiB when every script appears, leaving about 11 MiB; a face that does
-  not fit is not retried, and its text renders as `.notdef`.
 
 ## Optional deterministic color emoji
 

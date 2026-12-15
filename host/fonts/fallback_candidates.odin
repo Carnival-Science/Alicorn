@@ -15,7 +15,6 @@
 package alicorn_host_fonts
 
 import "core:mem"
-import "core:os"
 import "core:slice"
 import "core:strings"
 import "core:unicode/utf8"
@@ -95,8 +94,8 @@ Fallback_Candidate :: struct {
 	// without reading the file again.
 	ranges:        [dynamic][2]rune,
 	probed:        bool,
-	// Bytes read by a probe that matched, held until the face is registered.
-	data:          []u8,
+	// The file a probe matched, held until the face is registered.
+	bytes:         Font_Bytes,
 	// Platform handle of a sample candidate's mapped font, or why there is none.
 	native:        rawptr,
 	rejection:     alicorn.Font_Rejection,
@@ -232,7 +231,7 @@ release_system_fallbacks :: proc(ctx: rawptr) {
 		delete(candidate.serves, allocator)
 		delete(candidate.query.codepoints, allocator)
 		delete(candidate.ranges)
-		delete(candidate.data, allocator)
+		close_font_bytes(&candidate.bytes, allocator)
 	}
 	delete(state.candidates)
 	free(state, allocator=allocator)
@@ -309,8 +308,8 @@ fallback_find_path :: proc(state: ^Fallback_State, candidate: ^Fallback_Candidat
 	candidate.face_index = face_index
 }
 
-// fallback_probe_file reads a face once to learn its coverage. The bytes are
-// kept only when the face covers the cluster that prompted the probe.
+// fallback_probe_file opens a face once to learn its coverage. It stays open
+// only when the face covers the cluster that prompted the probe.
 @(private)
 fallback_probe_file :: proc(state: ^Fallback_State, engine: ^alicorn.Text_Engine, candidate: ^Fallback_Candidate, cluster: string) {
 	allocator := state.allocator
@@ -323,11 +322,12 @@ fallback_probe_file :: proc(state: ^Fallback_State, engine: ^alicorn.Text_Engine
 			return
 		}
 	}
-	data, err := os.read_entire_file_from_path(candidate.path, allocator)
-	if err != nil {
+	bytes, ok := open_font_bytes(candidate.path, allocator)
+	if !ok {
 		fallback_reject(engine, candidate, .Unavailable)
 		return
 	}
+	data := bytes.data
 	font, font_err := runa.font_load_face(data, candidate.face_index, allocator)
 	// A bitmap color face keeps placeholder outlines that would draw as boxes.
 	if font_err == .None {
@@ -338,7 +338,7 @@ fallback_probe_file :: proc(state: ^Fallback_State, engine: ^alicorn.Text_Engine
 		}
 	}
 	if font_err != .None {
-		delete(data, allocator)
+		close_font_bytes(&bytes, allocator)
 		fallback_reject(engine, candidate, .Unsupported_Format)
 		return
 	}
@@ -346,9 +346,9 @@ fallback_probe_file :: proc(state: ^Fallback_State, engine: ^alicorn.Text_Engine
 	runa.font_destroy(&font)
 	slice.sort_by(candidate.ranges[:], proc(a, b: [2]rune) -> bool { return a[0] < b[0] })
 	if fallback_ranges_cover(candidate.ranges[:], cluster) {
-		candidate.data = data
+		candidate.bytes = bytes
 	} else {
-		delete(data, allocator)
+		close_font_bytes(&bytes, allocator)
 	}
 }
 
@@ -398,24 +398,21 @@ fallback_load :: proc(state: ^Fallback_State, engine: ^alicorn.Text_Engine, cand
 	rejected := false
 	if candidate.sample != "" {
 		when ODIN_OS == .Windows {
-			data, index, read_rejection, ok := windows_fallback_bytes(candidate)
+			bytes, index, read_rejection, ok := windows_fallback_bytes(candidate, allocator)
 			rejection = read_rejection
 			if ok {
-				file, rejection, rejected = alicorn.text_engine_font_file_register(engine, data)
+				file, rejection, rejected = register_font_bytes(engine, &bytes, allocator)
 				face_index = index
-				delete(data, context.temp_allocator)
 			}
 		}
 	} else {
-		if candidate.data == nil {
+		if candidate.bytes.data == nil {
 			fallback_find_path(state, candidate)
-			data, err := os.read_entire_file_from_path(candidate.path, allocator)
-			if err == nil { candidate.data = data }
+			bytes, ok := open_font_bytes(candidate.path, allocator)
+			if ok { candidate.bytes = bytes }
 		}
-		if candidate.data != nil {
-			file, rejection, rejected = alicorn.text_engine_font_file_register(engine, candidate.data)
-			delete(candidate.data, allocator)
-			candidate.data = nil
+		if candidate.bytes.data != nil {
+			file, rejection, rejected = register_font_bytes(engine, &candidate.bytes, allocator)
 		}
 	}
 	face := alicorn.text_engine_font_face_load(engine, file, face_index) if file != 0 else 0
@@ -469,8 +466,7 @@ resolve_system_fallback :: proc(
 				// one is not needed yet. A pan-CJK font covers Hangul this way.
 				if !color_only && first.status == .Loaded && request.role in first.roles &&
 				   fallback_covers(state, engine, &first, request.cluster) {
-					delete(candidate.data, state.allocator)
-					candidate.data = nil
+					close_font_bytes(&candidate.bytes, state.allocator)
 					return
 				}
 			}

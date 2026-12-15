@@ -212,8 +212,8 @@ font_rejections_trace :: proc(rt: ^Runtime) {
 	if len(engine.font_rejection_notes) == 0 { return }
 	for note in engine.font_rejection_notes {
 		record_trace(rt, .Font_Diagnostic, 0, fmt.tprintf(
-			"font rejected (%v): %s; registry holds %d of %d bytes in %d files and %d faces",
-			note.rejection, note.detail, engine.font_file_bytes, FONT_REGISTRY_BYTE_LIMIT,
+			"font rejected (%v): %s; registry holds %d copied and %d mapped bytes in %d files and %d faces",
+			note.rejection, note.detail, engine.font_file_bytes, engine.font_mapped_bytes,
 			len(engine.font_file_order), len(engine.font_face_order)))
 		if len(note.detail) > 0 { delete(note.detail, engine.allocator) }
 	}
@@ -225,7 +225,8 @@ font_registry_stats :: proc(rt: ^Runtime) -> Font_Registry_Stats {
 	if rt == nil { return {} }
 	engine := &rt.text_engine
 	return Font_Registry_Stats{
-		file_bytes=engine.font_file_bytes, files=len(engine.font_file_order),
+		file_bytes=engine.font_file_bytes, mapped_bytes=engine.font_mapped_bytes,
+		files=len(engine.font_file_order), mapped_files=engine.font_mapped_files,
 		faces=len(engine.font_face_order), rejections=engine.font_rejections,
 	}
 }

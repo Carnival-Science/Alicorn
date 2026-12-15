@@ -8,6 +8,10 @@ changelogs.
 
 ### Added
 
+- **A custom host can register a mapped font file** with
+  `text_engine_font_file_adopt`. `Font_Registry_Stats` reports mapped bytes and
+  files apart from copies.
+
 - **Chinese, Japanese, Korean and Arabic text renders on macOS and Linux.** It
   showed `.notdef` boxes before. Each face is read only when text needs it, so
   startup is unchanged. macOS uses fixed system fonts and Linux asks Fontconfig.
@@ -16,6 +20,11 @@ changelogs.
 
 ### Changed
 
+- **Installed system fonts are mapped, not copied.** Their pages are shared and
+  no longer count against the registry's copy budget, so application fonts and
+  the platform faces stop competing for it. Application bytes and other files are
+  still copied. See
+  [how font files are held](docs/unicode-font-fallback.md#how-font-files-are-held).
 - **Desktop hosts read a fallback font only when text needs it**
   ([#233](https://github.com/Carnival-Science/Alicorn/issues/233)). Startup no
   longer reads the system stack. The first text that needs a face loads only that
@@ -34,7 +43,7 @@ changelogs.
 - An application that wants the whole stack at startup, as before, calls
   `load_system_fallback_fonts(rt)` (`alicorn:host/fonts`) from `on_initialize`.
   On macOS and Linux that now includes the Chinese, Japanese, Korean and Arabic
-  faces, about 53 MiB on macOS.
+  faces.
 - `load_default_fonts` takes `System_Fallbacks` (`.Per_Need`, the default, or
   `.Eager`) in place of the `defer_system_fallbacks` flag.
   `arm_deferred_system_fallbacks` is now `arm_system_fallbacks`, and
