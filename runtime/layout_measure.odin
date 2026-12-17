@@ -199,7 +199,7 @@ layout_node_uses_content_width :: proc(rt: ^Runtime, node: ^Node) -> bool {
 		(node.style.direction != .Column && node.style.direction != .Row) { return false }
 	parent, found := rt.nodes[node.parent]
 	if !found || parent == nil || node.parent == 0 { return false }
-	return layout_node_uses_content_width(rt, parent)
+	return parent.scroll_content_width_auto || layout_node_uses_content_width(rt, parent)
 }
 
 // layout_measure_content_width returns a content-width container's natural
@@ -1018,7 +1018,7 @@ layout_measure_retained_replay_constraints :: proc(rt: ^Runtime, node: ^Node, re
 	// container's own width, so its retained width is content-derived too.
 	// Replay the authored request, as the content-width pass makes it; the
 	// container then resizes from the new natural width (#276).
-	if layout_node_uses_content_width(rt, parent) {
+	if parent.scroll_content_width_auto || layout_node_uses_content_width(rt, parent) {
 		replay.width = layout_axis_constraint_normalize(node.style.min_width, node.style.max_width)
 		return replay
 	}
@@ -1074,7 +1074,15 @@ layout_measure_retained_dirty_nodes :: proc(rt: ^Runtime) {
 			continue
 		}
 		old_result := state.result
-		_ = layout_measure_node(rt, node, layout_measure_retained_replay_constraints(rt, node, state.cache_key.constraints))
+		constraints := layout_measure_retained_replay_constraints(rt, node, state.cache_key.constraints)
+		// A previously wrapped run must not hide a change in natural extent.
+		natural := false
+		if rt.content_width_declared && constraints.width.unbounded_max && node_has_text_product(node.kind, node.button_presentation) {
+			if parent, ok := rt.nodes[node.parent]; ok {
+				natural = parent.scroll_content_width_auto || layout_node_uses_content_width(rt, parent)
+			}
+		}
+		_ = layout_measure_node(rt, node, constraints, force_unbounded_text_shape=natural)
 		state = rt.measure_states[id]
 		changed_axes := layout_measure_changed_axes(old_result, state.result)
 		if changed_axes == {} {

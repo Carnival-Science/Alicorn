@@ -73,21 +73,36 @@ a Scroll Region.
 | --- | --- | --- |
 | M0 | Set overflow, sizing, compatibility, identity, and state rules | Complete in this decision |
 | M1 | Vertical overflow on Columns; lexical/explicit parity, semantics, dynamic identity, sizing, and focus behavior | Implemented; full Windows suite and example builds pass |
-| M2 | Measure natural horizontal content width; define finite constraints, grow, stretch, padding, gaps, and text wrapping | Not started |
+| M2 | Measure natural horizontal content width; define finite constraints, grow, stretch, padding, gaps, and text wrapping | Implemented in horizontal Scroll Regions |
 | M3 | Add horizontal and both-axis scrolling to Rows and Columns; make scrollbar measurement converge deterministically | Not started |
 | M4 | Add Panel overflow while preserving its surface, shape, material, backdrop, and identity | Not started |
 | M5 | Compatibility and performance acceptance across ordinary, nested, and scrolling layouts; independent consumer dogfood | Not started |
 
 ## Open engineering questions
 
-Horizontal scrolling needs intrinsic width measurement without treating an
-unbounded axis as infinite grow space. Both-axis scrolling needs a precise text
+Both-axis scrolling needs a precise text
 wrapping rule and deterministic scrollbar convergence. Panel overflow must keep
 the existing surface as the paint owner without adding a hidden wrapper that
 changes descendant identity. These are gates for their phases, not reasons to
 delay the vertical Column slice.
 
-## Evidence
+## M2 implementation and evidence
+
+The [horizontal Scroll Region](../reference.md#collections-and-panes) reuses
+fit-content width measurement. Layout measures children at their authored
+constraints, then allocates against the larger of the viewport and natural
+extent. This keeps growth finite and viewport sizing independent. M3 still
+owns the public Row and Column scroll modes and their fit-height policy.
+
+On Windows amd64 with Odin dev-2026-12-nightly 709b1cf, 706 runtime tests
+passed. The nested Row measured 211 units inside a 150-unit viewport.
+Removing a text width cap initially left a stale wrapped width of 89.66.
+Replaying natural measurement restored 438.99. A settled repeat added zero
+measure executions and zero shape requests. Node and Description stayed at
+2,024 and 728 bytes respectively. See
+[the regression fixtures](../../runtime/auto_scroll_width_test.odin).
+
+## M1 evidence
 
 The vertical implementation reuses `scroll_region_begin` and the retained
 scroll layout, input, focus, and semantic paths. Regression tests cover legacy

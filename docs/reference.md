@@ -1645,6 +1645,30 @@ diagnostics) remain non-hard; this contract does not promote them.
   described as retained children; Alicorn measures those children at the
   assigned width and derives the scroll extent (including text wrapping). Keep
   an explicit `content_height` for virtualized or otherwise unrealized content.
+  For a horizontal viewport with fixed or allocated height, use
+  `axes=.Horizontal, content_width_auto=true` with a Row or Column style.
+  A Row sums natural widths and gaps. A Column takes the widest child.
+  Padding reduces the viewport once. Positioned children do not contribute.
+  Text uses its single-line width unless bounded by an authored width or
+  maximum. Row growers start at measured widths and share surplus.
+  Stretch fills the larger of viewport and content widths within child bounds.
+  Percentages still require a definite parent and use its inner width.
+  Combining automatic width with a nonzero `content_width`, automatic height
+  or another axis mode reports an error. The opening handle uses the previous
+  extent (zero initially). Read `scroll_region_state` after layout for current
+  geometry. Keep explicit extents for unrealized content.
+
+  ```odin
+  strip := alicorn.scroll_region_begin(ctx, key="tools", axes=.Horizontal,
+      content_width_auto=true, focusable=true,
+      style=ui.layout_style(.Row, height=56, gap=8, clip=true))
+  if strip.id != 0 {
+      ui.button(ctx, "Open project")
+      ui.button(ctx, "Export selection")
+      alicorn.scroll_region_end(ctx)
+  }
+  ```
+
   Set `focusable=true` to enable keyboard scrolling: arrows move by one line,
   Page Up/Down move by one viewport, and Home/End jump to the content bounds.
   `scroll_region_begin(..., focus_visual=.Content)` opts one region out of the

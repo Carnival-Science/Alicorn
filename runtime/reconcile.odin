@@ -177,7 +177,7 @@ description_hash :: proc(
 	h = hash_mix(h, u64(transmute(u32)d.scroll_offset_y))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_offset_x))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_content_height))
-	h = hash_mix(h, u64(d.scroll_content_height_auto ? 1 : 0))
+	h = hash_mix(h, u64(d.scroll_content_height_auto ? 1 : 0) | u64(d.scroll_content_width_auto ? 2 : 0))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_viewport_height))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_line_height))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_content_width))
@@ -298,7 +298,7 @@ layout_hash :: proc(d: Description) -> u64 {
 	// reserved viewport and its descendant clipping, so they are layout inputs.
 	h = hash_mix(h, u64(transmute(u32)d.scroll_content_width))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_content_height))
-	h = hash_mix(h, u64(d.scroll_content_height_auto ? 1 : 0))
+	h = hash_mix(h, u64(d.scroll_content_height_auto ? 1 : 0) | u64(d.scroll_content_width_auto ? 2 : 0))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_viewport_width))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_viewport_height))
 	h = hash_mix(h, u64(d.scroll_axes))
@@ -571,7 +571,7 @@ copy_node_description :: proc(
 	node.style = d.style
 	// One-way: once any description declares a content-width container, the
 	// content-width rules are live for this Runtime (layout_node_uses_content_width).
-	if layout_size_is_fit_content(d.style.width) { rt.content_width_declared = true }
+	if d.scroll_content_width_auto || layout_size_is_fit_content(d.style.width) { rt.content_width_declared = true }
 	node.grid_row = d.grid_row
 	node.grid_column = d.grid_column
 	node.grid_row_span = d.grid_row_span
@@ -689,6 +689,7 @@ copy_node_description :: proc(
 	node.layout_scroll_offset_x = d.layout_scroll_offset_x
 	node.scroll_content_height = d.scroll_content_height
 	node.scroll_content_height_auto = d.scroll_content_height_auto
+	node.scroll_content_width_auto = d.scroll_content_width_auto
 	node.scroll_viewport_height = d.scroll_viewport_height
 	node.scroll_line_height = d.scroll_line_height
 	node.scroll_content_width = d.scroll_content_width
@@ -909,6 +910,7 @@ description_matches_retained :: proc(
 	   node.surface_dpi_scale != d.surface_dpi_scale { return false }
 	if node.scroll_offset_y != d.scroll_offset_y || node.scroll_offset_x != d.scroll_offset_x ||
 	   node.scroll_content_height_auto != d.scroll_content_height_auto ||
+	   node.scroll_content_width_auto != d.scroll_content_width_auto ||
 	   node.scroll_content_height != d.scroll_content_height ||
 	   node.scroll_viewport_height != d.scroll_viewport_height ||
 	   node.scroll_line_height != d.scroll_line_height ||
