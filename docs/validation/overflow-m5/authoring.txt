@@ -1,0 +1,71 @@
+## authoring-1.txt
+cold auto false ns 15370000 alloc 32207 bytes 32042022 measure 0 layout 8001
+scroll auto false p50_ns 1062500 p95_ns 1524700 p99_ns 2163500 alloc 1201 bytes 3882136 measure 0 layout 720 shapes 0
+cold auto true ns 18533200 alloc 40207 bytes 32739022 measure 7000 layout 8001
+scroll auto true p50_ns 1092200 p95_ns 1456200 p99_ns 2351300 alloc 1841 bytes 3955736 measure 560 layout 720 shapes 0
+
+## authoring-2.txt
+cold auto true ns 18979200 alloc 40207 bytes 32739022 measure 7000 layout 8001
+scroll auto true p50_ns 1088300 p95_ns 1411700 p99_ns 2210200 alloc 1841 bytes 3955736 measure 560 layout 720 shapes 0
+cold auto false ns 13217600 alloc 32207 bytes 32042022 measure 0 layout 8001
+scroll auto false p50_ns 1035500 p95_ns 1359300 p99_ns 1922700 alloc 1201 bytes 3882136 measure 0 layout 720 shapes 0
+
+## authoring-3.txt
+cold auto false ns 14205400 alloc 32207 bytes 32042022 measure 0 layout 8001
+scroll auto false p50_ns 1055300 p95_ns 1453000 p99_ns 1942500 alloc 1201 bytes 3882136 measure 0 layout 720 shapes 0
+cold auto true ns 18047100 alloc 40207 bytes 32739022 measure 7000 layout 8001
+scroll auto true p50_ns 1089600 p95_ns 1714700 p99_ns 2127200 alloc 1841 bytes 3955736 measure 560 layout 720 shapes 0
+
+## authoring-4.txt
+cold auto true ns 18255100 alloc 40207 bytes 32739022 measure 7000 layout 8001
+scroll auto true p50_ns 1106200 p95_ns 1523500 p99_ns 2101800 alloc 1841 bytes 3955736 measure 560 layout 720 shapes 0
+cold auto false ns 14105900 alloc 32207 bytes 32042022 measure 0 layout 8001
+scroll auto false p50_ns 1071000 p95_ns 1396500 p99_ns 2262600 alloc 1201 bytes 3882136 measure 0 layout 720 shapes 0
+
+## authoring-5.txt
+cold auto false ns 15748000 alloc 32207 bytes 32042022 measure 0 layout 8001
+scroll auto false p50_ns 1048300 p95_ns 1459100 p99_ns 2541500 alloc 1201 bytes 3882136 measure 0 layout 720 shapes 0
+cold auto true ns 18785800 alloc 40207 bytes 32739022 measure 7000 layout 8001
+scroll auto true p50_ns 1095300 p95_ns 1665900 p99_ns 2045900 alloc 1841 bytes 3955736 measure 560 layout 720 shapes 0
+
+## authoring-6.txt
+cold auto true ns 19289100 alloc 40207 bytes 32739022 measure 7000 layout 8001
+scroll auto true p50_ns 1075300 p95_ns 1420200 p99_ns 2189400 alloc 1841 bytes 3955736 measure 560 layout 720 shapes 0
+cold auto false ns 14706200 alloc 32207 bytes 32042022 measure 0 layout 8001
+scroll auto false p50_ns 1093000 p95_ns 1513300 p99_ns 2284600 alloc 1201 bytes 3882136 measure 0 layout 720 shapes 0
+
+## authoring-7.txt
+cold auto false ns 13323800 alloc 32207 bytes 32042022 measure 0 layout 8001
+scroll auto false p50_ns 1040800 p95_ns 1224700 p99_ns 2008300 alloc 1201 bytes 3882136 measure 0 layout 720 shapes 0
+cold auto true ns 17804500 alloc 40207 bytes 32739022 measure 7000 layout 8001
+scroll auto true p50_ns 1210200 p95_ns 1820400 p99_ns 2458400 alloc 1841 bytes 3955736 measure 560 layout 720 shapes 0
+
+## authoring-8.txt
+cold auto true ns 17849700 alloc 40207 bytes 32739022 measure 7000 layout 8001
+scroll auto true p50_ns 1061100 p95_ns 1360000 p99_ns 2174900 alloc 1841 bytes 3955736 measure 560 layout 720 shapes 0
+cold auto false ns 13337000 alloc 32207 bytes 32042022 measure 0 layout 8001
+scroll auto false p50_ns 1031200 p95_ns 1375000 p99_ns 2151600 alloc 1201 bytes 3882136 measure 0 layout 720 shapes 0
+
+## authoring-9.txt
+cold auto false ns 15257400 alloc 32207 bytes 32042022 measure 0 layout 8001
+scroll auto false p50_ns 1023100 p95_ns 1583100 p99_ns 2874700 alloc 1201 bytes 3882136 measure 0 layout 720 shapes 0
+cold auto true ns 17303600 alloc 40207 bytes 32739022 measure 7000 layout 8001
+scroll auto true p50_ns 1089500 p95_ns 1342100 p99_ns 1904300 alloc 1841 bytes 3955736 measure 560 layout 720 shapes 0
+
+## authoring-10.txt
+cold auto true ns 18547000 alloc 40207 bytes 32739022 measure 7000 layout 8001
+scroll auto true p50_ns 1073100 p95_ns 1573700 p99_ns 2348100 alloc 1841 bytes 3955736 measure 560 layout 720 shapes 0
+cold auto false ns 14341600 alloc 32207 bytes 32042022 measure 0 layout 8001
+scroll auto false p50_ns 1423400 p95_ns 2386000 p99_ns 2541900 alloc 1201 bytes 3882136 measure 0 layout 720 shapes 0
+
+## authoring-11.txt
+cold auto false ns 14813500 alloc 32207 bytes 32042022 measure 0 layout 8001
+scroll auto false p50_ns 1511000 p95_ns 2125200 p99_ns 2716700 alloc 1201 bytes 3882136 measure 0 layout 720 shapes 0
+cold auto true ns 18671900 alloc 40207 bytes 32739022 measure 7000 layout 8001
+scroll auto true p50_ns 1180100 p95_ns 2204700 p99_ns 2547600 alloc 1841 bytes 3955736 measure 560 layout 720 shapes 0
+
+## authoring-12.txt
+cold auto true ns 20568800 alloc 40207 bytes 32739022 measure 7000 layout 8001
+scroll auto true p50_ns 1723600 p95_ns 2254000 p99_ns 2805400 alloc 1841 bytes 3955736 measure 560 layout 720 shapes 0
+cold auto false ns 14356200 alloc 32207 bytes 32042022 measure 0 layout 8001
+scroll auto false p50_ns 1228400 p95_ns 1752300 p99_ns 2500500 alloc 1201 bytes 3882136 measure 0 layout 720 shapes 0

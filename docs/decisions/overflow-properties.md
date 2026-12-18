@@ -73,6 +73,11 @@ a Scroll Region.
 | M4 | Add Panel overflow while preserving its surface, shape, material, backdrop, and identity | Implemented |
 | M5 | Compatibility and performance acceptance across ordinary, nested, and scrolling layouts; independent consumer dogfood | Not started |
 
+## M5 Windows validation update
+
+[Detailed Windows results](../validation/overflow-m5-windows.md) identify a
+rounded-panel clipping blocker. M5 remains open.
+
 ## M5 preliminary Windows baseline
 
 On Windows, baseline master c0dc9cdf and candidate f8dde72 ran the full

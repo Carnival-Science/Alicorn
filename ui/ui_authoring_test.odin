@@ -1033,3 +1033,31 @@ test_panel_overflow_keeps_surface_and_children :: proc(t: ^testing.T) {
 	testing.expect(t, id == id2 && child == child2)
 	testing.expect_value(t, rt.nodes[id].scroll_offset_y, f32(0))
 }
+
+@(test)
+test_panel_all_overflow_modes :: proc(t: ^testing.T) {
+	for mode in ( [6]Overflow{.Default, .Visible, .Clip, .Scroll_X, .Scroll_Y, .Scroll_Both} ) {
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 120, 100})
+		ctx, _ := alicorn.begin_frame(&rt)
+		alicorn.container_begin(&ctx, .Root, key="root", style=alicorn.layout_style(.Column))
+		id: Node_ID
+		if panel(&ctx, key="panel", height=80, radius=12, overflow=mode) {
+			id = current_container(&ctx)
+			alicorn.container_begin(&ctx, .Container, key="wide", style=alicorn.layout_style(width=200, height=160))
+			alicorn.container_end(&ctx)
+		}
+		alicorn.container_end(&ctx)
+		alicorn.end_frame(&ctx)
+		if !testing.expect(t, id != 0 && !rt.hard_error) { alicorn.destroy_runtime(&rt); return }
+		n := rt.nodes[id]
+		scroll := mode == .Scroll_X || mode == .Scroll_Y || mode == .Scroll_Both
+		testing.expect_value(t, n.has_semantic_surface, true)
+		testing.expect_value(t, n.kind == .Scroll_Region, scroll)
+		testing.expect_value(t, n.style.clip, mode != .Default && mode != .Visible)
+		if scroll {
+			testing.expect_value(t, n.scrollbar_horizontal_visible, mode == .Scroll_X || mode == .Scroll_Both)
+			testing.expect_value(t, n.scrollbar_vertical_visible, mode == .Scroll_Y || mode == .Scroll_Both)
+		}
+		alicorn.destroy_runtime(&rt)
+	}
+}

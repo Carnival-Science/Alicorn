@@ -34,7 +34,7 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 	defer alicorn.style_environment_pop(ctx, scope)
 	if ui.column(ctx, grow=1, padding=16, gap=12, clip=true) {
 		ui.text(ctx, "Recording review", size=22, text_style={overflow=.Wrap})
-		if ui.scroll_column(ctx, "Recording details", key="review-scroll", gap=12) {
+		if ui.column(ctx, key="review-scroll", height=-1, grow=1, gap=12, label="Recording details", overflow=.Scroll_Y) {
 			if ui.panel(ctx, key="status", padding=14, gap=8) {
 				ui.text(ctx, "Room microphone", size=18, text_style={overflow=.Wrap})
 				ui.text(ctx, STATUS if !app.removed else "Removed from the review queue",
