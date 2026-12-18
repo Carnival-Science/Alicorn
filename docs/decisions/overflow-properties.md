@@ -73,6 +73,21 @@ a Scroll Region.
 | M4 | Add Panel overflow while preserving its surface, shape, material, backdrop, and identity | Implemented |
 | M5 | Compatibility and performance acceptance across ordinary, nested, and scrolling layouts; independent consumer dogfood | Not started |
 
+## M5 preliminary Windows baseline
+
+On Windows, baseline master c0dc9cdf and candidate f8dde72 ran the full
+`tools/test.ps1` suite with Odin dev-2026-12-nightly 709b1cf and the same
+AliKit checkout. Both passed. The ten reported leak entries match by size,
+allocation site and count across the two runs. These include three allocations
+from SDL diagnostics totaling 320 KiB, six capture JSON allocations totaling
+73 bytes, and one 215-byte builder allocation. They remain unresolved.
+
+Both headless 10,000-node idle runs reported zero allocations, layout visits
+and GPU submissions over 10,000 unchanged frames. The runs overlapped, so
+their wall-clock timings are not comparable. This check does not establish
+performance parity for active layout, resizing or scrolling. M5 remains open
+for the requested controlled benchmarks, visual and consumer validation.
+
 ## M4 implementation
 
 Panels keep their existing semantic surface and child parent. Enabling overflow
