@@ -985,3 +985,51 @@ test_explicit_keys_preserve_identity_through_a_shared_wrapper_and_reorder :: pro
 		rt.nodes[second_id].label == "Second" && rt.nodes[second_id].paint_value == 1,
 		"explicit data keys must survive the same helper call site being reordered")
 }
+
+@(test)
+test_panel_overflow_keeps_surface_and_children :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0,0,160,140})
+	defer alicorn.destroy_runtime(&rt)
+	describe := proc(rt: ^alicorn.Runtime, mode: Overflow, explicit: bool) -> (alicorn.Node_ID, alicorn.Node_ID) {
+		alicorn.invalidate_root(rt, "panel overflow")
+		ctx, _ := alicorn.begin_frame(rt)
+		alicorn.container_begin(&ctx, .Root, key="root", style=alicorn.layout_style(.Column))
+		child := proc(ctx: ^UI) -> Node_ID {
+			id := alicorn.container_begin(ctx, .Container, key="child", style=alicorn.layout_style(width=210, height=180))
+			alicorn.container_end(ctx)
+			return id
+		}
+		id, child_id: Node_ID
+		if explicit {
+			scope, ok := panel_begin(&ctx, key="panel", height=100, padding=8, radius=12, overflow=mode, loc=OVERFLOW_COLUMN_SITE)
+			if ok { id = scope.node; child_id = child(&ctx) }
+			panel_end(&ctx, scope)
+		} else if panel(&ctx, key="panel", height=100, padding=8, radius=12, overflow=mode, loc=OVERFLOW_COLUMN_SITE) {
+			id = current_container(&ctx)
+			child_id = child(&ctx)
+		}
+		alicorn.container_end(&ctx)
+		alicorn.end_frame(&ctx)
+		return id, child_id
+	}
+	id, child := describe(&rt, .Scroll_Both, false)
+	if !testing.expect(t, id != 0 && child != 0 && !rt.hard_error) { return }
+	n := rt.nodes[id]
+	testing.expect(t, n.kind == .Scroll_Region && n.has_semantic_surface && len(n.children) == 1)
+	surface, found := rt.semantic_surfaces[id]
+	testing.expect(t, found && surface.shape.kind == .Rounded_Rectangle && surface.shape.corner_radius == 12)
+	testing.expect_value(t, n.scroll_content_width, f32(210))
+	testing.expect_value(t, n.scroll_content_height, f32(180))
+	testing.expect(t, n.scrollbar_horizontal_visible && n.scrollbar_vertical_visible)
+	_ = alicorn.scroll_region_set_offset(&rt, id, 30)
+	_ = alicorn.scroll_region_set_offset_x(&rt, id, 20)
+	id2, child2 := describe(&rt, .Scroll_Y, true)
+	testing.expect(t, id == id2 && child == child2)
+	testing.expect_value(t, rt.nodes[id].scroll_offset_y, f32(30))
+	testing.expect_value(t, rt.nodes[id].scroll_offset_x, f32(0))
+	id2, child2 = describe(&rt, .Visible, false)
+	testing.expect(t, id == id2 && child == child2 && rt.nodes[id].kind == .Container && rt.nodes[id].has_semantic_surface)
+	id2, child2 = describe(&rt, .Scroll_Both, true)
+	testing.expect(t, id == id2 && child == child2)
+	testing.expect_value(t, rt.nodes[id].scroll_offset_y, f32(0))
+}

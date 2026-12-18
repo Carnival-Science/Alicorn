@@ -1601,7 +1601,7 @@ diagnostics) remain non-hard; this contract does not promote them.
 
 ## Collections and panes
 
-- `ui.row`, `ui.column`, `ui.row_begin` and `ui.column_begin` accept
+- `ui.row`, `ui.column`, `ui.panel` and their begin/end forms accept
   `overflow: ui.Overflow` and typed `sizing`. `.Default` preserves `clip`,
   `.Visible` permits overflow and `.Clip` clips. Combining `clip=true` with
   `.Visible` is an error. `.Scroll_X`, `.Scroll_Y` and `.Scroll_Both` create

@@ -95,7 +95,7 @@ the horizontal bar when needed. With fixed dimensions, bars take space
 inside the viewport and can cause each other to appear in the same frame.
 
 The legacy `clip=true` conflicts with `.Visible` and is redundant with
-`.Clip` or any scroll mode. Panels still use `clip`. See the
+`.Clip` or any scroll mode. Panels also accept `overflow` and keep their surface while their contents scroll. See the
 [overflow decision and phase tracker](decisions/overflow-properties.md).
 
 ## Fill the space left over with grow

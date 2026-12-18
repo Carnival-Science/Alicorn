@@ -564,6 +564,7 @@ lexical_panel_end :: proc(
 	_physical_height: f32,
 	_backdrop_effect: alicorn.Backdrop_Effect,
 	_corner_radii: Surface_Corner_Radii,
+	_overflow: Overflow,
 	opened: bool,
 ) {
 	if opened { alicorn.surface_end(ui) }
@@ -592,14 +593,19 @@ panel_open :: #force_inline proc(
 	physical_height: f32,
 	backdrop_effect: alicorn.Backdrop_Effect,
 	corner_radii: Surface_Corner_Radii,
+	overflow: Overflow,
 ) -> Node_ID {
+	if clip && overflow == .Visible {
+		flow_overflow_error(ui, loc, "clip=true cannot be combined with overflow=.Visible")
+		return 0
+	}
 	resolved_shape := shape
 	if !alicorn.surface_corner_radii_is_zero(corner_radii) {
 		resolved_shape = alicorn.surface_shape_rounded_corners(corner_radii)
 	} else if radius != 0 {
 		resolved_shape = alicorn.Surface_Shape{kind=.Rounded_Rectangle, corner_radius=radius}
 	}
-	style := alicorn.layout_style(.Column, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip)
+	style := alicorn.layout_style(.Column, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip || overflow == .Clip || overflow == .Scroll_X || overflow == .Scroll_Y || overflow == .Scroll_Both)
 	defaults := alicorn.layout_style(.Column, width=-1, height=alicorn.LAYOUT_SIZE_FIT_CONTENT)
 	resolved_style, valid := resolve_sizing_for_ui(ui, style, sizing, defaults, loc)
 	if !valid { return 0 }
@@ -618,6 +624,13 @@ panel_open :: #force_inline proc(
 		label=label,
 		loc=loc,
 	)
+	if id != 0 && (overflow == .Scroll_X || overflow == .Scroll_Y || overflow == .Scroll_Both) {
+		axes := alicorn.Scroll_Axes.Both
+		if overflow == .Scroll_X { axes = .Horizontal }
+		if overflow == .Scroll_Y { axes = .Vertical }
+		alicorn.surface_scroll_enable(ui, id, axes)
+		_ = alicorn.semantic_description(ui, .Scroll_View, label, actions=alicorn.semantic_actions_add({}, .Focus))
+	}
 	if id != 0 && sizing.width.kind == .Percentage {
 		alicorn.layout_percent_width_register(ui, id, sizing.width.value)
 	}
@@ -658,9 +671,10 @@ panel :: proc(
 	physical_height: f32 = 0,
 	backdrop_effect: alicorn.Backdrop_Effect = alicorn.BACKDROP_NONE,
 	corner_radii: Surface_Corner_Radii = {},
+	overflow: Overflow = .Default,
 ) -> bool {
 	return panel_open(ui, key, width, height, grow, padding, gap, align, justify, clip, fill, radius, stroke,
-		loc, label, sizing, shape, material, physical_height, backdrop_effect, corner_radii) != 0
+		loc, label, sizing, shape, material, physical_height, backdrop_effect, corner_radii, overflow) != 0
 }
 
 // box is a leaf surface. size sets both axes; an explicitly supplied width or

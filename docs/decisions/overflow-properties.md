@@ -1,7 +1,7 @@
 # Decision: overflow as a container property
 
 Date: 2026-12-14  
-Status: implemented for Rows and Columns
+Status: implemented for Rows, Columns and Panels
 
 ## Intent
 
@@ -70,8 +70,20 @@ a Scroll Region.
 | M1 | Vertical overflow on Columns; lexical/explicit parity, semantics, dynamic identity, sizing, and focus behavior | Implemented; full Windows suite and example builds pass |
 | M2 | Measure natural horizontal content width; define finite constraints, grow, stretch, padding, gaps, and text wrapping | Implemented in horizontal Scroll Regions |
 | M3 | Add horizontal and both-axis scrolling to Rows and Columns; make scrollbar measurement converge deterministically | Implemented for both scope forms |
-| M4 | Add Panel overflow while preserving its surface, shape, material, backdrop, and identity | Not started |
+| M4 | Add Panel overflow while preserving its surface, shape, material, backdrop, and identity | Implemented |
 | M5 | Compatibility and performance acceptance across ordinary, nested, and scrolling layouts; independent consumer dogfood | Not started |
+
+## M4 implementation
+
+Panels keep their existing semantic surface and child parent. Enabling overflow
+configures that same retained owner as a Scroll Region after opening the surface.
+The surface recipe remains attached to the owner for painting. No wrapper is
+created. The existing scroll layout, input routing and scrollbar code handle
+the contents. Disabling scrolling restores the ordinary container.
+
+The panel regression checks lexical and explicit scopes, rounded surface
+metadata, child identity, both scrollbars and offset preservation across modes.
+Native visual and performance acceptance remains in M5.
 
 ## M3 implementation and evidence
 

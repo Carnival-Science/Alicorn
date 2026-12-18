@@ -332,3 +332,30 @@ semantic_surface_refresh_top_edge_gaps :: proc(rt: ^Runtime) {
 		}
 	}
 }
+
+// Enable scrolling on an already opened surface. The surface remains the
+// paint owner and the parent of its children throughout overflow changes.
+surface_scroll_enable :: proc(ui: ^UI, id: Node_ID, axes: Scroll_Axes) {
+	if ui == nil || ui.runtime == nil || id == 0 { return }
+	rt := ui.runtime
+	last := len(rt.pending)-1
+	if last < 0 || rt.pending[last].kind != .Description || rt.pending[last].description.id != id { return }
+	d := &rt.pending[last].description
+	d.kind = .Scroll_Region
+	d.focusable = true
+	d.style.clip = true
+	d.scroll_axes = axes
+	d.scrollbar_policy = .Auto
+	d.scroll_content_width_auto = axes != .Vertical
+	d.scroll_content_height_auto = axes != .Horizontal
+	d.scroll_line_height = 24
+	d.scroll_line_width = 24
+	if previous, ok := rt.nodes[id]; ok && previous.kind == .Scroll_Region {
+		d.scroll_content_width = previous.scroll_content_width if d.scroll_content_width_auto else 0
+		d.scroll_content_height = previous.scroll_content_height if d.scroll_content_height_auto else 0
+		d.scroll_offset_x = previous.scroll_offset_x if axes != .Vertical else 0
+		d.scroll_offset_y = previous.scroll_offset_y if axes != .Horizontal else 0
+		d.layout_scroll_offset_x = d.scroll_offset_x
+		d.layout_scroll_offset_y = d.scroll_offset_y
+	}
+}
