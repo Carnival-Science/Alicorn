@@ -151,6 +151,13 @@ layout_size_is_fit_content :: proc(value: f32) -> bool {
 	return value == LAYOUT_SIZE_FIT_CONTENT
 }
 
+// Horizontal-only flow still needs the height of its children when fitting
+// the viewport. A declared logical height stays authoritative.
+scroll_measures_flow_height :: proc(node: ^Node) -> bool {
+	return node.kind == .Scroll_Region && (node.scroll_content_height_auto ||
+		(node.scroll_content_width_auto && node.scroll_content_height == 0))
+}
+
 layout_node_has_content_height :: proc(node: ^Node) -> bool {
 	if node == nil || node.adaptive_owner { return false }
 	if node.kind == .Scroll_Region && node.scroll_content_height_auto { return true }
@@ -299,10 +306,10 @@ layout_measure_content_signature_walk :: proc(rt: ^Runtime, node: ^Node, content
 	h := hash_mix(1469598103934665603, node.layout_hash)
 	h = hash_mix(h, u64(node.kind))
 	h = hash_mix(h, u64(transmute(u32)node.scroll_content_height))
-	h = hash_mix(h, u64(node.scroll_content_height_auto ? 1 : 0))
+	h = hash_mix(h, u64(node.scroll_content_height_auto ? 1 : 0) | u64(node.scroll_content_width_auto ? 2 : 0))
 	// Scroll regions measure their declared logical extent, not the currently
 	// realized virtual rows. Scrolling therefore does not perturb this key.
-	if node.kind == .Scroll_Region && !node.scroll_content_height_auto { return h }
+	if node.kind == .Scroll_Region && !scroll_measures_flow_height(node) { return h }
 	for child_id in node.children {
 		rt.stats.measure_signature_children_examined += 1
 		child, ok := rt.nodes[child_id]
@@ -455,12 +462,12 @@ layout_content_add_units :: proc(total: i64, amount: Layout_Unit) -> i64 {
 layout_measure_content_height :: proc(rt: ^Runtime, node: ^Node, constraints: Layout_Constraints) -> Layout_Unit {
 	if rt == nil || node == nil { return 0 }
 	content_constraints := constraints
-	if node.kind == .Scroll_Region && !node.scroll_content_height_auto {
+	if node.kind == .Scroll_Region && !scroll_measures_flow_height(node) {
 		outer := layout_unit_extent(node.scroll_content_height+2*maxf(node.style.padding, 0))
 		style_constraint := layout_axis_constraint_normalize(node.style.min_height, node.style.max_height)
 		return layout_measure_constrain_axis(outer, style_constraint)
 	}
-	if node.kind == .Scroll_Region && node.scroll_content_height_auto {
+	if scroll_measures_flow_height(node) {
 		content_constraints.height = layout_axis_constraint_normalize(0, -1)
 	}
 	if (node.kind != .Container && node.kind != .Scroll_Region) ||
@@ -506,7 +513,7 @@ layout_measure_content_height :: proc(rt: ^Runtime, node: ^Node, constraints: La
 			// ancestor before and after width allocation.
 			row_width_is_definite := !content_constraints.width.unbounded_max || node.style.width >= 0
 			uncompressed_grow := layout_grow_weight_is_finite_positive(child.style.grow) && child.style.compress_weight <= 0
-			if row_width_is_definite && uncompressed_grow { continue }
+			if !node.scroll_content_width_auto && row_width_is_definite && uncompressed_grow { continue }
 			_ = layout_measure_node(rt, child, layout_authored_child_constraints(rt, child))
 		}
 		realized_children = len(children)
@@ -528,7 +535,7 @@ layout_measure_content_height :: proc(rt: ^Runtime, node: ^Node, constraints: La
 			if gap_total < u128(inner_units) { available_units = Layout_Unit(inner_units-i64(gap_total)) }
 			main_sizes := make([]f32, realized_children, allocator=rt.scratch_allocator)
 			defer delete(main_sizes, rt.scratch_allocator)
-			resolve_main_sizes(rt, children[:], .Row, available_units, main_sizes)
+			resolve_main_sizes(rt, children[:], .Row, available_units, main_sizes, preserve_ideal=node.scroll_content_width_auto)
 			for child_id, index in children {
 				child := rt.nodes[child_id]
 				child_constraints := layout_content_row_assigned_child_constraints(rt, child, main_sizes[index], content_constraints)
@@ -574,11 +581,12 @@ layout_measure_content_dependencies :: proc(
 	constraints: Layout_Constraints,
 ) -> Measure_Constraint_Dependencies {
 	if rt == nil || node == nil ||
-		(node.kind != .Container && !(node.kind == .Scroll_Region && node.scroll_content_height_auto)) { return {} }
+		(node.kind != .Container && !scroll_measures_flow_height(node)) { return {} }
 	dependencies: Measure_Constraint_Dependencies
+	if node.scroll_content_width_auto { dependencies += {.Width_To_Height} }
 	if !constraints.width.unbounded_max { dependencies += {.Width_To_Width} }
 	if !constraints.height.unbounded_max &&
-		!(node.kind == .Scroll_Region && node.scroll_content_height_auto) {
+		!scroll_measures_flow_height(node) {
 		dependencies += {.Height_To_Height}
 	}
 	for child_id in node.children {
@@ -883,14 +891,28 @@ layout_measure_node :: proc(
 	content_height: Layout_Unit = 0
 	uses_content_height := layout_node_uses_content_height(rt, node)
 	if uses_content_height {
+		// Fit-height scroll owners need space for the horizontal bar in
+		// addition to their children. Keep the bar out of the content extent.
+		reserve_bar := false
+		if node.scroll_content_width_auto {
+			natural := layout_measure_content_width(rt, node)
+			if height_constraints.width.unbounded_max || natural > height_constraints.width.max {
+				reserve_bar = !height_constraints.width.unbounded_max && node.scrollbar_policy == .Auto
+				height_constraints.width = {min=natural, max=natural}
+			}
+			reserve_bar = reserve_bar || node.scrollbar_policy == .Always
+		}
 		content_height = layout_measure_content_height(rt, node, height_constraints)
+		if reserve_bar {
+			content_height = Layout_Unit(layout_content_add_units(i64(content_height), layout_unit_extent(SCROLLBAR_THICKNESS)))
+		}
 		style_constraint := layout_axis_constraint_normalize(node.style.min_height, node.style.max_height)
 		result.size.height = layout_measure_constrain_axis(content_height, style_constraint)
 		result.input_axis_dependencies += layout_measure_content_dependencies(rt, node, constraints)
 	}
 	// Children measured against this node's height maximum contribute their
 	// floors. A declared-extent Scroll_Region does not measure its children.
-	measures_flow_children := uses_content_height && !(node.kind == .Scroll_Region && !node.scroll_content_height_auto)
+	measures_flow_children := uses_content_height && !(node.kind == .Scroll_Region && !scroll_measures_flow_height(node))
 	state.height_max_floor, state.height_max_floor_valid = layout_measure_height_max_floor(
 		rt, node, constraints, result.size.height, measures_flow_children)
 	// The parent's normalized constraints are part of the measure contract.

@@ -52,11 +52,11 @@ test_horizontal_extent_tracks_nested_width_and_clamps :: proc(t: ^testing.T) {
 
 @(test)
 test_horizontal_extent_text_wrap_cache_and_resize :: proc(t: ^testing.T) {
-	describe := proc(rt: ^Runtime, value: string, limit: f32) -> (Node_ID, Node_ID) {
+	describe := proc(rt: ^Runtime, value: string, limit: f32, axes: Scroll_Axes) -> (Node_ID, Node_ID) {
 		invalidate_root(rt, "text extent")
 		ctx, _ := begin_frame(rt)
 		container_begin(&ctx, .Root, key="root", style=layout_style(.Column))
-		view := scroll_region_begin(&ctx, axes=.Horizontal, content_width_auto=true,
+		view := scroll_region_begin(&ctx, axes=axes, content_width_auto=true, content_height_auto=axes == .Both,
 			style=layout_style(.Row, height=100, clip=true))
 		label := text(&ctx, value, style=layout_style(max_width=limit), text_style={overflow=.Wrap})
 		scroll_region_end(&ctx)
@@ -64,31 +64,33 @@ test_horizontal_extent_text_wrap_cache_and_resize :: proc(t: ^testing.T) {
 		end_frame(&ctx)
 		return view.id, label
 	}
-	rt := new_runtime(Rect{0,0,120,120})
-	defer destroy_runtime(&rt)
-	_ = text_engine_load_font(&rt.text_engine, FIT_STRETCH_WIDTH_FONT)
-	value := "Long text should keep its natural width until the author caps it."
-	id, label := describe(&rt, value, -1)
-	natural := scroll_region_state(&rt, id)
-	testing.expect(t, natural.content_width > 120 && len(rt.nodes[label].text_run.lines) == 1)
-	_, _ = describe(&rt, value, -1)
-	_, _ = describe(&rt, value, -1)
-	measure := rt.stats.measure_nodes_executed
-	shape := rt.stats.text_shape_requests
-	_, _ = describe(&rt, value, -1)
-	testing.expect_value(t, rt.stats.measure_nodes_executed, measure)
-	testing.expect_value(t, rt.stats.text_shape_requests, shape)
-	_ = scroll_region_set_offset_x(&rt, id, 20)
-	rt.viewport.w = natural.content_width+10
-	_, _ = describe(&rt, value, -1)
-	testing.expect_value(t, scroll_region_offset_x(&rt, id), f32(0))
-	rt.viewport.w = 120
-	_, _ = describe(&rt, value, 90)
-	testing.expect(t, len(rt.nodes[label].text_run.lines) > 1 && scroll_region_state(&rt, id).content_width <= 90)
-	_, _ = describe(&rt, value, -1)
-	testing.expect_value(t, scroll_region_state(&rt, id).content_width, natural.content_width)
-	_, _ = describe(&rt, "Hi", -1)
-	testing.expect(t, scroll_region_state(&rt, id).content_width < 120)
+	for axes in ([]Scroll_Axes{.Horizontal, .Both}) {
+		rt := new_runtime(Rect{0,0,120,120})
+		defer destroy_runtime(&rt)
+		_ = text_engine_load_font(&rt.text_engine, FIT_STRETCH_WIDTH_FONT)
+		value := "Long text should keep its natural width until the author caps it."
+		id, label := describe(&rt, value, -1, axes)
+		natural := scroll_region_state(&rt, id)
+		testing.expect(t, natural.content_width > 120 && len(rt.nodes[label].text_run.lines) == 1)
+		_, _ = describe(&rt, value, -1, axes)
+		_, _ = describe(&rt, value, -1, axes)
+		measure := rt.stats.measure_nodes_executed
+		shape := rt.stats.text_shape_requests
+		_, _ = describe(&rt, value, -1, axes)
+		testing.expect_value(t, rt.stats.measure_nodes_executed, measure)
+		testing.expect_value(t, rt.stats.text_shape_requests, shape)
+		_ = scroll_region_set_offset_x(&rt, id, 20)
+		rt.viewport.w = natural.content_width+10
+		_, _ = describe(&rt, value, -1, axes)
+		testing.expect_value(t, scroll_region_offset_x(&rt, id), f32(0))
+		rt.viewport.w = 120
+		_, _ = describe(&rt, value, 90, axes)
+		testing.expect(t, len(rt.nodes[label].text_run.lines) > 1 && scroll_region_state(&rt, id).content_width <= 90)
+		_, _ = describe(&rt, value, -1, axes)
+		testing.expect_value(t, scroll_region_state(&rt, id).content_width, natural.content_width)
+		_, _ = describe(&rt, "Hi", -1, axes)
+		testing.expect(t, scroll_region_state(&rt, id).content_width < 120)
+	}
 }
 
 @(test)

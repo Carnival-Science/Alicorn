@@ -1601,18 +1601,14 @@ diagnostics) remain non-hard; this contract does not promote them.
 
 ## Collections and panes
 
-- `ui.Overflow` currently defines `Default`, `Visible`, `Clip`, `Scroll_X`,
-  `Scroll_Y`, and `Scroll_Both`. The first implementation slice accepts the
-  property on `ui.column` and `ui.column_begin`: `.Default` preserves `clip`,
-  `.Visible` removes clipping, `.Clip` clips, and `.Scroll_Y` lowers to the
-  existing focusable, accessible Scroll Region. The Scroll View reuses the
-  Column's source identity and preserves descendant identities across dynamic
-  mode changes. Sizing remains independent; `.Scroll_Y` does not imply growth.
-  `column` and `column_begin` accept the existing typed `sizing` declaration
-  for constraints such as `max_height`. `clip=true` with `.Visible` is a hard
-  error. Horizontal modes are declared but not implemented on Columns yet; Rows
-  and Panels do not accept the property yet. See the
-  [overflow decision](decisions/overflow-properties.md).
+- `ui.row`, `ui.column`, `ui.row_begin` and `ui.column_begin` accept
+  `overflow: ui.Overflow` and typed `sizing`. `.Default` preserves `clip`,
+  `.Visible` permits overflow and `.Clip` clips. Combining `clip=true` with
+  `.Visible` is an error. `.Scroll_X`, `.Scroll_Y` and `.Scroll_Both` create
+  a focusable Scroll View with the container's identity and accessible label.
+  Changing axes preserves offsets on shared axes, resets disabled axes and
+  releases a dragged scrollbar if it disappears. Sizing remains independent.
+  See [layout examples](layout.md#choose-what-happens-when-content-overflows).
 - `if ui.scroll_column(ctx, "Settings", gap=12) { ... }` opens one vertical,
   clipped, keyboard-focusable region. It is published as a named Scroll View;
   `label` is its accessible name and its semantic Focus action targets the same
@@ -1645,16 +1641,17 @@ diagnostics) remain non-hard; this contract does not promote them.
   described as retained children; Alicorn measures those children at the
   assigned width and derives the scroll extent (including text wrapping). Keep
   an explicit `content_height` for virtualized or otherwise unrealized content.
-  For a horizontal viewport with fixed or allocated height, use
-  `axes=.Horizontal, content_width_auto=true` with a Row or Column style.
+  For a horizontal viewport use `axes=.Horizontal, content_width_auto=true`
+  with a Row or Column style. For two axes use `axes=.Both` and enable
+  both `content_width_auto` and `content_height_auto`.
   A Row sums natural widths and gaps. A Column takes the widest child.
   Padding reduces the viewport once. Positioned children do not contribute.
   Text uses its single-line width unless bounded by an authored width or
   maximum. Row growers start at measured widths and share surplus.
   Stretch fills the larger of viewport and content widths within child bounds.
   Percentages still require a definite parent and use its inner width.
-  Combining automatic width with a nonzero `content_width`, automatic height
-  or another axis mode reports an error. The opening handle uses the previous
+  Automatic width requires a horizontal axis and rejects a nonzero
+  `content_width`. The opening handle uses the previous
   extent (zero initially). Read `scroll_region_state` after layout for current
   geometry. Keep explicit extents for unrealized content.
 

@@ -130,9 +130,11 @@ row_begin :: proc(
 	clip: bool = false,
 	loc := #caller_location,
 	label: string = "row",
+	overflow: Overflow = .Default,
+	sizing: Sizing = {},
 ) -> (scope: Scope, ok: bool) {
 	if ctx == nil || ctx.runtime == nil { return }
-	return scope_make(ctx, row_open(ctx, key, width, height, grow, padding, gap, align, justify, clip, loc, label), .Row)
+	return scope_make(ctx, flow_open(ctx, .Row, key, width, height, grow, padding, gap, align, justify, clip, overflow, loc, label, sizing), .Row)
 }
 
 row_end :: proc(ctx: ^UI, scope: Scope) {
@@ -157,7 +159,7 @@ column_begin :: proc(
 	sizing: Sizing = {},
 ) -> (scope: Scope, ok: bool) {
 	if ctx == nil || ctx.runtime == nil { return }
-	return scope_make(ctx, column_open(ctx, key, width, height, grow, padding, gap, align, justify, clip, overflow, loc, label, sizing), .Column)
+	return scope_make(ctx, flow_open(ctx, .Column, key, width, height, grow, padding, gap, align, justify, clip, overflow, loc, label, sizing), .Column)
 }
 
 column_end :: proc(ctx: ^UI, scope: Scope) {

@@ -1,7 +1,7 @@
 # Decision: overflow as a container property
 
 Date: 2026-12-14  
-Status: accepted; vertical Column slice implemented
+Status: implemented for Rows and Columns
 
 ## Intent
 
@@ -13,15 +13,10 @@ machinery, while sizing continues to decide the container's viewport.
 ## Decision
 
 Add a typed `ui.Overflow` vocabulary with `Default`, `Visible`, `Clip`,
-`Scroll_X`, `Scroll_Y`, and `Scroll_Both`. Implement it incrementally. The first
-slice adds the property to lexical and explicit Columns and supports
-`.Default`, `.Visible`, `.Clip`, and `.Scroll_Y`. Other axes are present in the
-enum for a consistent direction, but a Column using `.Scroll_X` or `.Scroll_Both`
-currently receives a source-located hard authoring error. Rows and Panels do not
-yet accept the property.
+`Scroll_X`, `Scroll_Y`, and `Scroll_Both` on lexical and explicit Rows and Columns.
 
-`.Scroll_Y` lowers to Alicorn's existing retained `.Scroll_Region` with
-automatic vertical content measurement, clipping, keyboard focus, scrollbar,
+Scrolling lowers to the existing retained `.Scroll_Region` with automatic
+content measurement, clipping, keyboard focus, scrollbars,
 wheel routing, nested scrolling, and a named semantic Scroll View. It does not
 create another scroll system or add fields to ordinary runtime nodes.
 
@@ -74,25 +69,34 @@ a Scroll Region.
 | M0 | Set overflow, sizing, compatibility, identity, and state rules | Complete in this decision |
 | M1 | Vertical overflow on Columns; lexical/explicit parity, semantics, dynamic identity, sizing, and focus behavior | Implemented; full Windows suite and example builds pass |
 | M2 | Measure natural horizontal content width; define finite constraints, grow, stretch, padding, gaps, and text wrapping | Implemented in horizontal Scroll Regions |
-| M3 | Add horizontal and both-axis scrolling to Rows and Columns; make scrollbar measurement converge deterministically | Not started |
+| M3 | Add horizontal and both-axis scrolling to Rows and Columns; make scrollbar measurement converge deterministically | Implemented for both scope forms |
 | M4 | Add Panel overflow while preserving its surface, shape, material, backdrop, and identity | Not started |
 | M5 | Compatibility and performance acceptance across ordinary, nested, and scrolling layouts; independent consumer dogfood | Not started |
 
-## Open engineering questions
+## M3 implementation and evidence
 
-Both-axis scrolling needs a precise text
-wrapping rule and deterministic scrollbar convergence. Panel overflow must keep
-the existing surface as the paint owner without adding a hidden wrapper that
-changes descendant identity. These are gates for their phases, not reasons to
-delay the vertical Column slice.
+Measure the natural width before height. On a horizontally scrollable axis,
+use the larger of that width and the viewport for both measurement and
+placement. Unconstrained text stays on one line. An authored width or maximum
+can still wrap it. Fit height includes the horizontal bar when needed.
+
+The existing scrollbar resolver starts from the unreserved viewport each
+layout. If a vertical bar reduces the available flow width, measure height
+again at that width before placement. No follow-up frame is scheduled to
+correct the bars. Retain offsets on shared axes and cancel a drag if its bar
+disappears.
+
+[UI tests](../../ui/ui_authoring_test.odin) exercise both directions.
+In a 120 × 100 container, either 121 × 99 or 119 × 101 content leaves a
+108 × 88 viewport. Returning to 120 × 100 removes both bars in one frame.
+The next phase must preserve the Panel surface and descendant identity.
 
 ## M2 implementation and evidence
 
 The [horizontal Scroll Region](../reference.md#collections-and-panes) reuses
 fit-content width measurement. Layout measures children at their authored
 constraints, then allocates against the larger of the viewport and natural
-extent. This keeps growth finite and viewport sizing independent. M3 still
-owns the public Row and Column scroll modes and their fit-height policy.
+extent. This keeps growth finite and viewport sizing independent.
 
 On Windows amd64 with Odin dev-2026-12-nightly 709b1cf, 706 runtime tests
 passed. The nested Row measured 211 units inside a 150-unit viewport.

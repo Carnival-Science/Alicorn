@@ -226,8 +226,8 @@ scroll_region_begin :: proc(
 	resolved_color, paints, _ := resolve_container_color(rt, .Scroll_Region, color)
 	resolved_content_height := content_height
 	resolved_content_width := content_width
-	if content_width_auto && (content_width != 0 || axes != .Horizontal || content_height_auto) {
-		layout_sizing_report_invalid(rt, "content_width_auto requires horizontal scrolling without explicit width extent or automatic height", loc)
+	if content_width_auto && (content_width != 0 || axes == .Vertical) {
+		layout_sizing_report_invalid(rt, "content_width_auto requires a horizontal axis without an explicit width extent", loc)
 		return {}
 	}
 	if content_height_auto || content_width_auto {

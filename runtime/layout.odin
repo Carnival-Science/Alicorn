@@ -820,8 +820,9 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 		}
 		if parent.scroll_content_height_auto {
 			padding := maxf(parent.style.padding, 0)
+			outer_width := maxf(parent.bounds.w, parent.scroll_content_width+2*padding) if parent.scroll_content_width_auto else parent.bounds.w
 			constraints := Layout_Constraints{
-				width=layout_axis_constraint_normalize(parent.bounds.w, parent.bounds.w),
+				width=layout_axis_constraint_normalize(outer_width, outer_width),
 				height=layout_axis_constraint_normalize(0, -1),
 			}
 			outer_height := layout_measure_content_height(rt, parent, constraints)
@@ -834,8 +835,9 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 				parent.scroll_axes,
 				parent.scrollbar_policy,
 			)
-			if auto_geometry.vertical_visible {
-				content_outer_width := auto_geometry.viewport.w+2*padding
+			content_outer_width := auto_geometry.viewport.w+2*padding
+			if parent.scroll_content_width_auto { content_outer_width = maxf(content_outer_width, parent.scroll_content_width+2*padding) }
+			if auto_geometry.vertical_visible && content_outer_width < outer_width {
 				constraints.width = layout_axis_constraint_normalize(content_outer_width, content_outer_width)
 				outer_height = layout_measure_content_height(rt, parent, constraints)
 				auto_height = maxf(layout_unit_to_f32(outer_height)-2*padding, 0)
@@ -883,6 +885,13 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 		}
 		parent.scroll_viewport_bounds = geometry.viewport
 		parent.scroll_geometry_resolved = true
+		if rt.scrollbar_drag_node == parent.id &&
+		   ((rt.scrollbar_drag_axis == .Horizontal && !geometry.horizontal_visible) ||
+		    (rt.scrollbar_drag_axis == .Vertical && !geometry.vertical_visible)) {
+			rt.scrollbar_drag_node = 0
+			if rt.captured_node == parent.id { rt.captured_node = 0 }
+			rt.scrollbar_drag_axis = .Vertical
+		}
 		parent.scrollbar_vertical_visible = geometry.vertical_visible
 		parent.scrollbar_horizontal_visible = geometry.horizontal_visible
 		parent.scrollbar_vertical_track = geometry.vertical_track
@@ -904,6 +913,7 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 			}
 		}
 		inner = geometry.viewport
+		if parent.scroll_content_height_auto && parent.style.direction == .Row { inner.h = maxf(inner.h, parent.scroll_content_height) }
 		if parent.scroll_content_width_auto { inner.w = maxf(inner.w, parent.scroll_content_width) }
 		if !rect_equal(old_viewport, geometry.viewport) || old_vertical != geometry.vertical_visible || old_horizontal != geometry.horizontal_visible ||
 			old_offset_x != parent.scroll_offset_x || old_offset_y != parent.scroll_offset_y {

@@ -21,7 +21,7 @@ uses the same Runtime as the detailed API below.
 3. **Repeated data:** pass stable keys for items that can move or be inserted.
    Menus, dialogs and compact windows come together in the
    [Recording Review example](../examples/20_responsive_overlays/README.md).
-4. **Scrolling:** set `overflow=.Scroll_Y` on a Column for ordinary content
+4. **Scrolling:** use `overflow=.Scroll_Y` for a form or `.Scroll_X` for a toolbar
    ([layout guide](layout.md#choose-what-happens-when-content-overflows)). Use
    `ui.virtual_list` for a large collection of fixed-height rows.
 5. **Regions and reuse:** add explicit revisions when a subtree can be reused

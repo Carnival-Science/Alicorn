@@ -64,11 +64,15 @@ dimension is unspecified.
 
 ### Choose what happens when content overflows
 
-`ui.column` accepts an `overflow` property. Overflow controls content inside
-the allocated container; it does not choose the container's size or make it
-grow:
+Choose the layout direction first, then the axes that can scroll.
+The same options work with `ui.row_begin` and `ui.column_begin`.
 
 ```odin
+if ui.row(ctx, height=56, overflow=.Scroll_X, gap=8) {
+    ui.button(ctx, "Open project")
+    ui.button(ctx, "Export selection")
+}
+
 if ui.column(ctx, key="settings", height=-1, grow=1, gap=14,
     overflow=.Scroll_Y, label="Settings") {
     ui.text_field(ctx, "Name", &app.name)
@@ -82,14 +86,16 @@ the existing focusable, retained vertical Scroll View. A fixed `height` makes a
 fixed viewport. `grow=1` gives the column a share of remaining parent space.
 With fit-content sizing, content determines the height; a typed `sizing`
 constraint such as `sizing(max_height=ui.logical(280))` caps that height and
-scrolls the excess. `ui.column_begin` exposes the same property for explicit
-begin/end composition.
+scrolls the excess.
 
-The legacy `clip=true` remains supported. It conflicts with
-`overflow=.Visible` and reports a hard authoring error; `clip=true` with
-`.Clip` or `.Scroll_Y` is harmless. `.Scroll_X` and `.Scroll_Both` are reserved
-in the enum but are not implemented on Columns yet. Rows and Panels do not
-accept `overflow` in this first slice. See the
+Use `.Scroll_Both` for content that can exceed either dimension.
+With horizontal scrolling, text takes its natural width. Give wrapping text
+a width or maximum width to bound its lines. A fit-height container includes
+the horizontal bar when needed. With fixed dimensions, bars take space
+inside the viewport and can cause each other to appear in the same frame.
+
+The legacy `clip=true` conflicts with `.Visible` and is redundant with
+`.Clip` or any scroll mode. Panels still use `clip`. See the
 [overflow decision and phase tracker](decisions/overflow-properties.md).
 
 ## Fill the space left over with grow

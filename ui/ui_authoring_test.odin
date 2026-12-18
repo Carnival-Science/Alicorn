@@ -136,26 +136,98 @@ test_column_overflow_compatibility_and_conflicts :: proc(t: ^testing.T) {
 	testing.expect(t, !opened && conflict.hard_error && strings.contains(conflict.diagnostic, "clip=true") &&
 		strings.contains(conflict.diagnostic, "overflow=.Visible"),
 		"the API reports its one detectable clip/overflow conflict")
-	testing.expect(t, overflow_column_rejects_axis(.Scroll_X) &&
-		overflow_column_rejects_axis(.Scroll_Both),
-		"reserved horizontal modes fail clearly until their measurement paths are implemented")
 }
 
-overflow_column_rejects_axis :: proc(mode: Overflow) -> bool {
-	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
-	defer alicorn.destroy_runtime(&rt)
-	ctx, build := alicorn.begin_frame(&rt)
-	if !build { return false }
-	alicorn.container_begin(&ctx, .Root, key="overflow-unsupported-root",
-		style=alicorn.layout_style(.Column, width=320, height=200))
-	opened := column(&ctx, key="overflow-unsupported", height=80,
-		overflow=mode, loc=OVERFLOW_COLUMN_SITE)
+overflow_flow_frame :: proc(rt: ^alicorn.Runtime, direction: Layout_Direction, mode: Overflow, w,h: f32, explicit := false, height: f32 = 100) -> Node_ID {
+	alicorn.invalidate_root(rt, "overflow axes")
+	ctx, _ := alicorn.begin_frame(rt)
+	alicorn.container_begin(&ctx, .Root, key="root", style=alicorn.layout_style(.Column))
+	item := proc(ctx: ^UI, w,h: f32) {
+		alicorn.container_begin(ctx, .Container, key="content", style=alicorn.layout_style(width=w, height=h))
+		alicorn.container_end(ctx)
+	}
+	if direction == .Row {
+		if explicit {
+			scope, ok := row_begin(&ctx, key="owner", height=height, overflow=mode, loc=OVERFLOW_COLUMN_SITE)
+			if ok { item(&ctx, w,h) }
+			row_end(&ctx, scope)
+		} else if row(&ctx, key="owner", height=height, overflow=mode, loc=OVERFLOW_COLUMN_SITE) {
+			item(&ctx, w,h)
+		}
+	} else if column(&ctx, key="owner", height=height, overflow=mode, loc=OVERFLOW_COLUMN_SITE) {
+		item(&ctx, w,h)
+	}
 	alicorn.container_end(&ctx)
 	alicorn.end_frame(&ctx)
-	_, retained := alicorn.node_by_key(&rt, "overflow-unsupported", .Container)
-	_, scrolling := alicorn.node_by_key(&rt, "overflow-unsupported", .Scroll_Region)
-	return !opened && rt.hard_error && strings.contains(rt.diagnostic, "not implemented on ui.column") &&
-		strings.contains(rt.diagnostic, "overflow_column_fixture.odin:12:4") && !retained && !scrolling
+	id, _ := alicorn.node_by_key(rt, "owner", .Scroll_Region)
+	return id
+}
+
+@(test)
+test_flow_overflow_converges_in_one_frame :: proc(t: ^testing.T) {
+	for direction in ([]Layout_Direction{.Row, .Column}) {
+		rt := alicorn.new_runtime(alicorn.Rect{0,0,120,180})
+		defer alicorn.destroy_runtime(&rt)
+		for size in ([][2]f32{{121,99}, {120,100}, {119,101}, {120,100}}) {
+			id := overflow_flow_frame(&rt, direction, .Scroll_Both, size[0], size[1])
+			if !testing.expect(t, id != 0 && !rt.hard_error) { return }
+			n := rt.nodes[id]
+			both := size[0] > 120 || size[1] > 100
+			testing.expect_value(t, n.scrollbar_horizontal_visible, both)
+			testing.expect_value(t, n.scrollbar_vertical_visible, both)
+			testing.expect_value(t, n.scroll_viewport_width, f32(108 if both else 120))
+			testing.expect_value(t, n.scroll_viewport_height, f32(88 if both else 100))
+		}
+		id := overflow_flow_frame(&rt, direction, .Scroll_X, 150, 35, height=alicorn.LAYOUT_SIZE_FIT_CONTENT)
+		testing.expect_value(t, rt.nodes[id].bounds.h, f32(47))
+		rt.viewport.w = 180
+		_ = overflow_flow_frame(&rt, direction, .Scroll_X, 150, 35, height=alicorn.LAYOUT_SIZE_FIT_CONTENT)
+		testing.expect_value(t, rt.nodes[id].bounds.h, f32(35))
+	}
+}
+
+@(test)
+test_horizontal_toolbar_scrolls_at_natural_button_widths :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0,0,140,100})
+	defer alicorn.destroy_runtime(&rt)
+	_ = alicorn.text_engine_load_font(&rt.text_engine, #load("../assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf"))
+	ctx, _ := alicorn.begin_frame(&rt)
+	alicorn.container_begin(&ctx, .Root, key="root", style=alicorn.layout_style(.Column))
+	id: Node_ID
+	if row(&ctx, height=56, overflow=.Scroll_X, gap=8) {
+		id = current_container(&ctx)
+		button(&ctx, "Open project")
+		button(&ctx, "Export selection")
+	}
+	alicorn.container_end(&ctx)
+	alicorn.end_frame(&ctx)
+	if !testing.expect(t, id != 0 && !rt.hard_error) { return }
+	n := rt.nodes[id]
+	testing.expect(t, n.scrollbar_horizontal_visible && !n.scrollbar_vertical_visible)
+	first, last := rt.nodes[n.children[0]], rt.nodes[n.children[1]]
+	testing.expect_value(t, last.bounds.x, first.bounds.x+first.bounds.w+8)
+	testing.expect_value(t, n.scroll_content_width, first.bounds.w+last.bounds.w+8)
+}
+
+@(test)
+test_flow_overflow_axis_change_preserves_only_valid_offsets :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0,0,120,180})
+	defer alicorn.destroy_runtime(&rt)
+	id := overflow_flow_frame(&rt, .Row, .Scroll_Both, 200, 200)
+	if !testing.expect(t, id != 0) { return }
+	_ = alicorn.scroll_region_set_offset_x(&rt, id, 32)
+	_ = alicorn.scroll_region_set_offset(&rt, id, 24)
+	rt.scrollbar_drag_node, rt.captured_node, rt.scrollbar_drag_axis = id, id, .Horizontal
+	testing.expect_value(t, overflow_flow_frame(&rt, .Row, .Scroll_Y, 200, 200, true), id)
+	testing.expect(t, rt.scrollbar_drag_node == 0 && rt.captured_node == 0)
+	testing.expect_value(t, rt.nodes[id].scroll_offset_y, f32(24))
+	testing.expect_value(t, rt.nodes[id].scroll_offset_x, f32(0))
+	_ = overflow_flow_frame(&rt, .Row, .Scroll_Both, 200, 200)
+	testing.expect_value(t, rt.nodes[id].scroll_offset_y, f32(24))
+	_ = alicorn.scroll_region_set_offset_x(&rt, id, 32)
+	_ = overflow_flow_frame(&rt, .Row, .Scroll_X, 200, 200)
+	testing.expect_value(t, rt.nodes[id].scroll_offset_x, f32(32))
+	testing.expect_value(t, rt.nodes[id].scroll_offset_y, f32(0))
 }
 
 @(test)
