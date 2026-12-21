@@ -298,7 +298,7 @@ scroll_region_begin :: proc(
 		// An explicit viewport is authoritative (useful for fixed layouts and
 		// resize tests). Grow-based regions pass zero and reuse the last
 		// resolved layout height until the new layout has run.
-		if viewport_height <= 0 && style.height < 0 && !layout_size_is_fit_content(style.height) && previous.bounds.h > 0 {
+		if viewport_height <= 0 && style.height < 0 && previous.bounds.h > 0 {
 			outer_height = previous.bounds.h
 		}
 		if viewport_width <= 0 && style.width < 0 && previous.bounds.w > 0 {

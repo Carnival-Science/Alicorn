@@ -100,3 +100,32 @@ test_auto_scroll_region_measures_nested_fit_content_children_across_growth_and_r
 		previous_content_height = region.scroll_content_height
 	}
 }
+
+@(test)
+test_auto_scroll_fit_content_grow_preserves_offset_on_rebuild :: proc(t: ^testing.T) {
+	rt := new_runtime({0, 0, 320, 140})
+	defer destroy_runtime(&rt)
+	describe :: proc(rt: ^Runtime, count: int) -> Node_ID {
+		invalidate_root(rt, "fit viewport rebuild")
+		ui, _ := begin_frame(rt)
+		container_begin(&ui, .Root, key="root", style=layout_style(.Column, width=320, height=140))
+		region := scroll_region_begin(&ui, key="scroll", content_height_auto=true,
+			style=layout_style(.Column, height=LAYOUT_SIZE_FIT_CONTENT, grow=1, clip=true),
+			axes=.Vertical)
+		for i in 0..<count {
+			container_begin(&ui, .Container, key=key_u64(u64(i+1)), style=layout_style(height=40))
+			container_end(&ui)
+		}
+		scroll_region_end(&ui)
+		container_end(&ui)
+		end_frame(&ui)
+		return region.id
+	}
+	id := describe(&rt, 12)
+	if !testing.expect(t, scroll_region_set_offset(&rt, id, 9999)) { return }
+	before := rt.nodes[id].scroll_offset_y
+	_ = describe(&rt, 12)
+	testing.expect(t, before > 0 && rt.nodes[id].scroll_offset_y == before, "rebuilding must preserve the visible scroll position")
+	_ = describe(&rt, 1)
+	testing.expect(t, rt.nodes[id].scroll_offset_y == 0, "shrinking content must clamp the offset")
+}

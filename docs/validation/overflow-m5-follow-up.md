@@ -149,6 +149,38 @@ odin test renderer\webgpu "-collection:alicorn=$root" -define:ODIN_TEST_NAMES=we
 The interactive review source is
 `tests/fixtures/rounded_clip_review`.
 
+## M5c follow-up on Windows
+
+Sixteen alternating pairs compared the pre-overflow parent `c706e8a` with
+`a072818`, built with the same Odin dev-2026-12 compiler and optimization.
+The median of each run's warm p50/p95/p99 in milliseconds was:
+
+| Workload | Parent | Candidate |
+| --- | --- | --- |
+| 10,000 ordinary containers | 4.958 / 5.787 / 7.070 | 5.218 / 6.391 / 7.363 |
+| 1,000 scrolling containers | 1.275 / 2.042 / 2.537 | 1.331 / 2.199 / 2.752 |
+| 32 nested regions, resize | 4.090 / 4.876 / 5.578 | 4.089 / 4.917 / 5.487 |
+
+Allocation and retained-work counts matched in these runs. These timings
+measure CPU layout and application description, not visible-frame latency.
+The candidate measurements precede the subsequent scroll-offset correction.
+The differences warrant further controlled investigation before accepting
+performance parity.
+
+An isolated Scratchpad `adb28fc` trial replaced the Git sidebar's explicit
+scroll region and estimated extent with an overflow column. Rows needed stable
+keys. Tests covered empty, twelve-file and shrinking lists, scroll position
+and the commit button at the bottom. The trial exposed an offset reset for
+fit-content columns with grow; the runtime correction retains the prior
+viewport until layout clamps against the new one. The application trial is
+not a merged Scratchpad migration. Punks `5571448` passed its 11 UI tests
+against the candidate; this run did not migrate Punks to the overflow API.
+
+On the Windows desktop, Japanese preedit, conversion, commit and Escape
+cancellation worked in the scrolled field. A separate candidate popup was
+not observed. The attempted display move did not establish a scale change.
+Physical candidate placement and changing display scale remain open.
+
 ## M5b platform acceptance
 
 `tools/validate_overflow_m5b.sh` runs the focused SDL_GPU and WebGPU
