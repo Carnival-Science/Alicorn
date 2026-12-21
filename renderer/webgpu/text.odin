@@ -73,7 +73,7 @@ Text_Renderer :: struct {
 	draws: [dynamic]Text_Draw,
 	translations: [dynamic][2]f32,
 	atlas_pages: [dynamic]Text_Atlas_Page,
-	pending_dirty: [dynamic]runa.Atlas_Dirty_View,
+	pending_dirty: [dynamic]runa.Atlas_Dirty_Snapshot,
 	mesh_valid: bool,
 	mesh_runtime: ^alicorn.Runtime,
 	mesh_fingerprint: u64,
@@ -99,7 +99,7 @@ Text_Create :: proc(device: wgpu.Device, queue: wgpu.Queue, format: wgpu.Texture
 	renderer.draws = make([dynamic]Text_Draw, 0, 512)
 	renderer.translations = make([dynamic][2]f32, 0, TEXT_INITIAL_TRANSLATION_CAPACITY)
 	renderer.atlas_pages = make([dynamic]Text_Atlas_Page, 0, 4)
-	renderer.pending_dirty = make([dynamic]runa.Atlas_Dirty_View, 0, 4)
+	renderer.pending_dirty = make([dynamic]runa.Atlas_Dirty_Snapshot, 0, 4)
 	defer if !ok { Text_Destroy(&renderer) }
 
 	renderer.view_buffer = wgpu.DeviceCreateBuffer(device, &wgpu.BufferDescriptor{
@@ -620,9 +620,9 @@ text_atlas_sync_draw_pages :: proc(renderer: ^Text_Renderer, atlas: ^runa.Atlas,
 			renderer.atlas_page_create_count += 1
 			page = &renderer.atlas_pages[len(renderer.atlas_pages)-1]
 		}
-		dirty: ^runa.Atlas_Dirty_View
+		dirty: ^runa.Atlas_Dirty_Snapshot
 		for &candidate in snapshot {
-			if candidate.Page_Index == draw.page_index && candidate.Is_Color == draw.is_color { dirty = &candidate; break }
+			if candidate.page_index == draw.page_index && candidate.is_color == draw.is_color { dirty = &candidate; break }
 		}
 		// Many draws share a page. pending_dirty holds what this Prepare has
 		// already uploaded, so each dirty page is written once.
@@ -644,12 +644,12 @@ text_atlas_upload_page :: proc(
 	renderer: ^Text_Renderer,
 	page: ^Text_Atlas_Page,
 	view: runa.Atlas_Page_View,
-	dirty: ^runa.Atlas_Dirty_View,
+	dirty: ^runa.Atlas_Dirty_Snapshot,
 	scratch_allocator: mem.Allocator,
 ) -> bool {
 	x, y, width, height := 0, 0, int(view.Width), int(view.Height)
 	if page.initialized && dirty != nil {
-		x, y, width, height = int(dirty.X), int(dirty.Y), int(dirty.W), int(dirty.H)
+		x, y, width, height = int(dirty.x), int(dirty.y), int(dirty.w), int(dirty.h)
 	}
 	if width <= 0 || height <= 0 { return true }
 	bpp := 1

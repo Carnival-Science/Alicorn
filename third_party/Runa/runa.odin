@@ -29,13 +29,13 @@ Atlas_Slot   :: raster.Atlas_Slot
 Atlas_Format :: raster.Atlas_Format
 Atlas_Dirty  :: raster.Atlas_Dirty
 Atlas_Error  :: raster.Atlas_Error
+Atlas_Dirty_Snapshot :: raster.Atlas_Dirty_Snapshot
 
 // Read-only atlas consumer views. These keep GPU backends independent
 // of raster's packing internals while retaining the existing Atlas,
 // Atlas_Slot, and Atlas_Dirty types for compatibility.
 Atlas_Page_View  :: raster.Atlas_Page_View
 Atlas_Slot_View  :: raster.Atlas_Slot_View
-Atlas_Dirty_View :: raster.Atlas_Dirty_View
 
 atlas_make        :: raster.atlas_make
 atlas_destroy     :: raster.atlas_destroy
@@ -179,6 +179,7 @@ Font :: struct {
 	_has_cff2:  bool,
 	_gsub:      parse.Gsub,
 	_gpos:      parse.Gpos,
+	_gdef:      parse.Gdef,
 	_colr:      parse.Colr,
 	_cpal:      parse.Cpal,
 	_fvar:      parse.Fvar,
@@ -189,6 +190,7 @@ Font :: struct {
 	_axis_values: []f32,                 // normalised, post-avar, per-axis. nil if no fvar.
 	_has_gsub:  bool,
 	_has_gpos:  bool,
+	_has_gdef:  bool,
 	_has_colr:  bool,
 	_has_fvar:  bool,
 	_has_avar:  bool,
@@ -306,8 +308,10 @@ Feature_Setting :: shape.Feature_Setting
 
 // feature builds a Feature_Setting from a 4-character tag name. `on`
 // chooses the value: 1 (on) or 0 (off). A tag the shaper doesn't apply
-// is a silent no-op, exactly as in HarfBuzz. Contextless, so it can be
-// used at global scope (e.g. a package-level `@(rodata)` feature list).
+// is a silent no-op, exactly as in HarfBuzz — and so is a mistyped or
+// non-4-character name (it yields Tag(0), which shapes nothing), so check
+// the spelling. Contextless, so it can be used at global scope (e.g. a
+// package-level feature list).
 feature :: proc "contextless" (name: string, on := true) -> Feature_Setting {
 	return Feature_Setting{tag = parse.tag(name), value = on ? 1 : 0}
 }
@@ -505,6 +509,19 @@ layout_paragraph :: proc(text: string, opts: Paragraph_Opts, cache: ^Cache = nil
 // Greedy first-fit: accumulate glyphs until adding the next would
 // exceed `max_width`; cut at the most recent allowed break. Mandatory
 // breaks (LF / CR / NL) force a cut regardless of width.
+//
+// Spaces (U+0020) hang: a space never causes a break, so it stays on the
+// line it follows and a line never starts with one after a soft wrap. At a
+// soft wrap the line's trailing spaces get `x_advance = 0` (the glyphs and
+// their clusters stay, for carets), so a word that fits is not pushed down
+// by the space after it and `Line.width` is still the sum of the advances.
+// On the last line, or one ended by a mandatory break, trailing spaces keep
+// their width ("abc " measures with its space); only one that does not fit
+// takes no room.
+//
+// When no break opportunity fits, the forced cut lands on a grapheme
+// cluster boundary and never between glyphs that share a `cluster`. A
+// character wider than the line stays whole and overflows.
 @(private)
 wrap_glyphs :: proc(text: string, all_glyphs: []Paragraph_Glyph, max_width, line_h, baseline: f32, allocator: mem.Allocator) -> []Line {
 	// Build a set of break-opportunity byte offsets from the source
@@ -571,11 +588,33 @@ wrap_glyphs :: proc(text: string, all_glyphs: []Paragraph_Glyph, max_width, line
 	line_start_glyph := 0
 	cur_width: f32 = 0
 	last_break_glyph := -1            // glyph index *after* which a break is allowed
+	grapheme_start: []bool            // by byte offset; built once, on the first forced cut
+	no_cut_to := 0                    // glyphs up to here were searched for a forced cut and have none
 
-	emit_line := proc(out: ^[dynamic]Line, glyphs: []Paragraph_Glyph, start, end_exclusive: int, line_h, baseline: f32, allocator: mem.Allocator) -> f32 {
+	is_space :: proc(text: string, g: Paragraph_Glyph) -> bool {
+		return int(g.cluster) < len(text) && text[g.cluster] == ' '
+	}
+
+	// `soft` = this line ends at a soft wrap (not the last line, not a
+	// mandatory break). Trailing spaces are handled here, in logical order,
+	// before the visual reorder (on an RTL line they end up leftmost).
+	emit_line := proc(out: ^[dynamic]Line, text: string, glyphs: []Paragraph_Glyph, start, end_exclusive: int, soft: bool, max_width, line_h, baseline: f32, allocator: mem.Allocator) -> f32 {
 		span := glyphs[start:end_exclusive]
 		copy_buf := make([]Paragraph_Glyph, len(span), allocator)
 		copy(copy_buf, span)
+
+		if soft {
+			for k := len(copy_buf) - 1; k >= 0 && is_space(text, copy_buf[k]); k -= 1 {
+				copy_buf[k].x_advance = 0
+			}
+		} else if max_width > 0 {
+			total: f32 = 0
+			for g in copy_buf { total += g.x_advance }
+			for k := len(copy_buf) - 1; k >= 0 && total > max_width && is_space(text, copy_buf[k]); k -= 1 {
+				total -= copy_buf[k].x_advance
+				copy_buf[k].x_advance = 0
+			}
+		}
 
 		// UAX #9 L2 per-line reorder: from the highest level present
 		// down to the lowest odd level, reverse contiguous spans of
@@ -595,21 +634,47 @@ wrap_glyphs :: proc(text: string, all_glyphs: []Paragraph_Glyph, max_width, line
 
 		// Mandatory break BEFORE this glyph?
 		if cp_idx > 0 && cp_idx < len(runes) && mandatory[cp_idx] {
-			emit_line(&out, all_glyphs, line_start_glyph, gi, line_h, baseline, allocator)
+			emit_line(&out, text, all_glyphs, line_start_glyph, gi, false, max_width, line_h, baseline, allocator)
 			line_start_glyph = gi
 			cur_width = 0
 			last_break_glyph = -1
 		}
 
-		// Width check (only when wrapping is requested).
-		if max_width > 0 && cur_width + g.x_advance > max_width && gi > line_start_glyph {
+		// Width check (only when wrapping is requested). A space never
+		// triggers it: it hangs at the end of the line it follows. It is a
+		// loop because one cut may not be enough: after a soft wrap the
+		// glyphs carried down (the start of a long word) plus this one can
+		// still be too wide, and that needs a forced cut as well.
+		for max_width > 0 && !is_space(text, g) && cur_width + g.x_advance > max_width && gi > line_start_glyph {
 			break_at := last_break_glyph
 			if break_at < line_start_glyph {
-				// No break opportunity found inside the run; force a
-				// break before the offending glyph rather than overflow.
-				break_at = gi - 1
+				// No break opportunity inside the line: force a cut at the
+				// last grapheme boundary at or before this glyph. If there
+				// is none (one character wider than the line), keep going
+				// and let it overflow until a boundary turns up.
+				if grapheme_start == nil {
+					grapheme_start = make([]bool, len(text) + 1, context.temp_allocator)
+					it := itemize.grapheme_iter_make(text)
+					for {
+						lo, _, ok := itemize.grapheme_iter_next(&it)
+						if !ok { break }
+						grapheme_start[lo] = true
+					}
+				}
+				// Only glyphs not searched before: a character wider than the
+				// line would otherwise be rescanned from the line's start for
+				// each of its glyphs (quadratic in a long ZWJ chain).
+				break_at = -1
+				for k := gi; k > max(line_start_glyph, no_cut_to); k -= 1 {
+					c := int(all_glyphs[k].cluster)
+					if all_glyphs[k].cluster != all_glyphs[k - 1].cluster && c < len(grapheme_start) && grapheme_start[c] {
+						break_at = k - 1
+						break
+					}
+				}
 			}
-			emit_line(&out, all_glyphs, line_start_glyph, break_at + 1, line_h, baseline, allocator)
+			if break_at < line_start_glyph { no_cut_to = gi; break } // no legal cut: overflow
+			emit_line(&out, text, all_glyphs, line_start_glyph, break_at + 1, true, max_width, line_h, baseline, allocator)
 			line_start_glyph = break_at + 1
 			// Recompute cur_width for the carried-forward glyphs.
 			cur_width = 0
@@ -620,14 +685,19 @@ wrap_glyphs :: proc(text: string, all_glyphs: []Paragraph_Glyph, max_width, line
 		cur_width += g.x_advance
 
 		// Track break opportunity AFTER this glyph (so the next glyph
-		// will see a candidate cut point at gi).
-		next_cp := cp_idx + 1
-		if next_cp < len(runes) && allowed[next_cp] {
-			last_break_glyph = gi
+		// will see a candidate cut point at gi). The question is whether a
+		// line may break before the NEXT glyph's codepoint. Asking about
+		// "this codepoint + 1" is wrong for a glyph of several codepoints:
+		// it misses the break after an emoji sequence or a flag, and counts
+		// a break inside a ligature ("->" allows one after the hyphen) as a
+		// break after it. Glyphs sharing a cluster are never separated.
+		if gi + 1 < len(all_glyphs) && all_glyphs[gi + 1].cluster != g.cluster {
+			next_cp := cluster_to_cp_idx(all_glyphs[gi + 1].cluster, cp_byte_offsets[:])
+			if next_cp < len(runes) && allowed[next_cp] { last_break_glyph = gi }
 		}
 	}
 	// Emit the tail.
-	emit_line(&out, all_glyphs, line_start_glyph, len(all_glyphs), line_h, baseline, allocator)
+	emit_line(&out, text, all_glyphs, line_start_glyph, len(all_glyphs), false, max_width, line_h, baseline, allocator)
 
 	// Caller (`layout_paragraph`) owns `all_glyphs`'s backing storage
 	// and frees it after we return — we hold a slice view, not the
@@ -813,7 +883,7 @@ pick_font_for_grapheme :: proc(stack: Font_Stack, cluster: string) -> (picked: ^
 		if base_rune == 0 && !font_coverage_ignorable(r) { base_rune = r }
 		byte_offset += byte_len
 	}
-	if !prefer_mono && grapheme_has_default_emoji_presentation(cluster) { prefer_color = true }
+	if !prefer_mono && itemize.emoji_cluster_len(cluster) > 0 { prefer_color = true }
 
 	for font in stack {
 		if !font_covers_grapheme(font, cluster) { continue }
@@ -868,17 +938,6 @@ font_coverage_ignorable :: proc(r: rune) -> bool {
 		return true
 	case r >= 0xE0000 && r <= 0xE0FFF:
 		return true
-	}
-	return false
-}
-
-@(private)
-grapheme_has_default_emoji_presentation :: proc(cluster: string) -> bool {
-	byte_offset := 0
-	for byte_offset < len(cluster) {
-		r, byte_len := utf8.decode_rune_in_string(cluster[byte_offset:])
-		if itemize.has_emoji_presentation(r) { return true }
-		byte_offset += byte_len
 	}
 	return false
 }
@@ -1038,6 +1097,14 @@ font_load_at :: proc(data: []u8, dir_offset: u32, allocator := context.allocator
 		if gposerr == .None {
 			f._gpos = gp
 			f._has_gpos = true
+		}
+	}
+	if parse.has_table(&f._tables, parse.tag("GDEF")) {
+		gdef_bytes, _ := parse.find_table(&f._tables, data, parse.tag("GDEF"))
+		gd, gdeferr := parse.new_gdef(gdef_bytes)
+		if gdeferr == .None {
+			f._gdef = gd
+			f._has_gdef = true
 		}
 	}
 
@@ -1506,6 +1573,7 @@ shape_text :: proc(font: ^Font, text: string, size: f32, out: ^[dynamic]Shaped_G
 		hmtx         = &font._hmtx,
 		gsub         = &font._gsub if font._has_gsub else nil,
 		gpos         = &font._gpos if font._has_gpos else nil,
+		gdef         = &font._gdef if font._has_gdef else nil,
 		hvar         = &font._hvar if font._has_hvar else nil,
 		axis_values  = font._axis_values,
 		units_per_em = font.units_per_em,
