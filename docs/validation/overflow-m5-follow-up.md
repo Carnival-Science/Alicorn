@@ -285,6 +285,18 @@ frame or input-to-display measurement was obtained. Input batches still need
 explicit per-event outcomes and a proven mapping to PresentMon's displayed
 frame identities before a latency distribution can be attributed.
 
+After the account was added to Performance Log Users and the user signed in
+again, PresentMon started successfully without elevation. A 60-second
+capture of the SDL_GPU overflow review fixture while scrolling produced one
+present record, using Composed: Flip and sync interval 1. Its
+`MsUntilDisplayed` was 14.6345 ms. PresentMon reported `NA` for both input
+latency fields. The capture did not identify which input produced that frame,
+so this is one present-to-display observation, not an input-to-display
+measurement or a latency distribution. The first 30-second attempt produced
+no CSV. PresentMon warned that without elevation it cannot query some
+short-lived processes or processes owned by another account; the successful
+capture targeted the fixture by process ID.
+
 `python tools/timeline_to_perfetto.py <capture>/timeline.json trace.json`
 converts schema 1 flight-recorder captures into Perfetto-compatible JSON.
 Work samples and pointer events become timestamped instant events. Timing
