@@ -208,6 +208,27 @@ payload test. This comparison does not establish that the failures share a
 cause, and the consumer suite remains unresolved. The sidebar change is an
 isolated test copy and is not published to Scratchpad.
 
+### Corrected Scratchpad test setup and native GPU probe
+
+The Scratchpad runner disables session restore and recovery and sets the
+diagnostic probe path. Repeating the tests with those settings reduced the
+migrated sidebar run from 11 failures to three of 258 tests. The original
+sidebar produced the same three failures and additionally failed the
+bottom-of-scroll regression. The shared failures concern two pinned-menu
+assertions and one theme-inspector provenance assertion. Their causes are
+not established. The comparison uses Scratchpad `adb28fc` and the existing
+isolated test checkout, including its pre-existing modifications.
+
+Five Windows D3D12 runs used `benchmarks/gpu_frame` with 600 scrolling
+frames each, 2x scale, and an RTX 2080 SUPER. The median of each run's
+p50/p95/p99 was 0.518/0.624/0.812 ms for the application turn,
+0.442/0.603/0.934 ms for GPU command encoding, and
+0.222/0.546/0.669 ms for submit-to-fence. The turn and encoding values are
+host CPU times. Submit-to-fence is a completion round trip, not GPU-only
+execution. This fixture renders to an offscreen texture, so it does not
+measure a native swapchain, display presentation, or input-to-visible
+latency. Those measurements remain outstanding.
+
 ## M5b platform acceptance
 
 `tools/validate_overflow_m5b.sh` runs the focused SDL_GPU and WebGPU
