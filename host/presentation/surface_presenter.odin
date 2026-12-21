@@ -22,6 +22,10 @@ Hosted_Surface_Timing_Sample :: struct {
 	surface_present_ns: u64,
 	step_to_present_ns: u64,
 	input_to_submit_ns: u64,
+	// Candidate handled inputs observed before this submission. This is a
+	// batch association, not proof that each input changed displayed pixels.
+	input_first_id, input_last_id: u64,
+	input_count: u64,
 	// Live-resize attribution (Stage D slice 5). surface_reconfigure_ns is the
 	// accumulated CPU time the host spent in SurfaceConfigure since the previous
 	// presented frame, so a size change's swapchain cost lands on the frame it
@@ -46,6 +50,17 @@ hosted_surface_timing_buffer :: struct {
 	pending_input_since: time.Tick,
 	pending_input_revision: u64,
 	pending_input: bool,
+	input_sequence: u64,
+	pending_first_id, pending_last_id, pending_count: u64,
+}
+
+@(private)
+hosted_surface_timing_clear_input :: proc(buffer: ^hosted_surface_timing_buffer) {
+	if buffer == nil { return }
+	buffer.pending_input = false
+	buffer.pending_first_id = 0
+	buffer.pending_last_id = 0
+	buffer.pending_count = 0
 }
 
 @(private)
@@ -432,7 +447,7 @@ hosted_surface_presenter_step_with_hook :: proc(
 	if !step.render_required {
 		// An input event that produced no requested presentation has no visible
 		// response to time. Do not carry its marker into an unrelated later frame.
-		if state.timing != nil { state.timing.pending_input = false }
+		if state.timing != nil { hosted_surface_timing_clear_input(state.timing) }
 		return step, .No_Frame
 	}
 	if state.timing != nil && state.timing.pending_input &&
@@ -440,7 +455,7 @@ hosted_surface_presenter_step_with_hook :: proc(
 		// The Runtime did submit work, but the input did not change the retained
 		// presentation. Keep unrelated animation or maintenance frames out of the
 		// input-to-submit distribution.
-		state.timing.pending_input = false
+		hosted_surface_timing_clear_input(state.timing)
 	}
 	timing_sample: Hosted_Surface_Timing_Sample
 	if state.timing_enabled {
@@ -503,6 +518,10 @@ hosted_surface_presenter_set_timing_enabled :: proc(
 hosted_surface_presenter_note_input :: proc(presenter: ^Hosted_Surface_Presenter, event_age_ns: u64 = 0) {
 	state := hosted_surface_state(presenter)
 	if state == nil || !state.timing_enabled || state.timing == nil { return }
+	state.timing.input_sequence += 1
+	if !state.timing.pending_input { state.timing.pending_first_id = state.timing.input_sequence }
+	state.timing.pending_last_id = state.timing.input_sequence
+	state.timing.pending_count += 1
 	// Clamp conversion to signed duration. SDL and Odin use separate clock
 	// origins, so convert only the elapsed duration between their observations.
 	age := min(event_age_ns, u64(0x7fffffffffffffff))
@@ -732,7 +751,10 @@ hosted_surface_present_pending :: proc(
 		if state.timing.pending_input {
 			ns := time.duration_nanoseconds(time.tick_diff(state.timing.pending_input_since, time.tick_now()))
 			if ns > 0 { timing_sample.input_to_submit_ns = u64(ns) }
-			state.timing.pending_input = false
+			timing_sample.input_first_id = state.timing.pending_first_id
+			timing_sample.input_last_id = state.timing.pending_last_id
+			timing_sample.input_count = state.timing.pending_count
+			hosted_surface_timing_clear_input(state.timing)
 		}
 	}
 	completion.submission = submission

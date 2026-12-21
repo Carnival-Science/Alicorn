@@ -267,6 +267,33 @@ describes its process filtering and presentation CSV output. A timestamp
 proximity alone is not sufficient evidence that an input caused a displayed
 frame. Perfetto export and automatic capture remain separate follow-up work.
 
+### Input batches and timeline export
+
+With WebGPU presenter timing enabled, handled inputs receive consecutive IDs.
+A submitted timing sample records the first and last IDs and count of the
+pending batch, along with the submission serial and display revision.
+The native host prints these records with its timing report. A batch is a
+candidate association, not a claim that each input caused the frame. Inputs
+without a frame are discarded from this report. The sequence is local to a
+presenter timing session and is reset when timing is re-enabled. The
+current capture bundle does not yet export these batch records.
+
+PresentMon 2.6.1 from the official release was signature-verified on Windows.
+Its trace session failed with `access denied`: it requires an elevated
+session or membership in Performance Log Users on this machine. No displayed
+frame or input-to-display measurement was obtained. Input batches still need
+explicit per-event outcomes and a proven mapping to PresentMon's displayed
+frame identities before a latency distribution can be attributed.
+
+`python tools/timeline_to_perfetto.py <capture>/timeline.json trace.json`
+converts schema 1 flight-recorder captures into Perfetto-compatible JSON.
+Work samples and pointer events become timestamped instant events. Timing
+values remain attributes because the source does not establish their exact
+start and end times. The conversion omits pointer coordinates, does not add
+text content, and cannot establish relationships absent from the source.
+Its clock is the source capture's monotonic clock, with no calibration to
+another process. Perfetto export does not complete D1's unified timeline.
+
 ## M5b platform acceptance
 
 `tools/validate_overflow_m5b.sh` runs the focused SDL_GPU and WebGPU

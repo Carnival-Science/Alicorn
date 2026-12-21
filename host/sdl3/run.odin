@@ -371,6 +371,11 @@ sdl3_webgpu_run_report_timing :: proc(application: ^SDL3_WebGPU_Application) {
 			input_to_submit[input_count] = sample.input_to_submit_ns
 			input_count += 1
 		}
+		if sample.input_count > 0 {
+			fmt.printf("[alicorn-input-batch] first=%d last=%d count=%d submission=%d revision=%d input_to_submit_ns=%d\n",
+				sample.input_first_id, sample.input_last_id, sample.input_count,
+				sample.submission_serial, sample.display_revision, sample.input_to_submit_ns)
+		}
 	}
 	runtime_p50, runtime_p95, runtime_p99 := sdl3_webgpu_run_timing_percentiles(runtime_step[:count])
 	acquire_p50, acquire_p95, acquire_p99 := sdl3_webgpu_run_timing_percentiles(acquire[:count])

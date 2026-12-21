@@ -21,6 +21,10 @@ test_input_timing_keeps_earliest_event_age :: proc(t: ^testing.T) {
 	testing.expect(t, buffer.pending_input_since == first, "newer input must not replace the earliest marker")
 	hosted_surface_presenter_note_input(&presenter, 100_000_000)
 	testing.expect(t, time.tick_diff(buffer.pending_input_since, first) > 0, "an older coalesced event must replace the marker")
+	testing.expect(t, buffer.pending_first_id == 1 && buffer.pending_last_id == 3 && buffer.pending_count == 3)
+	hosted_surface_timing_clear_input(&buffer)
+	hosted_surface_presenter_note_input(&presenter, 0)
+	testing.expect(t, buffer.pending_first_id == 4 && buffer.pending_last_id == 4 && buffer.pending_count == 1)
 }
 
 @(test)
