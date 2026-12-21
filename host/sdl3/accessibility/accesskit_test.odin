@@ -28,6 +28,25 @@ test_native_accessibility_node_builder_returns_live_owned_node :: proc(t: ^testi
 	testing.expect(t, libc.strcmp(label, cstring("Accessible action")) == 0,
 		"the returned node must retain the expected label")
 }
+
+@(test)
+test_native_accessibility_node_exports_scrolling_axes_only :: proc(t: ^testing.T) {
+	node, ok := native_accessibility_build_node(
+		Accessibility_Projection_Node{role=.Scroll_View, scroll={y=40, y_max=300, has_y=true}},
+		0, 2, 2,
+	)
+	testing.expect(t, ok)
+	if !ok { return }
+	defer ak.node_destroy(&node)
+	y, has_y := ak.node_scroll_y(&node)
+	y_min, has_y_min := ak.node_scroll_y_min(&node)
+	y_max, has_y_max := ak.node_scroll_y_max(&node)
+	_, has_x := ak.node_scroll_x(&node)
+	_, has_x_max := ak.node_scroll_x_max(&node)
+	testing.expect(t, has_y && y == 80 && has_y_min && y_min == 0 && has_y_max && y_max == 600,
+		"scroll values must use the same physical pixels as exported bounds")
+	testing.expect(t, !has_x && !has_x_max, "an axis that cannot scroll must stay absent")
+}
 }
 when ODIN_OS == .Windows || ODIN_OS == .Darwin {
 @(test)

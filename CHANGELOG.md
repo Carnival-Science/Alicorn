@@ -12,6 +12,13 @@ changelogs.
   `text_engine_font_file_adopt`. `Font_Registry_Stats` reports mapped bytes and
   files apart from copies.
 
+- **Scroll regions can be accessible.** Describe one as a `Scroll_View` and
+  screen readers can scroll the controls inside it into view, with no
+  application code. The runtime also pages the region for `Scroll_Forward` and
+  `Scroll_Backward` and publishes its position and range as
+  `Semantic_Node.scroll`. AccessKit's Windows and macOS adapters do not read the
+  position yet. See the [reference](docs/reference.md).
+
 - **Chinese, Japanese, Korean and Arabic text renders on macOS and Linux.** It
   showed `.notdef` boxes before. Each face is read only when text needs it, so
   startup is unchanged. macOS uses fixed system fonts and Linux asks Fontconfig.
@@ -26,8 +33,8 @@ changelogs.
   `tools/patch_odin_accesskit_shared.py`, which rewrote a copy of the binding,
   has been removed.
 
-- **odin-accesskit is pinned at `4ea13d6`.** It adds the `ACCESSKIT_SHARED`
-  option. A failed `action_request_snapshot_and_destroy` no longer returns a
+- **odin-accesskit is pinned at `119494c`.** It adds the `ACCESSKIT_SHARED`
+  option, typed action payload accessors and scroll properties. A failed `action_request_snapshot_and_destroy` no longer returns a
   snapshot that holds the freed request's text pointer.
 
 - **The native host's `deferred_system_fonts_enabled` result field reads 0 for

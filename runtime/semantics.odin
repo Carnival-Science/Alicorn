@@ -212,6 +212,8 @@ Semantic_Node :: struct {
 	text_selection: Semantic_Text_Selection,
 	live: Semantic_Live_Announcement,
 	live_atomic: bool,
+	// scroll is resolved from the visual Scroll_Region, never authored.
+	scroll: Semantic_Scroll,
 }
 
 Semantic_Node_Description :: struct {
@@ -351,7 +353,8 @@ semantic_node_equal :: proc(a, b: Semantic_Node) -> bool {
 		a.numeric_minimum == b.numeric_minimum && a.numeric_maximum == b.numeric_maximum &&
 		a.numeric_step == b.numeric_step && a.has_numeric_value == b.has_numeric_value &&
 		semantic_byte_lengths_equal(a.text_run_character_lengths, b.text_run_character_lengths) &&
-		a.text_selection == b.text_selection && a.live == b.live && a.live_atomic == b.live_atomic
+		a.text_selection == b.text_selection && a.live == b.live && a.live_atomic == b.live_atomic &&
+		a.scroll == b.scroll
 }
 
 semantic_byte_lengths_equal :: proc(a, b: []u8) -> bool {
@@ -514,6 +517,7 @@ semantic_node_set :: proc(rt: ^Runtime, description: Semantic_Node_Description) 
 		return false
 	}
 	next := semantic_node_from_description(description)
+	if visual, visual_found := rt.nodes[description.visual_node]; visual_found { next.scroll = semantic_scroll_from_node(visual) }
 	collection_generation: u64 = 0
 	if description.collection_id.namespace != 0 {
 		collection_generation = rt.semantic_collection_touched[description.collection_id]
@@ -525,7 +529,13 @@ semantic_node_set :: proc(rt: ^Runtime, description: Semantic_Node_Description) 
 		return false
 	}
 	previous, found := rt.semantic_entities[description.id]
-	if !found || previous.node.visual_node != next.visual_node { rt.semantic_publication_generation += 1 }
+	// Descendants inherit Scroll_Into_View from their semantic parent, so a
+	// change to either source must also send them down the reference path.
+	if !found || previous.node.visual_node != next.visual_node ||
+	   (previous.node.role == .Scroll_View) != (next.role == .Scroll_View) ||
+	   semantic_actions_has(previous.node.actions, .Scroll_Into_View) != semantic_actions_has(next.actions, .Scroll_Into_View) {
+		rt.semantic_publication_generation += 1
+	}
 	was_removed := rt.semantic_pending_removed[description.id]
 	label_copy := owned_with_allocator(next.label, rt.persistent_allocator)
 	description_copy := owned_with_allocator(next.description, rt.persistent_allocator)
@@ -1263,6 +1273,12 @@ semantic_description :: proc(
 	pending.semantic.value = value
 	pending.semantic.states = states
 	pending.semantic.actions = actions
+	// The runtime performs these for a described scroll region, so it also
+	// advertises them (see semantic_action_request).
+	if role == .Scroll_View && d.kind == .Scroll_Region {
+		pending.semantic.actions += {.Scroll_Forward, .Scroll_Backward}
+		if d.focusable && !d.disabled { pending.semantic.actions += {.Focus} }
+	}
 	// A scope registered on this owner earlier in the description publishes
 	// the value actions it accepts (interaction_scope_register handles the
 	// other order).
@@ -1465,7 +1481,7 @@ semantic_sync_node :: proc(rt: ^Runtime, node: ^Node, semantic: Semantic_Descrip
 		description=semantic.description,
 		value=semantic.value,
 		states=semantic.states,
-		actions=semantic.actions,
+		actions=semantic_actions_resolve(rt, semantic, parent),
 		parent=parent,
 		visual_node=node.id,
 		// Accessibility geometry shares the exact finalized edge grid used by
@@ -1546,7 +1562,9 @@ semantic_reuse_unchanged :: proc(rt: ^Runtime, node: ^Node, semantic: Semantic_D
 	e := &entity.node
 	if e.visual_node != node.id || e.role != semantic.role || e.is_virtual_item || e.is_collection ||
 	   semantic_id_is_valid(e.collection_id) || e.position_in_set != semantic.collection_index || e.size_of_set != 0 ||
-	   e.states != semantic.states || e.actions != semantic.actions ||
+	   e.states != semantic.states ||
+	   (e.actions != semantic.actions && e.actions != semantic_actions_resolve(rt, semantic, e.parent)) ||
+	   e.scroll != semantic_scroll_from_node(node) ||
 	   e.logical_count != semantic.logical_count || e.realized_first != semantic.realized_first ||
 	   e.realized_last != semantic.realized_last || e.selected_id != semantic.selected_id || e.current_id != semantic.current_id ||
 	   e.has_numeric_value != semantic.has_numeric_value || e.numeric_value != semantic.numeric_value ||
@@ -1766,6 +1784,15 @@ semantic_action_request :: proc(
 				record_trace(rt, .Action, visual.id, "semantic Focus routed as keyboard focus")
 				return true
 			}
+		case .Scroll_Forward, .Scroll_Backward:
+			// The runtime owns a Scroll_View's offset. A scrolling collection
+			// still queues, because its application owns realization.
+			if !semantic_node_is_scroll_view(rt, &entity.node) { break }
+			if semantic_scroll_view_page(rt, visual, action == .Scroll_Forward) {
+				rt.stats.accessibility_action_wakes += 1
+				record_trace(rt, .Action, visual.id, "semantic scroll paged the retained region")
+			}
+			return true
 		case .Increment, .Decrement, .Set_Value:
 			if visual.kind == .Slider {
 				// ui.run owns the built-in slider interaction contract: stage the
@@ -1826,12 +1853,14 @@ semantic_action_request :: proc(
 
 // semantic_reveal_request is deliberately separate from performing an action.
 // It asks the owning application to reveal a logical collection item; that may
-// change scroll position and realization, but does not synthesize a click.
+// change scroll position and realization, but does not synthesize a click. Any
+// other realized node is scrolled into view by the runtime directly.
 semantic_reveal_request :: proc(rt: ^Runtime, id: Semantic_ID) -> bool {
-	if rt == nil || !semantic_id_is_valid(id) ||
-	   len(rt.semantic_requests)-rt.semantic_request_read_index >= SEMANTIC_REQUEST_QUEUE_CAPACITY { return false }
+	if rt == nil || !semantic_id_is_valid(id) { return false }
 	entity, found := rt.semantic_entities[id]
-	if !found || !semantic_id_is_valid(entity.node.collection_id) { return false }
+	if !found { return false }
+	if !semantic_id_is_valid(entity.node.collection_id) { return semantic_reveal_realized(rt, entity.node) }
+	if len(rt.semantic_requests)-rt.semantic_request_read_index >= SEMANTIC_REQUEST_QUEUE_CAPACITY { return false }
 	if _, collection_found := rt.semantic_entities[entity.node.collection_id]; !collection_found { return false }
 	rt.semantic_request_sequence += 1
 	append(&rt.semantic_requests, Semantic_Request_Event{kind=.Reveal, id=id})

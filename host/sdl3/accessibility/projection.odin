@@ -129,6 +129,7 @@ Accessibility_Projection_Node :: struct {
 	numeric_maximum: f64,
 	numeric_step: f64,
 	has_numeric_value: bool,
+	scroll: alicorn.Semantic_Scroll,
 	tree_order: u64,
 	// Children are platform IDs, in deterministic semantic tree order.
 	children: [dynamic]u64,
@@ -325,6 +326,7 @@ accessibility_projection_node_from_semantic :: proc(
 		numeric_maximum=source.numeric_maximum,
 		numeric_step=source.numeric_step,
 		has_numeric_value=source.has_numeric_value,
+		scroll=source.scroll,
 		tree_order=source.tree_order,
 		children=make([dynamic]u64, 0, allocator=allocator),
 	}
@@ -1055,7 +1057,7 @@ accessibility_projection_nodes_equal :: proc(a, b: Accessibility_Projection_Node
 	   a.selected_item_id != b.selected_item_id || a.current_item_id != b.current_item_id ||
 	   a.numeric_value != b.numeric_value || a.numeric_minimum != b.numeric_minimum ||
 	   a.numeric_maximum != b.numeric_maximum || a.numeric_step != b.numeric_step ||
-	   a.has_numeric_value != b.has_numeric_value || len(a.children) != len(b.children) { return false }
+	   a.has_numeric_value != b.has_numeric_value || a.scroll != b.scroll || len(a.children) != len(b.children) { return false }
 	for child, index in a.children { if child != b.children[index] { return false } }
 	return true
 }

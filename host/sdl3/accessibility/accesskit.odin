@@ -281,16 +281,15 @@ native_accessibility_action_to_semantic :: proc(action: ak.Action, node: Accessi
 	return .None, false, false
 }
 
-native_accessibility_selection_from_action_data :: proc(
+native_accessibility_selection_from_accesskit :: proc(
 	projection: Accessibility_Projection,
 	area_id: alicorn.Semantic_ID,
-	data: ak.Action_Data_ABI,
+	data: ak.Text_Selection,
 ) -> (selection: alicorn.Semantic_Text_Selection, ok: bool) {
-	if ak.Action_Data_Tag(data.tag) != ACCESSKIT_ACTION_DATA_SET_TEXT_SELECTION { return {}, false }
 	return accessibility_projection_text_selection_decode(
 		projection,
 		area_id,
-		data.value[0], data.value[1], data.value[2], data.value[3],
+		data.anchor.node, u64(data.anchor.character_index), data.focus.node, u64(data.focus.character_index),
 	)
 }
 
@@ -369,12 +368,10 @@ native_accessibility_action_callback :: proc "c" (request_pointer, userdata: raw
 			sdl3.UnlockMutex(host.mutex)
 			return
 		}
-	} else if action == .Set_Text_Selection && request.has_data &&
-	   request.data_tag == ACCESSKIT_ACTION_DATA_SET_TEXT_SELECTION {
-		// ActionData::SetTextSelection is two 16-byte positions in the
-		// union's 32-byte payload: {node, character_index} for each endpoint.
-		selection, selection_ok := native_accessibility_selection_from_action_data(
-			host.projection, node.semantic_id, request.payload,
+	} else if native_selection, has_selection := ak.action_request_text_selection(request);
+	   action == .Set_Text_Selection && has_selection {
+		selection, selection_ok := native_accessibility_selection_from_accesskit(
+			host.projection, node.semantic_id, native_selection,
 		)
 		if !selection_ok {
 			host.counters.actions_dropped += 1
@@ -807,6 +804,17 @@ native_accessibility_build_node :: proc(
 		ak.node_set_min_numeric_value(&node, source.numeric_minimum)
 		ak.node_set_max_numeric_value(&node, source.numeric_maximum)
 		ak.node_set_numeric_value_step(&node, source.numeric_step)
+	}
+	// Scroll offsets share the bounds' physical pixel scale.
+	if source.scroll.has_x {
+		ak.node_set_scroll_x(&node, source.scroll.x*f64(scale_x))
+		ak.node_set_scroll_x_min(&node, 0)
+		ak.node_set_scroll_x_max(&node, source.scroll.x_max*f64(scale_x))
+	}
+	if source.scroll.has_y {
+		ak.node_set_scroll_y(&node, source.scroll.y*f64(scale_y))
+		ak.node_set_scroll_y_min(&node, 0)
+		ak.node_set_scroll_y_max(&node, source.scroll.y_max*f64(scale_y))
 	}
 	for child in source.children { ak.node_push_child(&node, ak.Node_ID(child)) }
 	if len(source.text_run_character_lengths) > 0 {

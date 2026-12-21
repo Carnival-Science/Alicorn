@@ -1824,6 +1824,30 @@ during the application wake and release an event's transferred text value with
 `semantic_request_event_destroy`. The application decides how to perform the
 operation or reveal/scroll the item and then describes the resulting state.
 
+Describe a scroll region as a `Scroll_View` to make it accessible:
+
+```odin
+region := alicorn.scroll_region_begin(ctx, key=alicorn.key_string("log"), content_height_auto=true)
+_ = alicorn.semantic_description(ctx, .Scroll_View, "Build log")
+```
+
+The runtime then does the following without application code:
+
+- It publishes `Semantic_Node.scroll`: the position and maximum for each axis
+  whose content overflows. Any described node on a scroll region gets this,
+  including a virtual list's collection.
+- It advertises and performs `Scroll_Forward` and `Scroll_Backward`, one
+  viewport at a time. A collection's scroll actions still reach the
+  application as requests.
+- It adds `Scroll_Into_View` to the controls described inside. For those,
+  `semantic_reveal_request` scrolls every region around the control directly
+  and queues no event. Collection items still queue Reveal.
+
+An undescribed region behaves as before. Assistive technology uses only part of
+this today: on Windows and macOS it can request `Scroll_Into_View`, but
+AccessKit's adapters there do not expose scroll position or paging. The browser
+host does not export scroll position.
+
 `focusable_descendants(runtime, root, destination)` is an allocation-free
 query for dialog initial focus and focus-cycle validation. It returns active,
 enabled, visible focus candidates under the retained root in traversal order,

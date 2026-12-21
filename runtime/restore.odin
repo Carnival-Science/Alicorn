@@ -284,6 +284,7 @@ restore_resolve_after_layout :: proc(rt: ^Runtime) {
 		node.scroll_offset_y = resolved.y
 		node.layout_scroll_offset_x = resolved.x
 		node.layout_scroll_offset_y = resolved.y
+		semantic_sync_scroll(rt, node)
 		state.resolved = resolved
 		virtualized := false
 		for child_id in node.children {

@@ -682,6 +682,7 @@ copy_node_description :: proc(
 	node.scroll_viewport_width = d.scroll_viewport_width
 	node.scroll_line_width = d.scroll_line_width
 	node.scroll_axes = d.scroll_axes
+	semantic_sync_scroll(rt, node)
 	node.scroll_axis_behavior = d.scroll_axis_behavior
 	node.scrollbar_policy = d.scrollbar_policy
 	node.scrollbar_thumb_role = d.scrollbar_thumb_role

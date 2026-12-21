@@ -1266,7 +1266,9 @@ Collection item records carry their logical position and total set size. The
 application remains responsible for describing useful items and for handling
 requests: `semantic_action_request` can route supported realized actions
 through Alicorn's normal activation/focus paths or queue a logical Perform
-event; `semantic_reveal_request` queues a distinct Reveal event. During the
+event; `semantic_reveal_request` queues a distinct Reveal event for a collection
+item. A region described as `Scroll_View` needs neither: the runtime scrolls it
+(see the [reference](reference.md)). During the
 resulting application wake, the app drains queued events with
 `semantic_request_pop` and releases transferred event data with
 `semantic_request_event_destroy`.

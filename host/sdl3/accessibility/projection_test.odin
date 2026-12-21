@@ -3,7 +3,6 @@
 package sdl3_accessibility
 
 import "core:testing"
-import "core:c"
 import base_runtime "base:runtime"
 import alicorn "alicorn:runtime"
 import ak "accesskit:accesskit"
@@ -139,12 +138,9 @@ test_accessibility_projection_maps_text_runs_and_area_selection :: proc(t: ^test
 	replacement_action, _, replacement_supported := native_accessibility_action_to_semantic(
 		ACCESSKIT_ACTION_REPLACE_SELECTED_TEXT, area,
 	)
-	selection_data := ak.Action_Data_ABI{
-		tag=c.int(ACCESSKIT_ACTION_DATA_SET_TEXT_SELECTION),
-		value=[4]u64{first.id, 1, second.id, 2},
-	}
-	decoded_action, action_data_ok := native_accessibility_selection_from_action_data(
-		projection, area_id, selection_data,
+	decoded_action, action_data_ok := native_accessibility_selection_from_accesskit(
+		projection, area_id,
+		ak.Text_Selection{anchor={node=first.id, character_index=1}, focus={node=second.id, character_index=2}},
 	)
 	testing.expect(t, selection_supported && selection_action == .Set_Text_Selection &&
 		replacement_supported && replacement_action == .Replace_Selected_Text,
@@ -152,7 +148,7 @@ test_accessibility_projection_maps_text_runs_and_area_selection :: proc(t: ^test
 	testing.expect(t, action_data_ok && decoded_action.anchor.run_id == first_run_id &&
 		decoded_action.focus.run_id == second_run_id && decoded_action.anchor.character_index == 1 &&
 		decoded_action.focus.character_index == 2,
-		"the AccessKit 32-byte action-data union arm should decode in anchor/focus order")
+		"an AccessKit text selection should decode in anchor/focus order")
 }
 
 @(test)
@@ -244,6 +240,29 @@ test_accessibility_projection_preserves_formatted_slider_value_and_numeric_range
 		projected.numeric_value == 0.65 && projected.numeric_minimum == 0 &&
 		projected.numeric_maximum == 1 && projected.numeric_step == 0.05,
 		"the native projection should preserve the formatted value alongside numeric range properties")
+}
+
+@(test)
+test_accessibility_projection_delta_carries_scroll_position :: proc(t: ^testing.T) {
+	id := alicorn.Semantic_ID{namespace=25, value=3}
+	nodes := [1]alicorn.Semantic_Node{{
+		id=id, role=.Scroll_View, label="Log",
+		scroll={y=40, y_max=300, has_y=true},
+	}}
+	first, first_status := accessibility_projection_from_snapshot(
+		accessibility_projection_test_snapshot(2, nodes[:]), context.temp_allocator)
+	defer accessibility_projection_destroy(&first)
+	nodes[0].scroll.y = 80
+	second, second_status := accessibility_projection_from_snapshot(
+		accessibility_projection_test_snapshot(3, nodes[:]), context.temp_allocator)
+	defer accessibility_projection_destroy(&second)
+	before, before_found := accessibility_projection_node_by_semantic_id(first, id)
+	after, after_found := accessibility_projection_node_by_semantic_id(second, id)
+	testing.expect(t, first_status == .Success && second_status == .Success && before_found && after_found)
+	testing.expect(t, before.scroll == alicorn.Semantic_Scroll{y=40, y_max=300, has_y=true} && after.scroll.y == 80,
+		"the projection should carry scroll position and range")
+	testing.expect(t, !accessibility_projection_nodes_equal(before, after),
+		"a scroll-only change must be published to the native tree")
 }
 
 @(test)

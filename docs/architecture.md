@@ -267,7 +267,9 @@ platform nodes are derived and never become Alicorn's semantic source of
 truth. `semantic_action_request` routes
 supported realized Press/Select/Focus actions through Alicorn's existing
 interaction path; logical-only and other domain actions queue app-owned Perform
-events. `semantic_reveal_request` separately queues an app-owned Reveal event.
+events. `semantic_reveal_request` separately queues an app-owned Reveal event
+for a collection item. For any other realized node, and for paging a
+`Scroll_View`, the runtime moves its own retained scroll offset instead.
 Apps drain queued events with `semantic_request_pop` and decide how to perform
 the domain action or reveal an item; Reveal is not a synthetic click. The
 AccessKit bridge requests a bounded full snapshot on activation and applies
