@@ -441,14 +441,18 @@ sdl3_webgpu_run_dispatch_event :: proc(
 	if application == nil { return .Failure }
 	input_event := false
 	#partial switch event.type {
-	case .KEY_DOWN, .TEXT_INPUT, .TEXT_EDITING, .MOUSE_MOTION,
+	case .KEY_DOWN, .KEY_UP, .TEXT_INPUT, .TEXT_EDITING, .MOUSE_MOTION,
 	     .MOUSE_BUTTON_DOWN, .MOUSE_BUTTON_UP, .MOUSE_WHEEL:
 		input_event = true
 	case:
 	}
 	result := sdl3_webgpu_application_handle_event(application, event)
 	if input_event && result == .Handled {
-		presentation_host.hosted_surface_presenter_note_input(&application.presenter)
+		timestamp := event_input_timestamp_ns(event)
+		now := u64(sdl3.GetTicksNS())
+		age: u64
+		if timestamp != 0 && timestamp <= now { age = now-timestamp }
+		presentation_host.hosted_surface_presenter_note_input(&application.presenter, age)
 	}
 	return result
 }

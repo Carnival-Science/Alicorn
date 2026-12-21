@@ -4,6 +4,19 @@ package sdl3_input
 
 import "vendor:sdl3"
 
+// Return the SDL monotonic timestamp only for input events used by timing.
+event_input_timestamp_ns :: proc(event: sdl3.Event) -> u64 {
+	#partial switch event.type {
+	case .KEY_DOWN, .KEY_UP: return u64(event.key.timestamp)
+	case .TEXT_INPUT: return u64(event.text.timestamp)
+	case .TEXT_EDITING: return u64(event.edit.timestamp)
+	case .MOUSE_MOTION: return u64(event.motion.timestamp)
+	case .MOUSE_BUTTON_DOWN, .MOUSE_BUTTON_UP: return u64(event.button.timestamp)
+	case .MOUSE_WHEEL: return u64(event.wheel.timestamp)
+	}
+	return 0
+}
+
 // event_window_id_from_sdl returns the owning window for SDL event variants
 // that participate in a window's independent input, focus, and scale stream.
 // Device-level and process-level events return zero and stay with the primary

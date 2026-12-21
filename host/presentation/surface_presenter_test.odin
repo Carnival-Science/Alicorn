@@ -3,6 +3,25 @@
 package presentation_host
 
 import "core:testing"
+import "core:time"
+import alicorn "alicorn:runtime"
+
+@(test)
+test_input_timing_keeps_earliest_event_age :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime({0, 0, 100, 100})
+	defer alicorn.destroy_runtime(&rt)
+	buffer: hosted_surface_timing_buffer
+	state := hosted_surface_presenter_state{runtime=&rt, timing_enabled=true, timing=&buffer}
+	presenter := Hosted_Surface_Presenter{state=rawptr(&state)}
+	hosted_surface_presenter_note_input(&presenter, 50_000_000)
+	first := buffer.pending_input_since
+	testing.expect(t, buffer.pending_input)
+	testing.expect(t, time.duration_nanoseconds(time.tick_diff(first, time.tick_now())) >= 50_000_000)
+	hosted_surface_presenter_note_input(&presenter, 0)
+	testing.expect(t, buffer.pending_input_since == first, "newer input must not replace the earliest marker")
+	hosted_surface_presenter_note_input(&presenter, 100_000_000)
+	testing.expect(t, time.tick_diff(buffer.pending_input_since, first) > 0, "an older coalesced event must replace the marker")
+}
 
 @(test)
 test_hosted_surface_presenter_rejects_uninitialized_operations :: proc(t: ^testing.T) {

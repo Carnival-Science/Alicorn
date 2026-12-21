@@ -29,3 +29,4 @@ key_event_from_sdl :: sdl3_input.key_event_from_sdl
 key_event_with_application_key :: sdl3_input.key_event_with_application_key
 scroll_event_from_sdl :: sdl3_input.scroll_event_from_sdl
 event_window_id_from_sdl :: sdl3_input.event_window_id_from_sdl
+event_input_timestamp_ns :: sdl3_input.event_input_timestamp_ns

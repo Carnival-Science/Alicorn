@@ -6,6 +6,22 @@ import "core:testing"
 import "vendor:sdl3"
 
 @(test)
+test_input_timestamp_uses_input_union_and_rejects_other_events :: proc(t: ^testing.T) {
+	event := sdl3.Event{type=.KEY_UP}
+	event.key.timestamp = 101
+	testing.expect_value(t, event_input_timestamp_ns(event), u64(101))
+	event = sdl3.Event{type=.TEXT_EDITING}
+	event.edit.timestamp = 202
+	testing.expect_value(t, event_input_timestamp_ns(event), u64(202))
+	event = sdl3.Event{type=.MOUSE_WHEEL}
+	event.wheel.timestamp = 303
+	testing.expect_value(t, event_input_timestamp_ns(event), u64(303))
+	event = sdl3.Event{type=.WINDOW_RESIZED}
+	event.window.timestamp = 404
+	testing.expect_value(t, event_input_timestamp_ns(event), u64(0))
+}
+
+@(test)
 test_sdl_event_window_ownership_covers_window_input_text_drop_and_global_events :: proc(t: ^testing.T) {
 	CHILD :: sdl3.WindowID(42)
 	event := sdl3.Event{type=.WINDOW_PIXEL_SIZE_CHANGED}

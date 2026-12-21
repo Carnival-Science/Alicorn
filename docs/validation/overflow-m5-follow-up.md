@@ -247,6 +247,26 @@ screenshot overhead. It is not a measurement of display presentation or
 input-to-visible latency. A subsequent repeated-capture attempt failed in
 the computer-use tool. Native input-to-visible latency remains unmeasured.
 
+### Input timing investigation
+
+The SDL WebGPU host previously marked input after dispatch using the current
+clock. It now uses the SDL event timestamp for diagnostic telemetry and
+converts the observed event age into the presenter's monotonic clock domain.
+The duration measured after dispatch includes event handling and queue age.
+Unknown or future timestamps fall back to the post-dispatch observation.
+The presenter retains the oldest marker when handled events coalesce.
+
+This is still a bounded input-to-submission estimate. Revision changes do
+not prove that a particular input caused the submitted pixels, and the SDL
+and WebGPU paths differ in their handling of ignored events. It does not
+measure display presentation or physical input. A native scrolling fixture,
+stable transaction and submission identities, clock calibration, and
+correlation with displayed or dropped frames remain necessary.
+[PresentMon's console documentation](https://github.com/GameTechDev/PresentMon/blob/main/README-ConsoleApplication.md)
+describes its process filtering and presentation CSV output. A timestamp
+proximity alone is not sufficient evidence that an input caused a displayed
+frame. Perfetto export and automatic capture remain separate follow-up work.
+
 ## M5b platform acceptance
 
 `tools/validate_overflow_m5b.sh` runs the focused SDL_GPU and WebGPU

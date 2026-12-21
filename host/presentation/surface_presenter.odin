@@ -500,10 +500,15 @@ hosted_surface_presenter_set_timing_enabled :: proc(
 // Mark the start of an input-to-submit sample. Multiple inputs before the next
 // successful frame retain the earliest timestamp, matching event-to-frame
 // latency semantics.
-hosted_surface_presenter_note_input :: proc(presenter: ^Hosted_Surface_Presenter) {
+hosted_surface_presenter_note_input :: proc(presenter: ^Hosted_Surface_Presenter, event_age_ns: u64 = 0) {
 	state := hosted_surface_state(presenter)
-	if state == nil || !state.timing_enabled || state.timing == nil || state.timing.pending_input { return }
-	state.timing.pending_input_since = time.tick_now()
+	if state == nil || !state.timing_enabled || state.timing == nil { return }
+	// Clamp conversion to signed duration. SDL and Odin use separate clock
+	// origins, so convert only the elapsed duration between their observations.
+	age := min(event_age_ns, u64(0x7fffffffffffffff))
+	start := time.tick_add(time.tick_now(), -time.Duration(age))
+	if state.timing.pending_input && time.tick_diff(state.timing.pending_input_since, start) >= 0 { return }
+	state.timing.pending_input_since = start
 	state.timing.pending_input_revision = state.runtime.presentation_revision
 	state.timing.pending_input = true
 }
