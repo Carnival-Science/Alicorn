@@ -229,6 +229,24 @@ execution. This fixture renders to an offscreen texture, so it does not
 measure a native swapchain, display presentation, or input-to-visible
 latency. Those measurements remain outstanding.
 
+### Scratchpad assertion investigation
+
+The two pinned-menu failures came from tests filtering for `Button` roles.
+The actual semantic snapshot contains `Menu_Item` entries for Move up,
+Move down and Remove pin, with Remove pin enabled. The theme inspector
+reports the expected paper role, analytic relief and height, but its
+resolution text is `read-only-target(cache=current)` rather than the
+test's older `retained-cache` text. Updating those assertions in the
+isolated migrated Scratchpad copy made all 258 frontend tests pass.
+Neither the assertion changes nor the sidebar migration are published to
+Scratchpad.
+
+One Sky observation of a wheel input followed by a screenshot returned in
+89 ms and showed the changed rows. That interval includes automation and
+screenshot overhead. It is not a measurement of display presentation or
+input-to-visible latency. A subsequent repeated-capture attempt failed in
+the computer-use tool. Native input-to-visible latency remains unmeasured.
+
 ## M5b platform acceptance
 
 `tools/validate_overflow_m5b.sh` runs the focused SDL_GPU and WebGPU
