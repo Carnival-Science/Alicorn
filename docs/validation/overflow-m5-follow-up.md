@@ -110,7 +110,7 @@ to reproduce the truncation.
 | Stage | Status |
 | --- | --- |
 | M5a rendering | Shared shape clipping and Windows SDL_GPU/WebGPU pixel regressions passed. Other native platforms remain in M5b. |
-| M5b platforms | Focused Windows checks passed. macOS/Linux automated jobs and physical IME, DPI and assistive-technology checks remain to be confirmed. |
+| M5b platforms | Windows, macOS and Linux automated checks passed. Physical IME, DPI and assistive-technology checks remain open. |
 | M5c consumers and performance | Previous Windows results stand. Repeat the paired CPU runs after clipping. Independent consumer migration remains open. |
 
 The Scratchpad failures, menu truncation and deep nesting costs remain
@@ -157,10 +157,15 @@ tests. The [platform workflow](../../.github/workflows/overflow-m5b.yml)
 uses Metal on macOS and Mesa software Vulkan under Xvfb on Linux. A passing
 software run establishes rendering correctness on that implementation only.
 
-Windows D3D12 readbacks passed all four scales with zero mismatches.
-The native text-input contract and 15 SDL input, 25 accessibility and one
-accessibility-fixture tests passed. These tests do not establish native IME
-candidate-window placement or screen-reader behavior.
+The [platform run for cd7bbd7](https://github.com/Carnival-Science/Alicorn/actions/runs/50738282145)
+passed on macOS Metal and Linux Vulkan with Mesa software rendering.
+Windows D3D12 also passed. All three checked 100%, 125%, 150% and 200%
+scales with zero SDL pixel mismatches, and passed the WebGPU readback.
+The native text-input contract and SDL input and accessibility tests passed
+on each platform. Windows ran 15 input, 25 accessibility and one
+accessibility-fixture test. Linux ran 15 input and 23 accessibility tests.
+These tests do not establish native IME candidate-window placement or
+screen-reader behavior.
 
 For physical acceptance, run the native fixture on each target desktop.
 Use `tools/native_sdl_gpu.ps1 -ManualIme` on Windows or
@@ -175,3 +180,7 @@ accessibility inspector and screen reader. Check that invocation and value
 changes reach the app. Record OS, scale, input method and assistive technology
 versions with the result. The Windows standalone verifier window-selection
 correction remains tracked separately.
+
+For a scrolling field, launch `tests/fixtures/overflow_visual` with
+`tools/run.ps1` or `tools/run.sh` using the fixture path as the argument.
+The vertical panel contains an editable Name field below its rows.
