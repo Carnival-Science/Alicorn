@@ -389,6 +389,7 @@ Backdrop_Effect_Draw_Composite :: proc(
 	target_width, target_height: u32,
 	target_origin_px: [2]int = {},
 	view_slot: u32 = 0,
+	clip_override: ^cpu_renderer.Pixel_Rect = nil,
 ) -> bool {
 	if renderer == nil || pass == nil || !renderer.plan_valid || renderer.plan != plan ||
 	   !(renderer.output_valid || renderer.pending_encoded) || target_width == 0 || target_height == 0 ||
@@ -405,6 +406,11 @@ Backdrop_Effect_Draw_Composite :: proc(
 	} else {
 		x0, y0 = max(x0, 0), max(y0, 0)
 		x1, y1 = min(x1, int(target_width)), min(y1, int(target_height))
+	}
+	if clip_override != nil {
+		r := clip_override^
+		x0, y0 = max(x0, r.x), max(y0, r.y)
+		x1, y1 = min(x1, r.x+r.w), min(y1, r.y+r.h)
 	}
 	if x1 <= x0 || y1 <= y0 { return true }
 	values := [4]f32{f32(target_width), f32(target_height), f32(target_origin_px[0]), f32(target_origin_px[1])}

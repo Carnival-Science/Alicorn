@@ -6,6 +6,7 @@ import "core:time"
 import alicorn "../../runtime"
 import cpu_renderer "../../renderer/cpu"
 import paint_reference "../../tests/paint_reference"
+import rounded_scene "../../tests/fixtures/rounded_clip_scene"
 import runa "../../third_party/Runa"
 import "vendor:sdl3"
 
@@ -73,6 +74,7 @@ blend_validation_readback :: proc(
 	scale: f32,
 	background: sdl3.FColor,
 	pixels: []u8,
+	size: u32 = BLEND_VALIDATION_SIZE,
 ) -> bool {
 	device := renderers.solid.device
 	command := sdl3.AcquireGPUCommandBuffer(device)
@@ -83,15 +85,15 @@ blend_validation_readback :: proc(
 	pass := sdl3.BeginGPURenderPass(command, &clear_target, 1, nil)
 	if pass == nil { fmt.println("blend_readback_begin_render_pass_failed", "SDL_error", sdl3.GetError()); return false }
 	sdl3.EndGPURenderPass(pass)
-	if !draw_display_list(command, target, BLEND_VALIDATION_SIZE, BLEND_VALIDATION_SIZE,
+	if !draw_display_list(command, target, size, size,
 		&renderers.text, &renderers.geometry, &renderers.solid, display, scale, scale, clear_background=false) {
 		fmt.println("blend_readback_draw_display_list_failed", "commands", len(display), "SDL_error", sdl3.GetError())
 		return false
 	}
 	copy_pass := sdl3.BeginGPUCopyPass(command)
 	if copy_pass == nil { fmt.println("blend_readback_begin_copy_pass_failed", "SDL_error", sdl3.GetError()); return false }
-	source := sdl3.GPUTextureRegion{texture=target, w=BLEND_VALIDATION_SIZE, h=BLEND_VALIDATION_SIZE, d=1}
-	destination := sdl3.GPUTextureTransferInfo{transfer_buffer=download, pixels_per_row=BLEND_VALIDATION_SIZE, rows_per_layer=BLEND_VALIDATION_SIZE}
+	source := sdl3.GPUTextureRegion{texture=target, w=size, h=size, d=1}
+	destination := sdl3.GPUTextureTransferInfo{transfer_buffer=download, pixels_per_row=size, rows_per_layer=size}
 	sdl3.DownloadFromGPUTexture(copy_pass, source, destination)
 	sdl3.EndGPUCopyPass(copy_pass)
 	fence := sdl3.SubmitGPUCommandBufferAndAcquireFence(command)
@@ -1586,7 +1588,46 @@ blend_validation_device :: proc() -> bool {
 	if !blend_validation_gradient_gpu_benchmark(&renderers, &rt, target, download, pixels,
 		gradient_horizontal) { return false }
 	if !blend_validation_reference_scenes(&renderers, target, download, pixels) { return false }
-	return blend_validation_motion_clip_case(&renderers, &rt, target, download, pixels)
+	if !blend_validation_motion_clip_case(&renderers, &rt, target, download, pixels) { return false }
+	_ = alicorn.runtime_set_viewport(&rt, {0,0,128,128})
+	rounded_size :: 256
+	rounded_target := sdl3.CreateGPUTexture(device, sdl3.GPUTextureCreateInfo{
+		type=.D2, format=.R8G8B8A8_UNORM, usage={.COLOR_TARGET},
+		width=rounded_size, height=rounded_size, layer_count_or_depth=1, num_levels=1, sample_count=._1,
+	})
+	if rounded_target == nil { return false }
+	defer sdl3.ReleaseGPUTexture(device, rounded_target)
+	rounded_download := sdl3.CreateGPUTransferBuffer(device, sdl3.GPUTransferBufferCreateInfo{
+		usage=.DOWNLOAD, size=rounded_size*rounded_size*4,
+	})
+	if rounded_download == nil { return false }
+	defer sdl3.ReleaseGPUTransferBuffer(device, rounded_download)
+	rounded_pixels := make([]u8, rounded_size*rounded_size*4)
+	defer delete(rounded_pixels)
+	scene := rounded_scene.build(&rt)
+	display, display_ok := alicorn.paint_display_list(&rt)
+	if !display_ok { return false }
+	reference := rounded_scene.oracle(&rt, scene)
+	for scale in ([4]f32{1, 1.25, 1.5, 2}) {
+		if !blend_validation_readback(&renderers, rounded_target, rounded_download, display.commands, scale,
+			{0,0,0,1}, rounded_pixels, rounded_size) { return false }
+		ok_pixels, checked, failed := rounded_scene.check_pixels(reference, rounded_pixels,
+			rounded_size, rounded_size, rounded_size*4, scale)
+		fmt.println("rounded_clip_sdl_pixels", "scale", scale, "checked", checked, "failed", failed)
+		if !ok_pixels { return false }
+	}
+	scroll := rounded_scene.build_scroll(&rt)
+	display, display_ok = alicorn.paint_display_list(&rt)
+	if !display_ok { return false }
+	for scale in ([4]f32{1, 1.25, 1.5, 2}) {
+		if !blend_validation_readback(&renderers, rounded_target, rounded_download, display.commands, scale,
+			{0,0,0,1}, rounded_pixels, rounded_size) { return false }
+		ok_pixels, checked, failed := rounded_scene.check_scroll_pixels(&rt, scroll, rounded_pixels,
+			rounded_size, rounded_size, rounded_size*4, scale)
+		fmt.println("rounded_scrollbar_sdl_pixels", "scale", scale, "checked", checked, "failed", failed)
+		if !ok_pixels { return false }
+	}
+	return true
 }
 
 // Real GPU source-over regression probe; a device/setup failure is never a skip.

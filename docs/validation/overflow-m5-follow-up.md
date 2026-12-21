@@ -109,9 +109,42 @@ to reproduce the truncation.
 
 | Stage | Status |
 | --- | --- |
-| M5a rendering | Merge blocker reproduced on master and the overflow candidate. Shared shape clipping and pixel regressions pending. |
+| M5a rendering | Shared shape clipping and Windows SDL_GPU/WebGPU pixel regressions passed. Other native platforms remain in M5b. |
 | M5b platforms | Windows verifier cause isolated with a tested correction. Remaining platform rendering, physical DPI and native IME coverage pending. |
 | M5c consumers and performance | Previous Windows results stand. Repeat the paired CPU runs after clipping. Independent consumer migration remains open. |
 
 The Scratchpad failures, menu truncation and deep nesting costs remain
 separate from the clipping defect.
+
+## M5a rounded clipping implementation
+
+Clipping surfaces now use their inner stroke contour for descendants and
+scrollbar chrome. The same normalized, per-corner contour drives pointer and
+scrollbar hit testing. Each ancestor contributes its own contour, so nested
+clips intersect without adding layout nodes. The surface and its border retain
+the ancestor clip, and the existing rectangular scissor path remains in use
+for ordinary clips and bounded meshes wholly inside the rounded contours.
+
+Both GPU backends lower the intersection to disjoint pixel-aligned scissor
+bands and reuse prepared meshes. This uses pixel-center coverage at the clip
+edge. It does not provide fractional edge antialiasing. Text and custom
+surfaces can require multiple draws near a rounded clip; measure that cost
+in M5c before release.
+
+Windows D3D12 SDL_GPU and native WebGPU readbacks exercised nested asymmetric
+corners, independent borders, and both scrollbars at 100%, 125%, 150%, and
+200% scale. The shared oracle checks interior pixels away from antialiased
+edges. The WebGPU test also disables an inner clip as a negative control.
+Runtime tests exercise child and scrollbar hit testing. macOS and Linux
+readbacks remain part of M5b.
+
+Run the Windows SDL readbacks with `tools/validate_blending.ps1`. Run the
+WebGPU test from the repository root with
+
+```powershell
+$root = (Get-Location).Path
+odin test renderer\webgpu "-collection:alicorn=$root" -define:ODIN_TEST_NAMES=webgpu_renderer.test_rounded_clip_webgpu_pixels
+```
+
+The interactive review source is
+`tests/fixtures/rounded_clip_review`.

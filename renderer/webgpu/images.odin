@@ -330,6 +330,7 @@ Image_Draw_Command :: proc(
 	command: alicorn.Paint_Command,
 	target_width, target_height: u32,
 	view_slot: u32 = 0,
+	clip_override: ^cpu_renderer.Pixel_Rect = nil,
 ) -> Image_Result {
 	if command_index < 0 || target_width == 0 || target_height == 0 { return .Invalid_Input }
 	if !alicorn.paint_command_is_image(command) { return .Ok }
@@ -353,7 +354,12 @@ Image_Draw_Command :: proc(
 		u64(len(renderer.vertices)*size_of(cpu_renderer.Vertex)))
 	// Image_Quad clips UVs and geometry together. Reset scissor after preceding
 	// families that may have left a narrow scissor on the shared render pass.
-	wgpu.RenderPassEncoderSetScissorRect(pass, 0, 0, target_width, target_height)
+	if clip_override != nil {
+		r := clip_override^
+		wgpu.RenderPassEncoderSetScissorRect(pass, u32(r.x), u32(r.y), u32(r.w), u32(r.h))
+	} else {
+		wgpu.RenderPassEncoderSetScissorRect(pass, 0, 0, target_width, target_height)
+	}
 	wgpu.RenderPassEncoderDraw(pass, draw.vertex_count, 1, draw.first_vertex, 0)
 	return .Ok
 }

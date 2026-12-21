@@ -66,7 +66,8 @@ scrollbar_hit_test :: proc(rt: ^Runtime, x, y: f32) -> Scrollbar_Hit {
 		id := rt.order[i]
 		node, ok := rt.nodes[id]
 		if !ok || !node_is_presentation_active(rt, id) || node.kind != .Scroll_Region ||
-			!node_is_in_modal_overlay(rt, id, modal_root) || !rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) { continue }
+			!node_is_in_modal_overlay(rt, id, modal_root) || !rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) ||
+			!rounded_clip_hit(rt, id, x, y, true) { continue }
 		if node.scrollbar_vertical_visible && rect_contains(layout_finalize_rect(node.scrollbar_vertical_track, rt.presentation_scale_x, rt.presentation_scale_y), x, y) {
 			return Scrollbar_Hit{id, .Vertical, rect_contains(layout_finalize_rect(node.scrollbar_vertical_thumb, rt.presentation_scale_x, rt.presentation_scale_y), x, y)}
 		}
@@ -212,7 +213,7 @@ hit_test :: proc(rt: ^Runtime, x, y: f32, include_reveal_targets := false) -> No
 		if node, ok := rt.nodes[id]; ok && node_is_presentation_active(rt, id) && node.kind == .Split_Handle &&
 			node_is_in_modal_overlay(rt, id, modal_root) &&
 			rect_contains(layout_node_finalized_geometry(rt, id).hit_bounds, x, y) &&
-			rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) {
+			rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) && rounded_clip_hit(rt, id, x, y) {
 			return id
 		}
 	}
@@ -223,7 +224,7 @@ hit_test :: proc(rt: ^Runtime, x, y: f32, include_reveal_targets := false) -> No
 			visual_part_hit_test_visible(rt, id, include_reveal_target=include_reveal_targets) &&
 			node_is_in_modal_overlay(rt, id, modal_root) &&
 			rect_contains(layout_node_finalized_geometry(rt, id).bounds, x, y) &&
-			rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) {
+			rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) && rounded_clip_hit(rt, id, x, y) {
 			if node.kind == .Button || node.kind == .Checkbox || node.kind == .Slider || node.kind == .Text_Field ||
 			   (node.kind == .Custom_Surface && node.surface_interaction == .Pointer) ||
 			   (node.text_input_target && node.focusable) {
@@ -248,7 +249,7 @@ hit_test :: proc(rt: ^Runtime, x, y: f32, include_reveal_targets := false) -> No
 				node.drop_target_type == rt.drag.drag_type && semantic_id_is_valid(node.drop_target_id) &&
 				node_is_in_modal_overlay(rt, id, modal_root) &&
 				rect_contains(layout_node_finalized_geometry(rt, id).bounds, x, y) &&
-				rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) {
+				rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) && rounded_clip_hit(rt, id, x, y) {
 				return id
 			}
 		}
@@ -305,7 +306,7 @@ scroll_region_hit_test :: proc(rt: ^Runtime, x, y: f32) -> Node_ID {
 		if node, ok := rt.nodes[id]; ok && node_is_presentation_active(rt, id) && node.kind == .Scroll_Region &&
 			node_is_in_modal_overlay(rt, id, modal_root) &&
 			rect_contains(layout_node_finalized_geometry(rt, id).bounds, x, y) &&
-			rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) {
+		rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) && rounded_clip_hit(rt, id, x, y, true) {
 			return id
 		}
 	}
@@ -335,7 +336,8 @@ process_scroll :: proc(rt: ^Runtime, event: Scroll_Event) -> bool {
 		if node.kind == .Scroll_Region && node_is_presentation_active(rt, current) &&
 			node_is_in_modal_overlay(rt, current, modal_root) {
 			geometry := layout_node_finalized_geometry(rt, current)
-			if rect_contains(geometry.bounds, event.x, event.y) && rect_contains(geometry.clip, event.x, event.y) {
+			if rect_contains(geometry.bounds, event.x, event.y) && rect_contains(geometry.clip, event.x, event.y) &&
+				rounded_clip_hit(rt, current, event.x, event.y, true) {
 				delta_x, delta_y := remaining_x, remaining_y
 				if node.scroll_axes == .Vertical {
 					delta_x = 0

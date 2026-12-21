@@ -222,9 +222,10 @@ native_retained_effects_composite_at :: proc(
 	command: ^sdl3.GPUCommandBuffer,
 	target: ^sdl3.GPUTexture,
 	w, h: sdl3.Uint32,
+	clip_override: ^sdl3.Rect = nil,
 ) -> bool {
 	if effects == nil || effects.pending_slot < 0 || effects.pending_key != u64(owner) { return true }
-	return native_effect_composite(&effects.slots[effects.pending_slot], command, target, w, h)
+	return native_effect_composite(&effects.slots[effects.pending_slot], command, target, w, h, clip_override)
 }
 
 native_retained_effects_commit :: proc(effects: ^Native_Retained_Effects, submission_serial: u64) {
@@ -691,7 +692,7 @@ native_effect_encode :: proc(cache: ^Native_Effect_Cache, command: ^sdl3.GPUComm
 	return true
 }
 
-native_effect_composite :: proc(cache: ^Native_Effect_Cache, command: ^sdl3.GPUCommandBuffer, target: ^sdl3.GPUTexture, w, h: sdl3.Uint32) -> bool {
+native_effect_composite :: proc(cache: ^Native_Effect_Cache, command: ^sdl3.GPUCommandBuffer, target: ^sdl3.GPUTexture, w, h: sdl3.Uint32, clip_override: ^sdl3.Rect = nil) -> bool {
 	if cache == nil { return false }
 	if command == nil || target == nil || w == 0 || h == 0 || w > NATIVE_EFFECT_MAX_COORD || h > NATIVE_EFFECT_MAX_COORD ||
 	   target == cache.source || target == cache.ping || target == cache.output ||
@@ -704,6 +705,11 @@ native_effect_composite :: proc(cache: ^Native_Effect_Cache, command: ^sdl3.GPUC
 	x0,y0,x1,y1 := cpu_renderer.Logical_To_Pixel_Bounds(cache.plan.output_clip, cache.plan.scale, cache.plan.scale)
 	x0,y0 = clamp(x0,0,int(w)),clamp(y0,0,int(h))
 	x1,y1 = clamp(x1,0,int(w)),clamp(y1,0,int(h))
+	if clip_override != nil {
+		r := clip_override^
+		x0,y0 = max(x0,int(r.x)),max(y0,int(r.y))
+		x1,y1 = min(x1,int(r.x+r.w)),min(y1,int(r.y+r.h))
+	}
 	if x1 <= x0 || y1 <= y0 { return true }
 	native_effect_uniforms(command, w, h)
 	if cache.plan.kind == .Lighting_Group {
