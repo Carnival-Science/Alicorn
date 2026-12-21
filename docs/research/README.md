@@ -86,6 +86,7 @@ question.
 | [#164 GPU canvas](issue-164-gpu-canvas.md) | NO-GO for a public API. |
 | [#196 host loop integration](issue-196-host-loop-integration.md) | GO. Became the [hosted runtime](../hosted-runtime.md). |
 | [#205 multiple surfaces](issue-205-multisurface-presentation.md) | GO. |
+| [AccessKit scroll position and paging](accesskit-scroll-upstream.md) | Propose the Windows Scroll pattern upstream. No Alicorn workaround. |
 | [#201 point markers](issue-201-dense-retained-markers.md) | GO on D3D12, Vulkan and Metal. |
 
 The WebGPU decisions are in the

@@ -1845,8 +1845,9 @@ The runtime then does the following without application code:
 
 An undescribed region behaves as before. Assistive technology uses only part of
 this today: on Windows and macOS it can request `Scroll_Into_View`, but
-AccessKit's adapters there do not expose scroll position or paging. The browser
-host does not export scroll position.
+AccessKit's adapters there do not expose scroll position or paging (see the
+[research record](research/accesskit-scroll-upstream.md)). The browser host does
+not export scroll position.
 
 `focusable_descendants(runtime, root, destination)` is an allocation-free
 query for dialog initial focus and focus-cycle validation. It returns active,
