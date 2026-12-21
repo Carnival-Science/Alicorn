@@ -76,7 +76,9 @@ a Scroll Region.
 ## M5 Windows validation update
 
 [Detailed Windows results](../validation/overflow-m5-windows.md) identify a
-rounded-panel clipping blocker. M5 remains open.
+rounded-panel clipping blocker. The [follow-up](../validation/overflow-m5-follow-up.md)
+reproduces it on an ordinary panel on master and records the AccessKit
+window-selection diagnosis. M5 remains open.
 
 ## M5 preliminary Windows baseline
 
