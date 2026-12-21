@@ -21,10 +21,14 @@ changelogs.
 ### Changed
 
 - **Shared AccessKit packaging uses the binding's `ACCESSKIT_SHARED` option.**
-  odin-accesskit is pinned at `fd04daf`. `--accesskit-linkage shared` and
-  `-AccessKitLinkage Shared` now take the shared library from the binding's
-  bootstrap. `tools/patch_odin_accesskit_shared.py`, which rewrote a copy of
-  the binding, has been removed.
+  `--accesskit-linkage shared` and `-AccessKitLinkage Shared` now take the
+  shared library from the binding's bootstrap.
+  `tools/patch_odin_accesskit_shared.py`, which rewrote a copy of the binding,
+  has been removed.
+
+- **odin-accesskit is pinned at `4ea13d6`.** It adds the `ACCESSKIT_SHARED`
+  option. A failed `action_request_snapshot_and_destroy` no longer returns a
+  snapshot that holds the freed request's text pointer.
 
 - **The native host's `deferred_system_fonts_enabled` result field reads 0 for
   `--eager-system-fonts`.** It read 1 on macOS and Linux, where eager loading also
