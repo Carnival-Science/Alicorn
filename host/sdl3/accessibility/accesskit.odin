@@ -32,6 +32,8 @@ ACCESSKIT_ACTION_DECREMENT :: ak.ACTION_DECREMENT
 ACCESSKIT_ACTION_INCREMENT :: ak.ACTION_INCREMENT
 ACCESSKIT_ACTION_SCROLL_DOWN :: ak.ACTION_SCROLL_DOWN
 ACCESSKIT_ACTION_SCROLL_UP :: ak.ACTION_SCROLL_UP
+ACCESSKIT_ACTION_SCROLL_LEFT :: ak.ACTION_SCROLL_LEFT
+ACCESSKIT_ACTION_SCROLL_RIGHT :: ak.ACTION_SCROLL_RIGHT
 ACCESSKIT_ACTION_SCROLL_INTO_VIEW :: ak.ACTION_SCROLL_INTO_VIEW
 ACCESSKIT_ACTION_SET_TEXT_SELECTION :: ak.ACTION_SET_TEXT_SELECTION
 ACCESSKIT_ACTION_SET_VALUE :: ak.ACTION_SET_VALUE
@@ -248,6 +250,15 @@ native_accessibility_callback_leave :: proc(host: ^Native_Accessibility_Host) {
 	sdl3.UnlockMutex(host.mutex)
 }
 
+// native_accessibility_page_actions names the AccessKit directions for a node's
+// forward and backward scrolling. Only a node known to scroll just horizontally
+// uses left and right, because the runtime pages vertically when both axes
+// overflow. A node without scroll geometry keeps up and down.
+native_accessibility_page_actions :: proc(node: Accessibility_Projection_Node) -> (forward, backward: ak.Action) {
+	if node.scroll.has_x && !node.scroll.has_y { return ACCESSKIT_ACTION_SCROLL_RIGHT, ACCESSKIT_ACTION_SCROLL_LEFT }
+	return ACCESSKIT_ACTION_SCROLL_DOWN, ACCESSKIT_ACTION_SCROLL_UP
+}
+
 native_accessibility_action_to_semantic :: proc(action: ak.Action, node: Accessibility_Projection_Node) -> (alicorn.Semantic_Action, bool, bool) {
 	// The final bool identifies ScrollIntoView, which is a reveal request rather
 	// than an action. Select is represented by AccessKit Click on Tab nodes.
@@ -273,10 +284,10 @@ native_accessibility_action_to_semantic :: proc(action: ak.Action, node: Accessi
 		if accessibility_projection_action_has(node.actions, .Collapse) { return .Collapse, false, true }
 	case ACCESSKIT_ACTION_SCROLL_INTO_VIEW:
 		if accessibility_projection_action_has(node.actions, .Scroll_Into_View) { return .Scroll_Into_View, true, true }
-	case ACCESSKIT_ACTION_SCROLL_DOWN:
-		if accessibility_projection_action_has(node.actions, .Scroll_Forward) { return .Scroll_Forward, false, true }
-	case ACCESSKIT_ACTION_SCROLL_UP:
-		if accessibility_projection_action_has(node.actions, .Scroll_Backward) { return .Scroll_Backward, false, true }
+	case ACCESSKIT_ACTION_SCROLL_DOWN, ACCESSKIT_ACTION_SCROLL_UP, ACCESSKIT_ACTION_SCROLL_LEFT, ACCESSKIT_ACTION_SCROLL_RIGHT:
+		forward, backward := native_accessibility_page_actions(node)
+		if action == forward && accessibility_projection_action_has(node.actions, .Scroll_Forward) { return .Scroll_Forward, false, true }
+		if action == backward && accessibility_projection_action_has(node.actions, .Scroll_Backward) { return .Scroll_Backward, false, true }
 	}
 	return .None, false, false
 }
@@ -826,7 +837,7 @@ native_accessibility_build_node :: proc(
 			focus={node=source.text_selection.focus.node_id, character_index=uint(source.text_selection.focus.character_index)},
 		})
 	}
-	native_accessibility_add_node_actions(&node, source.actions)
+	native_accessibility_add_node_actions(&node, source)
 	ok = true
 	return
 }
@@ -847,7 +858,8 @@ native_accessibility_bounds :: proc(
 }
 
 when ODIN_OS == .Windows || ODIN_OS == .Darwin {
-native_accessibility_add_node_actions :: proc(node: ^ak.Node, actions: Accessibility_Projection_Actions) {
+native_accessibility_add_node_actions :: proc(node: ^ak.Node, source: Accessibility_Projection_Node) {
+	actions := source.actions
 	if accessibility_projection_action_has(actions, .Press) || accessibility_projection_action_has(actions, .Select) {
 		ak.node_add_action(node, ACCESSKIT_ACTION_CLICK)
 	}
@@ -866,8 +878,9 @@ native_accessibility_add_node_actions :: proc(node: ^ak.Node, actions: Accessibi
 	if accessibility_projection_action_has(actions, .Expand) { ak.node_add_action(node, ACCESSKIT_ACTION_EXPAND) }
 	if accessibility_projection_action_has(actions, .Collapse) { ak.node_add_action(node, ACCESSKIT_ACTION_COLLAPSE) }
 	if accessibility_projection_action_has(actions, .Scroll_Into_View) { ak.node_add_action(node, ACCESSKIT_ACTION_SCROLL_INTO_VIEW) }
-	if accessibility_projection_action_has(actions, .Scroll_Forward) { ak.node_add_action(node, ACCESSKIT_ACTION_SCROLL_DOWN) }
-	if accessibility_projection_action_has(actions, .Scroll_Backward) { ak.node_add_action(node, ACCESSKIT_ACTION_SCROLL_UP) }
+	forward, backward := native_accessibility_page_actions(source)
+	if accessibility_projection_action_has(actions, .Scroll_Forward) { ak.node_add_action(node, forward) }
+	if accessibility_projection_action_has(actions, .Scroll_Backward) { ak.node_add_action(node, backward) }
 	if accessibility_projection_action_has(actions, .Dismiss) { ak.node_add_action(node, ACCESSKIT_ACTION_HIDE_TOOLTIP) }
 }
 }

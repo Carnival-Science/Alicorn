@@ -47,6 +47,34 @@ test_native_accessibility_node_exports_scrolling_axes_only :: proc(t: ^testing.T
 		"scroll values must use the same physical pixels as exported bounds")
 	testing.expect(t, !has_x && !has_x_max, "an axis that cannot scroll must stay absent")
 }
+
+@(test)
+test_native_accessibility_paging_follows_the_scrolling_axis :: proc(t: ^testing.T) {
+	Case :: struct { scroll: alicorn.Semantic_Scroll, horizontal: bool }
+	cases := [?]Case{
+		{{x_max=300, has_x=true}, true},
+		{{y_max=300, has_y=true}, false},
+		{{x_max=300, has_x=true, y_max=300, has_y=true}, false},
+		{{}, false}, // an application-owned collection without scroll geometry
+	}
+	for c in cases {
+		source := Accessibility_Projection_Node{role=.Scroll_View, scroll=c.scroll, actions={.Scroll_Forward, .Scroll_Backward}}
+		node, ok := native_accessibility_build_node(source, 0)
+		testing.expect(t, ok)
+		if !ok { continue }
+		defer ak.node_destroy(&node)
+		testing.expect_value(t, ak.node_supports_action(&node, ACCESSKIT_ACTION_SCROLL_RIGHT), c.horizontal)
+		testing.expect_value(t, ak.node_supports_action(&node, ACCESSKIT_ACTION_SCROLL_LEFT), c.horizontal)
+		testing.expect_value(t, ak.node_supports_action(&node, ACCESSKIT_ACTION_SCROLL_DOWN), !c.horizontal)
+		testing.expect_value(t, ak.node_supports_action(&node, ACCESSKIT_ACTION_SCROLL_UP), !c.horizontal)
+		right, _, right_ok := native_accessibility_action_to_semantic(ACCESSKIT_ACTION_SCROLL_RIGHT, source)
+		left, _, left_ok := native_accessibility_action_to_semantic(ACCESSKIT_ACTION_SCROLL_LEFT, source)
+		_, _, down_ok := native_accessibility_action_to_semantic(ACCESSKIT_ACTION_SCROLL_DOWN, source)
+		testing.expect(t, right_ok == c.horizontal && left_ok == c.horizontal && down_ok == !c.horizontal,
+			"only the advertised directions are accepted")
+		if c.horizontal { testing.expect(t, right == .Scroll_Forward && left == .Scroll_Backward) }
+	}
+}
 }
 when ODIN_OS == .Windows || ODIN_OS == .Darwin {
 @(test)

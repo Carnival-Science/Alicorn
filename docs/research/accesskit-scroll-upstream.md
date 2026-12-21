@@ -162,10 +162,10 @@ focusable region would take focus when such a client scrolls it.
 The adapter alone does not finish the job. These are fixes to Alicorn's own
 description of a region, needed on any platform, not adapter workarounds:
 
-1. A horizontal region advertises `ScrollUp`/`ScrollDown`. It should advertise
-   `ScrollLeft`/`ScrollRight`.
-2. A region whose content fits publishes no scroll fields but still advertises
-   paging. Publish a zero range, or stop advertising it.
+1. **Fixed after this research.** A horizontal region advertised
+   `ScrollUp`/`ScrollDown`. It now advertises `ScrollLeft`/`ScrollRight`.
+2. **Fixed after this research.** A region whose content fits published no
+   scroll fields but still advertised paging. It no longer does.
 3. `ScrollUnit` is ignored, so a small scroll moves a whole page.
 4. `SetScrollOffset` is not supported, so `SetScrollPercent` fails.
 
@@ -187,8 +187,9 @@ and a new `odin-accesskit` pin.
 2. **Do not ship a patched AccessKit or a Windows workaround.** Alicorn pins
    checksum-verified upstream archives. `ScrollIntoView` already reaches controls
    inside a region.
-3. **Do the Alicorn follow-ups** independently of upstream. Without the first
-   two, an adapter with the pattern would describe some regions wrongly.
+3. **Do the remaining Alicorn follow-ups** once an adapter sends these requests.
+   The first two are done, because without them an adapter with the pattern would
+   describe some regions wrongly. The prototype has not been rerun since.
 
 ## Draft issue
 

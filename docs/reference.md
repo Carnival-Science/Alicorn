@@ -1837,7 +1837,9 @@ The runtime then does the following without application code:
   whose content overflows. Any described node on a scroll region gets this,
   including a virtual list's collection.
 - It advertises and performs `Scroll_Forward` and `Scroll_Backward`, one
-  viewport at a time. A collection's scroll actions still reach the
+  viewport at a time, while the content overflows. A region that overflows only
+  horizontally pages left and right; one that overflows both ways pages up and
+  down. A collection's scroll actions still reach the
   application as requests.
 - It adds `Scroll_Into_View` to the controls described inside. For those,
   `semantic_reveal_request` scrolls every region around the control directly

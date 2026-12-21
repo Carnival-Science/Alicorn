@@ -84,6 +84,55 @@ test_semantic_scroll_view_publishes_position_and_range :: proc(t: ^testing.T) {
 }
 
 @(test)
+test_semantic_scroll_view_offers_paging_only_while_content_overflows :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 240})
+	defer destroy_runtime(&rt)
+	state := Semantic_Scroll_Fixture{described=true}
+	PAGING :: Semantic_Actions{.Scroll_Forward, .Scroll_Backward}
+	// Each extent is rendered twice so the unchanged-node path is covered too.
+	for content_height in ([?]f32{80, 80, 400, 400, 80, 80}) {
+		state.content_height = content_height
+		semantic_scroll_fixture_render(&rt, &state)
+		node := semantic_scroll_fixture_node(&rt, state.region)
+		overflows := content_height > 100
+		testing.expect_value(t, node.actions & PAGING, PAGING if overflows else Semantic_Actions{})
+		testing.expect(t, semantic_actions_has(node.actions, .Focus), "paging must not affect other actions")
+		testing.expect(t, semantic_action_request(&rt, node.id, .Scroll_Backward) == overflows,
+			"a region that cannot scroll must refuse the request")
+	}
+}
+
+@(test)
+test_semantic_scroll_view_pages_a_horizontal_region :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 320, 240})
+	defer destroy_runtime(&rt)
+	render :: proc(rt: ^Runtime) -> Node_ID {
+		invalidate_root(rt, "horizontal scroll fixture")
+		ui, build := begin_frame(rt)
+		if !build { return 0 }
+		container_begin(&ui, .Root, key=key_string("root"), style=layout_style(.Column))
+		region := scroll_region_begin(&ui, key=key_string("strip"), viewport_height=40, viewport_width=100,
+			content_width=250, content_height=40, axes=.Horizontal, style=layout_style(.Row, width=100, height=40))
+		_ = semantic_description(&ui, .Scroll_View, "Strip")
+		scroll_region_end(&ui)
+		container_end(&ui)
+		end_frame(&ui)
+		return region.id
+	}
+	region := render(&rt)
+	id := semantic_visual_id(region)
+	scroll := rt.semantic_entities[id].node.scroll
+	testing.expect(t, scroll.has_x && !scroll.has_y && scroll.x_max == 150)
+	for expected in ([?]f32{100, 150}) {
+		testing.expect(t, semantic_action_request(&rt, id, .Scroll_Forward))
+		_ = render(&rt)
+		testing.expect_value(t, scroll_region_offset_x(&rt, region), expected)
+	}
+	testing.expect(t, semantic_action_request(&rt, id, .Scroll_Backward))
+	testing.expect_value(t, scroll_region_offset_x(&rt, region), 50)
+}
+
+@(test)
 test_semantic_scroll_view_pages_without_application_code :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 320, 240})
 	defer destroy_runtime(&rt)

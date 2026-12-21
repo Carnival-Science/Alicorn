@@ -14,8 +14,8 @@ changelogs.
 
 - **Scroll regions can be accessible.** Describe one as a `Scroll_View` and
   screen readers can scroll the controls inside it into view, with no
-  application code. The runtime also pages the region for `Scroll_Forward` and
-  `Scroll_Backward` and publishes its position and range as
+  application code. While content overflows, the runtime also pages the region
+  for `Scroll_Forward` and `Scroll_Backward` and publishes its position and range as
   `Semantic_Node.scroll`. AccessKit's Windows and macOS adapters do not read the
   position yet. See the [reference](docs/reference.md).
 

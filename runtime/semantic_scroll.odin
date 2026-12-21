@@ -33,23 +33,41 @@ semantic_sync_scroll :: proc(rt: ^Runtime, node: ^Node) {
 	scroll := semantic_scroll_from_node(node)
 	if entity.node.scroll == scroll { return }
 	entity.node.scroll = scroll
+	entity.node.actions = semantic_scroll_view_actions(entity.node.role, node, entity.node.actions)
 	rt.semantic_pending_changed[node.semantic_id] = true
 	rt.stats.semantic_entities_resolved += 1
 }
 
-// semantic_actions_resolve adds Scroll_Into_View to a node described inside a
+// semantic_scroll_view_actions offers paging on a Scroll_View only while its
+// content overflows. The runtime performs these actions, so authored values for
+// them are replaced. Other roles and visuals keep what they were given.
+semantic_scroll_view_actions :: proc(role: Semantic_Role, node: ^Node, actions: Semantic_Actions) -> Semantic_Actions {
+	if role != .Scroll_View || node == nil || node.kind != .Scroll_Region { return actions }
+	scroll := semantic_scroll_from_node(node)
+	if scroll.has_x || scroll.has_y { return actions + {.Scroll_Forward, .Scroll_Backward} }
+	return actions - {.Scroll_Forward, .Scroll_Backward}
+}
+
+// semantic_actions_resolve settles the actions a described node publishes: a
+// Scroll_View's paging, and the inherited Scroll_Into_View below.
+semantic_actions_resolve :: proc(rt: ^Runtime, node: ^Node, semantic: Semantic_Descriptor, parent_id: Semantic_ID) -> Semantic_Actions {
+	return semantic_actions_inherit_reveal(rt, semantic, parent_id,
+		semantic_scroll_view_actions(semantic.role, node, semantic.actions))
+}
+
+// semantic_actions_inherit_reveal adds Scroll_Into_View to a node described inside a
 // Scroll_View. The nearest semantic parent already carries the answer for its
 // own ancestors, so no visual ancestry walk is needed. Collection items keep
 // their authored actions: the application owns how they are revealed.
-semantic_actions_resolve :: proc(rt: ^Runtime, semantic: Semantic_Descriptor, parent_id: Semantic_ID) -> Semantic_Actions {
+semantic_actions_inherit_reveal :: proc(rt: ^Runtime, semantic: Semantic_Descriptor, parent_id: Semantic_ID, actions: Semantic_Actions) -> Semantic_Actions {
 	if semantic_id_is_valid(semantic.collection_id) || semantic.role == .Text_Run ||
-	   semantic_actions_has(semantic.actions, .Scroll_Into_View) { return semantic.actions }
+	   semantic_actions_has(actions, .Scroll_Into_View) { return actions }
 	parent, found := &rt.semantic_entities[parent_id]
-	if !found || semantic_id_is_valid(parent.node.collection_id) { return semantic.actions }
+	if !found || semantic_id_is_valid(parent.node.collection_id) { return actions }
 	if semantic_node_is_scroll_view(rt, &parent.node) || semantic_actions_has(parent.node.actions, .Scroll_Into_View) {
-		return semantic_actions_add(semantic.actions, .Scroll_Into_View)
+		return semantic_actions_add(actions, .Scroll_Into_View)
 	}
-	return semantic.actions
+	return actions
 }
 
 semantic_node_is_scroll_view :: proc(rt: ^Runtime, node: ^Semantic_Node) -> bool {

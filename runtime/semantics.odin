@@ -1273,11 +1273,10 @@ semantic_description :: proc(
 	pending.semantic.value = value
 	pending.semantic.states = states
 	pending.semantic.actions = actions
-	// The runtime performs these for a described scroll region, so it also
-	// advertises them (see semantic_action_request).
-	if role == .Scroll_View && d.kind == .Scroll_Region {
-		pending.semantic.actions += {.Scroll_Forward, .Scroll_Backward}
-		if d.focusable && !d.disabled { pending.semantic.actions += {.Focus} }
+	// Paging is added once layout knows whether the content overflows (see
+	// semantic_scroll_view_actions).
+	if role == .Scroll_View && d.kind == .Scroll_Region && d.focusable && !d.disabled {
+		pending.semantic.actions += {.Focus}
 	}
 	// A scope registered on this owner earlier in the description publishes
 	// the value actions it accepts (interaction_scope_register handles the
@@ -1481,7 +1480,7 @@ semantic_sync_node :: proc(rt: ^Runtime, node: ^Node, semantic: Semantic_Descrip
 		description=semantic.description,
 		value=semantic.value,
 		states=semantic.states,
-		actions=semantic_actions_resolve(rt, semantic, parent),
+		actions=semantic_actions_resolve(rt, node, semantic, parent),
 		parent=parent,
 		visual_node=node.id,
 		// Accessibility geometry shares the exact finalized edge grid used by
@@ -1563,7 +1562,7 @@ semantic_reuse_unchanged :: proc(rt: ^Runtime, node: ^Node, semantic: Semantic_D
 	if e.visual_node != node.id || e.role != semantic.role || e.is_virtual_item || e.is_collection ||
 	   semantic_id_is_valid(e.collection_id) || e.position_in_set != semantic.collection_index || e.size_of_set != 0 ||
 	   e.states != semantic.states ||
-	   (e.actions != semantic.actions && e.actions != semantic_actions_resolve(rt, semantic, e.parent)) ||
+	   (e.actions != semantic.actions && e.actions != semantic_actions_resolve(rt, node, semantic, e.parent)) ||
 	   e.scroll != semantic_scroll_from_node(node) ||
 	   e.logical_count != semantic.logical_count || e.realized_first != semantic.realized_first ||
 	   e.realized_last != semantic.realized_last || e.selected_id != semantic.selected_id || e.current_id != semantic.current_id ||
