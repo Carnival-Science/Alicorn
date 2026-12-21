@@ -181,6 +181,33 @@ cancellation worked in the scrolled field. A separate candidate popup was
 not observed. The attempted display move did not establish a scale change.
 Physical candidate placement and changing display scale remain open.
 
+### Repeat after the offset fix
+
+On the same Windows machine and compiler, 16 alternating pairs compared
+`c706e8a` and `e169ea5` without other test processes running. These are
+medians of per-run warm p50/p95/p99, in milliseconds.
+
+| Workload | Parent | Candidate |
+| --- | --- | --- |
+| 10,000 ordinary containers | 3.678 / 4.189 / 5.594 | 3.692 / 4.304 / 5.714 |
+| 1,000 scrolling containers | 0.959 / 1.145 / 1.710 | 0.967 / 1.190 / 1.778 |
+| 32 nested regions, resize | 3.620 / 3.699 / 3.764 | 3.650 / 3.743 / 4.024 |
+
+The p50 differences were 0.4%, 0.8% and 0.8%. The earlier larger
+differences occurred while other test processes were active, so they cannot
+be attributed to the implementation. The candidate adds checks for
+horizontal extent and changing node kinds in layout and reconciliation.
+The benchmark does not isolate their individual cost. These results do not
+measure native frame latency or rounded-clip rendering.
+
+The Scratchpad trial was also run through the full 258-test frontend suite
+with its staged backend. Eleven tests failed on the migrated copy; all eleven
+also failed with the original sidebar. The original had two additional
+failures, including the new bottom-of-scroll regression and a backend
+payload test. This comparison does not establish that the failures share a
+cause, and the consumer suite remains unresolved. The sidebar change is an
+isolated test copy and is not published to Scratchpad.
+
 ## M5b platform acceptance
 
 `tools/validate_overflow_m5b.sh` runs the focused SDL_GPU and WebGPU
