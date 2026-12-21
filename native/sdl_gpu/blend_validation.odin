@@ -1589,7 +1589,19 @@ blend_validation_device :: proc() -> bool {
 		gradient_horizontal) { return false }
 	if !blend_validation_reference_scenes(&renderers, target, download, pixels) { return false }
 	if !blend_validation_motion_clip_case(&renderers, &rt, target, download, pixels) { return false }
-	_ = alicorn.runtime_set_viewport(&rt, {0,0,128,128})
+	return blend_validation_rounded_clips(device, &renderers, &rt)
+}
+
+// Real GPU source-over regression probe; a device/setup failure is never a skip.
+RunBlendValidation :: proc() {
+	if !sdl3.Init(sdl3.INIT_VIDEO) { fail("blend validation SDL initialization failed") }
+	defer sdl3.Quit()
+	if !blend_validation_device() { fail("source-over GPU blending validation failed") }
+}
+
+// Shared focused readback used by the full suite and platform acceptance.
+blend_validation_rounded_clips :: proc(device: ^sdl3.GPUDevice, renderers: ^Blend_Validation_Renderers, rt: ^alicorn.Runtime) -> bool {
+	_ = alicorn.runtime_set_viewport(rt, {0,0,128,128})
 	rounded_size :: 256
 	rounded_target := sdl3.CreateGPUTexture(device, sdl3.GPUTextureCreateInfo{
 		type=.D2, format=.R8G8B8A8_UNORM, usage={.COLOR_TARGET},
@@ -1604,25 +1616,25 @@ blend_validation_device :: proc() -> bool {
 	defer sdl3.ReleaseGPUTransferBuffer(device, rounded_download)
 	rounded_pixels := make([]u8, rounded_size*rounded_size*4)
 	defer delete(rounded_pixels)
-	scene := rounded_scene.build(&rt)
-	display, display_ok := alicorn.paint_display_list(&rt)
+	scene := rounded_scene.build(rt)
+	display, display_ok := alicorn.paint_display_list(rt)
 	if !display_ok { return false }
-	reference := rounded_scene.oracle(&rt, scene)
+	reference := rounded_scene.oracle(rt, scene)
 	for scale in ([4]f32{1, 1.25, 1.5, 2}) {
-		if !blend_validation_readback(&renderers, rounded_target, rounded_download, display.commands, scale,
+		if !blend_validation_readback(renderers, rounded_target, rounded_download, display.commands, scale,
 			{0,0,0,1}, rounded_pixels, rounded_size) { return false }
 		ok_pixels, checked, failed := rounded_scene.check_pixels(reference, rounded_pixels,
 			rounded_size, rounded_size, rounded_size*4, scale)
 		fmt.println("rounded_clip_sdl_pixels", "scale", scale, "checked", checked, "failed", failed)
 		if !ok_pixels { return false }
 	}
-	scroll := rounded_scene.build_scroll(&rt)
-	display, display_ok = alicorn.paint_display_list(&rt)
+	scroll := rounded_scene.build_scroll(rt)
+	display, display_ok = alicorn.paint_display_list(rt)
 	if !display_ok { return false }
 	for scale in ([4]f32{1, 1.25, 1.5, 2}) {
-		if !blend_validation_readback(&renderers, rounded_target, rounded_download, display.commands, scale,
+		if !blend_validation_readback(renderers, rounded_target, rounded_download, display.commands, scale,
 			{0,0,0,1}, rounded_pixels, rounded_size) { return false }
-		ok_pixels, checked, failed := rounded_scene.check_scroll_pixels(&rt, scroll, rounded_pixels,
+		ok_pixels, checked, failed := rounded_scene.check_scroll_pixels(rt, scroll, rounded_pixels,
 			rounded_size, rounded_size, rounded_size*4, scale)
 		fmt.println("rounded_scrollbar_sdl_pixels", "scale", scale, "checked", checked, "failed", failed)
 		if !ok_pixels { return false }
@@ -1630,9 +1642,32 @@ blend_validation_device :: proc() -> bool {
 	return true
 }
 
-// Real GPU source-over regression probe; a device/setup failure is never a skip.
-RunBlendValidation :: proc() {
-	if !sdl3.Init(sdl3.INIT_VIDEO) { fail("blend validation SDL initialization failed") }
+// Platform acceptance entry point. Failure to create a device is a failure.
+RunRoundedClipValidation :: proc() {
+	if !sdl3.Init(sdl3.INIT_VIDEO) { fail("rounded clip SDL initialization failed") }
 	defer sdl3.Quit()
-	if !blend_validation_device() { fail("source-over GPU blending validation failed") }
+	driver: cstring
+	when ODIN_OS == .Darwin { driver = "metal" }
+	when ODIN_OS == .Windows { driver = "direct3d12" }
+	when ODIN_OS == .Linux { driver = "vulkan" }
+	device := sdl3.CreateGPUDevice({.DXIL,.MSL,.SPIRV}, false, driver)
+	if device == nil { fail("rounded clip GPU initialization failed") }
+	defer sdl3.DestroyGPUDevice(device)
+	fmt.println("rounded_clip_sdl_backend", sdl3.GetGPUDeviceDriver(device))
+	rt := alicorn.new_runtime({0,0,128,128})
+	defer alicorn.destroy_runtime(&rt)
+	renderers: Blend_Validation_Renderers
+	ok: bool
+	renderers.text, ok = native_text_make(device, .R8G8B8A8_UNORM, &rt)
+	defer native_text_destroy(&renderers.text)
+	if !ok { fail("rounded clip text initialization failed") }
+	renderers.geometry, ok = native_surface_make(device, .R8G8B8A8_UNORM, &rt)
+	defer native_surface_destroy(&renderers.geometry)
+	if !ok { fail("rounded clip surface initialization failed") }
+	renderers.solid, ok = native_solid_make(device, .R8G8B8A8_UNORM, &rt)
+	defer native_solid_destroy(&renderers.solid)
+	if !ok || !blend_validation_rounded_clips(device, &renderers, &rt) {
+		fail("rounded clip readback failed")
+	}
+	fmt.println("rounded_clip_sdl RESULT PASS")
 }

@@ -110,7 +110,7 @@ to reproduce the truncation.
 | Stage | Status |
 | --- | --- |
 | M5a rendering | Shared shape clipping and Windows SDL_GPU/WebGPU pixel regressions passed. Other native platforms remain in M5b. |
-| M5b platforms | Windows verifier cause isolated with a tested correction. Remaining platform rendering, physical DPI and native IME coverage pending. |
+| M5b platforms | Focused Windows checks passed. macOS/Linux automated jobs and physical IME, DPI and assistive-technology checks remain to be confirmed. |
 | M5c consumers and performance | Previous Windows results stand. Repeat the paired CPU runs after clipping. Independent consumer migration remains open. |
 
 The Scratchpad failures, menu truncation and deep nesting costs remain
@@ -148,3 +148,30 @@ odin test renderer\webgpu "-collection:alicorn=$root" -define:ODIN_TEST_NAMES=we
 
 The interactive review source is
 `tests/fixtures/rounded_clip_review`.
+
+## M5b platform acceptance
+
+`tools/validate_overflow_m5b.sh` runs the focused SDL_GPU and WebGPU
+readbacks, the native text-input contract, SDL input mapping and accessibility
+tests. The [platform workflow](../../.github/workflows/overflow-m5b.yml)
+uses Metal on macOS and Mesa software Vulkan under Xvfb on Linux. A passing
+software run establishes rendering correctness on that implementation only.
+
+Windows D3D12 readbacks passed all four scales with zero mismatches.
+The native text-input contract and 15 SDL input, 25 accessibility and one
+accessibility-fixture tests passed. These tests do not establish native IME
+candidate-window placement or screen-reader behavior.
+
+For physical acceptance, run the native fixture on each target desktop.
+Use `tools/native_sdl_gpu.ps1 -ManualIme` on Windows or
+`sh tools/native_sdl_gpu.sh --manual-ime` on Unix. With a Japanese or
+Chinese system input method, compose, select a candidate, cancel, commit,
+move focus and repeat after scrolling and resizing. Check the candidate
+window follows the caret at fractional display scale.
+
+Launch `tests/fixtures/accessibility_contract` on the desktop and inspect
+its button, disabled action, text value and focus with the platform's
+accessibility inspector and screen reader. Check that invocation and value
+changes reach the app. Record OS, scale, input method and assistive technology
+versions with the result. The Windows standalone verifier window-selection
+correction remains tracked separately.
