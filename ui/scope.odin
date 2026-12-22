@@ -52,6 +52,19 @@ Scope_Kind :: enum u8 {
 	Row,
 	Column,
 	Panel,
+	Layout,
+	Surface,
+	Scroll_Region,
+	Scroll_Content,
+	Virtual_List,
+	Split,
+	Split_Pane,
+	Modal,
+	Context_Menu,
+	Button,
+	Grid,
+	Adaptive,
+	Adaptive_Alternative,
 }
 
 // Scope names one explicit composition scope. node is the retained container's
@@ -96,23 +109,44 @@ scope_kind_name :: proc(kind: Scope_Kind) -> string {
 	case .Row:    return "row"
 	case .Column: return "column"
 	case .Panel:  return "panel"
+	case .Layout: return "layout"
+	case .Surface: return "surface"
+	case .Scroll_Region: return "scroll_region"
+	case .Scroll_Content: return "scroll_content"
+	case .Virtual_List: return "virtual_list"
+	case .Split: return "split"
+	case .Split_Pane: return "split_pane"
+	case .Modal: return "modal"
+	case .Context_Menu: return "context_menu"
+	case .Button: return "button"
+	case .Grid: return "grid"
+	case .Adaptive: return "adaptive"
+	case .Adaptive_Alternative: return "adaptive_alternative"
 	case .None:   return "none"
 	}
 	return "none"
 }
 
+// scope_check verifies that scope is the innermost open scope of this kind
+// without closing anything, for ends that do more than pop one container.
 @(private)
-scope_close :: proc(ctx: ^UI, scope: Scope, kind: Scope_Kind, api: string) {
-	if scope.node == 0 { return }
-	if ctx == nil || ctx.runtime == nil { return }
+scope_check :: proc(ctx: ^UI, scope: Scope, kind: Scope_Kind, api: string) -> bool {
+	if scope.node == 0 { return false }
+	if ctx == nil || ctx.runtime == nil { return false }
 	if scope.kind != kind {
 		// Misuse closes nothing, like every other rejected end: the scope stays
 		// open, so the matching end (or end_frame's balance check) still finds it.
 		alicorn.append_diagnostic(ctx.runtime, fmt.tprintf("%s was given a %s scope; end it with ui.%s_end. Nothing was closed",
 			api, scope_kind_name(scope.kind), scope_kind_name(scope.kind)))
-		return
+		return false
 	}
-	_ = alicorn.container_end_checked(ctx, scope.stack, api)
+	return alicorn.container_scope_verify(ctx, scope.stack, api)
+}
+
+@(private)
+scope_close :: proc(ctx: ^UI, scope: Scope, kind: Scope_Kind, api: string) {
+	if !scope_check(ctx, scope, kind, api) { return }
+	alicorn.container_end(ctx)
 }
 
 // row_begin opens the same container as row. See the package notes above for

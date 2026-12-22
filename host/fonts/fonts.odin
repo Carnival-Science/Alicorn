@@ -4,7 +4,8 @@
 //
 // The bundled Atkinson faces are the primary typography for both the SDL_GPU
 // reference host and the hosted WebGPU host. System and script fallbacks are
-// optional additions on top of that stack. Keeping the seeding here means a
+// optional additions on top of that stack, loaded as text needs them (see
+// fallback_candidates.odin). Keeping the seeding here means a
 // host cannot load a different font stack by forgetting one startup call: the
 // reference host, `ui.run`'s native path, and the hosted WebGPU path all invoke
 // `load_default_fonts`.
@@ -65,59 +66,63 @@ load_optional_fallback_font :: proc(
 	path: string,
 	required_codepoints: []rune = nil,
 ) -> bool {
-	if !os.exists(path) { return false }
+	if !os.exists(path) {
+		alicorn.font_report_rejection(rt, .Unavailable, path)
+		return false
+	}
 	data, err := os.read_entire_file_from_path(path, context.allocator)
-	if err != nil { return false }
+	if err != nil {
+		alicorn.font_report_rejection(rt, .Unavailable, path)
+		return false
+	}
 	defer delete(data)
 	if len(required_codepoints) > 0 && !font_data_covers(data, required_codepoints) { return false }
-	return alicorn.text_engine_load_fallback_font_role(&rt.text_engine, role, data)
+	if !alicorn.text_engine_load_fallback_font_role(&rt.text_engine, role, data) {
+		alicorn.font_report_rejection(rt, .Unsupported_Format, path)
+		return false
+	}
+	return true
 }
 
-// load_system_fallback_fonts resolves the bounded platform fallback stack:
-// DirectWrite's locale-aware mappings on Windows plus the optional UI and
-// monospace faces. It is the whole deferred unit for hosts that arm a lazy
-// loader, and the tail of load_default_fonts for hosts that do not. Each face
-// is validated before registration, so a missing platform font stays optional.
+// load_system_fallback_fonts loads the whole platform fallback stack at once.
+// Hosts load faces per need by default; call this to pay the cost up front
+// instead, for example from an application's on_initialize when its first screen
+// is known to need them. Each face is validated before registration, so a missing
+// platform font stays optional.
 load_system_fallback_fonts :: proc(rt: ^alicorn.Runtime) -> int {
-	added := 0
+	if rt == nil { return 0 }
 	when ODIN_OS == .Windows {
-		added += load_directwrite_fallback_faces(rt)
+		added := load_directwrite_fallback_faces(rt)
+		if !rt.text_engine.fallback_font_loaded && !rt.text_engine.application_fallback_font[.UI] {
+			if load_optional_fallback_font(rt, .UI, ui_fallback_font_path(), FALLBACK_CODEPOINTS) { added += 1 }
+		}
+		if !rt.text_engine.monospace_fallback_font_loaded && !rt.text_engine.application_fallback_font[.Monospace] {
+			if load_optional_fallback_font(rt, .Monospace, monospace_fallback_font_path(), FALLBACK_CODEPOINTS) { added += 1 }
+		}
+		return added
+	} else {
+		return load_all_fallback_candidates(rt)
 	}
-	if !rt.text_engine.fallback_font_loaded && !rt.text_engine.application_fallback_font[.UI] {
-		if load_optional_fallback_font(rt, .UI, ui_fallback_font_path(), FALLBACK_CODEPOINTS) { added += 1 }
-	}
-	if !rt.text_engine.monospace_fallback_font_loaded && !rt.text_engine.application_fallback_font[.Monospace] {
-		if load_optional_fallback_font(rt, .Monospace, monospace_fallback_font_path(), FALLBACK_CODEPOINTS) { added += 1 }
-	}
-	return added
 }
 
-deferred_system_fallback_thunk :: proc(ctx: rawptr) -> int {
-	return load_system_fallback_fonts((^alicorn.Runtime)(ctx))
+// System_Fallbacks selects when the platform fallback faces are read.
+System_Fallbacks :: enum u8 {
+	// Each face is read the first time shaping needs it.
+	Per_Need,
+	// Every face is read during startup, whether or not any text needs it.
+	Eager,
 }
 
-// arm_deferred_system_fallbacks makes the runtime resolve the platform stack on
-// the first shaping request that no loaded face covers. The load is
-// synchronous on the shaping thread; the runtime records its cost and never
-// schedules idle work for it. Call this only after load_default_fonts with
-// defer_system_fallbacks=true.
-arm_deferred_system_fallbacks :: proc(rt: ^alicorn.Runtime) -> bool {
-	if rt == nil { return false }
-	return alicorn.text_engine_arm_system_fallback_loader(
-		&rt.text_engine,
-		rawptr(rt),
-		deferred_system_fallback_thunk,
-	)
-}
-
-// load_default_fonts installs the canonical stack every desktop host uses:
-// bundled defaults first, then the bounded system fallbacks. With
-// defer_system_fallbacks the bundled faces are installed and the platform
-// stack is left for arm_deferred_system_fallbacks; otherwise it is resolved
-// here during startup.
-load_default_fonts :: proc(rt: ^alicorn.Runtime, defer_system_fallbacks := false) -> bool {
+// load_default_fonts installs the canonical stack every desktop host uses: the
+// bundled faces now, and the platform fallbacks per need unless the host asks
+// for them eagerly.
+load_default_fonts :: proc(rt: ^alicorn.Runtime, system_fallbacks := System_Fallbacks.Per_Need) -> bool {
 	if !alicorn.text_engine_load_default_fonts(rt) { return false }
-	if defer_system_fallbacks { return true }
-	_ = load_system_fallback_fonts(rt)
+	switch system_fallbacks {
+	case .Per_Need:
+		return arm_system_fallbacks(rt)
+	case .Eager:
+		_ = load_system_fallback_fonts(rt)
+	}
 	return true
 }

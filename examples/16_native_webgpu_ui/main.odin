@@ -213,7 +213,7 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 		return
 	}
 	if alicorn.container_begin(
-		ctx, .Root, label="native-renderer-root", key="native-renderer-root",
+		ctx, .Container, label="native-renderer-root", key="native-renderer-root",
 		style=alicorn.layout_style(.Column, grow=1),
 	) == 0 { return }
 	if ui.column(ctx, padding=24, gap=12) {
@@ -423,7 +423,7 @@ removal_motion_report :: proc(app: ^App) -> bool {
 
 workbench_render :: proc(app: ^App, ctx: ^ui.UI) {
 	if alicorn.container_begin(
-		ctx, .Root, label="workbench-smoke-root", key="workbench-smoke-root",
+		ctx, .Container, label="workbench-smoke-root", key="workbench-smoke-root",
 		style=alicorn.layout_style(.Column, grow=1, clip=true),
 		color=alicorn.Color{0.16, 0.16, 0.14, 1},
 	) == 0 { return }
@@ -502,7 +502,7 @@ workbench_render :: proc(app: ^App, ctx: ^ui.UI) {
 
 titlebar_render :: proc(app: ^App, ctx: ^ui.UI) {
 	if alicorn.container_begin(
-		ctx, .Root, label="titlebar-smoke-root", key="titlebar-smoke-root",
+		ctx, .Container, label="titlebar-smoke-root", key="titlebar-smoke-root",
 		style=alicorn.layout_style(.Column, grow=1, clip=true),
 		color=alicorn.Color{0.04, 0.05, 0.08, 1},
 	) == 0 { return }

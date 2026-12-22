@@ -55,8 +55,9 @@ same hook as `on_after_frame`.
 
 Desktop font initialization is part of the same parity contract. `ui.run` and
 the hosted SDL3/WebGPU `ui/webgpu.run` install the canonical stack through
-`alicorn:host/fonts` (`load_default_fonts`): bundled Atkinson faces first, then
-the bounded platform/DirectWrite fallbacks. A host that creates
+`alicorn:host/fonts` (`load_default_fonts`): bundled Atkinson faces at once, and
+the platform/DirectWrite fallbacks [as text needs
+them](unicode-font-fallback.md#platform-fallbacks-load-per-need). A host that creates
 `Hosted_Runtime` directly owns this step; calling only
 `text_engine_load_default_fonts` leaves the runtime without system fallbacks and
 will resolve CJK, emoji, and symbols differently from the SDL_GPU reference.
@@ -329,12 +330,11 @@ Both native SDL3 hosts share `host/sdl3/dialogs`, so the dialog request,
 copying, callback, and wake policy have one implementation rather than two.
 
 `ui.run_hosted_config` adapts `Hosted_Run_State` to these fields, and
-`ui/webgpu.run` exposes them with the same shapes. `ui.run` and the browser
-`run` keep the host-owned-root callback contract: their `render` describes
-content inside a host root. `ui/webgpu.run` uses `Hosted_Root_Ownership.Application`,
-so its `render` owns the root exactly like `native/sdl_gpu`, and
-`render_overlays` is described as a top-level layer after the application root
-closes. Both `ui.run` entry points default `interaction_update_policy` to
+`ui/webgpu.run` exposes them with the same shapes. `ui.run`, `ui/webgpu.run` and
+the browser `run` share one root contract: `render` describes content inside a
+host root, and `render_overlays` is described as a top-level layer after that
+root closes. Only a hosted runtime configured directly, as above, and
+`native/sdl_gpu` own their root. Both `ui.run` entry points default `interaction_update_policy` to
 `.Correct_After_Interaction`; pass `.Explicit` to keep host-driven invalidation
 only. The hosted description loop mirrors the native bounded stabilization pass
 limit (four descriptions). The browser host publishes ticks and scheduled wakes,
@@ -500,7 +500,8 @@ validated on a physical Mac in this slice.
 `Application_Window_Description`/`Application_Window_Service` contract. A
 description carries `title`, `width`, `height`, `always_on_top`, one
 `Hosted_Runtime_Config` (all application callbacks, menus, chrome policy), and
-`on_open_failed`; the service has `open`, `close`, `set_always_on_top`, and
+`on_open_failed`. The window's `render` owns its root on every host, so open one
+`.Root` there as the application root of a hosted runtime does; the service has `open`, `close`, `set_always_on_top`, and
 `set_title`. `ui.run`, `ui/webgpu.run`, and the browser `run` expose the same
 `UI_Host_Services.windows` value. Native hosts defer creation to an event-loop
 safe point.
@@ -917,6 +918,15 @@ reference path translates the hosted description at its boundary. See
 the [migration journal](archive/webgpu-migration-journal.md) for the slice record and
 [`validation/webgpu-chrome-interactive-windows-2026-11-19.md`](validation/webgpu-chrome-interactive-windows-2026-11-19.md)
 for Windows interaction evidence.
+
+Both reference hosts end an accepted secondary window with exactly one of
+`on_stop` (its callbacks had started) or `on_open_failed` (they had not).
+Typed applications use `ui.window_open`, which relies on that; see the
+[reference](reference.md#secondary-windows). A host adapter that runs a
+`Hosted_Runtime_Config` on its own wake transport, as the SDL_GPU child window
+does, makes the `Hosted_Waker` for `on_start` with `hosted_waker_make`, calls
+`hosted_waker_delivered` as it delivers the wake, and `hosted_waker_retire`
+after `on_stop`.
 
 Stages B-D close the remaining reference-host gaps on Windows: the hosted
 service surface (`Hosted_Host_Services` with synchronous clipboard, file drag,

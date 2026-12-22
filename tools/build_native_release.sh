@@ -86,15 +86,13 @@ SDL_ROOT="$OUT_ROOT/sdl-3.4.20"
 WGPU_RUNTIME=
 WGPU_STATIC_LIBRARY=
 WGPU_LIB_DIRECTORY=
-ALICORN_ACCESSKIT_BINDING_ROOT=
-ALICORN_ACCESSKIT_LIBRARY_DIRECTORY=
 ACCESSKIT_RUNTIME=
-ACCESSKIT_SOURCE_ROOT=$(alicorn_accesskit_binding_root)
-ACCESSKIT_BINDING_ROOT=$ACCESSKIT_SOURCE_ROOT
+ACCESSKIT_DEFINES=()
+ACCESSKIT_BINDING_ROOT=$(alicorn_accesskit_binding_root)
 if [ "$WEBGPU" -eq 1 ]; then
 	case "$(uname -m)" in
-		arm64|aarch64) WGPU_ARCH=aarch64; ACCESSKIT_ARCH=arm64 ;;
-		x86_64) WGPU_ARCH=x86_64; ACCESSKIT_ARCH=x86_64 ;;
+		arm64|aarch64) WGPU_ARCH=aarch64 ;;
+		x86_64) WGPU_ARCH=x86_64 ;;
 		*) echo "Unsupported macOS WebGPU architecture: $(uname -m)" >&2; exit 1 ;;
 	esac
 	WGPU_LIB_DIRECTORY="$(dirname -- "$ODIN")/vendor/wgpu/lib/wgpu-macos-$WGPU_ARCH-release/lib"
@@ -115,15 +113,10 @@ if [ "$WEBGPU" -eq 1 ]; then
 		export ALICORN_DARWIN_STATIC_WGPU
 	fi
 	if [ "$ACCESSKIT_LINKAGE" = shared ]; then
-		ACCESSKIT_RUNTIME=$(alicorn_accesskit_macos_shared_library "$ACCESSKIT_ARCH")
-		ACCESSKIT_LIBRARY_DIRECTORY=$(dirname -- "$ACCESSKIT_RUNTIME")
-		ACCESSKIT_BINDING_OVERLAY="$OUT_ROOT/odin-accesskit-shared"
-		python3 "$SCRIPT_DIR/patch_odin_accesskit_shared.py" \
-			--source-root "$ACCESSKIT_SOURCE_ROOT" \
-			--output-root "$ACCESSKIT_BINDING_OVERLAY"
-		ACCESSKIT_BINDING_ROOT=$ACCESSKIT_BINDING_OVERLAY
-		ALICORN_ACCESSKIT_BINDING_ROOT=$ACCESSKIT_BINDING_ROOT
-		ALICORN_ACCESSKIT_LIBRARY_DIRECTORY=$ACCESSKIT_LIBRARY_DIRECTORY
+		# The pinned binding imports libaccesskit.dylib under this define.
+		ACCESSKIT_RUNTIME=$(alicorn_accesskit_shared_runtime_library)
+		ACCESSKIT_LIBRARY_DIRECTORY=$(alicorn_accesskit_shared_library_directory)
+		ACCESSKIT_DEFINES=(-define:ACCESSKIT_SHARED=true)
 	fi
 else
 	# The ordinary package path retains the static release link contract.
@@ -179,7 +172,7 @@ fi
 ALICORN_ACCESSKIT_BINDING_ROOT="$ACCESSKIT_BINDING_ROOT" \
 ALICORN_ACCESSKIT_LIBRARY_DIRECTORY="${ACCESSKIT_LIBRARY_DIRECTORY:-}" \
 ALICORN_SKIP_SDL_LINK_FLAGS=1 alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAGS" \
-	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" "${RELEASE_ARGS[@]}" "${ODIN_ARGS[@]}"
+	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" "${ACCESSKIT_DEFINES[@]}" "${RELEASE_ARGS[@]}" "${ODIN_ARGS[@]}"
 
 # The shared wgpu-native development link adds an absolute SDK rpath. The
 # package stages that exact dylib into Frameworks; remove the development-only
@@ -218,7 +211,7 @@ PACKAGE_ARGS=(
 	--accesskit-license-mit "$ACCESSKIT_ROOT/LICENSE-MIT"
 	--accesskit-license-chromium "$ACCESSKIT_ROOT/LICENSE.chromium"
 	--accesskit-authors "$ACCESSKIT_ROOT/AUTHORS"
-	--accesskit-binding-license "$ACCESSKIT_SOURCE_ROOT/LICENSE"
+	--accesskit-binding-license "$ACCESSKIT_BINDING_ROOT/LICENSE"
 )
 case "$OUTPUT" in
 	/*) PACKAGE_ARGS+=(--output "$OUTPUT") ;;

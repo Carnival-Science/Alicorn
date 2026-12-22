@@ -747,7 +747,6 @@ hosted_tick_deadline :: proc(state: ^Hosted_Runtime_State, now_ns: u64) -> u64 {
 // its root, so a top-level `.Root` node is authoritative; a top-level node of
 // another kind is adopted as a fallback so a malformed description still
 // reports something useful to the host.
-@(private)
 hosted_description_root :: proc(rt: ^Runtime) -> Node_ID {
 	fallback: Node_ID
 	for &item in rt.pending {
@@ -1843,6 +1842,49 @@ hosted_waker_notify :: proc(waker: Hosted_Waker) -> bool {
 	if !posted { control.wake_queued = false }
 	sync.mutex_unlock(&control.mutex)
 	return posted
+}
+
+// hosted_waker_make is for a host adapter that runs a Hosted_Runtime_Config on
+// its own wake transport instead of a Hosted_Runtime. post asks that transport
+// to run the owner thread once. The adapter calls hosted_waker_delivered as it
+// delivers that wake, and hosted_waker_retire once on_stop has returned.
+hosted_waker_make :: proc(
+	data: rawptr,
+	post: Hosted_Post_Wake_Proc,
+	allocator := context.allocator,
+) -> (waker: Hosted_Waker, ok: bool) {
+	if post == nil { return }
+	control, allocation_error := new(Hosted_Wake_Control, allocator)
+	if allocation_error != nil { return }
+	control.allocator = allocator
+	control.data = data
+	control.post = post
+	control.references = 1
+	control.active = true
+	return Hosted_Waker{control=control}, true
+}
+
+// hosted_waker_delivered lets the next hosted_waker_notify post again.
+hosted_waker_delivered :: proc(waker: Hosted_Waker) {
+	control := waker.control
+	if control == nil { return }
+	sync.mutex_lock(&control.mutex)
+	control.wake_queued = false
+	sync.mutex_unlock(&control.mutex)
+}
+
+// hosted_waker_retire ends a waker made by hosted_waker_make: later notifies
+// post nothing, and the adapter's reference is released.
+hosted_waker_retire :: proc(waker: ^Hosted_Waker) {
+	if waker == nil || waker.control == nil { return }
+	control := waker.control
+	sync.mutex_lock(&control.mutex)
+	control.active = false
+	control.wake_queued = false
+	control.post = nil
+	control.data = nil
+	sync.mutex_unlock(&control.mutex)
+	hosted_waker_release(waker)
 }
 
 // hosted_waker_release releases one retained worker reference. The caller must

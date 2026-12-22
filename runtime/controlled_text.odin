@@ -1,5 +1,6 @@
 package alicorn
 
+import "core:fmt"
 import "core:mem"
 import "core:strings"
 
@@ -107,10 +108,15 @@ text_field_controlled :: proc(
 	text_style := DEFAULT_TEXT_STYLE,
 ) -> Text_Field_Response {
 	result := Text_Field_Response{}
-	if ui == nil || ui.runtime == nil || buffer == nil || !buffer.initialized || !ui.runtime.frame_open {
+	if ui == nil || ui.runtime == nil || buffer == nil || !ui.runtime.frame_open {
 		return result
 	}
 	rt := ui.runtime
+	if !buffer.initialized {
+		// Drawing nothing would look like a layout mistake, so name the cause.
+		append_diagnostic(rt, fmt.tprintf("text field at %s:%d was given an uninitialized text buffer; create it with ui.text_buffer (or text_field_buffer_init) and destroy it once", loc.file_path, loc.line))
+		return result
+	}
 	source := resolve_source(Source_Site{}, "text_field", loc)
 	result.node = emit_key(
 		ui,

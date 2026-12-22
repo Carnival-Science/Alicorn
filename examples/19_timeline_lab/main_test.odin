@@ -15,7 +15,7 @@ test_timeline_lab_scrolls_preserve_fractional_offsets_and_route_nested_axes :: p
 	app.trace_enabled = true
 	handle, status := testui.open(
 		&app,
-		render_native,
+		render_contents,
 		width=1480,
 		height=960,
 		on_scroll_capture=test_scroll_capture,
@@ -93,7 +93,7 @@ test_timeline_lab_pointer_zoom_and_free_diagonal_canvas :: proc(t: ^testing.T) {
 	app.trace_enabled = true
 	handle, status := testui.open(
 		&app,
-		render_native,
+		render_contents,
 		width=1480,
 		height=960,
 		on_scroll_capture=test_scroll_capture,
@@ -154,7 +154,7 @@ render_balance_probe :: proc(probe: ^Balance_Probe, ctx: ^ui.UI) {
 test_timeline_lab_playhead_scrolls_with_the_content_and_idle_events_are_not_timed :: proc(t: ^testing.T) {
 	app := app_default()
 	app.trace_enabled = true
-	handle, status := testui.open(&app, render_native, width=1480, height=960, on_scroll_capture=test_scroll_capture)
+	handle, status := testui.open(&app, render_contents, width=1480, height=960, on_scroll_capture=test_scroll_capture)
 	if !testing.expect(t, status == .Ok, "Timeline Lab should open in TestUI") { return }
 	defer testui.close(&handle)
 
@@ -189,7 +189,7 @@ test_timeline_lab_playhead_scrolls_with_the_content_and_idle_events_are_not_time
 @(test)
 test_timeline_lab_scrolls_to_every_edge_at_the_launch_size :: proc(t: ^testing.T) {
 	app := app_default()
-	handle, status := testui.open(&app, render_native, width=WINDOW_WIDTH, height=WINDOW_HEIGHT, on_scroll_capture=test_scroll_capture)
+	handle, status := testui.open(&app, render_contents, width=WINDOW_WIDTH, height=WINDOW_HEIGHT, on_scroll_capture=test_scroll_capture)
 	if !testing.expect(t, status == .Ok, "Timeline Lab should open in TestUI") { return }
 	defer testui.close(&handle)
 

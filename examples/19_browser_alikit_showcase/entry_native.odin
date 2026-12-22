@@ -20,8 +20,8 @@ main :: proc() {
 	}
 	webgpu.run(
 		&app,
-		render_native,
-		render_overlays=render_native_overlays,
+		render_content,
+		render_overlays=show_dialog,
 		title="AliKit · WebGPU showcase",
 		width=920,
 		height=720,

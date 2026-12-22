@@ -204,7 +204,8 @@ WebGPU consumers:
   includes Odin's hash-checked `wgpu_native.dll` and the SDL3 runtime DLL.
 - Static wgpu-native with shared AccessKit. The executable links the pinned
   `accesskit.lib` import library and packages the matching `accesskit.dll`, so
-  the two Rust runtimes remain in separate PE images. Build and package Example
+  the two Rust runtimes remain in separate PE images. Both come from the
+  binding's `bootstrap.ps1 -Linkage Shared`. Build and package Example
   16 with
   `tools/build_native_release.ps1 -WebGPU -SDLLinkage Shared -WgpuLinkage Static -AccessKitLinkage Shared`.
 
@@ -227,10 +228,11 @@ that dylib into `Contents/Frameworks`, rewrites its dependency to a
 bundle-relative name, and verifies first presentation.
 
 The release helper now also supports
-`--webgpu --wgpu-linkage static --accesskit-linkage shared`. It generates a
-temporary copy of the pinned Odin AccessKit binding whose Darwin import points
-at the C release's shared `libaccesskit.dylib`; the dependency checkout remains
-unchanged. The package bundles AccessKit, checks that the executable has no
+`--webgpu --wgpu-linkage static --accesskit-linkage shared`. It builds the
+pinned Odin AccessKit binding with `-define:ACCESSKIT_SHARED=true`, which makes
+its Darwin import name the C release's shared `libaccesskit.dylib`, and takes
+that library's directory and file from the binding's
+`bootstrap.sh --shared`. The package bundles AccessKit, checks that the executable has no
 `libwgpu_native.dylib` dependency, records the static library checksum, and
 requires an adapter plus a presented frame. This mode addresses the same Rust
 runtime collision without adding a second renderer or changing the ordinary

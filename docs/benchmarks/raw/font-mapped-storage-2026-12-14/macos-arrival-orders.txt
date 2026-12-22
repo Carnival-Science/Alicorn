@@ -1,0 +1,114 @@
+#### copied
+app=0.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=ヒラギノ角ゴシック W3.ttc
+  zh-hans  notdef=0 faces=Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc
+  zh-hant  notdef=0 faces=ヒラギノ角ゴシック W3.ttc
+  ko       notdef=0 faces=AppleGothic.ttf
+  ar       notdef=0 faces=SFArabic.ttf
+  emoji    notdef=1 faces=
+  arrows   notdef=0 faces=SFNS.ttf
+  registry: 6 files, 6 faces, copied 52.86 MiB, rejections [.Unavailable = 0, .Unsupported_Format = 0, .File_Too_Large = 0, .Registry_Full = 0]
+app=0.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=1 ]
+app=0.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+app=12.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=1 ]
+app=20.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+app=60.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=1 ]
+  registry: 8 files, 7 faces, copied 115.43 MiB, rejections [.Unavailable = 0, .Unsupported_Format = 0, .File_Too_Large = 0, .Registry_Full = 0]
+#### mapped
+app=0.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=ヒラギノ角ゴシック W3.ttc
+  zh-hans  notdef=0 faces=Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc
+  zh-hant  notdef=0 faces=ヒラギノ角ゴシック W3.ttc
+  ko       notdef=0 faces=AppleGothic.ttf
+  ar       notdef=0 faces=SFArabic.ttf
+  emoji    notdef=1 faces=
+  arrows   notdef=0 faces=SFNS.ttf
+  registry: 6 files (6 mapped), 6 faces, copied 0.00 MiB, mapped 52.86 MiB, rejections [.Unavailable = 0, .Unsupported_Format = 0, .File_Too_Large = 0, .Registry_Full = 0]
+app=0.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=1 ]
+app=0.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+app=12.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=1 ]
+app=20.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+app=60.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=1 ]
+  registry: 8 files (6 mapped), 7 faces, copied 62.57 MiB, mapped 52.86 MiB, rejections [.Unavailable = 0, .Unsupported_Format = 0, .File_Too_Large = 0, .Registry_Full = 0]
+
+# several application fonts
+#### copied
+app=90.00 MiB twemoji=true: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=1 ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+  registry: 8 files, 6 faces, copied 123.00 MiB, rejections [.Unavailable = 0, .Unsupported_Format = 0, .File_Too_Large = 0, .Registry_Full = 1]
+app=120.00 MiB twemoji=true: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=5 ]
+  zh-hans  [120 orders: notdef=4 ]
+  ko       [120 orders: notdef=3 ]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+  registry: 6 files, 3 faces, copied 123.47 MiB, rejections [.Unavailable = 0, .Unsupported_Format = 0, .File_Too_Large = 0, .Registry_Full = 4]
+#### mapped
+app=90.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+  registry: 9 files (6 mapped), 7 faces, copied 92.57 MiB, mapped 52.86 MiB, rejections [.Unavailable = 0, .Unsupported_Format = 0, .File_Too_Large = 0, .Registry_Full = 0]
+app=120.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+  registry: 10 files (6 mapped), 7 faces, copied 122.57 MiB, mapped 52.86 MiB, rejections [.Unavailable = 0, .Unsupported_Format = 0, .File_Too_Large = 0, .Registry_Full = 0]

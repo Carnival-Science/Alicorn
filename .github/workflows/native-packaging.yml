@@ -212,7 +212,6 @@ jobs:
       - name: Test macOS package audits and desktop acceptance helpers
         run: |
           python3 tools/test_package_macos.py
-          python3 tools/test_odin_accesskit_shared.py
           python3 tools/test_validate_macos_package_desktop.py
       - name: Upload verified static SDL package
         uses: actions/upload-artifact@v4

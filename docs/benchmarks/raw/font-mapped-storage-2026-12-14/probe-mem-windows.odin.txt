@@ -1,0 +1,13 @@
+package budget
+
+import win "core:sys/windows"
+
+Memory :: struct { private, resident: int }
+
+// private is committed private bytes; resident is the working set.
+sample_memory :: proc() -> Memory {
+	counters: win.PROCESS_MEMORY_COUNTERS_EX
+	ok := win.GetProcessMemoryInfo(win.GetCurrentProcess(), cast(win.PPROCESS_MEMORY_COUNTERS)&counters, size_of(counters))
+	assert(bool(ok))
+	return {private=int(counters.PrivateUsage), resident=int(counters.WorkingSetSize)}
+}

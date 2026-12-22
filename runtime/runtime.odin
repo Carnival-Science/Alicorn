@@ -2101,6 +2101,7 @@ Trace_Kind :: enum {
 	Retire,
 	Restore,
 	Mutation_Diagnostic,
+	Font_Diagnostic,
 }
 
 Trace_Layout_Reason_Kind :: enum u8 {

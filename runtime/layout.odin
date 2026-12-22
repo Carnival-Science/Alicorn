@@ -904,6 +904,7 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 		parent.scroll_offset_y = clampf(parent.scroll_offset_y, 0, maxf(parent.scroll_content_height-geometry.viewport.h, 0))
 		parent.layout_scroll_offset_x = parent.scroll_offset_x
 		parent.layout_scroll_offset_y = parent.scroll_offset_y
+		semantic_sync_scroll(rt, parent)
 		if old_offset_x != parent.scroll_offset_x {
 			for child_id in children {
 				if child, found := rt.nodes[child_id]; found && child.kind == .Virtual_List {

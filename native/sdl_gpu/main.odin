@@ -32,14 +32,13 @@ native_run_application :: proc(
 	phase_start := startup_origin_tick
 	input_debug := macos_titlebar_fixture || windows_titlebar_fixture
 	validation_timeout_seconds := 0
-	deferred_system_fonts := false
+	eager_system_fonts := false
 	fallback_probe := false
 	for argument in os.args {
 		if argument == "--input-debug" { input_debug = true }
-		// Shipped default: resolve the system fallback stack during startup,
-		// exactly as before the issue #172 phase-2 prototype. The deferred path
-		// is opt-in for future pairing and per-need face-mapping work.
-		if argument == "--deferred-system-fonts" { deferred_system_fonts = true }
+		// Shipped default: each system fallback face is read when text first
+		// needs it. This reads them all during startup, for paired measurement.
+		if argument == "--eager-system-fonts" { eager_system_fonts = true }
 		if argument == "--fallback-probe-after-first-frame" { fallback_probe = true }
 		prefix := "--idle-validation-seconds="
 		legacy_prefix := "--idle-proof-seconds="
@@ -49,10 +48,8 @@ native_run_application :: proc(
 			if ok && parsed > 0 { validation_timeout_seconds = int(parsed) }
 		}
 	}
-	// The probe is measurement-only and exists to observe the deferred load, so
-	// it enables the deferred path itself. Without the probe the lazy path is
-	// only active when --deferred-system-fonts is passed.
-	if fallback_probe { deferred_system_fonts = true }
+	// The probe is measurement-only and exists to observe a per-need load.
+	if fallback_probe { eager_system_fonts = false }
 	when ODIN_OS == .Darwin {
 		// SDL disables momentum wheel events by default on macOS. Preserve
 		// the trackpad's native inertial scrolling; environment overrides
@@ -182,15 +179,8 @@ native_run_application :: proc(
 	startup.app_init_ns = native_startup_elapsed_ns(phase_start)
 	phase_start = time.tick_now()
 	live_before = rt.allocation_stats.persistent_requested_bytes_live
-	// Shipped default: eager system fallbacks, as before the phase-2 prototype.
-	// --deferred-system-fonts (and the measurement-only fallback probe) defers
-	// the DirectWrite/optional stack to the first shaping request that no
-	// loaded face covers.
-	if !native_load_default_fonts(&rt, deferred_system_fonts) {
+	if !native_load_default_fonts(&rt, eager_system_fonts) {
 		fail("application bundled Runa fonts could not be initialized")
-	}
-	if deferred_system_fonts && !native_arm_deferred_system_fonts(&rt) {
-		fail("deferred system font fallback loader could not be armed")
 	}
 	startup.fonts_requested_bytes = rt.allocation_stats.persistent_requested_bytes_live - live_before
 	startup.fonts_ns = native_startup_elapsed_ns(phase_start)
@@ -218,5 +208,5 @@ native_run_application :: proc(
 	if !solid_ok { fail("application solid rectangle pipeline initialization failed") }
 	defer native_solid_destroy(&solid_renderer)
 	startup.renderers_make_ns = native_startup_elapsed_ns(renderers_start)
-	run_application_loop(window, device, &rt, &text_renderer, &surface_renderer, &solid_renderer, &metrics, application, smoke, input_debug, string(selected_driver), validation_timeout_seconds=validation_timeout_seconds, native_menu=&native_menu, startup=startup, startup_origin=startup_origin_tick, fallback_probe=fallback_probe)
+	run_application_loop(window, device, &rt, &text_renderer, &surface_renderer, &solid_renderer, &metrics, application, smoke, input_debug, string(selected_driver), validation_timeout_seconds=validation_timeout_seconds, native_menu=&native_menu, startup=startup, startup_origin=startup_origin_tick, fallback_probe=fallback_probe, eager_system_fonts=eager_system_fonts)
 }

@@ -622,17 +622,6 @@ render_contents :: proc(app: ^App, ctx: ^ui.UI) {
 	}
 }
 
-render_native :: proc(app: ^App, ctx: ^ui.UI) {
-	render_contents(app, ctx)
-}
-
-render_webgpu :: proc(app: ^App, ctx: ^ui.UI) {
-	if alicorn.container_begin(ctx, .Root, key=ui.key_string("timeline-lab-root"), label="Timeline Lab root",
-		style=ui.layout_style(.Column, grow=1)) == 0 { return }
-	render_contents(app, ctx)
-	alicorn.container_end(ctx)
-}
-
 main :: proc() {
 	app := app_default()
 	use_webgpu := false
@@ -643,10 +632,10 @@ main :: proc() {
 	}
 	app.trace_enabled = trace_at_start
 	if use_webgpu {
-		webgpu.run(&app, render_webgpu, title="Alicorn · Timeline Lab", width=WINDOW_WIDTH, height=WINDOW_HEIGHT,
+		webgpu.run(&app, render_contents, title="Alicorn · Timeline Lab", width=WINDOW_WIDTH, height=WINDOW_HEIGHT,
 			on_scroll_capture=scroll_capture, on_after_frame=after_frame)
 	} else {
-		ui.run(&app, render_native, title="Alicorn · Timeline Lab", width=WINDOW_WIDTH, height=WINDOW_HEIGHT,
+		ui.run(&app, render_contents, title="Alicorn · Timeline Lab", width=WINDOW_WIDTH, height=WINDOW_HEIGHT,
 			on_scroll_capture=scroll_capture, on_after_frame=after_frame)
 	}
 }

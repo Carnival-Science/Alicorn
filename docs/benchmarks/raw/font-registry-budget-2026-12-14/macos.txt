@@ -1,0 +1,158 @@
+## sequences
+app=0.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=ヒラギノ角ゴシック W3.ttc registry=15.20 MiB
+  zh-hans  notdef=0 faces=Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc registry=37.62 MiB
+  zh-hant  notdef=0 faces=ヒラギノ角ゴシック W3.ttc registry=37.62 MiB
+  ko       notdef=0 faces=AppleGothic.ttf registry=52.17 MiB
+  ar       notdef=0 faces=SFArabic.ttf registry=52.86 MiB
+  emoji    notdef=1 faces= registry=52.86 MiB
+  arrows   notdef=0 faces=SFNS.ttf registry=52.86 MiB
+  registry: 6 files, 6 faces, 52.86 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded SFNS.ttf 7.51 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded SFNSMono.ttf 0.21 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded ヒラギノ角ゴシック W3.ttc 7.48 MiB 
+    rank=2 roles=bit_set[Font_Role]{UI, Monospace} Loaded Hiragino Sans GB.ttc 22.42 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Loaded AppleGothic.ttf 14.55 MiB 
+    rank=4 roles=bit_set[Font_Role]{UI, Monospace} Loaded SFArabic.ttf 0.69 MiB 
+
+app=0.00 MiB twemoji=true role=UI
+  ja       notdef=0 faces=ヒラギノ角ゴシック W3.ttc registry=17.77 MiB
+  zh-hans  notdef=0 faces=Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc registry=40.19 MiB
+  zh-hant  notdef=0 faces=ヒラギノ角ゴシック W3.ttc registry=40.19 MiB
+  ko       notdef=0 faces=AppleGothic.ttf registry=54.74 MiB
+  ar       notdef=0 faces=SFArabic.ttf registry=55.43 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=55.43 MiB
+  arrows   notdef=0 faces=SFNS.ttf registry=55.43 MiB
+  registry: 7 files, 7 faces, 55.43 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded SFNS.ttf 7.51 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded SFNSMono.ttf 0.21 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded ヒラギノ角ゴシック W3.ttc 7.48 MiB 
+    rank=2 roles=bit_set[Font_Role]{UI, Monospace} Loaded Hiragino Sans GB.ttc 22.42 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Loaded AppleGothic.ttf 14.55 MiB 
+    rank=4 roles=bit_set[Font_Role]{UI, Monospace} Loaded SFArabic.ttf 0.69 MiB 
+
+app=8.00 MiB twemoji=true role=UI
+  ja       notdef=0 faces=ヒラギノ角ゴシック W3.ttc registry=25.77 MiB
+  zh-hans  notdef=0 faces=Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc registry=48.19 MiB
+  zh-hant  notdef=0 faces=ヒラギノ角ゴシック W3.ttc registry=48.19 MiB
+  ko       notdef=0 faces=AppleGothic.ttf registry=62.74 MiB
+  ar       notdef=0 faces=SFArabic.ttf registry=63.43 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=63.43 MiB
+  arrows   notdef=0 faces=SFNS.ttf registry=63.43 MiB
+  registry: 8 files, 7 faces, 63.43 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded SFNS.ttf 7.51 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded SFNSMono.ttf 0.21 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded ヒラギノ角ゴシック W3.ttc 7.48 MiB 
+    rank=2 roles=bit_set[Font_Role]{UI, Monospace} Loaded Hiragino Sans GB.ttc 22.42 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Loaded AppleGothic.ttf 14.55 MiB 
+    rank=4 roles=bit_set[Font_Role]{UI, Monospace} Loaded SFArabic.ttf 0.69 MiB 
+
+app=12.00 MiB twemoji=false role=UI
+  ja       notdef=0 faces=ヒラギノ角ゴシック W3.ttc registry=27.20 MiB
+  zh-hans  notdef=0 faces=Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc registry=49.62 MiB
+  zh-hant  notdef=0 faces=ヒラギノ角ゴシック W3.ttc registry=49.62 MiB
+  ko       notdef=3 faces= registry=49.62 MiB
+  ar       notdef=0 faces=SFArabic.ttf registry=50.31 MiB
+  emoji    notdef=1 faces= registry=50.31 MiB
+  arrows   notdef=0 faces=SFNS.ttf registry=50.31 MiB
+  registry: 6 files, 5 faces, 50.31 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded SFNS.ttf 7.51 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded SFNSMono.ttf 0.21 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded ヒラギノ角ゴシック W3.ttc 7.48 MiB 
+    rank=2 roles=bit_set[Font_Role]{UI, Monospace} Loaded Hiragino Sans GB.ttc 22.42 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Unavailable AppleGothic.ttf 14.55 MiB BUDGET
+    rank=4 roles=bit_set[Font_Role]{UI, Monospace} Loaded SFArabic.ttf 0.69 MiB 
+
+app=0.00 MiB twemoji=true role=Monospace
+  ja       notdef=0 faces=ヒラギノ角ゴシック W3.ttc registry=17.77 MiB
+  zh-hans  notdef=0 faces=Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc registry=40.19 MiB
+  zh-hant  notdef=0 faces=ヒラギノ角ゴシック W3.ttc registry=40.19 MiB
+  ko       notdef=0 faces=AppleGothic.ttf registry=54.74 MiB
+  ar       notdef=0 faces=SFArabic.ttf registry=55.43 MiB
+  emoji    notdef=0 faces=app(2.57 MiB) registry=55.43 MiB
+  arrows   notdef=0 faces=SFNSMono.ttf registry=55.43 MiB
+  registry: 7 files, 7 faces, 55.43 MiB of 64
+    rank=0 roles=bit_set[Font_Role]{UI} Loaded SFNS.ttf 7.51 MiB 
+    rank=0 roles=bit_set[Font_Role]{Monospace} Loaded SFNSMono.ttf 0.21 MiB 
+    rank=1 roles=bit_set[Font_Role]{UI, Monospace} Loaded ヒラギノ角ゴシック W3.ttc 7.48 MiB 
+    rank=2 roles=bit_set[Font_Role]{UI, Monospace} Loaded Hiragino Sans GB.ttc 22.42 MiB 
+    rank=3 roles=bit_set[Font_Role]{UI, Monospace} Loaded AppleGothic.ttf 14.55 MiB 
+    rank=4 roles=bit_set[Font_Role]{UI, Monospace} Loaded SFArabic.ttf 0.69 MiB 
+
+## arrival orders
+app=0.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=1 ]
+
+app=0.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+app=8.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=1 ]
+
+app=8.00 MiB twemoji=true: 120 arrival orders, 0 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+app=12.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [60 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc] [60 orders: notdef=1 ヒラギノ角ゴシック W3.ttc]
+  ko       [60 orders: notdef=0 AppleGothic.ttf] [60 orders: notdef=3 ]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=1 ]
+
+app=20.00 MiB twemoji=true: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [60 orders: notdef=0 Hiragino Sans GB.ttc+ヒラギノ角ゴシック W3.ttc] [60 orders: notdef=1 ヒラギノ角ゴシック W3.ttc]
+  ko       [60 orders: notdef=0 AppleGothic.ttf] [60 orders: notdef=3 ]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=0 app(2.57 MiB)]
+
+app=32.00 MiB twemoji=false: 120 arrival orders, 120 leave something missing
+  ja       [120 orders: notdef=0 ヒラギノ角ゴシック W3.ttc]
+  zh-hans  [120 orders: notdef=1 ヒラギノ角ゴシック W3.ttc]
+  ko       [120 orders: notdef=0 AppleGothic.ttf]
+  ar       [120 orders: notdef=0 SFArabic.ttf]
+  emoji    [120 orders: notdef=1 ]
+
+## phases (median of 10 fresh processes, ms)
+ 0 SFNS.ttf                               7.51MiB discover=0.00 read=0.96 parse=0.05 coverage=0.01 copy=0.69 compare=0.29 map=0.09 parse_mapped=0.05
+ 1 SFNSMono.ttf                           0.21MiB discover=0.00 read=0.06 parse=0.02 coverage=0.00 copy=0.02 compare=0.01 map=0.02 parse_mapped=0.02
+ 2 ヒラギノ角ゴシック_W3.ttc                       7.48MiB discover=0.00 read=0.96 parse=0.33 coverage=0.04 copy=0.70 compare=0.29 map=0.10 parse_mapped=0.33
+ 3 Hiragino_Sans_GB.ttc                  22.42MiB discover=0.00 read=2.87 parse=0.41 coverage=0.04 copy=2.20 compare=1.18 map=0.06 parse_mapped=0.40
+ 4 AppleGothic.ttf                       14.55MiB discover=0.00 read=1.87 parse=0.13 coverage=0.02 copy=1.45 compare=0.69 map=0.09 parse_mapped=0.13
+ 5 SFArabic.ttf                           0.69MiB discover=0.00 read=0.12 parse=0.02 coverage=0.00 copy=0.05 compare=0.02 map=0.02 parse_mapped=0.01
+candidate list ms median 2.61
+## copied against mapped (median of 10 fresh processes)
+windows=1 ja                 copy   private=24.95MiB resident=26.12MiB registry=15.20MiB | w0 ja first=8.09 again=0.02 draw=1.36 notdef=0
+windows=1 ja                 move   private=17.41MiB resident=18.59MiB registry=15.20MiB | w0 ja first=6.70 again=0.01 draw=1.35 notdef=0
+windows=1 ja                 mapped private=2.12MiB resident=4.05MiB registry=0.00MiB | w0 ja first=3.83 again=0.01 draw=1.34 notdef=0
+windows=1 ko                 copy   private=53.30MiB resident=54.47MiB registry=29.75MiB | w0 ko first=12.61 again=0.03 draw=0.08 notdef=0
+windows=1 ko                 move   private=31.13MiB resident=32.31MiB registry=29.75MiB | w0 ko first=9.23 again=0.03 draw=0.08 notdef=0
+windows=1 ko                 mapped private=1.29MiB resident=3.36MiB registry=0.00MiB | w0 ko first=3.79 again=0.03 draw=0.08 notdef=0
+windows=1 ja,zh-hans,ko,ar   copy   private=87.33MiB resident=88.52MiB registry=52.86MiB | w0 ja first=8.04 again=0.02 draw=1.34 notdef=0 | w0 zh-hans first=6.33 again=0.02 draw=1.12 notdef=0 | w0 ko first=4.33 again=0.03 draw=0.07 notdef=0 | w0 ar first=0.46 again=0.02 draw=0.04 notdef=0
+windows=1 ja,zh-hans,ko,ar   move   private=56.61MiB resident=57.81MiB registry=52.86MiB | w0 ja first=6.71 again=0.01 draw=1.36 notdef=0 | w0 zh-hans first=3.72 again=0.02 draw=1.12 notdef=0 | w0 ko first=2.24 again=0.03 draw=0.07 notdef=0 | w0 ar first=0.30 again=0.02 draw=0.04 notdef=0
+windows=1 ja,zh-hans,ko,ar   mapped private=3.68MiB resident=6.86MiB registry=0.00MiB | w0 ja first=3.88 again=0.01 draw=1.34 notdef=0 | w0 zh-hans first=0.73 again=0.02 draw=1.11 notdef=0 | w0 ko first=0.26 again=0.02 draw=0.07 notdef=0 | w0 ar first=0.15 again=0.02 draw=0.04 notdef=0
+windows=2 ja                 copy   private=41.62MiB resident=42.80MiB registry=15.20MiB | w0 ja first=8.06 again=0.02 draw=1.35 notdef=0 | w1 ja first=5.19 again=0.01 draw=1.35 notdef=0
+windows=2 ja                 move   private=33.99MiB resident=35.17MiB registry=15.20MiB | w0 ja first=6.82 again=0.02 draw=1.35 notdef=0 | w1 ja first=3.75 again=0.01 draw=1.36 notdef=0
+windows=2 ja                 mapped private=3.46MiB resident=6.15MiB registry=0.00MiB | w0 ja first=3.83 again=0.02 draw=1.34 notdef=0 | w1 ja first=0.76 again=0.01 draw=1.35 notdef=0
+windows=2 ko                 copy   private=83.78MiB resident=84.94MiB registry=29.75MiB | w0 ko first=12.46 again=0.03 draw=0.08 notdef=0 | w1 ko first=10.18 again=0.03 draw=0.08 notdef=0
+windows=2 ko                 move   private=61.64MiB resident=62.81MiB registry=29.75MiB | w0 ko first=9.22 again=0.03 draw=0.09 notdef=0 | w1 ko first=6.30 again=0.03 draw=0.08 notdef=0
+windows=2 ko                 mapped private=1.97MiB resident=4.91MiB registry=0.00MiB | w0 ko first=3.77 again=0.03 draw=0.08 notdef=0 | w1 ko first=0.70 again=0.02 draw=0.07 notdef=0
+windows=2 ja,zh-hans,ko,ar   copy   private=143.16MiB resident=144.32MiB registry=52.86MiB | w0 ja first=8.24 again=0.02 draw=1.36 notdef=0 | w0 zh-hans first=6.16 again=0.02 draw=1.12 notdef=0 | w0 ko first=4.30 again=0.03 draw=0.08 notdef=0 | w0 ar first=0.38 again=0.02 draw=0.04 notdef=0 | w1 ja first=5.20 again=0.01 draw=1.33 notdef=0 | w1 zh-hans first=6.81 again=0.02 draw=1.12 notdef=0 | w1 ko first=4.41 again=0.03 draw=0.08 notdef=0 | w1 ar first=0.33 again=0.02 draw=0.04 notdef=0
+windows=2 ja,zh-hans,ko,ar   move   private=112.49MiB resident=113.66MiB registry=52.86MiB | w0 ja first=6.78 again=0.01 draw=1.35 notdef=0 | w0 zh-hans first=3.73 again=0.02 draw=1.12 notdef=0 | w0 ko first=2.24 again=0.03 draw=0.08 notdef=0 | w0 ar first=0.30 again=0.02 draw=0.04 notdef=0 | w1 ja first=3.74 again=0.01 draw=1.35 notdef=0 | w1 zh-hans first=3.70 again=0.02 draw=1.12 notdef=0 | w1 ko first=2.21 again=0.03 draw=0.08 notdef=0 | w1 ar first=0.21 again=0.02 draw=0.04 notdef=0
+windows=2 ja,zh-hans,ko,ar   mapped private=6.55MiB resident=11.70MiB registry=0.00MiB | w0 ja first=3.87 again=0.01 draw=1.34 notdef=0 | w0 zh-hans first=0.73 again=0.02 draw=1.11 notdef=0 | w0 ko first=0.26 again=0.02 draw=0.07 notdef=0 | w0 ar first=0.15 again=0.02 draw=0.04 notdef=0 | w1 ja first=0.76 again=0.01 draw=1.36 notdef=0 | w1 zh-hans first=0.74 again=0.02 draw=1.11 notdef=0 | w1 ko first=0.25 again=0.02 draw=0.07 notdef=0 | w1 ar first=0.07 again=0.02 draw=0.04 notdef=0

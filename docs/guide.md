@@ -265,6 +265,12 @@ settings_section :: proc(ctx: ^ui.UI) {
 }
 ```
 
+Splits, surfaces, scroll regions, virtual lists, modals, menus, grids, custom
+buttons and style scopes have `_begin`/`_end` forms too; see
+[composition beyond rows and columns](reference.md#composition-beyond-rows-and-columns).
+A procedure that returns with several of them open can hand the caller one
+struct of scopes to close.
+
 For non-reusable inline layout, keep the lexical form directly around its
 children: `if ui.panel(ctx, padding=12) { ui.text(ctx, "Settings") }`. See
 [issue #303 research](research/issue-303-explicit-composition.md).
@@ -1267,7 +1273,9 @@ Collection item records carry their logical position and total set size. The
 application remains responsible for describing useful items and for handling
 requests: `semantic_action_request` can route supported realized actions
 through Alicorn's normal activation/focus paths or queue a logical Perform
-event; `semantic_reveal_request` queues a distinct Reveal event. During the
+event; `semantic_reveal_request` queues a distinct Reveal event for a collection
+item. A region described as `Scroll_View` needs neither: the runtime scrolls it
+(see the [reference](reference.md)). During the
 resulting application wake, the app drains queued events with
 `semantic_request_pop` and releases transferred event data with
 `semantic_request_event_destroy`.

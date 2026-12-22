@@ -75,16 +75,16 @@ param(
     [string[]]$CompareArmArguments = @()
 )
 
-# Paired default arms for the issue #172 deferred-fallback pairing: the compare
-# arm is the shipped default (eager system fallbacks) and the primary arm opts
-# into the deferred stack. Explicit -PrimaryArmArguments/-CompareArmArguments
+# Paired default arms for the fallback-font pairing: the primary arm is the
+# shipped default (faces load per need) and the compare arm reads every system
+# face during startup. Explicit -PrimaryArmArguments/-CompareArmArguments
 # always win.
 if ($Paired) {
     if (-not $PSBoundParameters.ContainsKey('PrimaryArmArguments')) {
-        $PrimaryArmArguments = @('--deferred-system-fonts')
+        $PrimaryArmArguments = @()
     }
     if (-not $PSBoundParameters.ContainsKey('CompareArmArguments')) {
-        $CompareArmArguments = @()
+        $CompareArmArguments = @('--eager-system-fonts')
     }
 }
 

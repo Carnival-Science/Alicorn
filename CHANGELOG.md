@@ -4,6 +4,143 @@ All notable Alicorn releases are recorded here. The project release notes are
 consolidated in this file; vendored components retain their own upstream
 changelogs.
 
+## [Unreleased]
+
+### Added
+
+- **Typed secondary windows.** `ui.window_open` takes the same typed state,
+  render and callbacks as `ui.run`, so a second window no longer needs `rawptr`
+  `Hosted_Runtime_Config` callbacks. See
+  [secondary windows](docs/reference.md#secondary-windows).
+
+- **Read a retained node without reaching into `Runtime`.**
+  `alicorn.node_presentation`, `retained_node_order` and `node_is_within` cover
+  what traces and inspectors read.
+
+- **`testui` can ask what a node paints.** `node_fill` and `paint_commands` catch
+  a surface that hides what is behind it, which text and layout queries cannot.
+
+- **`ui.*` can describe a whole application.** Porting Scratchpad showed which
+  descriptions still needed `alicorn:runtime`: surfaces with roles and materials,
+  exact-style containers, scroll regions and offset-following content, styled and
+  variable virtual lists, splits, modals, context menus, custom-anatomy buttons,
+  select, tab bar, image, grid, adaptive regions, style scopes, tooltips, text
+  spans, drag and drop, semantics and GPU surfaces. Each now has a `ui.*` form,
+  with `ui.last_node` for controls that return only `bool`. `ui.text_field` takes
+  `label_visible=false`, `ui.layout` takes a flat `color` (unlike `ui.surface`,
+  an empty one paints nothing), and `ui.virtual_list` takes a style. See
+  [composition beyond rows and columns](docs/reference.md#composition-beyond-rows-and-columns).
+
+- **A custom host can register a mapped font file** with
+  `text_engine_font_file_adopt`. `Font_Registry_Stats` reports mapped bytes and
+  files apart from copies.
+
+- **Scroll regions can be accessible.** Describe one as a `Scroll_View` and
+  screen readers can scroll the controls inside it into view, with no
+  application code. While content overflows, the runtime also pages the region
+  for `Scroll_Forward` and `Scroll_Backward` and publishes its position and range as
+  `Semantic_Node.scroll`. AccessKit's Windows and macOS adapters do not read the
+  position yet. See the [reference](docs/reference.md).
+
+- **Chinese, Japanese, Korean and Arabic text renders on macOS and Linux.** It
+  showed `.notdef` boxes before. Each face is read only when text needs it, so
+  startup is unchanged. macOS uses fixed system fonts and Linux asks Fontconfig.
+  macOS color emoji still needs `alicorn:emoji`. See the
+  [limits](docs/unicode-font-fallback.md#limits-on-macos-and-linux).
+
+### Changed
+
+- **`ui/webgpu.run` opens the root, like `ui.run`.** It was the one `ui.run`
+  variant whose `render` had to open and close its own `.Root`. Remove that pair
+  from a `render` passed to `webgpu.run`; one left in place is a hard authoring
+  error. `render_overlays` is unchanged. A hosted runtime configured directly
+  still owns its root.
+
+- **A text field given an uninitialized buffer is a hard authoring error.** It
+  drew nothing and said nothing. Create the buffer with `ui.text_buffer` first.
+
+- **A secondary window's `render` owns its root on every host.** `ui.run`'s
+  native window bridge added a second one.
+
+- **Shared AccessKit packaging uses the binding's `ACCESSKIT_SHARED` option.**
+  `--accesskit-linkage shared` and `-AccessKitLinkage Shared` now take the
+  shared library from the binding's bootstrap.
+  `tools/patch_odin_accesskit_shared.py`, which rewrote a copy of the binding,
+  has been removed.
+
+- **odin-accesskit is pinned at `119494c`.** It adds the `ACCESSKIT_SHARED`
+  option, typed action payload accessors and scroll properties. A failed `action_request_snapshot_and_destroy` no longer returns a
+  snapshot that holds the freed request's text pointer.
+
+- **The native host's `deferred_system_fonts_enabled` result field reads 0 for
+  `--eager-system-fonts`.** It read 1 on macOS and Linux, where eager loading also
+  installs the on-demand resolver.
+
+- **Installed system fonts are mapped, not copied.** Their pages are shared and
+  no longer count against the registry's copy budget, so application fonts and
+  the platform faces stop competing for it. Application bytes and other files are
+  still copied. See
+  [how font files are held](docs/unicode-font-fallback.md#how-font-files-are-held).
+- **Desktop hosts read a fallback font only when text needs it**
+  ([#233](https://github.com/Carnival-Science/Alicorn/issues/233)). Startup no
+  longer reads the system stack. The first text that needs a face loads only that
+  face, in the same shaping call, so it measures correctly on its first frame.
+  An application whose text the bundled faces cover reads no system font. See
+  [Unicode font fallback](docs/unicode-font-fallback.md#platform-fallbacks-load-per-need)
+  and the [measurements](docs/benchmarks/font-fallback-per-need-2026-12-14.md).
+- **Windows fallback faces can differ for shared characters.** Characters that
+  Segoe UI or Consolas cover (Greek, Cyrillic, Arabic, arrows) now use those
+  faces; before, a CJK face that also covered them came first.
+- **Loading fonts costs less.** Font files are deduplicated by comparing bytes
+  instead of hashing every byte.
+
+### Upgrade notes
+
+- An application that wants the whole stack at startup, as before, calls
+  `load_system_fallback_fonts(rt)` (`alicorn:host/fonts`) from `on_initialize`.
+  On macOS and Linux that now includes the Chinese, Japanese, Korean and Arabic
+  faces.
+- `load_default_fonts` takes `System_Fallbacks` (`.Per_Need`, the default, or
+  `.Eager`) in place of the `defer_system_fallbacks` flag.
+  `arm_deferred_system_fallbacks` is now `arm_system_fallbacks`, and
+  `load_default_fonts` calls it.
+- `text_engine_arm_system_fallback_loader` is replaced by
+  `text_engine_arm_system_fallback_resolver`, which is asked per grapheme
+  cluster.
+- The native host flag `--deferred-system-fonts` is gone;
+  `--eager-system-fonts` selects the old behavior.
+
+### Fixed
+
+- **SDL_GPU secondary windows delivered fewer callbacks than the others.**
+  `on_start` received an empty waker, and `on_after_frame` and
+  `render_overlays` were never called.
+
+- **An accepted secondary window could end with no final callback, or two.**
+  It now ends with exactly one of `on_stop` or `on_open_failed`: a request still
+  pending at shutdown (SDL_GPU), an early WebGPU initialization failure, and a
+  WebGPU failure after callbacks had started were the exceptions.
+
+## [0.2.6] - 2026-12-14
+
+A corrective release for v0.2.5. Source compatible; no migration is needed.
+
+Compare: [v0.2.5...v0.2.6](https://github.com/Carnival-Science/Alicorn/compare/v0.2.5...v0.2.6).
+
+### Fixed
+
+- **Korean and emoji render on Windows.** The fallback fonts need more than the
+  font registry's 64 MiB, so the last ones, Korean and color emoji, were silently
+  left out. The total is now 128 MiB; one file is still limited to 64 MiB. Only
+  fonts that are registered use memory, so these two now add about 25 MiB.
+
+### Added
+
+- **A rejected font says why.** `alicorn.font_registry_stats(rt)` counts
+  rejections as unavailable, unsupported format, file too large or registry
+  full, and each records a `.Font_Diagnostic` trace event. `Trace_Kind` gains
+  that member.
+
 ## [0.2.5] - 2026-12-13
 
 Alicorn is an experimental native GUI runtime for Odin. v0.2.5 is an authoring

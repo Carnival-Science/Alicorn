@@ -73,10 +73,49 @@ return `(scope: ui.Scope, ok: bool)`. Close with `ui.row_end(ctx, scope)`,
 | A begin never ended | Reported once at `end_frame` (`unbalanced container or identity scope`); the stacks are repaired for the next description. |
 
 The explicit form adds no allocation or retained state: a `Scope` is a small
-value (node, kind and two stack depths), and the checks read two stack lengths. Other scopes
-(`virtual_list`, `scroll_region`, `interaction_scope`, `key_scope`) have
-their own runtime begin/end forms. A custom-role surface
-still uses `alicorn.surface_begin` with `ui.surface_end`.
+value (node, kind and two stack depths), and the checks read two stack lengths.
+`interaction_scope` and `key_scope` keep their own begin/end forms. A
+custom-role surface can use `alicorn.surface_begin` with `ui.surface_end`.
+
+### Composition beyond rows and columns
+
+Each of these is the `ui.*` form of a runtime description call, so an
+application does not have to drop to `alicorn:runtime` to build an application
+frame. The `_begin`/`_end` pairs follow the same `ui.Scope` rules as the table
+above.
+
+| Need | Lexical form | Explicit form |
+| --- | --- | --- |
+| A container with an exact `Layout_Style` and no added padding or gap, unpainted or one flat `color` | `ui.layout` | `ui.layout_begin` / `ui.layout_end` |
+| A painted surface: theme role, `fill`, material, shape, stroke, height | `ui.surface` | `ui.surface_begin` / `ui.surface_end` |
+| Content that follows a scroll offset (gutters, sticky lanes, canvases) | `ui.scroll_content` | `ui.scroll_content_begin` / `ui.scroll_content_end` |
+| A scroll region with its own content | | `ui.scroll_region_begin` / `ui.scroll_region_end` |
+| A virtual list with a style, or variable item heights | `ui.virtual_list` | `ui.virtual_list_begin`, `ui.virtual_list_variable_begin` / `ui.virtual_list_end` |
+| A resizable split | `ui.split_first`, `ui.split_second` | `ui.split_begin` / `ui.split_end`, `ui.split_first_begin` / `_end`, `ui.split_second_begin` / `_end`, `ui.split_divider` |
+| A modal overlay | | `ui.modal_begin` / `ui.modal_end` |
+| A context menu | | `ui.context_menu_begin`, `_item`, `_separator`, `_end` |
+| A button with its own children | | `ui.button_begin` / `ui.button_end` |
+| Shared-track grid | | `ui.grid_begin`, `ui.grid_cell`, `ui.grid_end` |
+| Constraint-driven alternatives | | `ui.adaptive_begin` / `_end`, `ui.adaptive_alternative_begin` / `_end` |
+| A scoped style environment | | `ui.style_begin` / `ui.style_end` |
+
+`ui.tooltip`, `ui.select`, `ui.tab_bar`, `ui.image`, `ui.gpu_surface`,
+`ui.text_paint_spans`, `ui.text_style_spans`, `ui.visual_row_background`,
+`ui.drag_source` and `ui.drop_target` are the matching single calls.
+
+A boolean control such as `ui.button` or `ui.icon_button` does not return its
+node. `ui.last_node(ctx)` returns the node described last under the current
+parent, which is what focus requests, chrome regions and visual parts need.
+`ui.semantic_describe` sets the role, name, description, value, states and
+actions of the node described last (pass `id` for a stable semantic identity),
+and `ui.semantic_bind` binds an entity to an explicit node.
+`ui.scratch_allocator(ctx)` owns values that only have to live until the
+description ends.
+
+Modal overlays and context menus are described outside the ordinary root, in
+`render_overlays`. They take the application's theme from the one outermost
+style scope on the root (or on its only child), so that pass needs no
+`ui.style_begin` of its own, and cannot open one outside a container.
 
 ### Public read seams
 
@@ -93,6 +132,9 @@ pending array, node map, the mutable style environment or the text engine.
 | `alicorn.style_active_theme(rt)` | The theme in effect, with an unset theme resolved to the default. |
 | `alicorn.modal_overlay_pending(rt, except)` | Whether a modal overlay other than `except` was already described in this description; `modal_overlay_root` answers for the retained tree. |
 | `alicorn.frame_stats_snapshot(rt)`, `alicorn.viewport_bounds(rt)`, `alicorn.paint_display_list(rt)`, `alicorn.node_info(rt, id)` | Existing snapshots for work counters, viewport, last completed paint and per-node geometry. |
+| `alicorn.node_presentation(rt, id)` | For traces and inspectors: the node's label, text, parent, bounds and clip, typography, style environment, spans, shaped-text summary, color, interaction state and `paint_hash`. Strings and slices borrow runtime storage until the next mutation. |
+| `alicorn.retained_node_order(rt)` | The retained node ids in tree order, parents first. Borrowed; fails while a description is open, as `paint_display_list` does. |
+| `alicorn.node_is_within(rt, id, ancestor)` | Whether `id` is `ancestor` or a descendant of it. |
 
 | Helper | Additional options |
 | --- | --- |
@@ -105,7 +147,8 @@ pending array, node map, the mutable style environment or the text engine.
 | `ui.positioned_text` | Places one Text label at explicit owner-local `x`, `y` coordinates with `horizontal`, `vertical`, `width_mode`, `width`, `height`, `max_width`, `clip`, and `opacity`. Decorative by default; pass `decorative=false` for a Static_Text entity. See [Positioned labels](#positioned-labels). |
 
 Create persistent edit storage with `ui.text_buffer(initial)` and release it
-with `ui.text_buffer_destroy`. The buffer owns its text through an allocator
+with `ui.text_buffer_destroy`. A zero `Text_Buffer` is not an empty one: passing
+it to a field is a hard authoring error. The buffer owns its text through an allocator
 that must outlive it; a normal Odin `context.allocator` is suitable for a
 buffer whose lifetime is the application. For repeated data or widgets that
 move, supply stable explicit keys. Static one-off controls use their forwarded
@@ -280,6 +323,37 @@ not in `main`, and the failed startup leaves nothing to release.
 The portable shape, and the reasons, are in the
 [guide](guide.md#own-your-state-and-its-lifetime-on-every-target). Evidence and
 limits are in the [#305 record](research/issue-305-ui-run-ownership-and-lifetime.md).
+
+### Secondary windows
+
+`ui.window_open(service, &state, render, ...)` opens a second window described
+the way `ui.run` describes the first: a typed state pointer, `render(^T, ^ui.UI)`
+under the window's own root, and the same optional callbacks. `service` is
+`UI_Host_Services.windows`, from `on_services`.
+
+```odin
+if !ui.window_open(app.services.windows, note, note_render,
+	title="Note", width=640, height=480, on_stop=note_closed, on_open_failed=note_closed,
+) {
+	free(note) // refused: no callback runs
+}
+```
+
+| Outcome | What the application gets |
+| --- | --- |
+| `false` | No window service, or the host refused (one secondary window already exists). No callback runs; `state` is still the caller's. |
+| `true`, then the window closes | Its callbacks, ending with `on_stop`. |
+| `true`, but the window never started, including a close before the host created it | `on_open_failed` only. |
+
+`on_stop` or `on_open_failed` is the last call made with `state`, so free it
+there. Callbacks receive the window's state and runtime, never the primary's.
+Window title, size, `always_on_top`, menus, bindings, chrome, close policy and
+both update policies are named arguments with `ui.run`'s defaults (the size
+defaults to 640 by 480). `ui.ui_window_close`, `ui.ui_window_set_title` and
+`ui.ui_window_set_always_on_top` act on the open window. `ui.ui_window_open` with
+a `Hosted_Window_Description` remains for hosted applications that own their
+root and their `rawptr` callbacks. A browser host has no secondary windows, so
+the service is empty and the call returns `false`.
 
 ### Application command bindings
 
@@ -548,10 +622,10 @@ event ordering or native services are needed.
 a per-frame hook that runs after `end_frame` of the same description and before
 presentation. Unlike `ui.after_frame`, it is not one-shot: it runs on every
 described frame, including the last one before idle, and may invalidate the
-Runtime to request a same-step corrective description. `ui.run` and the browser
-`run` keep the host-owned-root callback contract; `ui/webgpu.run` uses the
-native `Application.build` contract, so its `render` opens and closes the
-application's own `.Root` and treats `render_overlays` as a top-level layer.
+Runtime to request a same-step corrective description. `ui.run`,
+`ui/webgpu.run`, the browser `run` and `testui.open` share one root contract: the
+host opens a column root, `render` describes content inside it, and
+`render_overlays` is described after the root closes.
 
 ## Native application host
 
@@ -824,6 +898,8 @@ checker verifies only the mutation scopes the application explicitly reports.
 | `Image_Handle` / `Image_Load_Error` | Identify a retained image resource and report bounded decode failures. |
 | `font_load_bytes` / `font_load_italic_bytes` / `font_load_fallback_bytes` | Install app-owned `.UI` or `.Monospace` fonts; the host keeps defaults for faces not supplied. Use registered families for `.Display`. |
 | `font_file_load_bytes` / `font_face_load` | Register a bounded, Runtime-owned SFNT/TTC file and parse one face by collection index, returning stable `Font_File_ID` / `Font_Face_ID` values. |
+| `text_engine_font_file_adopt` | For a custom host: register a read-only mapping without copying it. The engine calls the given release proc exactly once. |
+| `font_registry_stats` / `font_report_rejection` | Read copied bytes, mapped bytes and rejection counts by reason; a host reports a platform font it could not read. Each rejection is also a `.Font_Diagnostic` trace event. |
 | `Font_Family` / `font_family_register` | Register an immutable family from a regular face, optional authentic italic/oblique faces, and an ordered fallback slice. The Runtime copies fallback IDs and owns all font resources until destruction. Family fallbacks precede role fallbacks; `.Display` inherits host `.UI` fallbacks. |
 | `Style_Theme.font_families` | Bind a registered family to `.UI`, `.Monospace`, or `.Display`. Unbound roles keep their existing built-in font behavior; `.Display` defaults to `.UI`. |
 | `font_face_add_fallback` | Append a registered face to a built-in role's ordered fallback stack; a candidate must cover every non-ignorable scalar in an extended grapheme cluster, and only unresolved retained runs for that role are reshaped. |
@@ -1865,6 +1941,33 @@ during the application wake and release an event's transferred text value with
 `semantic_request_event_destroy`. The application decides how to perform the
 operation or reveal/scroll the item and then describes the resulting state.
 
+Describe a scroll region as a `Scroll_View` to make it accessible:
+
+```odin
+region := alicorn.scroll_region_begin(ctx, key=alicorn.key_string("log"), content_height_auto=true)
+_ = alicorn.semantic_description(ctx, .Scroll_View, "Build log")
+```
+
+The runtime then does the following without application code:
+
+- It publishes `Semantic_Node.scroll`: the position and maximum for each axis
+  whose content overflows. Any described node on a scroll region gets this,
+  including a virtual list's collection.
+- It advertises and performs `Scroll_Forward` and `Scroll_Backward`, one
+  viewport at a time, while the content overflows. A region that overflows only
+  horizontally pages left and right; one that overflows both ways pages up and
+  down. A collection's scroll actions still reach the
+  application as requests.
+- It adds `Scroll_Into_View` to the controls described inside. For those,
+  `semantic_reveal_request` scrolls every region around the control directly
+  and queues no event. Collection items still queue Reveal.
+
+An undescribed region behaves as before. Assistive technology uses only part of
+this today: on Windows and macOS it can request `Scroll_Into_View`, but
+AccessKit's adapters there do not expose scroll position or paging (see the
+[research record](research/accesskit-scroll-upstream.md)). The browser host does
+not export scroll position.
+
 `focusable_descendants(runtime, root, destination)` is an allocation-free
 query for dialog initial focus and focus-cycle validation. It returns active,
 enabled, visible focus candidates under the retained root in traversal order,
@@ -2310,6 +2413,14 @@ hosts do.
   only, never picks between duplicates, ignores decorative and virtualized-out
   text, and makes no pixel or OCR claim (`expect_visible_text` gives shaped-paint
   evidence). `Query.value`/`match_value` add a value axis to `find`.
+- **Paint.** Text and layout queries cannot see a surface that hides what is
+  behind it. `node_fill(&h, node)` returns the color of the last visible surface
+  fill the node itself paints, with `painted=false` for a container that shows
+  its parent through. `paint_commands(&h, node, out, subtree)` copies the node's
+  retained commands, optionally with its descendants', into a caller buffer and
+  returns the full count, so a short buffer is detectable. Take `node` from
+  `element.visual_node` or `alicorn.node_by_key(h.runtime, key, kind)`. Both read
+  the display list, not pixels.
 - **Freshness.** An `Element` is a value snapshot tied to the handle generation and
   the description epoch; after any turn it must be re-queried. `click` on a stale
   element returns `.Stale_Snapshot`. A turn that cannot settle returns

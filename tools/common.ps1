@@ -313,14 +313,21 @@ function Get-AlicornAccessKitBinding {
     } finally { $lock.Dispose() }
 }
 
+# Static (the default) links AccessKit into the executable. Shared links the
+# DLL import library; RuntimeLibrary is the accesskit.dll to ship beside the
+# executable, and CompilerArguments carry -define:ACCESSKIT_SHARED=true.
 function Get-AlicornAccessKit {
+    param([ValidateSet('Static', 'Shared')][string]$Linkage = 'Static')
     $ErrorActionPreference = 'Stop'
     $binding = Get-AlicornAccessKitBinding
     $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-    $native = & (Join-Path $binding.Root 'tools\bootstrap.ps1') -CacheRoot (Join-Path $repoRoot '.deps\accesskit')
+    $native = & (Join-Path $binding.Root 'tools\bootstrap.ps1') -CacheRoot (Join-Path $repoRoot '.deps\accesskit') -Linkage $Linkage
     if (-not $native -or -not $native.Root -or -not $native.Archive -or -not $native.Library -or
         -not $native.LibraryDirectory -or -not $native.CompilerArguments) {
         throw 'Standalone AccessKit bootstrap must return Root, Archive, Library, LibraryDirectory, LinkerFlags, and CompilerArguments.'
+    }
+    if ($Linkage -eq 'Shared' -and ($native.Linkage -ne 'Shared' -or -not $native.RuntimeLibrary)) {
+        throw 'Standalone AccessKit bootstrap did not return a shared RuntimeLibrary; update dependencies/odin-accesskit.json.'
     }
     $native | Add-Member -NotePropertyName BindingRoot -NotePropertyValue $binding.Root
     $native | Add-Member -NotePropertyName BindingRepository -NotePropertyValue $binding.Repository

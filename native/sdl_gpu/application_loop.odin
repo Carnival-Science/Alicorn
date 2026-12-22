@@ -29,6 +29,7 @@ run_application_loop :: proc(
 	startup: Native_Startup_Timing = {},
 	startup_origin: time.Tick = {},
 	fallback_probe := false,
+	eager_system_fonts := false,
 ) {
 	host_setup_start := time.tick_now()
 	application_instance := application
@@ -1274,10 +1275,12 @@ run_application_loop :: proc(
 	}
 	deferred_font_faces := 0
 	deferred_font_ns: u64 = 0
+	deferred_font_max_ns: u64 = 0
 	deferred_font_at_ns: u64 = 0
 	if rt != nil {
 		deferred_font_faces = rt.text_engine.system_fallback_faces
 		deferred_font_ns = rt.text_engine.system_fallback_ns
+		deferred_font_max_ns = rt.text_engine.system_fallback_max_ns
 		deferred_font_at_ns = native_tick_elapsed_ns(startup_origin, rt.text_engine.system_fallback_fired_at)
 	}
 	deferred_font_before_first_submit :=
@@ -1312,8 +1315,11 @@ run_application_loop :: proc(
 		"first_input_ready_ns", timing.startup.first_input_ready_ns,
 		"first_diagnostics_ns", timing.startup.first_diagnostics_ns,
 		"deferred_system_font_faces", deferred_font_faces,
-		"deferred_system_fonts_enabled", int(rt != nil && rt.text_engine.system_fallback_armed),
+		// Eager loading on macOS and Linux also installs the resolver, so the
+		// request decides which path this launch took.
+		"deferred_system_fonts_enabled", int(!eager_system_fonts && rt != nil && rt.text_engine.system_fallback_armed),
 		"deferred_system_font_ns", deferred_font_ns,
+		"deferred_system_font_max_ns", deferred_font_max_ns,
 		"deferred_system_font_at_ns", deferred_font_at_ns,
 		"deferred_system_font_before_first_submit", int(deferred_font_before_first_submit),
 		"fallback_probe_build_ns", fallback_probe_build_ns,

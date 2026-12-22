@@ -903,7 +903,7 @@ pick_font_for_grapheme :: proc(stack: Font_Stack, cluster: string) -> (picked: ^
 	return stack[0], false
 }
 
-@(private)
+// font_covers_grapheme reports whether the face maps every non-ignorable scalar.
 font_covers_grapheme :: proc(font: ^Font, cluster: string) -> bool {
 	if font == nil { return false }
 	byte_offset := 0
@@ -915,7 +915,7 @@ font_covers_grapheme :: proc(font: ^Font, cluster: string) -> bool {
 	return true
 }
 
-@(private)
+// font_coverage_ignorable reports scalars a face need not map.
 font_coverage_ignorable :: proc(r: rune) -> bool {
 	switch {
 	case r == 0x00AD || r == 0x034F || r == 0x061C || r == 0x115F || r == 0x1160 || r == 0x17B4 || r == 0x17B5:
@@ -938,6 +938,17 @@ font_coverage_ignorable :: proc(r: rune) -> bool {
 		return true
 	case r >= 0xE0000 && r <= 0xE0FFF:
 		return true
+	}
+	return false
+}
+
+// grapheme_has_default_emoji_presentation reports the presentation of a cluster.
+grapheme_has_default_emoji_presentation :: proc(cluster: string) -> bool {
+	byte_offset := 0
+	for byte_offset < len(cluster) {
+		r, byte_len := utf8.decode_rune_in_string(cluster[byte_offset:])
+		if itemize.is_emoji_presentation(r) { return true }
+		byte_offset += byte_len
 	}
 	return false
 }
@@ -1497,6 +1508,17 @@ font_reset_variations :: proc(f: ^Font) {
 	if !f._has_fvar { return }
 	for i in 0..<len(f._axis_values) { f._axis_values[i] = 0 }
 	apply_mvar_metrics(f)
+}
+
+// font_cmap_ranges appends inclusive cmap ranges as a conservative coverage
+// filter. font_lookup_glyph remains authoritative for individual codepoints.
+font_cmap_ranges :: proc(f: ^Font, ranges: ^[dynamic][2]rune) {
+	for i in 0..<min(len(f._cmap.seg_start), len(f._cmap.seg_end)) {
+		append(ranges, [2]rune{rune(f._cmap.seg_start[i]), rune(f._cmap.seg_end[i])})
+	}
+	for group in f._cmap.groups {
+		append(ranges, [2]rune{rune(group.start_char), rune(group.end_char)})
+	}
 }
 
 // font_lookup_glyph returns the glyph ID for `codepoint`, or 0

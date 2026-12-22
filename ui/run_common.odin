@@ -57,21 +57,6 @@ Hosted_Run_State :: struct($T: typeid) {
 	// before presentation, matching the native host's build-then-after-frame
 	// ordering.
 	on_after_frame: proc(^T, ^alicorn.Runtime),
-	// root_ownership is set by the entry point, not by applications. Host is
-	// the ui.run callback contract; Application is the native Application.build
-	// contract used by ui/webgpu.run.
-	root_ownership: Hosted_Root_Ownership,
-}
-
-// Hosted_Root_Ownership selects which layer owns the application root.
-// Host-owned is the ui.run callback contract: `render` describes content inside
-// a host root. Application-owned is the native/sdl_gpu Application.build
-// contract: `render` opens and closes the application's own root and describes
-// overlays as top-level layers. `ui/webgpu.run` uses Application-owned so a
-// caller such as Scratchpad can scope overlays against its own workbench root.
-Hosted_Root_Ownership :: enum {
-	Host,
-	Application,
 }
 
 @(private)
@@ -130,25 +115,25 @@ run_hosted_config :: proc(
 	runtime_config: alicorn.Runtime_Config = {},
 ) -> alicorn.Hosted_Runtime_Config {
 	if run_state == nil || run_state.render == nil || post_wake == nil { return {} }
+	config := run_hosted_callbacks(run_state)
+	config.logical_width, config.logical_height = logical_width, logical_height
+	config.pixel_width, config.pixel_height = pixel_width, pixel_height
+	config.dpi_scale = dpi_scale
+	config.runtime = runtime_config
+	config.post_wake_data = post_wake_data
+	config.post_wake = post_wake
+	return config
+}
 
+// run_hosted_callbacks is the part of the configuration that is the
+// application's: its state, description and callbacks. A host supplies the
+// sizes and wake transport, either through run_hosted_config or, for a
+// secondary window, when it creates the window.
+@(private)
+run_hosted_callbacks :: proc(run_state: ^Hosted_Run_State($T)) -> alicorn.Hosted_Runtime_Config {
 	describe :: proc(data: rawptr, ctx: ^alicorn.UI, _width, _height: int, _dpi: f32) {
 		state := cast(^Hosted_Run_State(T))data
-		// Application-owned roots (for example ui/webgpu.run) bypass
-		// run_describe, so establish the same ui.run slider action policy here.
-		if ctx != nil && ctx.runtime != nil {
-			ctx.runtime.ui_run_handles_slider_value_actions = true
-		}
-		if state.root_ownership == .Application {
-			// Native Application.build contract: the application opens and closes
-			// its own root. Overlays are its responsibility.
-			state.render(state.app, ctx)
-		} else {
-			_ = run_describe(state, ctx)
-		}
-	}
-	describe_overlays :: proc(data: rawptr, ctx: ^alicorn.UI, _width, _height: int, _dpi: f32) {
-		state := cast(^Hosted_Run_State(T))data
-		if state.render_overlays != nil { state.render_overlays(state.app, ctx) }
+		_ = run_describe(state, ctx)
 	}
 	initialize :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 		state := cast(^Hosted_Run_State(T))data
@@ -284,20 +269,12 @@ run_hosted_config :: proc(
 
 	config := alicorn.Hosted_Runtime_Config{
 		state=rawptr(run_state),
-		logical_width=logical_width,
-		logical_height=logical_height,
-		pixel_width=pixel_width,
-		pixel_height=pixel_height,
-		dpi_scale=dpi_scale,
-		runtime=runtime_config,
 		menus=run_state.menus,
 		menu_presentation=run_state.menu_presentation,
 		bindings=run_state.bindings,
 		window_decorations=run_state.window_decorations,
 		window_chrome_height=run_state.window_chrome_height,
 		on_host_services=host_services,
-		post_wake_data=post_wake_data,
-		post_wake=post_wake,
 		render=describe,
 		interaction_update_policy=run_state.interaction_update_policy,
 		wake_update_policy=run_state.wake_update_policy,
@@ -329,8 +306,5 @@ run_hosted_config :: proc(
 	if run_state.on_command != nil { config.on_command = command }
 	if run_state.on_close_requested != nil { config.on_close_requested = close_requested }
 	if run_state.on_dialog != nil { config.on_dialog = dialog }
-	if run_state.root_ownership == .Application && run_state.render_overlays != nil {
-		config.render_overlays = describe_overlays
-	}
 	return config
 }

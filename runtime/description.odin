@@ -10,6 +10,20 @@ current_node_parent :: proc(ui: ^UI) -> Node_ID {
 	return ui.runtime.stack[len(ui.runtime.stack)-1]
 }
 
+// current_node_last_child returns the most recently described direct child of
+// the open container, or 0 when it has none yet. It lets a caller address a
+// control whose helper reports activation rather than identity.
+current_node_last_child :: proc(ui: ^UI) -> Node_ID {
+	if ui == nil || ui.runtime == nil || !ui.runtime.frame_open { return 0 }
+	parent := current_node_parent(ui)
+	#reverse for &pending in ui.runtime.pending {
+		if pending.kind == .Description && pending.description.parent == parent {
+			return pending.description.id
+		}
+	}
+	return 0
+}
+
 current_identity_parent :: proc(ui: ^UI) -> Node_ID {
 	if len(ui.runtime.identity_stack) == 0 {
 		return 0
@@ -572,19 +586,9 @@ container_scope_record :: proc(ui: ^UI, id: Node_ID) -> Open_Container_Scope {
 	}
 }
 
-// container_end_checked closes a container only when it is provably the
-// innermost open scope: the layout stack must end at scope.depth with
-// scope.node on top, and no identity scope may have been left open above it.
-// The scope must also belong to this Runtime and to the description in
-// progress; a scope kept from an earlier description is rejected even when the
-// same keyed container is open again at the same depth. A zero scope (the begin
-// call failed) is a deliberate no-op, which makes
-// `defer end(scope)` valid directly after a begin whose result was not
-// checked. Any other mismatch is a hard authoring error that closes nothing, so
-// a stray or repeated end can never pop another scope's container. The
-// unbalanced-scope check at end_frame still reports and repairs what remains.
-// api names the public end procedure in the diagnostic.
-container_end_checked :: proc(ui: ^UI, scope: Open_Container_Scope, api: string) -> bool {
+// container_scope_verify runs the checks of container_end_checked without
+// closing anything, for scopes whose end does more than pop one container.
+container_scope_verify :: proc(ui: ^UI, scope: Open_Container_Scope, api: string) -> bool {
 	if scope.node == 0 { return false }
 	if ui == nil || ui.runtime == nil { return false }
 	rt := ui.runtime
@@ -613,6 +617,23 @@ container_end_checked :: proc(ui: ^UI, scope: Open_Container_Scope, api: string)
 		append_diagnostic(rt, fmt.tprintf("%s: scope %d has an unclosed key_scope or component inside it; close it before the container. Nothing was closed", api, scope.node))
 		return false
 	}
+	return true
+}
+
+// container_end_checked closes a container only when it is provably the
+// innermost open scope: the layout stack must end at scope.depth with
+// scope.node on top, and no identity scope may have been left open above it.
+// The scope must also belong to this Runtime and to the description in
+// progress; a scope kept from an earlier description is rejected even when the
+// same keyed container is open again at the same depth. A zero scope (the begin
+// call failed) is a deliberate no-op, which makes
+// `defer end(scope)` valid directly after a begin whose result was not
+// checked. Any other mismatch is a hard authoring error that closes nothing, so
+// a stray or repeated end can never pop another scope's container. The
+// unbalanced-scope check at end_frame still reports and repairs what remains.
+// api names the public end procedure in the diagnostic.
+container_end_checked :: proc(ui: ^UI, scope: Open_Container_Scope, api: string) -> bool {
+	if !container_scope_verify(ui, scope, api) { return false }
 	container_end(ui)
 	return true
 }
