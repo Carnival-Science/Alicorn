@@ -372,9 +372,10 @@ sdl3_webgpu_run_report_timing :: proc(application: ^SDL3_WebGPU_Application) {
 			input_count += 1
 		}
 		if sample.input_count > 0 {
-			fmt.printf("[alicorn-input-batch] first=%d last=%d count=%d submission=%d revision=%d input_to_submit_ns=%d\n",
-				sample.input_first_id, sample.input_last_id, sample.input_count,
-				sample.submission_serial, sample.display_revision, sample.input_to_submit_ns)
+			fmt.printf("[alicorn-input-batch] first=%d last=%d count=%d kind=%d submission=%d revision=%d input_to_submit_ns=%d input_qpc=%d present_start_qpc=%d present_end_qpc=%d qpc_frequency=%d\n",
+				sample.input_first_id, sample.input_last_id, sample.input_count, sample.input_kind,
+				sample.submission_serial, sample.display_revision, sample.input_to_submit_ns,
+				sample.input_qpc, sample.present_start_qpc, sample.present_end_qpc, sample.qpc_frequency)
 		}
 	}
 	runtime_p50, runtime_p95, runtime_p99 := sdl3_webgpu_run_timing_percentiles(runtime_step[:count])
@@ -456,8 +457,9 @@ sdl3_webgpu_run_dispatch_event :: proc(
 		timestamp := event_input_timestamp_ns(event)
 		now := u64(sdl3.GetTicksNS())
 		age: u64
-		if timestamp != 0 && timestamp <= now { age = now-timestamp }
-		presentation_host.hosted_surface_presenter_note_input(&application.presenter, age)
+		valid_timestamp := timestamp != 0 && timestamp <= now
+		if valid_timestamp { age = now-timestamp }
+		presentation_host.hosted_surface_presenter_note_input(&application.presenter, age, u32(event.type), valid_timestamp)
 	}
 	return result
 }
