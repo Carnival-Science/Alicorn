@@ -77,7 +77,8 @@ CONSUMER_FILES = {
     "docs/webgpu-migration.md",
     "native/sdl_gpu/text_input_test.odin",
     "tests/paint_reference/paint_reference.odin",
-    # The native renderer's compiled validation entry imports this shared scene.
+    # The native renderer's compiled validation entry imports these shared scenes.
+    "tests/fixtures/color_reference/scene.odin",
     "tests/fixtures/rounded_clip_scene/scene.odin",
     "third_party/windows_caption/LICENSE",
     "tools/accesskit.sh",
@@ -342,7 +343,7 @@ def build_consumer_archive(root: pathlib.Path, revision: str, output: pathlib.Pa
             "retainedTestPackage": "testui",
             "excludedTestSources": {
                 "pattern": "*_test.odin",
-                "requiredCompilerSupport": ["native/sdl_gpu/text_input_test.odin", "tests/paint_reference/paint_reference.odin", "tests/fixtures/rounded_clip_scene/scene.odin"],
+                "requiredCompilerSupport": ["native/sdl_gpu/text_input_test.odin", "tests/paint_reference/paint_reference.odin", "tests/fixtures/color_reference/scene.odin", "tests/fixtures/rounded_clip_scene/scene.odin"],
                 "includedAuthoringExampleTests": included_authoring_tests,
             },
             "unicodeCompileData": "Only files loaded by production Runa sources",

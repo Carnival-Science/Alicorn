@@ -120,6 +120,23 @@ class ConsumerSelectionTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertFalse(distribution.include_consumer_path(path))
 
+    def test_every_relative_import_is_in_the_archive(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        tracked = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "*.odin"],
+            check=True, capture_output=True, text=True,
+        ).stdout.splitlines()
+        included = [path for path in tracked if distribution.include_consumer_path(path)]
+        packages = {posixpath.dirname(path) for path in included}
+        missing = []
+        for path in included:
+            source = (root / path).read_text(encoding="utf-8")
+            for target in re.findall(r'^import\s+(?:\w+\s+)?"(\.[^":]*)"', source, re.MULTILINE):
+                package = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+                if package not in packages:
+                    missing.append(f"{path} imports {package}")
+        self.assertEqual(missing, [])
+
     def test_consumer_markdown_keeps_included_links_local_and_pins_omitted_links(self) -> None:
         revision = "a" * 40
         included_paths = {
