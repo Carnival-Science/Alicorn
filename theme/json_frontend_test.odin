@@ -1,7 +1,6 @@
 package theme
 
 import "core:testing"
-import "core:math"
 
 json_test_find :: proc(haystack, needle: string) -> int {
 	if len(needle) > len(haystack) { return -1 }
@@ -83,21 +82,20 @@ test_theme_json_frontend_maps_material_and_button_recipe_authoring :: proc(t: ^t
 }
 
 @(test)
-test_theme_json_srgb_midpoint_decodes_to_linear_srgb :: proc(t: ^testing.T) {
+test_theme_json_colors_keep_their_authored_channels :: proc(t: ^testing.T) {
 	input := "{\"schema\":1,\"contract\":\"0.2\",\"tokens\":{\"color.midpoint\":{\"$type\":\"color\",\"$value\":{\"colorSpace\":\"srgb\",\"components\":[0.5,0.5,0.5]}}}}"
-	parsed := theme_json_parse(input, "linear-color.json")
+	parsed := theme_json_parse(input, "authored-color.json")
 	defer theme_json_output_destroy(&parsed)
-	testing.expect(t, parsed.ok, "valid sRGB color should decode successfully")
+	testing.expect(t, parsed.ok, "a valid sRGB color should parse")
 	if parsed.ok {
 		compiled := theme_compile({parsed.source})
 		defer theme_output_destroy(&compiled)
-		testing.expect(t, compiled.ok, "decoded color should be accepted by the format-neutral compiler")
+		testing.expect(t, compiled.ok, "the color should be accepted by the format-neutral compiler")
 		if compiled.ok && len(compiled.debug.tokens) == 1 {
 			id := compiled.debug.tokens[0].id
 			color := compiled.theme.colors[int(id)-1]
-			testing.expect(t, math.abs(color.r-0.21404114) < 0.000001 &&
-				math.abs(color.g-0.21404114) < 0.000001 && math.abs(color.b-0.21404114) < 0.000001,
-				"encoded sRGB midpoint 0.5 must become approximately 0.21404114 linear-sRGB")
+			testing.expect(t, color == Theme_Color{0.5, 0.5, 0.5, 1},
+				"an authored 0.5 must stay 0.5; decoding it would paint a darker color")
 		}
 	}
 }

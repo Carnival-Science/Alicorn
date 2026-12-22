@@ -34,14 +34,14 @@ Motion_Intent :: enum { Settle, Direct, Snap, Reveal }
 Motion_Reduced_Motion_Policy :: enum { Snap, Opacity_Fade }
 
 // Motion_Theme_Policy stores property-specific tolerances in the units of the
-// animated property: logical units, normalized opacity, and linear-sRGB values.
+// animated property: logical units, normalized opacity, and sRGB channel values.
 // A zero/undefined policy on an older custom theme resolves to the library
 // default. Newly added per-property fields may also be omitted by old themes.
 Motion_Theme_Policy :: struct {
 	defined: bool,
 	translation: Motion_Config,
 	opacity: Motion_Config,
-	// Semantic-surface fill colors use linear-sRGB Color values; straight alpha
+	// Semantic-surface fill colors move in sRGB channel values; straight alpha
 	// is kept constant during the response.
 	surface_color: Motion_Config,
 	reduced_motion: Motion_Reduced_Motion_Policy,
@@ -136,7 +136,7 @@ Motion_Target :: struct {
 }
 
 // Surface color motion is limited to solid semantic-surface fills. Channels
-// use Alicorn's normalized linear-sRGB representation and componentwise
+// are Color's sRGB-encoded values with componentwise
 // interpolation; straight alpha remains constant for the entire response.
 Motion_Color_Response :: struct {
 	r, g, b: Motion_Scalar_Response,

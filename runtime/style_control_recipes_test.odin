@@ -50,7 +50,7 @@ test_scrollbar_recipe_transforms_thumb_states_in_order :: proc(t: ^testing.T) {
 	track := style_color(&UI{runtime=&rt}, .Scrollbar_Track)
 	text := style_color(&UI{runtime=&rt}, .Text)
 	accent := style_color(&UI{runtime=&rt}, .Accent)
-	expected := style_color_mix(style_color_mix(base_thumb, text, 0.14), accent, 0.22)
+	expected := color_mix(color_mix(base_thumb, text, 0.14), accent, 0.22)
 	testing.expect(t, resolved.track == track && resolved.corner == style_color(&UI{runtime=&rt}, .Surface),
 		"scrollbar track and corner should use independent semantic parts")
 	testing.expect(t, resolved.thumb == expected,
@@ -201,10 +201,10 @@ test_checkbox_and_slider_recipes_compose_states_in_order_and_keep_focus_independ
 	checkbox_focused := style_checkbox_resolve(&rt, environment, theme.checkbox_recipe, Checkbox_Visual_State{
 		checked=true, hovered=true, pressed=true, disabled=true, focused=true,
 	})
-	checkbox_expected := style_color_mix(
-		style_color_mix(
-			style_color_mix(
-				style_color_mix(style_environment_color(&rt, environment, .Surface), theme.colors[int(Style_Color_Role.Accent)], 0.25),
+	checkbox_expected := color_mix(
+		color_mix(
+			color_mix(
+				color_mix(style_environment_color(&rt, environment, .Surface), theme.colors[int(Style_Color_Role.Accent)], 0.25),
 				theme.colors[int(Style_Color_Role.Accent_Hover)], 0.50),
 			theme.colors[int(Style_Color_Role.Accent_Pressed)], 0.75),
 		theme.colors[int(Style_Color_Role.Danger)], 0.20)
@@ -223,9 +223,9 @@ test_checkbox_and_slider_recipes_compose_states_in_order_and_keep_focus_independ
 	slider_focused := style_slider_resolve(&rt, environment, theme.slider_recipe, Slider_Visual_State{
 		hovered=true, pressed=true, disabled=true, focused=true,
 	})
-	slider_expected := style_color_mix(
-		style_color_mix(
-			style_color_mix(style_environment_color(&rt, environment, .Border), theme.colors[int(Style_Color_Role.Accent)], 0.25),
+	slider_expected := color_mix(
+		color_mix(
+			color_mix(style_environment_color(&rt, environment, .Border), theme.colors[int(Style_Color_Role.Accent)], 0.25),
 			theme.colors[int(Style_Color_Role.Accent_Hover)], 0.50),
 		theme.colors[int(Style_Color_Role.Danger)], 0.20)
 	testing.expect(t, slider.track.surface == slider_expected,

@@ -282,7 +282,7 @@ style_transition_color_track_sample :: proc(track: ^Style_Transition_Color_Track
 	if !sample.ok { return {}, false, false }
 	if sample.mix == 0 { return track.from, sample.active, true }
 	if sample.mix == 1 { return track.to, sample.active, true }
-	return style_color_mix(track.from, track.to, f32(sample.mix)), sample.active, true
+	return color_mix(track.from, track.to, f32(sample.mix)), sample.active, true
 }
 
 style_transition_scalar_track_sample :: proc(track: ^Style_Transition_Scalar_Track, at: Motion_Time) -> (f64, bool, bool) {

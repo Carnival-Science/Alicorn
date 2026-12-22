@@ -146,7 +146,7 @@ test_retained_motion_surface_color_is_linear_static_and_paint_only :: proc(t: ^t
 		state.presented_surface_color.g > base.g && state.presented_surface_color.b > base.b &&
 		expected_r_status == .Ok && abs(f64(state.presented_surface_color.r)-expected_r.value) < 0.00001 &&
 		fill_is_surface && command.semantic_surface_fill && fill.fill == state.presented_surface_color,
-		"RGB samples should use the linear-sRGB scalar response, keep straight alpha fixed, and affect only semantic fill")
+		"RGB samples should use the sRGB-encoded scalar response, keep straight alpha fixed, and affect only semantic fill")
 	testing.expect(t, sibling_found && sibling_is_surface && sibling_fill.fill == Color{0.1, 0.4, 0.7, 1} && stage_work_unchanged,
 		"the color target must not bleed to a sibling or rebuild description, reconciliation, measurement, or layout")
 	direct_target := Color{0.6, 0.25, 0.9, 1}
@@ -160,7 +160,7 @@ test_retained_motion_surface_color_is_linear_static_and_paint_only :: proc(t: ^t
 	range_status := motion_apply_intent(&rt, child,
 		Motion_Target{surface_color=Color{1.1, 0.3, 0.4, 1}, has_surface_color=true}, .Snap)
 	testing.expect(t, alpha_status == .Invalid_Value && range_status == .Invalid_Value,
-		"surface color motion rejects alpha changes and RGB values outside normalized linear-sRGB gamut")
+		"surface color motion rejects alpha changes and RGB values outside normalized sRGB gamut")
 	release_status := motion_owner_release(&rt, handle)
 	ui, ready = begin_presentation_frame(&rt)
 	if ready { end_presentation_frame(&ui) }

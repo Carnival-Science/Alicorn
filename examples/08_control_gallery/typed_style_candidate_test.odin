@@ -30,7 +30,6 @@ gallery_typed_style_test_install_theme :: proc(app: ^App, rt: ^alicorn.Runtime) 
 	runtime_theme, built := gallery_runtime_theme_build(&output, app.typed_style_active, false, app.allocator)
 	if !built { return false }
 	defer theme.theme_runtime_style_theme_destroy(&runtime_theme, app.allocator)
-	// The JSON adapter resolves authored sRGB values to Runtime linear-sRGB.
 	// Mirror the real JSON adoption path, which synchronizes the typed draft to
 	// the adapted token before later metadata-only reloads.
 	app.typed_style_active.fill = gallery_theme_core_color(runtime_theme, .Accent)

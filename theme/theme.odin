@@ -11,10 +11,9 @@ Token_Kind :: enum u8 {
 	Length,
 }
 
-// Theme_Color stores linear-sRGB RGB channels and straight (untransformed)
-// alpha. Authoring frontends decode encoded sRGB before constructing this
-// value. The runtime adapter and Alicorn solid GPU path pass these floats
-// through unchanged; output transfer is defined by the renderer/swapchain.
+// Theme_Color has the meaning of alicorn.Color: sRGB-encoded channels and
+// straight alpha. Authoring frontends, the runtime adapter, generated themes and
+// the renderers all pass the values through unchanged.
 Theme_Color :: struct {
 	r, g, b, a: f32,
 }

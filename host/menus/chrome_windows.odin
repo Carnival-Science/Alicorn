@@ -433,27 +433,17 @@ win32_chrome_append_glyph :: proc(
 
 win32_chrome_color_ref :: proc(value: win.COLORREF) -> alicorn.Color {
 	color := u32(value)
-	return alicorn.Color{f32(color&0xff)/255, f32((color>>8)&0xff)/255, f32((color>>16)&0xff)/255, 1}
+	return alicorn.color_rgba8(u8(color), u8(color>>8), u8(color>>16))
 }
 
 win32_chrome_color_rgb :: proc(red, green, blue: u8) -> alicorn.Color {
-	return alicorn.Color{f32(red)/255, f32(green)/255, f32(blue)/255, 1}
-}
-
-win32_chrome_color_mix :: proc(background, foreground: alicorn.Color, amount: f32) -> alicorn.Color {
-	mix := clamp(amount, 0, 1)
-	return alicorn.Color{
-		background.r+(foreground.r-background.r)*mix,
-		background.g+(foreground.g-background.g)*mix,
-		background.b+(foreground.b-background.b)*mix,
-		background.a+(foreground.a-background.a)*mix,
-	}
+	return alicorn.color_rgba8(red, green, blue)
 }
 
 win32_chrome_feedback_colors :: proc(background, foreground: alicorn.Color) -> (hover, open, pressed: alicorn.Color) {
-	hover = win32_chrome_color_mix(background, foreground, WIN32_MENU_HOVER_MIX)
-	open = win32_chrome_color_mix(background, foreground, WIN32_MENU_OPEN_MIX)
-	pressed = win32_chrome_color_mix(background, foreground, WIN32_MENU_PRESSED_MIX)
+	hover = alicorn.color_mix(background, foreground, WIN32_MENU_HOVER_MIX)
+	open = alicorn.color_mix(background, foreground, WIN32_MENU_OPEN_MIX)
+	pressed = alicorn.color_mix(background, foreground, WIN32_MENU_PRESSED_MIX)
 	return
 }
 
@@ -461,7 +451,7 @@ win32_chrome_colors :: proc(state: ^Win32_Chrome_State) -> (background, foregrou
 	if state != nil && !state.high_contrast && state.appearance.defined {
 		background = state.appearance.background
 		foreground = state.appearance.foreground
-		if !state.active { foreground = win32_chrome_color_mix(background, foreground, 0.72) }
+		if !state.active { foreground = alicorn.color_mix(background, foreground, 0.72) }
 		return
 	}
 	background = win32_chrome_color_ref(win.GetSysColor(win.COLOR_MENU))
@@ -498,10 +488,7 @@ win32_chrome_apply_dark_frame :: proc(state: ^Win32_Chrome_State) {
 	// asks DWM to match the authored theme so resize borders and the maximized
 	// frame do not flash a light title on a dark application. Failure is
 	// non-fatal: the client band is already the authoritative appearance.
-	luminance := 0.2126*state.appearance.background.r +
-		0.7152*state.appearance.background.g +
-		0.0722*state.appearance.background.b
-	dark := luminance < 0.5
+	dark := alicorn.color_is_dark(state.appearance.background)
 	if state.dark_frame_valid && state.dark_frame == dark { return }
 	value := win.BOOL(dark)
 	_ = DwmSetWindowAttribute(state.hwnd, WIN32_DWMWA_USE_IMMERSIVE_DARK_MODE, rawptr(&value), win.DWORD(size_of(value)))
@@ -857,7 +844,7 @@ win32_chrome_paint :: proc(
 			if index == 2 && !chrome.high_contrast {
 				hover_color = win32_chrome_color_rgb(232, 17, 35)
 				button_foreground = win32_chrome_color_rgb(255, 255, 255)
-				if index == chrome.caption_pressed { hover_color = win32_chrome_color_mix(background, hover_color, 0.60) }
+				if index == chrome.caption_pressed { hover_color = alicorn.color_mix(background, hover_color, 0.60) }
 			} else if chrome.high_contrast {
 				hover_color = selection_background
 				button_foreground = selection_foreground
@@ -877,7 +864,7 @@ win32_chrome_paint :: proc(
 		if label.direct_menu != nil {
 			if !label.direct_menu.state.enabled {
 				if chrome.high_contrast { label_color = win32_chrome_color_ref(win.GetSysColor(win.COLOR_GRAYTEXT)) }
-				else { label_color = win32_chrome_color_mix(background, foreground, 0.48) }
+				else { label_color = alicorn.color_mix(background, foreground, 0.48) }
 			} else if i == active_index && chrome.high_contrast ||
 				(label.direct_menu.state.checked && chrome.high_contrast) {
 				label_color = selection_foreground

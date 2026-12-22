@@ -6,6 +6,7 @@ import "core:time"
 import alicorn "../../runtime"
 import cpu_renderer "../../renderer/cpu"
 import paint_reference "../../tests/paint_reference"
+import color_reference "../../tests/fixtures/color_reference"
 import rounded_scene "../../tests/fixtures/rounded_clip_scene"
 import runa "../../third_party/Runa"
 import "vendor:sdl3"
@@ -1537,6 +1538,42 @@ blend_validation_stage_benchmarks :: proc(
 	return true
 }
 
+// The authored-color contract, on its own runtime so its theme and images do
+// not leak into the other cases.
+blend_validation_color_reference :: proc(device: ^sdl3.GPUDevice) -> bool {
+	size :: u32(color_reference.SIZE)
+	rt := alicorn.new_runtime({0, 0, color_reference.SIZE, color_reference.SIZE})
+	defer alicorn.destroy_runtime(&rt)
+	renderers: Blend_Validation_Renderers
+	ok: bool
+	renderers.text, ok = native_text_make(device, .R8G8B8A8_UNORM, &rt)
+	defer native_text_destroy(&renderers.text)
+	if !ok { return false }
+	renderers.geometry, ok = native_surface_make(device, .R8G8B8A8_UNORM, &rt)
+	defer native_surface_destroy(&renderers.geometry)
+	if !ok { return false }
+	renderers.solid, ok = native_solid_make(device, .R8G8B8A8_UNORM, &rt)
+	defer native_solid_destroy(&renderers.solid)
+	if !ok { return false }
+	target := sdl3.CreateGPUTexture(device, sdl3.GPUTextureCreateInfo{
+		type=.D2, format=.R8G8B8A8_UNORM, usage={.COLOR_TARGET},
+		width=size, height=size, layer_count_or_depth=1, num_levels=1, sample_count=._1,
+	})
+	if target == nil { return false }
+	defer sdl3.ReleaseGPUTexture(device, target)
+	download := sdl3.CreateGPUTransferBuffer(device, sdl3.GPUTransferBufferCreateInfo{usage=.DOWNLOAD, size=size*size*4})
+	if download == nil { return false }
+	defer sdl3.ReleaseGPUTransferBuffer(device, download)
+	pixels := make([]u8, size*size*4)
+	defer delete(pixels)
+	if !color_reference.build(&rt) { return false }
+	display, display_ok := alicorn.paint_display_list(&rt)
+	if !display_ok { return false }
+	if !blend_validation_readback(&renderers, target, download, display.commands, 1,
+		{0, 0, 0, 1}, pixels, size) { return false }
+	return color_reference.check_pixels("sdl_gpu", pixels, int(size)*4) == 0
+}
+
 blend_validation_device :: proc() -> bool {
 	driver: cstring = nil
 	when ODIN_OS == .Darwin { driver = "metal" }
@@ -1572,6 +1609,7 @@ blend_validation_device :: proc() -> bool {
 	defer sdl3.ReleaseGPUTransferBuffer(device, download)
 	pixels := make([]u8, BLEND_VALIDATION_SIZE*BLEND_VALIDATION_SIZE*4)
 	defer delete(pixels)
+	if !blend_validation_color_reference(device) { return false }
 	if !blend_validation_cases(&renderers, &rt, target, download, pixels) { return false }
 	gradient_horizontal, gradient_vertical, gradient_circle, fixture_ok := blend_validation_gradient_fixture(&rt)
 	if !fixture_ok { return false }

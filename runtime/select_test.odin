@@ -87,7 +87,7 @@ test_select_opens_anchored_listbox_with_theme_semantics_and_selected_focus :: pr
 		selected_hover := style_button_resolve_retained(&rt, selected_node, Button_Visual_State{selected=true, hovered=true})
 		selected_base := style_button_resolve(&rt, selected_node.style_environment, .Quiet, Button_Visual_State{selected=true, hovered=true})
 		selected_base.surface.a = 1
-		expected_selected_hover := style_color_mix(
+		expected_selected_hover := color_mix(
 			selected_base.surface,
 			style_environment_color(&rt, selected_node.style_environment, .Accent_Hover),
 			0.26,

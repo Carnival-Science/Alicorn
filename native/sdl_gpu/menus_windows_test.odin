@@ -119,7 +119,7 @@ test_win32_chrome_uses_theme_colors_and_respects_high_contrast :: proc(t: ^testi
 	state.active = false
 	background, foreground = win32_menu_chrome_colors(&state)
 	testing.expect(t, background == appearance.background &&
-		foreground == win32_color_mix(appearance.background, appearance.foreground, 0.72),
+		foreground == alicorn.color_mix(appearance.background, appearance.foreground, 0.72),
 		"inactive themed chrome should retain its surface with softer foreground contrast")
 
 	state.high_contrast = true

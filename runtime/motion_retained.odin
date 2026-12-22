@@ -1157,7 +1157,7 @@ motion_target_opacity :: proc(
 
 // motion_target_surface_color animates the fill of a retained semantic
 // surface. It is an explicit paint property, not a renderer-independent
-// promise that changing color avoids paint/upload work. RGB is linear-sRGB;
+// promise that changing color avoids paint/upload work. RGB is sRGB-encoded;
 // alpha must match the current fill and remains constant for the response.
 motion_target_surface_color :: proc(
 	rt: ^Runtime,

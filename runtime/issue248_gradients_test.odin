@@ -78,7 +78,7 @@ test_issue248_multistop_gradient_contract_and_gpu_record :: proc(t: ^testing.T) 
 	boundary := issue248_gradient_color_at(gradient, 0.3)
 	testing.expect(t, midpoint == Color{0.16, 0.37, 0.56, 0.8} &&
 		boundary == gradient.stops[1].color,
-		"the reference evaluator should interpolate linear-sRGB channels and hit uneven stop boundaries")
+		"the reference evaluator should interpolate sRGB-encoded channels and hit uneven stop boundaries")
 
 	close_stops := Issue248_Linear_Gradient{axis=.Horizontal, count=4}
 	close_stops.stops[0] = {0, Color{0, 0, 0, 1}}

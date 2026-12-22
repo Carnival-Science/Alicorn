@@ -102,7 +102,7 @@ test_context_menu_row_feedback_uses_theme_and_never_leaks_between_states :: proc
 	hover_exit := style_button_resolve_retained(&rt, node, Button_Visual_State{})
 	base_hover := style_button_resolve(&rt, environment, .Quiet, Button_Visual_State{hovered=true})
 	base_hover.surface.a = 1
-	expected_hover := style_color_mix(base_hover.surface, style_environment_color(&rt, environment, .Accent_Hover), 0.26)
+	expected_hover := color_mix(base_hover.surface, style_environment_color(&rt, environment, .Accent_Hover), 0.26)
 	testing.expect(t, idle.surface.a == 0, "an unselected resting menu row should remain visually quiet")
 	testing.expect(t, selected.surface.a > 0 && selected.surface != idle.surface,
 		"a selected Select option should retain its persistent selection treatment")
@@ -113,11 +113,11 @@ test_context_menu_row_feedback_uses_theme_and_never_leaks_between_states :: proc
 	keyboard := style_button_resolve_retained(&rt, node, Button_Visual_State{focused=true, hovered=true})
 	base_keyboard := style_button_resolve(&rt, environment, .Quiet, Button_Visual_State{focused=true, hovered=true})
 	base_keyboard.surface.a = 1
-	expected_keyboard := style_color_mix(base_keyboard.surface, style_environment_color(&rt, environment, .Accent_Hover), 0.44)
+	expected_keyboard := color_mix(base_keyboard.surface, style_environment_color(&rt, environment, .Accent_Hover), 0.44)
 	pressed := style_button_resolve_retained(&rt, node, Button_Visual_State{pressed=true, hovered=true})
 	base_pressed := style_button_resolve(&rt, environment, .Quiet, Button_Visual_State{pressed=true, hovered=true})
 	base_pressed.surface.a = 1
-	expected_pressed := style_color_mix(base_pressed.surface, style_environment_color(&rt, environment, .Accent_Pressed), 0.68)
+	expected_pressed := color_mix(base_pressed.surface, style_environment_color(&rt, environment, .Accent_Pressed), 0.68)
 	testing.expect(t, keyboard.surface == expected_keyboard && keyboard.surface != hovered.surface,
 		"keyboard-active feedback should be distinct from pointer hover")
 	testing.expect(t, pressed.surface == expected_pressed && pressed.surface != keyboard.surface,
@@ -148,7 +148,7 @@ test_context_menu_row_feedback_uses_theme_and_never_leaks_between_states :: proc
 	updated_hover := style_button_resolve_retained(&rt, node, Button_Visual_State{hovered=true})
 	updated_base := style_button_resolve(&rt, environment, .Quiet, Button_Visual_State{hovered=true})
 	updated_base.surface.a = 1
-	updated_expected := style_color_mix(updated_base.surface, updated_theme.colors[int(Style_Color_Role.Accent_Hover)], 0.26)
+	updated_expected := color_mix(updated_base.surface, updated_theme.colors[int(Style_Color_Role.Accent_Hover)], 0.26)
 	testing.expect(t, updated_hover.surface == updated_expected && updated_hover.surface != hovered.surface,
 		"theme replacement must refresh menu feedback without retaining a stale cached color")
 }

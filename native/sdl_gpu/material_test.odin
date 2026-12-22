@@ -104,7 +104,7 @@ test_two_stop_gradient_keeps_rect_geometry_and_interpolates_existing_vertex_colo
 	}
 	horizontal_midpoint := cpu_renderer.Gradient_Color_At(start, end, .Horizontal, {10, 20, 80, 40}, 50, 40, 0.4, 1.0/80.0)
 	testing.expect(t, gradient_test_color_near(horizontal_midpoint, [4]f32{0.5, 0.3, 0.35, 0.2}),
-		"horizontal interpolation should use linear-sRGB midpoint channels and shared alpha times opacity")
+		"horizontal interpolation should use sRGB-encoded midpoint channels and shared alpha times opacity")
 
 	clear(&vertices)
 	vertical := alicorn.Surface_Gradient{axis=.Vertical, end=end}
@@ -114,7 +114,7 @@ test_two_stop_gradient_keeps_rect_geometry_and_interpolates_existing_vertex_colo
 		"vertical gradients should place the two stops at the top and bottom edges")
 	vertical_midpoint := cpu_renderer.Gradient_Color_At(start, end, .Vertical, {10, 20, 80, 40}, 50, 40, 0.4, 1.0/40.0)
 	testing.expect(t, gradient_test_color_near(vertical_midpoint, [4]f32{0.5, 0.3, 0.35, 0.2}),
-		"vertical interpolation should share the same linear-sRGB midpoint contract")
+		"vertical interpolation should share the same sRGB-encoded midpoint contract")
 }
 
 @(test)

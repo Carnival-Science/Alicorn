@@ -361,20 +361,12 @@ style_theme_is_valid :: proc(theme: Style_Theme) -> bool {
 // Invalid or fully transparent values return zero, which means inherit.
 style_accent :: proc(color: Color) -> Style_Accent {
 	if !style_color_is_valid(color) { return 0 }
-	r := u32(clamp(int(color.r*255+0.5), 0, 255))
-	g := u32(clamp(int(color.g*255+0.5), 0, 255))
-	b := u32(clamp(int(color.b*255+0.5), 0, 255))
-	return Style_Accent(0xFF000000 | (r << 16) | (g << 8) | b)
+	rgba := color_to_rgba8(color)
+	return Style_Accent(0xFF000000 | (u32(rgba.r) << 16) | (u32(rgba.g) << 8) | u32(rgba.b))
 }
 
 style_accent_color :: proc(accent: Style_Accent) -> Color {
-	packed := u32(accent)
-	return Color{
-		f32((packed >> 16) & 0xFF)/255,
-		f32((packed >> 8) & 0xFF)/255,
-		f32(packed & 0xFF)/255,
-		1,
-	}
+	return color_rgb(u32(accent) & 0xFFFFFF)
 }
 
 style_theme_slice_copy :: proc($T: typeid, source: []T, allocator: mem.Allocator) -> (result: []T, ok: bool) {
@@ -769,36 +761,17 @@ style_color :: proc(ui: ^UI, role: Style_Color_Role) -> Color {
 	return style_environment_color(ui.runtime, ui.runtime.style_environment, role)
 }
 
-style_color_linear_channel :: proc(channel: f32) -> f32 {
-	value := clamp(channel, 0, 1)
-	if value <= 0.04045 { return value / 12.92 }
-	return f32(math.pow(f64((value + 0.055) / 1.055), 2.4))
-}
-
-style_color_luminance :: proc(color: Color) -> f32 {
-	return 0.2126*style_color_linear_channel(color.r) +
-	       0.7152*style_color_linear_channel(color.g) +
-	       0.0722*style_color_linear_channel(color.b)
-}
-
-style_color_contrast_ratio :: proc(foreground, background: Color) -> f32 {
-	fg := style_color_luminance(foreground)
-	bg := style_color_luminance(background)
-	if fg < bg { return (bg + 0.05) / (fg + 0.05) }
-	return (fg + 0.05) / (bg + 0.05)
-}
-
 style_high_contrast_ink :: proc(first_background, second_background, third_background: Color) -> Color {
 	black := Color{0, 0, 0, 1}
 	white := Color{1, 1, 1, 1}
 	black_score := f32(100)
 	white_score := f32(100)
-	black_score = minf(black_score, style_color_contrast_ratio(black, first_background))
-	black_score = minf(black_score, style_color_contrast_ratio(black, second_background))
-	black_score = minf(black_score, style_color_contrast_ratio(black, third_background))
-	white_score = minf(white_score, style_color_contrast_ratio(white, first_background))
-	white_score = minf(white_score, style_color_contrast_ratio(white, second_background))
-	white_score = minf(white_score, style_color_contrast_ratio(white, third_background))
+	black_score = minf(black_score, color_contrast_ratio(black, first_background))
+	black_score = minf(black_score, color_contrast_ratio(black, second_background))
+	black_score = minf(black_score, color_contrast_ratio(black, third_background))
+	white_score = minf(white_score, color_contrast_ratio(white, first_background))
+	white_score = minf(white_score, color_contrast_ratio(white, second_background))
+	white_score = minf(white_score, color_contrast_ratio(white, third_background))
 	if white_score >= black_score { return white }
 	return black
 }
@@ -807,7 +780,7 @@ style_high_contrast_ink :: proc(first_background, second_background, third_backg
 // semantic roles. Keep the required signal legible after recipe transforms so
 // a theme cannot accidentally bypass increased-contrast fallback behavior.
 style_contrast_fallback :: proc(color, background: Color, minimum_ratio: f32) -> Color {
-	if color.a == 1 && style_color_contrast_ratio(color, background) >= minimum_ratio { return color }
+	if color.a == 1 && color_contrast_ratio(color, background) >= minimum_ratio { return color }
 	return style_high_contrast_ink(background, background, background)
 }
 
@@ -875,18 +848,6 @@ style_environment_with_accessibility :: proc(
 	}
 }
 
-style_color_mix :: proc(from, to: Color, amount: f32) -> Color {
-	mix := clamp(amount, 0, 1)
-	if mix == 0 { return from }
-	if mix == 1 { return to }
-	return Color{
-		from.r+(to.r-from.r)*mix,
-		from.g+(to.g-from.g)*mix,
-		from.b+(to.b-from.b)*mix,
-		from.a+(to.a-from.a)*mix,
-	}
-}
-
 style_button_recipe :: proc(rt: ^Runtime, environment: Style_Environment, variant: Button_Variant) -> Button_Recipe {
 	index := int(variant)
 	if index < 0 || index >= BUTTON_VARIANT_COUNT { index = int(Button_Variant.Default) }
@@ -924,11 +885,11 @@ style_button_variant_resolve :: proc(rt: ^Runtime, variant: Button_Variant) -> B
 style_button_apply_transform :: proc(style: ^Button_Resolved_Style, transform: Style_Transform, rt: ^Runtime, environment: Style_Environment) {
 	if transform.surface_mix > 0 {
 		target := style_environment_color(rt, environment, transform.surface_role)
-		style.surface = style_color_mix(style.surface, target, transform.surface_mix)
+		style.surface = color_mix(style.surface, target, transform.surface_mix)
 	}
 	if transform.text_mix > 0 {
 		target := style_environment_color(rt, environment, transform.text_role)
-		style.text = style_color_mix(style.text, target, transform.text_mix)
+		style.text = color_mix(style.text, target, transform.text_mix)
 	}
 }
 

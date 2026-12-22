@@ -398,10 +398,6 @@ Finalized_Geometry :: struct {
 	valid:      bool,
 }
 
-Color :: struct {
-	r, g, b, a: f32,
-}
-
 // Text_Paint_Span decorates a half-open UTF-8 byte range in a retained Text
 // run. Foreground/background attributes are independent; later spans win for
 // those attributes when set. Underline and strike are additive. These paint

@@ -69,7 +69,7 @@ paint_reference_gradient_find :: proc(
 	return {}, false
 }
 
-// Linear-sRGB interpolation matches the documented surface-gradient contract.
+// Interpolating sRGB-encoded channels matches the documented surface-gradient contract.
 // Equal stop alpha means straight and premultiplied interpolation coincide.
 paint_reference_gradient_color :: proc(
 	gradient: Paint_Reference_Gradient,

@@ -140,11 +140,11 @@ style_context_menu_button_feedback :: proc(
 	base := result.surface
 	base.a = 1
 	if state.pressed {
-		result.surface = style_color_mix(base, style_environment_color(rt, node.style_environment, .Accent_Pressed), 0.68)
+		result.surface = color_mix(base, style_environment_color(rt, node.style_environment, .Accent_Pressed), 0.68)
 	} else if state.focused {
-		result.surface = style_color_mix(base, style_environment_color(rt, node.style_environment, .Accent_Hover), 0.44)
+		result.surface = color_mix(base, style_environment_color(rt, node.style_environment, .Accent_Hover), 0.44)
 	} else if state.hovered {
-		result.surface = style_color_mix(base, style_environment_color(rt, node.style_environment, .Accent_Hover), 0.26)
+		result.surface = color_mix(base, style_environment_color(rt, node.style_environment, .Accent_Hover), 0.26)
 	}
 	return result
 }

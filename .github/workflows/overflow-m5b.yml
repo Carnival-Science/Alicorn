@@ -10,6 +10,7 @@ on:
       - 'native/**'
       - 'host/sdl3/**'
       - 'tests/fixtures/rounded_clip_scene/**'
+      - 'tests/fixtures/color_reference/**'
       - 'tools/validate_overflow_m5b.sh'
       - '.github/workflows/overflow-m5b.yml'
 

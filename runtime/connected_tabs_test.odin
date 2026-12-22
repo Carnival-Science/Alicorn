@@ -221,14 +221,14 @@ test_connected_inactive_hover_and_focus_preserve_tab_geometry :: proc(t:^testing
 	test_node.style_environment = test_environment
 	resolved := style_button_resolve(&rt, test_environment, .Tab, Button_Visual_State{hovered=true})
 	focus_fill, text := connected_tab_visual_colors(&rt, &test_node, resolved, true, false, false)
-	testing.expect(t, style_color_contrast_ratio(text, focus_fill) >= 4.5,
+	testing.expect(t, color_contrast_ratio(text, focus_fill) >= 4.5,
 		"inactive connected-tab text should retain minimum contrast against its state-resolved fill")
 	rt.focus_visible = true
 	testing.expect(t, focus(&rt, inactive_id), "an inactive document tab should remain keyboard-focusable")
 	testing.expect(t, rt.focused == inactive_id && rt.nodes[inactive_id].bounds == bounds &&
 		rt.nodes[inactive_id].button_variant == .Tab &&
 		style_button_recipe(&rt, rt.nodes[inactive_id].style_environment, .Tab).focus_indicator_mode == .Keyboard_Only &&
-		style_color_contrast_ratio(style_environment_color(&rt, test_environment, .Focus), focus_fill) >= 3,
+		color_contrast_ratio(style_environment_color(&rt, test_environment, .Focus), focus_fill) >= 3,
 		"connected tabs should preserve keyboard focus, focus visibility policy, and contrast without changing hit geometry")
 }
 

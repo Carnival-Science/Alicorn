@@ -275,7 +275,8 @@ afterward. The stroke remains an independent solid color. If an analytic
 material is enabled on a rectangular or rounded surface, its existing relief
 decoration is derived from the first stop.
 
-Stop RGB values interpolate linearly in Alicorn's linear-sRGB channel space.
+Stop RGB values interpolate as sRGB-encoded channels, as CSS gradients do by
+default.
 Both stops must have exactly equal alpha; command opacity multiplies that
 shared alpha once before the existing straight-alpha source-over blend.
 Unequal-alpha gradients are rejected because the current vertex-color path
@@ -576,10 +577,9 @@ major version and a minor version no newer than the compiler supports.
 ```
 
 Only `color` and `dimension` tokens are supported. Color source values must
-explicitly use `srgb` components; the frontend decodes encoded sRGB RGB
-components to linear-sRGB float channels, while alpha remains straight
-normalized alpha. Other color spaces and DTCG color forms are rejected rather
-than guessed. Lengths accept only `px`, interpreted as context-free Alicorn
+explicitly use `srgb` components, and show on screen exactly as written. Alpha
+is straight normalized alpha. Other color spaces and DTCG color forms are
+rejected rather than guessed. Lengths accept only `px`, interpreted as context-free Alicorn
 logical units; `em`, `%`, viewport units, and DPI conversion are not part of
 this contract. Values may be literals or `{token.name}` aliases. Aliases are
 resolved after base-to-derived symbolic definitions are overlaid, so an
@@ -629,7 +629,7 @@ The built-in base is a complete typed source projection of Alicorn defaults. A
 theme that omits `extends` can still omit core bindings: the runtime adapter
 preserves `DEFAULT_STYLE_THEME` values. `theme check` reports resolved counts
 and the fallback source categories. `theme explain role.*` reports the concrete
-linear-sRGB value, role binding location, and terminal token location, including
+sRGB value and hex code, role binding location, and terminal token location, including
 alias chains.
 
 `materials` names must use the `app.*` or `vendor.*` namespace. The supported
@@ -656,26 +656,44 @@ cannot change across source layers. Extension declarations must use `app.*` or
 
 ## Color and length runtime contract
 
-`Theme_Color` channels are linear-sRGB values in `[0,1]`; alpha is linear,
-straight (not premultiplied) alpha. The JSON frontend's sRGB conversion is the
-only color-space conversion in this compiler slice. The runtime adapter copies
-those values unchanged into Alicorn `Color`; the current native vertex path
-also uploads the channels unchanged. Output transfer encoding remains the
-renderer/swapchain contract and is not inferred from a theme file. P3, OKLCH,
-color mixing in perceptual spaces, and extra GPU-side conversions are
-unsupported. This deliberately keeps authoring conversion explicit without
-silently changing the native renderer's behavior.
+A color is the same everywhere in Alicorn: **sRGB-encoded channels in `[0,1]`
+with straight (not premultiplied) alpha**. These all show `#C3935B`:
 
-Both native hosts must agree on that swapchain contract or identical
-descriptions will not produce identical pixels. `SDL_GetGPUSwapchainTextureFormat`
-is a non-sRGB (`*_UNORM`) target on the SDL_GPU reference host, so the hosted
-WebGPU hosts select a non-sRGB surface format as well
-(`host/presentation/surface_format.odin`). Configuring an sRGB-encoded WebGPU
-target applies a second transfer function and lightens every hosted color -
-backgrounds, surfaces, and per-glyph syntax paint-span colors - relative to the
-reference. **Do not** switch one host to sRGB output without the other; true
-color-managed output is a contract change that must land on both hosts (and
-their image-texture formats) together.
+| Written as | |
+| --- | --- |
+| Theme file | `{"colorSpace":"srgb","components":[0.7647,0.5765,0.3569]}` |
+| Hex literal | `ui.rgb(0xC3935B)` |
+| 8-bit channels | `ui.rgba8(195, 147, 91)` |
+| Float channels | `ui.Color{195.0/255, 147.0/255, 91.0/255, 1}` |
+
+Nothing converts a color between the theme file and the screen, so a value copied
+from Figma or CSS appears as authored, and a rectangle matches an image of the
+same color. What works on colors works on those encoded values:
+
+| Operation | Works on |
+| --- | --- |
+| Transparency, gradients, state mixes, color motion | Encoded channels, as CSS and Figma do by default |
+| Backdrop blur | Encoded channels |
+| Luminance and contrast | Linear light, decoded internally |
+| Alpha | A plain fraction; no curve is ever applied |
+
+So 50% white over black is `#808080`, as in a browser. Blending in linear light
+would give `#BCBCBC`.
+
+`alicorn.color_mix`, `color_over`, `color_luminance`, `color_contrast_ratio` and
+`color_is_dark` cover the usual color math. `color_contrast_ratio` counts a
+translucent foreground as it looks on the background it is given. For math that
+models light, `color_to_linear` returns a `Linear_Color`, a separate type that
+cannot be painted until `color_from_linear` converts it back.
+
+Both hosts present through a plain `*_UNORM` surface, which stores the values
+unchanged (`host/presentation/surface_format.odin`). An sRGB surface would encode
+them a second time and lighten everything. Wide gamut (P3), HDR, and OKLCH are
+not supported.
+
+`tests/fixtures/color_reference` paints these cases on the GPU and reads the
+pixels back, through SDL_GPU in `tools/validate_blending` and through WebGPU in
+the `renderer/webgpu` tests.
 
 `Theme_Length` is a finite nonnegative logical-unit value capped at the
 runtime's supported maximum. It has no implicit dependency on DPI, font size,
@@ -709,6 +727,10 @@ and adapted theme signatures are release-contract snapshots. Updating a golden
 is a deliberate contract review: inspect the resolved values and document why
 an existing compatible theme should now resolve differently. A new compiler
 must not silently refresh the expected signatures.
+
+The snapshots changed once, when theme colors stopped being converted to linear
+light. Those fixtures now resolve to the `srgb` values written in them. Nothing
+else in them changed: putting the conversion back reproduces the old signatures.
 
 ### Deprecation and migration policy
 

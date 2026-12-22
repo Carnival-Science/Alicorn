@@ -108,7 +108,7 @@ connected_tab_visual_colors :: proc(
 	drop_target_on: bool,
 ) -> (fill, text: Color) {
 	if rt == nil || node == nil { return }
-	fill = style_color_mix(
+	fill = color_mix(
 		style_environment_color(rt, node.style_environment, .Window_Background),
 		resolved.surface,
 		0.68,
@@ -117,9 +117,9 @@ connected_tab_visual_colors :: proc(
 	// themed workbench channels for the contour, then add only a small state
 	// cue so inactive tabs stay recessed without becoming indistinguishable.
 	fill.a = 1
-	if hovered { fill = style_color_mix(fill, style_environment_color(rt, node.style_environment, .Border), 0.12) }
-	if pressed { fill = style_color_mix(fill, style_environment_color(rt, node.style_environment, .Border), 0.28) }
-	if drop_target_on { fill = style_color_mix(fill, style_environment_color(rt, node.style_environment, .Success), 0.32) }
+	if hovered { fill = color_mix(fill, style_environment_color(rt, node.style_environment, .Border), 0.12) }
+	if pressed { fill = color_mix(fill, style_environment_color(rt, node.style_environment, .Border), 0.28) }
+	if drop_target_on { fill = color_mix(fill, style_environment_color(rt, node.style_environment, .Success), 0.32) }
 	text = resolved.text
 	if node.selected {
 		if surface, exists := rt.semantic_surfaces[node.id]; exists && surface.shape.kind == .Connected_Tab {

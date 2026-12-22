@@ -1,7 +1,6 @@
 package theme
 
 import "core:encoding/json"
-import "core:math"
 import "core:mem"
 import "core:strconv"
 import "core:strings"
@@ -33,12 +32,9 @@ import "core:strings"
 //
 // Schema must match the current schema exactly; the compiler accepts the
 // current major contract and earlier compatible minors (currently 0.2).
-// Contract values use `major.minor` spelling. Colors are DTCG
-// encoded sRGB components in [0,1], decoded with the standard piecewise sRGB
-// EOTF into linear-sRGB Theme_Color channels. The runtime adapter copies these
-// channels unchanged; Alicorn's GPU solid path forwards them unchanged, while
-// output transfer remains the renderer/swapchain contract. No P3/OKLCH input
-// or conversion is implemented here.
+// Contract values use `major.minor` spelling. Colors are DTCG sRGB components
+// in [0,1]. Alicorn's Color is sRGB-encoded too, so they are stored and painted
+// as written. No P3/OKLCH input or conversion is implemented here.
 // Dimensions accept only unit `px`, mapped one-to-one to Alicorn logical
 // units (no DPI conversion). Token values are literals or `{token.name}`
 // aliases. Core role keys are lowercase snake_case Core_Color_Role names.
@@ -774,7 +770,7 @@ theme_json_parse_color :: proc(parser: ^JSON_Parser, node: JSON_Node) -> (Theme_
 			theme_json_diagnostic(parser, .Invalid_Color, element.span, "sRGB components must be finite numbers in [0,1]")
 			return {}, false
 		}
-		values[index] = theme_json_srgb_to_linear(element.number)
+		values[index] = f32(element.number)
 	}
 	a: f32 = 1
 	if has_alpha {
@@ -1022,11 +1018,6 @@ theme_json_source_span :: proc(parser: ^JSON_Parser, span: Source_Span) -> Sourc
 
 theme_unit_value_is_valid :: proc(value: $T) -> bool {
 	return value == value && value >= 0 && value <= 1
-}
-
-theme_json_srgb_to_linear :: proc(encoded: f64) -> f32 {
-	if encoded <= 0.04045 { return f32(encoded / 12.92) }
-	return f32(math.pow((encoded + 0.055) / 1.055, 2.4))
 }
 
 theme_json_clone :: proc(value: string, allocator: mem.Allocator) -> string {

@@ -69,7 +69,7 @@ test_scrollbar_extension_thumb_role_paints_hover_press_and_theme_updates_without
 	_ = process_pointer(&rt, Pointer_Event{kind=.Down, x=x, y=y, button=POINTER_BUTTON_PRIMARY})
 	update_paint(&rt)
 	node = rt.nodes[region.id]
-	pressed_expected := style_color_mix(
+	pressed_expected := color_mix(
 		first_theme.colors[int(Style_Color_Role.Accent_Hover)],
 		first_theme.colors[int(Style_Color_Role.Accent_Pressed)],
 		1,
@@ -85,7 +85,7 @@ test_scrollbar_extension_thumb_role_paints_hover_press_and_theme_updates_without
 	update_paint(&rt)
 	node = rt.nodes[region.id]
 	after_theme, after_theme_ok := scroll_focus_test_thumb_paint_color(&rt, region.id, node.scrollbar_vertical_thumb)
-	second_pressed_expected := style_color_mix(
+	second_pressed_expected := color_mix(
 		second_theme.colors[int(Style_Color_Role.Accent_Hover)],
 		second_theme.colors[int(Style_Color_Role.Accent_Pressed)],
 		1,

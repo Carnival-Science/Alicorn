@@ -4,11 +4,11 @@ import alicorn "../runtime"
 import "core:os"
 import "core:testing"
 
-THEME_COMPAT_SCRATCHPAD_WARM_COMPILED :: u64(14928254554106585465)
-THEME_COMPAT_SCRATCHPAD_WARM_RESOLVED :: u64(6428365980246866365)
-THEME_COMPAT_SCRATCHPAD_COOL_COMPILED :: u64(1850998788596845100)
-THEME_COMPAT_SCRATCHPAD_COOL_RESOLVED :: u64(1733854783087550626)
-THEME_COMPAT_SPARSE_RESOLVED :: u64(7211035369368032307)
+THEME_COMPAT_SCRATCHPAD_WARM_COMPILED :: u64(13450804719292392389)
+THEME_COMPAT_SCRATCHPAD_WARM_RESOLVED :: u64(8766951789020345135)
+THEME_COMPAT_SCRATCHPAD_COOL_COMPILED :: u64(1111502809544460136)
+THEME_COMPAT_SCRATCHPAD_COOL_RESOLVED :: u64(16484452099016558226)
+THEME_COMPAT_SPARSE_RESOLVED :: u64(11326016669250838019)
 
 @(test)
 test_supported_theme_contract_matrix_and_sparse_fallbacks :: proc(t: ^testing.T) {
@@ -154,8 +154,8 @@ test_scratchpad_theme_compatibility_fixtures_have_frozen_resolutions :: proc(t: 
 			expected_compiled = THEME_COMPAT_SCRATCHPAD_COOL_COMPILED
 			expected_resolved = THEME_COMPAT_SCRATCHPAD_COOL_RESOLVED
 		}
-		testing.expect(t, compiled_signature == expected_compiled && runtime_signature == expected_resolved,
-			"real Scratchpad theme values and inherited Alicorn defaults must match their release-contract snapshots")
+		testing.expectf(t, compiled_signature == expected_compiled && runtime_signature == expected_resolved,
+			"%s must match its release-contract snapshot, got compiled=%d resolved=%d", paths[index], compiled_signature, runtime_signature)
 		theme_runtime_style_materials_destroy(&materials)
 		theme_runtime_style_theme_destroy(&runtime_theme)
 		theme_output_destroy(&compiled)
@@ -172,8 +172,9 @@ test_scratchpad_theme_compatibility_fixtures_have_frozen_resolutions :: proc(t: 
 	if adapted {
 		materials, materials_ok := theme_runtime_style_materials(sparse)
 		defer theme_runtime_style_materials_destroy(&materials)
-		testing.expect(t, materials_ok && theme_test_resolved_theme_signature(runtime_theme, materials) == THEME_COMPAT_SPARSE_RESOLVED,
-			"the sparse theme's inherited runtime values must match the frozen Alicorn fallback snapshot")
+		sparse_signature := theme_test_resolved_theme_signature(runtime_theme, materials)
+		testing.expectf(t, materials_ok && sparse_signature == THEME_COMPAT_SPARSE_RESOLVED,
+			"the sparse theme's inherited runtime values must match the frozen Alicorn fallback snapshot, got %d", sparse_signature)
 		defaults := alicorn.DEFAULT_STYLE_THEME
 		for index in 0..<alicorn.BUTTON_VARIANT_COUNT {
 			testing.expect(t, runtime_theme.button_recipes.recipes[index] == defaults.button_recipes.recipes[index],

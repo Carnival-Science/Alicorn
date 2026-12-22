@@ -781,29 +781,19 @@ win32_menu_refresh_text_if_needed :: proc(menu: ^Native_Menu_Runtime, rt: ^alico
 
 win32_color_ref :: proc(value: win.COLORREF) -> alicorn.Color {
 	color := u32(value)
-	return alicorn.Color{f32(color&0xff)/255, f32((color>>8)&0xff)/255, f32((color>>16)&0xff)/255, 1}
+	return alicorn.color_rgba8(u8(color), u8(color>>8), u8(color>>16))
 }
 
 win32_color_rgb :: proc(red, green, blue: u8) -> alicorn.Color {
-	return alicorn.Color{f32(red)/255, f32(green)/255, f32(blue)/255, 1}
-}
-
-win32_color_mix :: proc(background, foreground: alicorn.Color, amount: f32) -> alicorn.Color {
-	mix := clamp(amount, 0, 1)
-	return alicorn.Color{
-		background.r+(foreground.r-background.r)*mix,
-		background.g+(foreground.g-background.g)*mix,
-		background.b+(foreground.b-background.b)*mix,
-		background.a+(foreground.a-background.a)*mix,
-	}
+	return alicorn.color_rgba8(red, green, blue)
 }
 
 win32_menu_feedback_colors :: proc(background, foreground: alicorn.Color) -> (hover, open, pressed: alicorn.Color) {
 	// Derive the interactive surfaces from the actual chrome colors. Legacy
 	// button/menu system colors can collapse to the same value on modern themes.
-	hover = win32_color_mix(background, foreground, WIN32_MENU_HOVER_MIX)
-	open = win32_color_mix(background, foreground, WIN32_MENU_OPEN_MIX)
-	pressed = win32_color_mix(background, foreground, WIN32_MENU_PRESSED_MIX)
+	hover = alicorn.color_mix(background, foreground, WIN32_MENU_HOVER_MIX)
+	open = alicorn.color_mix(background, foreground, WIN32_MENU_OPEN_MIX)
+	pressed = alicorn.color_mix(background, foreground, WIN32_MENU_PRESSED_MIX)
 	return
 }
 
@@ -813,7 +803,7 @@ win32_menu_chrome_colors :: proc(state: ^Win32_Menu_State) -> (background, foreg
 		foreground = state.menu.chrome_appearance.foreground
 		if !state.active {
 			// Keep inactive chrome legible while softly reducing its emphasis.
-			foreground = win32_color_mix(background, foreground, 0.72)
+			foreground = alicorn.color_mix(background, foreground, 0.72)
 		}
 		return
 	}
@@ -887,7 +877,7 @@ native_menu_overlay_commands :: proc(menu: ^Native_Menu_Runtime, width, height: 
 			if index == 2 && !state.high_contrast {
 				hover_color = win32_color_rgb(232, 17, 35)
 				button_foreground = win32_color_rgb(255, 255, 255)
-				if index == state.caption_pressed { hover_color = win32_color_mix(background, hover_color, 0.60) }
+				if index == state.caption_pressed { hover_color = alicorn.color_mix(background, hover_color, 0.60) }
 			} else if state.high_contrast {
 				hover_color = selection_background
 				button_foreground = selection_foreground
@@ -910,7 +900,7 @@ native_menu_overlay_commands :: proc(menu: ^Native_Menu_Runtime, width, height: 
 		if label.direct_menu != nil {
 			if !label.direct_menu.state.enabled {
 				if state.high_contrast { label_color = win32_color_ref(win.GetSysColor(win.COLOR_GRAYTEXT)) }
-				else { label_color = win32_color_mix(background, foreground, 0.48) }
+				else { label_color = alicorn.color_mix(background, foreground, 0.48) }
 			} else if i == active_index && state.high_contrast || (label.direct_menu.state.checked && state.high_contrast) {
 				label_color = selection_foreground
 			}

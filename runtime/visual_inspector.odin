@@ -557,13 +557,13 @@ inspector_overlay_motion :: proc(ui: ^UI, inspected: ^Runtime, selected: Node_ID
 				append(&lines, "Surface color: not declared")
 			} else {
 				append(&lines, fmt.tprintf("Surface color: mode=%v active=%t", color.mode, color.active))
-				append(&lines, fmt.tprintf("  linear-sRGB target=(%.4f, %.4f, %.4f, α=%.4f)",
+				append(&lines, fmt.tprintf("  sRGB target=(%.4f, %.4f, %.4f, α=%.4f)",
 					color.target.r, color.target.g, color.target.b, color.target.a))
 				append(&lines, fmt.tprintf("  presented=(%.4f, %.4f, %.4f, α=%.4f)",
 					color.presented.r, color.presented.g, color.presented.b, color.presented.a))
 				append(&lines, fmt.tprintf("  unclamped sample=(%.5f, %.5f, %.5f)",
 					color.raw_presented[0], color.raw_presented[1], color.raw_presented[2]))
-				append(&lines, fmt.tprintf("  velocity=(%.5f, %.5f, %.5f) linear-sRGB/s",
+				append(&lines, fmt.tprintf("  velocity=(%.5f, %.5f, %.5f) sRGB/s",
 					color.velocity[0], color.velocity[1], color.velocity[2]))
 				if color.active && color.deadline_established {
 					append(&lines, fmt.tprintf("  settle upper bound: start t=%d ns + %d ns",

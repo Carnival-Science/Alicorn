@@ -856,7 +856,7 @@ update_paint :: proc(rt: ^Runtime) {
 					// A menu floats over arbitrary content, and the Border role alone can
 					// disappear against a dark backdrop, so the edge leans toward the
 					// muted text colour to keep the boundary readable.
-					edge := style_color_mix(
+					edge := color_mix(
 						style_environment_color(rt, node.style_environment, .Border),
 						style_environment_color(rt, node.style_environment, .Muted_Text), 0.35)
 					append_rect_outline(node, edge, style_structural_border_thickness(node.style_environment))

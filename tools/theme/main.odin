@@ -107,7 +107,7 @@ theme_cli_usage :: proc(output: ^os.File) {
 	fmt.fprintln(output, "  theme help                         Show this help")
 	fmt.fprintln(output, "")
 	fmt.fprintln(output, "Only schema/contract versions supported by this build are accepted. JSON is Alicorn's sole native v0.2 authoring format.")
-	fmt.fprintln(output, "JSON color components are sRGB; explain reports converted linear-sRGB channels (alpha unchanged).")
+	fmt.fprintln(output, "Colors are sRGB and paint as written; explain also prints the hex code.")
 	fmt.fprintln(output, "Only extends = alicorn.base is supported; it uses typed built-in defaults and never loads a path.")
 	fmt.fprintln(output, "Omitted core roles and recipe fields use typed Alicorn defaults; absent extension roles stay unresolved; flat is the material fallback.")
 	fmt.fprintln(output, "compile emits an Odin factory and matching destroy procedure; generated sources default to package main and import alicorn:runtime.")
@@ -337,7 +337,7 @@ theme_cli_explain :: proc(output: theme.Theme_Compile_Output, runtime_theme: ali
 			return 1
 		}
 		color := output.theme.colors[id-1]
-		fmt.printfln("value: linear-srgb({:.7g}, {:.7g}, {:.7g}, alpha={:.7g})", color.r, color.g, color.b, color.a)
+		theme_cli_print_color(alicorn.Color{color.r, color.g, color.b, color.a})
 	} else {
 		id := int(token.id)
 		if id <= 0 || id > len(output.theme.lengths) {
@@ -369,14 +369,13 @@ theme_cli_explain :: proc(output: theme.Theme_Compile_Output, runtime_theme: ali
 		}
 		current = output.debug.tokens[next_index]
 	}
-	if token.kind == .Color {
-		if current.span.path == "alicorn.base" {
-			fmt.println("representation: typed built-in value is already linear-sRGB; no authoring conversion applied")
-		} else {
-			fmt.println("representation: JSON source sRGB channels use the sRGB EOTF; alpha is unchanged")
-		}
-	}
 	return 0
+}
+
+theme_cli_print_color :: proc(color: alicorn.Color) {
+	rgba := alicorn.color_to_rgba8(color)
+	fmt.printfln("value: srgb({:.7g}, {:.7g}, {:.7g}, alpha={:.7g}) #{:02X}{:02X}{:02X}",
+		color.r, color.g, color.b, color.a, rgba.r, rgba.g, rgba.b)
 }
 
 theme_cli_explain_core_role :: proc(output: theme.Theme_Compile_Output, runtime_theme: alicorn.Style_Theme, input_path, name: string) -> int {
@@ -387,7 +386,7 @@ theme_cli_explain_core_role :: proc(output: theme.Theme_Compile_Output, runtime_
 	}
 	value := runtime_theme.colors[int(runtime_role)]
 	fmt.printfln("role: {:s}", name)
-	fmt.printfln("value: linear-srgb({:.7g}, {:.7g}, {:.7g}, alpha={:.7g})", value.r, value.g, value.b, value.a)
+	theme_cli_print_color(value)
 	binding_index := -1
 	for binding, index in output.debug.core_roles {
 		if binding.role == role { binding_index = index; break }

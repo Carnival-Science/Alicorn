@@ -2990,8 +2990,9 @@ system file drops or arbitrary MIME payloads.
   Translation accumulates through painted descendants in parent-local logical
   units; opacity multiplies through the subtree. A typed surface-color target
   affects only the solid semantic-surface fill command owned by that node.
-  `Color` channels are normalized linear-sRGB, so RGB interpolation is
-  componentwise in linear light; straight alpha remains constant and must equal
+  RGB interpolates componentwise in `Color`'s
+  [sRGB-encoded channels](themes.md#color-and-length-runtime-contract); straight
+  alpha remains constant and must equal
   the currently resolved fill alpha. RGB and alpha must remain in `[0,1]`;
   gradients and non-surface paint are unsupported. Color motion may require
   renderer paint/material upload work and is not a compositor-only guarantee.

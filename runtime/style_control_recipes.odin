@@ -426,15 +426,15 @@ control_part_transform_apply :: proc(
 	if surface == nil || text == nil || border == nil { return }
 	if transform.surface_mix > 0 {
 		target := style_environment_color(rt, environment, transform.surface_role)
-		surface^ = style_color_mix(surface^, target, transform.surface_mix)
+		surface^ = color_mix(surface^, target, transform.surface_mix)
 	}
 	if transform.text_mix > 0 {
 		target := style_environment_color(rt, environment, transform.text_role)
-		text^ = style_color_mix(text^, target, transform.text_mix)
+		text^ = color_mix(text^, target, transform.text_mix)
 	}
 	if transform.border_mix > 0 {
 		target := style_environment_color(rt, environment, transform.border_role)
-		border^ = style_color_mix(border^, target, transform.border_mix)
+		border^ = color_mix(border^, target, transform.border_mix)
 	}
 }
 
@@ -567,7 +567,7 @@ style_text_field_resolve :: proc(
 
 scrollbar_part_transform_apply :: proc(color: Color, transform: Style_Color_Transform, rt: ^Runtime, environment: Style_Environment) -> Color {
 	if transform.mix <= 0 { return color }
-	return style_color_mix(color, style_environment_color(rt, environment, transform.role), transform.mix)
+	return color_mix(color, style_environment_color(rt, environment, transform.role), transform.mix)
 }
 
 style_scrollbar_resolve :: proc(

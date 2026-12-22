@@ -200,7 +200,7 @@ motion_translation :: proc(
 	return alicorn.motion_target_translation(ctx.runtime, handle, target, config, mode, at)
 }
 
-// motion_surface_color retargets a solid semantic-surface fill in linear-sRGB.
+// motion_surface_color retargets a solid semantic-surface fill.
 // The target must preserve the current straight-alpha value. Motion remains a
 // paint property and does not change layout, hit testing, or semantic bounds.
 motion_surface_color :: proc(
@@ -286,14 +286,14 @@ yellow :: Color{1, 1, 0, 1}
 black :: Color{0, 0, 0, 1}
 white :: Color{1, 1, 1, 1}
 
-rgb :: proc(hex: u32) -> Color {
-	return Color{
-		f32((hex >> 16) & 0xff) / 255,
-		f32((hex >> 8) & 0xff) / 255,
-		f32(hex & 0xff) / 255,
-		1,
-	}
-}
+// Colors are sRGB-encoded: ui.rgb(0xC3935B), ui.rgba8(195, 147, 91) and the
+// same color in a theme file all show #C3935B. alicorn.Color has the details.
+rgb :: alicorn.color_rgb
+rgba8 :: alicorn.color_rgba8
+
+color_mix :: alicorn.color_mix
+color_over :: alicorn.color_over
+color_contrast_ratio :: alicorn.color_contrast_ratio
 
 border :: proc(width: f32, color: Color, placement: Stroke_Placement = .Inside) -> Border {
 	return Border{color=color, width=width, placement=placement}

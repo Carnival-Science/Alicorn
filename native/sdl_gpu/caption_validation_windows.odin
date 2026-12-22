@@ -72,7 +72,7 @@ native_caption_capture_case :: proc(
 			if index == 2 && !state.high_contrast {
 				back = win32_color_rgb(232,17,35)
 				ink = win32_color_rgb(255,255,255)
-				if state.caption_pressed == index { back = win32_color_mix(background,back,0.60) }
+				if state.caption_pressed == index { back = alicorn.color_mix(background,back,0.60) }
 			} else if state.high_contrast { back,ink = highlight,highlight_text }
 			else if state.caption_pressed == index { back = pressed }
 		}
@@ -88,7 +88,7 @@ native_caption_capture_case :: proc(
 				if x >= x0 && x < x0+mask.size && y >= y0 && y < y0+mask.size {
 					coverage = f32(mask.pixels[(y-y0)*mask.size+x-x0])/255
 				}
-				expected := win32_color_mix(back,ink,coverage)
+				expected := alicorn.color_mix(back,ink,coverage)
 				channels := [3]f32{expected.r,expected.g,expected.b}
 				for channel in 0..<3 {
 					actual := bytes[len(header)+(y*int(width)+x)*3+channel]

@@ -33,7 +33,7 @@ test_accessibility_appearance_domains_and_color_recipes :: proc(t: ^testing.T) {
 	background := style_theme_color(&rt, theme_id, .Surface)
 	focus := style_environment_color(&rt, environment, .Focus)
 	selection := style_environment_color(&rt, environment, .Selection)
-	testing.expect(t, style_color_contrast_ratio(text_color, background) >= 4.5,
+	testing.expect(t, color_contrast_ratio(text_color, background) >= 4.5,
 		"increased contrast should choose an accessible ink color against the semantic control surface")
 	testing.expect(t, focus != theme.colors[int(Style_Color_Role.Focus)] && focus.a == 1,
 		"increased contrast should strengthen focus/border roles instead of relying on hue")
@@ -47,10 +47,10 @@ test_accessibility_appearance_domains_and_color_recipes :: proc(t: ^testing.T) {
 	slider := style_slider_resolve(&rt, environment, DEFAULT_SLIDER_RECIPE, Slider_Visual_State{})
 	testing.expect(t, checkbox.box.border == focus && checkbox.checked,
 		"high-contrast Checkbox should retain its check glyph and strengthen the checked-state boundary")
-	testing.expect(t, style_color_contrast_ratio(slider.thumb.border, slider.thumb.surface) >= 3,
+	testing.expect(t, color_contrast_ratio(slider.thumb.border, slider.thumb.surface) >= 3,
 		"high-contrast Slider should outline its geometric value marker with a distinct high-contrast boundary")
-	testing.expect(t, style_color_contrast_ratio(button.text, button.surface) >= 4.5 &&
-		style_color_contrast_ratio(button.focus, button.surface) >= 3,
+	testing.expect(t, color_contrast_ratio(button.text, button.surface) >= 4.5 &&
+		color_contrast_ratio(button.focus, button.surface) >= 3,
 		"built-in Button text and focus should meet contrast fallback ratios")
 
 	// Even a custom recipe that points text/focus at a surface role cannot opt
@@ -65,9 +65,9 @@ test_accessibility_appearance_domains_and_color_recipes :: proc(t: ^testing.T) {
 	hostile_button := style_button_resolve(&rt,
 		Style_Environment{theme=hostile_theme_id, accessibility=environment.accessibility, accessibility_set=true},
 		.Default, Button_Visual_State{selected=true})
-	testing.expect(t, hostile_theme_id != 0 && style_color_contrast_ratio(hostile_button.text, hostile_button.surface) >= 4.5 &&
-		style_color_contrast_ratio(hostile_button.focus, hostile_button.surface) >= 3 &&
-		style_color_contrast_ratio(hostile_button.selected_indicator_color, hostile_button.surface) >= 3,
+	testing.expect(t, hostile_theme_id != 0 && color_contrast_ratio(hostile_button.text, hostile_button.surface) >= 4.5 &&
+		color_contrast_ratio(hostile_button.focus, hostile_button.surface) >= 3 &&
+		color_contrast_ratio(hostile_button.selected_indicator_color, hostile_button.surface) >= 3,
 		"custom recipe roles must not bypass text, focus, or selected-indicator contrast fallbacks")
 
 	preferences_environment := DEFAULT_STYLE_ENVIRONMENT

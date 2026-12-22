@@ -23,9 +23,9 @@ def write(path, data):
 
 STYLE_FIXTURE = """
     result.color_tokens = make([]alicorn.Color, 3, allocator)
-    result.color_tokens[0] = alicorn.Color{0.955104589, 0.963987529, 0.990924597, 1}
-    result.color_tokens[1] = alicorn.Color{0.00598105974, 0.0100228256, 0.019606648, 1}
-    result.color_tokens[2] = alicorn.Color{0.116664723, 0.068384856, 0.245866686, 1}
+    result.color_tokens[0] = alicorn.Color{0.980392157, 0.984313725, 0.996078431, 1}
+    result.color_tokens[1] = alicorn.Color{0.0705882353, 0.101960784, 0.149019608, 1}
+    result.color_tokens[2] = alicorn.Color{0.376470588, 0.290196078, 0.533333333, 1}
     result.color_token_provenance = make([]alicorn.Style_Token_Provenance, 3, allocator)
     result.color_token_provenance[0] = alicorn.Style_Token_Provenance{id=1, name="scratchpad.cool.editor_background", alias_target=""}
     result.color_token_provenance[1] = alicorn.Style_Token_Provenance{id=2, name="scratchpad.cool.text", alias_target=""}
@@ -116,36 +116,28 @@ class ThemeContrast(unittest.TestCase):
     def tearDown(self):
         self.directory.cleanup()
 
-    def test_stored_values_round_trip_to_displayed_and_authored_colors(self):
-        self.assertEqual(theme_contrast.stored_to_displayed(0.955104589), 244)
-        self.assertEqual(theme_contrast.stored_to_authored(0.955104589), 250)
-        self.assertEqual(theme_contrast.stored_to_displayed(0.116664723), 30)
-        self.assertEqual(theme_contrast.stored_to_authored(0.116664723), 96)
+    def test_generated_channels_are_the_codes_on_screen(self):
+        self.assertEqual(theme_contrast.to_codes((195 / 255, 147 / 255, 91 / 255)), (195, 147, 91))
+        self.assertEqual(theme_contrast.to_codes((-0.1, 1.2, 0.5)), (0, 255, 128))
 
     def test_contrast_ratio_matches_wcag_reference_values(self):
         self.assertAlmostEqual(theme_contrast.contrast_ratio((0, 0, 0), (255, 255, 255)), 21.0, places=4)
         self.assertAlmostEqual(theme_contrast.contrast_ratio((255, 255, 255), (0, 0, 0)), 21.0, places=4)
 
-    def test_analysis_separates_displayed_from_authored_tokens(self):
-        tokens = theme_contrast.parse_style(self.path)
-        report = theme_contrast.analyse(tokens, "fixture")
-        self.assertEqual(report["displayed"]["background_hex"], "#f4f6fd")
-        self.assertEqual(report["authored"]["background_hex"], "#fafbfe")
-        self.assertEqual(report["displayed"]["text_hex"], "#020305")
+    def test_analysis_reports_each_token_as_displayed(self):
+        report = theme_contrast.analyse(theme_contrast.parse_style(self.path), "fixture")
+        self.assertEqual(report["background_hex"], "#fafbfe")
+        self.assertEqual(report["text_hex"], "#121a26")
         keyword = report["tokens"][0]
         self.assertEqual(keyword["class"], "keyword")
-        self.assertEqual(keyword["displayed_hex"], "#1e113f")
-        self.assertEqual(keyword["authored_hex"], "#604a88")
-        self.assertGreater(keyword["displayed_vs_background"], 15)
-        self.assertLess(keyword["displayed_vs_baseline"], 1.2)
+        self.assertEqual(keyword["hex"], "#604a88")
+        self.assertGreater(keyword["vs_background"], 7)
+        self.assertGreater(keyword["vs_baseline"], 1.2)
 
-    def test_markdown_reports_both_color_spaces(self):
+    def test_markdown_reports_each_token(self):
         report = theme_contrast.analyse(theme_contrast.parse_style(self.path), "fixture")
         document = theme_contrast.markdown([report])
-        self.assertIn("displayed", document)
-        self.assertIn("Authored intent", document)
-        self.assertIn("#1e113f", document)
-        self.assertIn("#604a88", document)
+        self.assertIn("| keyword | `#604a88` |", document)
 
 
 if __name__ == "__main__":

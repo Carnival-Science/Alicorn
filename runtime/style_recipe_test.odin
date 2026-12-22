@@ -43,7 +43,7 @@ test_button_recipe_variants_use_neutral_defaults_and_explicit_primary :: proc(t:
 		"toolbar buttons should use their distinct neutral surface recipe")
 	testing.expect(t, quiet.surface.a == 0 && quiet.text == style_environment_color(&rt, environment, .Muted_Text),
 		"quiet buttons should leave the idle surface transparent and use muted text at rest")
-	testing.expect(t, quiet_hover.text == style_color_mix(quiet.text, style_environment_color(&rt, environment, .Text), 0.45) && quiet_hover.text != quiet.text,
+	testing.expect(t, quiet_hover.text == color_mix(quiet.text, style_environment_color(&rt, environment, .Text), 0.45) && quiet_hover.text != quiet.text,
 		"quiet button text should brighten on hover without adopting a destructive color")
 	testing.expect(t, tab.surface == style_color(&UI{runtime=&rt}, .Subtle_Surface) && tab.text == style_color(&UI{runtime=&rt}, .Text),
 		"selected tabs should use the tab recipe's selected surface and text transforms")
@@ -52,7 +52,7 @@ test_button_recipe_variants_use_neutral_defaults_and_explicit_primary :: proc(t:
 		"the Tab recipe should show its focus indicator only for keyboard focus modality")
 	testing.expect(t, danger.surface.a == 0 && danger.text == style_color(&UI{runtime=&rt}, .Danger),
 		"destructive controls should stay transparent at rest and use the semantic danger color for their glyph")
-	testing.expect(t, danger_hover.surface == style_color_mix(danger.surface, style_color(&UI{runtime=&rt}, .Danger), 0.3) &&
+	testing.expect(t, danger_hover.surface == color_mix(danger.surface, style_color(&UI{runtime=&rt}, .Danger), 0.3) &&
 		danger_hover.text == style_color(&UI{runtime=&rt}, .Accent_Text),
 		"hovering a destructive control should show a muted danger tint with readable contrasting text")
 	testing.expect(t, danger_pressed.surface == style_color(&UI{runtime=&rt}, .Danger),

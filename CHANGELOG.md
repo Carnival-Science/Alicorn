@@ -8,6 +8,15 @@ changelogs.
 
 ### Added
 
+- **Shared color math.** `ui.rgba8` joins `ui.rgb`, and `color_mix`,
+  `color_over`, `color_luminance`, `color_contrast_ratio`, `color_is_dark`,
+  `color_to_linear` and `color_from_linear` replace the private copies the
+  runtime and hosts each had. Contrast counts a translucent foreground as it
+  looks on its background.
+
+- **GPU readbacks check authored colors.** One scene covers theme files,
+  literals, images, gradients and transparency through SDL_GPU and WebGPU.
+
 - **Typed secondary windows.** `ui.window_open` takes the same typed state,
   render and callbacks as `ui.run`, so a second window no longer needs `rawptr`
   `Hosted_Runtime_Config` callbacks. See
@@ -55,6 +64,13 @@ changelogs.
 
 ### Changed
 
+- **Theme file colors show as written.** `#C3935B` in a theme file used to
+  display as `#8B4A1B`, darker and more saturated, while `ui.rgb(0xC3935B)` was
+  right. The theme compiler converted colors to linear light and nothing
+  converted them back. A `Color` is now sRGB-encoded everywhere. Code literals,
+  the built-in theme, images and blending look the same as before. See the
+  [color contract](docs/themes.md#color-and-length-runtime-contract).
+
 - **`ui/webgpu.run` opens the root, like `ui.run`.** It was the one `ui.run`
   variant whose `render` had to open and close its own `.Root`. Remove that pair
   from a `render` passed to `webgpu.run`; one left in place is a hard authoring
@@ -100,6 +116,17 @@ changelogs.
   instead of hashing every byte.
 
 ### Upgrade notes
+
+- **Regenerate compiled themes, then look at your theme files.** Run
+  `theme compile` again for every checked-in generated theme; an old one keeps
+  the darker colors. A theme whose values were lightened to make up for the
+  darkening will now look pale. To keep the look it had, replace each component
+  `c` with `c / 12.92` if `c <= 0.04045`, else `((c + 0.055) / 1.055) ^ 2.4`.
+
+- **Renamed color procedures.** `alicorn.style_color_mix`,
+  `style_color_luminance` and `style_color_contrast_ratio` are now `color_mix`,
+  `color_luminance` and `color_contrast_ratio`. `theme.theme_json_srgb_to_linear`
+  is gone; use `alicorn.color_to_linear`.
 
 - An application that wants the whole stack at startup, as before, calls
   `load_system_fallback_fonts(rt)` (`alicorn:host/fonts`) from `on_initialize`.

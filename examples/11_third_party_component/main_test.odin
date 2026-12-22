@@ -51,10 +51,8 @@ test_third_party_mode_rail_loads_its_shipped_theme_and_preserves_button_semantic
 
 	signal, signal_found := alicorn.style_extension_color(handle.runtime, app.theme_id, app.recipe.signal_role)
 	custom, custom_found := alicorn.style_extension_color(handle.runtime, app.theme_id, app.custom_style.indicator_role)
-	testing.expect(t, signal_found && abs(signal.r-0.05087609) < 0.00001 &&
-		abs(signal.g-0.4769998) < 0.00001 && abs(signal.b-0.67385954) < 0.00001 &&
-		custom_found && abs(custom.r-0.4769998) < 0.00001 &&
-		abs(custom.g-0.19599418) < 0.00001 && abs(custom.b-0.9114075) < 0.00001,
+	testing.expect(t, signal_found && signal == alicorn.Color{0.25, 0.72, 0.84, 1} &&
+		custom_found && custom == alicorn.Color{0.72, 0.48, 0.96, 1},
 		"the shipped theme should bind the component's required signal and one-off purple instance roles")
 
 	balanced_id := mode_rail.semantic_id_for_instance(11, .Balanced)

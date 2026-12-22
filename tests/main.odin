@@ -222,7 +222,7 @@ test_cpu_paint_reference :: proc(state: ^Test_State) {
 		expect(state, error.code == .None && seed_pixels_a == seed_pixels_b, "replaying a generated seed must produce identical RGBA8 output")
 	}
 
-	// Gradient oracle: linear-sRGB interpolation at pixel centers, equal stop
+	// Gradient oracle: sRGB-encoded interpolation at pixel centers, equal stop
 	// alpha, and a field measured from translated bounds rather than the clip.
 	gradient_start := alicorn.Color{0.1, 0.3, 0.7, 0.8}
 	gradient_end := alicorn.Color{0.9, 0.5, 0.2, 0.8}
@@ -248,7 +248,7 @@ test_cpu_paint_reference :: proc(state: ^Test_State) {
 		base := sample*4
 		expect(state, gradient_pixels[base+0] == expected_r && gradient_pixels[base+1] == expected_g &&
 			gradient_pixels[base+2] == expected_b && gradient_pixels[base+3] == expected_a,
-			"horizontal gradient samples must use linear-sRGB channel interpolation and the shared stop alpha")
+			"horizontal gradient samples must use sRGB-encoded channel interpolation and the shared stop alpha")
 	}
 	error = paint_reference.paint_reference_render_gradients(gradient_commands[1:], gradient_bindings[:], 8, 8, {}, gradient_pixels[:])
 	expect(state, error.code == .None, "the CPU reference must render a vertical gradient")

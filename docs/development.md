@@ -309,9 +309,8 @@ Standalone pieces:
 - `python tools/ppm_diff.py --a reference.ppm --b candidate.ppm [--regions ...]`
   prints and optionally writes the diff JSON/markdown; `--fail-on-diff` exits 3.
 - `python tools/theme_contrast.py --theme name=style_generated.odin ...` reports
-  syntax-token contrast in generated style themes for both the authored sRGB
-  intent and the displayed linear-as-sRGB value (see
-  [`themes.md`](themes.md) for the transfer contract).
+  syntax-token contrast in generated style themes, against the editor background
+  and against plain text.
 - `python tools/test_compare_tools.py` covers the PPM parser, region statistics,
   and the contrast math.
 
