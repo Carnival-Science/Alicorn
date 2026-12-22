@@ -649,9 +649,15 @@ reuses the same application callback vocabulary and the shared
 `Hosted_Runtime`, but is a separate package so SDL_GPU consumers of
 `alicorn:ui` do not compile the WebGPU host or require wgpu-native. Keep using
 `ui.run` for the default SDL_GPU host, or use the `hosted_runtime_*` API
-directly when the application owns its window and event loop. See
-[Host-owned UI loops](hosted-runtime.md) and the
-[WebGPU status page](webgpu-migration.md).
+directly when the application owns its window and event loop. By default the
+native host initializes only the platform primary backend (Windows D3D12 with a
+lazy Vulkan fallback, macOS Metal, Linux Vulkan with a lazy GL fallback) and
+requests `maxNonSamplerBindings = 16_384`; `webgpu.run` also accepts an optional
+`webgpu_memory: alicorn.WebGPU_Memory_Config` argument and
+`Hosted_Runtime_Config.webgpu_memory` carries the same config. See
+[Host-owned UI loops](hosted-runtime.md), the
+[WebGPU status page](webgpu-migration.md), and the
+[#292 P1 validation record](validation/issue-292-wgpu-limits-2026-12-08.md).
 
 ### Host-owned SDL_GPU presentation
 
