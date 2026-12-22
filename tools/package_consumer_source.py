@@ -342,7 +342,7 @@ def build_consumer_archive(root: pathlib.Path, revision: str, output: pathlib.Pa
             "retainedTestPackage": "testui",
             "excludedTestSources": {
                 "pattern": "*_test.odin",
-                "requiredCompilerSupport": ["native/sdl_gpu/text_input_test.odin", "tests/paint_reference/paint_reference.odin"],
+                "requiredCompilerSupport": ["native/sdl_gpu/text_input_test.odin", "tests/paint_reference/paint_reference.odin", "tests/fixtures/rounded_clip_scene/scene.odin"],
                 "includedAuthoringExampleTests": included_authoring_tests,
             },
             "unicodeCompileData": "Only files loaded by production Runa sources",
@@ -352,7 +352,7 @@ def build_consumer_archive(root: pathlib.Path, revision: str, output: pathlib.Pa
                 "skill": AUTHORING_SKILL if AUTHORING_SKILL in files else None,
                 "componentGuide": COMPONENT_AUTHORING_GUIDE if COMPONENT_AUTHORING_GUIDE in files else None,
             },
-            "excludedMaintainerTrees": ["benchmarks", "docs/benchmarks", "docs/research", "docs/validation", "tests except paint_reference/paint_reference.odin"],
+            "excludedMaintainerTrees": ["benchmarks", "docs/benchmarks", "docs/research", "docs/validation", "tests except requiredCompilerSupport"],
             "omittedDocumentationLinks": "Links to source not included in this archive are rewritten to the exact source revision on GitHub",
         },
     }
