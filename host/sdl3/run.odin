@@ -810,6 +810,7 @@ sdl3_webgpu_run :: proc(
 		return .Presenter_Failure
 	}
 	defer sdl3_diagnostics_destroy(&diagnostics)
+	diagnostics.windows = &window_manager
 	state.application = &application
 	defer sdl3_webgpu_run_destroy_application(&application, &state)
 	defer sdl3_webgpu_run_destroy_windows(rawptr(&state))

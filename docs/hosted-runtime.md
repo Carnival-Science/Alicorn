@@ -864,6 +864,9 @@ breadcrumbs, `--capture-after=SECONDS` enables an automatic capture,
 `--capture-dir`, captures use SDL's preference path for `Alicorn / Alicorn
 Diagnostics`. A bundle contains `diagnostics.json`, `inspector.txt`,
 `timeline.json`, `screenshot.ppm`, and `windows.json`.
+When a second window is open, `windows.json` describes both, and the bundle adds
+`secondary-inspector.txt` and `secondary-screenshot.ppm`. The hosted path does
+not write `secondary-timeline.json`.
 
 Backend identity is always reported. The hosted path records
 `"gpu_driver": "webgpu/<backend>"`, a `backend` object with the wgpu backend,

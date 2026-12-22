@@ -1,5 +1,6 @@
 ﻿package diagnostics
 
+import "core:encoding/json"
 import "core:os"
 import "core:strings"
 import "core:testing"
@@ -225,3 +226,39 @@ probe_begin :: proc(data: rawptr) -> bool {
 
 probe_end :: proc(_data: rawptr) {}
 
+@(test)
+test_windows_json_describes_the_second_window :: proc(t: ^testing.T) {
+	root, dir_err := os.make_directory_temp("", "alicorn-shared-windows-*", context.temp_allocator)
+	if dir_err != nil {
+		testing.expect(t, false, "temporary diagnostics directory could not be created")
+		return
+	}
+	defer _ = os.remove_all(root)
+	primary_rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&primary_rt)
+	secondary_rt := alicorn.new_runtime(alicorn.Rect{0, 0, 160, 120})
+	defer alicorn.destroy_runtime(&secondary_rt)
+	primary := Report{window=Window_Info{id=3, logical_width=320, logical_height=200}, rt=&primary_rt}
+	secondary := Report{window=Window_Info{id=7, logical_width=160, logical_height=120, focused=true}, rt=&secondary_rt}
+	path := path_join(root, "windows.json")
+
+	Window_Entry :: struct { sdl_window_id: u32, logical_width: int, focused: bool }
+	Windows :: struct { primary: Window_Entry, secondary: Maybe(Window_Entry) }
+	read :: proc(t: ^testing.T, path: string) -> (windows: Windows) {
+		data, read_err := os.read_entire_file(path, context.temp_allocator)
+		testing.expect(t, read_err == nil, "windows.json is written")
+		testing.expect_value(t, json.unmarshal(data, &windows, allocator=context.temp_allocator), nil)
+		return
+	}
+
+	testing.expect(t, write_windows_json(path, primary, &secondary))
+	both := read(t, path)
+	testing.expect_value(t, both.primary, Window_Entry{3, 320, false})
+	child, has_child := both.secondary.?
+	testing.expect(t, has_child, "an open second window is listed")
+	testing.expect_value(t, child, Window_Entry{7, 160, true})
+
+	testing.expect(t, write_windows_json(path, primary))
+	_, has_child = read(t, path).secondary.?
+	testing.expect(t, !has_child, "without a second window the entry is null")
+}

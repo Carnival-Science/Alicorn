@@ -44,6 +44,12 @@ Window_Info :: struct {
 	pixel_height:         int,
 	pixel_density:        f32,
 	display_scale:        f32,
+	// The remaining fields appear only in windows.json.
+	id:                   u32,
+	position:             [2]i32,
+	focused:              bool,
+	mouse_focused:        bool,
+	always_on_top:        bool,
 }
 
 // Counters holds the renderer-neutral counters the reference SDL_GPU host has
@@ -642,25 +648,40 @@ json_escape :: proc(value: string) -> string {
 	return clone
 }
 
-// write_windows_json records the primary host window beside a capture. It
-// mirrors the reference host's windows.json inventory with one entry and a null
-// secondary window.
-write_windows_json :: proc(path: string, report: Report) -> bool {
-	if report.rt == nil { return false }
-	rt := report.rt
+// write_windows_json records the host's windows beside a capture, in the shape
+// of the reference host's windows.json. secondary is nil when no other window
+// is open.
+write_windows_json :: proc(path: string, primary: Report, secondary: ^Report = nil) -> bool {
+	if primary.rt == nil { return false }
 	builder, err := strings.builder_make()
 	if err != nil { return false }
 	defer strings.builder_destroy(&builder)
-	fmt.sbprintf(&builder, `{{
+	strings.write_string(&builder, `{
   "schema": 1,
   "kind": "alicorn-native-window-diagnostics",
-  "primary": {{
-    "sdl_window_id": 0,
-    "sdl_position_x": 0,
-    "sdl_position_y": 0,
-    "focused": true,
-    "mouse_focused": true,
-    "always_on_top": false,
+  "primary": `)
+	windows_json_append(&builder, primary)
+	strings.write_string(&builder, `,
+  "secondary": `)
+	if secondary != nil && secondary.rt != nil {
+		windows_json_append(&builder, secondary^)
+	} else {
+		strings.write_string(&builder, "null")
+	}
+	strings.write_string(&builder, "\n}\n")
+	return os.write_entire_file(path, strings.to_string(builder)) == nil
+}
+
+@(private)
+windows_json_append :: proc(builder: ^strings.Builder, report: Report) {
+	rt, window := report.rt, report.window
+	fmt.sbprintf(builder, `{{
+    "sdl_window_id": %d,
+    "sdl_position_x": %d,
+    "sdl_position_y": %d,
+    "focused": %t,
+    "mouse_focused": %t,
+    "always_on_top": %t,
     "logical_width": %d,
     "logical_height": %d,
     "window_logical_height": %d,
@@ -679,15 +700,11 @@ write_windows_json :: proc(path: string, report: Report) -> bool {
       "submitted_revision": %d
     }},
     "backend": {{"name": "%s", "detail": "%s"}}
-  }},
-  "secondary": null
-}}
-`, report.window.logical_width, report.window.logical_height, report.window.window_logical_height,
-		report.window.pixel_width, report.window.pixel_height, report.window.pixel_density,
-		report.window.display_scale,
+  }}`, window.id, window.position.x, window.position.y, window.focused, window.mouse_focused, window.always_on_top,
+		window.logical_width, window.logical_height, window.window_logical_height,
+		window.pixel_width, window.pixel_height, window.pixel_density, window.display_scale,
 		rt.viewport.x, rt.viewport.y, rt.viewport.w, rt.viewport.h,
 		len(rt.nodes), len(rt.display), u64(rt.focused), rt.stats.gpu_submits,
 		alicorn.frame_needs_submission(rt), rt.presentation_revision, rt.submitted_revision,
 		json_escape(report.backend.name), json_escape(report.backend.detail))
-	return os.write_entire_file(path, strings.to_string(builder)) == nil
 }

@@ -5,6 +5,7 @@ package sdl3_host
 // this file supplies SDL keys, the WebGPU backend identity and renderer
 // counters, the SDL preference path, and the hosted paint target.
 
+import "core:c"
 import "core:fmt"
 import "core:mem"
 import "core:os"
@@ -36,6 +37,7 @@ SDL3_Diagnostics :: struct {
 	debug_bounds:         bool,
 	backend:              diag.Backend_Info,
 	application:          ^SDL3_WebGPU_Application,
+	windows:              ^SDL3_WebGPU_Window_Manager,
 	breadcrumbs:          ^diag.Breadcrumb_Recorder,
 	last_timing_serial:   u64,
 	event_pump_ns_this_loop: u64,
@@ -491,15 +493,7 @@ sdl3_diagnostics_capture :: proc(diagnostics: ^SDL3_Diagnostics, failure_reason:
 	report := diag.Report{
 		window_role="primary",
 		backend=diagnostics.backend,
-		window=diag.Window_Info{
-			logical_width=application.last_logical_width,
-			logical_height=application.last_logical_height,
-			window_logical_height=application.last_logical_height,
-			pixel_width=application.last_pixel_width,
-			pixel_height=application.last_pixel_height,
-			pixel_density=application.pixel_density,
-			display_scale=application.display_scale,
-		},
+		window=sdl3_diagnostics_window_info(application),
 		timing=&diagnostics.timing,
 		telemetry=&diagnostics.telemetry,
 		rt=rt,
@@ -511,8 +505,16 @@ sdl3_diagnostics_capture :: proc(diagnostics: ^SDL3_Diagnostics, failure_reason:
 	if !diag.write_capture(&diagnostics.options, diagnostics.started, report, &diagnostics.recorder) {
 		return false
 	}
+	secondary: diag.Report
+	child: ^SDL3_WebGPU_Application
+	if diagnostics.windows != nil && diagnostics.windows.child != nil && !diagnostics.windows.pending_close {
+		child = &diagnostics.windows.child.application
+		if child_rt, child_status := alicorn.hosted_runtime_borrow(&child.hosted); child_status == .Ok {
+			secondary = diag.Report{window_role="secondary", backend=diagnostics.backend, window=sdl3_diagnostics_window_info(child), rt=child_rt}
+		}
+	}
 	windows_path := fmt.tprintf("%s/windows.json", diagnostics.options.last_capture_dir)
-	if diag.write_windows_json(windows_path, report) {
+	if diag.write_windows_json(windows_path, report, &secondary) {
 		fmt.println("alicorn_diagnostics", "windows", windows_path)
 	} else {
 		fmt.println("alicorn_diagnostics", "windows_failed", windows_path)
@@ -523,8 +525,47 @@ sdl3_diagnostics_capture :: proc(diagnostics: ^SDL3_Diagnostics, failure_reason:
 	} else {
 		fmt.println("alicorn_diagnostics", "screenshot_failed", screenshot_path)
 	}
+	if secondary.rt != nil { sdl3_diagnostics_capture_secondary(diagnostics.options.last_capture_dir, child, secondary.rt) }
 	if len(failure_reason) > 0 {
 		fmt.println("alicorn_diagnostics", "capture_on_failure", failure_reason)
 	}
 	return true
+}
+
+@(private)
+sdl3_diagnostics_window_info :: proc(application: ^SDL3_WebGPU_Application) -> diag.Window_Info {
+	info := diag.Window_Info{
+		logical_width=application.last_logical_width,
+		logical_height=application.last_logical_height,
+		window_logical_height=application.last_logical_height,
+		pixel_width=application.last_pixel_width,
+		pixel_height=application.last_pixel_height,
+		pixel_density=application.pixel_density,
+		display_scale=application.display_scale,
+	}
+	if application.window == nil { return info }
+	flags := sdl3.GetWindowFlags(application.window)
+	x, y: c.int
+	_ = sdl3.GetWindowPosition(application.window, &x, &y)
+	info.id = u32(sdl3.GetWindowID(application.window))
+	info.position = {i32(x), i32(y)}
+	info.focused = .INPUT_FOCUS in flags
+	info.mouse_focused = sdl3.GetMouseFocus() == application.window
+	info.always_on_top = .ALWAYS_ON_TOP in flags
+	return info
+}
+
+// The second window has its own Runtime, so the primary's node tree and picture
+// say nothing about it.
+@(private)
+sdl3_diagnostics_capture_secondary :: proc(bundle_dir: string, child: ^SDL3_WebGPU_Application, rt: ^alicorn.Runtime) {
+	inspection := alicorn.inspect(rt)
+	defer delete(inspection)
+	inspection_path := fmt.tprintf("%s/secondary-inspector.txt", bundle_dir)
+	if os.write_entire_file(inspection_path, inspection) != nil {
+		fmt.println("alicorn_diagnostics", "secondary_inspector_failed", inspection_path)
+	}
+	screenshot_path := fmt.tprintf("%s/secondary-screenshot.ppm", bundle_dir)
+	captured := presentation_host.hosted_surface_presenter_capture_ppm(&child.presenter, screenshot_path)
+	fmt.println("alicorn_diagnostics", "secondary_screenshot" if captured else "secondary_screenshot_failed", screenshot_path)
 }

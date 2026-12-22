@@ -162,6 +162,10 @@ changelogs.
 
 ### Fixed
 
+- **WebGPU captures include the second window.** `windows.json` now describes
+  it, with real window ids, positions and focus, and the bundle adds its
+  inspector text and screenshot. Before, the entry was always `null`.
+
 - **A label that may shrink grows back with its text.** Text with a
   `compress_weight` in a row kept the width it had before its text changed, so a
   longer value was cut off beside free space.
