@@ -77,6 +77,8 @@ CONSUMER_FILES = {
     "docs/webgpu-migration.md",
     "native/sdl_gpu/text_input_test.odin",
     "tests/paint_reference/paint_reference.odin",
+    # The native renderer's compiled validation entry imports this shared scene.
+    "tests/fixtures/rounded_clip_scene/scene.odin",
     "third_party/windows_caption/LICENSE",
     "tools/accesskit.sh",
     "tools/app_tools.ps1",
