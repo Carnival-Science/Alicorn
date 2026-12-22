@@ -63,6 +63,10 @@ jobs:
         shell: sh
         run: sh tools/validate_blending.sh
 
+      - name: Validate text and color through SDL_GPU and WebGPU Metal readback
+        shell: sh
+        run: sh tools/validate_text_specimen.sh
+
       - name: Build WebGPU feasibility fixture and smoke Metal readback plus surface resize
         shell: sh
         run: |

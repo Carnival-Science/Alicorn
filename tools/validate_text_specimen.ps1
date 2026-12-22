@@ -1,13 +1,14 @@
-param([string]$Odin, [string]$CaptureDirectory)
+param([string]$Odin, [string]$CaptureDirectory, [ValidateSet('all', 'sdl_gpu')][string]$Backend = 'all')
 # Reads the shared text scene back through SDL_GPU and WebGPU at 100, 125, 150
-# and 200%. -CaptureDirectory also writes the pictures as PPM files.
+# and 200%, and the shared color scene through WebGPU. -CaptureDirectory also
+# writes the pictures as PPM files. -Backend sdl_gpu needs no wgpu-native.
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\common.ps1"
 $Odin = Resolve-AlicornOdin -Requested $Odin
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 Push-Location $RepoRoot
 try {
-    if ($env:OS -ne 'Windows_NT') { throw 'Use tools/validate_overflow_m5b.sh on macOS and Linux.' }
+    if ($env:OS -ne 'Windows_NT') { throw 'Use tools/validate_text_specimen.sh on macOS and Linux.' }
     New-Item -ItemType Directory -Force out | Out-Null
     $Captures = ''
     if (-not [string]::IsNullOrWhiteSpace($CaptureDirectory)) {
@@ -21,10 +22,11 @@ try {
     Copy-Item -LiteralPath $SDL3 -Destination out\SDL3.dll -Force
     if ($Captures) { & .\out\alicorn_text_specimen.exe $Captures } else { & .\out\alicorn_text_specimen.exe }
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    if ($Backend -eq 'sdl_gpu') { exit 0 }
     $CaptureDefine = @()
     if ($Captures) { $CaptureDefine = @("-define:TEXT_SPECIMEN_DIR=`"$Captures`"") }
     & $Odin test renderer\webgpu "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) `
-        -define:ODIN_TEST_NAMES=webgpu_renderer.test_text_specimen_webgpu_pixels @CaptureDefine -out:out\alicorn_text_specimen_webgpu.exe
+        -define:ODIN_TEST_NAMES=webgpu_renderer.test_text_specimen_webgpu_pixels,webgpu_renderer.test_color_reference_webgpu_pixels @CaptureDefine -out:out\alicorn_text_specimen_webgpu.exe
     exit $LASTEXITCODE
 }
 finally { Pop-Location }

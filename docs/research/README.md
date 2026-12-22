@@ -47,7 +47,7 @@ question.
 | [#297 context-menu semantics](issue-297-context-menu-semantics.md) | GO. |
 | [#279 slider accessibility actions](issue-279-built-in-slider-accessibility.md) | GO. |
 | [#274 typography](issue-274-typography.md) | GO. Font families, italics and a display role. |
-| [Text rendering quality](text-rendering-quality.md) | Keep the pipeline. Eleven issues ranked, one fixed; the weight of light text needs a decision. |
+| [Text rendering quality](text-rendering-quality.md) | Keep the pipeline. Eleven issues ranked, four fixed; the weight of light text waits for a comparison in Scratchpad. |
 | [Color emoji](emoji-support.md) | GO as the optional `alicorn:emoji` package. |
 | [#220–#242 interaction primitives](issue-220-239-public-interaction-primitives.md) | GO. |
 | [#222 and #224 transient popups](issue-222-transient-popup-policy.md) | GO, bounded. |

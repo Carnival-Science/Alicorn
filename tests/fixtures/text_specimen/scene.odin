@@ -3,7 +3,9 @@
 // light, and the controls that centre a label.
 //
 // check_pixels compares a readback with the glyph masks composited on the CPU
-// at integer pixels, so both backends are held to the same picture.
+// at integer pixels, so both backends are held to the same picture. Two
+// backends can agree on a poor picture, so check_x_heights and check_moved
+// measure the readback itself.
 package text_specimen
 
 import alicorn "../../../runtime"
@@ -37,7 +39,8 @@ palettes :: proc() -> [2]Palette {
 	}
 }
 
-build :: proc(rt: ^alicorn.Runtime) -> bool {
+build :: proc(rt: ^alicorn.Runtime, scale: f32) -> bool {
+	rt.presentation_scale_x, rt.presentation_scale_y = scale, scale
 	if !alicorn.text_engine_load_default_fonts(rt) { return false }
 	alicorn.invalidate_root(rt, "text specimen scene")
 	ui, active := alicorn.begin_frame(rt)
@@ -142,6 +145,78 @@ check_pixels :: proc(
 	// A scene that drew no glyphs would match trivially.
 	if covered == 0 { failed += 1 }
 	fmt.printfln("text_specimen %s scale=%.2f glyph_pixels=%d worst=%d failed=%d", backend, scale, covered, worst, failed)
+	return
+}
+
+// The bundled faces' x-height, in ems.
+X_HEIGHT :: 0.496
+
+// check_x_heights measures the first "m" of every sample in a readback. A
+// letter may lose at most three eighths of a pixel to the grid while its
+// x-height is under ten pixels, and half a pixel above that.
+check_x_heights :: proc(
+	backend: string, rt: ^alicorn.Runtime, commands: []alicorn.Paint_Command, scale: f32,
+	background, pixels: []u8, stride, background_stride: int,
+) -> (failed: int) {
+	checked := 0
+	for command in commands {
+		paint, is_text := command.payload.(alicorn.Text_Paint)
+		if !is_text { continue }
+		run, found := alicorn.paint_text_run_resolve(rt, paint.run)
+		if !found || run.value != SAMPLE { continue }
+		glyph := run.glyphs[strings.index(SAMPLE, "m")]
+		left := int(math.floor((command.bounds.x+glyph.x)*scale))
+		right := int(math.ceil((command.bounds.x+glyph.x+glyph.x_advance)*scale))
+		baseline := int(cpu_renderer.Snap_Text_Y((command.bounds.y+glyph.y)*scale))
+		contrast := abs(paint.color.r-f32(background[baseline*background_stride+left*4])/255)
+		rows := 0
+		for y := baseline-1; y >= 0; y -= 1 {
+			peak := 0
+			for x in left..<right {
+				peak = max(peak, abs(int(pixels[y*stride+x*4])-int(background[y*background_stride+x*4])))
+			}
+			if f32(peak) < contrast*255/8 { break }
+			rows += 1
+		}
+		want := X_HEIGHT*run.size*scale
+		checked += 1
+		if f32(rows) < want-(0.375 if want < 10 else 0.5)-0.001 || f32(rows) > want+0.75 {
+			failed += 1
+			fmt.printfln("text_specimen %s scale=%.2f %v %.0f px: x-height %d rows, font asks %.2f", backend, scale, run.font, run.size, rows, want)
+		}
+	}
+	if checked != len(sizes)*4 { failed += 1 }
+	fmt.printfln("text_specimen %s scale=%.2f x_heights=%d failed=%d", backend, scale, checked, failed)
+	return
+}
+
+// move leaves the whole scene resting one logical pixel right and down, which
+// is a fraction of a device pixel at 125% and 150%.
+move :: proc(rt: ^alicorn.Runtime) -> bool {
+	if alicorn.motion_clock_set_time(rt, alicorn.Motion_Time(0)) != .Ok { return false }
+	target := alicorn.Motion_Target{translation={1, 1}, has_translation=true, clip_policy=.Follow_Visual}
+	if alicorn.motion_apply_intent(rt, rt.top_level[0], target, .Snap) != .Ok { return false }
+	ui, ready := alicorn.begin_presentation_frame(rt)
+	if !ready { return false }
+	alicorn.end_presentation_frame(&ui)
+	return true
+}
+
+// check_moved returns how many pixels of a moved readback differ from the still
+// one shifted by whole device pixels.
+check_moved :: proc(backend: string, scale: f32, still, moved: []u8, stride, size: int) -> (failed: int) {
+	shift := int(math.floor(scale+0.5))
+	for y in 0..<size-shift {
+		for x in 0..<size-shift {
+			for channel in 0..<3 {
+				if abs(int(moved[(y+shift)*stride+(x+shift)*4+channel])-int(still[y*stride+x*4+channel])) > TOLERANCE {
+					failed += 1
+					break
+				}
+			}
+		}
+	}
+	fmt.printfln("text_specimen %s scale=%.2f moved failed=%d", backend, scale, failed)
 	return
 }
 

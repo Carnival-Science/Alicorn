@@ -13,13 +13,11 @@ alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAGS" \
   build native/rounded_clip_validation_entry "-collection:alicorn=$REPO_ROOT" -out:out/overflow-m5b/rounded_sdl
 ./out/overflow-m5b/rounded_sdl
 
-alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAGS" \
-  build native/text_specimen_validation_entry "-collection:alicorn=$REPO_ROOT" -out:out/overflow-m5b/text_specimen
-./out/overflow-m5b/text_specimen
+sh "$SCRIPT_DIR/validate_text_specimen.sh" --odin "$ODIN"
 
 alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAGS" \
   test renderer/webgpu "-collection:alicorn=$REPO_ROOT" \
-  -define:ODIN_TEST_NAMES=webgpu_renderer.test_rounded_clip_webgpu_pixels,webgpu_renderer.test_color_reference_webgpu_pixels,webgpu_renderer.test_text_specimen_webgpu_pixels -out:out/overflow-m5b/rounded_webgpu
+  -define:ODIN_TEST_NAMES=webgpu_renderer.test_rounded_clip_webgpu_pixels -out:out/overflow-m5b/rounded_webgpu
 
 alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAGS" \
   build native/sdl_gpu_entry "-collection:alicorn=$REPO_ROOT" -out:out/overflow-m5b/native_contract

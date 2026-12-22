@@ -18,7 +18,7 @@ test_text_specimen_webgpu_pixels :: proc(t: ^testing.T) {
 		stride := ((size*4+255)/256)*256
 		rt := alicorn.new_runtime({0, 0, text_specimen.SIZE, text_specimen.SIZE})
 		defer alicorn.destroy_runtime(&rt)
-		if !testing.expect(t, text_specimen.build(&rt), "the text scene must build") { return }
+		if !testing.expect(t, text_specimen.build(&rt, scale), "the text scene must build") { return }
 		display, display_ok := alicorn.paint_display_list(&rt)
 		if !testing.expect(t, display_ok, "the text scene must publish paint") { return }
 		without_text := display
@@ -32,5 +32,14 @@ test_text_specimen_webgpu_pixels :: proc(t: ^testing.T) {
 		testing.expect(t, text_specimen.write_capture(TEXT_SPECIMEN_DIR, "webgpu", scale, pixels, int(stride), int(size)))
 		testing.expect_value(t, text_specimen.check_pixels("webgpu", &rt, display.commands, scale,
 			background, pixels, int(stride), int(stride), int(size)), 0)
+		testing.expect_value(t, text_specimen.check_x_heights("webgpu", &rt, display.commands, scale,
+			background, pixels, int(stride), int(stride)), 0)
+		if !testing.expect(t, text_specimen.move(&rt), "the text scene must move") { return }
+		moved_display, moved_ok := alicorn.paint_display_list(&rt)
+		if !testing.expect(t, moved_ok, "the moved scene must publish paint") { return }
+		moved := webgpu_test_render(t, &gpu, &rt, moved_display, size, stride, scale)
+		defer delete(moved)
+		if len(moved) == 0 { return }
+		testing.expect_value(t, text_specimen.check_moved("webgpu", scale, pixels, moved, int(stride), int(size)), 0)
 	}
 }

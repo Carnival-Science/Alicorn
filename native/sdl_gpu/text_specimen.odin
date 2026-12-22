@@ -30,7 +30,7 @@ text_specimen_scale :: proc(device: ^sdl3.GPUDevice, scale: f32, directory: stri
 	download := sdl3.CreateGPUTransferBuffer(device, sdl3.GPUTransferBufferCreateInfo{usage=.DOWNLOAD, size=size*size*4})
 	if download == nil { return false }
 	defer sdl3.ReleaseGPUTransferBuffer(device, download)
-	if !text_specimen.build(&rt) { return false }
+	if !text_specimen.build(&rt, scale) { return false }
 	display, display_ok := alicorn.paint_display_list(&rt)
 	if !display_ok { return false }
 	background := make([]u8, size*size*4)
@@ -42,8 +42,15 @@ text_specimen_scale :: proc(device: ^sdl3.GPUDevice, scale: f32, directory: stri
 	if !blend_validation_readback(&renderers, target, download, no_text, scale, {0, 0, 0, 1}, background, size) { return false }
 	if !blend_validation_readback(&renderers, target, download, display.commands, scale, {0, 0, 0, 1}, pixels, size) { return false }
 	if !text_specimen.write_capture(directory, "sdl_gpu", scale, pixels, int(size)*4, int(size)) { return false }
-	return text_specimen.check_pixels("sdl_gpu", &rt, display.commands, scale,
-		background, pixels, int(size)*4, int(size)*4, int(size)) == 0
+	stride := int(size)*4
+	failed := text_specimen.check_pixels("sdl_gpu", &rt, display.commands, scale, background, pixels, stride, stride, int(size))
+	failed += text_specimen.check_x_heights("sdl_gpu", &rt, display.commands, scale, background, pixels, stride, stride)
+	if !text_specimen.move(&rt) { return false }
+	display, display_ok = alicorn.paint_display_list(&rt)
+	if !display_ok { return false }
+	moved := background
+	if !blend_validation_readback(&renderers, target, download, display.commands, scale, {0, 0, 0, 1}, moved, size) { return false }
+	return failed+text_specimen.check_moved("sdl_gpu", scale, pixels, moved, stride, int(size)) == 0
 }
 
 RunTextSpecimen :: proc(directory: string) {

@@ -1,9 +1,13 @@
 # Text rendering quality
 
 **Date:** 2026-12-22. **Decision: keep the pipeline, fix the parts below in
-order.** One defect is fixed with this record: combining marks moved the wrong
-way. Everything else is a recommendation. Step 5, the weight of light text on
-dark, changes the look of every dark theme and needs a maintainer's choice.
+order.** Findings 1 to 4 are fixed for v0.2.7: combining marks, the baseline of
+lines with fallback glyphs, small sizes, and text that rests between pixels. The
+weight of light text on dark (step 5) stays as it is until the options have been
+compared in Scratchpad. The rest is recommended.
+
+The findings describe the state before the fixes. [Results](#results) has what
+changed.
 
 SDL_GPU and WebGPU draw identical text. The remaining problems are in layout,
 hinting and coverage, which both share, so each fix lands on both backends.
@@ -15,15 +19,22 @@ hinting and coverage, which both share, so each fix lands on both backends.
 dark on light (`#1A1C20` on `#FFFFFF`), plus a button and a text field at 12, 13
 and 16 px. It runs at 100%, 125%, 150% and 200%. Each backend reads its pixels
 back and compares them with the same scene composited on the CPU, allowing 2
-codes of 255 per channel.
+codes of 255 per channel. That proves the backends agree. Two more checks look at
+quality: every x-height has its expected number of rows, and the scene moved by
+one logical pixel equals the still one moved by whole device pixels.
 
 ```powershell
 .\tools\validate_text_specimen.ps1 -CaptureDirectory out\specimen
 ```
 
-It takes about ten seconds and writes PPM captures. Moving the text by one
-logical pixel makes it fail at every scale, so it does detect placement errors.
-On macOS and Linux, `tools/validate_overflow_m5b.sh` includes the scene.
+It takes about ten seconds and writes PPM captures. The checks do fail when they
+should: with the old rounding, 11, 13 and 15 px fail at 100% and 12 px at 125%;
+without the resting-position fix, 71,650 pixels differ at 125% and 105,893 at 150%.
+
+The scene is part of the regression checks, next to the color reference scene.
+`tools/validate_text_specimen.sh` runs both on macOS and Linux. Hosted CI runs
+SDL_GPU on Windows, and both backends on macOS (Metal) and Linux (software
+Vulkan).
 
 The numbers below come from Windows 10, Direct3D 12. Terms used:
 
@@ -39,7 +50,7 @@ two are references, not targets, and they disagree with each other on step 5.
 
 ![Text at 11, 13, 15 and 16 px, 100% scale, enlarged three times](assets/text-rendering-2026-12-22.png)
 
-*11, 13, 15 and 16 px at 100%, enlarged three times. Left: Alicorn today.
+*11, 13, 15 and 16 px at 100%, enlarged three times. Left: Alicorn before step 3.
 Middle: a prototype of steps 3 and 6. Right: Chromium.*
 
 Severity: **high** is wrong or plainly visible in ordinary use, **medium** is
@@ -48,9 +59,9 @@ visible at common sizes or in common situations, **low** is small or rare.
 | # | Issue | Severity | Backend | Scale |
 | --- | --- | --- | --- | --- |
 | 1 | Combining marks moved down instead of up. **Fixed.** | High | Both | All |
-| 2 | A fallback glyph moves the baseline of its line | High | Both | All |
-| 3 | x-height rounds down at 11, 13 and 15 px | High | Both | 100%; 12 px at 125% |
-| 4 | Text under a fractional translation blurs | Medium | Both | 125%, 150% |
+| 2 | A fallback glyph moves the baseline of its line. **Fixed.** | High | Both | All |
+| 3 | x-height rounds down at 11, 13 and 15 px. **Fixed.** | High | Both | 100%; 12 px at 125% |
+| 4 | Text under a fractional translation blurs. **Fixed at rest.** | Medium | Both | 125%, 150% |
 | 5 | Light text on dark is thinner than Chromium's | Medium, a look decision | Both | All, most at 100% |
 | 6 | Glyph coverage is about 5% off the exact shape | Medium | Both | All, most at 100% |
 | 7 | Digits have different widths and cannot be made equal | Medium | Both | All |
@@ -146,6 +157,65 @@ at 2 a 41.6 px line, so the text clips.
 letters. 日 at 13 px in Noto Sans JP shrinks 5%. At 16 px and above the change is
 at most 1%.
 
+## Results
+
+**Line box (finding 2).** The primary face sets the height and baseline of every
+line. "Open", "Open →" and an emoji-only line are now all 20.80 px high at 16 px,
+with the same baseline. Fallback ink can reach outside that box, so three rules
+keep it readable:
+
+- Ink bounds stay available and are used to find cut text and overlaps.
+- Where fallback ink would touch the next line, the upper line gets just enough
+  extra height.
+- Text that fits its box is clipped at the sides only, so tall marks are painted.
+
+Measured with the Windows fonts, in percent of the font size beyond the bundled
+face's box:
+
+| Script | Above | Below | Line pitch at 16 px |
+| --- | ---: | ---: | ---: |
+| Chinese, Japanese, Korean, Thai, Khmer, Tamil, Hebrew, emoji, arrows | 0 | 0 | 20.80 |
+| Vietnamese with two accents | 4.7 | 0 | 20.80 |
+| Hindi with stacked marks | 9.5 | 0 | 20.80 |
+| Arabic, fully marked | 14.7 | 0 | 22.22 |
+| Burmese | 5.2 | 15.9 | 24.17 |
+
+**Small sizes (finding 3).** The x-height is 6, 7 and 8 px at 11, 13 and 15 px.
+It never falls as the size grows from 6 to 48 px, and widths are unchanged.
+Capitals grow with a raised x-height. From 20 device pixels up nothing changes.
+
+**Resting position (finding 4).** A finished translation or a drag preview is
+painted at the nearest whole device pixel. Everything that moves together is
+shifted by the same amount. Layout keeps its fractional coordinates, and a moving
+translation is not rounded.
+
+### Scratchpad, before and after
+
+Scratchpad `0ab87ed`, built twice with no change to its own sizes, SDL_GPU on
+Windows. "Before" is Alicorn `e851360`. The display scale was set in the capture
+build, so only the scale differs from a real monitor.
+
+![Scratchpad's address field, status bar and settings, enlarged three times](assets/text-rendering-scratchpad-2026-12-22.png)
+
+*Left: before. Right: after. From the top: address field at 100% and at 125%,
+status bar at 100%, settings navigation at 100%.*
+
+| Scale | What changes |
+| --- | --- |
+| 100% | Status bar (13 px) and settings navigation (15 px): lowercase one row higher. Address field (12 px): only tall letters such as `b` and `l`, one row higher |
+| 125% | Address field: lowercase one row higher, drawn at 15 device pixels |
+| 150% | Nothing |
+| 200% | Nothing |
+
+Nothing moved: only the tops of letters differ. The editor (16 px), tabs and file
+tree are identical at every scale. The captures cover the light and charcoal
+themes and settings. They contain no fallback glyphs, since the bundled monospace
+face has its own arrows, and nothing at a fractional translation, so only the
+tests above cover findings 2 and 4.
+
+These captures also found a mistake the tests had missed: capitals at 26 and 32
+device pixels had grown by one row. The size table now covers sizes up to 48 px.
+
 ## Leave alone
 
 - **Backend agreement.** The SDL_GPU and WebGPU captures have no differing pixel
@@ -167,15 +237,16 @@ at most 1%.
 
 ## Order of work
 
-Each step stands alone. The specimen's CPU composite follows the engine, so it
-proves backend agreement, not quality; each step needs the test named here.
+Each step stands alone. The specimen's CPU composite follows the engine, so by
+itself it proves backend agreement, not quality; each step needs the test named
+here.
 
 | Step | Change | Test |
 | --- | --- | --- |
 | 1 | Marks follow the font. **Done.** | `test_combining_marks_move_the_way_the_font_asks` |
-| 2 | The primary face owns the line's ascent and descent. Decide what a tall fallback glyph may overlap | "Open" and "Open →" have equal height and baseline; the same for ✓, ⌘, CJK and emoji-only lines |
-| 3 | Round the x-height up from 0.375, scale capitals with it, stop changing above about 20 physical px | Fitted x-height is 6, 7, 8 at 11, 13, 15 px and never decreases with size; advances are unchanged |
-| 4 | Round the translation of text to physical pixels when it is at rest | Translate the specimen 1 logical px at 125% and 150%; its histogram of coverage must match the still one |
+| 2 | The primary face owns the line's ascent and descent. **Done.** | `runtime/text_line_box_test.odin` |
+| 3 | Round the x-height up from 0.375 and scale capitals with it, below 20 physical px. **Done.** | `runtime/text_x_height_test.odin` and the specimen |
+| 4 | Round a translation to physical pixels when it is at rest. **Done.** | `runtime/motion_resting_pixels_test.odin` and the specimen |
 | 5 | Choose the weight of light text, then apply a coverage curve by text luminance | Coverage 0.5 in light and dark text reads back as the chosen values on both backends; dark text is unchanged |
 | 6 | Flatten to 0.05 px. Measure raster time first | Worst pixel at 11–16 px against a 64-sub-scanline reference is at most 32; first-use raster time is recorded |
 | 7 | A tabular-figures option on `Text_Style` | "111" and "000" have equal width with it and today's widths without it |
@@ -186,9 +257,9 @@ proves backend agreement, not quality; each step needs the test named here.
 
 Step 5 can be done by putting a few luminance levels in the glyph cache key,
 which needs no shader change and keeps the backends equal, or as a curve in both
-fragment shaders, which needs no extra atlas space. Decide the strength from
-side-by-side captures at 11–16 px, after step 3, because step 3 already makes
-those sizes heavier.
+fragment shaders, which needs no extra atlas space. Do not change it yet. Compare
+today's weight, a mild curve and one like Chromium's in Scratchpad's editor,
+sidebar, status bar and settings. Step 3 already makes the smallest sizes heavier.
 
 Outside this repository: AliKit's tree view sets its own text style, so an
 application cannot choose its size. `Options` needs a text style next to
@@ -199,10 +270,10 @@ wrong sign as finding 1. Its text has no marks, so nothing shows.
 
 ## Not checked
 
-- **macOS and Linux.** No result is recorded here. The scene is part of
-  `tools/validate_overflow_m5b.sh`, which the "Overflow M5b platform acceptance"
-  workflow runs on Metal and on Linux software Vulkan. Neither says how text looks
-  on a physical display.
+- **macOS and Linux displays.** Before these fixes the scene passed on hosted
+  Metal (no difference from the CPU composite) and on Linux software Vulkan
+  (within 1 code), on both backends. That does not say how text looks on a
+  physical display. Fallback fonts were measured on Windows only.
 - **Browser WebGPU.** Only wgpu-native was read back.
 - **Adapters that offer only sRGB surfaces.**
 - **Chromium page text.** The reference is canvas text, which may be smoothed

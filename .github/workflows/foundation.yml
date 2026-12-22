@@ -31,6 +31,9 @@ jobs:
       - name: Validate source-over blending through Direct3D 12 readback
         shell: pwsh
         run: ./tools/validate_blending.ps1 -Odin odin
+      - name: Validate text agreement and quality through Direct3D 12 readback
+        shell: pwsh
+        run: ./tools/validate_text_specimen.ps1 -Odin odin -Backend sdl_gpu
       - name: Validate dense retained point markers through Direct3D 12 readback
         shell: pwsh
         run: |

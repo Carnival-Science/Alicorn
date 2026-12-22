@@ -39,6 +39,10 @@ on:
       - 'tools/macos_sdl.sh'
       - 'tools/build_native_release.sh'
       - 'tools/validate_wgpu_native_device_loss_macos.sh'
+      - 'tools/validate_text_specimen.sh'
+      - 'tests/fixtures/text_specimen/**'
+      - 'tests/fixtures/color_reference/**'
+      - 'third_party/Runa/**'
       - 'tools/common.sh'
       - 'tools/run_example.sh'
       - 'tools/accesskit.sh'
@@ -73,6 +77,10 @@ on:
       - 'tools/macos_sdl.sh'
       - 'tools/build_native_release.sh'
       - 'tools/validate_wgpu_native_device_loss_macos.sh'
+      - 'tools/validate_text_specimen.sh'
+      - 'tests/fixtures/text_specimen/**'
+      - 'tests/fixtures/color_reference/**'
+      - 'third_party/Runa/**'
       - 'tools/common.sh'
       - 'tools/run_example.sh'
       - 'tools/accesskit.sh'
@@ -192,6 +200,15 @@ jobs:
           xvfb-run -a -s '-screen 0 1280x800x24' ./examples/15_webgpu_feasibility/out/webgpu_feasibility_resize_smoke 2>&1 | tee "$resize_log"
           grep -Fq 'SurfacePresent submitted at 800x450' "$resize_log"
           grep -Fq 'SurfacePresent submitted at 720x405' "$resize_log"
+
+      - name: Validate text and color through SDL_GPU and WebGPU Vulkan readback
+        shell: bash
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -maxdepth 1 -type f -name 'lvp_icd*.json' -print -quit)"
+          test -n "$VK_ICD_FILENAMES"
+          export SDL_VIDEO_DRIVER=x11
+          xvfb-run -a sh tools/validate_text_specimen.sh
 
       # Issue #146 G9 CI tier: the same native SDL_GPU host and motion scheduler
       # as the Windows runs, on the Linux runner's Mesa lavapipe ICD. The log

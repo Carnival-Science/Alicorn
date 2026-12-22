@@ -71,6 +71,19 @@ changelogs.
   the built-in theme, images and blending look the same as before. See the
   [color contract](docs/themes.md#color-and-length-runtime-contract).
 
+- **Small text is drawn at its size.** At 11, 13 and 15 device pixels lowercase
+  letters were rounded down 6-8%, so 13 px text had the letter height of 12 px.
+  They are now 6, 7 and 8 px high instead of 5, 6 and 7. Capitals
+  and tall letters follow. Widths, wrapping and text from 20 device pixels up do
+  not change.
+
+- **The primary font sets the line height.** A symbol, emoji or word from a
+  fallback font used to make its line taller and push the text down, so a button
+  labelled "Open →" did not line up with one labelled "Open". Every line now has
+  the primary font's height and baseline. Lines move apart only where fallback
+  letters would touch the next line, as in Burmese. See the
+  [line box contract](docs/unicode-font-fallback.md#line-height-and-baseline).
+
 - **`ui/webgpu.run` opens the root, like `ui.run`.** It was the one `ui.run`
   variant whose `render` had to open and close its own `.Root`. Remove that pair
   from a `render` passed to `webgpu.run`; one left in place is a hard authoring
@@ -123,6 +136,11 @@ changelogs.
   darkening will now look pale. To keep the look it had, replace each component
   `c` with `c / 12.92` if `c <= 0.04045`, else `((c + 0.055) / 1.055) ^ 2.4`.
 
+- **Update pictures and heights that contain fallback text.** A line with a
+  fallback glyph is now as high as any other. With the bundled fonts at 16 px it
+  is 20.80 px, where Segoe UI Symbol made it 21.28. Reference screenshots with
+  text at 11, 13 or 15 device pixels also change.
+
 - **Renamed color procedures.** `alicorn.style_color_mix`,
   `style_color_luminance` and `style_color_contrast_ratio` are now `color_mix`,
   `color_luminance` and `color_contrast_ratio`. `theme.theme_json_srgb_to_linear`
@@ -151,6 +169,11 @@ changelogs.
 - **Combining marks sat inside their letter.** A mark that the font raises was
   lowered by the same amount, on every backend. Accented letters with a glyph of
   their own, such as é, were already right.
+
+- **Moved content was blurred at 125% and 150%.** A drag preview or a finished
+  translation could stop between device pixels, which softened every glyph and
+  edge in it. It now rests on whole pixels. Motion still passes smoothly between
+  them, and layout coordinates are unchanged.
 
 - **SDL_GPU diagnostic screenshots left out backdrop blur and lighting.** Text
   behind a translucent modal looked sharp in `screenshot.ppm` although the window

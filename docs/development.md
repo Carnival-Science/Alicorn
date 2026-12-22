@@ -562,8 +562,10 @@ resource paths.
 `tools/validate_text_specimen.ps1` reads one text scene back through SDL_GPU and
 WebGPU at the same four scales and compares both with a CPU composite. Run it for
 any change to text layout, hinting or glyph drawing; `-CaptureDirectory` also
-writes the pictures. `tools/validate_overflow_m5b.sh` runs the scene on macOS and
-Linux. It proves that the backends agree, not that text looks good; the
+writes the pictures. It also checks quality: the height of small text, and that
+moved text rests on whole pixels. The color reference scene runs with it.
+`tools/validate_text_specimen.sh` does the same on macOS and Linux, and hosted CI
+runs it on all three systems. The
 [text rendering record](research/text-rendering-quality.md) names a test for each
 known quality issue.
 
