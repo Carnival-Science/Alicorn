@@ -39,7 +39,11 @@ SDL3_WebGPU_Run_State :: struct {
 	queue: wgpu.Queue,
 	configuration: wgpu.SurfaceConfiguration,
 	recovery_policy: presentation_host.WebGPU_Recovery_Policy,
-	requested_backend: wgpu.BackendType,
+	memory_config: alicorn.WebGPU_Memory_Config,
+	power_preference: wgpu.PowerPreference,
+	backend_candidates: [4]wgpu.BackendType,
+	backend_candidate_count: int,
+	backend_candidate_index: int,
 	application: ^SDL3_WebGPU_Application,
 	windows: ^SDL3_WebGPU_Window_Manager,
 	adapter_complete: bool,
@@ -50,6 +54,7 @@ SDL3_WebGPU_Run_State :: struct {
 	device_request_started_ns: u64,
 	device_request_slow_reported: bool,
 	device_lost_callback_pending: bool,
+	fallback_requested: bool,
 	failed: bool,
 	closing: bool,
 	device_lost: bool,
@@ -82,6 +87,14 @@ sdl3_webgpu_run_adapter_callback :: proc "c" (
 	if status != .Success || adapter == nil {
 		fmt.printf("[alicorn-webgpu] adapter callback status=%v adapter_present=%v message=%s\n", status, adapter != nil, message)
 		if adapter != nil { wgpu.AdapterRelease(adapter) }
+		if state.backend_candidate_index+1 < state.backend_candidate_count {
+			state.backend_candidate_index += 1
+			state.adapter_complete = false
+			state.fallback_requested = true
+			fmt.printf("[alicorn-webgpu] adapter fallback backend=%v\n",
+				state.backend_candidates[state.backend_candidate_index])
+			return
+		}
 		state.failed = true
 		return
 	}
@@ -135,8 +148,11 @@ sdl3_webgpu_run_request_device :: proc(state: ^SDL3_WebGPU_Run_State) {
 	state.device_lost_callback_pending = true
 	state.device_request_started_ns = u64(sdl3.GetTicksNS())
 	state.device_request_slow_reported = false
+	device_limits := sdl3_webgpu_run_device_limits(state.memory_config)
+	sdl3_webgpu_run_link_device_limits(&device_limits)
 	device_descriptor := wgpu.DeviceDescriptor{
 		label = "Alicorn native WebGPU device",
+		requiredLimits = &device_limits.limits,
 		deviceLostCallbackInfo = {
 			mode = .AllowProcessEvents,
 			callback = sdl3_webgpu_run_device_lost_callback,
@@ -157,6 +173,75 @@ sdl3_webgpu_run_request_device :: proc(state: ^SDL3_WebGPU_Run_State) {
 }
 
 @(private)
+sdl3_webgpu_run_request_adapter_attempt :: proc(state: ^SDL3_WebGPU_Run_State) {
+	if state == nil || state.instance == nil || state.surface == nil || state.backend_candidate_count <= 0 ||
+	   state.backend_candidate_index < 0 || state.backend_candidate_index >= state.backend_candidate_count {
+		return
+	}
+	state.failed = false
+	state.adapter_complete = false
+	state.device_complete = false
+	state.adapter_pending = true
+	backend := state.backend_candidates[state.backend_candidate_index]
+	_ = wgpu.InstanceRequestAdapter(state.instance, &wgpu.RequestAdapterOptions{
+		compatibleSurface = state.surface,
+		powerPreference = state.power_preference,
+		backendType = backend,
+	}, {
+		mode = .AllowProcessEvents,
+		callback = sdl3_webgpu_run_adapter_callback,
+		userdata1 = rawptr(state),
+	})
+}
+
+// sdl3_webgpu_run_rebuild_instance_for_fallback releases the primary-only
+// instance and creates a fresh instance for the next backend candidate. Surfaces
+// are recreated because they belong to the instance; secondary-window surfaces
+// are recreated when a recovery attempt falls back.
+@(private)
+sdl3_webgpu_run_rebuild_instance_for_fallback :: proc(
+	state: ^SDL3_WebGPU_Run_State,
+	primary_window: ^sdl3.Window,
+	window_manager: ^SDL3_WebGPU_Window_Manager,
+) -> bool {
+	if state == nil || primary_window == nil || state.backend_candidate_index < 0 ||
+	   state.backend_candidate_index >= state.backend_candidate_count {
+		return false
+	}
+	backend := state.backend_candidates[state.backend_candidate_index]
+	if state.surface != nil {
+		wgpu.SurfaceUnconfigure(state.surface)
+		wgpu.SurfaceRelease(state.surface)
+		state.surface = nil
+	}
+	if window_manager != nil && window_manager.child != nil {
+		child := window_manager.child
+		if child.surface != nil {
+			wgpu.SurfaceUnconfigure(child.surface)
+			wgpu.SurfaceRelease(child.surface)
+			child.surface = nil
+		}
+	}
+	if state.instance != nil {
+		wgpu.InstanceRelease(state.instance)
+		state.instance = nil
+	}
+	instance_backends := sdl3_webgpu_run_instance_backends_for_candidate(backend)
+	instance_extras := sdl3_webgpu_run_instance_extras(instance_backends)
+	instance_descriptor := wgpu.InstanceDescriptor{nextInChain=&instance_extras.chain}
+	fmt.printf("[alicorn-webgpu] fallback instance backend=%v enabled_backends=%v\n", backend, instance_backends)
+	state.instance = wgpu.CreateInstance(&instance_descriptor)
+	if state.instance == nil { return false }
+	if window_manager != nil { window_manager.instance = state.instance }
+	state.surface = sdl3glue.GetSurface(state.instance, primary_window)
+	if state.surface == nil { return false }
+	if window_manager != nil && window_manager.child != nil {
+		if !sdl3_webgpu_window_recreate_surface_after_device_loss(window_manager) { return false }
+	}
+	return true
+}
+
+@(private)
 sdl3_webgpu_run_request_adapter :: proc(state: ^SDL3_WebGPU_Run_State, recovery: bool) -> bool {
 	if state == nil || state.instance == nil || state.surface == nil || state.adapter_pending || state.device_pending {
 		return false
@@ -164,19 +249,8 @@ sdl3_webgpu_run_request_adapter :: proc(state: ^SDL3_WebGPU_Run_State, recovery:
 	if recovery && !presentation_host.webgpu_recovery_attempt_begin(&state.recovery_policy, state.last_now_ns) {
 		return false
 	}
-	state.failed = false
-	state.adapter_complete = false
-	state.device_complete = false
-	state.adapter_pending = true
-	_ = wgpu.InstanceRequestAdapter(state.instance, &wgpu.RequestAdapterOptions{
-		compatibleSurface = state.surface,
-		powerPreference = .HighPerformance,
-		backendType = state.requested_backend,
-	}, {
-		mode = .AllowProcessEvents,
-		callback = sdl3_webgpu_run_adapter_callback,
-		userdata1 = rawptr(state),
-	})
+	state.backend_candidate_index = 0
+	sdl3_webgpu_run_request_adapter_attempt(state)
 	return true
 }
 
@@ -265,12 +339,7 @@ sdl3_webgpu_run_uncaptured_error_callback :: proc "c" (
 
 @(private)
 sdl3_webgpu_run_requested_backend :: proc() -> (backend: wgpu.BackendType, valid: bool) {
-	for argument in os.args {
-		if argument == "--backend=vulkan" { return .Vulkan, true }
-		if argument == "--backend=d3d12" { return .D3D12, true }
-		if strings.has_prefix(argument, "--backend=") { return .Undefined, false }
-	}
-	return .Undefined, true
+	return sdl3_webgpu_run_requested_backend_from_args(os.args)
 }
 
 @(private)
@@ -548,6 +617,16 @@ sdl3_webgpu_run_recovery_step :: proc(
 	if state == nil || !state.recovery_active { return false }
 	state.last_now_ns = now_ns
 	if state.recovery_terminal_failure { return true }
+	if state.fallback_requested {
+		state.fallback_requested = false
+		state.adapter = nil
+		if state.windows == nil || state.windows.primary_window == nil { return true }
+		if !sdl3_webgpu_run_rebuild_instance_for_fallback(state, state.windows.primary_window, state.windows) {
+			return true
+		}
+		sdl3_webgpu_run_request_adapter_attempt(state)
+		return false
+	}
 
 	if state.recovery_draining {
 		// Do not retire the old device or start another request while a bootstrap
@@ -671,6 +750,16 @@ sdl3_webgpu_run :: proc(
 	if hosted_config.render == nil || width <= 0 || height <= 0 { return .Invalid_Input }
 	requested_backend, backend_valid := sdl3_webgpu_run_requested_backend()
 	if !backend_valid { return .Invalid_Input }
+	memory_config, memory_valid := sdl3_webgpu_run_resolve_memory_config(
+		os.args, hosted_config.webgpu_memory,
+	)
+	if !memory_valid { return .Invalid_Input }
+	power_preference, power_valid := sdl3_webgpu_run_power_preference_from_args(os.args)
+	if !power_valid { return .Invalid_Input }
+	backend_plan, backend_plan_valid := sdl3_webgpu_run_backend_plan(
+		memory_config.backend_policy, requested_backend,
+	)
+	if !backend_plan_valid { return .Invalid_Input }
 	if !sdl3.SetHint(sdl3.HINT_IME_IMPLEMENTED_UI, "composition") { return .SDL_Failure }
 	when ODIN_OS == .Darwin {
 		if !sdl3.SetHint(sdl3.HINT_MAC_SCROLL_MOMENTUM, "1") &&
@@ -699,7 +788,21 @@ sdl3_webgpu_run :: proc(
 	window_manager: SDL3_WebGPU_Window_Manager
 	window_manager.primary_window = window
 	state.windows = &window_manager
-	state.instance = wgpu.CreateInstance(nil)
+	state.memory_config = memory_config
+	state.power_preference = power_preference
+	state.backend_candidates = backend_plan.candidates
+	state.backend_candidate_count = backend_plan.candidate_count
+	state.backend_candidate_index = 0
+	instance_extras := sdl3_webgpu_run_instance_extras(backend_plan.instance_backends)
+	instance_descriptor := wgpu.InstanceDescriptor{nextInChain=&instance_extras.chain}
+	fmt.printf(
+		"[alicorn-webgpu] instance backend_policy=%v enabled_backends=%v candidates=%d max_bindings=%d\n",
+		memory_config.backend_policy,
+		backend_plan.instance_backends,
+		backend_plan.candidate_count,
+		alicorn.webgpu_memory_config_max_bindings(memory_config),
+	)
+	state.instance = wgpu.CreateInstance(&instance_descriptor)
 	if state.instance == nil { return .WebGPU_Failure }
 	window_manager.instance = state.instance
 	state.surface = sdl3glue.GetSurface(state.instance, window)
@@ -718,11 +821,19 @@ sdl3_webgpu_run :: proc(
 		height = state.height_px,
 		presentMode = .Fifo,
 	}
-	state.requested_backend = requested_backend
 	state.last_now_ns = u64(sdl3.GetTicksNS())
 	if !sdl3_webgpu_run_request_adapter(&state, false) { return .WebGPU_Failure }
 	for !state.adapter_complete || (state.adapter != nil && !state.device_complete) {
 		wgpu.InstanceProcessEvents(state.instance)
+		if state.fallback_requested {
+			state.fallback_requested = false
+			state.adapter = nil
+			if !sdl3_webgpu_run_rebuild_instance_for_fallback(&state, window, &window_manager) {
+				return .WebGPU_Failure
+			}
+			sdl3_webgpu_run_request_adapter_attempt(&state)
+			continue
+		}
 		if state.device != nil { _ = wgpu.DevicePoll(state.device, false) }
 		if state.device_pending && !state.device_request_slow_reported {
 			elapsed_ns := u64(sdl3.GetTicksNS()) - state.device_request_started_ns
