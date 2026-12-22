@@ -275,3 +275,25 @@ test_text_menu_rows_show_hover_and_pressed_washes_and_disabled_rows_stay_inert :
 	present(&handle)
 	testing.expect(t, !row_wash(&handle, cut, .Accent_Hover, 0.22), "a disabled row stays inert under the pointer")
 }
+
+// The highlighted row is described from keyboard focus, so moving focus must
+// describe the menu again, in the editing menu and in an application's own.
+@(test)
+test_menu_highlight_follows_the_keyboard :: proc(t: ^testing.T) {
+	for own_menu in ([2]bool{false, true}) {
+		app: Edit_App
+		fake: Fake_Clipboard
+		handle, ok := menu_open(t, &app, &fake, "alpha beta")
+		if !ok { return }
+		defer edit_close(&handle, &app, &fake)
+		app.own_menu = own_menu
+		secondary(&handle, &app, 4)
+		for key in ([3]Key{.End, .Up, .Home}) {
+			focused := alicorn.focused_node(handle.runtime)
+			node, found := handle.runtime.nodes[focused]
+			testing.expectf(t, found && node.selected, "own_menu=%t: the focused row is highlighted before %v", own_menu, key)
+			testing.expectf(t, check_stale(&handle) == .Ok, "own_menu=%t before %v: %s", own_menu, key, stale_text(&handle))
+			press(t, &handle, key)
+		}
+	}
+}

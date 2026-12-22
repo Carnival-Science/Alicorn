@@ -1361,6 +1361,7 @@ reconcile :: proc(rt: ^Runtime) {
 			queue_paint(rt, d.id)
 			mark_layout_ancestors(rt, d.id)
 			frontier_note_changed(rt, .Description, d.id)
+			if rt.stale_probe != nil { stale_probe_note_added(rt, node) }
 			record_trace(rt, .Reconcile, d.id, "new retained node")
 		} else {
 			hash_mark := perf_mark_begin()
@@ -1391,6 +1392,9 @@ reconcile :: proc(rt: ^Runtime) {
 				measurement_changed = measurement_changed || Dirty_Stage.Measure in style_stages
 				paint_changed := node.paint_hash != new_paint_hash || Dirty_Stage.Paint in style_stages
 				composite_changed := Dirty_Stage.Composite in style_stages
+				if rt.stale_probe != nil && (description_changed || layout_changed || paint_changed) {
+					stale_probe_note_changed(rt, node, d^, style_changes != {})
+				}
 				perf_add_mark(rt, .Reconcile_Hash, hash_mark)
 				// Region index ownership follows the retained region flag and label.
 				// copy_node_description releases the old label when it changes, so a
@@ -1464,7 +1468,10 @@ reconcile :: proc(rt: ^Runtime) {
 		if !same_children(rt.top_level[:], desired_roots) {
 			display_order_valid = display_order_valid && display_permute_siblings(rt, rt.top_level[:], desired_roots)
 			for id in rt.top_level {
-				if !desired[id] { retire_subtree(rt, id, desired) }
+				if !desired[id] {
+					if rt.stale_probe != nil { stale_probe_note_removed(rt, id) }
+					retire_subtree(rt, id, desired)
+				}
 			}
 			clear(&rt.top_level)
 			for id in desired_roots { append(&rt.top_level, id) }
@@ -1486,6 +1493,7 @@ reconcile :: proc(rt: ^Runtime) {
 			if index, exists := bucket_indices[parent_id]; exists { wanted = buckets[index].children[:] }
 			if !same_children(parent.children[:], wanted) {
 				display_order_valid = display_order_valid && display_permute_siblings(rt, parent.children[:], wanted)
+				if rt.stale_probe != nil { stale_probe_note_children(rt, parent, wanted) }
 				for old_child in parent.children {
 					if !desired[old_child] { retire_subtree(rt, old_child, desired) }
 				}
@@ -1927,7 +1935,14 @@ end_frame :: proc(ui: ^UI) {
 			ui.runtime.context_menu.overlay = 0
 			ui.runtime.context_menu.panel = 0
 		}
+	}	// The modal or menu that held notices back is still in the retained tree
+	// while the description that closes it runs. Once it has gone, describe
+	// again so the waiting notices appear.
+	if ui.runtime.notice_overlay_withheld && !notice_overlay_is_suppressed(ui.runtime) {
+		ui.runtime.notice_overlay_withheld = false
+		invalidate_root(ui.runtime, "overlay closed over waiting notices")
 	}
+
 	// Edits from here on are answered by the next description.
 	ui.runtime.text_history.described += 1
 	interaction_scopes_publish(ui.runtime)

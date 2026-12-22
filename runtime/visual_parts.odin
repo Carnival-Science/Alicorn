@@ -41,7 +41,7 @@ visual_part_attach :: proc(
 			owner_found = true
 		}
 	}
-	if int(visibility) < 0 || visibility > .Owner_Pressed {
+	if int(visibility) < 0 || visibility > .Owner_Selected {
 		append_diagnostic(rt, "visual-part visibility must be a declared owner-state policy")
 		return false
 	}
@@ -90,7 +90,7 @@ visual_part_owner_supports_visibility :: proc(
 		     .Scroll_Region, .Split, .Split_Handle, .Image:
 			return false
 		}
-	case .Owner_Selected_Or_Hovered:
+	case .Owner_Selected_Or_Hovered, .Owner_Selected:
 		// Button is currently the only built-in control that exposes a distinct
 		// selected state to visual recipes.
 		return kind == .Button
@@ -176,6 +176,8 @@ visual_part_is_visible :: proc(rt: ^Runtime, node_id: Node_ID) -> bool {
 		return rt.focused == part.owner && rt.focus_visible && !owner.disabled
 	case .Owner_Pressed:
 		return owner.pressed && !owner.disabled
+	case .Owner_Selected:
+		return owner.selected
 	}
 	return false
 }
@@ -320,6 +322,7 @@ visual_part_visibility_name :: proc(visibility: Visual_Part_Visibility) -> strin
 	case .Owner_Not_Hovered: return "owner-not-hovered"
 	case .Owner_Focus_Visible: return "owner-focus-visible"
 	case .Owner_Pressed: return "owner-pressed"
+	case .Owner_Selected: return "owner-selected"
 	}
 	return "invalid"
 }

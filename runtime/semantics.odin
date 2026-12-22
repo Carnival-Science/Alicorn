@@ -551,6 +551,7 @@ semantic_node_set :: proc(rt: ^Runtime, description: Semantic_Node_Description) 
 		return false
 	}
 	if found {
+		if rt.stale_probe != nil { stale_probe_note_semantics(rt, previous.node, next) }
 		semantic_entity_strings_destroy(&previous, rt.persistent_allocator)
 	}
 	next.label = label_copy

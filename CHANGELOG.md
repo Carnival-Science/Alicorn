@@ -8,6 +8,18 @@ changelogs.
 
 ### Added
 
+- **Find screens that no longer match the application.** `testui.open(...,
+  check_stale=true)` describes the application again after each turn and names
+  every node that changed, with its source line and both values.
+  `-define:ALICORN_CHECK_STALE=true` does the same in a running SDL_GPU
+  application. See the
+  [stale description check](docs/application-mutation-diagnostics.md#stale-description-check).
+
+- **`Visual_Part_Visibility.Owner_Selected`** shows a part only while its owner
+  is selected.
+  It and `testui.Status.Stale_Description` are new enum cases, so a `switch`
+  without a default needs them.
+
 - **Shared color math.** `ui.rgba8` joins `ui.rgb`, and `color_mix`,
   `color_over`, `color_luminance`, `color_contrast_ratio`, `color_is_dark`,
   `color_to_linear` and `color_from_linear` replace the private copies the
@@ -169,6 +181,15 @@ changelogs.
 - **A label that may shrink grows back with its text.** Text with a
   `compress_weight` in a row kept the width it had before its text changed, so a
   longer value was cut off beside free space.
+
+- **Long Select lists showed the wrong rows.** After an arrow key, End or any
+  later update, the active option was drawn far outside the popup.
+
+- **Menus kept the old row highlighted.** The highlight now follows the keyboard
+  in context menus and the text editing menu.
+
+- **Notices stayed hidden after a dialog closed.** A notice waiting behind a
+  dialog or menu now appears as soon as it closes.
 
 - **Combining marks sat inside their letter.** A mark that the font raises was
   lowered by the same amount, on every backend. Accented letters with a glyph of

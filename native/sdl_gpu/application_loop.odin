@@ -272,6 +272,11 @@ run_application_loop :: proc(
 	last_tick := time.now()
 	last_focus_log := start
 	wait_for_event := false
+	when NATIVE_CHECK_STALE {
+		stale_check: Native_Stale_Check
+		stale_check.reported = make(map[Native_Stale_Site]bool)
+		defer native_stale_check_destroy(&stale_check)
+	}
 	smoke_hold_ns := native_smoke_hold_ns()
 	last_primary_submit: time.Tick
 	last_primary_submit_set := false
@@ -314,6 +319,18 @@ run_application_loop :: proc(
 			_ = diag.slow_capture_observe(&slow_capture.state, &devtools_recorder,
 				diagnostics.slow_frame_ns, 0, native_diagnostics_clock_now(), false)
 			native_slow_export_start(&slow_capture, &diagnostics, &devtools_recorder)
+		}
+		when NATIVE_CHECK_STALE {
+			stale_check_remaining_ns := u64(0)
+			if wait_for_event {
+				stale_check_remaining_ns = native_stale_check_before_wait(
+					&stale_check, &application_instance, rt, metrics, u64(sdl3.GetTicksNS()),
+				)
+				// The check repairs what it finds, so draw that before sleeping.
+				if rt.invalidated || alicorn.presentation_needs_frame(rt) || alicorn.frame_needs_submission(rt) {
+					wait_for_event = false
+				}
+			}
 		}
 		if wait_for_event {
 			// A successful swapchain acquisition can still return no drawable while
@@ -393,6 +410,12 @@ run_application_loop :: proc(
 			if slow_capture.state.triggered && !slow_capture.state.ready {
 				slow_timeout := sdl3.Sint32(scheduled_wake_timeout_ms(slow_capture.state.deadline_ns, current_ns))
 				wait_timeout_ms = sdl3.Sint32(native_event_wait_timeout_min(wait_timeout_ms, slow_timeout, nil, .None))
+			}
+			when NATIVE_CHECK_STALE {
+				if stale_check_remaining_ns != 0 {
+					stale_timeout := sdl3.Sint32(scheduled_wake_timeout_ms(current_ns+stale_check_remaining_ns, current_ns))
+					wait_timeout_ms = sdl3.Sint32(native_event_wait_timeout_min(wait_timeout_ms, stale_timeout, nil, .None))
+				}
 			}
 			if devtools_hud.visible && devtools_hud_deadline_ns != 0 {
 				hud_timeout_ms := sdl3.Sint32(scheduled_wake_timeout_ms(devtools_hud_deadline_ns, current_ns))

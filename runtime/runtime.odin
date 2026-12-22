@@ -89,6 +89,7 @@ Visual_Part_Visibility :: enum {
 	// Owner_Pressed shows the part only while the owner is pressed. Appended so
 	// the earlier values keep their numbers.
 	Owner_Pressed,
+	Owner_Selected,
 }
 
 // Visual_Part_Style lives in Runtime side storage rather than Node or
@@ -2433,6 +2434,8 @@ Runtime :: struct {
 	semantic_reuse_pass_ready: bool,
 	// Forces every reused node through the reference semantic sync path.
 	semantic_reuse_fast_path_disabled: bool,
+	// Set only while stale_description_check is describing; nil otherwise.
+	stale_probe: ^Stale_Description_Probe,
 	semantic_tree_orders: map[Node_ID]u64,
 	// Adaptive alternatives retain their authored semantic descriptors outside
 	// the per-frame pending buffer so retained-only constraint selection can
@@ -2525,6 +2528,8 @@ Runtime :: struct {
 	select: Select_State,
 	notices: [NOTICE_QUEUE_CAPACITY]Notice_Record,
 	notice_count: int,
+	// Set when a description held notices back for a modal or menu.
+	notice_overlay_withheld: bool,
 	notice_sequence: u64,
 	notice_handle_sequence: u64,
 	notice_event_sequence: u64,

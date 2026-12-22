@@ -178,8 +178,7 @@ text_menu_item :: proc(ui: ^UI, node: ^Node, command: Text_Menu_Command) {
 	if id == 0 { return }
 	context_menu_semantic_item(ui, id, label, enabled)
 	rt.text_menu.items[command] = id
-	keyboard_active := rt.focused == id
-	if keyboard_active {
+	if rt.focused == id {
 		pending := &rt.pending[len(rt.pending)-1]
 		if pending.kind == .Description && pending.description.id == id { pending.description.selected = true }
 	}
@@ -189,7 +188,7 @@ text_menu_item :: proc(ui: ^UI, node: ^Node, command: Text_Menu_Command) {
 	// keyboard feedback, and Accent_Pressed while pressed. A disabled row is
 	// inert and gets none.
 	if enabled {
-		if keyboard_active { text_menu_state_part(ui, id, 1, .Accent_Hover, 0.34, .Always, "text menu active row") }
+		text_menu_state_part(ui, id, 1, .Accent_Hover, 0.34, .Owner_Selected, "text menu active row")
 		text_menu_state_part(ui, id, 2, .Accent_Hover, 0.22, .Owner_Hovered, "text menu hover")
 		text_menu_state_part(ui, id, 3, .Accent_Pressed, 0.58, .Owner_Pressed, "text menu pressed")
 	}

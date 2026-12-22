@@ -74,6 +74,48 @@ evaluation still occurs at the call site. Keep domain and reason arguments
 cheap; guard expensive diagnostic-string construction with the same compile
 time condition used to enable the checker.
 
+## Stale description check
+
+The scopes above check changes you report. This check finds the ones nobody
+reported. It describes a settled application once more, with region reuse turned
+off, and names whatever changed.
+
+```odin
+h, status := testui.open(&app, render, on_wake=receive, check_stale=true)
+if testui.wake(&h) == .Stale_Description {
+    fmt.println(testui.stale_text(&h))
+}
+```
+
+```text
+Alicorn: stale application description (1)
+  after: application wake
+
+  alicorn.ui.root/search/result-count
+    described at .../search.odin:41
+    retained Text: "12 results"
+    fresh Text:    "19 results"
+```
+
+| Where | How |
+| --- | --- |
+| One test | `check_stale=true`, or `testui.check_stale(&h)` at one point |
+| A whole suite | `-define:ALICORN_TESTUI_CHECK_STALE=true` |
+| A running SDL_GPU application | `-define:ALICORN_CHECK_STALE=true`; reports go to standard error |
+| Your own host | `alicorn.stale_description_check` on a settled Runtime |
+
+The check adds descriptions, so tests that count them fail under the suite-wide
+define. It repairs what it finds, so each fault is reported once. A finding
+marked as differing on every description reads a clock or changes state while
+describing; that is a separate problem from a forgotten update.
+
+In a running application the check waits until the main window is about to sleep.
+It runs at most four times a second and only after input or a wake, prints each
+source line once, and prints a count on exit. It does not cover secondary
+windows or the WebGPU, browser and plugin hosts. The
+[research record](research/correctness-by-default.md) has the design and
+results.
+
 ## Invalidation frontier (issue #193)
 
 Debug builds also capture a bounded per-cause frontier. It is independent of
@@ -107,6 +149,7 @@ names; application reason strings stay in the local trace ring.
 
 The query explains declared work. It cannot detect a change that was never
 declared: use the #106 fresh-runtime oracle (`runtime/invalidation_coherence_test.odin`)
-for a missing invalidation, and `testui.frontier_check` for an opt-in
+or the [stale description check](#stale-description-check) for a missing
+invalidation, and `testui.frontier_check` for an opt-in
 per-turn assertion in headless tests. In release builds the query reports that
 capture is unavailable and the runtime adds no per-frame work.

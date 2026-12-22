@@ -26,7 +26,16 @@ Status :: enum {
 	// diagnostic is in last_turn_diagnostic and hard_error_text; the handle
 	// stays usable so a test can repair the application and call refresh.
 	Hard_Error,
+	// Stale_Description means the turn settled with output that no longer
+	// matched application state. Only a handle opened with check_stale returns
+	// it. last_turn_diagnostic names what was stale.
+	Stale_Description,
 }
+
+// CHECK_STALE_DEFAULT turns the stale description check on for every handle in
+// a test build, so an existing suite can be audited without editing it:
+//   odin test . -define:ALICORN_TESTUI_CHECK_STALE=true
+CHECK_STALE_DEFAULT :: #config(ALICORN_TESTUI_CHECK_STALE, false)
 
 // Interaction_Update_Policy is the same type ui.run takes. Ordinary application
 // testing uses .Correct_After_Interaction, which is also ui.run's default: after
@@ -240,6 +249,8 @@ Test_Handle :: struct($T: typeid) {
 	turn_cause: alicorn.Cause_Context,
 	hard_error_active: bool,
 	hard_error_text: string,
+	check_stale: bool,
+	stale_text: string,
 	last_turn: Turn_Report,
 }
 
@@ -352,6 +363,10 @@ open :: proc(
 	// application sees what the host shows. Pass .Explicit to test an
 	// application that invalidates for itself.
 	wake_update_policy: Wake_Update_Policy = .Invalidate_Root,
+	// check_stale verifies after every settled turn that describing the
+	// application again would change nothing, and fails the turn with
+	// Status.Stale_Description when it would. See stale_checks.odin.
+	check_stale := CHECK_STALE_DEFAULT,
 ) -> (handle: Test_Handle(T), status: Status) {
 	if state == nil || (render == nil) == (build_application == nil) { return {}, .Invalid_Application }
 	if width <= 0 || height <= 0 || scale <= 0 || !alicorn.number_is_finite(scale) {
@@ -375,6 +390,7 @@ open :: proc(
 	handle.interaction_update_policy = interaction_update_policy
 	handle.on_wake = on_wake
 	handle.wake_update_policy = wake_update_policy
+	handle.check_stale = check_stale
 	alicorn.binding_state_init(&handle.binding_state, bindings)
 	handle.viewport_width = width
 	handle.viewport_height = height
@@ -421,6 +437,7 @@ close :: proc(handle: ^Test_Handle($T)) {
 	}
 	if handle.change_sink != nil { free(handle.change_sink, allocator=handle.allocator) }
 	if len(handle.hard_error_text) > 0 { delete(handle.hard_error_text, handle.allocator) }
+	if len(handle.stale_text) > 0 { delete(handle.stale_text, handle.allocator) }
 	handle^ = {}
 }
 
@@ -668,6 +685,7 @@ run_descriptions :: proc(
 		stats_before, trace_sequence_before, semantic_revision_before)
 	handle.turn_cause = {}
 	if turn_record_hard_errors(handle) { return .Hard_Error }
+	if status == .Ok && handle.check_stale { return turn_check_stale(handle, input) }
 	return status
 }
 
@@ -1471,29 +1489,32 @@ click :: proc(handle: ^Test_Handle($T), element: ^Element) -> Status {
 	y := element.bounds.y + element.bounds.h*0.5
 	if alicorn.hit_test(handle.runtime, x, y) != element.visual_node { return .Not_Hit_Testable }
 	status := step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Down, x=x, y=y, button=alicorn.POINTER_BUTTON_PRIMARY}})
-	if status != .Ok {
+	// A stale press still settled, so the gesture continues to its release.
+	pressed := status
+	if status != .Ok && status != .Stale_Description {
 		_ = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Cancel}})
 		return status
 	}
 	status = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Up, x=x, y=y, button=alicorn.POINTER_BUTTON_PRIMARY}})
-	if status != .Ok {
+	if status != .Ok && status != .Stale_Description {
 		_ = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Cancel}})
 	}
-	return status
+	return pressed if status == .Ok else status
 }
 
 click_at :: proc(handle: ^Test_Handle($T), x, y: f32, button := alicorn.POINTER_BUTTON_PRIMARY) -> Status {
 	if handle == nil || handle.runtime == nil { return .Invalid_Application }
 	status := step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Down, x=x, y=y, button=button}})
-	if status != .Ok {
+	pressed := status
+	if status != .Ok && status != .Stale_Description {
 		_ = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Cancel}})
 		return status
 	}
 	status = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Up, x=x, y=y, button=button}})
-	if status != .Ok {
+	if status != .Ok && status != .Stale_Description {
 		_ = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Cancel}})
 	}
-	return status
+	return pressed if status == .Ok else status
 }
 
 // advance_time moves an explicit monotonic virtual clock by nanoseconds. It

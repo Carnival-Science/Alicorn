@@ -778,6 +778,9 @@ select_overlay_describe :: proc(ui: ^UI) {
 		rt.style_environment = previous_environment
 		return
 	}
+	// A virtual list offsets its content by the rows left out above the visible
+	// range. Select describes every row, so its content takes the full offset.
+	select_patch_pending_scroll(rt, 0, list.content, list.scroll.offset_y)
 	reveal_active := state.scroll_node == 0 || state.typeahead_pending
 	state.scroll_node = list.scroll.id
 	rt.context_menu.content_height = 2*rt.context_menu.padding+visible_height
@@ -873,12 +876,7 @@ select_overlay_describe :: proc(ui: ^UI) {
 			if item_bottom > desired+visible_height { desired = item_bottom-visible_height }
 			desired = clampf(desired, 0, maxf(content_height-visible_height, 0))
 			if desired != region.offset_y {
-				content_node: Node_ID = 0
-				for index := len(rt.pending)-1; index >= 0; index -= 1 {
-					item := rt.pending[index]
-					if item.kind == .Description && item.description.kind == .Virtual_List { content_node = item.description.id; break }
-				}
-				select_patch_pending_scroll(rt, list.scroll.id, content_node, desired)
+				select_patch_pending_scroll(rt, list.scroll.id, list.content, desired)
 			}
 		}
 	}

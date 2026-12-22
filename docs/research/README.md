@@ -16,6 +16,7 @@ question.
 | [#301 and #302 hard errors and TestUI](issue-301-302-hard-errors-and-testui.md) | GO. Errors are reported by every host; TestUI matches `ui.run`. |
 | [#303 explicit composition](issue-303-explicit-composition.md) | GO. `ui.row_begin` and friends, plus public read queries. |
 | [#304 wake callbacks](issue-304-wake-invalidation.md) and [#309 host delivery](issue-309-host-wake-delivery.md) | GO. Safe by default, bounded, and the same on every host. |
+| [Correctness by default](correctness-by-default.md) | GO. Callback invalidations are redundant under automatic updates; extend them to the remaining low-frequency callbacks. |
 | [#305 ownership and lifetime](issue-305-ui-run-ownership-and-lifetime.md) | GO. One lifetime contract for native and browser. |
 | [#307 consumer upgrade matrix](issue-307-consumer-upgrade-matrix.md) | Completed at `37c625e`. Refresh it for each release. |
 | [#310 appearance settings](issue-310-host-appearance.md) | GO. Native WebGPU still reports only light or dark. |

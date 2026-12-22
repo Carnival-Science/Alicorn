@@ -217,7 +217,8 @@ notice_overlay_describe :: proc(ui: ^UI) {
 		append_diagnostic(rt, "notice_overlay_describe must follow the ordinary roots")
 		return
 	}
-	if notice_overlay_is_suppressed(rt) || rt.notice_count == 0 { return }
+	rt.notice_overlay_withheld = rt.notice_count > 0 && notice_overlay_is_suppressed(rt)
+	if rt.notice_overlay_withheld || rt.notice_count == 0 { return }
 
 	has_toasts := false
 	for index in 0..<rt.notice_count {

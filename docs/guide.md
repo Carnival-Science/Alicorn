@@ -1051,7 +1051,14 @@ model or change the explicit invalidation contract for advanced applications.
 
 During development, [application mutation diagnostics](application-mutation-diagnostics.md)
 can check that selected app-owned revisions schedule the corresponding
-description or presentation work.
+description or presentation work. To find an update nobody declared, use the
+[stale description check](application-mutation-diagnostics.md#stale-description-check):
+`testui.open(..., check_stale=true)` in tests, or
+`-define:ALICORN_CHECK_STALE=true` in a running SDL_GPU application.
+
+Request a description yourself when state changes while describing or in
+after-frame work; no update policy covers that. If a description starts
+background work, remember that it did, or every result will start it again.
 
 For aligned label/value layouts, use the small retained Grid rather than
 nesting Rows to reproduce the same columns:

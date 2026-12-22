@@ -118,6 +118,14 @@ context_menu_set_focus :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	node, ok := rt.nodes[id]
 	if !ok || !node.active || !node.focusable || node.disabled || !node_is_in_modal_overlay(rt, id, modal_overlay_root(rt)) { return false }
 	previous := rt.focused
+	// Menu rows are described as selected while focused. Move that retained
+	// state with the focus, so the highlight follows the keyboard without a new
+	// description. Opening can reach here with the row already focused. A select
+	// popup's rows are selected by value instead.
+	if !rt.select.open {
+		if previous != id { context_menu_row_set_selected(rt, previous, false) }
+		context_menu_row_set_selected(rt, id, true)
+	}
 	if previous == id { return true }
 	if old, old_ok := rt.nodes[previous]; old_ok && clear_text_composition(old, rt.persistent_allocator) {
 		invalidate_interaction_paint(rt, previous, "context menu focus canceled composition")
@@ -127,6 +135,14 @@ context_menu_set_focus :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	invalidate_interaction_paint(rt, previous, "context menu focus changed")
 	invalidate_interaction_paint(rt, id, "context menu focus changed")
 	return true
+}
+
+@(private)
+context_menu_row_set_selected :: proc(rt: ^Runtime, id: Node_ID, selected: bool) {
+	node, found := rt.nodes[id]
+	if !found || node.selected == selected || node.parent != rt.context_menu.panel { return }
+	node.selected = selected
+	visual_part_invalidate_dependents(rt, id, "context menu row selection changed")
 }
 
 context_menu_close_internal :: proc(rt: ^Runtime, invalidate: bool) {

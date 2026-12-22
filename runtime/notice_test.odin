@@ -566,6 +566,13 @@ test_notice_action_is_delivered_and_modal_overlay_suppresses_notice :: proc(t: ^
 	_, suppressed_root := notice_test_build(&modal_rt, add_modal=true)
 	testing.expect(t, modal_overlay_root(&modal_rt) != 0 && suppressed_root == 0,
 		"a modal confirmation should suppress the noncritical notice layer")
+	invalidate_root(&modal_rt, "close the modal")
+	_, closing_root := notice_test_build(&modal_rt)
+	testing.expect(t, closing_root == 0 && modal_rt.invalidated,
+		"closing the modal should ask for the description that brings the waiting notice back")
+	_, returned_root := notice_test_build(&modal_rt)
+	testing.expect(t, returned_root != 0 && !modal_rt.invalidated,
+		"the waiting notice should appear once the modal has gone, and then settle")
 
 	popup_rt := new_runtime(Rect{0, 0, 800, 600})
 	defer destroy_runtime(&popup_rt)

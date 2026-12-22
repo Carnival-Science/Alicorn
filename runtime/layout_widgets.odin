@@ -900,7 +900,7 @@ region_begin :: proc(ui: ^UI, key: string, revision: u64, source := Source_Site{
 		appearance_matches = retained_appearance == appearance_revision
 	}
 	if old, ok := rt.nodes[id]; ok && old.region && old.region_cached &&
-		old.region_revision == effective_revision && appearance_matches {
+		old.region_revision == effective_revision && appearance_matches && !stale_probe_expand_region(rt, id) {
 		rt.stats.regions_skipped += 1
 		rt.stats.retained_subtrees_reused += 1
 		// The cached retained hierarchy is already authoritative. A marker is
