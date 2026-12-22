@@ -22,6 +22,14 @@ class ComparisonTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             summarize({"schema": 2})
 
+    def test_live_bytes_are_a_gauge(self):
+        timeline = capture([1, 2, 3])
+        for sample, value in zip(timeline["samples"], [10, 30, 20]):
+            sample["work"]["persistent_bytes_live"] = value
+        result = summarize(timeline)
+        self.assertEqual(result["gauges"]["persistent_bytes_live"], {"last": 20, "peak": 30})
+        self.assertNotIn("persistent_bytes_live", result["work_totals"])
+
 
 if __name__ == "__main__":
     unittest.main()

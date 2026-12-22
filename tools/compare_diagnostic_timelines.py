@@ -15,11 +15,14 @@ def summarize(timeline):
     work = Counter()
     timing = defaultdict(list)
     activity = Counter()
+    gauges = defaultdict(list)
     samples = timeline["samples"]
     for sample in samples:
         activity[sample["activity_class"]] += 1
         for name, value in sample["work"].items():
-            if type(value) is int and value >= 0:
+            if name == "persistent_bytes_live" and type(value) is int and value >= 0:
+                gauges[name].append(value)
+            elif type(value) is int and value >= 0:
                 work[name] += value
             elif isinstance(value, dict):
                 for child, count in value.items():
@@ -34,7 +37,8 @@ def summarize(timeline):
         return {f"p{p}": values[math.ceil(len(values) * p / 100) - 1] for p in (50, 95, 99)}
 
     return {"samples": len(samples), "activity": dict(activity), "work_totals": dict(work),
-            "timing_ns": {name: percentiles(values) for name, values in timing.items()}}
+            "timing_ns": {name: percentiles(values) for name, values in timing.items()},
+            "gauges": {name: {"last": values[-1], "peak": max(values)} for name, values in gauges.items()}}
 
 
 def compare(before, after):

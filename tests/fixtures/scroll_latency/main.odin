@@ -1,6 +1,7 @@
 package main
 
 import "core:fmt"
+import "core:os"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 import webgpu "alicorn:ui/webgpu"
@@ -22,5 +23,7 @@ render :: proc(_: ^int, ctx: ^ui.UI) {
 
 main :: proc() {
 	state := 0
-	webgpu.run(&state, render, title="Alicorn scroll latency", width=600, height=430)
+	smoke := false
+	for arg in os.args { if arg == "--smoke" { smoke = true } }
+	webgpu.run(&state, render, title="Alicorn scroll latency", width=600, height=430, smoke=smoke)
 }

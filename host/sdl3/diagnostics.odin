@@ -19,6 +19,8 @@ import "vendor:sdl3"
 // SDL3_Diagnostics is owned by the host loop for the lifetime of one run. It
 // never enters the application's retained tree and adds no nodes or paint.
 SDL3_Diagnostics :: struct {
+	slow_capture:         diag.Slow_Capture,
+	slow_export:          diag.Slow_Export,
 	options:              diag.Options,
 	started:              time.Time,
 	recorder:             diag.Recorder,
@@ -102,6 +104,7 @@ sdl3_diagnostics_init :: proc(
 
 sdl3_diagnostics_destroy :: proc(diagnostics: ^SDL3_Diagnostics) {
 	if diagnostics == nil { return }
+	sdl3_diagnostics_stop_slow_export(diagnostics)
 	if diagnostics.initialized {
 		diag.breadcrumb_event(diagnostics.breadcrumbs, "alicorn", "session.ended")
 	}
@@ -110,6 +113,16 @@ sdl3_diagnostics_destroy :: proc(diagnostics: ^SDL3_Diagnostics) {
 	delete(diagnostics.backend.detail)
 	delete(diagnostics.paint_commands)
 	diagnostics^ = {}
+}
+
+@(private)
+sdl3_diagnostics_slow_step :: proc(diagnostics: ^SDL3_Diagnostics, now_ns, elapsed_ns: u64, presented: bool) {
+	if diag.slow_capture_observe(
+		&diagnostics.slow_capture, &diagnostics.recorder, diagnostics.options.slow_frame_ns,
+		elapsed_ns, now_ns, presented,
+	) {
+		sdl3_diagnostics_start_slow_export(diagnostics)
+	}
 }
 
 @(private)
@@ -262,6 +275,7 @@ sdl3_diagnostics_after_step :: proc(
 		// cannot feed a redraw feedback loop.
 		diagnostics.preview_valid = false
 		diagnostics.hud_deadline_ns = 0
+		sdl3_diagnostics_slow_step(diagnostics, now_ns, 0, false)
 		_ = sdl3_diagnostics_capture(diagnostics, "")
 		return
 	}
@@ -283,6 +297,7 @@ sdl3_diagnostics_after_step :: proc(
 		&diagnostics.recorder, &diagnostics.cursor, rt, &diagnostics.timing,
 		&diagnostics.telemetry, cause, now_ns, preview.host_wakes,
 	)
+	sdl3_diagnostics_slow_step(diagnostics, now_ns, now_ns-iteration_start_ns, presented)
 	diagnostics.last_cause = {}
 	diagnostics.hud_deadline_ns = 0
 	if diagnostics.hud.visible {
@@ -411,7 +426,9 @@ sdl3_diagnostics_counter_group :: proc(
 // pending commands, and counters.
 sdl3_diagnostics_capture :: proc(diagnostics: ^SDL3_Diagnostics, failure_reason: string) -> bool {
 	if diagnostics == nil || !diagnostics.initialized || diagnostics.application == nil { return false }
+	if !diag.capture_is_due(&diagnostics.options, diagnostics.started, len(failure_reason) > 0) { return false }
 	application := diagnostics.application
+	diagnostics.options.clock = diag.calibrate_clock(sdl3_diagnostics_monotonic_now)
 	sdl3_diagnostics_aggregate_timing(diagnostics)
 	rt, status := alicorn.hosted_runtime_borrow(&application.hosted)
 	if status != .Ok { return false }

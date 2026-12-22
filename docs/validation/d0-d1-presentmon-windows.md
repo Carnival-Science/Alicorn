@@ -63,9 +63,51 @@ samples. Conversion produced two trace events, and comparing the capture to
 itself produced zero nonzero work deltas. Automated tests also exercise
 different captures and unknown schemas.
 
-Remaining D1 work includes opt-in automatic slow-frame capture, clock
-calibration across recorder and platform tracks, and collection-overhead
-measurement. The recorder and QPC traces currently remain separate.
+### Automatic capture
+
+Pass `--slow-frame-ms=16 --slow-frame-dir=PATH` to a native Alicorn app.
+The first primary-window presented host step at or above the threshold triggers
+one capture. The host keeps up to eight further recorder samples, or waits up
+to 250 ms, whichever comes first. Shutdown exports a pending capture early.
+The measured host step excludes idle event waiting and is not GPU or display
+latency. The threshold accepts 1–60,000 ms. With no threshold, capture is off.
+
+The worker writes `timeline.json` and `manifest.json` from a bounded snapshot.
+It omits pointer events, screenshots, and editable text. The UI thread copies
+the recorder once; file writing and JSON formatting happen on the worker.
+The host joins the worker at shutdown. Export failures are logged and are not
+retried. Manual diagnostic captures remain separate and can include sensitive
+screenshots and inspection data. Without a directory override, the host uses
+its normal diagnostics location.
+
+Windows captures include a paired SDL monotonic timestamp and performance
+counter with a sampling uncertainty. Other platforms currently report the
+platform clock as unavailable. To put recorder and PresentMon tracks on one
+timeline, generate correlated scroll JSON using the matcher, then run
+
+```sh
+python tools/timeline_to_perfetto.py timeline.json trace.json --scroll-matches correlated.json
+```
+
+Use captures from the same Windows machine and boot. Clock alignment excludes
+drift and PresentMon rounding. Aligning separate runs does not establish input
+causality. Recorder sequence numbers identify samples within a recorder;
+runtime cause IDs are a separate namespace.
+
+### Collection cost
+
+The optimized `benchmarks/recorder_overhead` fixture ran three times on
+Windows with the pinned Odin compiler. Across runs, median record cost was
+8.25–8.93 ns per synthetic sample, and record plus an untriggered slow check
+was 8.56–8.89 ns. Median snapshot copy cost was 2.44–2.83 µs for a
+159,792-byte recorder. Formatting a full timeline took 1.49–1.58 ms median.
+These are microbenchmarks, not end-to-end frame costs. Run-to-run variation
+and loop overhead are included.
+
+Native D3D12 smoke runs produced valid bounded captures on SDL_GPU and WebGPU.
+A 60,000 ms threshold produced no capture in the WebGPU control run.
+The sample timelines contained zero pointer events. Linux and macOS native
+automatic export have not been physically validated in this Windows run.
 
 ## Checks
 

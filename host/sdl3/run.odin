@@ -1180,6 +1180,12 @@ sdl3_webgpu_run :: proc(
 				}
 			}
 		}
+		if diagnostics.slow_capture.triggered && !diagnostics.slow_capture.ready {
+			deadline := diagnostics.slow_capture.deadline_ns
+			remaining := u64(0) if deadline <= now_ns else deadline-now_ns
+			slow_timeout := int(min(u64(1000), (remaining+999_999)/1_000_000))
+			if timeout_ms < 0 || slow_timeout < timeout_ms { timeout_ms = slow_timeout }
+		}
 		if smoke && smoke_hold_ns > 0 && last_present_ns != 0 && now_ns >= last_present_ns {
 			remaining := smoke_hold_ns-(now_ns-last_present_ns)
 			hold_timeout := int(min(u64(1000), (remaining+999_999)/1_000_000))
