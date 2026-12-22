@@ -125,6 +125,16 @@ node_text_box :: proc(node: ^Node) -> Rect {
 	return bounds
 }
 
+// node_text_clip is the part of box that paint clips a node's text to. The
+// primary face sets the line height, so marks of a fallback script can pass the
+// top or bottom of a box that holds every line. Such a box clips only the sides.
+@(private)
+node_text_clip :: proc(node: ^Node, box: Rect) -> Rect {
+	run := &node.text_run
+	if !node.text_run_valid || run.font_source != .Fallback || run.height > box.h+TEXT_CUT_TOLERANCE { return box }
+	return Rect{box.x, box.y-run.size*0.5, box.w, box.h+run.size}
+}
+
 // button_content_bounds is a button's bounds inside its padding.
 @(private)
 button_content_bounds :: proc(node: ^Node) -> Rect {
@@ -147,8 +157,9 @@ node_text_cut :: proc(rt: ^Runtime, node: ^Node) -> (cut: Text_Cuts) {
 	if len(run.value) == 0 { return }
 	box := node_text_box(node)
 	if run.width > box.w+TEXT_CUT_TOLERANCE { cut += {.Width} }
-	// The run fits when its line boxes do. When they do not, only ink counts:
-	// a box a little shorter than the line spacing still shows every glyph.
+	// The run fits when its line boxes do; node_text_clip lets fallback ink leave
+	// them. When they do not, only ink counts: a box a little shorter than the
+	// line spacing still shows every glyph.
 	if run.height > box.h+TEXT_CUT_TOLERANCE {
 		// Where paint puts the box's top edge, measured down from the run's.
 		top: f32 = 0
@@ -176,18 +187,9 @@ text_ink_leaves :: proc(rt: ^Runtime, run: ^Text_Run, top, bottom: f32) -> bool 
 	}
 	for glyph in run.glyphs {
 		if glyph.control_advance { continue }
-		font, _, _, _, _, loaded := text_engine_font_for_face_id(&rt.text_engine, glyph.font_face)
-		// A glyph without a readable outline, such as a bitmap emoji, is taken
-		// to fill its em box.
-		ascent, descent := run.size*0.8, run.size*0.2
-		if loaded && font.units_per_em > 0 && runa.font_glyph_outline(font, glyph.glyph_id, &outline) == .None {
-			// A space has no points and cannot be cut.
-			if len(outline.points) == 0 && !runa.font_has_color_glyphs(font) { continue }
-			if len(outline.points) > 0 {
-				scale := run.size/f32(font.units_per_em)
-				ascent, descent = f32(outline.y_max)*scale, -f32(outline.y_min)*scale
-			}
-		}
+		ascent, descent, inked := text_glyph_ink(&rt.text_engine, glyph.font_face, glyph.glyph_id, run.size, &outline)
+		// A space draws nothing and cannot be cut.
+		if !inked { continue }
 		if glyph.y-ascent < top || glyph.y+descent > bottom { return true }
 	}
 	return false

@@ -780,7 +780,7 @@ update_paint :: proc(rt: ^Runtime) {
 			field_text_origin := [2]f32{}
 			if node.kind == .Text_Field {
 				field_content_bounds = text_field_content_bounds(rt, node)
-				field_content_clip = rect_intersection(node.clip, field_content_bounds)
+				field_content_clip = rect_intersection(node.clip, node_text_clip(node, field_content_bounds))
 				field_text_origin = text_field_run_origin(rt, node, &node.text_run)
 			}
 			if node.kind == .Checkbox {
@@ -923,7 +923,7 @@ update_paint :: proc(rt: ^Runtime) {
 						text_bounds.y += content_bounds.h-node.text_run.height
 					}
 				}
-				text_clip := rect_intersection(node.clip, content_bounds)
+				text_clip := rect_intersection(node.clip, node_text_clip(node, content_bounds))
 				text_color := style_environment_color(rt, node.style_environment, .Text)
 				connected_style, connected := rt.semantic_surfaces[node.id]
 				connected = connected && connected_style.shape.kind == .Connected_Tab
@@ -1033,11 +1033,11 @@ update_paint :: proc(rt: ^Runtime) {
 				}
 				text_bounds := node_text_box(node)
 				if node.text_run_valid { text_bounds.y += (text_bounds.h-node.text_run.height)*0.5 }
-				append(&node.paint, paint_text_command(node.id, text_bounds, rect_intersection(node.clip, text_bounds), paint_text_handle_for_node(node), checkbox_style.label.text))
+				append(&node.paint, paint_text_command(node.id, text_bounds, rect_intersection(node.clip, node_text_clip(node, text_bounds)), paint_text_handle_for_node(node), checkbox_style.label.text))
 			} else if node.kind == .Slider {
 				label_bounds := node_text_box(node)
 				label_bounds.h = minf(label_bounds.h, node.text_run.height)
-				append(&node.paint, paint_text_command(node.id, label_bounds, rect_intersection(node.clip, label_bounds), paint_text_handle_for_node(node), slider_style.label.text))
+				append(&node.paint, paint_text_command(node.id, label_bounds, rect_intersection(node.clip, node_text_clip(node, label_bounds)), paint_text_handle_for_node(node), slider_style.label.text))
 				track_x := node.bounds.x + minf(8, node.bounds.w*0.25)
 				track_width := maxf(node.bounds.w-minf(16, node.bounds.w*0.5), 1)
 				track_y := node.bounds.y + node.bounds.h - 8
@@ -1118,7 +1118,7 @@ update_paint :: proc(rt: ^Runtime) {
 					text_bounds = Rect{field_text_origin.x, field_text_origin.y, field_content_bounds.w, field_content_bounds.h}
 					text_clip = field_content_clip
 				} else if node.text_style.overflow != .Wrap {
-					text_clip = rect_intersection(node.clip, node.bounds)
+					text_clip = rect_intersection(node.clip, node_text_clip(node, node.bounds))
 				}
 				paint_geometry := Text_Paint_Geometry{}
 				if node.kind == .Text && node.text_run_valid && text_paint_geometry_needed(node) {

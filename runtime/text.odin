@@ -1727,6 +1727,13 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 		}
 	}
 
+	// The primary face owns every line's height and baseline. Runa reports the
+	// tallest face in the paragraph, so one fallback glyph would otherwise move
+	// the text around it. Fallback ink may leave the line box: node_text_cut
+	// reports ink its box cuts, and text_lines_separate keeps lines apart.
+	metrics_scale := size/f32(font.units_per_em)
+	line_height := (font.ascent-font.descent+font.line_gap)*metrics_scale
+	line_baseline := font.ascent*metrics_scale
 	line_y: f32 = 0
 	for line, line_index in lines {
 		line_glyph_start := len(run.glyphs)
@@ -1763,7 +1770,7 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 				cluster_end=cluster_end,
 				x=pen_x + glyph.x_offset,
 				// Font offsets point up; layout y points down.
-				y=line_y + line.baseline - glyph.y_offset,
+				y=line_y + line_baseline - glyph.y_offset,
 				x_advance=advance,
 				y_advance=glyph.y_advance,
 				x_offset=glyph.x_offset,
@@ -1792,12 +1799,15 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 			x=0,
 			y=line_y,
 			width=line_width,
-			height=line.height,
-			baseline=line.baseline,
+			height=line_height,
+			baseline=line_baseline,
 		})
-		line_y += line.height
+		line_y += line_height
 	}
 	run.height = line_y
+	if run.font_source == .Fallback && len(run.lines) > 1 {
+		text_lines_separate(engine, &run, scratch_allocator)
+	}
 	if len(run.lines) > 0 {
 		// Include hard-break bytes and trailing source bytes in the line ranges
 		// so a caret can still be placed on an empty or terminal line.
@@ -1814,6 +1824,75 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 	engine.shape_calls += 1
 	ok = true
 	return
+}
+
+// text_glyph_ink returns how far a glyph's outline reaches above and below its
+// own origin, in the units of size. A glyph that draws nothing has no ink. A
+// glyph without a readable outline, such as a bitmap emoji, is taken to fill
+// its em box.
+text_glyph_ink :: proc(engine: ^Text_Engine, face: Font_Face_ID, glyph_id: runa.Glyph_ID, size: f32, outline: ^runa.Outline) -> (ascent, descent: f32, inked: bool) {
+	font, _, _, _, _, loaded := text_engine_font_for_face_id(engine, face)
+	if loaded && font.units_per_em > 0 && runa.font_glyph_outline(font, glyph_id, outline) == .None {
+		if len(outline.points) > 0 {
+			scale := size/f32(font.units_per_em)
+			return f32(outline.y_max)*scale, -f32(outline.y_min)*scale, true
+		}
+		if !runa.font_has_color_glyphs(font) { return }
+	}
+	return size*0.8, size*0.2, true
+}
+
+// text_lines_separate moves lines apart where fallback ink would run into the
+// next line, as stacked Burmese or fully marked Arabic can. The space is added
+// below the upper line, so no baseline moves within its own line and a
+// paragraph whose ink fits keeps the primary face's even spacing.
+text_lines_separate :: proc(engine: ^Text_Engine, run: ^Text_Run, scratch_allocator: mem.Allocator) {
+	Glyph_Key :: struct { face: Font_Face_ID, glyph: runa.Glyph_ID }
+	Ink :: struct { ascent, descent: f32, inked: bool }
+	outline: runa.Outline
+	outline.points = make(type_of(outline.points), scratch_allocator)
+	outline.contour_ends = make(type_of(outline.contour_ends), scratch_allocator)
+	seen := make(map[Glyph_Key]Ink, 64, scratch_allocator)
+	defer {
+		delete(outline.points)
+		delete(outline.contour_ends)
+		delete(seen)
+	}
+	y: f32
+	below := -run.size
+	below_is_fallback := false
+	for &line, index in run.lines {
+		// How far ink passes this line's top and bottom; negative leaves room.
+		above, next_below := -run.size, -run.size
+		has_fallback := false
+		for glyph in run.glyphs[line.glyph_start:line.glyph_end] {
+			if glyph.control_advance { continue }
+			if glyph.font_source == .Fallback { has_fallback = true }
+			key := Glyph_Key{glyph.font_face, glyph.glyph_id}
+			ink, known := seen[key]
+			if !known {
+				ink.ascent, ink.descent, ink.inked = text_glyph_ink(engine, key.face, key.glyph, run.size, &outline)
+				seen[key] = ink
+			}
+			if !ink.inked { continue }
+			from_top := glyph.y-line.y
+			above = max(above, ink.ascent-from_top)
+			next_below = max(next_below, from_top+ink.descent-line.height)
+		}
+		if index > 0 && (has_fallback || below_is_fallback) {
+			if extra := above+below; extra > 0 {
+				run.lines[index-1].height += extra
+				y += extra
+			}
+		}
+		below, below_is_fallback = next_below, has_fallback
+		if y > line.y {
+			for &glyph in run.glyphs[line.glyph_start:line.glyph_end] { glyph.y += y-line.y }
+			line.y = y
+		}
+		y += line.height
+	}
+	run.height = y
 }
 
 text_ellipsis_candidate :: proc(value: string, prefix_end: int, allocator: mem.Allocator) -> string {

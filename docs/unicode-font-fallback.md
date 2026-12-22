@@ -50,6 +50,28 @@ This is cmap coverage, not proof that the font has a color-glyph substitution
 for every emoji sequence. When no candidate covers a cluster, the primary face
 shapes it as one unit and the retained text run records unresolved coverage.
 
+### Line height and baseline
+
+The primary face of the text's role sets the height and baseline of every line,
+whatever faces the line uses. A fallback glyph therefore never moves the text
+beside it, and labels with and without a symbol line up. A line made only of
+fallback glyphs has the same box.
+
+Fallback ink may reach outside that box:
+
+- Around the bundled UI face it stays inside for Chinese, Japanese, Korean, Thai,
+  Khmer, Tamil, Hebrew and emoji in the Windows fonts.
+- Vietnamese capitals with two accents, fully marked Arabic, stacked Devanagari
+  and Burmese go over by 5% to 16% of the font size. Where such ink would touch the next line, the upper line gets just
+  enough extra height. Baselines inside each line stay put.
+- A control or clipped text whose box holds all its lines clips only its sides,
+  so these marks are painted. An ancestor's clip still applies.
+
+`Node_Presentation.text_cut` reports text whose lines do not fit its box and
+whose ink is cut.
+
+### Adding faces later
+
 Appending a fallback face advances that font role's fallback generation.
 Only retained runs for that role that previously had unresolved coverage are
 reshaped; resolved runs and text in the other role remain valid. Prepending a
