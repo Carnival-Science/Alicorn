@@ -519,7 +519,8 @@ style_transition_sample :: proc(
 		was_active := style.translation.active
 		presented, active, ok := style_transition_vector_track_sample(&style.translation, at)
 		if ok {
-			changed = changed || presented != style.translation.presented
+			// Coming to rest rounds the translation to device pixels.
+			changed = changed || presented != style.translation.presented || !active && presented != {}
 			style.translation.presented, style.translation.active = presented, active
 			if active { active_properties += 1 }
 			if was_active && !active {

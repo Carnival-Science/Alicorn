@@ -285,6 +285,8 @@ Motion_Intent_Request :: struct {
 
 Motion_Composition_Values :: struct {
 	translation: [2]f32,
+	// The translation is still changing, here or in an ancestor.
+	translating: bool,
 	opacity: f32,
 	surface_color: Color,
 	has_surface_color: bool,
@@ -943,7 +945,10 @@ motion_composition_values :: proc(rt: ^Runtime, owner: Node_ID) -> Motion_Compos
 	if rt == nil || rt.motion_owners == nil { return result }
 	state, found := rt.motion_owners[owner]
 	if !found { return result }
-	if state.has_translation { result.translation = state.presented_translation }
+	if state.has_translation {
+		result.translation = state.presented_translation
+		result.translating = state.translation_active
+	}
 	if state.has_opacity { result.opacity = state.presented_opacity }
 	if state.has_surface_color {
 		result.surface_color = state.presented_surface_color
@@ -959,6 +964,7 @@ motion_composition_values :: proc(rt: ^Runtime, owner: Node_ID) -> Motion_Compos
 		if x_ok && y_ok {
 			result.translation[0] += x
 			result.translation[1] += y
+			result.translating ||= style.translation_mode == .Timed && style.translation.active
 		}
 	}
 	result.clip_policy = state.clip_policy
@@ -1657,7 +1663,10 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 			x, _ := motion_value_to_f32(sample.value.x)
 			y, _ := motion_value_to_f32(sample.value.y)
 			presented := [2]f32{x, y}
-			if presented != state.presented_translation { changed = true }
+			// Coming to rest rounds the translation to device pixels, which can
+			// show even when the last sample did not move.
+			if presented != state.presented_translation || state.translation_active && !sample.active &&
+				translation_snap(presented, rt.presentation_scale_x, rt.presentation_scale_y) != presented { changed = true }
 			state.presented_translation = presented
 			state.translation_sampled_at = at
 			state.translation_active = sample.active
@@ -1834,7 +1843,8 @@ motion_snap_unestablished :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_
 			y, y_ok := motion_value_to_f32(target.y)
 			if !x_ok || !y_ok { return Motion_Tick_Result{status=.Numeric_Overflow} }
 			presented := [2]f32{x, y}
-			changed = changed || presented != state.presented_translation
+			changed = changed || presented != state.presented_translation ||
+				translation_snap(presented, rt.presentation_scale_x, rt.presentation_scale_y) != presented
 			state.translation = next
 			state.presented_translation = presented
 			state.translation_sampled_at = at
@@ -1929,6 +1939,7 @@ motion_compose_subtree :: proc(
 	owner: Node_ID,
 	inherited_translation: [2]f32,
 	inherited_opacity: f32,
+	inherited_translating: bool,
 ) -> Motion_Composition_Values {
 	local := motion_composition_values(rt, owner)
 	return Motion_Composition_Values{
@@ -1936,6 +1947,7 @@ motion_compose_subtree :: proc(
 			inherited_translation[0]+local.translation[0],
 			inherited_translation[1]+local.translation[1],
 		},
+		translating=inherited_translating || local.translating,
 		opacity=clamp(inherited_opacity*local.opacity, f32(0), f32(1)),
 		surface_color=local.surface_color,
 		has_surface_color=local.has_surface_color,

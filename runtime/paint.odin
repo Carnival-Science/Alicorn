@@ -259,6 +259,7 @@ compose_paint_command_presentation :: proc(
 	result.opacity *= presentation.opacity
 	result.translation[0] += presentation.translation[0]
 	result.translation[1] += presentation.translation[1]
+	result.translating ||= presentation.translating
 	if clip_follow {
 		result.clip = rect_intersection(stationary_clip, translated_clip)
 		if paint_command_is_text(result) {
@@ -296,6 +297,7 @@ compose_inherited_presentation :: proc(rt: ^Runtime, id: Node_ID) -> (result: Co
 	if !root_found || !visual_part_is_visible(rt, id) { return }
 
 	translation: [2]f32
+	translating := false
 	opacity := f32(1)
 	stationary_clip := rt.viewport
 	translated_clip := rt.viewport
@@ -303,7 +305,7 @@ compose_inherited_presentation :: proc(rt: ^Runtime, id: Node_ID) -> (result: Co
 	for index := count-1; index >= 0; index -= 1 {
 		node, found := rt.nodes[chain[index]]
 		if !found || node == nil { return }
-		presentation := motion_compose_subtree(rt, node.id, translation, opacity)
+		presentation := motion_compose_subtree(rt, node.id, translation, opacity, translating)
 		presentation.opacity *= drag_source_opacity(rt, node.id)
 		next_clip_follow := clip_follow || presentation.clip_policy == .Follow_Visual
 		child_stationary_clip := stationary_clip
@@ -328,6 +330,7 @@ compose_inherited_presentation :: proc(rt: ^Runtime, id: Node_ID) -> (result: Co
 			}
 		} else {
 			translation = presentation.translation
+			translating = presentation.translating
 			opacity = presentation.opacity
 			stationary_clip = child_stationary_clip
 			translated_clip = child_translated_clip
@@ -343,7 +346,7 @@ compose_inherited_presentation :: proc(rt: ^Runtime, id: Node_ID) -> (result: Co
 // repaint, as a slider thumb or fill does.
 compose_presentation_fields_match :: proc(a, b: Paint_Command) -> bool {
 	return a.owner == b.owner && a.clip == b.clip &&
-		a.opacity == b.opacity && a.translation == b.translation &&
+		a.opacity == b.opacity && a.translation == b.translation && a.translating == b.translating &&
 		a.issue248_effect_layer_index == b.issue248_effect_layer_index
 }
 
@@ -599,6 +602,7 @@ compose_subtree :: proc(
 	inherited_opacity: f32,
 	stationary_clip, translated_clip: Rect,
 	inherited_clip_follow: bool,
+	inherited_translating: bool,
 ) {
 	node, ok := rt.nodes[id]
 	if !ok || !node.active || !node.present { return }
@@ -610,7 +614,7 @@ compose_subtree :: proc(
 		part, tagged := rt.visual_parts[id]
 		if !tagged || !part.defined || part.visibility != .Owner_Focus_Visible { return }
 	}
-	presentation := motion_compose_subtree(rt, id, inherited_translation, inherited_opacity)
+	presentation := motion_compose_subtree(rt, id, inherited_translation, inherited_opacity, inherited_translating)
 	presentation.opacity *= drag_source_opacity(rt, node.id)
 	clip_follow := inherited_clip_follow || presentation.clip_policy == .Follow_Visual
 
@@ -674,14 +678,14 @@ compose_presented_subtree :: proc(
 	}
 	for child in node.children {
 		if in_place {
-			next := motion_compose_subtree(rt, child, presentation.translation, presentation.opacity)
+			next := motion_compose_subtree(rt, child, presentation.translation, presentation.opacity, presentation.translating)
 			compose_presented_subtree(rt, rt.nodes[child], visual_part_is_visible(rt, child), next,
 				clip_follow || next.clip_policy == .Follow_Visual, child_stationary_clip, child_translated_clip, true)
 			if rt.composition_rebuild { return }
 			continue
 		}
 		compose_subtree(rt, child, presentation.translation, presentation.opacity,
-			child_stationary_clip, child_translated_clip, clip_follow)
+			child_stationary_clip, child_translated_clip, clip_follow, presentation.translating)
 	}
 	if in_place { return }
 	// Scrollbars are local retained chrome: they paint above their scroll
@@ -693,6 +697,7 @@ compose_presented_subtree :: proc(
 		rt.display_target[index].opacity *= presentation.opacity
 		rt.display_target[index].translation[0] += presentation.translation[0]
 		rt.display_target[index].translation[1] += presentation.translation[1]
+		rt.display_target[index].translating ||= presentation.translating
 		if clip_follow {
 			rt.display_target[index].clip = rect_intersection(stationary_clip, translated_clip)
 		}
@@ -706,7 +711,7 @@ paint_rect_translate :: proc(rect: Rect, translation: [2]f32) -> Rect {
 rebuild_display :: proc(rt: ^Runtime) {
 	clear(&rt.display_target)
 	for id in rt.top_level {
-		compose_subtree(rt, id, {}, 1, rt.viewport, rt.viewport, false)
+		compose_subtree(rt, id, {}, 1, rt.viewport, rt.viewport, false, false)
 	}
 	rt.transient_overlay_kind = .None
 	append_drag_preview(rt)

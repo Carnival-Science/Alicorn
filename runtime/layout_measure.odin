@@ -1219,7 +1219,18 @@ layout_finalize_paint_command :: proc(target: Paint_Command, scale_x, scale_y: f
 	command := target
 	command.bounds = layout_finalize_rect(target.bounds, scale_x, scale_y)
 	command.clip = layout_finalize_rect(target.clip, scale_x, scale_y)
+	if !target.translating { command.translation = translation_snap(target.translation, scale_x, scale_y) }
 	return command
+}
+
+// translation_snap rounds a resting translation to whole device pixels. Glyphs
+// and edges are already placed on whole pixels before the renderer adds the
+// translation, so a fraction left here would blur every one of them.
+translation_snap :: proc(translation: [2]f32, scale_x, scale_y: f32) -> [2]f32 {
+	if translation == {} { return {} }
+	sx := scale_x if scale_x > 0 && !math.is_nan(scale_x) && !math.is_inf(scale_x) else 1
+	sy := scale_y if scale_y > 0 && !math.is_nan(scale_y) && !math.is_inf(scale_y) else 1
+	return {layout_round_nearest(translation[0]*sx)/sx, layout_round_nearest(translation[1]*sy)/sy}
 }
 
 // layout_finalize_display_range replaces one contiguous run of an owner's

@@ -1413,8 +1413,10 @@ multiplies explicit opacity motion, and timed style translation adds to explicit
 translation motion. A style spring uses that property's retained response
 slot: explicit motion retargeting an active style spring takes over from its
 current sample without a jump; a new style spring snaps while explicit motion
-already owns the property. Translation affects paint only; hit testing, layout
-and accessibility bounds remain logical. Theme or recipe replacement
+already owns the property. A translation at rest is painted at the nearest whole
+device pixel, so its text stays sharp; a moving one is not rounded. Translation
+affects paint only; hit testing, layout and accessibility bounds remain logical.
+Theme or recipe replacement
 establishes a fresh target baseline. Reduced Motion enabled during an active
 transition snaps to the newly resolved target.
 Gradients, shadows, scale and animated layout remain outside this contract.

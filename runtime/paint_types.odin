@@ -64,9 +64,15 @@ Paint_Command :: struct {
 	// Semantic surface gradient data stays in the Runtime's computed-style
 	// sidecar; this marker occupies existing alignment padding.
 	semantic_surface_gradient: bool,
-	// Marks the fill command emitted by a semantic surface, allowing the
-	// retained motion compositor to replace only that typed paint property.
-	semantic_surface_fill: bool,
+	// Bits, because the byte after them takes the last of the padding.
+	using flags: bit_field u8 {
+		// Marks the fill command emitted by a semantic surface, allowing the
+		// retained motion compositor to replace only that typed paint property.
+		semantic_surface_fill: bool | 1,
+		// Set while motion is still changing translation. Finalization rounds a
+		// resting translation to whole device pixels and leaves a moving one alone.
+		translating: bool | 1,
+	},
 	// Issue #248's sparse surface-layer product is still owned by the retained
 	// surface above it. Zero is an ordinary command; 1..4 identify a layer in
 	// the owner's effect sidecar without inventing a Node_ID for paint output.
