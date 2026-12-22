@@ -296,8 +296,8 @@ test_gallery_dialog_escape_restores_safe_focus :: proc(t: ^testing.T) {
 		fmt.tprintf("the confirmation dialog trigger should exist with bounds, got %v status %v", opener.match, opener.status)) { return }
 	opener_bounds := opener.element.bounds
 	status = testui.click_at(&handle, opener_bounds.x+opener_bounds.w*0.5, opener_bounds.y+opener_bounds.h*0.5)
-	if !testing.expect(t, status == .Ok && app.dialog_open && app.dialog_opener == opener.element.visual_node,
-		"clicking the real dialog trigger should open the modal and retain its opener") { return }
+	if !testing.expect(t, status == .Ok && app.dialog_open,
+		"clicking the real dialog trigger should open the modal") { return }
 
 	dialog_id, dialog_found := alicorn.node_by_key(handle.runtime, alicorn.key_string("gallery-dialog"), .Container)
 	if !testing.expect(t, dialog_found, "the confirmation panel should be described") { return }

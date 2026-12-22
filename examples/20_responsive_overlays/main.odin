@@ -8,7 +8,6 @@ App :: struct {
 	text_scale: f32,
 	actions: alicorn.Node_ID,
 	dialog_open: bool,
-	focus_attempts: int,
 	removed: bool,
 }
 
@@ -104,6 +103,7 @@ render_overlays :: proc(app: ^App, ctx: ^ui.UI) {
 			if ui.button(ctx, "Cancel", key="cancel", width=112, height=46) {
 				close_dialog(app, ctx)
 			}
+			_ = ui.initial_focus(ctx)
 			if ui.button(ctx, "Remove", key="remove", width=112, height=46, variant=.Danger) {
 				app.removed = true
 				close_dialog(app, ctx)
@@ -114,18 +114,5 @@ render_overlays :: proc(app: ^App, ctx: ^ui.UI) {
 
 close_dialog :: proc(app: ^App, ctx: ^ui.UI) {
 	app.dialog_open = false
-	app.focus_attempts = 0
-	_ = ui.after_frame(ctx, app, restore_actions_focus)
 	alicorn.invalidate_root(ctx.runtime, "dismiss review confirmation")
-}
-
-restore_actions_focus :: proc(data: rawptr, rt: ^alicorn.Runtime) {
-	app := cast(^App)data
-	if alicorn.focus(rt, app.actions) { return }
-	// The frame that consumed Escape can still have an active modal. Retry
-	// after the invalidated root has been described without that modal.
-	if app.focus_attempts == 0 {
-		app.focus_attempts += 1
-		_ = alicorn.interaction_after_frame_register(rt, app, restore_actions_focus)
-	}
 }

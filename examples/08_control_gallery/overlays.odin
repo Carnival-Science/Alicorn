@@ -18,15 +18,8 @@ gallery_overlays_section :: proc(app: ^App, ctx: ^ui.UI) {
 				gallery_heading(ctx, spec, "Dialog")
 				gallery_caption(ctx, spec, fmt.tprintf("Selected take: %s", gallery_record_label(app, app.selected_record)), key="selection")
 				if ui.row(ctx, key="actions", gap=8, align=.Center) {
-					opener, clicked := alicorn.button_ex(
-						ctx,
-						"Open confirmation dialog",
-						key="open-dialog",
-						style=ui.layout_style(width=216, height=spec.button_height),
-						variant=.Primary,
-					)
-					if clicked {
-						app.dialog_opener = opener
+					if ui.button(ctx, "Open confirmation dialog", key="open-dialog", width=216,
+						height=spec.button_height, variant=.Primary) {
 						app.dialog_open = true
 						alicorn.context_menu_close(ctx.runtime)
 					}
@@ -104,26 +97,9 @@ gallery_notice_card :: proc(state: rawptr, ctx: ^ui.UI, notice: alicorn.Notice_P
 	return result
 }
 
-gallery_restore_dialog_focus :: proc(state: rawptr, rt: ^alicorn.Runtime) {
-	app := cast(^App)state
-	if app == nil || app.dialog_opener == 0 { return }
-	if alicorn.focus(rt, app.dialog_opener) {
-		app.dialog_focus_restore_attempts = 0
-		return
-	}
-	// The description that consumed Escape still contains the modal subtree.
-	// Retry once after the invalidated root has been described without it.
-	if app.dialog_focus_restore_attempts == 0 {
-		app.dialog_focus_restore_attempts = 1
-		_ = alicorn.interaction_after_frame_register(rt, state, gallery_restore_dialog_focus)
-	}
-}
-
 gallery_close_dialog :: proc(app: ^App, ctx: ^ui.UI, message: string) {
 	app.dialog_open = false
-	app.dialog_focus_restore_attempts = 0
 	gallery_command_status_set(app, message)
-	_ = ui.after_frame(ctx, rawptr(app), gallery_restore_dialog_focus)
 	alicorn.invalidate_root(ctx.runtime, "gallery dialog dismissed")
 }
 
@@ -221,6 +197,7 @@ gallery_dialog_overlay :: proc(app: ^App, ctx: ^ui.UI) {
 			if ui.button(ctx, "Cancel", key="dialog-cancel", width=104, height=spec.button_height, variant=.Quiet) {
 				gallery_close_dialog(app, ctx, "Cancelled; focus returned to the opener.")
 			}
+			_ = ui.initial_focus(ctx)
 			if ui.button(ctx, "Delete", key="dialog-delete", width=104, height=spec.button_height, variant=.Danger) {
 				gallery_delete_selected_record(app, ctx)
 			}

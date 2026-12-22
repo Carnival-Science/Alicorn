@@ -330,37 +330,35 @@ Source: `layout_surfaces.odin`. Reference:
 ## A modal with focus restoration
 
 Describe the workspace first, close its root, then describe the modal overlay.
-The app owns dismissal and asks for focus to return after the next layout.
+The app owns the open flag. Alicorn moves focus to the marked control when the
+modal opens and back to the opener when it closes.
 
 ```odin
-dialog_open: bool
-dialog_opener: alicorn.Node_ID
-
-opener, clicked := alicorn.button_ex(ctx, "Open dialog", key="open-dialog",
-	style=ui.layout_style(width=220, height=32), variant=.Primary)
-if clicked {
-	app.dialog_opener = opener
+if ui.button(ctx, "Open dialog", key="open-dialog", width=220, height=32, variant=.Primary) {
 	app.dialog_open = true
 }
 
 // ui.run(render_overlays=...)
-if app.dialog_open && alicorn.modal_overlay_begin(ctx, "confirm-modal",
-	style=ui.layout_style(.Column, align=.Center, justify=.Center)) != 0 {
-	if ui.panel(ctx, width=440, height=218, padding=22, gap=12) {
-		_ = alicorn.semantic_description(ctx, .Dialog, "Confirm deletion")
-		if ui.button(ctx, "Cancel", key="cancel", width=110, height=32) {
-			app.dialog_open = false
-			_ = ui.after_frame(ctx, rawptr(app), restore_dialog_focus)
-		}
+if !app.dialog_open { return }
+modal, ok := ui.modal_begin(ctx, "confirm-modal",
+	ui.layout_style(.Column, align=.Center, justify=.Center))
+if !ok { return }
+defer ui.modal_end(ctx, modal)
+if ui.panel(ctx, width=440, height=218, padding=22, gap=12) {
+	_ = alicorn.semantic_description(ctx, .Dialog, "Confirm deletion")
+	if ui.button(ctx, "Delete", key="delete", width=110, height=32, variant=.Danger) {
+		app.dialog_open = false
 	}
-	alicorn.modal_overlay_end(ctx)
+	if ui.button(ctx, "Cancel", key="cancel", width=110, height=32) {
+		app.dialog_open = false
+	}
+	_ = ui.initial_focus(ctx) // Cancel, not the destructive action.
 }
 ```
 
-The callback runs after the next reconciled frame and calls
-`alicorn.focus(rt, app.dialog_opener)`. See `gallery_close_dialog` and
-`gallery_restore_dialog_focus` in `overlays.odin`. Reference:
-[transient modal surfaces](reference.md#transient-modal-surfaces).
+Escape needs an interaction scope on the modal; see `gallery_dialog_overlay` in
+`overlays.odin`. Reference:
+[focus in modal overlays](reference.md#focus-in-modal-overlays).
 
 ## Tooltip and single-level context menu
 

@@ -478,6 +478,21 @@ modal_end :: proc(ctx: ^UI, scope: Scope) {
 	alicorn.modal_overlay_end(ctx)
 }
 
+// initial_focus gives the control just described keyboard focus when the modal
+// around it opens. Without it, the modal's first focusable control gets focus.
+// Closing the modal returns focus to where it was, with no call needed. Pass
+// node for a control that is not the last one described.
+//
+//	_ = ui.text_field(ctx, "Find a file", &app.query)
+//	_ = ui.initial_focus(ctx)
+//
+// Call it on every description: it acts only while the modal opens, and has no
+// effect outside one.
+initial_focus :: proc(ctx: ^UI, node: Node_ID = 0) -> bool {
+	if ctx == nil || ctx.runtime == nil { return false }
+	return alicorn.modal_initial_focus(ctx, node if node != 0 else last_node(ctx))
+}
+
 // context_menu_begin describes the context menu that is open, if key owns it.
 // Add rows with context_menu_item and context_menu_separator;
 // context_menu_end returns the chosen action, or zero.

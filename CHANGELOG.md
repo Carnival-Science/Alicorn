@@ -8,6 +8,15 @@ changelogs.
 
 ### Added
 
+- **Modal overlays manage their own focus.** Closing one returns focus to the
+  control that had it, through nested and replaced overlays, and
+  `ui.initial_focus` picks the control that gets focus on opening. Both happen in
+  the frame that opens or closes the overlay. Applications can delete their saved
+  opener and after-frame retries; an explicit `alicorn.focus` after closing still
+  wins. An overlay that opens while nothing has focus now focuses its first
+  control too. See
+  [focus in modal overlays](docs/reference.md#focus-in-modal-overlays).
+
 - **Find screens that no longer match the application.** `testui.open(...,
   check_stale=true)` describes the application again after each turn and names
   every node that changed, with its source line and both values.

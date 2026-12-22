@@ -92,7 +92,7 @@ above.
 | A scroll region with its own content | | `ui.scroll_region_begin` / `ui.scroll_region_end` |
 | A virtual list with a style, or variable item heights | `ui.virtual_list` | `ui.virtual_list_begin`, `ui.virtual_list_variable_begin` / `ui.virtual_list_end` |
 | A resizable split | `ui.split_first`, `ui.split_second` | `ui.split_begin` / `ui.split_end`, `ui.split_first_begin` / `_end`, `ui.split_second_begin` / `_end`, `ui.split_divider` |
-| A modal overlay | | `ui.modal_begin` / `ui.modal_end` |
+| A modal overlay | | `ui.modal_begin` / `ui.modal_end`, `ui.initial_focus` |
 | A context menu | | `ui.context_menu_begin`, `_item`, `_separator`, `_end` |
 | A button with its own children | | `ui.button_begin` / `ui.button_end` |
 | Shared-track grid | | `ui.grid_begin`, `ui.grid_cell`, `ui.grid_end` |
@@ -2065,12 +2065,47 @@ and the [guide's accessibility status](guide.md#accessibility-status).
 `modal_overlay_begin(ui, key, style, backdrop_color)` and
 `modal_overlay_end(ui)` describe a viewport-sized modal root after the normal
 workspace root has been closed. Its subtree paints above the workspace and
-owns hit testing, wheel input, and focus traversal while present. The app must
-handle dismissal and restore the focus owner it saved before opening the
-overlay. Use a stable key so retained input state survives rebuilds. The
+owns hit testing, wheel input, and focus traversal while present. The app
+handles dismissal; Alicorn moves focus in when the overlay opens and returns it
+when the overlay closes. Use a stable key so retained input state survives
+rebuilds. The
 overlay fills the viewport, but generic child containers do not auto-size to
 their descendants; transient panels need an explicit or application-computed
 height.
+
+### Focus in modal overlays
+
+Opening an overlay focuses its first focusable control. To choose another, call
+`ui.initial_focus(ctx)` right after describing it, or pass its node. The
+runtime form is `alicorn.modal_initial_focus(ui, node)`.
+
+```odin
+_ = ui.text_field(ctx, "Find a file", &app.query, key="query")
+_ = ui.initial_focus(ctx)
+```
+
+- Call it on every description. It acts only while the overlay opens, so it
+  never takes focus back later. That includes a control added by a corrective
+  description in the same turn, but not one that arrives after a load; use
+  `alicorn.focus` for that.
+- If the node cannot take focus, its first focusable descendant does. With
+  several calls, the first control that can take focus wins, so a disabled one
+  falls through to the next.
+- Outside a modal overlay it does nothing.
+
+Closing an overlay returns focus to the control that had it, in the same frame:
+
+| Case | Focus goes to |
+| --- | --- |
+| Nested overlays | The control in the overlay beneath, then the original opener |
+| One overlay replaces another | The original opener, once the replacement closes |
+| Opened from a context menu | The control the menu was opened from |
+| The opener is gone or disabled | Its nearest focusable ancestor, then the first control that can take focus |
+| The app wants somewhere else | Call `alicorn.focus` from `ui.after_frame` or `on_after_frame`, once the overlay has left the tree |
+
+Each window keeps its own record. When an overlay takes or returns focus,
+Alicorn requests one more description, as `alicorn.focus` does, because an
+application may describe from the focused node.
 
 ### Tooltips
 

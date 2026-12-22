@@ -25,8 +25,8 @@ commands and semantics.
 
 `render` describes the ordinary content and opens the menu by request.
 `render_overlays` describes the menu and modal after that content closes.
-Alicorn restores focus when the menu retires. The application owns the
-dialog's open flag and restores focus once the modal closes.
+The application owns the dialog's open flag and marks Cancel with
+`ui.initial_focus`. Alicorn restores focus when the menu or the dialog closes.
 
 The tests exercise both menu launch paths, semantic roles, disabled state,
 Escape, focus restoration, and compact layout. One assertion finds a

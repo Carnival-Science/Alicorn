@@ -276,6 +276,8 @@ The rule has now returned NO-GO three times at the level that matters:
    need a navigation-shape parameter that recreates what each source already
    expresses in about 40 lines. Extracting the modal adapter would force focus
    restoration policy onto callers and recreate a component framework.
+   (The runtime has since taken over focus on opening and closing, with
+   `alicorn.focus` as the override; the rest of the adapter stays unshared.)
 3. **A generic behavior framework.** Both pilots rejected it. The composites are
    ordinary state and procedures; a framework would add a second abstraction
    without a demonstrated consumer.

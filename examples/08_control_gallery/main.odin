@@ -232,8 +232,6 @@ App :: struct {
 	active_doc: int,
 
 	dialog_open:   bool,
-	dialog_opener: alicorn.Node_ID,
-	dialog_focus_restore_attempts: int,
 	command_status: [160]u8,
 	command_status_len: int,
 	pending_notice: bool,

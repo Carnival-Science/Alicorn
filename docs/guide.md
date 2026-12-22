@@ -1099,13 +1099,14 @@ See the [reference](reference.md) for the relevant APIs and details.
 For a transient modal surface such as a command picker, describe the normal
 workspace first, close its root, then add `modal_overlay_begin/end` as a second
 top-level root. It paints above the workspace and confines pointer, wheel, and
-tab-focus handling until omitted from a later description. The application
-still owns dismissal and focus restoration. The overlay fills the viewport, but
-its child panels follow normal layout rules: generic containers do not size
-themselves to their descendants, so give transient panels an explicit or
-application-computed height. See the API
-[reference](reference.md#transient-modal-surfaces) and the
-[modal recipe](recipes.md#a-modal-with-focus-restoration).
+tab-focus handling until omitted from a later description. The application owns
+dismissal. Alicorn focuses the control marked with `ui.initial_focus` (or the
+first one) and returns focus to the opener on close. The overlay fills the
+viewport, but its child panels follow normal layout rules: generic containers do
+not size themselves to their descendants, so give transient panels an explicit
+or application-computed height. See the API
+[reference](reference.md#transient-modal-surfaces) and the [modal
+recipe](recipes.md#a-modal-with-focus-restoration).
 
 Attach delayed help to a just-described control with `tooltip(&ui, text)`. The
 native host waits for the hover deadline; the popup remains pointer-transparent

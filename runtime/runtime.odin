@@ -2525,6 +2525,9 @@ Runtime :: struct {
 	// selected state is already conveyed separately (notably tabs).
 	focus_visible: bool,
 	context_menu: Context_Menu_State,
+	// Open modal overlays and where each returns focus. See modal_focus.odin.
+	modal_focus: [dynamic]Modal_Focus_Entry,
+	modal_initial_focus_requests: [dynamic]Node_ID,
 	select: Select_State,
 	notices: [NOTICE_QUEUE_CAPACITY]Notice_Record,
 	notice_count: int,

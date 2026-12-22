@@ -1561,6 +1561,7 @@ reconcile :: proc(rt: ^Runtime) {
 			rt.focused = focus_fallback(rt, focus_lineage[:], !focus_was_in_virtual_list)
 		}
 	}
+	modal_focus_reconcile(rt, focus_lineage[:], focus_was_in_virtual_list)
 	if rt.context_menu.open && rt.context_menu.focus_initial_pending {
 		if id := context_menu_focus_edge(rt); id != 0 { _ = context_menu_set_focus(rt, id) }
 		rt.context_menu.focus_initial_pending = false
@@ -1733,6 +1734,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	delete(rt.interaction_events)
 	delete(rt.interaction_semantic_actions)
 	delete(rt.interaction_after_frame)
+	modal_focus_destroy(rt)
 	delete(rt.dispatching_after_frame)
 	for _, state in rt.restore_controls { persistent_free_object(rt, state) }
 	delete(rt.restore_controls)
@@ -1947,6 +1949,7 @@ end_frame :: proc(ui: ^UI) {
 	ui.runtime.text_history.described += 1
 	interaction_scopes_publish(ui.runtime)
 	interaction_after_frame_dispatch(ui.runtime)
+	modal_focus_settled(ui.runtime)
 	hard_error_frame_completed(ui.runtime)
 	perf_finish_description(ui.runtime)
 }
