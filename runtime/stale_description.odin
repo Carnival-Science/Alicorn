@@ -266,9 +266,11 @@ stale_other_differences :: proc(node: ^Node, d: Description) -> (before, after: 
 		if field.name == "site" || field.name == "key" || field.name == "parent" { continue }
 		old_value := any{rawptr(uintptr(node)+retained.offset), retained.type.id}
 		new_value := any{rawptr(uintptr(&d)+field.offset), field.type.id}
-		if !reflect.equal(old_value, new_value) {
-			return fmt.tprintf("%s = %v", field.name, old_value), fmt.tprintf("%s = %v", field.name, new_value)
-		}
+		// Compare the text, not reflect.equal: that brings half-precision
+		// comparisons into every build, and LLVM cannot compile them for WASM.
+		before = fmt.tprintf("%s = %v", field.name, old_value)
+		after = fmt.tprintf("%s = %v", field.name, new_value)
+		if before != after { return }
 	}
 	return "the previous description", "different properties"
 }
