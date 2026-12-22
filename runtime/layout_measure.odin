@@ -524,7 +524,7 @@ layout_measure_content_height :: proc(rt: ^Runtime, node: ^Node, constraints: La
 			row_width_is_definite := !content_constraints.width.unbounded_max || node.style.width >= 0
 			uncompressed_grow := layout_grow_weight_is_finite_positive(child.style.grow) && child.style.compress_weight <= 0
 			if !node.scroll_content_width_auto && row_width_is_definite && uncompressed_grow { continue }
-			_ = layout_measure_node(rt, child, layout_authored_child_constraints(rt, child))
+			_ = layout_measure_node(rt, child, layout_authored_child_constraints(rt, child), force_unbounded_text_shape=child.style.compress_weight > 0)
 		}
 		realized_children = len(children)
 		max_child_height: Layout_Unit = 0
@@ -1036,8 +1036,10 @@ layout_measure_propagate_parent_size_change :: proc(rt: ^Runtime, child_id: Node
 // text's width, and a wider string would wrap. Replay the Row's first,
 // unbounded request instead; the parent pass assigns the real width. Authored
 // minimum and maximum widths still apply to that request, and explicit,
-// grow-allocated, compressed, and positioned widths are replayed unchanged
+// grow-allocated, and positioned widths are replayed unchanged
 // (test_row_text_replay_keeps_authored_allocated_and_positioned_widths).
+// A compressible leaf starts from its natural width too, whether or not it also
+// grows, so its last width is as stale as an ordinary leaf's.
 layout_measure_retained_replay_constraints :: proc(rt: ^Runtime, node: ^Node, retained: Layout_Constraints) -> Layout_Constraints {
 	if rt == nil || node == nil || retained.width.unbounded_max { return retained }
 	if !node_has_text_product(node.kind, node.button_presentation) || node.style.width >= 0 { return retained }
@@ -1054,7 +1056,7 @@ layout_measure_retained_replay_constraints :: proc(rt: ^Runtime, node: ^Node, re
 		replay.width = layout_axis_constraint_normalize(node.style.min_width, node.style.max_width)
 		return replay
 	}
-	if layout_grow_weight_is_finite_positive(node.style.grow) || node.style.compress_weight > 0 { return retained }
+	if layout_grow_weight_is_finite_positive(node.style.grow) && node.style.compress_weight == 0 { return retained }
 	if parent.style.direction != .Row { return retained }
 	replay.width = layout_axis_constraint_normalize(0, -1)
 	return replay
@@ -1117,6 +1119,12 @@ layout_measure_retained_dirty_nodes :: proc(rt: ^Runtime) {
 		_ = layout_measure_node(rt, node, constraints, force_unbounded_text_shape=natural)
 		state = rt.measure_states[id]
 		changed_axes := layout_measure_changed_axes(old_result, state.result)
+		// The Row shares its width from every compressible leaf's natural width.
+		// A new natural width that equals the old allocated one still moves the
+		// siblings, so size equality proves nothing here.
+		if node.style.compress_weight > 0 && node_has_text_product(node.kind, node.button_presentation) {
+			if parent, ok := rt.nodes[node.parent]; ok && parent != nil && parent.style.direction == .Row { changed_axes += {.Width} }
+		}
 		if changed_axes == {} {
 			record_trace(rt, .Measure, id, "remeasured result unchanged; parent placement retained")
 			continue

@@ -144,6 +144,10 @@ changelogs.
 
 ### Fixed
 
+- **A label that may shrink grows back with its text.** Text with a
+  `compress_weight` in a row kept the width it had before its text changed, so a
+  longer value was cut off beside free space.
+
 - **Combining marks sat inside their letter.** A mark that the font raises was
   lowered by the same amount, on every backend. Accented letters with a glyph of
   their own, such as é, were already right.

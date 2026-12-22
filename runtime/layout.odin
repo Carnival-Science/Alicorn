@@ -1053,9 +1053,13 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 			_ = layout_measure_node(rt, child, constraints)
 		}
 		// A Row grow child's width is not known until the existing allocator
-		// distributes space below. Avoid shaping it with an invented width.
-		if node_has_text_product(child.kind, child.button_presentation) && !(parent.style.direction == .Row && layout_grow_weight_is_finite_positive(child.style.grow)) {
-			_ = layout_measure_node(rt, child, layout_text_measure_constraints(rt, parent, child, cross_size))
+		// distributes space below. Avoid shaping it with an invented width. One
+		// that may also shrink is allocated from its natural width, so it is
+		// measured; its retained run may be cut to the last allocation.
+		compressible := parent.style.direction == .Row && child.style.compress_weight > 0
+		if node_has_text_product(child.kind, child.button_presentation) &&
+			(compressible || !(parent.style.direction == .Row && layout_grow_weight_is_finite_positive(child.style.grow))) {
+			_ = layout_measure_node(rt, child, layout_text_measure_constraints(rt, parent, child, cross_size), force_unbounded_text_shape=compressible)
 		}
 	}
 	main_sizes := make([]f32, count, allocator=rt.scratch_allocator)

@@ -161,3 +161,45 @@ test_row_text_replay_keeps_authored_allocated_and_positioned_widths :: proc(t: ^
 		destroy_runtime(&fresh)
 	}
 }
+
+@(private="file")
+layout_compressible_row_describe :: proc(rt: ^Runtime, value: string, grow: f32) -> [2]Node_ID {
+	ids: [2]Node_ID
+	invalidate_root(rt, "test changes a compressible label")
+	ui, ready := begin_frame(rt)
+	if !ready { return ids }
+	container_begin(&ui, .Root, key=1)
+	container_begin(&ui, .Container, key=2, style=Layout_Style{direction=.Row, width=160, height=24, max_width=-1, max_height=-1, gap=8})
+	label_style := Layout_Style{width=-1, height=-1, max_width=-1, max_height=-1, compress_weight=1, grow=grow}
+	ids[0] = text(&ui, value, key=3, style=label_style, text_style=Text_Style{overflow=.Ellipsis})
+	label_style.grow = 0
+	ids[1] = text(&ui, "a neighbour that gives way", key=4, style=label_style, text_style=Text_Style{overflow=.Ellipsis})
+	container_end(&ui)
+	container_end(&ui)
+	end_frame(&ui)
+	return ids
+}
+
+@(test)
+test_compressible_row_text_follows_its_content :: proc(t: ^testing.T) {
+	// Growing after being short, being cut, and shrinking again.
+	values := [?]string{"Ln 1", "Ln 1345, Col 1", "a label far too long for the whole row it is in", "Ln 20000, Col 12", "Ln 2"}
+	for grow in ([2]f32{0, 1}) {
+		rt := new_runtime(Rect{0, 0, 420, 300})
+		defer destroy_runtime(&rt)
+		_ = text_engine_load_font(&rt.text_engine, ROW_TEXT_REPLAY_FONT)
+		for value in values {
+			ids := layout_compressible_row_describe(&rt, value, grow)
+			fresh := new_runtime(Rect{0, 0, 420, 300})
+			defer destroy_runtime(&fresh)
+			_ = text_engine_load_font(&fresh.text_engine, ROW_TEXT_REPLAY_FONT)
+			fresh_ids := layout_compressible_row_describe(&fresh, value, grow)
+			for id, index in ids {
+				retained, expected := rt.nodes[id], fresh.nodes[fresh_ids[index]]
+				if !testing.expect(t, retained != nil && expected != nil, "both labels are retained") { return }
+				testing.expectf(t, retained.bounds == expected.bounds,
+					"%q, grow %v, label %d: retained %v, fresh %v", value, grow, index, retained.bounds, expected.bounds)
+			}
+		}
+	}
+}
