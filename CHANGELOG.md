@@ -144,6 +144,10 @@ changelogs.
 
 ### Fixed
 
+- **Combining marks sat inside their letter.** A mark that the font raises was
+  lowered by the same amount, on every backend. Accented letters with a glyph of
+  their own, such as é, were already right.
+
 - **SDL_GPU diagnostic screenshots left out backdrop blur and lighting.** Text
   behind a translucent modal looked sharp in `screenshot.ppm` although the window
   blurred it. The capture now draws with the same retained effects.

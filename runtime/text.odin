@@ -1762,7 +1762,8 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 				cluster_start=cluster_start,
 				cluster_end=cluster_end,
 				x=pen_x + glyph.x_offset,
-				y=line_y + line.baseline + glyph.y_offset,
+				// Font offsets point up; layout y points down.
+				y=line_y + line.baseline - glyph.y_offset,
 				x_advance=advance,
 				y_advance=glyph.y_advance,
 				x_offset=glyph.x_offset,
