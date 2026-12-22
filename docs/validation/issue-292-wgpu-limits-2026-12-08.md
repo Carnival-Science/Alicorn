@@ -184,8 +184,13 @@ times, no GPU timestamps) before vs after the descriptor limit:
 Description spans were unchanged within ~1% (e.g. scratchpad typing
 364.8 vs 364.2 ms over 9 describes). Differences are in the expected noise band
 for CPU wall-time samples; no consistent regression from the 16,384 descriptor
-limit is visible. The `tools/bench_webgpu_vs_sdlgpu.ps1 -Matrix` expectations
-were also run on this branch after the change.
+limit is visible. A reduced-parameter
+`tools/bench_webgpu_vs_sdlgpu.ps1 -Matrix -MatrixRuns 1 -Frames 8
+-IdleHoldMs 100` run also matched master's frame/describe/wake counts
+(settled 2 submissions; identical 9 submissions / 8 describes / 7 wakes on both
+master and branch). The script's fixed expectations assume its longer default
+frame and idle settings, so that reduced run was used only for the
+master/branch count comparison, not as a pass gate.
 
 ## Verification
 
