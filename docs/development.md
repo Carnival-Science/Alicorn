@@ -559,6 +559,14 @@ and repeats at 100%, 125%, 150%, and 200% scale. This checks the platform's
 selected GPU backend; it does not launch a window or validate app-specific
 resource paths.
 
+`tools/validate_text_specimen.ps1` reads one text scene back through SDL_GPU and
+WebGPU at the same four scales and compares both with a CPU composite. Run it for
+any change to text layout, hinting or glyph drawing; `-CaptureDirectory` also
+writes the pictures. `tools/validate_overflow_m5b.sh` runs the scene on macOS and
+Linux. It proves that the backends agree, not that text looks good; the
+[text rendering record](research/text-rendering-quality.md) names a test for each
+known quality issue.
+
 ## Change boundaries
 
 - Keep app state in the app; do not make retained nodes own arbitrary pointers.

@@ -107,6 +107,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             "docs/validation/windows.md",
             "tests/native_test.odin",
             "native/blend_validation_entry/main.odin",
+            "native/text_specimen_validation_entry/main.odin",
             "native/macos_titlebar_fixture_entry/main.odin",
             "runtime/layout_test.odin",
             "testui/testui_test.odin",

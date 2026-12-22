@@ -24,10 +24,10 @@ test_color_reference_webgpu_pixels :: proc(t: ^testing.T) {
 	testing.expect_value(t, color_reference.check_pixels("webgpu", pixels, int(stride)), 0)
 }
 
-// Renders one display list at scale 1 on black and returns the RGBA8 pixels.
+// Renders one display list on black and returns the RGBA8 pixels.
 webgpu_test_render :: proc(
 	t: ^testing.T, gpu: ^Webgpu_Test_GPU, rt: ^alicorn.Runtime,
-	display: alicorn.Paint_Display_List_View, size, stride: u32,
+	display: alicorn.Paint_Display_List_View, size, stride: u32, scale: f32 = 1,
 ) -> []u8 {
 	byte_count := stride*size
 	compositor, created := Compositor_Create(gpu.device, gpu.queue, .RGBA8Unorm)
@@ -48,11 +48,11 @@ webgpu_test_render :: proc(
 	})
 	if !testing.expect(t, buffer != nil, "readback buffer must initialize") { return nil }
 	defer wgpu.BufferRelease(buffer)
-	if !testing.expect_value(t, Compositor_Prepare(&compositor, rt, display, size, size, 1, 1), Compositor_Result.Ok) { return nil }
+	if !testing.expect_value(t, Compositor_Prepare(&compositor, rt, display, size, size, scale, scale), Compositor_Result.Ok) { return nil }
 	encoder := wgpu.DeviceCreateCommandEncoder(gpu.device)
 	if !testing.expect(t, encoder != nil, "encoder must initialize") { return nil }
 	defer wgpu.CommandEncoderRelease(encoder)
-	result := Compositor_Encode(&compositor, rt, display, view, size, size, 1, 1, encoder, true, {0, 0, 0, 1})
+	result := Compositor_Encode(&compositor, rt, display, view, size, size, scale, scale, encoder, true, {0, 0, 0, 1})
 	if !testing.expect_value(t, result, Compositor_Result.Ok) { Compositor_Abort_Submission(&compositor); return nil }
 	source := wgpu.TexelCopyTextureInfo{texture=texture, aspect=.All}
 	destination := wgpu.TexelCopyBufferInfo{buffer=buffer, layout={bytesPerRow=stride, rowsPerImage=size}}
