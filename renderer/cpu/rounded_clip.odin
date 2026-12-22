@@ -30,6 +30,13 @@ Rounded_Clip_Bands_Init :: proc(
 			original := command
 			original.bounds.y -= content_inset_y
 			id := node.id if alicorn.paint_command_is_scrollbar_chrome(rt, node, original) else node.parent
+			// Retained inset layers occupy the same interior as authored child
+			// surfaces. Apply the owner's clip to both representations. Outer
+			// shadows must remain outside the owner's clip.
+			if command.issue248_effect_layer_index > 0 {
+				layer, _, found_layer := alicorn.issue248_surface_effect_layer_resolve(rt, node.id, command.issue248_effect_layer_index)
+				if found_layer && layer.kind != .Outer_Shadow { id = node.id }
+			}
 			for id != 0 {
 				ancestor, exists := rt.nodes[id]
 				if !exists || ancestor == nil { return }
