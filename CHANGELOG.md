@@ -144,6 +144,10 @@ changelogs.
 
 ### Fixed
 
+- **SDL_GPU diagnostic screenshots left out backdrop blur and lighting.** Text
+  behind a translucent modal looked sharp in `screenshot.ppm` although the window
+  blurred it. The capture now draws with the same retained effects.
+
 - **`ui.scroll_content` could not be sized from its children.** An auto-height
   scroll region gave it no height, and a `FIT_CONTENT` or auto-height one
   squeezed its rows to nothing, so a list could vanish with only a trace line to

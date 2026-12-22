@@ -68,6 +68,37 @@ effect_probe_scene :: proc(rt: ^alicorn.Runtime, text: ^Native_Text_Renderer, sh
     return commands[:]
 }
 
+// effect_probe_diagnostic_capture checks that a diagnostics screenshot shows the
+// backdrop blur a window shows, and changes nothing outside the blurred region.
+effect_probe_diagnostic_capture :: proc(device: ^sdl3.GPUDevice, renderers: ^Blend_Validation_Renderers, display: []alicorn.Paint_Command) -> bool {
+    region := alicorn.Rect{96,56,192,144}
+    full := alicorn.Rect{0,0,EFFECT_PROBE_WIDTH,EFFECT_PROBE_HEIGHT}
+    blurred := make([dynamic]alicorn.Paint_Command, allocator=context.temp_allocator)
+    append(&blurred, ..display)
+    append(&blurred, alicorn.paint_backdrop_effect_command(9, region, full, alicorn.backdrop_blur(6)))
+    lists := [2][]alicorn.Paint_Command{display, blurred[:]}
+    paths := [2]string{"out/retained-effects/capture-plain.ppm", "out/retained-effects/capture-blurred.ppm"}
+    images: [2][]u8
+    for list, index in lists {
+        if !native_capture_display_ppm(device, &renderers.text, &renderers.geometry, &renderers.solid,
+            list, EFFECT_PROBE_WIDTH, EFFECT_PROBE_HEIGHT, 1, 1, paths[index]) { return false }
+        data, err := os.read_entire_file(paths[index], context.temp_allocator)
+        size := EFFECT_PROBE_WIDTH*EFFECT_PROBE_HEIGHT*3
+        if err != nil || len(data) < size { return false }
+        images[index] = data[len(data)-size:]
+    }
+    inside, outside := 0, 0
+    for y in 0..<EFFECT_PROBE_HEIGHT {
+        for x in 0..<EFFECT_PROBE_WIDTH {
+            at := (y*EFFECT_PROBE_WIDTH+x)*3
+            if images[0][at] == images[1][at] && images[0][at+1] == images[1][at+1] && images[0][at+2] == images[1][at+2] { continue }
+            if x >= 96 && x < 288 && y >= 56 && y < 200 { inside += 1 } else { outside += 1 }
+        }
+    }
+    fmt.println("effects_diagnostic_capture", "blurred_pixels", inside, "of", 192*144, "changed_outside", outside)
+    return inside > 192*144/2 && outside == 0
+}
+
 effect_probe_local_stream :: proc(display: []alicorn.Paint_Command, origin: alicorn.Rect) -> []alicorn.Paint_Command {
     result := make([]alicorn.Paint_Command,len(display),allocator=context.temp_allocator)
     for draw,i in display {
@@ -335,6 +366,10 @@ effect_probe_device :: proc(driver: cstring) -> bool {
     download:=sdl3.CreateGPUTransferBuffer(device,{usage=.DOWNLOAD,size=EFFECT_PROBE_WIDTH*EFFECT_PROBE_HEIGHT*4+EFFECT_PROBE_BUDGET})
     if download==nil { return false }; defer sdl3.ReleaseGPUTransferBuffer(device,download)
     pixels:=make([]u8,EFFECT_PROBE_WIDTH*EFFECT_PROBE_HEIGHT*4,allocator=context.temp_allocator)
+    if !effect_probe_diagnostic_capture(device,&renderers,display) {
+        fmt.eprintln("effects_diagnostic_capture_failed")
+        return false
+    }
     cache:=native_effect_make(device,EFFECT_PROBE_BUDGET)
     defer native_effect_reset(&cache)
     // Initial disabled scene never initializes an effect pipeline or texture.

@@ -49,11 +49,15 @@ native_capture_display_ppm :: proc(
 	download := sdl3.CreateGPUTransferBuffer(device, sdl3.GPUTransferBufferCreateInfo{usage=.DOWNLOAD, size=width * height * 4})
 	if download == nil { return false }
 	defer sdl3.ReleaseGPUTransferBuffer(device, download)
+	// The capture draws the frame itself, so it needs its own effect storage to
+	// show the backdrop blur and lighting the window shows.
+	effects := native_retained_effects_make(device, composite_format=text_renderer.swapchain_format)
+	defer native_retained_effects_destroy(&effects)
 	command := sdl3.AcquireGPUCommandBuffer(device)
 	if command == nil { return false }
 	if !draw_display_list(command, texture, width, height, text_renderer, surface_renderer, solid_renderer, display, scale_x, scale_y,
 		debug_bounds=debug_bounds, content_inset_top=content_inset_top, native_menu=native_menu,
-		scratch_allocator=scratch_allocator) {
+		scratch_allocator=scratch_allocator, retained_effects=&effects) {
 		_ = sdl3.CancelGPUCommandBuffer(command)
 		return false
 	}
