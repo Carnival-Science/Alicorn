@@ -68,13 +68,7 @@ run_render :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 hosted_render :: proc(app: ^App, ctx: ^ui.UI) {
-	// ui/webgpu.run gives root ownership to the application.
-	if alicorn.container_begin(
-		ctx, .Root, label="material-stream-hosted-root", key="material.stream.hosted.root",
-		style=alicorn.layout_style(.Column, grow=1),
-	) == 0 { return }
 	describe_pass(app, ctx)
-	alicorn.container_end(ctx)
 }
 
 application_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {

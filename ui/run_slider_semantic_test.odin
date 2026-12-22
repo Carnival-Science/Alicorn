@@ -21,15 +21,9 @@ Run_Slider_Semantic_Test_App :: struct {
 	wakes: int,
 	queued_slider_actions: int,
 	unrelated_semantic_requests: int,
-	owns_root: bool,
 }
 
 run_slider_semantic_test_render :: proc(app: ^Run_Slider_Semantic_Test_App, ctx: ^UI) {
-	if app.owns_root {
-		_ = alicorn.container_begin_simple(ctx, .Root,
-			key=alicorn.key_string("ui-run-slider-semantic-root"),
-			style=alicorn.layout_style(.Column, width=240, height=120))
-	}
 	change := alicorn.slider_f32(
 		ctx, "Gain", app.gain, 0, 1, step=0.1,
 		key=alicorn.key_string("ui-run-slider-semantic"),
@@ -54,7 +48,6 @@ run_slider_semantic_test_render :: proc(app: ^Run_Slider_Semantic_Test_App, ctx:
 		actions={.Press},
 	})
 	alicorn.container_end(ctx)
-	if app.owns_root { alicorn.container_end(ctx) }
 }
 
 run_slider_semantic_test_wake :: proc(app: ^Run_Slider_Semantic_Test_App, ctx: Application_Context) {
@@ -232,40 +225,4 @@ test_ui_run_builtin_slider_value_actions_use_control_change_without_queueing :: 
 		plain_request.action == .Increment && plain_request.id == plain_semantic_id,
 		"raw Runtime slider requests should keep their explicit application-queue behavior")
 	alicorn.semantic_request_event_destroy(&plain, &plain_request)
-
-	// The WebGPU-style application-owned root bypasses run_describe, but still
-	// uses the shared ui.run description adapter and must receive the same policy.
-	app_owned := Run_Slider_Semantic_Test_App{gain=0.5, owns_root=true}
-	app_owned_state := Hosted_Run_State(Run_Slider_Semantic_Test_App){
-		app=&app_owned,
-		render=run_slider_semantic_test_render,
-		root_ownership=.Application,
-	}
-	app_owned_queue := Run_Hosted_Config_Test_Wake_Queue{}
-	app_owned_config := run_hosted_config(
-		&app_owned_state, 240, 120, 480, 240, 2,
-		rawptr(&app_owned_queue), run_hosted_config_test_post_wake,
-	)
-	app_owned_session: alicorn.Hosted_Runtime
-	if alicorn.hosted_runtime_init(&app_owned_session, app_owned_config) != .Ok {
-		testing.expect(t, false, "application-owned ui.run fixture should initialize")
-		return
-	}
-	defer alicorn.hosted_runtime_destroy(&app_owned_session)
-	app_owned_first := alicorn.hosted_runtime_step(&app_owned_session, 1)
-	_ = alicorn.hosted_runtime_frame_submission_succeeded(&app_owned_session)
-	app_owned_rt, app_owned_borrow_status := alicorn.hosted_runtime_borrow(&app_owned_session)
-	app_owned_slider, app_owned_found := alicorn.node_by_key(app_owned_rt,
-		alicorn.key_string("ui-run-slider-semantic"), .Slider)
-	app_owned_semantic_id := alicorn.semantic_visual_id(app_owned_slider)
-	app_owned_handled, app_owned_action_status := alicorn.hosted_runtime_accessibility_action(
-		&app_owned_session, app_owned_semantic_id, .Increment,
-	)
-	app_owned_step := alicorn.hosted_runtime_step(&app_owned_session, 2)
-	_ = alicorn.hosted_runtime_frame_submission_succeeded(&app_owned_session)
-	testing.expect(t, app_owned_first.status == .Ok && app_owned_first.description_built &&
-		app_owned_borrow_status == .Ok && app_owned_found && app_owned_handled &&
-		app_owned_action_status == .Ok && app_owned_step.status == .Ok &&
-		app_owned_step.description_built && app_owned.gain == 0.6 && app_owned.changes == 1,
-		"application-owned ui.run descriptions should apply built-in slider value actions too")
 }

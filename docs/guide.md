@@ -264,6 +264,12 @@ settings_section :: proc(ctx: ^ui.UI) {
 }
 ```
 
+Splits, surfaces, scroll regions, virtual lists, modals, menus, grids, custom
+buttons and style scopes have `_begin`/`_end` forms too; see
+[composition beyond rows and columns](reference.md#composition-beyond-rows-and-columns).
+A procedure that returns with several of them open can hand the caller one
+struct of scopes to close.
+
 For non-reusable inline layout, keep the lexical form directly around its
 children: `if ui.panel(ctx, padding=12) { ui.text(ctx, "Settings") }`. See
 [issue #303 research](research/issue-303-explicit-composition.md).

@@ -747,7 +747,6 @@ hosted_tick_deadline :: proc(state: ^Hosted_Runtime_State, now_ns: u64) -> u64 {
 // its root, so a top-level `.Root` node is authoritative; a top-level node of
 // another kind is adopted as a fallback so a malformed description still
 // reports something useful to the host.
-@(private)
 hosted_description_root :: proc(rt: ^Runtime) -> Node_ID {
 	fallback: Node_ID
 	for &item in rt.pending {

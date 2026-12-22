@@ -12,7 +12,7 @@ covers the fields documented for caller construction or inspection.
 | Compose controls | Documented controls, layout and identity helpers such as `ui.button`, `ui.text_field`, `ui.panel`, `ui.key_scope`, `ui.virtual_list` and their documented options. See [recipes](recipes.md). |
 | Style and customize | Documented typed theme roles and recipes, control parts, semantic operations and `ui.motion`. See [component authoring](component-authoring.md) and [themes](themes.md). |
 | Test an app | Documented `testui` harness inputs, queries and their results. See [TestUI](../testui/README.md). |
-| Own a layout scope | `ui.Scope`, the matched row, column and panel begin/end pairs, and `ui.current_container`. See [explicit composition scopes](reference.md#explicit-composition-scopes). |
+| Own a layout scope | `ui.Scope`, the matched begin/end pairs, `ui.current_container` and `ui.last_node`. See [explicit composition scopes](reference.md#explicit-composition-scopes). |
 | Inspect a runtime | Read seams documented for callers, including `node_info`, `viewport_bounds`, `focused_node`, `frame_stats_snapshot` and `accessibility_preferences`. See [public read seams](reference.md#public-read-seams). |
 | Own a native host or paint a custom surface | Documented host application and lifecycle entry points in the [native host reference](reference.md#native-application-host), and the [retained GPU surface contract](reference.md#text-runtime-and-presentation). These are advanced APIs. Respect their thread, ownership and backend requirements. |
 

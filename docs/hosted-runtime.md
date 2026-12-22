@@ -330,12 +330,11 @@ Both native SDL3 hosts share `host/sdl3/dialogs`, so the dialog request,
 copying, callback, and wake policy have one implementation rather than two.
 
 `ui.run_hosted_config` adapts `Hosted_Run_State` to these fields, and
-`ui/webgpu.run` exposes them with the same shapes. `ui.run` and the browser
-`run` keep the host-owned-root callback contract: their `render` describes
-content inside a host root. `ui/webgpu.run` uses `Hosted_Root_Ownership.Application`,
-so its `render` owns the root exactly like `native/sdl_gpu`, and
-`render_overlays` is described as a top-level layer after the application root
-closes. Both `ui.run` entry points default `interaction_update_policy` to
+`ui/webgpu.run` exposes them with the same shapes. `ui.run`, `ui/webgpu.run` and
+the browser `run` share one root contract: `render` describes content inside a
+host root, and `render_overlays` is described as a top-level layer after that
+root closes. Only a hosted runtime configured directly, as above, and
+`native/sdl_gpu` own their root. Both `ui.run` entry points default `interaction_update_policy` to
 `.Correct_After_Interaction`; pass `.Explicit` to keep host-driven invalidation
 only. The hosted description loop mirrors the native bounded stabilization pass
 limit (four descriptions). The browser host publishes ticks and scheduled wakes,
@@ -501,7 +500,8 @@ validated on a physical Mac in this slice.
 `Application_Window_Description`/`Application_Window_Service` contract. A
 description carries `title`, `width`, `height`, `always_on_top`, one
 `Hosted_Runtime_Config` (all application callbacks, menus, chrome policy), and
-`on_open_failed`; the service has `open`, `close`, `set_always_on_top`, and
+`on_open_failed`. The window's `render` owns its root on every host, so open one
+`.Root` there as the application root of a hosted runtime does; the service has `open`, `close`, `set_always_on_top`, and
 `set_title`. `ui.run`, `ui/webgpu.run`, and the browser `run` expose the same
 `UI_Host_Services.windows` value. Native hosts defer creation to an event-loop
 safe point.

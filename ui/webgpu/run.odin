@@ -67,7 +67,6 @@ run :: proc(
 ) {
 	run_state := ui.Hosted_Run_State(T){
 		app=state, render=render, render_overlays=render_overlays,
-		root_ownership=.Application,
 		menus=menus, menu_presentation=menu_presentation,
 		bindings=bindings, on_command=on_command,
 		window_decorations=window_decorations,

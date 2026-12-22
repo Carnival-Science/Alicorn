@@ -156,27 +156,6 @@ render_content :: proc(state: ^App, ctx: ^ui.UI) {
 	}
 }
 
-// The native entry uses the same renderer content behind an application-owned
-// root because ui/webgpu.run preserves that authoring contract. Native modal
-// overlays are described separately after the root, per the host contract.
-render_native :: proc(state: ^App, ctx: ^ui.UI) {
-	if alicorn.container_begin(
-		ctx,
-		.Root,
-		label="browser-alikit-native-root",
-		key="browser-alikit-native-root",
-		style=ui.layout_style(.Column, grow=1),
-	) == 0 {
-		return
-	}
-	render_content(state, ctx)
-	alicorn.container_end(ctx)
-}
-
-render_native_overlays :: proc(state: ^App, ctx: ^ui.UI) {
-	show_dialog(state, ctx)
-}
-
 show_dialog :: proc(state: ^App, ctx: ^ui.UI) {
 	visible, event := kit_dialog.begin(
 		ctx,

@@ -73,10 +73,48 @@ return `(scope: ui.Scope, ok: bool)`. Close with `ui.row_end(ctx, scope)`,
 | A begin never ended | Reported once at `end_frame` (`unbalanced container or identity scope`); the stacks are repaired for the next description. |
 
 The explicit form adds no allocation or retained state: a `Scope` is a small
-value (node, kind and two stack depths), and the checks read two stack lengths. Other scopes
-(`virtual_list`, `scroll_region`, `interaction_scope`, `key_scope`) already have
-runtime begin/end forms and gain no new wrapper here. A custom-role surface
-still uses `alicorn.surface_begin` with `ui.surface_end`.
+value (node, kind and two stack depths), and the checks read two stack lengths.
+`interaction_scope` and `key_scope` keep their own begin/end forms.
+
+### Composition beyond rows and columns
+
+Each of these is the `ui.*` form of a runtime description call, so an
+application does not have to drop to `alicorn:runtime` to build an application
+frame. The `_begin`/`_end` pairs follow the same `ui.Scope` rules as the table
+above.
+
+| Need | Lexical form | Explicit form |
+| --- | --- | --- |
+| A container with an exact `Layout_Style` and no added padding or gap | `ui.layout` | `ui.layout_begin` / `ui.layout_end` |
+| A painted surface: theme role, `fill`, material, shape, stroke, height | `ui.surface` | `ui.surface_begin` / `ui.surface_end` |
+| Content that follows a scroll offset (gutters, sticky lanes, canvases) | `ui.scroll_content` | `ui.scroll_content_begin` / `ui.scroll_content_end` |
+| A scroll region with its own content | | `ui.scroll_region_begin` / `ui.scroll_region_end` |
+| A virtual list with a style, or variable item heights | `ui.virtual_list` | `ui.virtual_list_begin`, `ui.virtual_list_variable_begin` / `ui.virtual_list_end` |
+| A resizable split | `ui.split_first`, `ui.split_second` | `ui.split_begin` / `ui.split_end`, `ui.split_first_begin` / `_end`, `ui.split_second_begin` / `_end`, `ui.split_divider` |
+| A modal overlay | | `ui.modal_begin` / `ui.modal_end` |
+| A context menu | | `ui.context_menu_begin`, `_item`, `_separator`, `_end` |
+| A button with its own children | | `ui.button_begin` / `ui.button_end` |
+| Shared-track grid | | `ui.grid_begin`, `ui.grid_cell`, `ui.grid_end` |
+| Constraint-driven alternatives | | `ui.adaptive_begin` / `_end`, `ui.adaptive_alternative_begin` / `_end` |
+| A scoped style environment | | `ui.style_begin` / `ui.style_end` |
+
+`ui.tooltip`, `ui.select`, `ui.tab_bar`, `ui.image`, `ui.gpu_surface`,
+`ui.text_paint_spans`, `ui.text_style_spans`, `ui.visual_row_background`,
+`ui.drag_source` and `ui.drop_target` are the matching single calls.
+
+A boolean control such as `ui.button` or `ui.icon_button` does not return its
+node. `ui.last_node(ctx)` returns the node described last under the current
+parent, which is what focus requests, chrome regions and visual parts need.
+`ui.semantic_describe` sets the role, name, description, value, states and
+actions of the node described last (pass `id` for a stable semantic identity),
+and `ui.semantic_bind` binds an entity to an explicit node.
+`ui.scratch_allocator(ctx)` owns values that only have to live until the
+description ends.
+
+Modal overlays and context menus are described outside the ordinary root, in
+`render_overlays`. They take the application's theme from the one outermost
+style scope on the root (or on its only child), so that pass needs no
+`ui.style_begin` of its own, and cannot open one outside a container.
 
 ### Public read seams
 
@@ -105,7 +143,8 @@ pending array, node map, the mutable style environment or the text engine.
 | `ui.positioned_text` | Places one Text label at explicit owner-local `x`, `y` coordinates with `horizontal`, `vertical`, `width_mode`, `width`, `height`, `max_width`, `clip`, and `opacity`. Decorative by default; pass `decorative=false` for a Static_Text entity. See [Positioned labels](#positioned-labels). |
 
 Create persistent edit storage with `ui.text_buffer(initial)` and release it
-with `ui.text_buffer_destroy`. The buffer owns its text through an allocator
+with `ui.text_buffer_destroy`. A zero `Text_Buffer` is not an empty one: passing
+it to a field is a hard authoring error. The buffer owns its text through an allocator
 that must outlive it; a normal Odin `context.allocator` is suitable for a
 buffer whose lifetime is the application. For repeated data or widgets that
 move, supply stable explicit keys. Static one-off controls use their forwarded
@@ -548,10 +587,10 @@ event ordering or native services are needed.
 a per-frame hook that runs after `end_frame` of the same description and before
 presentation. Unlike `ui.after_frame`, it is not one-shot: it runs on every
 described frame, including the last one before idle, and may invalidate the
-Runtime to request a same-step corrective description. `ui.run` and the browser
-`run` keep the host-owned-root callback contract; `ui/webgpu.run` uses the
-native `Application.build` contract, so its `render` opens and closes the
-application's own `.Root` and treats `render_overlays` as a top-level layer.
+Runtime to request a same-step corrective description. `ui.run`,
+`ui/webgpu.run`, the browser `run` and `testui.open` share one root contract: the
+host opens a column root, `render` describes content inside it, and
+`render_overlays` is described after the root closes.
 
 ## Native application host
 

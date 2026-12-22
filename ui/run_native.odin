@@ -35,19 +35,11 @@ run_native_window_build :: proc(
 	if bridge == nil || bridge.config.render == nil { return 0 }
 	ctx, should_build := alicorn.begin_frame(rt)
 	if !should_build { return 0 }
-	root := alicorn.container_begin(
-		&ctx,
-		.Root,
-		label="ui-root",
-		key="alicorn.ui.root",
-		style=alicorn.layout_style(.Column, grow=1),
-	)
-	if root == 0 {
-		alicorn.end_frame(&ctx)
-		return 0
-	}
+	// The window's render owns its root, exactly as under the hosted WebGPU
+	// loop (hosted_root_describe): one Hosted_Window_Description must describe
+	// the same tree whichever host opens it.
 	bridge.config.render(bridge.config.state, &ctx, width, height, dpi)
-	alicorn.container_end(&ctx)
+	root := alicorn.hosted_description_root(rt)
 	alicorn.end_frame(&ctx)
 	return root
 }

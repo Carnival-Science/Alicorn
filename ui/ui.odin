@@ -269,7 +269,10 @@ style_color :: proc(ctx: ^UI, role: Style_Color_Role) -> Color {
 // surface_end closes a surface owner opened by a composable component part.
 // High-level callers can finish that authored subtree without importing the
 // runtime package just for the matching stack operation.
-surface_end :: proc(ctx: ^UI) {
+surface_end :: proc{surface_end_current, surface_end_scope}
+
+@(private)
+surface_end_current :: proc(ctx: ^UI) {
 	alicorn.surface_end(ctx)
 }
 
@@ -391,7 +394,7 @@ column :: proc(
 }
 
 @(private)
-layout_end :: proc(
+layout_lexical_end :: proc(
 	ui: ^UI,
 	_style: alicorn.Layout_Style,
 	_key: UI_Key,
@@ -404,7 +407,7 @@ layout_end :: proc(
 
 // layout scopes an exact runtime style on one plain, non-painting container.
 // Unlike row/column, it supplies no convenience sizing defaults.
-@(deferred_in_out=layout_end)
+@(deferred_in_out=layout_lexical_end)
 layout :: proc(
 	ui: ^UI,
 	style: alicorn.Layout_Style,
@@ -756,8 +759,11 @@ text_field :: proc(
 	// focus_visual=.Content leaves focus indication to the caret and the
 	// surrounding surface, as a command palette's search field wants.
 	focus_visual := alicorn.Text_Field_Focus_Visual.Outline,
+	// label_visible=false keeps label as the field's accessible name only, for a
+	// search field whose surroundings already say what it is.
+	label_visible := true,
 ) -> Text_Field_Response {
-	_ = text(ui, label, decorative=true, loc=loc)
+	if label_visible { _ = text(ui, label, decorative=true, loc=loc) }
 	response := alicorn.text_field_controlled(
 		ui,
 		buffer,
@@ -884,10 +890,11 @@ button :: proc(
 }
 
 @(private)
-virtual_list_end :: proc(
+virtual_list_lexical_end :: proc(
 	ui: ^UI, _item_count: int, _row_height: f32, _key: UI_Key,
 	_width, _height, _grow: f32, _label: string, _loc: odin_runtime.Source_Code_Location,
 	_focusable: bool, _scrollbar_thumb_role: Style_Extension_Color_Role_ID,
+	_style: Layout_Style, _content_width: f32, _restore: alicorn.Scroll_Restore_Request,
 	list: Virtual_List, opened: bool,
 ) {
 	if opened { alicorn.virtual_list_end(ui, list) }
@@ -896,7 +903,7 @@ virtual_list_end :: proc(
 // Use `if list, ok := virtual_list(...); ok { ... }` to close the retained
 // scroll/content scopes automatically. Emit only [first, last), with one
 // row occupying exactly row_height and stable data keys for its component.
-@(deferred_in_out=virtual_list_end)
+@(deferred_in_out=virtual_list_lexical_end)
 virtual_list :: proc(
 	ui: ^UI,
 	item_count: int,
@@ -909,6 +916,11 @@ virtual_list :: proc(
 	loc := #caller_location,
 	focusable: bool = false,
 	scrollbar_thumb_role: Style_Extension_Color_Role_ID = 0,
+	// style replaces the default filling column; width, height and grow are
+	// then ignored.
+	style: Layout_Style = alicorn.DEFAULT_STYLE,
+	content_width: f32 = 0,
+	restore: alicorn.Scroll_Restore_Request = {},
 ) -> (list: Virtual_List, opened: bool) {
 	if item_count < 0 || row_height <= 0 || math.is_nan(row_height) || math.is_inf(row_height) ||
 		math.is_inf(f32(item_count)*row_height) { return }
@@ -917,7 +929,9 @@ virtual_list :: proc(
 		item_count,
 		row_height,
 		key=key,
-		style=alicorn.layout_style(.Column, width=width, height=height, grow=grow, clip=true),
+		style=alicorn.layout_style(.Column, width=width, height=height, grow=grow, clip=true) if style == alicorn.DEFAULT_STYLE else style,
+		content_width=content_width,
+		restore=restore,
 		label=label,
 		loc=loc,
 		focusable=focusable,

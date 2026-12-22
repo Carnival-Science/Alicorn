@@ -8,6 +8,16 @@ changelogs.
 
 ### Added
 
+- **`ui.*` can describe a whole application.** Porting Scratchpad showed which
+  descriptions still needed `alicorn:runtime`: surfaces with roles and materials,
+  exact-style containers, scroll regions and offset-following content, styled and
+  variable virtual lists, splits, modals, context menus, custom-anatomy buttons,
+  select, tab bar, image, grid, adaptive regions, style scopes, tooltips, text
+  spans, drag and drop, semantics and GPU surfaces. Each now has a `ui.*` form,
+  with `ui.last_node` for controls that return only `bool`. `ui.text_field` takes
+  `label_visible=false`, and `ui.virtual_list` takes a style. See
+  [composition beyond rows and columns](docs/reference.md#composition-beyond-rows-and-columns).
+
 - **A custom host can register a mapped font file** with
   `text_engine_font_file_adopt`. `Font_Registry_Stats` reports mapped bytes and
   files apart from copies.
@@ -26,6 +36,18 @@ changelogs.
   [limits](docs/unicode-font-fallback.md#limits-on-macos-and-linux).
 
 ### Changed
+
+- **`ui/webgpu.run` opens the root, like `ui.run`.** It was the one `ui.run`
+  variant whose `render` had to open and close its own `.Root`. Remove that pair
+  from a `render` passed to `webgpu.run`; one left in place is a hard authoring
+  error. `render_overlays` is unchanged. A hosted runtime configured directly
+  still owns its root.
+
+- **A text field given an uninitialized buffer is a hard authoring error.** It
+  drew nothing and said nothing. Create the buffer with `ui.text_buffer` first.
+
+- **A secondary window's `render` owns its root on every host.** `ui.run`'s
+  native window bridge added a second one.
 
 - **Shared AccessKit packaging uses the binding's `ACCESSKIT_SHARED` option.**
   `--accesskit-linkage shared` and `-AccessKitLinkage Shared` now take the
