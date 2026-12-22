@@ -22,6 +22,10 @@ Run_Native_Window_Bridge :: struct {
 	config:          alicorn.Hosted_Runtime_Config,
 	on_open_failed:  alicorn.Hosted_Window_Open_Failed_Proc,
 	service_context: ^Run_Native_Window_Service_Context,
+	// The reference host's wake transport for this child, and the
+	// Hosted_Waker handed to on_start on top of it.
+	native_waker: host.Application_Waker,
+	waker: alicorn.Hosted_Waker,
 }
 
 @(private)
@@ -40,7 +44,11 @@ run_native_window_build :: proc(
 	// the same tree whichever host opens it.
 	bridge.config.render(bridge.config.state, &ctx, width, height, dpi)
 	root := alicorn.hosted_description_root(rt)
+	if bridge.config.render_overlays != nil {
+		bridge.config.render_overlays(bridge.config.state, &ctx, width, height, dpi)
+	}
 	alicorn.end_frame(&ctx)
+	if bridge.config.on_after_frame != nil { bridge.config.on_after_frame(bridge.config.state, rt) }
 	return root
 }
 
@@ -53,22 +61,26 @@ run_native_window_initialize :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 }
 
 @(private)
-run_native_window_start :: proc(data: rawptr, _waker: host.Application_Waker) {
+run_native_window_start :: proc(data: rawptr, waker: host.Application_Waker) {
 	bridge := cast(^Run_Native_Window_Bridge)data
 	if bridge == nil || bridge.config.on_start == nil { return }
-	// The reference host owns its own wake transport. A hosted child normally
-	// receives a Hosted_Waker from the SDL3/WebGPU host; this adapter cannot
-	// manufacture one from the SDL_GPU waker, so the hosted callback receives an
-	// empty value. The SDL_GPU reference path does not need it.
-	bridge.config.on_start(bridge.config.state, {})
+	bridge.native_waker = waker
+	post :: proc(data: rawptr) -> bool {
+		bridge := cast(^Run_Native_Window_Bridge)data
+		host.application_wake(bridge.native_waker)
+		return true
+	}
+	// An allocation failure leaves the empty waker, which notifies nothing.
+	bridge.waker, _ = alicorn.hosted_waker_make(data, post)
+	bridge.config.on_start(bridge.config.state, bridge.waker)
 }
 
 @(private)
 run_native_window_wake :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 	bridge := cast(^Run_Native_Window_Bridge)data
-	if bridge != nil && bridge.config.on_wake != nil {
-		bridge.config.on_wake(bridge.config.state, rt)
-	}
+	if bridge == nil { return }
+	alicorn.hosted_waker_delivered(bridge.waker)
+	if bridge.config.on_wake != nil { bridge.config.on_wake(bridge.config.state, rt) }
 }
 
 @(private)
@@ -84,6 +96,8 @@ run_native_window_stop :: proc(data: rawptr) {
 	bridge := cast(^Run_Native_Window_Bridge)data
 	if bridge == nil { return }
 	if bridge.config.on_stop != nil { bridge.config.on_stop(bridge.config.state) }
+	// Retired after on_stop, which is where workers holding the waker are joined.
+	alicorn.hosted_waker_retire(&bridge.waker)
 	free(bridge)
 }
 

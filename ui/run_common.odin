@@ -115,7 +115,22 @@ run_hosted_config :: proc(
 	runtime_config: alicorn.Runtime_Config = {},
 ) -> alicorn.Hosted_Runtime_Config {
 	if run_state == nil || run_state.render == nil || post_wake == nil { return {} }
+	config := run_hosted_callbacks(run_state)
+	config.logical_width, config.logical_height = logical_width, logical_height
+	config.pixel_width, config.pixel_height = pixel_width, pixel_height
+	config.dpi_scale = dpi_scale
+	config.runtime = runtime_config
+	config.post_wake_data = post_wake_data
+	config.post_wake = post_wake
+	return config
+}
 
+// run_hosted_callbacks is the part of the configuration that is the
+// application's: its state, description and callbacks. A host supplies the
+// sizes and wake transport, either through run_hosted_config or, for a
+// secondary window, when it creates the window.
+@(private)
+run_hosted_callbacks :: proc(run_state: ^Hosted_Run_State($T)) -> alicorn.Hosted_Runtime_Config {
 	describe :: proc(data: rawptr, ctx: ^alicorn.UI, _width, _height: int, _dpi: f32) {
 		state := cast(^Hosted_Run_State(T))data
 		_ = run_describe(state, ctx)
@@ -254,20 +269,12 @@ run_hosted_config :: proc(
 
 	config := alicorn.Hosted_Runtime_Config{
 		state=rawptr(run_state),
-		logical_width=logical_width,
-		logical_height=logical_height,
-		pixel_width=pixel_width,
-		pixel_height=pixel_height,
-		dpi_scale=dpi_scale,
-		runtime=runtime_config,
 		menus=run_state.menus,
 		menu_presentation=run_state.menu_presentation,
 		bindings=run_state.bindings,
 		window_decorations=run_state.window_decorations,
 		window_chrome_height=run_state.window_chrome_height,
 		on_host_services=host_services,
-		post_wake_data=post_wake_data,
-		post_wake=post_wake,
 		render=describe,
 		interaction_update_policy=run_state.interaction_update_policy,
 		wake_update_policy=run_state.wake_update_policy,

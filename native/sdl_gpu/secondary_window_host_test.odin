@@ -534,3 +534,21 @@ test_secondary_window_wakers_remain_live_until_application_stop :: proc(t: ^test
 	testing.expect(t, manager.child == nil,
 		"secondary destruction should release the child after on_stop completes")
 }
+
+@(test)
+test_secondary_window_shutdown_reports_a_request_it_never_created :: proc(t: ^testing.T) {
+	failures := 0
+	manager := Native_Secondary_Window_Manager{
+		pending=true,
+		pending_description=Application_Window_Description{
+			application=Application{state=rawptr(&failures)},
+			on_open_failed=proc(state: rawptr) { (cast(^int)state)^ += 1 },
+		},
+	}
+
+	native_secondary_window_manager_destroy(&manager)
+	native_secondary_window_manager_destroy(&manager)
+
+	testing.expect_value(t, failures, 1)
+	testing.expect(t, !manager.pending)
+}

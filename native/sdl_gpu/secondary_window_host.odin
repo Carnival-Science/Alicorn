@@ -464,6 +464,12 @@ native_secondary_window_destroy :: proc(manager: ^Native_Secondary_Window_Manage
 native_secondary_window_manager_destroy :: proc(manager: ^Native_Secondary_Window_Manager) {
 	if manager == nil { return }
 	native_secondary_window_destroy(manager, wait_for_gpu=true)
+	// A request the host never got to create still owes its owner a last call.
+	if manager.pending {
+		manager.pending = false
+		description := manager.pending_description
+		if description.on_open_failed != nil { description.on_open_failed(description.application.state) }
+	}
 	native_secondary_window_request_storage_clear(manager)
 }
 

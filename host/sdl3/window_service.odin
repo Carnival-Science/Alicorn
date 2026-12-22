@@ -281,7 +281,9 @@ sdl3_webgpu_window_create_pending :: proc(
 	); result != .Ok {
 		manager.creating = false
 		manager.child = nil
-		if result == .Runtime_Failure && description.on_open_failed != nil {
+		// Exactly one of on_stop and on_open_failed reaches the application:
+		// a failure after callbacks started has already run on_stop.
+		if !child.application.callbacks_started && description.on_open_failed != nil {
 			description.on_open_failed(description.config.state)
 		}
 		if child.application.presenter.state != nil {

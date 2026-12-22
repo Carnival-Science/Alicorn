@@ -131,6 +131,9 @@ pending array, node map, the mutable style environment or the text engine.
 | `alicorn.style_active_theme(rt)` | The theme in effect, with an unset theme resolved to the default. |
 | `alicorn.modal_overlay_pending(rt, except)` | Whether a modal overlay other than `except` was already described in this description; `modal_overlay_root` answers for the retained tree. |
 | `alicorn.frame_stats_snapshot(rt)`, `alicorn.viewport_bounds(rt)`, `alicorn.paint_display_list(rt)`, `alicorn.node_info(rt, id)` | Existing snapshots for work counters, viewport, last completed paint and per-node geometry. |
+| `alicorn.node_presentation(rt, id)` | For traces and inspectors: the node's label, text, parent, bounds and clip, typography, style environment, spans, shaped-text summary, color, interaction state and `paint_hash`. Strings and slices borrow runtime storage until the next mutation. |
+| `alicorn.retained_node_order(rt)` | The retained node ids in tree order, parents first. Borrowed; fails while a description is open, as `paint_display_list` does. |
+| `alicorn.node_is_within(rt, id, ancestor)` | Whether `id` is `ancestor` or a descendant of it. |
 
 | Helper | Additional options |
 | --- | --- |
@@ -319,6 +322,37 @@ not in `main`, and the failed startup leaves nothing to release.
 The portable shape, and the reasons, are in the
 [guide](guide.md#own-your-state-and-its-lifetime-on-every-target). Evidence and
 limits are in the [#305 record](research/issue-305-ui-run-ownership-and-lifetime.md).
+
+### Secondary windows
+
+`ui.window_open(service, &state, render, ...)` opens a second window described
+the way `ui.run` describes the first: a typed state pointer, `render(^T, ^ui.UI)`
+under the window's own root, and the same optional callbacks. `service` is
+`UI_Host_Services.windows`, from `on_services`.
+
+```odin
+if !ui.window_open(app.services.windows, note, note_render,
+	title="Note", width=640, height=480, on_stop=note_closed, on_open_failed=note_closed,
+) {
+	free(note) // refused: no callback runs
+}
+```
+
+| Outcome | What the application gets |
+| --- | --- |
+| `false` | No window service, or the host refused (one secondary window already exists). No callback runs; `state` is still the caller's. |
+| `true`, then the window closes | Its callbacks, ending with `on_stop`. |
+| `true`, but the window never started, including a close before the host created it | `on_open_failed` only. |
+
+`on_stop` or `on_open_failed` is the last call made with `state`, so free it
+there. Callbacks receive the window's state and runtime, never the primary's.
+Window title, size, `always_on_top`, menus, bindings, chrome, close policy and
+both update policies are named arguments with `ui.run`'s defaults (the size
+defaults to 640 by 480). `ui.ui_window_close`, `ui.ui_window_set_title` and
+`ui.ui_window_set_always_on_top` act on the open window. `ui.ui_window_open` with
+a `Hosted_Window_Description` remains for hosted applications that own their
+root and their `rawptr` callbacks. A browser host has no secondary windows, so
+the service is empty and the call returns `false`.
 
 ### Application command bindings
 
@@ -2335,6 +2369,14 @@ hosts do.
   only, never picks between duplicates, ignores decorative and virtualized-out
   text, and makes no pixel or OCR claim (`expect_visible_text` gives shaped-paint
   evidence). `Query.value`/`match_value` add a value axis to `find`.
+- **Paint.** Text and layout queries cannot see a surface that hides what is
+  behind it. `node_fill(&h, node)` returns the color of the last visible surface
+  fill the node itself paints, with `painted=false` for a container that shows
+  its parent through. `paint_commands(&h, node, out, subtree)` copies the node's
+  retained commands, optionally with its descendants', into a caller buffer and
+  returns the full count, so a short buffer is detectable. Take `node` from
+  `element.visual_node` or `alicorn.node_by_key(h.runtime, key, kind)`. Both read
+  the display list, not pixels.
 - **Freshness.** An `Element` is a value snapshot tied to the handle generation and
   the description epoch; after any turn it must be re-queried. `click` on a stale
   element returns `.Stale_Snapshot`. A turn that cannot settle returns

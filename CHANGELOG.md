@@ -8,6 +8,18 @@ changelogs.
 
 ### Added
 
+- **Typed secondary windows.** `ui.window_open` takes the same typed state,
+  render and callbacks as `ui.run`, so a second window no longer needs `rawptr`
+  `Hosted_Runtime_Config` callbacks. See
+  [secondary windows](docs/reference.md#secondary-windows).
+
+- **Read a retained node without reaching into `Runtime`.**
+  `alicorn.node_presentation`, `retained_node_order` and `node_is_within` cover
+  what traces and inspectors read.
+
+- **`testui` can ask what a node paints.** `node_fill` and `paint_commands` catch
+  a surface that hides what is behind it, which text and layout queries cannot.
+
 - **`ui.*` can describe a whole application.** Porting Scratchpad showed which
   descriptions still needed `alicorn:runtime`: surfaces with roles and materials,
   exact-style containers, scroll regions and offset-following content, styled and
@@ -97,6 +109,17 @@ changelogs.
   cluster.
 - The native host flag `--deferred-system-fonts` is gone;
   `--eager-system-fonts` selects the old behavior.
+
+### Fixed
+
+- **SDL_GPU secondary windows delivered fewer callbacks than the others.**
+  `on_start` received an empty waker, and `on_after_frame` and
+  `render_overlays` were never called.
+
+- **An accepted secondary window could end with no final callback, or two.**
+  It now ends with exactly one of `on_stop` or `on_open_failed`: a request still
+  pending at shutdown (SDL_GPU), an early WebGPU initialization failure, and a
+  WebGPU failure after callbacks had started were the exceptions.
 
 ## [0.2.6] - 2026-12-14
 

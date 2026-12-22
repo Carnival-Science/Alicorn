@@ -102,6 +102,9 @@ SDL3_WebGPU_Application :: struct {
 	// display even when no shown/restored event arrives.
 	occluded: bool,
 	initialized: bool,
+	// Set when a failed init had already started the application's callbacks,
+	// so on_stop has run for it.
+	callbacks_started: bool,
 	cursor: sdl3_cursor.State,
 	accessibility_ready: bool,
 	presenter_device_lost: bool,
@@ -515,7 +518,7 @@ sdl3_webgpu_application_init :: proc(
 		_ = alicorn.hosted_runtime_destroy(&application.hosted)
 		host_menus.native_menu_adapter_destroy(&application.menu_adapter)
 		sdl3_dialogs.native_dialog_bridge_release(application.dialog_bridge)
-		application^ = {}
+		application^ = {callbacks_started=true}
 		return .Runtime_Failure
 	}
 	when ODIN_OS == .Windows || ODIN_OS == .Darwin {
@@ -552,7 +555,7 @@ sdl3_webgpu_application_init :: proc(
 		_ = alicorn.hosted_runtime_destroy(&application.hosted)
 		host_menus.native_menu_adapter_destroy(&application.menu_adapter)
 		sdl3_dialogs.native_dialog_bridge_release(application.dialog_bridge)
-		application^ = {}
+		application^ = {callbacks_started=true}
 		return .Presenter_Failure
 	}
 	application.initialized = true

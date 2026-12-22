@@ -919,6 +919,15 @@ the [migration journal](archive/webgpu-migration-journal.md) for the slice recor
 [`validation/webgpu-chrome-interactive-windows-2026-11-19.md`](validation/webgpu-chrome-interactive-windows-2026-11-19.md)
 for Windows interaction evidence.
 
+Both reference hosts end an accepted secondary window with exactly one of
+`on_stop` (its callbacks had started) or `on_open_failed` (they had not).
+Typed applications use `ui.window_open`, which relies on that; see the
+[reference](reference.md#secondary-windows). A host adapter that runs a
+`Hosted_Runtime_Config` on its own wake transport, as the SDL_GPU child window
+does, makes the `Hosted_Waker` for `on_start` with `hosted_waker_make`, calls
+`hosted_waker_delivered` as it delivers the wake, and `hosted_waker_retire`
+after `on_stop`.
+
 Stages B-D close the remaining reference-host gaps on Windows: the hosted
 service surface (`Hosted_Host_Services` with synchronous clipboard, file drag,
 dialogs, quit, and a per-surface scheduler), backend-neutral diagnostics,
