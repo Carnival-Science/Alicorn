@@ -3,6 +3,38 @@
 package presentation_host
 
 import "core:testing"
+import "core:time"
+import alicorn "alicorn:runtime"
+
+@(test)
+test_input_timing_keeps_earliest_event_age :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime({0, 0, 100, 100})
+	defer alicorn.destroy_runtime(&rt)
+	buffer: hosted_surface_timing_buffer
+	state := hosted_surface_presenter_state{runtime=&rt, timing_enabled=true, timing=&buffer}
+	presenter := Hosted_Surface_Presenter{state=rawptr(&state)}
+	hosted_surface_presenter_note_input(&presenter, 50_000_000, 1027)
+	first := buffer.pending_input_since
+	testing.expect(t, buffer.pending_input)
+	testing.expect(t, time.duration_nanoseconds(time.tick_diff(first, time.tick_now())) >= 50_000_000)
+	hosted_surface_presenter_note_input(&presenter, 0, 1027)
+	testing.expect(t, buffer.pending_input_since == first, "newer input must not replace the earliest marker")
+	hosted_surface_presenter_note_input(&presenter, 100_000_000, 1027)
+	testing.expect(t, time.tick_diff(buffer.pending_input_since, first) > 0, "an older coalesced event must replace the marker")
+	testing.expect(t, buffer.pending_first_id == 1 && buffer.pending_last_id == 3 && buffer.pending_count == 3)
+	testing.expect(t, buffer.pending_input_kind == 1027)
+	hosted_surface_presenter_note_input(&presenter, 0, 1024)
+	testing.expect(t, buffer.pending_input_kind == 0, "mixed batches cannot be classified as a wheel event")
+	hosted_surface_timing_clear_input(&buffer)
+	hosted_surface_presenter_note_input(&presenter, 0)
+	testing.expect(t, buffer.pending_first_id == 5 && buffer.pending_last_id == 5 && buffer.pending_count == 1)
+	testing.expect(t, buffer.pending_input_qpc == 0, "unknown event times cannot be correlated")
+	hosted_surface_timing_clear_input(&buffer)
+	hosted_surface_presenter_note_input(&presenter, 0, 1027, true)
+	when ODIN_OS == .Windows {
+		testing.expect(t, buffer.pending_input_qpc > 0, "valid Windows events have a QPC timestamp")
+	}
+}
 
 @(test)
 test_hosted_surface_presenter_rejects_uninitialized_operations :: proc(t: ^testing.T) {

@@ -5,6 +5,7 @@ import "core:testing"
 import "core:math"
 import "core:strings"
 import alicorn "alicorn:runtime"
+import odin_runtime "base:runtime"
 
 UI_Authoring_Test_App :: struct {
 	name: ^Text_Buffer,
@@ -43,6 +44,320 @@ ui_authoring_test_frame :: proc(rt: ^alicorn.Runtime, app: ^UI_Authoring_Test_Ap
 	alicorn.container_end(&ctx)
 	alicorn.end_frame(&ctx)
 	return root != 0
+}
+
+OVERFLOW_COLUMN_SITE :: odin_runtime.Source_Code_Location{
+	file_path="overflow_column_fixture.odin",
+	line=12,
+	column=4,
+	procedure="overflow_column_fixture",
+}
+
+overflow_column_fixture_describe :: proc(
+	rt: ^alicorn.Runtime,
+	mode: Overflow,
+	height: f32,
+	grow: f32 = 0,
+	sizing: Sizing = {},
+	item_count: int = 8,
+	explicit: bool = false,
+	with_siblings: bool = false,
+) -> bool {
+	alicorn.invalidate_root(rt, "overflow property fixture")
+	ctx, build := alicorn.begin_frame(rt)
+	if !build { return false }
+	root := alicorn.container_begin(&ctx, .Root, key="overflow-root",
+		style=alicorn.layout_style(.Column, width=320, height=200, gap=4))
+	if with_siblings { _ = button(&ctx, "Header", key="overflow-header", height=20) }
+	if explicit {
+		scope, opened := column_begin(&ctx, key="overflow-owner", height=height, grow=grow, gap=4,
+			overflow=mode, loc=OVERFLOW_COLUMN_SITE, label="Scrollable Content", sizing=sizing)
+		if opened { overflow_column_fixture_items(&ctx, item_count) }
+		column_end(&ctx, scope)
+	} else {
+		if column(&ctx, key="overflow-owner", height=height, grow=grow, gap=4,
+			overflow=mode, loc=OVERFLOW_COLUMN_SITE, label="Scrollable Content", sizing=sizing) {
+			overflow_column_fixture_items(&ctx, item_count)
+		}
+	}
+	if with_siblings { _ = button(&ctx, "Footer", key="overflow-footer", height=20) }
+	alicorn.container_end(&ctx)
+	alicorn.end_frame(&ctx)
+	return root != 0
+}
+
+overflow_column_fixture_items :: proc(ctx: ^UI, item_count: int) {
+	for index in 0..<item_count {
+		if index == 0 {
+			_ = button(ctx, "Focusable item", key="overflow-focus", height=24)
+		} else {
+			_ = button(ctx, "Item", key=alicorn.key_u64(u64(index)), height=24)
+		}
+	}
+}
+
+@(test)
+test_column_overflow_compatibility_and_conflicts :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&rt)
+	ctx, build := alicorn.begin_frame(&rt)
+	if !build { testing.expect(t, false, "compatibility fixture frame opens"); return }
+	root := alicorn.container_begin(&ctx, .Root, key="overflow-compat-root",
+		style=alicorn.layout_style(.Column, width=320, height=200, gap=4))
+	if column(&ctx, key="overflow-default", height=30, loc=OVERFLOW_COLUMN_SITE) {}
+	if column(&ctx, key="overflow-visible", height=30, overflow=.Visible, loc=OVERFLOW_COLUMN_SITE) {}
+	if column(&ctx, key="overflow-clip", height=30, overflow=.Clip, loc=OVERFLOW_COLUMN_SITE) {}
+	if column(&ctx, key="overflow-legacy-clip", height=30, clip=true, loc=OVERFLOW_COLUMN_SITE) {}
+	if column(&ctx, key="overflow-redundant-clip", height=30, clip=true, overflow=.Clip, loc=OVERFLOW_COLUMN_SITE) {}
+	alicorn.container_end(&ctx)
+	alicorn.end_frame(&ctx)
+	if !testing.expect(t, root != 0 && !rt.hard_error, "the existing defaults and nonconflicting overflow modes remain valid") { return }
+	default_id, default_found := alicorn.node_by_key(&rt, "overflow-default", .Container)
+	visible_id, visible_found := alicorn.node_by_key(&rt, "overflow-visible", .Container)
+	clip_id, clip_found := alicorn.node_by_key(&rt, "overflow-clip", .Container)
+	legacy_id, legacy_found := alicorn.node_by_key(&rt, "overflow-legacy-clip", .Container)
+	redundant_id, redundant_found := alicorn.node_by_key(&rt, "overflow-redundant-clip", .Container)
+	testing.expect(t, default_found && !rt.nodes[default_id].style.clip, "Default preserves the unclipped column default")
+	testing.expect(t, visible_found && !rt.nodes[visible_id].style.clip, "Visible disables clipping")
+	testing.expect(t, clip_found && rt.nodes[clip_id].style.clip, "Clip enables clipping")
+	testing.expect(t, legacy_found && rt.nodes[legacy_id].style.clip, "legacy clip=true remains supported")
+	testing.expect(t, redundant_found && rt.nodes[redundant_id].style.clip, "clip=true with overflow=Clip is harmless")
+
+	conflict := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&conflict)
+	conflict_ctx, conflict_build := alicorn.begin_frame(&conflict)
+	if !conflict_build { testing.expect(t, false, "conflict fixture frame opens"); return }
+	alicorn.container_begin(&conflict_ctx, .Root, key="overflow-conflict-root",
+		style=alicorn.layout_style(.Column, width=320, height=200))
+	opened := column(&conflict_ctx, key="overflow-conflict", height=30, clip=true,
+		overflow=.Visible, loc=OVERFLOW_COLUMN_SITE)
+	alicorn.container_end(&conflict_ctx)
+	alicorn.end_frame(&conflict_ctx)
+	testing.expect(t, !opened && conflict.hard_error && strings.contains(conflict.diagnostic, "clip=true") &&
+		strings.contains(conflict.diagnostic, "overflow=.Visible"),
+		"the API reports its one detectable clip/overflow conflict")
+}
+
+overflow_flow_frame :: proc(rt: ^alicorn.Runtime, direction: Layout_Direction, mode: Overflow, w,h: f32, explicit := false, height: f32 = 100) -> Node_ID {
+	alicorn.invalidate_root(rt, "overflow axes")
+	ctx, _ := alicorn.begin_frame(rt)
+	alicorn.container_begin(&ctx, .Root, key="root", style=alicorn.layout_style(.Column))
+	item := proc(ctx: ^UI, w,h: f32) {
+		alicorn.container_begin(ctx, .Container, key="content", style=alicorn.layout_style(width=w, height=h))
+		alicorn.container_end(ctx)
+	}
+	if direction == .Row {
+		if explicit {
+			scope, ok := row_begin(&ctx, key="owner", height=height, overflow=mode, loc=OVERFLOW_COLUMN_SITE)
+			if ok { item(&ctx, w,h) }
+			row_end(&ctx, scope)
+		} else if row(&ctx, key="owner", height=height, overflow=mode, loc=OVERFLOW_COLUMN_SITE) {
+			item(&ctx, w,h)
+		}
+	} else if column(&ctx, key="owner", height=height, overflow=mode, loc=OVERFLOW_COLUMN_SITE) {
+		item(&ctx, w,h)
+	}
+	alicorn.container_end(&ctx)
+	alicorn.end_frame(&ctx)
+	id, _ := alicorn.node_by_key(rt, "owner", .Scroll_Region)
+	return id
+}
+
+@(test)
+test_flow_overflow_converges_in_one_frame :: proc(t: ^testing.T) {
+	for direction in ([]Layout_Direction{.Row, .Column}) {
+		rt := alicorn.new_runtime(alicorn.Rect{0,0,120,180})
+		defer alicorn.destroy_runtime(&rt)
+		for size in ([][2]f32{{121,99}, {120,100}, {119,101}, {120,100}}) {
+			id := overflow_flow_frame(&rt, direction, .Scroll_Both, size[0], size[1])
+			if !testing.expect(t, id != 0 && !rt.hard_error) { return }
+			n := rt.nodes[id]
+			both := size[0] > 120 || size[1] > 100
+			testing.expect_value(t, n.scrollbar_horizontal_visible, both)
+			testing.expect_value(t, n.scrollbar_vertical_visible, both)
+			testing.expect_value(t, n.scroll_viewport_width, f32(108 if both else 120))
+			testing.expect_value(t, n.scroll_viewport_height, f32(88 if both else 100))
+		}
+		id := overflow_flow_frame(&rt, direction, .Scroll_X, 150, 35, height=alicorn.LAYOUT_SIZE_FIT_CONTENT)
+		testing.expect_value(t, rt.nodes[id].bounds.h, f32(47))
+		rt.viewport.w = 180
+		_ = overflow_flow_frame(&rt, direction, .Scroll_X, 150, 35, height=alicorn.LAYOUT_SIZE_FIT_CONTENT)
+		testing.expect_value(t, rt.nodes[id].bounds.h, f32(35))
+	}
+}
+
+@(test)
+test_horizontal_toolbar_scrolls_at_natural_button_widths :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0,0,140,100})
+	defer alicorn.destroy_runtime(&rt)
+	_ = alicorn.text_engine_load_font(&rt.text_engine, #load("../assets/fonts/AtkinsonHyperlegibleNext-Variable.ttf"))
+	ctx, _ := alicorn.begin_frame(&rt)
+	alicorn.container_begin(&ctx, .Root, key="root", style=alicorn.layout_style(.Column))
+	id: Node_ID
+	if row(&ctx, height=56, overflow=.Scroll_X, gap=8) {
+		id = current_container(&ctx)
+		button(&ctx, "Open project")
+		button(&ctx, "Export selection")
+	}
+	alicorn.container_end(&ctx)
+	alicorn.end_frame(&ctx)
+	if !testing.expect(t, id != 0 && !rt.hard_error) { return }
+	n := rt.nodes[id]
+	testing.expect(t, n.scrollbar_horizontal_visible && !n.scrollbar_vertical_visible)
+	first, last := rt.nodes[n.children[0]], rt.nodes[n.children[1]]
+	testing.expect_value(t, last.bounds.x, first.bounds.x+first.bounds.w+8)
+	testing.expect_value(t, n.scroll_content_width, first.bounds.w+last.bounds.w+8)
+}
+
+@(test)
+test_flow_overflow_axis_change_preserves_only_valid_offsets :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0,0,120,180})
+	defer alicorn.destroy_runtime(&rt)
+	id := overflow_flow_frame(&rt, .Row, .Scroll_Both, 200, 200)
+	if !testing.expect(t, id != 0) { return }
+	_ = alicorn.scroll_region_set_offset_x(&rt, id, 32)
+	_ = alicorn.scroll_region_set_offset(&rt, id, 24)
+	rt.scrollbar_drag_node, rt.captured_node, rt.scrollbar_drag_axis = id, id, .Horizontal
+	testing.expect_value(t, overflow_flow_frame(&rt, .Row, .Scroll_Y, 200, 200, true), id)
+	testing.expect(t, rt.scrollbar_drag_node == 0 && rt.captured_node == 0)
+	testing.expect_value(t, rt.nodes[id].scroll_offset_y, f32(24))
+	testing.expect_value(t, rt.nodes[id].scroll_offset_x, f32(0))
+	_ = overflow_flow_frame(&rt, .Row, .Scroll_Both, 200, 200)
+	testing.expect_value(t, rt.nodes[id].scroll_offset_y, f32(24))
+	_ = alicorn.scroll_region_set_offset_x(&rt, id, 32)
+	_ = overflow_flow_frame(&rt, .Row, .Scroll_X, 200, 200)
+	testing.expect_value(t, rt.nodes[id].scroll_offset_x, f32(32))
+	testing.expect_value(t, rt.nodes[id].scroll_offset_y, f32(0))
+}
+
+@(test)
+test_column_scroll_y_uses_existing_region_and_authored_sizing :: proc(t: ^testing.T) {
+	fixed := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&fixed)
+	if !testing.expect(t, overflow_column_fixture_describe(&fixed, .Scroll_Y, 80), "fixed viewport fixture describes") { return }
+	fixed_id, fixed_found := alicorn.node_by_key(&fixed, "overflow-owner", .Scroll_Region)
+	if !testing.expect(t, fixed_found, "Scroll_Y lowers the column to the retained Scroll Region") { return }
+	fixed_node := fixed.nodes[fixed_id]
+	testing.expect(t, fixed_node.bounds.h == 80 && fixed_node.scroll_content_height > fixed_node.scroll_viewport_height,
+		"a fixed 80-unit height remains an 80-unit viewport and scrolls its taller content")
+	testing.expect(t, fixed_node.focusable && fixed_node.scroll_axes == .Vertical,
+		"the lowered region reuses vertical scrolling and keyboard focus")
+	semantic, semantic_found := fixed.semantic_entities[alicorn.semantic_visual_id(fixed_id)]
+	testing.expect(t, semantic_found && semantic.node.role == .Scroll_View &&
+		alicorn.semantic_actions_has(semantic.node.actions, .Focus),
+		"the ordinary column exposes the existing accessible Scroll View contract")
+
+	fit := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&fit)
+	_ = overflow_column_fixture_describe(&fit, .Scroll_Y, alicorn.LAYOUT_SIZE_FIT_CONTENT, item_count=4)
+	fit_id, fit_found := alicorn.node_by_key(&fit, "overflow-owner", .Scroll_Region)
+	testing.expect(t, fit_found && fit.nodes[fit_id].bounds.h == 108,
+		"fit-content remains natural when no maximum is authored")
+
+	bounded := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&bounded)
+	_ = overflow_column_fixture_describe(&bounded, .Scroll_Y, alicorn.LAYOUT_SIZE_FIT_CONTENT,
+		sizing=sizing(max_height=logical(90)), item_count=4)
+	bounded_id, bounded_found := alicorn.node_by_key(&bounded, "overflow-owner", .Scroll_Region)
+	testing.expect(t, bounded_found && bounded.nodes[bounded_id].bounds.h == 90 &&
+		bounded.nodes[bounded_id].scroll_content_height > bounded.nodes[bounded_id].scroll_viewport_height,
+		"a max-height constraint caps the fit-content viewport without changing its content extent")
+
+	remaining := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&remaining)
+	_ = overflow_column_fixture_describe(&remaining, .Scroll_Y, -1, grow=1,
+		with_siblings=true, item_count=8)
+	remaining_id, remaining_found := alicorn.node_by_key(&remaining, "overflow-owner", .Scroll_Region)
+	testing.expect(t, remaining_found && remaining.nodes[remaining_id].bounds.h == 152 &&
+		remaining.nodes[remaining_id].scroll_content_height > remaining.nodes[remaining_id].scroll_viewport_height,
+		"grow allocates the remaining 152-unit viewport; overflow does not force or replace sizing")
+}
+
+@(test)
+test_column_overflow_transitions_keep_identity_and_cancel_scroll_state :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&rt)
+	if !overflow_column_fixture_describe(&rt, .Scroll_Y, 80) { testing.expect(t, false, "initial Scroll_Y frame describes"); return }
+	owner, owner_found := alicorn.node_by_key(&rt, "overflow-owner", .Scroll_Region)
+	child, child_found := alicorn.node_by_key(&rt, "overflow-focus", .Button)
+	if !testing.expect(t, owner_found && child_found, "owner and child exist") { return }
+	if !testing.expect(t, alicorn.scroll_region_set_offset(&rt, owner, 60), "the Scroll_Y region accepts a retained offset") { return }
+	if !testing.expect(t, alicorn.focus(&rt, child), "a descendant control can receive keyboard focus") { return }
+	if !overflow_column_fixture_describe(&rt, .Scroll_Y, 80) { testing.expect(t, false, "unchanged Scroll_Y frame describes"); return }
+	testing.expect(t, rt.nodes[owner].scroll_offset_y == 60 && rt.focused == child,
+		"an unchanged description preserves scroll offset and descendant focus")
+	if !overflow_column_fixture_describe(&rt, .Scroll_Y, 80, item_count=2) { testing.expect(t, false, "shortened content frame describes"); return }
+	testing.expect(t, rt.nodes[owner].scroll_offset_y == 0 && rt.focused == child,
+		"content shrink clamps the offset while keeping descendant focus")
+	if !overflow_column_fixture_describe(&rt, .Visible, 80) { testing.expect(t, false, "Visible frame describes"); return }
+	visible_owner, visible_found := alicorn.node_by_key(&rt, "overflow-owner", .Container)
+	visible_child, visible_child_found := alicorn.node_by_key(&rt, "overflow-focus", .Button)
+	if !testing.expect(t, visible_found && visible_child_found && visible_owner == owner && visible_child == child,
+		"switching overflow changes the owner kind while preserving its identity and descendant identity") { return }
+	testing.expect(t, rt.focused == child, "a focused descendant remains focused across the overflow transition")
+	testing.expect(t, rt.nodes[visible_owner].scroll_offset_y == 0,
+		"disabling scrolling resets its retained offsets")
+	_, stale_scroll_semantic := rt.semantic_entities[alicorn.semantic_visual_id(visible_owner)]
+	testing.expect(t, !stale_scroll_semantic, "disabling scrolling removes the Scroll View semantic")
+
+	if !overflow_column_fixture_describe(&rt, .Scroll_Y, 80) { testing.expect(t, false, "Scroll_Y can be restored"); return }
+	restored_owner, restored_found := alicorn.node_by_key(&rt, "overflow-owner", .Scroll_Region)
+	testing.expect(t, restored_found && restored_owner == owner && rt.nodes[restored_owner].scroll_offset_y == 0,
+		"re-enabling scrolling keeps the owner identity and starts at the beginning")
+	_ = alicorn.focus(&rt, restored_owner)
+	rt.scrollbar_drag_node = restored_owner
+	rt.captured_node = restored_owner
+	if !overflow_column_fixture_describe(&rt, .Clip, 80) { testing.expect(t, false, "Clip frame describes"); return }
+	clip_owner, clip_found := alicorn.node_by_key(&rt, "overflow-owner", .Container)
+	testing.expect(t, clip_found && clip_owner == owner && rt.focused != owner,
+		"disabling a focused Scroll View removes focus from the now nonfocusable owner")
+	testing.expect(t, rt.scrollbar_drag_node == 0 && rt.captured_node == 0,
+		"disabling scrolling cancels a captured scrollbar drag before stale geometry can receive input")
+}
+
+@(test)
+test_column_overflow_lexical_and_explicit_scopes_match :: proc(t: ^testing.T) {
+	lexical := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&lexical)
+	explicit := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&explicit)
+	if !overflow_column_fixture_describe(&lexical, .Scroll_Y, 80) ||
+	   !overflow_column_fixture_describe(&explicit, .Scroll_Y, 80, explicit=true) {
+		testing.expect(t, false, "both scope forms describe"); return
+	}
+	testing.expect(t, !lexical.hard_error && !explicit.hard_error,
+		"lexical and explicit scrolling columns close without diagnostics")
+	testing.expect_value(t, scope_tree_text(&explicit), scope_tree_text(&lexical))
+}
+
+@(test)
+test_nested_column_overflow_keeps_independent_scroll_owners :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 220})
+	defer alicorn.destroy_runtime(&rt)
+	ctx, build := alicorn.begin_frame(&rt)
+	if !build { testing.expect(t, false, "nested overflow frame opens"); return }
+	alicorn.container_begin(&ctx, .Root, key="overflow-nested-root",
+		style=alicorn.layout_style(.Column, width=320, height=220))
+	if column(&ctx, key="overflow-nested-outer", height=120, gap=4,
+		overflow=.Scroll_Y, loc=OVERFLOW_COLUMN_SITE, label="Outer") {
+		if column(&ctx, key="overflow-nested-inner", height=60, gap=4,
+			overflow=.Scroll_Y, loc=OVERFLOW_COLUMN_SITE, label="Inner") {
+			overflow_column_fixture_items(&ctx, 6)
+		}
+		for index in 0..<6 {
+			_ = button(&ctx, "Outer item", key=alicorn.key_u64(u64(100+index)), height=24)
+		}
+	}
+	alicorn.container_end(&ctx)
+	alicorn.end_frame(&ctx)
+	outer, outer_found := alicorn.node_by_key(&rt, "overflow-nested-outer", .Scroll_Region)
+	inner, inner_found := alicorn.node_by_key(&rt, "overflow-nested-inner", .Scroll_Region)
+	if !testing.expect(t, outer_found && inner_found && outer != inner,
+		"nested overflow Columns retain two independent Scroll Regions") { return }
+	if !testing.expect(t, alicorn.scroll_region_set_offset(&rt, inner, 24), "the inner region scrolls independently") { return }
+	if !testing.expect(t, alicorn.scroll_region_set_offset(&rt, outer, 24), "the outer region scrolls independently") { return }
+	testing.expect(t, rt.nodes[inner].scroll_offset_y == 24 && rt.nodes[outer].scroll_offset_y == 24,
+		"nested owners retain their own offsets without adding a wrapper node")
 }
 
 ui_percent_test_describe_root_children :: proc(rt: ^alicorn.Runtime, viewport_width, fraction: f32) -> (root, first, second: alicorn.Node_ID) {
@@ -669,4 +984,80 @@ test_explicit_keys_preserve_identity_through_a_shared_wrapper_and_reorder :: pro
 		rt.nodes[first_id].label == "First" && rt.nodes[first_id].paint_value == 0 &&
 		rt.nodes[second_id].label == "Second" && rt.nodes[second_id].paint_value == 1,
 		"explicit data keys must survive the same helper call site being reordered")
+}
+
+@(test)
+test_panel_overflow_keeps_surface_and_children :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0,0,160,140})
+	defer alicorn.destroy_runtime(&rt)
+	describe := proc(rt: ^alicorn.Runtime, mode: Overflow, explicit: bool) -> (alicorn.Node_ID, alicorn.Node_ID) {
+		alicorn.invalidate_root(rt, "panel overflow")
+		ctx, _ := alicorn.begin_frame(rt)
+		alicorn.container_begin(&ctx, .Root, key="root", style=alicorn.layout_style(.Column))
+		child := proc(ctx: ^UI) -> Node_ID {
+			id := alicorn.container_begin(ctx, .Container, key="child", style=alicorn.layout_style(width=210, height=180))
+			alicorn.container_end(ctx)
+			return id
+		}
+		id, child_id: Node_ID
+		if explicit {
+			scope, ok := panel_begin(&ctx, key="panel", height=100, padding=8, radius=12, overflow=mode, loc=OVERFLOW_COLUMN_SITE)
+			if ok { id = scope.node; child_id = child(&ctx) }
+			panel_end(&ctx, scope)
+		} else if panel(&ctx, key="panel", height=100, padding=8, radius=12, overflow=mode, loc=OVERFLOW_COLUMN_SITE) {
+			id = current_container(&ctx)
+			child_id = child(&ctx)
+		}
+		alicorn.container_end(&ctx)
+		alicorn.end_frame(&ctx)
+		return id, child_id
+	}
+	id, child := describe(&rt, .Scroll_Both, false)
+	if !testing.expect(t, id != 0 && child != 0 && !rt.hard_error) { return }
+	n := rt.nodes[id]
+	testing.expect(t, n.kind == .Scroll_Region && n.has_semantic_surface && len(n.children) == 1)
+	surface, found := rt.semantic_surfaces[id]
+	testing.expect(t, found && surface.shape.kind == .Rounded_Rectangle && surface.shape.corner_radius == 12)
+	testing.expect_value(t, n.scroll_content_width, f32(210))
+	testing.expect_value(t, n.scroll_content_height, f32(180))
+	testing.expect(t, n.scrollbar_horizontal_visible && n.scrollbar_vertical_visible)
+	_ = alicorn.scroll_region_set_offset(&rt, id, 30)
+	_ = alicorn.scroll_region_set_offset_x(&rt, id, 20)
+	id2, child2 := describe(&rt, .Scroll_Y, true)
+	testing.expect(t, id == id2 && child == child2)
+	testing.expect_value(t, rt.nodes[id].scroll_offset_y, f32(30))
+	testing.expect_value(t, rt.nodes[id].scroll_offset_x, f32(0))
+	id2, child2 = describe(&rt, .Visible, false)
+	testing.expect(t, id == id2 && child == child2 && rt.nodes[id].kind == .Container && rt.nodes[id].has_semantic_surface)
+	id2, child2 = describe(&rt, .Scroll_Both, true)
+	testing.expect(t, id == id2 && child == child2)
+	testing.expect_value(t, rt.nodes[id].scroll_offset_y, f32(0))
+}
+
+@(test)
+test_panel_all_overflow_modes :: proc(t: ^testing.T) {
+	for mode in ( [6]Overflow{.Default, .Visible, .Clip, .Scroll_X, .Scroll_Y, .Scroll_Both} ) {
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 120, 100})
+		ctx, _ := alicorn.begin_frame(&rt)
+		alicorn.container_begin(&ctx, .Root, key="root", style=alicorn.layout_style(.Column))
+		id: Node_ID
+		if panel(&ctx, key="panel", height=80, radius=12, overflow=mode) {
+			id = current_container(&ctx)
+			alicorn.container_begin(&ctx, .Container, key="wide", style=alicorn.layout_style(width=200, height=160))
+			alicorn.container_end(&ctx)
+		}
+		alicorn.container_end(&ctx)
+		alicorn.end_frame(&ctx)
+		if !testing.expect(t, id != 0 && !rt.hard_error) { alicorn.destroy_runtime(&rt); return }
+		n := rt.nodes[id]
+		scroll := mode == .Scroll_X || mode == .Scroll_Y || mode == .Scroll_Both
+		testing.expect_value(t, n.has_semantic_surface, true)
+		testing.expect_value(t, n.kind == .Scroll_Region, scroll)
+		testing.expect_value(t, n.style.clip, mode != .Default && mode != .Visible)
+		if scroll {
+			testing.expect_value(t, n.scrollbar_horizontal_visible, mode == .Scroll_X || mode == .Scroll_Both)
+			testing.expect_value(t, n.scrollbar_vertical_visible, mode == .Scroll_Y || mode == .Scroll_Both)
+		}
+		alicorn.destroy_runtime(&rt)
+	}
 }

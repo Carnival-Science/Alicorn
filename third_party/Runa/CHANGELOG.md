@@ -9,7 +9,7 @@ must be flagged in a `### Breaking changes` section per release.
 Source-compatible additions (new procs, new defaulted parameters,
 new optional features) live under `### Added` / `### Changed`.
 
-## Alicorn integration extensions — based on upstream v1.5.3
+## Alicorn integration extensions — based on upstream v1.7.0
 
 These additions are local to Alicorn's vendored copy and are not upstream
 patches to Runa:
@@ -20,8 +20,8 @@ patches to Runa:
   variation axis over sorted, non-overlapping UTF-8 ranges. The ranges
   participate in shaping and can affect line metrics. Invalid or
   non-codepoint boundaries return `Error.Invalid_Table`.
-- Read-only atlas page/slot views and generation-checked dirty snapshots let
-  retained GPU uploaders acknowledge only the atlas writes they submit.
+- Read-only atlas page and slot views support retained GPU uploaders.
+  Dirty snapshots and acknowledgement now use the upstream API.
 - Font fallback selects one face for each complete UAX #29 grapheme and
   groups adjacent compatible clusters into script/style runs, preserving
   contextual shaping such as Arabic joining. If no registered face covers a
@@ -50,6 +50,159 @@ patches to Runa:
   CBDT/CBLC on common Noto Color Emoji builds are inventory-only; Windows
   color emoji is supported when DirectWrite supplies a face using Runa's
   supported COLR paths.
+
+## Unreleased
+
+## 1.7.0 — 2026-12-20
+
+### Changed
+
+- **Emoji sequences pick their font as a whole (UTS #51).** The font was
+  chosen per codepoint, so a sequence was split wherever the text font
+  covered one of its parts: with Inter + an emoji font, "❤️" drew Inter's
+  black heart, "❤️‍🔥" and "👨‍❤️‍👨" came out in pieces, and a keycap "1️⃣"
+  never formed. A grapheme cluster that asks for emoji presentation
+  (U+FE0F, a skin tone, a ZWJ sequence, a flag, or an Emoji_Presentation
+  base such as ⬜ ⚡ 😀) now goes whole to the first colour font in the stack
+  that has its base. U+FE0E still asks for the text glyph; a bare ❤ © ™ or
+  digit keeps the text font; a stack with no colour font is unchanged.
+  Visible change: a symbol Unicode draws as an emoji by default (⚡ in a
+  code font) becomes the colour glyph; write U+FE0E after it for the old one.
+  New `itemize.emoji_cluster_len`, `is_emoji_presentation`,
+  `is_emoji_modifier`.
+
+- **Wrapping: the space after a word no longer needs room.** In
+  `layout_paragraph` with `max_width`, a space counted against the width, so
+  "alpha beta" was split at a width it fits in, and a space could start a
+  line or sit on a line by itself. Spaces (U+0020) now hang: a space never
+  causes a break and stays on the line it follows. At a soft wrap the line's
+  trailing spaces get `x_advance = 0`; the glyphs and their clusters stay, and
+  `Line.width` is still the sum of the advances. The last line, and a line
+  ended by a hard break, keep their trailing space's width ("abc " measures
+  with it) unless it does not fit. This moves line breaks: over a sweep of
+  widths about a quarter of wrapped paragraphs change, always by keeping a
+  word that fits; a paragraph never takes more lines than before.
+
+### Fixed
+
+- **A joiner or soft hyphen inside a right-to-left word no longer swaps its
+  halves.** A boundary-neutral character (ZWNJ, ZWJ, soft hyphen, U+200B)
+  kept the paragraph's level and split the word in two. It now takes the
+  level of the character before it (UAX #9 5.2). Ordinary Persian spelling
+  in a left-to-right paragraph hit this.
+
+- **`measure_text_cached` no longer returns a width shaped for another
+  script.** The shape cache key now includes script and language, so the
+  same characters in the same font under two scripts are cached apart.
+
+- **Font fallback keeps a grapheme together when one face covers it.**
+  Combining marks and joiners reach the shaper with their base. Emoji
+  prefer a colour face covering the whole cluster. Text keycaps without
+  VS16 keep their text base. An emoji followed by a mark no colour face
+  has keeps its colour. When no eligible face covers the cluster, fallback
+  still chooses per codepoint. (#5)
+
+- **Attached marks are drawn on their letter, not one letter to the right.**
+  In left-to-right text a mark placed by GPOS kept the base's advance in its
+  offset: Hindi in fonts that attach their vowel signs, Thai, and any accent
+  with no precomposed letter (x + U+0323) were wrong. Positioning now reads
+  GDEF and follows the OpenType model: a mark's base is the nearest non-mark,
+  a later attachment replaces an earlier one, marks take no width (Indic
+  keeps its spacing marks), lookups run in LookupList order with their flags
+  honoured (kerning across vowel marks in Hebrew and Arabic), and `abvm`,
+  `blwm` and `dist` are applied. Text without marks is unchanged. Fonts with
+  no GDEF glyph classes keep the old behaviour.
+- **One letter with thousands of combining marks shapes in linear time.**
+  GPOS mark-to-base and mark-to-ligature attachment scanned back to the base,
+  and summed the advances forward again, for every mark: quadratic, about 3 s
+  for a 32 KB "zalgo" string. Each mark now reuses the previous mark's scan
+  (8,000 marks: 923 ms to 10 ms). Glyph positions are unchanged.
+- **A line may break after an emoji or ligature of several codepoints.** The
+  break opportunity after a glyph was looked up at "its codepoint + 1", which
+  is inside a ZWJ sequence, a skin-toned emoji or a flag, so the break was
+  missed and lines of emoji wrapped early. It is now asked at the next
+  glyph's codepoint. The same fix stops a break inside a ligature ("->"
+  allows one after the hyphen) from counting as a break after it.
+- **A word wider than the line is cut on a character boundary.** The forced
+  cut fell before whichever glyph overflowed, so it could land inside a
+  character ("नमस्|ते") or leave combining marks at the start of a line. It
+  now steps back to the last grapheme cluster boundary and never splits
+  glyphs that share a `cluster`; a single character wider than the line
+  stays whole and overflows.
+- **A long word after a short one no longer overflows the line.** After a
+  soft wrap, the start of the long word carried down could already be too
+  wide with the next glyph, and nothing re-checked it. The width check now
+  repeats until the glyph fits or no legal cut is left.
+- **`measure_text` and `measure_text_cached` agree with `layout_paragraph`
+  for complex scripts.** They shaped without splitting by script, so Arabic
+  was measured unjoined and Indic text without its features ("مرحبا بالعالم"
+  measured 105 px at 16 px but laid out at 78). All three now shape the same
+  runs, from one shared splitter.
+
+## 1.6.0 — 2026-12-16
+
+### Added
+
+- **Retry-safe atlas dirty snapshots.** `atlas_dirty_snapshot` returns pending
+  page rectangles and write generations without clearing them. `atlas_dirty_ack`
+  conditionally clears the entries submitted by a renderer, preserving writes
+  made after the snapshot even when the dirty rectangle is unchanged. Snapshot
+  metadata uses the caller's allocator; pixel storage stays atlas-owned. The
+  existing `atlas_flush_dirty` API and behavior are unchanged. (#2)
+- **`parse.Affine`** (2×3 transform in Affine2x3 order) with
+  `AFFINE_IDENTITY`, `affine_multiply`, `affine_apply` and `affine_invert`,
+  and the `transformed` / `glyph_transform` / `brush_transform` fields on
+  `Colr_Brush_Layer` (layers without transforms have `transformed = false`).
+  Code that builds a `Colr_Brush_Layer` with a positional literal
+  (`{gid, brush, mode}`) no longer compiles; named fields
+  (`{glyph_id = …, brush = …}`) are unaffected.
+
+### Changed
+
+- **`parse.PAINT_ROTATE*` and `parse.PAINT_SKEW*` take their spec values**
+  (24–27 and 28–31; they were 20–27, overlapping PaintScaleUniform's 20–23).
+  Comparisons against format bytes read from a font are now correct; code
+  that relied on the old numbers themselves sees the new ones.
+
+### Fixed
+
+- **Indic text: every glyph names its own text position again.** After a
+  conjunct, half form or other join in Devanagari, Bengali, Tamil and the
+  other Indic scripts, the glyphs that followed carried the wrong `cluster`
+  (in "क्ष a b" the space said byte 3, not 9), so carets, clicks and
+  selections landed letters away for the rest of the run. The Indic feature
+  loop trimmed the cluster array from its end; it now removes the joined
+  entries, as the main GSUB stage does. Drawing was unaffected.
+- **Indic clusters never run backwards.** A reordered reph or left-side
+  vowel sign kept its logical cluster, so "हि" came out as byte 3 then
+  byte 0. The reordered range now shares its lowest cluster, as in HarfBuzz.
+- **A left-side vowel sign stays with its word.** A space or Latin letter
+  before an Indic syllable was folded into that syllable, so in "कि कि" the
+  second ि was drawn in front of the space. A non-Indic character is now a
+  syllable of its own.
+- **A joiner inside a conjunct no longer drops the next letter.** With ZWJ
+  or ZWNJ in an Indic syllable the "invisible" flag slid onto a neighbouring
+  glyph: "क्‍ष" lost its ष and drew the joiner. The flags now move and
+  shrink with the glyphs.
+- **COLRv1 transform paints are applied.** PaintTransform, PaintTranslate,
+  PaintScale, PaintRotate, PaintSkew and their around-centre and variable
+  forms were walked through but their matrices ignored, so every layer drew
+  untransformed. Fonts that place gradients through transforms — Segoe UI
+  Emoji does it for nearly every face — rendered with gradients in the wrong
+  place (brown and purple faces instead of yellow). The paint walker now
+  composes the transforms: those above a PaintGlyph place its outline
+  (`Colr_Brush_Layer.glyph_transform`), those above the fill place the
+  brush (`brush_transform`), and `rasterize_colr_brush_layers` applies both.
+  Variable forms read their default values (no variations yet).
+- **Skew and uniform-scale paints no longer drop their subtree.** The
+  `PAINT_*` constants for formats 20–31 were shifted by four (rotate was
+  numbered 20, skew 24), so PaintSkew (28–31) fell through as unknown and
+  everything under it was skipped. They now follow the spec, and
+  PaintScaleUniform (20–23) is handled.
+- **COLRv1-only glyphs are colour glyphs.** `colr_is_base` (and so
+  `font_has_color_layers`) only looked at version 0 records, so a font that
+  ships its colour glyphs only in the COLRv1 BaseGlyphList — Noto Color
+  Emoji's COLRv1 build — was rasterized in monochrome.
 
 ## 1.5.3 — 2026-10-25
 

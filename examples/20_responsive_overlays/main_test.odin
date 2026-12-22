@@ -5,18 +5,39 @@ import "core:testing"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
 
-test_initialize :: proc(data: rawptr, rt: ^alicorn.Runtime) {
-	initialize(cast(^App)data, rt)
-}
-
 find_role :: proc(h: ^testui.Test_Handle(App), role: alicorn.Semantic_Role, name: string = "") -> testui.Find_Result {
 	return testui.find(h, {role=role, match_role=true, name=name, match_name=name != ""})
 }
 
 @(test)
+test_large_text_preview_survives_host_appearance_update :: proc(t: ^testing.T) {
+	app := App{text_scale=1.5}
+	h, status := testui.open(&app, render, width=430, height=540)
+	if !testing.expect_value(t, status, testui.Status.Ok) { return }
+	defer testui.close(&h)
+
+	heading := testui.find_text(&h, "Recording review")
+	defer testui.destroy_find_result(&heading)
+	if !testing.expect_value(t, heading.match, testui.Find_Match.Unique) { return }
+
+	// A native host can publish its own scale after application startup.
+	if !testing.expect_value(t, testui.set_appearance(&h, {text_scale=1, text_scale_known=true}), testui.Status.Ok) { return }
+	updated := testui.find_text(&h, "Recording review")
+	defer testui.destroy_find_result(&updated)
+	testing.expect_value(t, updated.element.bounds.h, heading.element.bounds.h)
+
+	// Without the preview, the same host scale must produce smaller text.
+	app.text_scale = 0
+	if !testing.expect_value(t, testui.refresh(&h), testui.Status.Ok) { return }
+	normal := testui.find_text(&h, "Recording review")
+	defer testui.destroy_find_result(&normal)
+	testing.expect(t, normal.match == .Unique && normal.element.bounds.h < heading.element.bounds.h)
+}
+
+@(test)
 test_compact_review_keeps_actions_and_status_visible :: proc(t: ^testing.T) {
 	app := App{text_scale=1.5}
-	h, status := testui.open(&app, render, width=750, height=600, render_overlays=render_overlays, initialize=test_initialize)
+	h, status := testui.open(&app, render, width=750, height=600, render_overlays=render_overlays)
 	defer testui.close(&h)
 	if !testing.expectf(t, status == .Ok, "%v: %s", status, testui.last_turn_diagnostic(&h)) { return }
 	if !testing.expect_value(t, testui.resize(&h, 430, 540), testui.Status.Ok) { return }
@@ -50,7 +71,7 @@ test_compact_review_keeps_actions_and_status_visible :: proc(t: ^testing.T) {
 @(test)
 test_overlay_roles_escape_and_focus :: proc(t: ^testing.T) {
 	app := App{text_scale=1.5}
-	h, status := testui.open(&app, render, width=430, height=540, render_overlays=render_overlays, initialize=test_initialize,
+	h, status := testui.open(&app, render, width=430, height=540, render_overlays=render_overlays,
 		on_pointer=proc(data: rawptr, rt: ^alicorn.Runtime, event: alicorn.Pointer_Event, target: alicorn.Node_ID) {
 			on_pointer(cast(^App)data, rt, event, target)
 		})

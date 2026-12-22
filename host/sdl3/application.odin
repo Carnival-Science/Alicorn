@@ -1010,9 +1010,9 @@ sdl3_webgpu_application_handle_event :: proc(
 	if event_window != 0 && event_window != application.window_id { return .Ignored }
 	if application.diagnostics != nil {
 		#partial switch event.type {
-		case .KEY_DOWN, .TEXT_INPUT, .TEXT_EDITING, .MOUSE_MOTION, .MOUSE_BUTTON_DOWN, .MOUSE_BUTTON_UP, .MOUSE_WHEEL:
+		case .KEY_DOWN, .KEY_UP, .TEXT_INPUT, .TEXT_EDITING, .MOUSE_MOTION, .MOUSE_BUTTON_DOWN, .MOUSE_BUTTON_UP, .MOUSE_WHEEL:
 			application.diagnostics.telemetry.events_received_sequence += 1
-			sdl3_diagnostics_note_input(application.diagnostics, u64(sdl3.GetTicksNS()))
+			sdl3_diagnostics_note_input(application.diagnostics, event_input_timestamp_ns(event))
 		case:
 		}
 	}

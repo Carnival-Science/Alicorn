@@ -6,6 +6,7 @@ import "core:time"
 import alicorn "../../runtime"
 import "vendor:sdl3"
 import host_bindings "alicorn:host/bindings"
+import diag "alicorn:host/diagnostics"
 
 // run_application_loop is the reusable native shell. Application state is
 // borrowed only through callbacks; retained runtime nodes do not store the
@@ -83,6 +84,8 @@ run_application_loop :: proc(
 	fallback_probe_fallback_glyphs := 0
 	fallback_probe_unresolved := false
 	diagnostics := native_parse_diagnostics_options()
+	slow_capture: Native_Slow_Capture
+	defer native_slow_capture_stop(&slow_capture, &diagnostics, &devtools_recorder)
 	breadcrumbs := native_breadcrumbs_start(diagnostics)
 	defer native_breadcrumbs_release(breadcrumbs)
 	inspector := &native_menu.inspector_storage
@@ -306,6 +309,12 @@ run_application_loop :: proc(
 		wait_timeout_ms: sdl3.Sint32 = -1
 		wait_timeout_source: Native_Event_Wait_Deadline_Source = .None
 		wait_timeout_source_output := &wait_timeout_source if diagnostics.enabled else nil
+		if slow_capture.state.triggered && !slow_capture.state.ready &&
+		   native_diagnostics_clock_now() >= slow_capture.state.deadline_ns {
+			_ = diag.slow_capture_observe(&slow_capture.state, &devtools_recorder,
+				diagnostics.slow_frame_ns, 0, native_diagnostics_clock_now(), false)
+			native_slow_export_start(&slow_capture, &diagnostics, &devtools_recorder)
+		}
 		if wait_for_event {
 			// A successful swapchain acquisition can still return no drawable while
 			// the window is minimized or the swapchain is temporarily unavailable.
@@ -380,6 +389,10 @@ run_application_loop :: proc(
 				wait_timeout_ms = sdl3.Sint32(native_event_wait_timeout_min(
 					wait_timeout_ms, binding_timeout_ms, wait_timeout_source_output, .Binding_Chord,
 				))
+			}
+			if slow_capture.state.triggered && !slow_capture.state.ready {
+				slow_timeout := sdl3.Sint32(scheduled_wake_timeout_ms(slow_capture.state.deadline_ns, current_ns))
+				wait_timeout_ms = sdl3.Sint32(native_event_wait_timeout_min(wait_timeout_ms, slow_timeout, nil, .None))
 			}
 			if devtools_hud.visible && devtools_hud_deadline_ns != 0 {
 				hud_timeout_ms := sdl3.Sint32(scheduled_wake_timeout_ms(devtools_hud_deadline_ns, current_ns))
@@ -499,6 +512,9 @@ run_application_loop :: proc(
 			swapchain_retry_pending = false
 			if diagnostics.enabled { event_wait_deadline_sources[int(wait_timeout_source)] += 1 }
 		}
+		work_start: time.Tick
+		if diagnostics.slow_frame_ns != 0 { work_start = time.tick_now() }
+		primary_presented_this_turn := false
 		pump_events(
 			window, rt, metrics, &quit_requested,
 			&logical_resize_events, &pixel_resize_events, &scale_events,
@@ -1069,6 +1085,7 @@ run_application_loop :: proc(
 			if fence == nil {
 				fail("SDL application submission failed")
 			}
+			primary_presented_this_turn = application_submission_pending
 			flight := Native_In_Flight{fence=fence}
 			flight.serial = u64(submitted+1)
 			append(&in_flight, flight)
@@ -1163,6 +1180,12 @@ run_application_loop :: proc(
 		timing.maximum_scheduled_lateness_ns = scheduler_stats.maximum_lateness_ns
 		native_devtools_record_wake(&devtools_recorder, &devtools_cursor, rt, &timing, &text_events,
 			devtools_cause, devtools_sample_time_ns, devtools_preview.host_wakes)
+		if diagnostics.slow_frame_ns != 0 {
+			if diag.slow_capture_observe(&slow_capture.state, &devtools_recorder, diagnostics.slow_frame_ns,
+				u64(time.duration_nanoseconds(time.tick_since(work_start))), native_diagnostics_clock_now(), primary_presented_this_turn) {
+				native_slow_export_start(&slow_capture, &diagnostics, &devtools_recorder)
+			}
+		}
 		devtools_last_cause = {}
 		devtools_hud_deadline_ns = 0
 		if devtools_hud.visible {

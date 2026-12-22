@@ -288,6 +288,8 @@ native_write_diagnostics :: proc(
 	text_events: ^Native_Text_Event_Telemetry = nil,
 	recorder: ^Native_Flight_Recorder = nil,
 ) -> bool {
+	if !diag.capture_is_due(options, started, false) { return false }
+	options.clock = diag.calibrate_clock(native_diagnostics_clock_now)
 	report := diag.Report{
 		window_role="primary",
 		backend=diag.Backend_Info{name=gpu_driver, detail=gpu_driver},

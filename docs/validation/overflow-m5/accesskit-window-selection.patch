@@ -1,0 +1,42 @@
+--- a/examples/windows/verify-uia.ps1
++++ b/examples/windows/verify-uia.ps1
+@@ -9,6 +9,7 @@
+ Add-Type -AssemblyName UIAutomationTypes
+ Add-Type @'
+ using System;
++using System.Text;
+ using System.Runtime.InteropServices;
+ public static class AccessKitExampleTestNative {
+     private delegate bool EnumWindowProc(IntPtr hwnd, IntPtr data);
+@@ -16,12 +17,17 @@
+     private static extern bool EnumWindows(EnumWindowProc callback, IntPtr data);
+     [DllImport("user32.dll")]
+     private static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint processId);
++    [DllImport("user32.dll", CharSet=CharSet.Unicode)]
++    private static extern int GetClassName(IntPtr hwnd, StringBuilder name, int count);
+     public static IntPtr FindWindowForProcess(int processId) {
+         IntPtr result = IntPtr.Zero;
+         EnumWindows(delegate(IntPtr hwnd, IntPtr data) {
+             uint pid;
+             GetWindowThreadProcessId(hwnd, out pid);
+             if (pid != processId) return true;
++            var name = new StringBuilder(256);
++            GetClassName(hwnd, name, name.Capacity);
++            if (name.ToString() != "OdinAccessKitNativeExample") return true;
+             result = hwnd;
+             return false;
+         }, IntPtr.Zero);
+@@ -62,6 +68,13 @@
+     $fieldCondition = New-Object System.Windows.Automation.PropertyCondition(
+         [System.Windows.Automation.AutomationElement]::ControlTypeProperty,
+         [System.Windows.Automation.ControlType]::Edit)
++    $button = $root.FindFirst($descendants, $buttonCondition)
++    $field = $root.FindFirst($descendants, $fieldCondition)
++    Wait-Example {
++        $probeButton = $root.FindFirst($descendants, $buttonCondition)
++        $probeField = $root.FindFirst($descendants, $fieldCondition)
++        $null -ne $probeButton -and $probeButton.Current.Name -eq 'Press me' -and $null -ne $probeField -and $probeField.Current.Name -eq 'Message'
++    } 'native provider readiness'
+     $button = $root.FindFirst($descendants, $buttonCondition)
+     $field = $root.FindFirst($descendants, $fieldCondition)
+     Assert-Example ($null -ne $button -and $button.Current.Name -eq 'Press me') 'Accessible Button missing'

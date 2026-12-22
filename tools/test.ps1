@@ -100,6 +100,10 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test ui "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) -out:out\alicorn_ui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+foreach ($Example in @('02_form', '20_responsive_overlays')) {
+    & $Odin test "examples\$Example" "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) "-out:out\alicorn_${Example}_tests.exe"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
 & $Odin test examples\08_control_gallery "-collection:alicorn=$RepoRoot" `
 	"-collection:alikit=$AliKit" @($AccessKit.CompilerArguments) -out:out\alicorn_gallery_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

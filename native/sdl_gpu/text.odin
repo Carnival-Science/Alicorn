@@ -63,7 +63,7 @@ Native_Text_Renderer :: struct {
 	draws:          [dynamic]Native_Text_Draw,
 	host_runs:      [dynamic]Native_Host_Text_Run,
 	host_run_generation: u64,
-	pending_dirty:  [dynamic]runa.Atlas_Dirty_View,
+	pending_dirty:  [dynamic]runa.Atlas_Dirty_Snapshot,
 	mesh_valid:     bool,
 	vertex_upload_pending: bool,
 	last_scale_x:   f32,
@@ -144,7 +144,7 @@ native_text_make :: proc(device: ^sdl3.GPUDevice, swapchain_format: sdl3.GPUText
 	renderer.vertices = make([dynamic]Native_Text_Vertex, 0, 4096)
 	renderer.draws = make([dynamic]Native_Text_Draw, 0, 512)
 	renderer.host_runs = make([dynamic]Native_Host_Text_Run, 0, 8)
-	renderer.pending_dirty = make([dynamic]runa.Atlas_Dirty_View, 0, 4)
+	renderer.pending_dirty = make([dynamic]runa.Atlas_Dirty_Snapshot, 0, 4)
 
 	vertex_shader := native_text_shader(device, .VERTEX, false)
 	fragment_shader := native_text_shader(device, .FRAGMENT, true)
@@ -554,26 +554,26 @@ native_text_sync_atlas :: proc(renderer: ^Native_Text_Renderer, command: ^sdl3.G
 			page_index, is_color := u16(index), kind == 1
 			if page := native_text_page(renderer, page_index, is_color); page != nil && page.uploaded { continue }
 			for dirty in snapshot {
-				if dirty.Page_Index == page_index && dirty.Is_Color == is_color { continue missing }
+				if dirty.page_index == page_index && dirty.is_color == is_color { continue missing }
 			}
 			// The page is clean, so acknowledging this entry changes nothing.
-			if !native_text_upload_atlas_page(renderer, command, {Page_Index=page_index, Is_Color=is_color}) { return false }
+			if !native_text_upload_atlas_page(renderer, command, {page_index=page_index, is_color=is_color}) { return false }
 		}
 	}
 	return true
 }
 
-native_text_upload_atlas_page :: proc(renderer: ^Native_Text_Renderer, command: ^sdl3.GPUCommandBuffer, dirty: runa.Atlas_Dirty_View) -> bool {
-	view, ok := runa.atlas_page_view(&renderer.runtime.text_engine.atlas, dirty.Page_Index, dirty.Is_Color)
+native_text_upload_atlas_page :: proc(renderer: ^Native_Text_Renderer, command: ^sdl3.GPUCommandBuffer, dirty: runa.Atlas_Dirty_Snapshot) -> bool {
+	view, ok := runa.atlas_page_view(&renderer.runtime.text_engine.atlas, dirty.page_index, dirty.is_color)
 	if !ok { return false }
-	page := native_text_page(renderer, dirty.Page_Index, dirty.Is_Color)
+	page := native_text_page(renderer, dirty.page_index, dirty.is_color)
 	if page == nil {
 		texture := sdl3.CreateGPUTexture(renderer.device, sdl3.GPUTextureCreateInfo{
 			type=.D2, format=.R8G8B8A8_UNORM, usage=sdl3.GPUTextureUsageFlags{.SAMPLER},
 			width=sdl3.Uint32(view.Width), height=sdl3.Uint32(view.Height), layer_count_or_depth=1, num_levels=1, sample_count=._1,
 		})
 		if texture == nil { return false }
-		append(&renderer.pages, Native_Atlas_Page{page_index=dirty.Page_Index, is_color=dirty.Is_Color, width=view.Width, height=view.Height, texture=texture})
+		append(&renderer.pages, Native_Atlas_Page{page_index=dirty.page_index, is_color=dirty.is_color, width=view.Width, height=view.Height, texture=texture})
 		page = &renderer.pages[len(renderer.pages)-1]
 	}
 	// The atlas texture is cycled because earlier submissions may still
@@ -591,7 +591,7 @@ native_text_upload_atlas_page :: proc(renderer: ^Native_Text_Renderer, command: 
 		for x in 0..<upload_width {
 			src := view.Pixels[src_row + x]
 			dst := (y * upload_width + x) * 4
-			if dirty.Is_Color {
+			if dirty.is_color {
 				src4 := (src_row + x) * 4
 				destination[dst+0] = view.Pixels[src4+0]
 				destination[dst+1] = view.Pixels[src4+1]
@@ -697,7 +697,7 @@ native_text_commit_submission :: proc(renderer: ^Native_Text_Renderer) {
 	if len(renderer.pending_dirty) > 0 {
 		runa.atlas_dirty_ack(&renderer.runtime.text_engine.atlas, renderer.pending_dirty[:])
 		for dirty in renderer.pending_dirty {
-			if page := native_text_page(renderer, dirty.Page_Index, dirty.Is_Color); page != nil { page.uploaded = true }
+			if page := native_text_page(renderer, dirty.page_index, dirty.is_color); page != nil { page.uploaded = true }
 		}
 		clear(&renderer.pending_dirty)
 	}

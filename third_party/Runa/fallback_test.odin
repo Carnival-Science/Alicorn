@@ -8,9 +8,9 @@ import "itemize"
 
 @(test)
 test_emoji_font_preference_uses_emoji_presentation_property :: proc(t: ^testing.T) {
-	testing.expect(t, itemize.has_emoji_presentation('🎉') && itemize.has_emoji_presentation('⌚'),
+	testing.expect(t, itemize.is_emoji_presentation('🎉') && itemize.is_emoji_presentation('⌚'),
 		"default emoji-presentation scalars should prefer an available color face")
-	testing.expect(t, !itemize.has_emoji_presentation('⚠') && !itemize.has_emoji_presentation('©'),
+	testing.expect(t, !itemize.is_emoji_presentation('⚠') && !itemize.is_emoji_presentation('©'),
 		"text-default pictographs should not be forced into emoji presentation without VS16")
 }
 

@@ -164,9 +164,11 @@ row_begin :: proc(
 	clip: bool = false,
 	loc := #caller_location,
 	label: string = "row",
+	overflow: Overflow = .Default,
+	sizing: Sizing = {},
 ) -> (scope: Scope, ok: bool) {
 	if ctx == nil || ctx.runtime == nil { return }
-	return scope_make(ctx, row_open(ctx, key, width, height, grow, padding, gap, align, justify, clip, loc, label), .Row)
+	return scope_make(ctx, flow_open(ctx, .Row, key, width, height, grow, padding, gap, align, justify, clip, overflow, loc, label, sizing), .Row)
 }
 
 row_end :: proc(ctx: ^UI, scope: Scope) {
@@ -187,9 +189,11 @@ column_begin :: proc(
 	clip: bool = false,
 	loc := #caller_location,
 	label: string = "column",
+	overflow: Overflow = .Default,
+	sizing: Sizing = {},
 ) -> (scope: Scope, ok: bool) {
 	if ctx == nil || ctx.runtime == nil { return }
-	return scope_make(ctx, column_open(ctx, key, width, height, grow, padding, gap, align, justify, clip, loc, label), .Column)
+	return scope_make(ctx, flow_open(ctx, .Column, key, width, height, grow, padding, gap, align, justify, clip, overflow, loc, label, sizing), .Column)
 }
 
 column_end :: proc(ctx: ^UI, scope: Scope) {
@@ -220,10 +224,11 @@ panel_begin :: proc(
 	physical_height: f32 = 0,
 	backdrop_effect: alicorn.Backdrop_Effect = alicorn.BACKDROP_NONE,
 	corner_radii: Surface_Corner_Radii = {},
+	overflow: Overflow = .Default,
 ) -> (scope: Scope, ok: bool) {
 	if ctx == nil || ctx.runtime == nil { return }
 	id := panel_open(ctx, key, width, height, grow, padding, gap, align, justify, clip, fill, radius, stroke,
-		loc, label, sizing, shape, material, physical_height, backdrop_effect, corner_radii)
+		loc, label, sizing, shape, material, physical_height, backdrop_effect, corner_radii, overflow)
 	return scope_make(ctx, id, .Panel)
 }
 

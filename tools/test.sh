@@ -96,6 +96,10 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	"-out:$OUT_DIR/observed_regions_tests"
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test ui "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_ui_tests"
+for example in 02_form 20_responsive_overlays; do
+	alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
+		test "examples/$example" "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_${example}_tests"
+done
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test examples/08_control_gallery "-collection:alicorn=$REPO_ROOT" \
 	"-collection:alikit=$ALIKIT_ROOT" "-out:$OUT_DIR/alicorn_gallery_tests"

@@ -1,0 +1,83 @@
+name: Overflow M5b platform acceptance
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [codex/first-use-proof]
+    paths:
+      - 'runtime/**'
+      - 'renderer/**'
+      - 'native/**'
+      - 'host/sdl3/**'
+      - 'tests/fixtures/rounded_clip_scene/**'
+      - 'tools/validate_overflow_m5b.sh'
+      - '.github/workflows/overflow-m5b.yml'
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/alicorn-odin
+          key: m5b-odin-dev-2026-12-${{ runner.os }}-${{ runner.arch }}
+      - uses: actions/cache@v4
+        with:
+          path: .deps/accesskit
+          key: accesskit-c-0.23.1-${{ runner.os }}-${{ runner.arch }}
+      - name: Install Linux graphics dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y libsdl3-dev libvulkan-dev mesa-vulkan-drivers xvfb xauth pkg-config
+      - name: Install pinned Odin and WebGPU on Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/alicorn-odin"
+          if [ ! -x "$root/odin" ]; then sh tools/setup_linux_odin.sh "$root"; fi
+          sh tools/setup_linux_wgpu_native.sh "$root"
+          echo "ALICORN_ODIN=$root/odin" >> "$GITHUB_ENV"
+      - name: Install pinned Odin, WebGPU and SDL on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/alicorn-odin"
+          if [ ! -x "$root/odin" ]; then sh tools/setup_macos_odin.sh "$root"; fi
+          sh tools/setup_macos_wgpu_native.sh "$root"
+          brew install cmake pkgconf
+          source tools/macos_sdl.sh
+          alicorn_build_pinned_macos_sdl shared "$RUNNER_TEMP/alicorn-sdl"
+          echo "ALICORN_ODIN=$root/odin" >> "$GITHUB_ENV"
+          echo "ALICORN_SDL_LINK_FLAGS=-L$ALICORN_MACOS_SDL_PREFIX/lib -Wl,-rpath,$ALICORN_MACOS_SDL_PREFIX/lib" >> "$GITHUB_ENV"
+          echo "DYLD_LIBRARY_PATH=$ALICORN_MACOS_SDL_PREFIX/lib" >> "$GITHUB_ENV"
+      - name: Run Linux Vulkan software readbacks
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)"
+          test -n "$VK_ICD_FILENAMES"
+          export SDL_VIDEO_DRIVER=x11
+          xvfb-run -a sh tools/validate_overflow_m5b.sh 2>&1 | tee m5b.log
+      - name: Run macOS Metal readbacks
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sh tools/validate_overflow_m5b.sh 2>&1 | tee m5b.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: m5b-${{ runner.os }}-${{ runner.arch }}
+          path: m5b.log
+          if-no-files-found: warn
+          retention-days: 14

@@ -5,6 +5,8 @@ package alicorn_sdl_gpu
 
 import "core:time"
 import alicorn "../../runtime"
+import cpu_renderer "../../renderer/cpu"
+import "core:c"
 import "vendor:sdl3"
 
 #assert(offset_of(Native_Text_Vertex, position) == 0)
@@ -192,40 +194,75 @@ draw_display_list :: proc(
 	text_command_index := 0
 	for display_index < len(render_display) {
 		run_kind, run_end := native_paint_run(render_display, display_index)
-		draw := render_display[display_index]
-		if run_kind == .Geometry {
-			if !native_frame_pass_break(&frame) { return false }
-			if !native_surface_render_command(surface_renderer, command, draw, swapchain, swap_w, swap_h, logical_to_pixel_x, logical_to_pixel_y) {
-				return false
+		bands := cpu_renderer.Rounded_Clip_Bands_Init(
+			text_renderer.runtime, render_display[display_index], logical_to_pixel_x, logical_to_pixel_y,
+			int(swap_w), int(swap_h), content_inset_top,
+		)
+		if !bands.valid { return false }
+		// A shaped command owns its scissors. Keep adjacent rectangular
+		// commands batched up to the next shaped command.
+		if bands.count > 0 {
+			run_end = display_index+1
+		} else {
+			for index := display_index+1; index < run_end; index += 1 {
+				next := cpu_renderer.Rounded_Clip_Bands_Init(
+					text_renderer.runtime, render_display[index], logical_to_pixel_x, logical_to_pixel_y,
+					int(swap_w), int(swap_h), content_inset_top,
+				)
+				if !next.valid { return false }
+				if next.count > 0 { run_end = index; break }
 			}
-			display_index = run_end
-			continue
 		}
-		if run_kind == .Backdrop_Effect || run_kind == .Lighting_Group {
-			if retained_effects != nil {
+		first_band := true
+		for {
+			draw := render_display[display_index]
+			local_clip: sdl3.Rect
+			override: ^sdl3.Rect
+			if bands.count > 0 {
+				band, found := cpu_renderer.Rounded_Clip_Bands_Next(&bands)
+				if !found { break }
+				draw.clip = cpu_renderer.Pixel_Rect_Logical(band, logical_to_pixel_x, logical_to_pixel_y)
+				local_clip = {c.int(band.x), c.int(band.y), c.int(band.w), c.int(band.h)}
+				override = &local_clip
+			} else if !first_band { break }
+			first_band = false
+			if run_kind == .Geometry {
 				if !native_frame_pass_break(&frame) { return false }
-				if !native_retained_effects_composite_at(
-					retained_effects, draw.owner, command, swapchain, swap_w, swap_h,
-				) { return false }
+				if !native_surface_render_command(surface_renderer, command, draw, swapchain, swap_w, swap_h, logical_to_pixel_x, logical_to_pixel_y) { return false }
+				continue
 			}
-			display_index = run_end
-			continue
-		}
-		pass := native_frame_pass_open(&frame)
-		if pass == nil { return false }
-		#partial switch run_kind {
-		case .Text:
-			native_text_encode_command(text_renderer, command, pass, draw, text_command_index, swap_w, swap_h, logical_to_pixel_x, logical_to_pixel_y)
-			text_command_index += 1
-		case .Icon:
-			native_icon_encode_batch(&solid_renderer.icons, command, pass, swap_w, swap_h, solid_renderer.icons.draws[display_index:run_end])
-		case .Image:
-			native_image_encode_batch(&solid_renderer.images, command, pass, swap_w, swap_h, solid_renderer.images.draws[display_index:run_end])
-		case:
-			if !native_solid_encode_batch(solid_renderer, command, pass, swap_w, swap_h, solid_renderer.draws[display_index:run_end]) {
-				return false
+			if run_kind == .Backdrop_Effect || run_kind == .Lighting_Group {
+				if retained_effects != nil {
+					if !native_frame_pass_break(&frame) { return false }
+					if !native_retained_effects_composite_at(retained_effects, draw.owner, command, swapchain, swap_w, swap_h, override) { return false }
+				}
+				continue
+			}
+			pass := native_frame_pass_open(&frame)
+			if pass == nil { return false }
+			#partial switch run_kind {
+			case .Text:
+				native_text_encode_command(text_renderer, command, pass, draw, text_command_index, swap_w, swap_h, logical_to_pixel_x, logical_to_pixel_y)
+			case .Icon:
+				native_icon_encode_batch(&solid_renderer.icons, command, pass, swap_w, swap_h, solid_renderer.icons.draws[display_index:run_end], override)
+			case .Image:
+				native_image_encode_batch(&solid_renderer.images, command, pass, swap_w, swap_h, solid_renderer.images.draws[display_index:run_end], override)
+			case:
+				if override != nil {
+					prepared := solid_renderer.draws[display_index]
+					r := prepared.scissor if prepared.has_scissor else sdl3.Rect{0, 0, c.int(swap_w), c.int(swap_h)}
+					x, y := max(int(r.x), int(local_clip.x)), max(int(r.y), int(local_clip.y))
+					right := min(int(r.x+r.w), int(local_clip.x+local_clip.w))
+					bottom := min(int(r.y+r.h), int(local_clip.y+local_clip.h))
+					if right > x && bottom > y {
+						prepared.scissor = {c.int(x), c.int(y), c.int(right-x), c.int(bottom-y)}
+						prepared.has_scissor = true
+						if !native_solid_encode_batch(solid_renderer, command, pass, swap_w, swap_h, []Native_Solid_Draw{prepared}) { return false }
+					}
+				} else if !native_solid_encode_batch(solid_renderer, command, pass, swap_w, swap_h, solid_renderer.draws[display_index:run_end]) { return false }
 			}
 		}
+		if run_kind == .Text { text_command_index += 1 }
 		display_index = run_end
 	}
 	if debug_bounds && len(solid_renderer.draws) > debug_draw_start {

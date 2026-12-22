@@ -371,6 +371,12 @@ sdl3_webgpu_run_report_timing :: proc(application: ^SDL3_WebGPU_Application) {
 			input_to_submit[input_count] = sample.input_to_submit_ns
 			input_count += 1
 		}
+		if sample.input_count > 0 {
+			fmt.printf("[alicorn-input-batch] first=%d last=%d count=%d kind=%d submission=%d revision=%d input_to_submit_ns=%d input_qpc=%d present_start_qpc=%d present_end_qpc=%d qpc_frequency=%d\n",
+				sample.input_first_id, sample.input_last_id, sample.input_count, sample.input_kind,
+				sample.submission_serial, sample.display_revision, sample.input_to_submit_ns,
+				sample.input_qpc, sample.present_start_qpc, sample.present_end_qpc, sample.qpc_frequency)
+		}
 	}
 	runtime_p50, runtime_p95, runtime_p99 := sdl3_webgpu_run_timing_percentiles(runtime_step[:count])
 	acquire_p50, acquire_p95, acquire_p99 := sdl3_webgpu_run_timing_percentiles(acquire[:count])
@@ -441,14 +447,19 @@ sdl3_webgpu_run_dispatch_event :: proc(
 	if application == nil { return .Failure }
 	input_event := false
 	#partial switch event.type {
-	case .KEY_DOWN, .TEXT_INPUT, .TEXT_EDITING, .MOUSE_MOTION,
+	case .KEY_DOWN, .KEY_UP, .TEXT_INPUT, .TEXT_EDITING, .MOUSE_MOTION,
 	     .MOUSE_BUTTON_DOWN, .MOUSE_BUTTON_UP, .MOUSE_WHEEL:
 		input_event = true
 	case:
 	}
 	result := sdl3_webgpu_application_handle_event(application, event)
 	if input_event && result == .Handled {
-		presentation_host.hosted_surface_presenter_note_input(&application.presenter)
+		timestamp := event_input_timestamp_ns(event)
+		now := u64(sdl3.GetTicksNS())
+		age: u64
+		valid_timestamp := timestamp != 0 && timestamp <= now
+		if valid_timestamp { age = now-timestamp }
+		presentation_host.hosted_surface_presenter_note_input(&application.presenter, age, u32(event.type), valid_timestamp)
 	}
 	return result
 }
@@ -1168,6 +1179,12 @@ sdl3_webgpu_run :: proc(
 					if timeout_ms < 0 || hud_timeout < timeout_ms { timeout_ms = hud_timeout }
 				}
 			}
+		}
+		if diagnostics.slow_capture.triggered && !diagnostics.slow_capture.ready {
+			deadline := diagnostics.slow_capture.deadline_ns
+			remaining := u64(0) if deadline <= now_ns else deadline-now_ns
+			slow_timeout := int(min(u64(1000), (remaining+999_999)/1_000_000))
+			if timeout_ms < 0 || slow_timeout < timeout_ms { timeout_ms = slow_timeout }
 		}
 		if smoke && smoke_hold_ns > 0 && last_present_ns != 0 && now_ns >= last_present_ns {
 			remaining := smoke_hold_ns-(now_ns-last_present_ns)

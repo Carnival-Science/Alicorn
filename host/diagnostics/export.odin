@@ -74,10 +74,15 @@ node_kind_name :: proc(kind: alicorn.Node_Kind, valid: bool) -> string {
 	return "unknown"
 }
 
-// timeline_json creates a bounded, versioned export of the recorder's
-// oldest-to-newest sample window. It is called only during capture; the
-// recorder itself remains allocation-free on the event path.
-timeline_json :: proc(recorder: ^Recorder) -> string {
+// Clock_Calibration pairs a host monotonic timestamp with a platform counter.
+// uncertainty_ns is half the host-counter sampling bracket, excluding clock drift.
+Clock_Calibration :: struct {
+	host_ns, counter, frequency, uncertainty_ns: u64,
+}
+
+// timeline_json creates an owned, bounded export of the recorder's
+// oldest-to-newest sample window. Recording itself remains allocation-free.
+timeline_json :: proc(recorder: ^Recorder, clock := Clock_Calibration{}) -> string {
 	builder, builder_err := strings.builder_make()
 	if builder_err != nil { return "" }
 	defer strings.builder_destroy(&builder)
@@ -98,10 +103,12 @@ timeline_json :: proc(recorder: ^Recorder) -> string {
   "schema": 1,
   "kind": "alicorn-flight-recorder",
   "timestamp_clock": "monotonic",
+  "clock_calibration": {{ "domain": "%s", "host_ns": %d, "counter": %d, "frequency": %d, "uncertainty_ns": %d }},
   "sample_order": "oldest_to_newest",
   "sample_count": %d,
     "samples": [
-`, count)
+`, "windows_qpc" if clock.frequency > 0 else "unavailable",
+		clock.host_ns, clock.counter, clock.frequency, clock.uncertainty_ns, count)
 
 	for index := 0; index < count; index += 1 {
 		sample, ok := sample_at(recorder, index)
@@ -110,6 +117,7 @@ timeline_json :: proc(recorder: ^Recorder) -> string {
 		if index == count-1 { comma = "" }
 		fmt.sbprintf(&builder, `    {{
       "sample_index": %d,
+      "sequence": %d,
       "timestamp_ns": %d,
       "cause": {{
         "id": %d,
@@ -179,7 +187,7 @@ timeline_json :: proc(recorder: ^Recorder) -> string {
         "input_to_submit": %d
       }}
     }}%s
-`, index, sample.timestamp_ns, sample.cause_id, cause_name_schema(sample.cause_kind),
+`, index, recorder.sequence-u64(count)+u64(index)+1, sample.timestamp_ns, sample.cause_id, cause_name_schema(sample.cause_kind),
 			activity_class_name(activity_class(sample)),
 			sample.app_builds, sample.stabilization_rebuilds, sample.host_wakes,
 			sample.pointer_events, sample.hover_target_transitions,
@@ -255,8 +263,8 @@ timeline_json :: proc(recorder: ^Recorder) -> string {
 
 // write_timeline writes a capture-local timeline JSON file. The caller chooses
 // the bundle path and handles capture naming/metadata.
-write_timeline :: proc(path: string, recorder: ^Recorder) -> bool {
-	json := timeline_json(recorder)
+write_timeline :: proc(path: string, recorder: ^Recorder, clock := Clock_Calibration{}) -> bool {
+	json := timeline_json(recorder, clock)
 	defer delete(json)
 	if len(json) == 0 { return false }
 	if err := os.write_entire_file(path, json); err != nil { return false }

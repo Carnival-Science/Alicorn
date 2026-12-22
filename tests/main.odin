@@ -2624,7 +2624,7 @@ test_gpu_text_resource_boundary :: proc(state: ^Test_State) {
 	snapshot := runa.atlas_dirty_snapshot(&atlas)
 	expect(state, len(snapshot) == 1, "dirty snapshot must expose the page without clearing it")
 	if len(snapshot) == 1 {
-		view, view_ok := runa.atlas_page_view(&atlas, snapshot[0].Page_Index, snapshot[0].Is_Color)
+		view, view_ok := runa.atlas_page_view(&atlas, snapshot[0].page_index, snapshot[0].is_color)
 		expect(state, view_ok && len(view.Pixels) == 16*16, "atlas page view must expose stable page pixels")
 	}
 	// A second write after the snapshot must survive acknowledgement of the

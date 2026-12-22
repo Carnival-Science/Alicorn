@@ -273,6 +273,7 @@ resolve_main_sizes :: proc(
 	direction: Layout_Direction,
 	available: Layout_Unit,
 	sizes: []f32,
+	preserve_ideal := false,
 	) -> Axis_Allocation_Result {
 	items := make([]Elastic_Item, len(children), allocator=rt.scratch_allocator)
 	defer delete(items, rt.scratch_allocator)
@@ -302,7 +303,7 @@ resolve_main_sizes :: proc(
 		// Compatibility: ordinary grow starts at the hard minimum exactly as
 		// before. Supplying a compression weight opts into a measured ideal so
 		// the allocator can shrink toward the minimum under a deficit.
-		if expand_weight > 0 && compress_weight == 0 { ideal = minimum }
+		if !preserve_ideal && expand_weight > 0 && compress_weight == 0 { ideal = minimum }
 		item_maximum := maximum
 		item_unbounded := max_unbounded
 		if expand_weight == 0 && compress_weight == 0 {
@@ -807,10 +808,21 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 	count := len(children)
 	inner := Rect{parent.bounds.x + parent.style.padding, parent.bounds.y + parent.style.padding, parent.bounds.w - 2*parent.style.padding, parent.bounds.h - 2*parent.style.padding}
 	if parent.kind == .Scroll_Region {
+		if parent.scroll_content_width_auto {
+			// Measure flow before reserving the bar. Padding belongs to the viewport.
+			outer := layout_measure_content_width(rt, parent)
+			padding := layout_unit_extent(maxf(parent.style.padding, 0))
+			width := layout_unit_to_f32(outer-2*padding)
+			if parent.scroll_content_width != width {
+				parent.scroll_content_width = width
+				rt.scroll_geometry_changed = true
+			}
+		}
 		if parent.scroll_content_height_auto {
 			padding := maxf(parent.style.padding, 0)
+			outer_width := maxf(parent.bounds.w, parent.scroll_content_width+2*padding) if parent.scroll_content_width_auto else parent.bounds.w
 			constraints := Layout_Constraints{
-				width=layout_axis_constraint_normalize(parent.bounds.w, parent.bounds.w),
+				width=layout_axis_constraint_normalize(outer_width, outer_width),
 				height=layout_axis_constraint_normalize(0, -1),
 			}
 			outer_height := layout_measure_content_height(rt, parent, constraints)
@@ -823,8 +835,9 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 				parent.scroll_axes,
 				parent.scrollbar_policy,
 			)
-			if auto_geometry.vertical_visible {
-				content_outer_width := auto_geometry.viewport.w+2*padding
+			content_outer_width := auto_geometry.viewport.w+2*padding
+			if parent.scroll_content_width_auto { content_outer_width = maxf(content_outer_width, parent.scroll_content_width+2*padding) }
+			if auto_geometry.vertical_visible && content_outer_width < outer_width {
 				constraints.width = layout_axis_constraint_normalize(content_outer_width, content_outer_width)
 				outer_height = layout_measure_content_height(rt, parent, constraints)
 				auto_height = maxf(layout_unit_to_f32(outer_height)-2*padding, 0)
@@ -872,6 +885,13 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 		}
 		parent.scroll_viewport_bounds = geometry.viewport
 		parent.scroll_geometry_resolved = true
+		if rt.scrollbar_drag_node == parent.id &&
+		   ((rt.scrollbar_drag_axis == .Horizontal && !geometry.horizontal_visible) ||
+		    (rt.scrollbar_drag_axis == .Vertical && !geometry.vertical_visible)) {
+			rt.scrollbar_drag_node = 0
+			if rt.captured_node == parent.id { rt.captured_node = 0 }
+			rt.scrollbar_drag_axis = .Vertical
+		}
 		parent.scrollbar_vertical_visible = geometry.vertical_visible
 		parent.scrollbar_horizontal_visible = geometry.horizontal_visible
 		parent.scrollbar_vertical_track = geometry.vertical_track
@@ -894,6 +914,8 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 			}
 		}
 		inner = geometry.viewport
+		if parent.scroll_content_height_auto && parent.style.direction == .Row { inner.h = maxf(inner.h, parent.scroll_content_height) }
+		if parent.scroll_content_width_auto { inner.w = maxf(inner.w, parent.scroll_content_width) }
 		if !rect_equal(old_viewport, geometry.viewport) || old_vertical != geometry.vertical_visible || old_horizontal != geometry.horizontal_visible ||
 			old_offset_x != parent.scroll_offset_x || old_offset_y != parent.scroll_offset_y {
 			rt.scroll_geometry_changed = true
@@ -998,6 +1020,7 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 		// counter proportional to the affected dependency closure.
 		if layout_sparse_measure_unchanged(rt, sparse_plan, parent, child, index) { continue }
 		layout_note_node_visit(rt, child)
+		if parent.scroll_content_width_auto && parent.style.direction == .Row { continue }
 		if parent.style.direction == .Column && layout_node_uses_content_height(rt, child) {
 			content_height := available
 			// A fit-content wrapper inside an auto-sized Scroll_Region must be
@@ -1036,7 +1059,7 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 		}
 	}
 	main_sizes := make([]f32, count, allocator=rt.scratch_allocator)
-	resolve_main_sizes(rt, children, parent.style.direction, available_units, main_sizes)
+	resolve_main_sizes(rt, children, parent.style.direction, available_units, main_sizes, preserve_ideal=parent.scroll_content_width_auto && parent.style.direction == .Row)
 	// Width-sensitive row measurement waits until elastic allocation supplies
 	// the real main-axis constraint. Measurement still finishes before any child
 	// geometry is placed.

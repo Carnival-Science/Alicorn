@@ -21,8 +21,9 @@ uses the same Runtime as the detailed API below.
 3. **Repeated data:** pass stable keys for items that can move or be inserted.
    Menus, dialogs and compact windows come together in the
    [Recording Review example](../examples/20_responsive_overlays/README.md).
-4. **Scrolling and virtual collections:** use `ui.virtual_list` for a
-   fixed-height collection larger than its viewport.
+4. **Scrolling:** use `overflow=.Scroll_Y` for a form or `.Scroll_X` for a toolbar
+   ([layout guide](layout.md#choose-what-happens-when-content-overflows)). Use
+   `ui.virtual_list` for a large collection of fixed-height rows.
 5. **Regions and reuse:** add explicit revisions when a subtree can be reused
    independently from the rest of the description.
 6. **Async host wake:** add typed lifecycle callbacks to `ui.run`; app-owned

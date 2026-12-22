@@ -22,6 +22,13 @@ Hosted_Surface_Timing_Sample :: struct {
 	surface_present_ns: u64,
 	step_to_present_ns: u64,
 	input_to_submit_ns: u64,
+	// Candidate handled inputs observed before this submission. This is a
+	// batch association, not proof that each input changed displayed pixels.
+	input_first_id, input_last_id: u64,
+	input_count: u64,
+	input_kind: u32,
+	// QPC values are available on Windows only, for external trace matching.
+	input_qpc, present_start_qpc, present_end_qpc, qpc_frequency: u64,
 	// Live-resize attribution (Stage D slice 5). surface_reconfigure_ns is the
 	// accumulated CPU time the host spent in SurfaceConfigure since the previous
 	// presented frame, so a size change's swapchain cost lands on the frame it
@@ -46,6 +53,21 @@ hosted_surface_timing_buffer :: struct {
 	pending_input_since: time.Tick,
 	pending_input_revision: u64,
 	pending_input: bool,
+	input_sequence: u64,
+	pending_first_id, pending_last_id, pending_count: u64,
+	pending_input_kind: u32,
+	pending_input_qpc: u64,
+}
+
+@(private)
+hosted_surface_timing_clear_input :: proc(buffer: ^hosted_surface_timing_buffer) {
+	if buffer == nil { return }
+	buffer.pending_input = false
+	buffer.pending_first_id = 0
+	buffer.pending_last_id = 0
+	buffer.pending_count = 0
+	buffer.pending_input_kind = 0
+	buffer.pending_input_qpc = 0
 }
 
 @(private)
@@ -432,7 +454,7 @@ hosted_surface_presenter_step_with_hook :: proc(
 	if !step.render_required {
 		// An input event that produced no requested presentation has no visible
 		// response to time. Do not carry its marker into an unrelated later frame.
-		if state.timing != nil { state.timing.pending_input = false }
+		if state.timing != nil { hosted_surface_timing_clear_input(state.timing) }
 		return step, .No_Frame
 	}
 	if state.timing != nil && state.timing.pending_input &&
@@ -440,7 +462,7 @@ hosted_surface_presenter_step_with_hook :: proc(
 		// The Runtime did submit work, but the input did not change the retained
 		// presentation. Keep unrelated animation or maintenance frames out of the
 		// input-to-submit distribution.
-		state.timing.pending_input = false
+		hosted_surface_timing_clear_input(state.timing)
 	}
 	timing_sample: Hosted_Surface_Timing_Sample
 	if state.timing_enabled {
@@ -500,10 +522,30 @@ hosted_surface_presenter_set_timing_enabled :: proc(
 // Mark the start of an input-to-submit sample. Multiple inputs before the next
 // successful frame retain the earliest timestamp, matching event-to-frame
 // latency semantics.
-hosted_surface_presenter_note_input :: proc(presenter: ^Hosted_Surface_Presenter) {
+hosted_surface_presenter_note_input :: proc(presenter: ^Hosted_Surface_Presenter, event_age_ns: u64 = 0, event_kind: u32 = 0, event_time_valid := false) {
 	state := hosted_surface_state(presenter)
-	if state == nil || !state.timing_enabled || state.timing == nil || state.timing.pending_input { return }
-	state.timing.pending_input_since = time.tick_now()
+	if state == nil || !state.timing_enabled || state.timing == nil { return }
+	state.timing.input_sequence += 1
+	if !state.timing.pending_input {
+		state.timing.pending_first_id = state.timing.input_sequence
+		state.timing.pending_input_kind = event_kind
+	} else if state.timing.pending_input_kind != event_kind {
+		state.timing.pending_input_kind = 0
+	}
+	state.timing.pending_last_id = state.timing.input_sequence
+	state.timing.pending_count += 1
+	// Clamp conversion to signed duration. SDL and Odin use separate clock
+	// origins, so convert only the elapsed duration between their observations.
+	age := min(event_age_ns, u64(0x7fffffffffffffff))
+	start := time.tick_add(time.tick_now(), -time.Duration(age))
+	if state.timing.pending_input && time.tick_diff(state.timing.pending_input_since, start) >= 0 { return }
+	state.timing.pending_input_since = start
+	qpc, frequency := hosted_timing_qpc()
+	state.timing.pending_input_qpc = 0
+	if event_time_valid && qpc > 0 && frequency > 0 {
+		ticks := u128(age)*u128(frequency)/1_000_000_000
+		if ticks <= u128(qpc) { state.timing.pending_input_qpc = qpc-u64(ticks) }
+	}
 	state.timing.pending_input_revision = state.runtime.presentation_revision
 	state.timing.pending_input = true
 }
@@ -727,7 +769,12 @@ hosted_surface_present_pending :: proc(
 		if state.timing.pending_input {
 			ns := time.duration_nanoseconds(time.tick_diff(state.timing.pending_input_since, time.tick_now()))
 			if ns > 0 { timing_sample.input_to_submit_ns = u64(ns) }
-			state.timing.pending_input = false
+			timing_sample.input_first_id = state.timing.pending_first_id
+			timing_sample.input_last_id = state.timing.pending_last_id
+			timing_sample.input_count = state.timing.pending_count
+			timing_sample.input_kind = state.timing.pending_input_kind
+			timing_sample.input_qpc = state.timing.pending_input_qpc
+			hosted_surface_timing_clear_input(state.timing)
 		}
 	}
 	completion.submission = submission
@@ -739,8 +786,12 @@ hosted_surface_present_pending :: proc(
 	})
 	present_start: time.Tick
 	if state.timing_enabled { present_start = time.tick_now() }
+	if state.timing_enabled {
+		timing_sample.present_start_qpc, timing_sample.qpc_frequency = hosted_timing_qpc()
+	}
 	present_succeeded := hosted_surface_present_succeeded(state.surface)
 	if state.timing_enabled {
+		timing_sample.present_end_qpc, _ = hosted_timing_qpc()
 		timing_sample.surface_present_ns = hosted_surface_timing_elapsed_ns(present_start)
 	}
 	if !present_succeeded {

@@ -14,32 +14,27 @@ App :: struct {
 }
 
 render :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.panel(
-		ctx,
-		grow=1,
-		padding=24,
-		gap=14,
-		fill=ui.rgb(0x111827),
-	) {
-		ui.text(ctx, "02 · A small form", size=24, color=ui.white)
-		ui.text(ctx, "Edit the name, toggle an option, and adjust its value.")
-
-		ui.text_field(ctx, "Name", &app.name)
-		ui.checkbox(ctx, "Show grid", &app.show_grid)
-		ui.slider_f32(ctx, "Gain", &app.gain, 0, 1, step=0.05)
-		ui.text(ctx, fmt.tprintf("Gain: %.0f%%", app.gain*100))
+	if ui.column(ctx, grow=1, padding=20, gap=12) {
+		ui.text(ctx, "A small form", size=24)
+		if ui.column(ctx, key="form-settings", height=-1, grow=1, gap=14,
+			overflow=.Scroll_Y, label="Settings") {
+			ui.text_field(ctx, "Name", &app.name)
+			ui.checkbox(ctx, "Show grid", &app.show_grid)
+			ui.slider_f32(ctx, "Gain", &app.gain, 0, 1, step=0.05)
+			ui.text(ctx, fmt.tprintf("Gain: %.0f%%", app.gain*100))
+			ui.text(ctx, fmt.tprintf("Name: %s · grid: %v", app.name.text, app.show_grid),
+				text_style={overflow=.Wrap})
+		}
 
 		if ui.row(ctx, gap=8) {
 			if ui.button(ctx, "Reset", width=100) {
 				app.show_grid = true
 				app.gain = 0.65
 			}
-			if ui.button(ctx, "Click", width=100) {
+			if ui.button(ctx, fmt.tprintf("Clicks: %d", app.clicks), width=132) {
 				app.clicks += 1
 			}
 		}
-
-		ui.text(ctx, fmt.tprintf("Name: %s · grid: %v · button clicks: %d", app.name.text, app.show_grid, app.clicks))
 	}
 }
 

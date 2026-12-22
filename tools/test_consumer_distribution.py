@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import textwrap
 import unittest
 from urllib.parse import unquote, urlsplit
 
@@ -33,7 +34,11 @@ class ConsumerSelectionTests(unittest.TestCase):
             "examples/16_native_webgpu_ui/main.odin",
             "examples/17_browser_webgpu_ui/build.sh",
             "examples/17_browser_webgpu_ui/README.md",
+            "examples/01_hello/main.odin",
+            "examples/01_hello/main_test.odin",
+            "examples/01_hello/visible_text_test.odin",
             "examples/02_form/main.odin",
+            "examples/02_form/main_test.odin",
             "examples/20_responsive_overlays/main.odin",
             "examples/20_responsive_overlays/main_test.odin",
             "examples/21_portable_lifetime/main.odin",
@@ -198,30 +203,27 @@ class ConsumerSelectionTests(unittest.TestCase):
                     f"Broken local consumer link in {source_path}: {match.group('target')} -> {resolved}",
                 )
 
-    def test_getting_started_programs_match_the_compiled_starter(self) -> None:
-        """The snippets a newcomer pastes are the example the suite compiles and tests."""
+    def test_getting_started_copies_the_complete_starter(self) -> None:
         root = pathlib.Path(__file__).resolve().parents[1]
-
-        def tokens(source: str) -> str:
-            source = re.sub(r"//[^\n]*", "", source)
-            source = re.sub(r'title="[^"]*"', "title", source)
-            return re.sub(r"[\s,]+", "", source)
-
-        starter = tokens((root / "examples/01_hello/main.odin").read_text(encoding="utf-8"))
-        test = (root / "examples/01_hello/visible_text_test.odin").read_text(encoding="utf-8")
-        for document, expected in (("docs/getting-started.md", 2), ("docs/consumer.md", 1)):
-            text = (root / document).read_text(encoding="utf-8")
-            programs = re.findall(r"```odin\n(package main\n.*?)```", text, re.DOTALL)
-            self.assertEqual(len(programs), expected, document)
-            self.assertEqual(tokens(programs[0]), starter, document)
-            if expected == 2:
-                self.assertEqual(programs[1], test, document)
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        starter = (root / "examples/01_hello/main.odin").read_text(encoding="utf-8")
+        excerpt = readme.split("```odin\n", 1)[1].split("```", 1)[0]
+        self.assertIn(textwrap.indent(excerpt, "\t\t"), starter)
+        guide = (root / "docs/getting-started.md").read_text(encoding="utf-8")
+        for suffix, copy in (("sh", "cp vendor"), ("ps1", "Copy-Item ./vendor")):
+            start = guide.index(f"{copy}/alicorn/examples/01_hello/*.odin .")
+            run = guide.index(f"./vendor/alicorn/tools/run.{suffix} .")
+            test = guide.index(f"./vendor/alicorn/tools/test.{suffix} .")
+            self.assertLess(start, run)
+            self.assertLess(run, test)
 
     def test_entry_documents_name_every_archived_authoring_example(self) -> None:
         root = pathlib.Path(__file__).resolve().parents[1]
+        components = ("examples/12_custom_segmented_control", "examples/18_composable_select_parts",
+                      "examples/20_responsive_overlays", "examples/21_portable_lifetime")
         for document, examples in (
-            ("docs/getting-started.md", distribution.AUTHORING_EXAMPLE_DIRS[1:]),
-            (distribution.AUTHORING_SKILL, distribution.AUTHORING_EXAMPLE_DIRS[1:]),
+            ("docs/getting-started.md", components),
+            (distribution.AUTHORING_SKILL, components),
             ("docs/consumer.md", distribution.AUTHORING_EXAMPLE_DIRS),
         ):
             text = (root / document).read_text(encoding="utf-8")
@@ -253,7 +255,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             (root / "testui/testui.odin").write_bytes(b"package testui\n")
             (root / "examples/12_custom_segmented_control/README.md").write_bytes(b"complete example\n")
             (root / "examples/12_custom_segmented_control/main.odin").write_bytes(b"package main\n")
-            (root / "examples/12_custom_segmented_control/main_test.odin").write_bytes(b"package main\n")
+            (root / "examples/12_custom_segmented_control/reorder_test.odin").write_bytes(b"package main\n")
 
             subprocess.run(["git", "init", "--quiet", str(root)], check=True)
             subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
@@ -281,7 +283,7 @@ class ConsumerSelectionTests(unittest.TestCase):
                 self.assertIn("alicorn/ui/ui.odin", names)
                 self.assertIn("alicorn/.agents/skills/alicorn-odin-ui/SKILL.md", names)
                 self.assertIn("alicorn/docs/component-authoring.md", names)
-                self.assertIn("alicorn/examples/12_custom_segmented_control/main_test.odin", names)
+                self.assertIn("alicorn/examples/12_custom_segmented_control/reorder_test.odin", names)
                 self.assertNotIn("alicorn/runtime/value_test.odin", names)
                 manifest_stream = archive.extractfile("alicorn/CONSUMER-DISTRIBUTION.json")
                 self.assertIsNotNone(manifest_stream)
@@ -300,7 +302,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             self.assertEqual(authoring["skill"], ".agents/skills/alicorn-odin-ui/SKILL.md")
             self.assertEqual(authoring["componentGuide"], "docs/component-authoring.md")
             self.assertEqual(authoring["directories"], ["examples/12_custom_segmented_control"])
-            self.assertEqual(authoring["testFiles"], ["examples/12_custom_segmented_control/main_test.odin"])
+            self.assertEqual(authoring["testFiles"], ["examples/12_custom_segmented_control/reorder_test.odin"])
             license_entry = next(item for item in manifest["files"] if item["path"] == "LICENSE")
             self.assertEqual(license_entry["sha256"], hashlib.sha256(b"license\n").hexdigest())
             self.assertEqual(set(archived_files), {item["path"] for item in manifest["files"]})

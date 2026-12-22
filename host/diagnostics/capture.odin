@@ -11,6 +11,9 @@ ORGANIZATION :: "Alicorn"
 APPLICATION :: "Alicorn Diagnostics"
 
 Options :: struct {
+	clock: Clock_Calibration,
+	slow_frame_ns: u64,
+	slow_frame_dir: string,
 	enabled:             bool,
 	breadcrumbs_enabled: bool,
 	debug_bounds:        bool,
@@ -189,6 +192,16 @@ parse_options :: proc(args: []string) -> Options {
 		capture_after_ns = 2_000_000_000,
 	}
 	for argument in args {
+		if prefix := "--slow-frame-dir="; len(argument) > len(prefix) && argument[:len(prefix)] == prefix {
+			options.slow_frame_dir = argument[len(prefix):]
+			continue
+		}
+		if prefix := "--slow-frame-ms="; len(argument) > len(prefix) && argument[:len(prefix)] == prefix {
+			if ms, ok := strconv.parse_int(argument[len(prefix):]); ok && ms > 0 && ms <= 60_000 {
+				options.slow_frame_ns = u64(ms)*1_000_000
+			}
+			continue
+		}
 		if argument == "--diagnostics" {
 			options.enabled = true
 			options.breadcrumbs_enabled = true
@@ -232,14 +245,22 @@ capture_dir_override :: proc(args: []string, default_dir: string) -> (directory:
 	return
 }
 
+capture_automatic_due :: proc(options: ^Options, started: time.Time) -> bool {
+	return options != nil && options.enabled && !options.automatic_capture_done &&
+		time.duration_nanoseconds(time.since(started)) >= i64(options.capture_after_ns)
+}
+
+capture_is_due :: proc(options: ^Options, started: time.Time, failure: bool) -> bool {
+	return options != nil && (failure || options.capture_requested || capture_automatic_due(options, started))
+}
+
 write_capture :: proc(
 	options: ^Options,
 	started: time.Time,
 	report: Report,
 	recorder: ^Recorder,
 ) -> bool {
-	automatic_due := options.enabled && !options.automatic_capture_done &&
-		time.duration_nanoseconds(time.since(started)) >= i64(options.capture_after_ns)
+	automatic_due := capture_automatic_due(options, started)
 	failure_capture := len(report.failure_reason) > 0
 	if !options.capture_requested && !automatic_due && !failure_capture { return false }
 	// A capture normally explains a presented frame. The host may spend several
@@ -574,7 +595,7 @@ write_capture :: proc(
 	}
 	delete(inspection)
 	timeline_path := fmt.tprintf("%s/timeline.json", bundle_dir)
-	if !write_timeline(timeline_path, recorder) {
+	if !write_timeline(timeline_path, recorder, options.clock) {
 		_ = os.remove_all(bundle_dir)
 		capture_failed(options, timeline_path, "flight timeline writer failed", automatic_due)
 		return false

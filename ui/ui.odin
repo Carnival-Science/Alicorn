@@ -1,5 +1,6 @@
 package ui
 
+import "core:fmt"
 import "core:mem"
 import "core:math"
 import alicorn "alicorn:runtime"
@@ -19,6 +20,8 @@ Surface_Shape :: alicorn.Surface_Shape
 Stroke_Placement :: alicorn.Paint_Stroke_Placement
 Align :: alicorn.Align
 Main_Axis_Distribution :: alicorn.Main_Axis_Distribution
+// Overflow is independent of container sizing. See docs/decisions/overflow-properties.md.
+Overflow :: enum u8 { Default, Visible, Clip, Scroll_X, Scroll_Y, Scroll_Both }
 UI_Key :: alicorn.UI_Key
 UI_Key_Pair :: alicorn.UI_Key_Pair
 Layout_Direction :: alicorn.Layout_Direction
@@ -302,7 +305,7 @@ paint_stroke :: proc(value: Border) -> Paint_Stroke {
 }
 
 @(private)
-lexical_container_end :: proc(
+lexical_flow_end :: proc(
 	ui: ^UI,
 	_key: UI_Key,
 	_width, _height, _grow, _padding, _gap: f32,
@@ -311,42 +314,93 @@ lexical_container_end :: proc(
 	_clip: bool,
 	_loc: odin_runtime.Source_Code_Location,
 	_label: string,
+	_overflow: Overflow,
+	_sizing: Sizing,
 	opened: bool,
 ) {
 	if opened { alicorn.container_end(ui) }
 }
 
-// row_open and column_open are the one implementation behind the lexical
-// helpers (row, column) and the explicit scopes (row_begin, column_begin), so
-// both forms share defaults, identity, style and diagnostics.
+// Both directions and both scope forms resolve overflow at the same site.
 @(private)
-row_open :: #force_inline proc(
+flow_open :: proc(
 	ui: ^UI,
+	direction: Layout_Direction,
 	key: UI_Key,
 	width, height, grow, padding, gap: f32,
 	align: Align,
 	justify: Main_Axis_Distribution,
 	clip: bool,
+	overflow: Overflow,
 	loc: odin_runtime.Source_Code_Location,
 	label: string,
+	sizing: Sizing,
 ) -> Node_ID {
-	style := alicorn.layout_style(.Row, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip)
-	return alicorn.container_begin(ui, .Container, label=label, key=key, style=style, loc=loc)
+	if ui == nil || ui.runtime == nil { return 0 }
+	style := alicorn.layout_style(direction, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip)
+	resolved_style := style
+	typed_sizing := sizing.width.kind != .Unspecified || sizing.height.kind != .Unspecified ||
+		sizing.min_width.kind != .Unspecified || sizing.max_width.kind != .Unspecified ||
+		sizing.min_height.kind != .Unspecified || sizing.max_height.kind != .Unspecified || sizing.grow.defined
+	if typed_sizing {
+		defaults := alicorn.layout_style(direction, width=-1, height=alicorn.LAYOUT_SIZE_FIT_CONTENT)
+		valid: bool
+		resolved_style, valid = resolve_sizing_for_ui(ui, style, sizing, defaults, loc)
+		if !valid { return 0 }
+	}
+	resolved_clip := clip
+	switch overflow {
+	case .Default:
+		resolved_clip = clip
+	case .Visible:
+		if clip {
+			flow_overflow_error(ui, loc, "clip=true cannot be combined with overflow=.Visible")
+			return 0
+		}
+		resolved_clip = false
+	case .Clip:
+		resolved_clip = true
+	case .Scroll_X, .Scroll_Y, .Scroll_Both:
+		axes := alicorn.Scroll_Axes.Both
+		if overflow == .Scroll_X { axes = .Horizontal }
+		if overflow == .Scroll_Y { axes = .Vertical }
+		resolved_style.clip = true
+		region := alicorn.scroll_region_begin(
+			ui,
+			key=key,
+			style=resolved_style,
+			label=label,
+			loc=loc,
+			axes=axes,
+			content_width_auto=axes != .Vertical,
+			content_height_auto=axes != .Horizontal,
+			focusable=true,
+			source=alicorn.caller_site("container", loc),
+		)
+		if region.id != 0 {
+			_ = alicorn.semantic_description(ui, .Scroll_View, label,
+				actions=alicorn.semantic_actions_add({}, .Focus))
+			if sizing.width.kind == .Percentage {
+				alicorn.layout_percent_width_register(ui, region.id, sizing.width.value)
+			}
+		}
+		return region.id
+	case:
+		flow_overflow_error(ui, loc, "unknown overflow value")
+		return 0
+	}
+	resolved_style.clip = resolved_clip
+	id := alicorn.container_begin(ui, .Container, label=label, key=key, style=resolved_style, loc=loc)
+	if id != 0 && sizing.width.kind == .Percentage {
+		alicorn.layout_percent_width_register(ui, id, sizing.width.value)
+	}
+	return id
 }
 
 @(private)
-column_open :: #force_inline proc(
-	ui: ^UI,
-	key: UI_Key,
-	width, height, grow, padding, gap: f32,
-	align: Align,
-	justify: Main_Axis_Distribution,
-	clip: bool,
-	loc: odin_runtime.Source_Code_Location,
-	label: string,
-) -> Node_ID {
-	style := alicorn.layout_style(.Column, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip)
-	return alicorn.container_begin(ui, .Container, label=label, key=key, style=style, loc=loc)
+flow_overflow_error :: proc(ui: ^UI, loc: odin_runtime.Source_Code_Location, message: string) {
+	alicorn.append_diagnostic(ui.runtime,
+		fmt.tprintf("Invalid container overflow at %s:%d:%d: %s", loc.file_path, loc.line, loc.column, message))
 }
 
 // row and column fill their allocated width and measure their height from
@@ -357,7 +411,7 @@ column_open :: #force_inline proc(
 // the children in that block. A procedure that wraps one closes it before the
 // caller can describe children. Use row_begin/row_end (scope.odin) when a
 // procedure should own the container.
-@(deferred_in_out=lexical_container_end)
+@(deferred_in_out=lexical_flow_end)
 row :: proc(
 	ui: ^UI,
 	key: UI_Key = alicorn.UI_Unkeyed{},
@@ -371,11 +425,13 @@ row :: proc(
 	clip: bool = false,
 	loc := #caller_location,
 	label: string = "row",
+	overflow: Overflow = .Default,
+	sizing: Sizing = {},
 ) -> bool {
-	return row_open(ui, key, width, height, grow, padding, gap, align, justify, clip, loc, label) != 0
+	return flow_open(ui, .Row, key, width, height, grow, padding, gap, align, justify, clip, overflow, loc, label, sizing) != 0
 }
 
-@(deferred_in_out=lexical_container_end)
+@(deferred_in_out=lexical_flow_end)
 column :: proc(
 	ui: ^UI,
 	key: UI_Key = alicorn.UI_Unkeyed{},
@@ -389,8 +445,10 @@ column :: proc(
 	clip: bool = false,
 	loc := #caller_location,
 	label: string = "column",
+	overflow: Overflow = .Default,
+	sizing: Sizing = {},
 ) -> bool {
-	return column_open(ui, key, width, height, grow, padding, gap, align, justify, clip, loc, label) != 0
+	return flow_open(ui, .Column, key, width, height, grow, padding, gap, align, justify, clip, overflow, loc, label, sizing) != 0
 }
 
 @(private)
@@ -514,6 +572,7 @@ lexical_panel_end :: proc(
 	_physical_height: f32,
 	_backdrop_effect: alicorn.Backdrop_Effect,
 	_corner_radii: Surface_Corner_Radii,
+	_overflow: Overflow,
 	opened: bool,
 ) {
 	if opened { alicorn.surface_end(ui) }
@@ -542,14 +601,19 @@ panel_open :: #force_inline proc(
 	physical_height: f32,
 	backdrop_effect: alicorn.Backdrop_Effect,
 	corner_radii: Surface_Corner_Radii,
+	overflow: Overflow,
 ) -> Node_ID {
+	if clip && overflow == .Visible {
+		flow_overflow_error(ui, loc, "clip=true cannot be combined with overflow=.Visible")
+		return 0
+	}
 	resolved_shape := shape
 	if !alicorn.surface_corner_radii_is_zero(corner_radii) {
 		resolved_shape = alicorn.surface_shape_rounded_corners(corner_radii)
 	} else if radius != 0 {
 		resolved_shape = alicorn.Surface_Shape{kind=.Rounded_Rectangle, corner_radius=radius}
 	}
-	style := alicorn.layout_style(.Column, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip)
+	style := alicorn.layout_style(.Column, width=width, height=height, grow=grow, padding=padding, gap=gap, align=align, justify=justify, clip=clip || overflow == .Clip || overflow == .Scroll_X || overflow == .Scroll_Y || overflow == .Scroll_Both)
 	defaults := alicorn.layout_style(.Column, width=-1, height=alicorn.LAYOUT_SIZE_FIT_CONTENT)
 	resolved_style, valid := resolve_sizing_for_ui(ui, style, sizing, defaults, loc)
 	if !valid { return 0 }
@@ -568,6 +632,13 @@ panel_open :: #force_inline proc(
 		label=label,
 		loc=loc,
 	)
+	if id != 0 && (overflow == .Scroll_X || overflow == .Scroll_Y || overflow == .Scroll_Both) {
+		axes := alicorn.Scroll_Axes.Both
+		if overflow == .Scroll_X { axes = .Horizontal }
+		if overflow == .Scroll_Y { axes = .Vertical }
+		alicorn.surface_scroll_enable(ui, id, axes)
+		_ = alicorn.semantic_description(ui, .Scroll_View, label, actions=alicorn.semantic_actions_add({}, .Focus))
+	}
 	if id != 0 && sizing.width.kind == .Percentage {
 		alicorn.layout_percent_width_register(ui, id, sizing.width.value)
 	}
@@ -608,9 +679,10 @@ panel :: proc(
 	physical_height: f32 = 0,
 	backdrop_effect: alicorn.Backdrop_Effect = alicorn.BACKDROP_NONE,
 	corner_radii: Surface_Corner_Radii = {},
+	overflow: Overflow = .Default,
 ) -> bool {
 	return panel_open(ui, key, width, height, grow, padding, gap, align, justify, clip, fill, radius, stroke,
-		loc, label, sizing, shape, material, physical_height, backdrop_effect, corner_radii) != 0
+		loc, label, sizing, shape, material, physical_height, backdrop_effect, corner_radii, overflow) != 0
 }
 
 // box is a leaf surface. size sets both axes; an explicitly supplied width or
@@ -892,6 +964,37 @@ button :: proc(
 	effective_style := control_style(style, width, height, grow)
 	return alicorn.button(ui, label, key=key, style=effective_style, state=state, loc=loc,
 		text_style=text_style, content_style=content_style, variant=variant)
+}
+
+@(private)
+scroll_column_end :: proc(
+	ui: ^UI, _label: string, _key: UI_Key, _height, _gap, _line_height: f32,
+	_loc: odin_runtime.Source_Code_Location, opened: bool,
+) {
+	if opened { alicorn.scroll_region_end(ui) }
+}
+
+// The region itself lays out the children. Measure them at the viewport
+// width and let the retained scroll region own clipping, focus and offsets.
+// label is also the accessible name of the Scroll View.
+@(deferred_in_out=scroll_column_end)
+scroll_column :: proc(
+	ui: ^UI,
+	label: string,
+	key: UI_Key = alicorn.UI_Unkeyed{},
+	height: f32 = -1,
+	gap: f32 = 0,
+	line_height: f32 = 24,
+	loc := #caller_location,
+) -> bool {
+	style := alicorn.layout_style(.Column, height=height, grow=1 if height < 0 else 0, gap=gap, clip=true)
+	region := alicorn.scroll_region_begin(ui, key=key, label=label, loc=loc, style=style,
+		axes=.Vertical, content_height_auto=true, line_height=line_height, focusable=true)
+	if region.id != 0 {
+		_ = alicorn.semantic_description(ui, .Scroll_View, label,
+			actions=alicorn.semantic_actions_add({}, .Focus))
+	}
+	return region.id != 0
 }
 
 @(private)

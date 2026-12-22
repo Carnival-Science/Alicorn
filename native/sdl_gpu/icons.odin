@@ -179,7 +179,7 @@ native_icon_render_batch :: proc(renderer: ^Native_Icon_Renderer, command: ^sdl3
     return true
 }
 
-native_icon_encode_batch :: proc(renderer: ^Native_Icon_Renderer, command: ^sdl3.GPUCommandBuffer, pass: ^sdl3.GPURenderPass, target_w, target_h: sdl3.Uint32, draws: []Native_Icon_Draw) {
+native_icon_encode_batch :: proc(renderer: ^Native_Icon_Renderer, command: ^sdl3.GPUCommandBuffer, pass: ^sdl3.GPURenderPass, target_w, target_h: sdl3.Uint32, draws: []Native_Icon_Draw, clip_override: ^sdl3.Rect = nil) {
     has_draw := false
     for draw in draws { if draw.vertex_count > 0 { has_draw = true; break } }
     if !has_draw { return }
@@ -191,7 +191,7 @@ native_icon_encode_batch :: proc(renderer: ^Native_Icon_Renderer, command: ^sdl3
     sdl3.BindGPUGraphicsPipeline(pass, renderer.pipeline)
     sdl3.SetGPUViewport(pass, sdl3.GPUViewport{0,0,f32(target_w),f32(target_h),0,1})
     // Quads are clipped when built, so undo the previous run's scissor.
-    sdl3.SetGPUScissor(pass, sdl3.Rect{0, 0, c.int(target_w), c.int(target_h)})
+    sdl3.SetGPUScissor(pass, clip_override^ if clip_override != nil else sdl3.Rect{0, 0, c.int(target_w), c.int(target_h)})
     binding := sdl3.GPUBufferBinding{buffer=renderer.vertex_buffer}
     sdl3.BindGPUVertexBuffers(pass, 0, &binding, 1)
     previous_page := -1

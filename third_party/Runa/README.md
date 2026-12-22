@@ -5,18 +5,14 @@ line-breaking, rasterization. Built first to replace fontstash +
 stb_truetype in [Skald](https://github.com/BuLEEto/Skald), designed
 to be useful for any Odin project that needs production-quality text.
 
-**Status:** upstream v1.5.3
-(`5c7ebb628100ecb28b6117d735a5bf080939f71e`, 2026-10-25), with
-Alicorn-specific atlas and font-style-span integration extensions recorded
-at the top of [`CHANGELOG.md`](CHANGELOG.md). Upstream adds total-fit
-line breaking, OpenType feature control by tag, CID-keyed CFF1 fonts, and TTC face loading;
-it also includes the hard-line-break control fix and the v1.3.x shaping,
-variable-font, and default-ignorable fixes. See [`API.md`](API.md) for the
-upstream API and the local integration extensions.
+**Status:** upstream [v1.7.0](https://github.com/BuLEEto/Runa/releases/tag/v1.7.0)
+(`4373f3b9f88887a4ee628b8e57d8180496638018`), with Alicorn-specific
+extensions for style spans, fallback policy and atlas page and slot access.
+The GPU uploaders use upstream's generation-checked dirty snapshots.
+See [API.md](API.md) for the integration extensions.
 
-This Alicorn vendor copy keeps the runtime source and omits upstream tests,
-examples, development tools, screenshots, and test fonts. Those live in the
-[upstream v1.5.3 tree](https://github.com/BuLEEto/Runa/tree/5c7ebb628100ecb28b6117d735a5bf080939f71e).
+This vendor copy contains the runtime source and the Unicode data it uses.
+The upstream repository contains the full development tools, examples and tests.
 
 Shaping accuracy varies by script — see
 [Script status](#script-status) before picking runa for a specific

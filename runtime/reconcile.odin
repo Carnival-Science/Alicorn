@@ -177,7 +177,7 @@ description_hash :: proc(
 	h = hash_mix(h, u64(transmute(u32)d.scroll_offset_y))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_offset_x))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_content_height))
-	h = hash_mix(h, u64(d.scroll_content_height_auto ? 1 : 0))
+	h = hash_mix(h, u64(d.scroll_content_height_auto ? 1 : 0) | u64(d.scroll_content_width_auto ? 2 : 0))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_viewport_height))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_line_height))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_content_width))
@@ -298,7 +298,7 @@ layout_hash :: proc(d: Description) -> u64 {
 	// reserved viewport and its descendant clipping, so they are layout inputs.
 	h = hash_mix(h, u64(transmute(u32)d.scroll_content_width))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_content_height))
-	h = hash_mix(h, u64(d.scroll_content_height_auto ? 1 : 0))
+	h = hash_mix(h, u64(d.scroll_content_height_auto ? 1 : 0) | u64(d.scroll_content_width_auto ? 2 : 0))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_viewport_width))
 	h = hash_mix(h, u64(transmute(u32)d.scroll_viewport_height))
 	h = hash_mix(h, u64(d.scroll_axes))
@@ -492,6 +492,19 @@ copy_node_description :: proc(
 	overflow_changed := node.text_style.overflow != d.text_style.overflow
 	slant_changed := node.text_style.slant != d.text_style.slant
 	kind_changed := node.kind != d.kind
+	if kind_changed && node.kind == .Scroll_Region && d.kind != .Scroll_Region {
+		// A scrollbar drag belongs to the scrolling capability. If a retained
+		// owner changes back to an ordinary container, release pointer capture
+		// before the next input event can address the old scrollbar geometry.
+		if rt.scrollbar_drag_node == node.id {
+			rt.scrollbar_drag_node = 0
+			if rt.captured_node == node.id { rt.captured_node = 0 }
+			rt.scrollbar_drag_axis = .Vertical
+			record_trace_literal(rt, .Pointer, node.id, "scrollbar drag canceled when scrolling was disabled")
+		} else if rt.captured_node == node.id {
+			rt.captured_node = 0
+		}
+	}
 	if kind_changed { style_transition_owner_cancel(rt, node.id) }
 	if kind_changed && node.kind == .Text_Field {
 		text_history_release(rt, node.id)
@@ -558,7 +571,7 @@ copy_node_description :: proc(
 	node.style = d.style
 	// One-way: once any description declares a content-width container, the
 	// content-width rules are live for this Runtime (layout_node_uses_content_width).
-	if layout_size_is_fit_content(d.style.width) { rt.content_width_declared = true }
+	if d.scroll_content_width_auto || layout_size_is_fit_content(d.style.width) { rt.content_width_declared = true }
 	node.grid_row = d.grid_row
 	node.grid_column = d.grid_column
 	node.grid_row_span = d.grid_row_span
@@ -676,6 +689,7 @@ copy_node_description :: proc(
 	node.layout_scroll_offset_x = d.layout_scroll_offset_x
 	node.scroll_content_height = d.scroll_content_height
 	node.scroll_content_height_auto = d.scroll_content_height_auto
+	node.scroll_content_width_auto = d.scroll_content_width_auto
 	node.scroll_viewport_height = d.scroll_viewport_height
 	node.scroll_line_height = d.scroll_line_height
 	node.scroll_content_width = d.scroll_content_width
@@ -897,6 +911,7 @@ description_matches_retained :: proc(
 	   node.surface_dpi_scale != d.surface_dpi_scale { return false }
 	if node.scroll_offset_y != d.scroll_offset_y || node.scroll_offset_x != d.scroll_offset_x ||
 	   node.scroll_content_height_auto != d.scroll_content_height_auto ||
+	   node.scroll_content_width_auto != d.scroll_content_width_auto ||
 	   node.scroll_content_height != d.scroll_content_height ||
 	   node.scroll_viewport_height != d.scroll_viewport_height ||
 	   node.scroll_line_height != d.scroll_line_height ||

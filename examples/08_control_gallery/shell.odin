@@ -277,16 +277,12 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 		color=alicorn.style_color(ctx, .Window_Background),
 		style=ui.layout_style(direction, grow=1, clip=true)) != 0 {
 		if compact { gallery_top_bar(app, ctx) } else { gallery_sidebar(app, ctx) }
-		region := alicorn.scroll_region_begin(ctx, key=ui.key_u64(u64(int(app.section)+1)),
-			content_height_auto=true, line_height=28,
-			style=ui.layout_style(.Column, grow=1, clip=true),
-			label=GALLERY_SECTION_TITLES[int(app.section)], axes=.Vertical, focusable=true)
-		if region.id != 0 {
+		if ui.scroll_column(ctx, GALLERY_SECTION_TITLES[int(app.section)],
+			key=ui.key_u64(u64(int(app.section)+1)), line_height=28) {
 			padding := spec.page_padding if !compact else min(spec.page_padding, 14)
 			if ui.column(ctx, key="gallery-page", gap=spec.section_gap, padding=padding, label="gallery-section") {
 				gallery_section_content(app, ctx)
 			}
-			alicorn.scroll_region_end(ctx)
 		}
 		alicorn.container_end(ctx)
 	}

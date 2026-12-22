@@ -230,6 +230,7 @@ Icon_Draw_Command :: proc(
 	command: alicorn.Paint_Command,
 	target_width, target_height: u32,
 	view_slot: u32 = 0,
+	clip_override: ^cpu_renderer.Pixel_Rect = nil,
 ) -> Icon_Result {
 	if command_index < 0 || target_width == 0 || target_height == 0 {
 		return .Invalid_Input
@@ -250,7 +251,12 @@ Icon_Draw_Command :: proc(
 	// Icon geometry is already clipped by the shared CPU quad builder. Restore
 	// the full target scissor because preceding surface/text commands may leave
 	// a narrower scissor active on this render pass.
-	wgpu.RenderPassEncoderSetScissorRect(pass, 0, 0, target_width, target_height)
+	if clip_override != nil {
+		r := clip_override^
+		wgpu.RenderPassEncoderSetScissorRect(pass, u32(r.x), u32(r.y), u32(r.w), u32(r.h))
+	} else {
+		wgpu.RenderPassEncoderSetScissorRect(pass, 0, 0, target_width, target_height)
+	}
 	for draw in renderer.draws {
 		if draw.command_index != command_index { continue }
 		if draw.page_index < 0 || draw.page_index >= len(renderer.pages) { return .Resource_Failure }

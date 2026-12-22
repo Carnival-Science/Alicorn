@@ -74,7 +74,8 @@ return `(scope: ui.Scope, ok: bool)`. Close with `ui.row_end(ctx, scope)`,
 
 The explicit form adds no allocation or retained state: a `Scope` is a small
 value (node, kind and two stack depths), and the checks read two stack lengths.
-`interaction_scope` and `key_scope` keep their own begin/end forms.
+`interaction_scope` and `key_scope` keep their own begin/end forms. A
+custom-role surface can use `alicorn.surface_begin` with `ui.surface_end`.
 
 ### Composition beyond rows and columns
 
@@ -1676,6 +1677,24 @@ diagnostics) remain non-hard; this contract does not promote them.
 
 ## Collections and panes
 
+- `ui.row`, `ui.column`, `ui.panel` and their begin/end forms accept
+  `overflow: ui.Overflow` and typed `sizing`. `.Default` preserves `clip`,
+  `.Visible` permits overflow and `.Clip` clips. Combining `clip=true` with
+  `.Visible` is an error. `.Scroll_X`, `.Scroll_Y` and `.Scroll_Both` create
+  a focusable Scroll View with the container's identity and accessible label.
+  Changing axes preserves offsets on shared axes, resets disabled axes and
+  releases a dragged scrollbar if it disappears. Sizing remains independent.
+  See [layout examples](layout.md#choose-what-happens-when-content-overflows).
+- `if ui.scroll_column(ctx, "Settings", gap=12) { ... }` opens one vertical,
+  clipped, keyboard-focusable region. It is published as a named Scroll View;
+  `label` is its accessible name and its semantic Focus action targets the same
+  retained region. Describe all its children directly in the block. Alicorn
+  measures them at the available width and closes the region on block exit. It
+  takes the remaining height by default (`height=-1`, `grow=1`). Set a positive
+  `height` for a fixed viewport. `gap` defaults to zero and `line_height` to 24
+  logical units per arrow-key step. Use a stable `key` for repeated regions.
+  Prefer `column(overflow=.Scroll_Y)` when sizing should follow the ordinary
+  Column rules. [Form example](../examples/02_form/main.odin).
 - `if list, ok := ui.virtual_list(ctx, item_count, row_height, key=...); ok { ... }`
   opens the existing retained fixed-height list and closes both scroll/content
   scopes automatically on block exit, including `return`, `break` and
@@ -1698,6 +1717,31 @@ diagnostics) remain non-hard; this contract does not promote them.
   described as retained children; Alicorn measures those children at the
   assigned width and derives the scroll extent (including text wrapping). Keep
   an explicit `content_height` for virtualized or otherwise unrealized content.
+  For a horizontal viewport use `axes=.Horizontal, content_width_auto=true`
+  with a Row or Column style. For two axes use `axes=.Both` and enable
+  both `content_width_auto` and `content_height_auto`.
+  A Row sums natural widths and gaps. A Column takes the widest child.
+  Padding reduces the viewport once. Positioned children do not contribute.
+  Text uses its single-line width unless bounded by an authored width or
+  maximum. Row growers start at measured widths and share surplus.
+  Stretch fills the larger of viewport and content widths within child bounds.
+  Percentages still require a definite parent and use its inner width.
+  Automatic width requires a horizontal axis and rejects a nonzero
+  `content_width`. The opening handle uses the previous
+  extent (zero initially). Read `scroll_region_state` after layout for current
+  geometry. Keep explicit extents for unrealized content.
+
+  ```odin
+  strip := alicorn.scroll_region_begin(ctx, key="tools", axes=.Horizontal,
+      content_width_auto=true, focusable=true,
+      style=ui.layout_style(.Row, height=56, gap=8, clip=true))
+  if strip.id != 0 {
+      ui.button(ctx, "Open project")
+      ui.button(ctx, "Export selection")
+      alicorn.scroll_region_end(ctx)
+  }
+  ```
+
   Set `focusable=true` to enable keyboard scrolling: arrows move by one line,
   Page Up/Down move by one viewport, and Home/End jump to the content bounds.
   `scroll_region_begin(..., focus_visual=.Content)` opts one region out of the

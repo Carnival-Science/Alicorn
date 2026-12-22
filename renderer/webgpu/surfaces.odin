@@ -339,6 +339,7 @@ Surface_Draw_Command :: proc(
 	target_width, target_height: u32,
 	view_slot: u32 = 0,
 	capture_origin_px: [2]int = {},
+	clip_override: ^cpu_renderer.Pixel_Rect = nil,
 ) -> Surface_Result {
 	if renderer == nil || pass == nil || command_index < 0 || target_width == 0 || target_height == 0 ||
 	   command_index >= len(renderer.command_draw_indices) || renderer.pipeline == nil ||
@@ -358,6 +359,7 @@ Surface_Draw_Command :: proc(
 			scissor, capture_origin_px[0], capture_origin_px[1], int(target_width), int(target_height),
 		)
 	}
+	if clip_override != nil { scissor = cpu_renderer.Pixel_Rect_Intersection(scissor, clip_override^) }
 	if scissor.w <= 0 || scissor.h <= 0 { return .Ok }
 	resource := renderer.resources[draw.resource_index]
 	if resource.vertex_buffer == nil || resource.vertex_count <= 0 { return .Resource_Failure }

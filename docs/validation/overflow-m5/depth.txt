@@ -1,0 +1,21 @@
+## parent
+cold nodes 10000 elapsed_ns 42927700 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4804500 p95_ns 6190000 p99_ns 7464100 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 20406000 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1428600 p95_ns 2089100 p99_ns 3237200 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2940500 measure 9 layout 11
+nested_resize depth 8 p50_ns 504400 p95_ns 732000 p99_ns 776400 measure 8453 layout 1501 shapes 1738
+nested_resize depth 16 p50_ns 1230700 p95_ns 1512300 p99_ns 1718600 measure 32153 layout 2765 shapes 3634
+nested_resize depth 32 p50_ns 3810100 p95_ns 4794700 p99_ns 5045700 measure 124857 layout 5293 shapes 7306
+nested_resize depth 64 p50_ns 14693800 p95_ns 16691700 p99_ns 24162200 measure 415840 layout 9690 shapes 9800
+
+## candidate
+cold nodes 10000 elapsed_ns 36756700 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4736800 p95_ns 5627800 p99_ns 6504900 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 18085500 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1312700 p95_ns 1661000 p99_ns 2147000 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2372900 measure 9 layout 11
+nested_resize depth 8 p50_ns 455900 p95_ns 500100 p99_ns 515500 measure 8453 layout 1501 shapes 1738
+nested_resize depth 16 p50_ns 1219700 p95_ns 1794600 p99_ns 2016700 measure 32153 layout 2765 shapes 3634
+nested_resize depth 32 p50_ns 3705200 p95_ns 4116700 p99_ns 4438600 measure 124857 layout 5293 shapes 7306
+nested_resize depth 64 p50_ns 10591100 p95_ns 14725700 p99_ns 14994300 measure 415840 layout 9690 shapes 9800

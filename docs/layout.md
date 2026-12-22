@@ -62,6 +62,42 @@ the main axis. A Row's main axis is horizontal; a Column's is vertical. The
 default `align=.Stretch` fills an available cross axis for children whose
 dimension is unspecified.
 
+### Choose what happens when content overflows
+
+Choose the layout direction first, then the axes that can scroll.
+The same options work with `ui.row_begin` and `ui.column_begin`.
+
+```odin
+if ui.row(ctx, height=56, overflow=.Scroll_X, gap=8) {
+    ui.button(ctx, "Open project")
+    ui.button(ctx, "Export selection")
+}
+
+if ui.column(ctx, key="settings", height=-1, grow=1, gap=14,
+    overflow=.Scroll_Y, label="Settings") {
+    ui.text_field(ctx, "Name", &app.name)
+    ui.checkbox(ctx, "Show grid", &app.show_grid)
+}
+```
+
+`Overflow.Default` preserves the existing `clip` argument. `Visible` allows
+content outside the bounds; `Clip` clips without scrolling; `Scroll_Y` creates
+the existing focusable, retained vertical Scroll View. A fixed `height` makes a
+fixed viewport. `grow=1` gives the column a share of remaining parent space.
+With fit-content sizing, content determines the height; a typed `sizing`
+constraint such as `sizing(max_height=ui.logical(280))` caps that height and
+scrolls the excess.
+
+Use `.Scroll_Both` for content that can exceed either dimension.
+With horizontal scrolling, text takes its natural width. Give wrapping text
+a width or maximum width to bound its lines. A fit-height container includes
+the horizontal bar when needed. With fixed dimensions, bars take space
+inside the viewport and can cause each other to appear in the same frame.
+
+The legacy `clip=true` conflicts with `.Visible` and is redundant with
+`.Clip` or any scroll mode. Panels also accept `overflow` and keep their surface while their contents scroll. See the
+[overflow decision and phase tracker](decisions/overflow-properties.md).
+
 ## Fill the space left over with grow
 
 A positive `grow` weight receives a share of **surplus main-axis space** after
@@ -316,12 +352,31 @@ for aligning labels to custom geometry.
 
 ### Keep actions available in a compact window
 
-The runnable [Recording review specimen](../examples/20_responsive_overlays/README.md)
-uses a column with natural-height heading and action bar, and a vertical
-scroll region with `grow=1` between them. The note panels use fit-content
-height and wrapped text. At 430 × 540 with 1.5× text, the panels can become
-taller while the scroll viewport uses the remaining height. The Actions
-button remains outside the clip.
+Put only the moving content in a Column with `.Scroll_Y`. The heading and
+actions keep their natural height. The fields get the space between them.
+
+```odin
+if ui.column(ctx, grow=1, padding=20, gap=12) {
+    ui.text(ctx, "Settings", size=24)
+    if ui.column(ctx, key="fields", height=-1, grow=1, gap=14,
+        overflow=.Scroll_Y, label="Fields") {
+        ui.text_field(ctx, "Name", &app.name)
+        ui.checkbox(ctx, "Show grid", &app.show_grid)
+    }
+    if ui.button(ctx, "Reset") { app.show_grid = true }
+}
+```
+
+See the [complete form](../examples/02_form/main.odin) and its
+[short-window test](../examples/02_form/main_test.odin).
+[Recording review](../examples/20_responsive_overlays/README.md) applies the
+same layout to wrapping note cards at 430 × 540 with 1.5× text.
+
+`ui.scroll_column` remains a convenience for the same vertical Scroll View. It
+defaults to taking remaining height and lets the author set the arrow-key
+`line_height`. `ui.column(overflow=.Scroll_Y)` instead keeps ordinary Column
+sizing defaults; set `height`, `grow`, and optional typed `sizing` explicitly.
+Both use the same retained scroll runtime.
 
 Use `expect_text` to verify that a static string is published. Use
 `expect_visible_text` when the user needs to read that string without

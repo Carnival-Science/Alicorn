@@ -369,52 +369,75 @@ compositor_encode :: proc(
 		wgpu.RenderPassEncoderRelease(pass)
 	}
 	for command_index in command_start..<draw_command_end {
-		command := display.commands[command_index]
-		if alicorn.paint_command_is_surface(command) {
-			if result := Solid_Draw_Command(
-				&compositor.solid, pass, command_index, command,
-				target_width, target_height, scale_x, scale_y,
-				capture_view_slot, capture_origin_px, compositor.prepared_width, compositor.prepared_height,
-			); result != .Ok {
-				return compositor_result_from_solid(result)
-			}
-		} else if alicorn.paint_command_is_text(command) {
-			if result := Text_Draw_Command(
-				&compositor.text, pass, command_index, command,
-				target_width, target_height, scale_x, scale_y,
-				capture_view_slot, capture_origin_px, compositor.prepared_width, compositor.prepared_height,
-			); result != .Ok {
-				return compositor_result_from_text(result)
-			}
-		} else if alicorn.paint_command_is_icon(command) {
-			if result := Icon_Draw_Command(
-				&compositor.icons, pass, command_index, command, target_width, target_height, capture_view_slot,
-			); result != .Ok {
-				return compositor_result_from_icon(result)
-			}
-		} else if alicorn.paint_command_is_image(command) {
-			if result := Image_Draw_Command(
-				&compositor.images, pass, rt, command_index, command, target_width, target_height, capture_view_slot,
-			); result != .Ok {
-				return compositor_result_from_image(result)
-			}
-		} else if alicorn.paint_command_is_backdrop_effect(command) {
-			if entry := compositor_backdrop_entry_for_marker(compositor, command_index); entry != nil {
-				origin := [2]int{}
-				if capture_view { origin = capture_origin_px }
-				if !Backdrop_Effect_Draw_Composite(
-					&entry.renderer, pass, entry.plan, target_width, target_height, origin,
-					capture_view_slot if capture_view else 0,
-				) {
-					return .Resource_Failure
+		original := display.commands[command_index]
+		bands := cpu_renderer.Rounded_Clip_Bands_Init(
+			rt, original, scale_x, scale_y, int(compositor.prepared_width), int(compositor.prepared_height),
+		)
+		if !bands.valid { return .Invalid_Input }
+		// A rectangular clip takes the original single-draw path. Rounded clips
+		// reuse the prepared mesh with disjoint scissors in the same paint order.
+		first_band := true
+		for {
+			command := original
+			local_clip: cpu_renderer.Pixel_Rect
+			override: ^cpu_renderer.Pixel_Rect
+			if bands.count > 0 {
+				band, found := cpu_renderer.Rounded_Clip_Bands_Next(&bands)
+				if !found { break }
+				command.clip = cpu_renderer.Pixel_Rect_Logical(band, scale_x, scale_y)
+				origin := capture_origin_px if capture_view else [2]int{}
+				local_clip = cpu_renderer.Pixel_Rect_Translate_Clip(band, origin[0], origin[1], int(target_width), int(target_height))
+				if local_clip.w <= 0 || local_clip.h <= 0 { continue }
+				override = &local_clip
+			} else if !first_band { break }
+			first_band = false
+			if alicorn.paint_command_is_surface(command) {
+				if result := Solid_Draw_Command(
+					&compositor.solid, pass, command_index, command,
+					target_width, target_height, scale_x, scale_y,
+					capture_view_slot, capture_origin_px, compositor.prepared_width, compositor.prepared_height,
+				); result != .Ok {
+					return compositor_result_from_solid(result)
 				}
-			}
-		} else {
-			if result := Surface_Draw_Command(
-				&compositor.surfaces, pass, command_index, command, target_width, target_height,
-				capture_view_slot, capture_origin_px,
-			); result != .Ok {
-				return compositor_result_from_surface(result)
+			} else if alicorn.paint_command_is_text(command) {
+				if result := Text_Draw_Command(
+					&compositor.text, pass, command_index, command,
+					target_width, target_height, scale_x, scale_y,
+					capture_view_slot, capture_origin_px, compositor.prepared_width, compositor.prepared_height,
+				); result != .Ok {
+					return compositor_result_from_text(result)
+				}
+			} else if alicorn.paint_command_is_icon(command) {
+				if result := Icon_Draw_Command(
+					&compositor.icons, pass, command_index, command, target_width, target_height, capture_view_slot, override,
+				); result != .Ok {
+					return compositor_result_from_icon(result)
+				}
+			} else if alicorn.paint_command_is_image(command) {
+				if result := Image_Draw_Command(
+					&compositor.images, pass, rt, command_index, command, target_width, target_height, capture_view_slot, override,
+				); result != .Ok {
+					return compositor_result_from_image(result)
+				}
+			} else if alicorn.paint_command_is_backdrop_effect(command) {
+				if entry := compositor_backdrop_entry_for_marker(compositor, command_index); entry != nil {
+					origin := [2]int{}
+					if capture_view { origin = capture_origin_px }
+					if !Backdrop_Effect_Draw_Composite(
+						&entry.renderer, pass, entry.plan, target_width, target_height, origin,
+						capture_view_slot if capture_view else 0,
+						override,
+					) {
+						return .Resource_Failure
+					}
+				}
+			} else {
+				if result := Surface_Draw_Command(
+					&compositor.surfaces, pass, command_index, command, target_width, target_height,
+					capture_view_slot, capture_origin_px, override,
+				); result != .Ok {
+					return compositor_result_from_surface(result)
+				}
 			}
 		}
 	}

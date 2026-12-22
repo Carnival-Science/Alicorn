@@ -1,7 +1,7 @@
 # Getting Started
 
-This is the application path: install Odin, put Alicorn in `vendor/`, write an
-ordinary Odin package, and build it.
+Build a window with a button that counts clicks. Then run the same interface
+without a window and check that three clicks produce **Count: 3**.
 
 ## 1. Install the prerequisites
 
@@ -15,7 +15,7 @@ intended executable and `ODIN_ROOT` to that installation's root before using
 the helper scripts. They report an actionable install/PATH message if no Odin
 executable is found.
 
-Install host tools:
+Install Git and the tools for your platform. The shell scripts use curl and unzip.
 
 - **Windows:** MSVC and a Windows SDK, plus the Odin SDL3 vendor runtime.
 - **macOS:** Xcode Command Line Tools and SDL3 3.4.20, for example
@@ -30,11 +30,10 @@ subsequent builds use the verified local cache and can run offline.
 
 ## 2. Obtain the source
 
-Every path below ends with Alicorn at `vendor/alicorn` in your application
-directory. Run the commands from that directory.
+Start in an empty application directory. Both options put Alicorn in
+`vendor/alicorn`. Run the commands from the application directory.
 
-**Clone.** This works today on every platform and gives you an exact revision to
-pin:
+**Clone** to use current development sources. Record the revision for future builds.
 
 ```sh
 git clone https://github.com/Carnival-Science/Alicorn.git vendor/alicorn
@@ -50,7 +49,13 @@ artifact from the latest successful
 GitHub wraps it in a ZIP and keeps it for 30 days; unzip it to get the two files
 below.
 
-Verify the checksum before extracting. On macOS:
+Use the guide inside your archive for the matching revision. The v0.2.5
+archive predates bundled Hello tests. For that release, save both Odin
+blocks from [its guide](https://github.com/Carnival-Science/Alicorn/blob/v0.2.5/docs/getting-started.md)
+before running the test command. Skip the copy step below for that release.
+
+Replace `<revision>` with the revision in the filename. Verify the checksum
+before extracting. On macOS:
 
 ```sh
 shasum -a 256 -c alicorn-consumer-source-<revision>.tar.gz.sha256
@@ -72,106 +77,52 @@ New-Item -ItemType Directory -Force .\vendor | Out-Null
 tar -xzf .\alicorn-consumer-source-<revision>.tar.gz -C .\vendor
 ```
 
-## 3. Create and build an application
+## 3. Run the counter
 
-Make a separate application directory with `main.odin`. Application state is
-ordinary Odin data; the render procedure describes the interface and handles
-control results:
+Copy [the app](../examples/01_hello/main.odin) and its tests into your application directory.
+Click the button three times. When it reads **Count: 3**, close the window
+to run the tests.
 
-```odin
-package main
-
-import "core:fmt"
-import ui "alicorn:ui"
-
-App :: struct { count: int }
-
-render :: proc(app: ^App, ctx: ^ui.UI) {
-    if ui.column(ctx, padding=24, gap=12) {
-        ui.text(ctx, "Hello, Alicorn", size=24)
-        // One control at a stable call site needs no explicit key.
-        if ui.button(ctx, fmt.tprintf("Count: %d", app.count)) {
-            app.count += 1
-        }
-    }
-}
-
-main :: proc() {
-    app := App{}
-    ui.run(&app, render, title="Hello", width=720, height=480)
-}
-```
-
-The public scripts work the same way from the full repository and the reduced
-consumer archive. Run these commands from your application directory:
+macOS or Linux:
 
 ```sh
-./vendor/alicorn/tools/run.sh main.odin
-./vendor/alicorn/tools/build.sh main.odin --release
+cp vendor/alicorn/examples/01_hello/*.odin .
+./vendor/alicorn/tools/run.sh .
 ./vendor/alicorn/tools/test.sh .
-./vendor/alicorn/tools/check.sh .
 ```
+
+Windows PowerShell:
 
 ```powershell
-./vendor/alicorn/tools/run.ps1 ./main.odin
-./vendor/alicorn/tools/build.ps1 ./main.odin -Release
+Copy-Item ./vendor/alicorn/examples/01_hello/*.odin .
+./vendor/alicorn/tools/run.ps1 .
 ./vendor/alicorn/tools/test.ps1 .
-./vendor/alicorn/tools/check.ps1 .
 ```
 
-The scripts resolve Alicorn from their own location, not the current working
-directory. A source file selects its containing package; add `--file` (or
-`-File`) to ask Odin to compile just that source file. `--odin PATH` selects a
-compiler, `--output FILE` selects the executable path, and ordinary Odin
-compiler arguments pass through unchanged. `run.sh` forwards application
-arguments after `--`; PowerShell uses `-AppArgs @('--debug')`. Windows also
-stages `SDL3.dll` beside the executable. For dependency, TestUI, optional
-package, and native packaging details, continue to
-[Using Alicorn in an application](consumer.md).
+[The click test](../examples/01_hello/main_test.odin) checks the count and
+button identity. [The small-window test](../examples/01_hello/visible_text_test.odin)
+checks that **Count: 1** is readable at 430 × 540. An accessible name can
+still be correct when the text is clipped. Use `testui.expect_visible_text`
+at your smallest window and with enlarged text.
 
-## 4. Test what the user can read
+Open `main.odin`. The count lives in `App`. When the button returns true,
+`render` increments the count. The button stays at the same call site even
+as its label changes. [Repeated items need stable keys](guide.md#give-repeated-data-stable-identity).
 
-`alicorn:testui` runs the same render procedure without a window. Save this as
-`main_test.odin` beside `main.odin` and run `./vendor/alicorn/tools/test.sh .`:
+Try changing `app.count += 1` to `app.count += 2` and rerun the test.
+It should fail on the first click. Change it back and check that it passes.
 
-```odin
-package main
+For release builds, compiler options and packaging, see the
+[consumer guide](consumer.md#build-an-external-application).
 
-import "core:testing"
-import testui "alicorn:testui"
-
-@(test)
-test_count_is_readable_in_a_small_window :: proc(t: ^testing.T) {
-    app := App{}
-    h, status := testui.open(&app, render, width=430, height=540)
-    defer testui.close(&h)
-    if !testing.expect_value(t, status, testui.Status.Ok) { return }
-
-    button := testui.find(&h, {role=.Button, match_role=true})
-    defer testui.destroy_find_result(&button)
-    testing.expect_value(t, testui.click(&h, &button.element), testui.Status.Ok)
-
-    // Query again after input, then check the glyphs, not only the name.
-    counted := testui.find(&h, {name="Count: 1", match_name=true})
-    defer testui.destroy_find_result(&counted)
-    visible := testui.expect_visible_text(&h, &counted.element, "Count: 1")
-    testing.expect(t, visible.ok, testui.visible_text_diagnostic(visible))
-}
-```
-
-A name or published string can exist while its text is clipped or scrolled out
-of view. Use `expect_visible_text` for anything the user must be able to read,
-at your smallest window and at enlarged text. Assert control positions with
-`element.bounds`.
-
-## 5. Grow the application
+## 4. Grow the application
 
 Take these in order. Each row links to a complete program that uses public
 packages only.
 
 | When you need | Do this | Complete example |
 | --- | --- | --- |
-| Fields, checkboxes, sliders | Keep values in `App` and pass pointers | [Form](../examples/02_form/main.odin) |
+| A form that works in short windows | Put the fields in `ui.column(overflow=.Scroll_Y)` and keep actions below it. | [Form](../examples/02_form/main.odin) |
 | A helper used more than once, or rows that reorder | Wrap each instance in [`ui.key_scope(ctx, item.id)`](guide.md#give-repeated-data-stable-identity); a single control needs no key | [Async List](../examples/03_async_list/main.odin) |
 | A procedure that owns its container | Use [`ui.panel_begin` and `ui.panel_end`](guide.md#procedures-that-own-a-container), not a wrapped `ui.panel` | [Recording Review](../examples/20_responsive_overlays/README.md) |
 | A small window or large text | Keep actions and status outside the scroll area and let the rest scroll | [Recording Review](../examples/20_responsive_overlays/README.md) |

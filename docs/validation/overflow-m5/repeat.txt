@@ -1,0 +1,255 @@
+## repeat-baseline-1.txt
+cold nodes 10000 elapsed_ns 37453600 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 5019200 p95_ns 6220000 p99_ns 6881900 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 21372800 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1492600 p95_ns 2515600 p99_ns 3820400 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2339700 measure 9 layout 11
+nested_resize depth 32 p50_ns 3957100 p95_ns 5731900 p99_ns 6580000 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-1.txt
+cold nodes 10000 elapsed_ns 39053400 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4779100 p95_ns 6218500 p99_ns 7081900 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 19699400 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1282400 p95_ns 2331100 p99_ns 2986600 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2442600 measure 9 layout 11
+nested_resize depth 32 p50_ns 3737500 p95_ns 4422700 p99_ns 12626900 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-2.txt
+cold nodes 10000 elapsed_ns 33399600 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4625000 p95_ns 6468000 p99_ns 7334400 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 19137200 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1045100 p95_ns 1715300 p99_ns 2219700 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2109700 measure 9 layout 11
+nested_resize depth 32 p50_ns 3761200 p95_ns 4250200 p99_ns 5628600 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-2.txt
+cold nodes 10000 elapsed_ns 33548900 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4667300 p95_ns 5857000 p99_ns 7239200 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 19523500 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1350900 p95_ns 2104300 p99_ns 2561900 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2784100 measure 9 layout 11
+nested_resize depth 32 p50_ns 3759900 p95_ns 4236000 p99_ns 4824900 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-3.txt
+cold nodes 10000 elapsed_ns 36758100 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4568800 p95_ns 5355700 p99_ns 7036200 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 18988600 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1133800 p95_ns 2027600 p99_ns 2630600 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2346500 measure 9 layout 11
+nested_resize depth 32 p50_ns 3766800 p95_ns 4284900 p99_ns 4603300 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-3.txt
+cold nodes 10000 elapsed_ns 34653700 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4915800 p95_ns 6399200 p99_ns 7372500 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 20025500 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1285200 p95_ns 1892700 p99_ns 2492300 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2739800 measure 9 layout 11
+nested_resize depth 32 p50_ns 3691800 p95_ns 4145600 p99_ns 4574600 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-4.txt
+cold nodes 10000 elapsed_ns 35038200 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4545400 p95_ns 5982900 p99_ns 6996700 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 20080200 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1198500 p95_ns 2065800 p99_ns 2696900 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2963900 measure 9 layout 11
+nested_resize depth 32 p50_ns 3811700 p95_ns 4504600 p99_ns 5032400 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-4.txt
+cold nodes 10000 elapsed_ns 35461800 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 5075000 p95_ns 6246900 p99_ns 7658300 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 21333600 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 2266200 p95_ns 3325600 p99_ns 4006900 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 4311800 measure 9 layout 11
+nested_resize depth 32 p50_ns 3989600 p95_ns 4552500 p99_ns 5370800 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-5.txt
+cold nodes 10000 elapsed_ns 35847300 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4663100 p95_ns 5795400 p99_ns 6561000 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 18899800 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 988600 p95_ns 1434500 p99_ns 1990800 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 1950400 measure 9 layout 11
+nested_resize depth 32 p50_ns 3736800 p95_ns 4165300 p99_ns 5537400 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-5.txt
+cold nodes 10000 elapsed_ns 33229700 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4637600 p95_ns 5593600 p99_ns 6651900 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 18870400 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1142800 p95_ns 1934600 p99_ns 2464700 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2496000 measure 9 layout 11
+nested_resize depth 32 p50_ns 3809200 p95_ns 4185800 p99_ns 4706300 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-6.txt
+cold nodes 10000 elapsed_ns 34879800 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4614800 p95_ns 5440300 p99_ns 6941100 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 19332400 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1052500 p95_ns 1704200 p99_ns 2210300 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 4140800 measure 9 layout 11
+nested_resize depth 32 p50_ns 3822700 p95_ns 4112600 p99_ns 4478700 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-6.txt
+cold nodes 10000 elapsed_ns 37315000 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4869700 p95_ns 5801100 p99_ns 7666900 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 19824400 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1162400 p95_ns 2123200 p99_ns 2485400 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2415900 measure 9 layout 11
+nested_resize depth 32 p50_ns 3750600 p95_ns 4082200 p99_ns 5114700 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-7.txt
+cold nodes 10000 elapsed_ns 33598900 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4453700 p95_ns 5219200 p99_ns 6763500 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 19229100 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1035700 p95_ns 1688100 p99_ns 3249500 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2382800 measure 9 layout 11
+nested_resize depth 32 p50_ns 3803800 p95_ns 4422700 p99_ns 4820900 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-7.txt
+cold nodes 10000 elapsed_ns 32068700 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4623600 p95_ns 5718200 p99_ns 6806600 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 18975600 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1150300 p95_ns 1894300 p99_ns 2678100 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2147000 measure 9 layout 11
+nested_resize depth 32 p50_ns 3830200 p95_ns 4266300 p99_ns 5136600 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-8.txt
+cold nodes 10000 elapsed_ns 32965300 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4680200 p95_ns 6009400 p99_ns 7081000 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 18616200 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 983600 p95_ns 1547500 p99_ns 2139500 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 1983700 measure 9 layout 11
+nested_resize depth 32 p50_ns 3773100 p95_ns 4490500 p99_ns 4999700 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-8.txt
+cold nodes 10000 elapsed_ns 32651900 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4455700 p95_ns 5344700 p99_ns 6664800 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 19325800 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1324200 p95_ns 2136500 p99_ns 2719400 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2849800 measure 9 layout 11
+nested_resize depth 32 p50_ns 3778700 p95_ns 4427300 p99_ns 5829400 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-9.txt
+cold nodes 10000 elapsed_ns 32314700 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4541400 p95_ns 5625600 p99_ns 6519600 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 19372500 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 995500 p95_ns 1388000 p99_ns 2241400 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2267400 measure 9 layout 11
+nested_resize depth 32 p50_ns 3776600 p95_ns 4281800 p99_ns 4629000 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-9.txt
+cold nodes 10000 elapsed_ns 36416300 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 5880100 p95_ns 7682500 p99_ns 7848700 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 24248000 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1833400 p95_ns 2786300 p99_ns 3705700 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 5604500 measure 9 layout 11
+nested_resize depth 32 p50_ns 4288300 p95_ns 5604600 p99_ns 6660600 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-10.txt
+cold nodes 10000 elapsed_ns 37146200 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4745500 p95_ns 6045200 p99_ns 7755800 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 19517900 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1075800 p95_ns 1594300 p99_ns 2277500 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2381400 measure 9 layout 11
+nested_resize depth 32 p50_ns 3750000 p95_ns 4841000 p99_ns 9863700 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-10.txt
+cold nodes 10000 elapsed_ns 38330100 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 5327700 p95_ns 6200800 p99_ns 7175200 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 19995900 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1396300 p95_ns 2076800 p99_ns 2922800 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 3024300 measure 9 layout 11
+nested_resize depth 32 p50_ns 3831800 p95_ns 6474600 p99_ns 6701800 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-11.txt
+cold nodes 10000 elapsed_ns 40662700 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 6257000 p95_ns 8845500 p99_ns 10090900 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 25171100 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1763100 p95_ns 2405900 p99_ns 3242800 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 3211800 measure 9 layout 11
+nested_resize depth 32 p50_ns 3967100 p95_ns 5632400 p99_ns 5759000 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-11.txt
+cold nodes 10000 elapsed_ns 30458200 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4678600 p95_ns 6407300 p99_ns 9440300 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 18763100 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1277900 p95_ns 2630800 p99_ns 2928400 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 4269900 measure 9 layout 11
+nested_resize depth 32 p50_ns 3962700 p95_ns 5190700 p99_ns 6844300 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-12.txt
+cold nodes 10000 elapsed_ns 36604700 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4693100 p95_ns 7407200 p99_ns 9576600 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 19965900 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1138100 p95_ns 1918600 p99_ns 2761400 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 4037100 measure 9 layout 11
+nested_resize depth 32 p50_ns 3865100 p95_ns 4571000 p99_ns 5602300 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-12.txt
+cold nodes 10000 elapsed_ns 41636400 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 5588500 p95_ns 7248600 p99_ns 8884000 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 24503600 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1401400 p95_ns 2571800 p99_ns 3436000 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2550000 measure 9 layout 11
+nested_resize depth 32 p50_ns 3749500 p95_ns 4605300 p99_ns 5753800 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-13.txt
+cold nodes 10000 elapsed_ns 32987800 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4362000 p95_ns 5164600 p99_ns 6860100 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 18912800 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1092300 p95_ns 1441300 p99_ns 2308400 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2122400 measure 9 layout 11
+nested_resize depth 32 p50_ns 3757900 p95_ns 4197200 p99_ns 5657800 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-13.txt
+cold nodes 10000 elapsed_ns 31565000 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4016000 p95_ns 4983100 p99_ns 5732100 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 17288900 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1109200 p95_ns 1307700 p99_ns 1974200 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2111000 measure 9 layout 11
+nested_resize depth 32 p50_ns 3631900 p95_ns 3710800 p99_ns 3981000 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-14.txt
+cold nodes 10000 elapsed_ns 30675800 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4011400 p95_ns 4657600 p99_ns 6199900 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 16809700 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 965300 p95_ns 1240000 p99_ns 1919200 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2091200 measure 9 layout 11
+nested_resize depth 32 p50_ns 3680800 p95_ns 3901400 p99_ns 4505600 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-14.txt
+cold nodes 10000 elapsed_ns 30322700 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 3824000 p95_ns 4145700 p99_ns 5601400 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 18270200 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1118600 p95_ns 1330200 p99_ns 2157300 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2482800 measure 9 layout 11
+nested_resize depth 32 p50_ns 3635500 p95_ns 3738700 p99_ns 4019600 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-15.txt
+cold nodes 10000 elapsed_ns 29408300 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4070200 p95_ns 4844700 p99_ns 5535000 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 17664500 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1003000 p95_ns 1434500 p99_ns 1847100 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2208400 measure 9 layout 11
+nested_resize depth 32 p50_ns 3712200 p95_ns 3992300 p99_ns 4471800 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-15.txt
+cold nodes 10000 elapsed_ns 32342300 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 3959400 p95_ns 4907600 p99_ns 5837600 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 19219600 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1519100 p95_ns 2331700 p99_ns 2982400 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2876100 measure 9 layout 11
+nested_resize depth 32 p50_ns 3666900 p95_ns 6262700 p99_ns 12675900 measure 124857 layout 5293 shapes 7306
+
+## repeat-baseline-16.txt
+cold nodes 10000 elapsed_ns 31603800 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4249700 p95_ns 4690300 p99_ns 5781100 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 20713900 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1001400 p95_ns 1590400 p99_ns 2720400 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2549300 measure 9 layout 11
+nested_resize depth 32 p50_ns 3694900 p95_ns 3867900 p99_ns 5178100 measure 124857 layout 5293 shapes 7306
+
+## repeat-candidate-16.txt
+cold nodes 10000 elapsed_ns 31759200 retained 10001 measure 0 layout 20001 alloc 70154 bytes 83300853
+warm nodes 10000 p50_ns 4311300 p95_ns 5641800 p99_ns 6713600 measure 0 layout 0 shapes 0 alloc 322 bytes 15577520
+cold nodes 1000 elapsed_ns 18983000 retained 4001 measure 7000 layout 8001 alloc 39170 bytes 30698156
+warm nodes 1000 p50_ns 1200100 p95_ns 1585900 p99_ns 1939400 measure 560 layout 720 shapes 0 alloc 1841 bytes 3955736
+insert elapsed_ns 2243500 measure 9 layout 11
+nested_resize depth 32 p50_ns 3778500 p95_ns 5715900 p99_ns 6619900 measure 124857 layout 5293 shapes 7306

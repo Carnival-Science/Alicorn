@@ -194,6 +194,9 @@ Scroll_Region_Handle :: struct {
 	horizontal_bar_visible: bool,
 }
 
+// source normally resolves to the scroll_region call site. A higher-level
+// container property may override it to keep the same retained owner identity
+// while lowering between Container and Scroll_Region node kinds.
 scroll_region_begin :: proc(
 	ui: ^UI,
 	key: UI_Key = UI_Unkeyed{},
@@ -215,16 +218,28 @@ scroll_region_begin :: proc(
 	focus_visual := Scroll_Focus_Visual.Outline,
 	content_height_auto := false,
 	scrollbar_thumb_role: Style_Extension_Color_Role_ID = 0,
+	source := Source_Site{},
+	content_width_auto := false,
 ) -> Scroll_Region_Handle {
 	rt := ui.runtime
-	resolved_source := resolve_source(Source_Site{}, "scroll_region", loc)
+	resolved_source := resolve_source(source, "scroll_region", loc)
 	resolved_color, paints, _ := resolve_container_color(rt, .Scroll_Region, color)
 	resolved_content_height := content_height
-	if content_height_auto {
-		resolved_content_height = 0
+	resolved_content_width := content_width
+	if content_width_auto && (content_width != 0 || axes == .Vertical) {
+		layout_sizing_report_invalid(rt, "content_width_auto requires a horizontal axis without an explicit width extent", loc)
+		return {}
+	}
+	if content_height_auto || content_width_auto {
+		if content_height_auto { resolved_content_height = 0 }
 		identity := identity_hash_key(current_identity_parent(ui), resolved_source, key, ui.runtime.source_hash_memo)
-		if previous, ok := rt.nodes[identity]; ok && previous.scroll_content_height_auto {
-			resolved_content_height = previous.scroll_content_height
+		if previous, ok := rt.nodes[identity]; ok {
+			if content_height_auto && previous.scroll_content_height_auto {
+				resolved_content_height = previous.scroll_content_height
+			}
+			if content_width_auto && previous.scroll_content_width_auto {
+				resolved_content_width = previous.scroll_content_width
+			}
 		}
 	}
 	resolved_viewport := viewport_height
@@ -242,18 +257,18 @@ scroll_region_begin :: proc(
 		if resolved_width <= 0 { resolved_width = 320 }
 	}
 	outer_height, outer_width := resolved_viewport, resolved_width
-	geometry := scroll_bar_geometry(Rect{0, 0, outer_width, outer_height}, content_width, resolved_content_height, style.padding, axes, scrollbars)
+	geometry := scroll_bar_geometry(Rect{0, 0, outer_width, outer_height}, resolved_content_width, resolved_content_height, style.padding, axes, scrollbars)
 	resolved_viewport = geometry.viewport.h
 	resolved_width = geometry.viewport.w
 	max_scroll := maxf(resolved_content_height-resolved_viewport, 0)
-	max_scroll_x := maxf(content_width-resolved_width, 0)
+	max_scroll_x := maxf(resolved_content_width-resolved_width, 0)
 	id := emit_key(
 		ui, .Scroll_Region, resolved_source, label=label, key=key,
 		style=style, color=resolved_color, paint_background=paints, focusable=focusable,
 		scroll_content_height=resolved_content_height,
 		scroll_viewport_height=resolved_viewport,
 		scroll_line_height=line_height,
-		scroll_content_width=content_width,
+		scroll_content_width=resolved_content_width,
 		scroll_viewport_width=resolved_width,
 		scroll_line_width=line_width,
 		scroll_axes=axes,
@@ -264,6 +279,7 @@ scroll_region_begin :: proc(
 	if last >= 0 && rt.pending[last].kind == .Description && rt.pending[last].description.id == id {
 		rt.pending[last].description.scrollbar_policy = scrollbars
 		rt.pending[last].description.scroll_content_height_auto = content_height_auto
+		rt.pending[last].description.scroll_content_width_auto = content_width_auto
 		rt.pending[last].description.scrollbar_thumb_role = scrollbar_thumb_role
 		if focus_visual != .Outline {
 			if !rt.scroll_focus_visuals_initialized {
@@ -282,19 +298,19 @@ scroll_region_begin :: proc(
 		// An explicit viewport is authoritative (useful for fixed layouts and
 		// resize tests). Grow-based regions pass zero and reuse the last
 		// resolved layout height until the new layout has run.
-		if viewport_height <= 0 && style.height < 0 && !layout_size_is_fit_content(style.height) && previous.bounds.h > 0 {
+		if viewport_height <= 0 && style.height < 0 && previous.bounds.h > 0 {
 			outer_height = previous.bounds.h
 		}
 		if viewport_width <= 0 && style.width < 0 && previous.bounds.w > 0 {
 			outer_width = previous.bounds.w
 		}
-		geometry = scroll_bar_geometry(Rect{0, 0, outer_width, outer_height}, content_width, resolved_content_height, style.padding, axes, scrollbars, previous.scroll_offset_x, previous.scroll_offset_y)
+		geometry = scroll_bar_geometry(Rect{0, 0, outer_width, outer_height}, resolved_content_width, resolved_content_height, style.padding, axes, scrollbars, previous.scroll_offset_x, previous.scroll_offset_y)
 		resolved_viewport = geometry.viewport.h
 		resolved_width = geometry.viewport.w
 		offset_y = clampf(previous.scroll_offset_y, 0, maxf(resolved_content_height-resolved_viewport, 0))
-		offset_x = clampf(previous.scroll_offset_x, 0, maxf(content_width-resolved_width, 0))
+		offset_x = clampf(previous.scroll_offset_x, 0, maxf(resolved_content_width-resolved_width, 0))
 		max_scroll = maxf(resolved_content_height-resolved_viewport, 0)
-		max_scroll_x = maxf(content_width-resolved_width, 0)
+		max_scroll_x = maxf(resolved_content_width-resolved_width, 0)
 	}
 	request_started := false
 	if restore.token != RESTORE_TOKEN_NONE {
@@ -327,7 +343,7 @@ scroll_region_begin :: proc(
 		viewport_height=resolved_viewport,
 		viewport_width=resolved_width,
 		content_height=content_height,
-		content_width=content_width,
+		content_width=resolved_content_width,
 		max_scroll_y=max_scroll,
 		max_scroll_x=max_scroll_x,
 		vertical_bar_visible=geometry.vertical_visible,

@@ -27,33 +27,19 @@ open source.
 
 ## Getting started
 
-The smallest Alicorn application is direct code. State lives in your struct, and
-one procedure describes the interface:
+[Run the counter](docs/getting-started.md) and click **Count: 0**.
+You own the count. Alicorn remembers the button as its label changes.
 
 ```odin
-import ui "alicorn:ui"
-
-App :: struct { saved: bool }
-
-render :: proc(app: ^App, ctx: ^ui.UI) {
-	if ui.column(ctx, padding=24, gap=12) {
-		ui.text(ctx, "Hello, Alicorn")
-		if ui.button(ctx, "Save") { app.saved = true }
-	}
-}
-
-main :: proc() {
-	app := App{}
-	ui.run(&app, render, title="Alicorn", width=720, height=480)
+if ui.button(ctx, fmt.tprintf("Count: %d", app.count)) {
+	app.count += 1
 }
 ```
 
-`ui` lowers into the same retained Runtime as the lower-level API; it adds no
-application state store and no second widget tree. Application developers
-should follow [Getting Started](docs/getting-started.md), which covers a pinned
-clone and the reduced source archive.
-Contributors working on Alicorn itself should follow the
-[Development guide](docs/development.md).
+See the [complete app](examples/01_hello/main.odin) and
+[the test that clicks it](examples/01_hello/main_test.odin).
+
+Working on Alicorn itself? See the [development guide](docs/development.md).
 
 ## What it provides
 
