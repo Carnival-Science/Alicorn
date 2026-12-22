@@ -930,17 +930,28 @@ run_theme_update :: proc(rt: ^alicorn.Runtime, app: ^Fixture) -> Sample {
 	app.theme = theme_variant(1)
 	result := alicorn.style_theme_replace(rt, app.theme_id, app.theme)
 	require(result == .Replaced, fmt.tprintf("theme replacement must be accepted (result=%v id=%d themes=%d)", result, u32(app.theme_id), len(rt.style_themes)))
-	require(!rt.invalidated, "paint-only theme replacement must not request application description")
+	// Cached regions may have resolved theme values during description.
+	require(rt.invalidated == (app.mode != .Root), "only cached regions require theme re-description")
 	api_ns := now_ns(start)
+	describe_ns: i64
 	frame_start := time.now()
-	presentation, ready := alicorn.begin_presentation_frame(rt)
-	require(ready, "theme replacement must request a retained presentation frame")
-	alicorn.end_presentation_frame(&presentation)
+	if rt.invalidated {
+		ui, ready := alicorn.begin_frame(rt)
+		require(ready, "cached theme consumers must describe")
+		describe_app(&ui, app)
+		describe_ns = now_ns(frame_start)
+		frame_start = time.now()
+		alicorn.end_frame(&ui)
+	} else {
+		presentation, ready := alicorn.begin_presentation_frame(rt)
+		require(ready, "theme replacement must request a retained presentation frame")
+		alicorn.end_presentation_frame(&presentation)
+	}
 	frame_ns := now_ns(frame_start)
 	after_stats := alicorn.frame_stats_snapshot(rt)
 	return Sample{
 		api_ns=api_ns,
-		describe_ns=0,
+		describe_ns=describe_ns,
 		frame_ns=frame_ns,
 		work=work_delta(before_stats, after_stats),
 		alloc=alloc_delta(before_alloc, alloc_snapshot(rt.allocation_stats)),
@@ -1377,8 +1388,8 @@ check_scene :: proc(scenario: Scenario, result: ^Scene_Result, app: ^Fixture) {
 			expect(work.reconcile_nodes <= n+32, name, mode_name(mode), app.n, "reconcile bounded", work.reconcile_nodes, n+32)
 		}
 	case .Theme_Change:
-		expect(work.descriptions_emitted == 0, name, mode_name(mode), app.n, "emit", work.descriptions_emitted, 0)
-		expect(work.reconcile_nodes == 0, name, mode_name(mode), app.n, "reconcile", work.reconcile_nodes, 0)
+		expect((work.descriptions_emitted == 0) == (mode == .Root), name, mode_name(mode), app.n, "emit", work.descriptions_emitted, 0)
+		expect((work.reconcile_nodes == 0) == (mode == .Root), name, mode_name(mode), app.n, "reconcile", work.reconcile_nodes, 0)
 		expect(work.layout_nodes == 0, name, mode_name(mode), app.n, "layout", work.layout_nodes, 0)
 		expect(work.paint_nodes > 0, name, mode_name(mode), app.n, "paint visits", work.paint_nodes, 1)
 	case .Destroy, .Virtual_Scroll:

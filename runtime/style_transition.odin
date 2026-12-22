@@ -1088,7 +1088,7 @@ style_transition_owner_cancel :: proc(rt: ^Runtime, owner: Node_ID) {
 	if style.translation_motion_owned { state.has_translation = false; state.translation_active = false; state.presented_translation = [2]f32{} }
 	rt.motion_owners[owner] = state
 	style_transition_owner_storage_release(rt, owner)
-	if visible_change { motion_request_presentation(rt, "button style transition owner cancelled") }
+	if visible_change { motion_request_presentation(rt, "button style transition owner cancelled", owner) }
 }
 
 style_transition_request_owner_paint :: proc(rt: ^Runtime, owner: Node_ID) {

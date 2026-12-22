@@ -37,16 +37,13 @@ tooltip_source_at :: proc(rt: ^Runtime, hit: Node_ID) -> Node_ID {
 
 tooltip_remove_display_commands :: proc(rt: ^Runtime) {
 	if rt == nil || rt.transient_overlay_kind != .Tooltip { return }
-	write_index := 0
-	for read_index := 0; read_index < len(rt.display_target); read_index += 1 {
-		command := rt.display_target[read_index]
-		if command.owner == Node_ID(0) { continue }
-		rt.display_target[write_index] = command
-		write_index += 1
+	// Tooltip commands are the final ownerless run in both mirrors.
+	for len(rt.display_target) > 0 && rt.display_target[len(rt.display_target)-1].owner == 0 {
+		_ = pop(&rt.display_target)
+		_ = pop(&rt.display)
 	}
-	for len(rt.display_target) > write_index { _ = pop(&rt.display_target) }
 	rt.transient_overlay_kind = .None
-	rt.composition_rebuild = true
+	if rt.lighting_marker_present { rt.composition_rebuild = true }
 }
 
 tooltip_dismiss :: proc(rt: ^Runtime) {
@@ -121,7 +118,7 @@ tooltip_advance :: proc(rt: ^Runtime, now_ns: u64) -> bool {
 	rt.tooltip.run_generation = paint_next_resource_generation(rt)
 	rt.tooltip.visible = true
 	rt.tooltip.deadline_ns = 0
-	rt.composition_rebuild = true
+	if rt.lighting_marker_present { rt.composition_rebuild = true }
 	request_presentation(rt, "tooltip delay elapsed")
 	return true
 }

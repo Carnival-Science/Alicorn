@@ -357,16 +357,6 @@ compose_owned_command_run :: proc(rt: ^Runtime, commands: []Paint_Command, start
 	return count
 }
 
-// paint_commands_have_backdrop_effect reports whether a retained paint list
-// contains a backdrop boundary. Until the range splice can reason about the
-// compositor's captured prefix, any live boundary disables it.
-paint_commands_have_backdrop_effect :: proc(commands: []Paint_Command) -> bool {
-	for command in commands {
-		if paint_command_is_backdrop_effect(command) { return true }
-	}
-	return false
-}
-
 // paint_sparse_inherited_is_neutral reports whether the node receives no
 // translation, opacity, clip or motion surface from its ancestors (and none
 // from its own motion state). A count-changing repaint shifts command roles, so
@@ -473,17 +463,13 @@ paint_sparse_fixup_display_indices :: proc(rt: ^Runtime, boundary, length, delta
 // rebuild_display.
 paint_sparse_finalize_range :: proc(rt: ^Runtime, node: ^Node) -> bool {
 	if rt == nil || node == nil { return false }
-	// Transient overlays (drag preview, tooltip) are appended after every
-	// top-level tree and re-appended by rebuild_display. Their commands have no
-	// owner node and are not part of the tree tail, so a splice must not move
-	// them; the full rebuild handles any frame in which they are present.
-	if rt.composition_rebuild || rt.transient_overlay_kind != .None || rt.drag.phase == .Dragging ||
-		rt.tooltip.visible { return false }
-	// A backdrop marker anywhere in the retained display captures a prefix for
-	// the effects compositor. Keep the full rebuild until range edits can
-	// update that prefix. A published lighting-group marker owns the same
-	// prefix-capture contract.
-	if rt.retained_backdrop_effect_nodes != 0 || rt.lighting_marker_present { return false }
+	// Tooltip tails are detached before splicing. Drag previews duplicate
+	// source commands and still require re-composition.
+	if rt.composition_rebuild || rt.transient_overlay_kind != .None || rt.drag.phase == .Dragging { return false }
+	// Backdrop markers are ordinary commands. Renderer prefix hashes read
+	// the current ordered stream, including any earlier splices. Lighting
+	// inserts an external marker with its own publication protocol.
+	if rt.lighting_marker_present { return false }
 	if node.kind == .Scroll_Region { return false }
 	if len(rt.display) != len(rt.display_target) { return false }
 	part_visible := visual_part_is_visible(rt, node.id)
@@ -531,6 +517,12 @@ paint_sparse_finalize_range :: proc(rt: ^Runtime, node: ^Node) -> bool {
 				inherited.clip_follow, inherited.stationary_clip, inherited.translated_clip)
 			existing := rt.display_target[start+offset]
 			effect_layer := composed.issue248_effect_layer_index > 0
+			// A leaf label's local text clip moves with its bounds on a
+			// keyed reorder. No descendant can inherit that command clip.
+			if len(node.children) == 0 && !node.style.clip && composed.bounds != existing.bounds &&
+				paint_command_is_text(composed) && paint_command_is_text(existing) {
+				existing.clip = composed.clip
+			}
 			if !compose_presentation_fields_match(composed, existing) ||
 				(node.style.clip && !effect_layer && composed.bounds != existing.bounds) {
 				return false
@@ -622,8 +614,43 @@ compose_subtree :: proc(
 	presentation.opacity *= drag_source_opacity(rt, node.id)
 	clip_follow := inherited_clip_follow || presentation.clip_policy == .Follow_Visual
 
-	node.display_index = -1
-	if part_visible {
+	compose_presented_subtree(rt, node, part_visible, presentation, clip_follow, stationary_clip, translated_clip, false)
+}
+
+compose_presented_subtree :: proc(
+	rt: ^Runtime, node: ^Node, part_visible: bool, presentation: Motion_Composition_Values,
+	clip_follow: bool, stationary_clip, translated_clip: Rect, in_place: bool,
+) {
+	if in_place {
+		// Scroll chrome is a second, non-contiguous run after the children.
+		if !part_visible || node.kind == .Scroll_Region || !node.active || !node.present {
+			rt.composition_rebuild = true
+			return
+		}
+		start := node.display_index
+		if len(node.paint) > 0 {
+			if start < 0 || start+len(node.paint) > len(rt.display_target) ||
+				compose_owned_command_run(rt, rt.display_target[:], start, node.id) != len(node.paint) {
+				rt.composition_rebuild = true
+				return
+			}
+			for cached, offset in node.paint {
+				command := compose_paint_command_presentation(cached, presentation, clip_follow, stationary_clip, translated_clip)
+				if !layout_finalize_display_slot(rt, node.id, start+offset, command) {
+					rt.composition_rebuild = true
+					return
+				}
+				rt.stats.composition_nodes_visited += 1
+				rt.stats.stage_visits[.Composite] += 1
+			}
+		} else if start >= 0 {
+			rt.composition_rebuild = true
+			return
+		}
+	} else {
+		node.display_index = -1
+	}
+	if !in_place && part_visible {
 		for cached_command in node.paint {
 			command := compose_paint_command_presentation(cached_command, presentation,
 				clip_follow, stationary_clip, translated_clip)
@@ -646,9 +673,17 @@ compose_subtree :: proc(
 		}
 	}
 	for child in node.children {
+		if in_place {
+			next := motion_compose_subtree(rt, child, presentation.translation, presentation.opacity)
+			compose_presented_subtree(rt, rt.nodes[child], visual_part_is_visible(rt, child), next,
+				clip_follow || next.clip_policy == .Follow_Visual, child_stationary_clip, child_translated_clip, true)
+			if rt.composition_rebuild { return }
+			continue
+		}
 		compose_subtree(rt, child, presentation.translation, presentation.opacity,
 			child_stationary_clip, child_translated_clip, clip_follow)
 	}
+	if in_place { return }
 	// Scrollbars are local retained chrome: they paint above their scroll
 	// region's descendants, but remain below later siblings and top-level
 	// overlays such as modal command palettes.
@@ -698,6 +733,10 @@ append_visual_row_background :: proc(rt: ^Runtime, row: ^Node) {
 
 update_paint :: proc(rt: ^Runtime) {
 	paint_mark := perf_mark_begin()
+	if rt.transient_overlay_kind == .Tooltip { tooltip_remove_display_commands(rt) }
+	when #config(ALICORN_FORCE_FULL_DISPLAY, false) {
+		rt.composition_rebuild = true
+	}
 	issue248_effects_enabled := rt.issue248_surface_effects != nil
 	semantic_surface_refresh_top_edge_gaps(rt)
 	// A sparse range splice walks the changed node's ancestor chain and
@@ -725,7 +764,6 @@ update_paint :: proc(rt: ^Runtime) {
 		rt.stats.stage_visits[.Paint] += 1
 		paint_count_before := len(node.paint)
 		if dirty_has(node.dirty, .Paint) || len(node.paint) == 0 {
-			had_backdrop_effect := paint_commands_have_backdrop_effect(node.paint[:])
 			field_style := Text_Field_Resolved_Style{}
 			checkbox_style := Checkbox_Resolved_Style{}
 			slider_style := Slider_Resolved_Style{}
@@ -1173,11 +1211,6 @@ update_paint :: proc(rt: ^Runtime) {
 			}
 			rt.stats.paint_updates += 1
 			frontier_note_changed(rt, .Paint, id)
-			has_backdrop_effect := paint_commands_have_backdrop_effect(node.paint[:])
-			if has_backdrop_effect != had_backdrop_effect {
-				if has_backdrop_effect { rt.retained_backdrop_effect_nodes += 1 }
-				else if rt.retained_backdrop_effect_nodes > 0 { rt.retained_backdrop_effect_nodes -= 1 }
-			}
 			dirty_set(&node.dirty, .Composite, true)
 			record_trace(rt, .Paint, id, node.last_reason)
 		}
@@ -1209,10 +1242,50 @@ update_paint :: proc(rt: ^Runtime) {
 	}
 	clear(&rt.paint_queue)
 	perf_add_mark(rt, .Paint, paint_mark)
+	if len(rt.motion_composition_roots) > 0 {
+		mark := perf_mark_begin()
+		if rt.transient_overlay_kind != .None || rt.drag.phase == .Dragging || rt.lighting_marker_present {
+			rt.composition_rebuild = true
+		}
+		// Sampled ancestors already cover their descendants. Only build a
+		// temporary membership set when multiple roots were requested.
+		queued: map[Node_ID]bool
+		if len(rt.motion_composition_roots) > 1 && !rt.composition_rebuild {
+			queued = make(map[Node_ID]bool, allocator=rt.scratch_allocator)
+			for id in rt.motion_composition_roots { queued[id] = true }
+		}
+		defer { if queued != nil { delete(queued) } }
+		for id in rt.motion_composition_roots {
+			if rt.composition_rebuild { break }
+			if queued != nil {
+				if !queued[id] { continue }
+				queued[id] = false
+				covered := false
+				for n := rt.nodes[id]; n != nil && n.parent != 0; n = rt.nodes[n.parent] {
+					if _, found := queued[n.parent]; found { covered = true; break }
+				}
+				if covered { continue }
+			}
+			inherited := compose_inherited_presentation(rt, id)
+			if !inherited.valid { rt.composition_rebuild = true; break }
+			compose_presented_subtree(rt, rt.nodes[id], true, inherited.presentation, inherited.clip_follow,
+				inherited.stationary_clip, inherited.translated_clip, true)
+		}
+		clear(&rt.motion_composition_roots)
+		perf_add_mark(rt, .Composition, mark)
+	}
 	if rt.composition_rebuild {
 		compose_mark := perf_mark_begin()
 		rebuild_display(rt)
 		perf_add_mark(rt, .Composition, compose_mark)
+	}
+	if rt.tooltip.visible && rt.transient_overlay_kind == .None {
+		start := len(rt.display_target)
+		append_tooltip_overlay(rt)
+		for command in rt.display_target[start:] {
+			append(&rt.display, layout_finalize_paint_command(command, rt.presentation_scale_x, rt.presentation_scale_y))
+			rt.stats.display_commands_finalized += 1
+		}
 	}
 	if issue248_effects_enabled { issue248_surface_effect_finalize_paint(rt) }
 	// The optional lighting boundary is a paint-stream product: it is placed

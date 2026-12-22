@@ -2564,6 +2564,7 @@ Runtime :: struct {
 	interaction_consumption_sequence: u64,
 	paint_queue: [dynamic]Node_ID,
 	composition_rebuild: bool,
+	motion_composition_roots: [dynamic]Node_ID,
 	invalidated: bool,
 	layout_pending: bool,
 	// presentation_pending means retained interaction/presentation work is
@@ -2626,11 +2627,6 @@ Runtime :: struct {
 	// Multi-stop gradient definitions are interned and allocated only for
 	// opted-in research surfaces; ordinary flat surfaces keep this nil.
 	issue248_gradients: ^Issue248_Gradient_State,
-	// Number of retained nodes whose paint list contains a backdrop-effect
-	// boundary. Sparse display range finalization is disabled while any live
-	// boundary exists; the effects compositor captures a prefix of the display
-	// list that this milestone does not update incrementally.
-	retained_backdrop_effect_nodes: int,
 	// Number of retained nodes with adaptive_alternative set. Maintained by
 	// copy_node_description and retire_subtree. While it is zero no node can
 	// have an alternative ancestor, so the per-node ancestor walks in adaptive

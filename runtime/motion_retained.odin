@@ -384,7 +384,7 @@ motion_surface_color_cancel :: proc(rt: ^Runtime, owner: Node_ID, reason: string
 	state.surface_color = Motion_Color_Response{}
 	state.presented_surface_color = Color{}
 	rt.motion_owners[owner] = state
-	motion_request_presentation(rt, reason)
+	motion_request_presentation(rt, reason, owner)
 }
 
 // A semantic fill can be removed or replaced by a gradient while a color
@@ -412,7 +412,7 @@ motion_owner_snap_reparented :: proc(rt: ^Runtime, owner: Node_ID) {
 		style_transition_visible_change(style_transition_owner_value(state))
 	style_transition_owner_storage_release(rt, owner)
 	delete_key(&rt.motion_owners, owner)
-	if visible_change { motion_request_presentation(rt, "retained motion owner reparented") }
+	if visible_change { motion_request_presentation(rt, "retained motion owner reparented", owner) }
 }
 
 motion_diagnostics_ensure :: proc(rt: ^Runtime) -> ^Motion_Diagnostics {
@@ -896,7 +896,19 @@ motion_owner_is_current :: proc(rt: ^Runtime, handle: Motion_Owner_Handle) -> bo
 	return node_found && node != nil && node.active
 }
 
-motion_request_presentation :: proc(rt: ^Runtime, reason: string) {
+// A request may coalesce several samples before the next presentation.
+motion_queue_composition :: proc(rt: ^Runtime, owner: Node_ID) {
+	if rt.composition_rebuild { return }
+	if rt.motion_composition_roots == nil {
+		rt.motion_composition_roots = make([dynamic]Node_ID, 0, 4, rt.persistent_allocator)
+	}
+	roots := rt.motion_composition_roots[:]
+	if len(roots) == 0 || roots[len(roots)-1] != owner {
+		append(&rt.motion_composition_roots, owner)
+	}
+}
+
+motion_request_presentation :: proc(rt: ^Runtime, reason: string, owner: Node_ID = 0) {
 	diagnostics := motion_diagnostics_ensure(rt)
 	if diagnostics != nil {
 		diagnostics.stats.presentation_requests += 1
@@ -904,7 +916,7 @@ motion_request_presentation :: proc(rt: ^Runtime, reason: string) {
 	}
 	rt.presentation_pending = true
 	rt.motion_frame_pending = true
-	rt.composition_rebuild = true
+	if owner != 0 { motion_queue_composition(rt, owner) }
 	when APP_MUTATION_DIAGNOSTICS_ENABLED {
 		application_mutation_note_request(rt, .Presentation)
 	}
@@ -1145,7 +1157,7 @@ motion_target_opacity :: proc(
 	}
 	rt.motion_owners[handle.node] = state
 	style_transition_explicit_motion_relinquish(rt, handle.node, .Opacity)
-	motion_request_presentation(rt, "retained motion opacity target changed")
+	motion_request_presentation(rt, "retained motion opacity target changed", handle.node)
 	if record_diagnostics {
 		kind: Motion_Diagnostic_Kind = .Target_Declared
 		if before.has_opacity { kind = .Retarget }
@@ -1245,7 +1257,7 @@ motion_target_surface_color :: proc(
 	}
 	rt.motion_owners[handle.node] = state
 	style_transition_explicit_motion_relinquish(rt, handle.node, .Surface)
-	motion_request_presentation(rt, "retained semantic surface color target changed")
+	motion_request_presentation(rt, "retained semantic surface color target changed", handle.node)
 	if record_diagnostics {
 		kind: Motion_Diagnostic_Kind = .Target_Declared
 		if before.has_surface_color { kind = .Retarget }
@@ -1340,7 +1352,7 @@ motion_target_translation :: proc(
 	if !state.translation_active { _ = motion_continuity_conclude(&state) }
 	rt.motion_owners[handle.node] = state
 	style_transition_explicit_motion_relinquish(rt, handle.node, .Translation)
-	motion_request_presentation(rt, "retained motion translation target changed")
+	motion_request_presentation(rt, "retained motion translation target changed", handle.node)
 	if record_diagnostics {
 		kind: Motion_Diagnostic_Kind = .Target_Declared
 		if before.has_translation { kind = .Retarget }
@@ -1513,7 +1525,7 @@ motion_apply_intent :: proc(
 		motion_diagnostic_record(rt, .Unchanged_Target, owner, source=event_source, cause=cause, coalesce=true)
 	}
 	if clip_policy_changed && !translation_changed && !opacity_changed && !color_changed {
-		motion_request_presentation(rt, "motion clip policy changed")
+		motion_request_presentation(rt, "motion clip policy changed", owner)
 	}
 	if intent == .Reveal && ((!before.has_translation && target.has_translation) || (!before.has_opacity && target.has_opacity) ||
 		(!before.has_surface_color && target.has_surface_color)) {
@@ -1710,6 +1722,7 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 			}
 		}
 		if changed {
+			motion_queue_composition(rt, owner)
 			result.changed_owners += 1
 			presentation_output_mark_node_dirty(rt, owner)
 		}
@@ -1857,7 +1870,10 @@ motion_snap_unestablished :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_
 				released_count += 1
 			}
 		}
-		if changed { result.changed_owners += 1 }
+		if changed {
+			motion_queue_composition(rt, owner)
+			result.changed_owners += 1
+		}
 	}
 	for owner in released[:released_count] { delete_key(&rt.motion_owners, owner) }
 	if result.changed_owners > 0 {
@@ -1901,7 +1917,7 @@ motion_owner_release :: proc(rt: ^Runtime, handle: Motion_Owner_Handle, loc := #
 	style_transition_owner_storage_release(rt, handle.node)
 	motion_diagnostic_record(rt, .Release, handle.node, source=source, cause=trace_current_cause(rt))
 	delete_key(&rt.motion_owners, handle.node)
-	if visible_change { motion_request_presentation(rt, "retained motion owner released") }
+	if visible_change { motion_request_presentation(rt, "retained motion owner released", handle.node) }
 	return .Ok
 }
 

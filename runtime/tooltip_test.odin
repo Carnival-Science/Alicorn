@@ -32,6 +32,7 @@ test_tooltip_hover_delay_presentation_and_true_idle :: proc(t: ^testing.T) {
 	testing.expect(t, tooltip_next_deadline(&rt) == 501_000_000, "the native host should be able to wait until the one-shot deadline")
 	testing.expect(t, !tooltip_advance(&rt, 500_999_999) && !rt.tooltip.visible,
 		"the tooltip must remain hidden until its full delay elapses")
+	passes := rt.stats.display_finalization_full_passes
 	testing.expect(t, tooltip_advance(&rt, 501_000_000) && rt.tooltip.visible,
 		"the tooltip should become visible when the timer expires")
 	testing.expect(t, rt.focused == original_focus, "showing a tooltip must not take keyboard focus")
@@ -40,6 +41,8 @@ test_tooltip_hover_delay_presentation_and_true_idle :: proc(t: ^testing.T) {
 	ui, ready := begin_presentation_frame(&rt)
 	testing.expect(t, ready, "showing a tooltip should request one retained presentation")
 	if ready { end_presentation_frame(&ui) }
+	testing.expect(t, rt.stats.display_finalization_full_passes == passes)
+	_ = sparse_display_assert_matches_full(t, &rt, "tooltip appended")
 	background_found := false
 	background_bounds := Rect{}
 	text_found := false
@@ -63,10 +66,13 @@ test_tooltip_hover_delay_presentation_and_true_idle :: proc(t: ^testing.T) {
 	testing.expect(t, rt.focused == original_focus && !rt.invalidated && !presentation_needs_frame(&rt),
 		"settling the shown tooltip must preserve focus and return presentation to idle")
 
+	passes = rt.stats.display_finalization_full_passes
 	tooltip_dismiss(&rt)
 	ui, ready = begin_presentation_frame(&rt)
 	testing.expect(t, ready, "dismissing a visible tooltip should request one retained repaint")
 	if ready { end_presentation_frame(&ui) }
+	testing.expect(t, rt.stats.display_finalization_full_passes == passes)
+	_ = sparse_display_assert_matches_full(t, &rt, "tooltip dismissed")
 	for command in rt.display { testing.expect(t, command.owner != Node_ID(0), "dismissed tooltip commands must be removed before releasing their shaped text") }
 	testing.expect(t, rt.tooltip.target == 0 && tooltip_next_deadline(&rt) == 0 &&
 		!rt.invalidated && !presentation_needs_frame(&rt),

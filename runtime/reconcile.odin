@@ -1191,9 +1191,6 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 	delete_key(&rt.nodes, id)
 	// Paint commands contain only inline values and generation-checked resource
 	// handles. Their referenced runs and span storage are owned by the node.
-	if paint_commands_have_backdrop_effect(node.paint[:]) && rt.retained_backdrop_effect_nodes > 0 {
-		rt.retained_backdrop_effect_nodes -= 1
-	}
 	if node.adaptive_alternative && rt.retained_adaptive_alternative_nodes > 0 {
 		rt.retained_adaptive_alternative_nodes -= 1
 	}
@@ -1224,14 +1221,14 @@ append_order_subtree :: proc(rt: ^Runtime, id: Node_ID) {
 	}
 }
 
-rebuild_order :: proc(rt: ^Runtime) {
+rebuild_order :: proc(rt: ^Runtime, display_order_valid: bool) {
 	clear(&rt.order)
 	rt.stats.global_work_by_reason[.Semantic_Order_Rebuild] += 1
 	for id in rt.top_level {
 		append_order_subtree(rt, id)
 	}
 	rt.stats.adjacency_rebuilds += 1
-	rt.composition_rebuild = true
+	if !display_order_valid { rt.composition_rebuild = true }
 }
 
 reconcile :: proc(rt: ^Runtime) {
@@ -1460,10 +1457,12 @@ reconcile :: proc(rt: ^Runtime) {
 	structure_mark := perf_mark_begin()
 
 	structure_changed := false
+	display_order_valid := len(rt.order) > 0 && !rt.composition_rebuild
 	if !structure_match {
 		desired_roots: []Node_ID
 		if root_index, exists := bucket_indices[0]; exists { desired_roots = buckets[root_index].children[:] }
 		if !same_children(rt.top_level[:], desired_roots) {
+			display_order_valid = display_order_valid && display_permute_siblings(rt, rt.top_level[:], desired_roots)
 			for id in rt.top_level {
 				if !desired[id] { retire_subtree(rt, id, desired) }
 			}
@@ -1486,6 +1485,7 @@ reconcile :: proc(rt: ^Runtime) {
 			wanted: []Node_ID
 			if index, exists := bucket_indices[parent_id]; exists { wanted = buckets[index].children[:] }
 			if !same_children(parent.children[:], wanted) {
+				display_order_valid = display_order_valid && display_permute_siblings(rt, parent.children[:], wanted)
 				for old_child in parent.children {
 					if !desired[old_child] { retire_subtree(rt, old_child, desired) }
 				}
@@ -1522,7 +1522,7 @@ reconcile :: proc(rt: ^Runtime) {
 	if desired != nil { delete(desired) }
 
 	if structure_changed || len(rt.order) == 0 {
-		rebuild_order(rt)
+		rebuild_order(rt, display_order_valid)
 	}
 	perf_add_mark(rt, .Structure_Diff, structure_mark)
 
@@ -1787,6 +1787,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	delete(rt.adaptive_description_scopes)
 	delete(rt.layout_roots)
 	delete(rt.layout_visit_probe)
+	delete(rt.motion_composition_roots)
 	delete(rt.paint_queue)
 	when APP_MUTATION_DIAGNOSTICS_ENABLED {
 		for entry in rt.application_mutation_tracking.entries {

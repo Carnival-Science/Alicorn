@@ -275,7 +275,7 @@ motion_continuity_displace :: proc(rt: ^Runtime, child: ^Node, delta: [2]f32, so
 	} else {
 		rt.motion_owners[child.id] = owner
 	}
-	motion_request_presentation(rt, "layout continuity displaced a moved child")
+	motion_request_presentation(rt, "layout continuity displaced a moved child", child.id)
 	motion_diagnostic_record(rt, .Continuity_Shift, child.id, source=source, cause=cause,
 		detail_value=Motion_Vector2{f64(delta[0]), f64(delta[1])})
 }
@@ -330,5 +330,5 @@ motion_continuity_snap :: proc(
 	} else {
 		rt.motion_owners[id] = owner
 	}
-	motion_request_presentation(rt, "layout continuity snapped to target")
+	motion_request_presentation(rt, "layout continuity snapped to target", id)
 }

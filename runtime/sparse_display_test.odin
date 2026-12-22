@@ -2,6 +2,7 @@
 package alicorn
 
 import "core:fmt"
+import "core:mem"
 import "core:testing"
 import "core:time"
 
@@ -25,6 +26,7 @@ Sparse_Display_State :: struct {
 	checked:       bool,
 	show_checkbox: bool,
 	show_backdrop: bool,
+	swap_rows: bool,
 	theme_variant: int,
 	theme_id:      Style_Theme_ID,
 }
@@ -62,7 +64,8 @@ sparse_display_describe :: proc(rt: ^Runtime, state: ^Sparse_Display_State, coun
 	container_begin(&ui, .Root, label="sparse-display-root", key=key_string("sparse-display-root"),
 		style=root_style)
 	scope := style_environment_push(&ui, Style_Environment{theme=state.theme_id})
-	for index in 0..<count {
+	for position in 0..<count {
+		index := 1-position if state.swap_rows && position < 2 else position
 		row_style := layout_style(.Row, width=520, height=32, gap=4)
 		row_color := Color{0.10, 0.12, 0.16, 1}
 		if !state.row_background[index] { row_color = NO_BACKGROUND_COLOR }
@@ -123,7 +126,7 @@ sparse_display_next_random :: proc(state: ^u64) -> u64 {
 // paint commands, including payloads. The retained locality helpers only cover
 // surfaces and text; sparse finalization also moves icons and effect markers.
 sparse_display_commands_match :: proc(a, b: Paint_Command) -> bool {
-	if a.owner != b.owner || a.bounds != b.bounds || a.clip != b.clip || a.opacity != b.opacity ||
+	if a.issue248_effect_layer_index != b.issue248_effect_layer_index || a.owner != b.owner || a.bounds != b.bounds || a.clip != b.clip || a.opacity != b.opacity ||
 		a.translation != b.translation || a.stroke_placement != b.stroke_placement ||
 		a.semantic_surface_gradient != b.semantic_surface_gradient ||
 		a.semantic_surface_fill != b.semantic_surface_fill {
@@ -208,6 +211,10 @@ sparse_display_assert_matches_full :: proc(t: ^testing.T, rt: ^Runtime, label: s
 		}
 	}
 	if matches {
+		matches = mem.compare(mem.slice_to_bytes(incremental_display), mem.slice_to_bytes(rt.display[:])) == 0 &&
+			mem.compare(mem.slice_to_bytes(incremental_target), mem.slice_to_bytes(rt.display_target[:])) == 0
+	}
+	if matches {
 		for id, index in indices {
 			node, ok := rt.nodes[id]
 			if !ok || node == nil { continue }
@@ -287,16 +294,25 @@ Sparse_Display_Op :: enum {
 	Focus,
 	Checkbox,
 	Row_Background,
+	Swap,
+	Translate,
 	Forced_Full,
 }
 
 @(test)
 test_sparse_randomized_updates_match_full_finalization :: proc(t: ^testing.T) {
+	for seed in ([?]u64{0x5eed_0228, 0x106, 0x228, 0x190}) {
+		sparse_display_random_replay(t, seed)
+	}
+}
+
+sparse_display_random_replay :: proc(t: ^testing.T, seed: u64) {
 	rt := new_runtime(Rect{0, 0, 560, 420})
 	defer destroy_runtime(&rt)
 	state: Sparse_Display_State
 	sparse_display_state_init(&rt, &state)
 	state.show_checkbox = true
+	state.show_backdrop = seed != 0x5eed_0228
 	sparse_display_describe(&rt, &state)
 	buttons: [SPARSE_DISPLAY_ROWS]Node_ID
 	count := sparse_display_buttons(&rt, buttons[:])
@@ -305,7 +321,9 @@ test_sparse_randomized_updates_match_full_finalization :: proc(t: ^testing.T) {
 		return
 	}
 
-	seed: u64 = 0x5eed_0228
+	handle, status := motion_owner_begin(&rt, rt.nodes[buttons[0]].parent)
+	testing.expect(t, status == .Ok)
+	config := Motion_Config{omega=12, position_tolerance=0.001, velocity_tolerance=0.001}
 	random := seed
 	ops := 120
 	sparse_ops := 0
@@ -360,13 +378,21 @@ test_sparse_randomized_updates_match_full_finalization :: proc(t: ^testing.T) {
 			state.row_background[row] = !state.row_background[row]
 			sparse_display_describe(&rt, &state)
 			sparse_ops += 1
+		case .Swap:
+			state.swap_rows = !state.swap_rows
+			sparse_display_describe(&rt, &state)
+			sparse_ops += 1
+		case .Translate:
+			target := Motion_Vector2{f64(op_index%7)+0.25, -6}
+			testing.expect(t, motion_target_translation(&rt, handle, target, config, .Snap, Motion_Time(op_index)) == .Ok)
+			_ = sparse_display_flush_presentation(&rt)
+			sparse_ops += 1
 		case .Forced_Full:
 			layout_finalize_display(&rt, .Display_Structure_Rebuild)
-			continue
 		}
 		// Any op that fell back to a full rebuild is still required to match;
 		// the oracle below is the authority for both paths.
-		_ = sparse_display_assert_matches_full(t, &rt, fmt.tprintf("seed=%#x op=%d kind=%v", seed, op_index, kind))
+		if !sparse_display_assert_matches_full(t, &rt, fmt.tprintf("seed=%#x prefix=%d kind=%v", seed, op_index+1, kind)) { return }
 	}
 	testing.expectf(t, sparse_ops > ops/2, "randomized sequence should exercise retained updates (%d/%d)", sparse_ops, ops)
 }
@@ -749,15 +775,13 @@ test_sparse_display_falls_back_when_ancestor_clip_changes :: proc(t: ^testing.T)
 }
 
 @(test)
-test_sparse_display_falls_back_while_a_backdrop_boundary_exists :: proc(t: ^testing.T) {
+test_sparse_display_splices_before_a_backdrop_boundary :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 560, 420})
 	defer destroy_runtime(&rt)
 	state: Sparse_Display_State
 	sparse_display_state_init(&rt, &state)
 	state.show_backdrop = true
 	sparse_display_describe(&rt, &state)
-	testing.expect(t, rt.retained_backdrop_effect_nodes == 1,
-		"the retained backdrop boundary must be tracked")
 	buttons: [SPARSE_DISPLAY_ROWS]Node_ID
 	_ = sparse_display_buttons(&rt, buttons[:])
 	full_passes := rt.stats.display_finalization_full_passes
@@ -765,16 +789,13 @@ test_sparse_display_falls_back_while_a_backdrop_boundary_exists :: proc(t: ^test
 	_ = process_pointer(&rt, Pointer_Event{kind=.Move,
 		x=button.bounds.x+button.bounds.w*0.5, y=button.bounds.y+button.bounds.h*0.5, button=0})
 	_ = sparse_display_flush_presentation(&rt)
-	testing.expect(t, rt.stats.display_finalization_full_passes == full_passes+1,
-		"a live backdrop boundary must keep sparse range finalization off")
+	testing.expect(t, rt.stats.display_finalization_full_passes == full_passes,
+		"a live backdrop marker must preserve sparse prefix updates")
 	_ = sparse_display_assert_matches_full(t, &rt, "hover with backdrop boundary")
 
-	// Removing the boundary returns the counter to zero, so the sparse path is
-	// available again.
 	state.show_backdrop = false
 	sparse_display_describe(&rt, &state)
-	testing.expect(t, rt.retained_backdrop_effect_nodes == 0,
-		"retiring the backdrop owner must release the retained boundary count")
+
 	full_passes = rt.stats.display_finalization_full_passes
 	button = rt.nodes[buttons[1]]
 	_ = process_pointer(&rt, Pointer_Event{kind=.Move,
@@ -1020,4 +1041,55 @@ test_sparse_display_count_change_splice_cost_bounded :: proc(t: ^testing.T) {
 		testing.expect(t, late_splice_p50 < late_full_p50,
 			"a late-node splice should be cheaper than a full rebuild of the same change")
 	}
+}
+
+@(test)
+test_sparse_display_permutation_and_motion_before_blur :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 560, 420})
+	defer destroy_runtime(&rt)
+	state: Sparse_Display_State
+	sparse_display_state_init(&rt, &state)
+	state.show_backdrop = true
+	sparse_display_describe(&rt, &state)
+	buttons: [SPARSE_DISPLAY_ROWS]Node_ID
+	_ = sparse_display_buttons(&rt, buttons[:])
+	row := rt.nodes[buttons[0]].parent
+	handle, status := motion_owner_begin(&rt, row)
+	testing.expect(t, status == .Ok)
+	config := Motion_Config{omega=12, position_tolerance=0.001, velocity_tolerance=0.001}
+	for i in 0..<16 {
+		before := rt.stats
+		state.swap_rows = !state.swap_rows
+		sparse_display_describe(&rt, &state)
+		testing.expect(t, rt.stats.display_finalization_full_passes == before.display_finalization_full_passes,
+			"swapping two neighboring subtrees must preserve the rest of the display")
+		if !sparse_display_assert_matches_full(t, &rt, "adjacent subtree swap") { return }
+		before = rt.stats
+		_ = motion_target_translation(&rt, handle, Motion_Vector2{f64(i)+0.25, -4}, config, .Snap, Motion_Time(i))
+		_ = motion_target_opacity(&rt, handle, 0.55, config, .Snap, Motion_Time(i))
+		testing.expect(t, sparse_display_flush_presentation(&rt))
+		changed := rt.stats.display_commands_finalized-before.display_commands_finalized
+		testing.expect(t, changed > 0 && changed < u64(len(rt.display)) &&
+			rt.stats.display_finalization_full_passes == before.display_finalization_full_passes,
+			"moving a row must only finalize that subtree")
+		if !sparse_display_assert_matches_full(t, &rt, "motion before backdrop") { return }
+	}
+
+	// Consume the target request first so a later frame depends solely on
+	// motion_tick recording its changed owners. Parent and child overlap.
+	child, child_status := motion_owner_begin(&rt, buttons[0])
+	testing.expect(t, child_status == .Ok)
+	testing.expect(t, motion_target_opacity(&rt, handle, 1, config, .Settle, Motion_Time(100)) == .Ok)
+	testing.expect(t, motion_target_opacity(&rt, child, 0.2, config, .Settle, Motion_Time(100)) == .Ok)
+	testing.expect(t, sparse_display_flush_presentation(&rt))
+	before := rt.stats
+	tick := motion_tick(&rt, Motion_Time(50_000_000))
+	testing.expect(t, tick.changed_owners == 2)
+	testing.expect(t, sparse_display_flush_presentation(&rt))
+	expected := len(rt.nodes[row].paint)
+	for id in rt.nodes[row].children { expected += len(rt.nodes[id].paint) }
+	testing.expect(t, rt.stats.display_commands_finalized-before.display_commands_finalized == u64(expected) &&
+		rt.stats.display_finalization_full_passes == before.display_finalization_full_passes,
+		"nested samples must finalize the parent subtree exactly once")
+	_ = sparse_display_assert_matches_full(t, &rt, "sampled parent and child")
 }
