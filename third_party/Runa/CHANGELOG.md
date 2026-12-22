@@ -39,6 +39,9 @@ patches to Runa:
 - Windows DirectWrite fallback samples are resolved at startup from local
   system font files only. Remote/cloud font loaders are skipped to avoid
   synchronous downloads, and non-unit mapped em scales are not represented.
+- The grid fit rounds an x-height from 4 to 10 px up from a fraction of 0.375
+  and scales capitals and ascenders with it, so 11, 13 and 15 px text is not
+  drawn smaller than its size. Advances do not change.
 
 ### Known limitations
 

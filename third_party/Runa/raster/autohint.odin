@@ -79,9 +79,13 @@ hint_snap_for_size :: proc(m: Hint_Metrics, units_per_em: u16, size: f32) -> Hin
 	// "primary" anchor that other zones snap relative to.
 	out.descender_snap  = math.round(out.descender_pre)
 	out.baseline_snap   = math.round(out.baseline_pre)
-	out.x_height_snap   = math.round(out.x_height_pre)
-	out.cap_height_snap = math.round(out.cap_height_pre)
-	out.ascender_snap   = math.round(out.ascender_pre)
+	out.x_height_snap   = fit_x_height(out.x_height_pre)
+	// Capitals and ascenders grow with a raised x-height, so small letters keep
+	// their proportions. Outside that range each zone rounds by itself.
+	raise: f32 = 1
+	if fits_x_height(out.x_height_pre) { raise = max(1, out.x_height_snap / out.x_height_pre) }
+	out.cap_height_snap = math.round(out.cap_height_pre * raise)
+	out.ascender_snap   = math.round(out.ascender_pre * raise)
 	// Round zones get RELATIVE snap against their flat anchor. The
 	// reason: independent rounding of two close pre-values can put
 	// them on different sides of a half-pixel boundary even when the
@@ -101,6 +105,25 @@ hint_snap_for_size :: proc(m: Hint_Metrics, units_per_em: u16, size: f32) -> Hin
 	out.round_cap_height_snap = relative_snap_above(out.cap_height_pre, out.round_cap_height_pre, out.cap_height_snap)
 	out.valid = true
 	return out
+}
+
+// fit_x_height rounds a small x-height up from three eighths of a pixel
+// instead of a half. Lowercase carries most of the text, and rounding down
+// costs it 6-8% of its height at 11, 13 and 15 px, where 13 px text then has
+// the x-height of 12 px. FreeType's auto-hinter uses the same threshold.
+//
+// Both bounds are whole pixels, where the two rules agree, so the fitted
+// height never falls as the size grows. Below four pixels one more row would
+// distort the letter; from ten the loss is too small to correct.
+@(private)
+fit_x_height :: proc(x_height: f32) -> f32 {
+	if !fits_x_height(x_height) { return math.round(x_height) }
+	return math.floor(x_height + 0.625)
+}
+
+@(private)
+fits_x_height :: proc(x_height: f32) -> bool {
+	return x_height >= 4 && x_height < 10
 }
 
 // relative_snap_above snaps an overshoot zone that sits above a flat
