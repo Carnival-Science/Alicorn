@@ -1,0 +1,33 @@
+diff --git a/dependencies.lock.json b/dependencies.lock.json
+index ddbf534..136a493 100644
+--- a/dependencies.lock.json
++++ b/dependencies.lock.json
+@@ -6 +6 @@
+-    "revision": "eb9ede8238668e986ab8f078aa664e06cd125633"
++    "revision": "65d5a54ecff2845487820b47c614ca78c5b00456"
+diff --git a/frontends/alicorn/app_layout.odin b/frontends/alicorn/app_layout.odin
+index 4264f6b..ae30c56 100644
+--- a/frontends/alicorn/app_layout.odin
++++ b/frontends/alicorn/app_layout.odin
+@@ -3,0 +4 @@ import "core:fmt"
++import probe "alicorn:native/sdl_gpu"
+@@ -25,0 +27,8 @@ scratchpad_render :: proc(app: ^App, ctx: ^gui.UI) {
++	app.settings_surface_open = true
++	if !app.editor_font_picker_open { scratchpad_editor_font_picker_open(app, rt) }
++	if probe.step158 == 3 && !probe.moved158 {
++		probe.moved158 = scratchpad_editor_font_picker_move(app, rt, 1)
++	}
++	if probe.step158 == 7 && app.theme_choice != .Cool_Light { _ = scratchpad_theme_select(app, rt, .Cool_Light, false) }
++	probe.choice158 = app.editor_font_picker_selected
++	probe.query158 = app.editor_font_picker_query_node
+diff --git a/frontends/alicorn/editor_font_picker.odin b/frontends/alicorn/editor_font_picker.odin
+index 112648a..21bec58 100644
+--- a/frontends/alicorn/editor_font_picker.odin
++++ b/frontends/alicorn/editor_font_picker.odin
+@@ -3,0 +4 @@ import "core:fmt"
++import env158 "core:os"
+@@ -220,0 +222 @@ scratchpad_editor_font_picker_build :: proc(app: ^App, ui: ^gui.UI, rt: ^alicorn
++		manual158 := env158.args[len(env158.args)-1] == "--manual158"
+@@ -222 +224 @@ scratchpad_editor_font_picker_build :: proc(app: ^App, ui: ^gui.UI, rt: ^alicorn
+-			width=gui.percent(1),
++			width=gui.logical(clamp(viewport.w-48, 1, 900)) if manual158 else gui.percent(1),

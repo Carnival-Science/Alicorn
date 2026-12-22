@@ -1,0 +1,34 @@
+diff --git a/native/sdl_gpu/application_loop.odin b/native/sdl_gpu/application_loop.odin
+index 53e08a09..38be8021 100644
+--- a/native/sdl_gpu/application_loop.odin
++++ b/native/sdl_gpu/application_loop.odin
+@@ -14,0 +15,3 @@ import diag "alicorn:host/diagnostics"
++step158, choice158: int
++moved158: bool
++query158: alicorn.Node_ID
+@@ -296,0 +300 @@ run_application_loop :: proc(
++	widths158 := [?]i32{1200, 820, 940, 1024, 900, 1100, 800, 960}
+@@ -297,0 +302,2 @@ run_application_loop :: proc(
++		before158 := rt.stats
++		ac158 := rt.allocation_stats.persistent_alloc_calls
+@@ -516 +522 @@ run_application_loop :: proc(
+-		if diagnostics.slow_frame_ns != 0 { work_start = time.tick_now() }
++		work_start = time.tick_now()
+@@ -1159,0 +1166,17 @@ run_application_loop :: proc(
++		elapsed158 := time.duration_nanoseconds(time.tick_since(work_start))
++		if step158 == 0 { fmt.println("initial", rt.viewport, primary_presented_this_turn, query158) }
++		if rt.viewport.w == f32(widths158[step158%8]) && primary_presented_this_turn {
++			id, ok := alicorn.node_by_key(rt, alicorn.key_string("scratchpad-editor-font-picker-panel"), .Container)
++			if ok {
++				t := rt.stats.stage_timings_ns - before158.stage_timings_ns
++				fmt.println("P158", step158, rt.viewport.w, rt.nodes[id].bounds.w, id, alicorn.focused_node(rt)==query158, choice158, len(rt.percent_width_dependencies), elapsed158, t[alicorn.Runtime_Timing_Stage.Description], t[alicorn.Runtime_Timing_Stage.Layout], rt.allocation_stats.persistent_alloc_calls-ac158, rt.stats.measure_cache_hits-before158.measure_cache_hits, rt.stats.measure_cache_misses-before158.measure_cache_misses, metrics.pixel_width, rt.root_text_scale, rt.allocation_stats.persistent_requested_bytes_live)
++				step158 += 1
++				if step158 == 10 { rt.root_text_scale = 1.5 }
++				if step158 == 14 { rt.root_text_scale = 1 }
++				if step158 >= 120 { quit_requested = true }
++			}
++		}
++		if !quit_requested {
++			_ = sdl3.SetWindowSize(window, widths158[step158%8], 760)
++			alicorn.invalidate_root(rt, "picker trace")
++		}

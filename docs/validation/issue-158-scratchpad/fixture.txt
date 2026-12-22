@@ -1,0 +1,11 @@
+Alicorn #158 consumer-shaped percentage-width validation benchmark
+build=release sample_frames=2000 warmup_frames=100 rows=12 widths=800,1200 cap=900
+parity width=800 panel_w=752.000 percentage_dependencies=1 manual_dependencies=0 PASS
+parity width=1200 panel_w=900.000 percentage_dependencies=1 manual_dependencies=0 PASS
+case=same_width mode=percentage p50_total_ns=6000 p95_total_ns=22000 p50_describe_ns=3000 p95_describe_ns=11000 p50_layout_ns=3000 p95_layout_ns=9000 persistent_alloc_calls=8000 persistent_requested_bytes=1 layout_updates=0 measure_hits=0 measure_misses=0 descriptions_emitted=34000 regions_skipped=0 percentage_dependencies=1
+case=resize_cap_release mode=percentage p50_total_ns=161000 p95_total_ns=361000 p50_describe_ns=3000 p95_describe_ns=5000 p50_layout_ns=158000 p95_layout_ns=350000 persistent_alloc_calls=648000 persistent_requested_bytes=5760001 layout_updates=64000 measure_hits=8000 measure_misses=116000 descriptions_emitted=68000 regions_skipped=0 percentage_dependencies=1
+case=idle mode=percentage p50_total_ns=0 p95_total_ns=0 p50_describe_ns=0 p95_describe_ns=0 p50_layout_ns=0 p95_layout_ns=0 persistent_alloc_calls=0 persistent_requested_bytes=0 layout_updates=0 measure_hits=0 measure_misses=0 descriptions_emitted=0 regions_skipped=0 percentage_dependencies=1
+case=same_width mode=manual p50_total_ns=5000 p95_total_ns=6000 p50_describe_ns=3000 p95_describe_ns=3000 p50_layout_ns=2000 p95_layout_ns=3000 persistent_alloc_calls=8000 persistent_requested_bytes=1 layout_updates=0 measure_hits=0 measure_misses=0 descriptions_emitted=34000 regions_skipped=0 percentage_dependencies=0
+case=resize_cap_release mode=manual p50_total_ns=160000 p95_total_ns=461000 p50_describe_ns=3000 p95_describe_ns=10000 p50_layout_ns=157000 p95_layout_ns=450000 persistent_alloc_calls=648000 persistent_requested_bytes=5760001 layout_updates=64000 measure_hits=8000 measure_misses=116000 descriptions_emitted=68000 regions_skipped=0 percentage_dependencies=0
+case=idle mode=manual p50_total_ns=0 p95_total_ns=0 p50_describe_ns=0 p95_describe_ns=0 p50_layout_ns=0 p95_layout_ns=0 persistent_alloc_calls=0 persistent_requested_bytes=0 layout_updates=0 measure_hits=0 measure_misses=0 descriptions_emitted=0 regions_skipped=0 percentage_dependencies=0
+desc=correctness rows=12 show=direction footer=ellipsis text=ellipsis
