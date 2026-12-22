@@ -1,5 +1,7 @@
 package alicorn
 
+import runa "../third_party/Runa"
+
 // The read seam for tools that need to know what a retained node holds for
 // presentation: editor traces, inspectors, paint assertions. Application layout
 // and interaction logic wants node_info, which is smaller.
@@ -15,6 +17,23 @@ Node_Text_Run_Summary :: struct {
 	font_generation, style_hash: u64,
 }
 
+// Text_Cut is one way a node's own box cuts off its text or label.
+Text_Cut :: enum u8 {
+	// The shaped run shows a shortened value that ends in an ellipsis.
+	Ellipsized,
+	// The shaped run is wider than the box the node gives it, or glyph ink
+	// reaches above or below that box. Paint clips the excess, or lets wrapping
+	// text spill past the node's bounds. Empty line spacing outside the box does
+	// not count.
+	Width,
+	Height,
+}
+
+Text_Cuts :: bit_set[Text_Cut; u8]
+
+// TEXT_CUT_TOLERANCE absorbs layout-unit rounding and antialiased edges, in logical units.
+TEXT_CUT_TOLERANCE :: f32(0.5)
+
 // Node_Presentation is a read-only snapshot of one retained node. label, text
 // and the span slices borrow runtime-owned storage: use them before the next
 // runtime mutation, application description, or runtime destruction.
@@ -29,6 +48,11 @@ Node_Presentation :: struct {
 	text_style_spans: []Text_Style_Span,
 	text_paint_spans: []Text_Paint_Span,
 	text_run: Node_Text_Run_Summary,
+	// text_cut is empty when the node shows its whole text or label, or has
+	// none. It compares the node with its own box only: clipping by an ancestor
+	// or the window is not included, so a row scrolled out of view reports
+	// nothing. A text field scrolls its value and never reports.
+	text_cut: Text_Cuts,
 	color: Color,
 	paints_background: bool,
 	// paint_hash changes when the node's retained paint inputs do.
@@ -56,6 +80,7 @@ node_presentation :: proc(rt: ^Runtime, id: Node_ID) -> (presentation: Node_Pres
 		style_environment=node.style_environment,
 		text_style_spans=node.text_style_spans[:],
 		text_paint_spans=node.text_paint_spans[:],
+		text_cut=node_text_cut(rt, node),
 		color=node.color,
 		paints_background=node.paint_background,
 		paint_hash=node.paint_hash,
@@ -81,6 +106,91 @@ node_presentation :: proc(rt: ^Runtime, id: Node_ID) -> (presentation: Node_Pres
 		}
 	}
 	return presentation, true
+}
+
+// node_text_box is the box paint lays a node's text or label out in.
+@(private)
+node_text_box :: proc(node: ^Node) -> Rect {
+	bounds := node.bounds
+	#partial switch node.kind {
+	case .Button:
+		box := button_content_bounds(node)
+		if node.icon_id != .None { box.w = maxf(box.w-ICON_TRAILING_SLOT_WIDTH, 0) }
+		return box
+	case .Checkbox:
+		return Rect{bounds.x+30, bounds.y, maxf(bounds.w-34, 0), bounds.h}
+	case .Slider:
+		return Rect{bounds.x+8, bounds.y+1, maxf(bounds.w-16, 0), maxf(bounds.h-14, 0)}
+	}
+	return bounds
+}
+
+// button_content_bounds is a button's bounds inside its padding.
+@(private)
+button_content_bounds :: proc(node: ^Node) -> Rect {
+	padding_x := maxf(node.button_content_style.padding_x, 0)
+	padding_y := maxf(node.button_content_style.padding_y, 0)
+	return Rect{
+		node.bounds.x + padding_x,
+		node.bounds.y + padding_y,
+		maxf(node.bounds.w - 2*padding_x, 0),
+		maxf(node.bounds.h - 2*padding_y, 0),
+	}
+}
+
+@(private)
+node_text_cut :: proc(rt: ^Runtime, node: ^Node) -> (cut: Text_Cuts) {
+	if !node.text_run_valid || node.kind == .Text_Field || !node_is_presentation_active(rt, node.id) { return }
+	run := &node.text_run
+	// An ellipsized run keeps the whole value as its source.
+	if run.source_value_override { cut += {.Ellipsized} }
+	if len(run.value) == 0 { return }
+	box := node_text_box(node)
+	if run.width > box.w+TEXT_CUT_TOLERANCE { cut += {.Width} }
+	// The run fits when its line boxes do. When they do not, only ink counts:
+	// a box a little shorter than the line spacing still shows every glyph.
+	if run.height > box.h+TEXT_CUT_TOLERANCE {
+		// Where paint puts the box's top edge, measured down from the run's.
+		top: f32 = 0
+		if node.kind == .Button {
+			#partial switch node.button_content_style.vertical {
+			case .Center: top = (run.height-box.h)/2
+			case .End: top = run.height-box.h
+			}
+		}
+		if text_ink_leaves(rt, run, top-TEXT_CUT_TOLERANCE, top+box.h+TEXT_CUT_TOLERANCE) { cut += {.Height} }
+	}
+	return
+}
+
+// text_ink_leaves reports whether any glyph outline reaches above top or below
+// bottom, both measured down from the run's origin.
+@(private)
+text_ink_leaves :: proc(rt: ^Runtime, run: ^Text_Run, top, bottom: f32) -> bool {
+	outline: runa.Outline
+	outline.points = make(type_of(outline.points), rt.scratch_allocator)
+	outline.contour_ends = make(type_of(outline.contour_ends), rt.scratch_allocator)
+	defer {
+		delete(outline.points)
+		delete(outline.contour_ends)
+	}
+	for glyph in run.glyphs {
+		if glyph.control_advance { continue }
+		font, _, _, _, _, loaded := text_engine_font_for_face_id(&rt.text_engine, glyph.font_face)
+		// A glyph without a readable outline, such as a bitmap emoji, is taken
+		// to fill its em box.
+		ascent, descent := run.size*0.8, run.size*0.2
+		if loaded && font.units_per_em > 0 && runa.font_glyph_outline(font, glyph.glyph_id, &outline) == .None {
+			// A space has no points and cannot be cut.
+			if len(outline.points) == 0 && !runa.font_has_color_glyphs(font) { continue }
+			if len(outline.points) > 0 {
+				scale := run.size/f32(font.units_per_em)
+				ascent, descent = f32(outline.y_max)*scale, -f32(outline.y_min)*scale
+			}
+		}
+		if glyph.y-ascent < top || glyph.y+descent > bottom { return true }
+	}
+	return false
 }
 
 // retained_node_order returns the retained nodes in tree order, each parent
