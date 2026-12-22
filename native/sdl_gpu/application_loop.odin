@@ -6,6 +6,7 @@ import "core:time"
 import alicorn "../../runtime"
 import "vendor:sdl3"
 import host_bindings "alicorn:host/bindings"
+import host_stale_check "alicorn:host/stale_check"
 import diag "alicorn:host/diagnostics"
 
 // run_application_loop is the reusable native shell. Application state is
@@ -272,10 +273,11 @@ run_application_loop :: proc(
 	last_tick := time.now()
 	last_focus_log := start
 	wait_for_event := false
-	when NATIVE_CHECK_STALE {
-		stale_check: Native_Stale_Check
-		stale_check.reported = make(map[Native_Stale_Site]bool)
-		defer native_stale_check_destroy(&stale_check)
+	when host_stale_check.ENABLED {
+		stale_check: host_stale_check.State
+		host_stale_check.init(&stale_check)
+		defer host_stale_check.finish(&stale_check)
+		stale_check_window: host_stale_check.Window
 	}
 	smoke_hold_ns := native_smoke_hold_ns()
 	last_primary_submit: time.Tick
@@ -320,14 +322,16 @@ run_application_loop :: proc(
 				diagnostics.slow_frame_ns, 0, native_diagnostics_clock_now(), false)
 			native_slow_export_start(&slow_capture, &diagnostics, &devtools_recorder)
 		}
-		when NATIVE_CHECK_STALE {
+		when host_stale_check.ENABLED {
 			stale_check_remaining_ns := u64(0)
 			if wait_for_event {
-				stale_check_remaining_ns = native_stale_check_before_wait(
-					&stale_check, &application_instance, rt, metrics, u64(sdl3.GetTicksNS()),
+				stale_check_ran: bool
+				stale_check_remaining_ns, stale_check_ran = native_stale_check_before_wait(
+					&stale_check, &stale_check_window, &application_instance, rt, metrics, u64(sdl3.GetTicksNS()),
 				)
-				// The check repairs what it finds, so draw that before sleeping.
-				if rt.invalidated || alicorn.presentation_needs_frame(rt) || alicorn.frame_needs_submission(rt) {
+				// The check repairs what it finds, so draw that before sleeping. Work
+				// pending for another reason, such as a minimized window, still waits.
+				if stale_check_ran && (rt.invalidated || alicorn.presentation_needs_frame(rt) || alicorn.frame_needs_submission(rt)) {
 					wait_for_event = false
 				}
 			}
@@ -411,7 +415,7 @@ run_application_loop :: proc(
 				slow_timeout := sdl3.Sint32(scheduled_wake_timeout_ms(slow_capture.state.deadline_ns, current_ns))
 				wait_timeout_ms = sdl3.Sint32(native_event_wait_timeout_min(wait_timeout_ms, slow_timeout, nil, .None))
 			}
-			when NATIVE_CHECK_STALE {
+			when host_stale_check.ENABLED {
 				if stale_check_remaining_ns != 0 {
 					stale_timeout := sdl3.Sint32(scheduled_wake_timeout_ms(current_ns+stale_check_remaining_ns, current_ns))
 					wait_timeout_ms = sdl3.Sint32(native_event_wait_timeout_min(wait_timeout_ms, stale_timeout, nil, .None))

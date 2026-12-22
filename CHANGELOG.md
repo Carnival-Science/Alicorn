@@ -20,8 +20,8 @@ changelogs.
 - **Find screens that no longer match the application.** `testui.open(...,
   check_stale=true)` describes the application again after each turn and names
   every node that changed, with its source line and both values.
-  `-define:ALICORN_CHECK_STALE=true` does the same in a running SDL_GPU
-  application. See the
+  `-define:ALICORN_CHECK_STALE=true` does the same in a running SDL_GPU or
+  SDL3/WebGPU application. See the
   [stale description check](docs/application-mutation-diagnostics.md#stale-description-check).
 
 - **`Visual_Part_Visibility.Owner_Selected`** shows a part only while its owner

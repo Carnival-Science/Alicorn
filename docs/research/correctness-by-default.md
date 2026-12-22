@@ -61,8 +61,8 @@ that caused it, and later turns start from a correct screen.
 - **Tests:** `testui.open(..., check_stale=true)`, or
   `-define:ALICORN_TESTUI_CHECK_STALE=true` for a whole suite.
 - **Running application:** `-define:ALICORN_CHECK_STALE=true` with the SDL_GPU
-  host. It runs when the main window is about to wait for input, at most four
-  times a second, and only after something was delivered. It has to run there: a
+  or SDL3/WebGPU host. It runs when a window is about to wait for input, at most
+  four times a second, and only after something was delivered. It has to run there: a
   forgotten invalidation never causes the description that would reveal it.
 
 ## Method
@@ -182,8 +182,10 @@ description. These do not:
 
 ## Not covered
 
-- The hosted WebGPU, browser and plugin hosts have no sampled check.
-- The native check covers the main window, not secondary windows.
+- The browser and plugin hosts have no sampled check. The SDL3/WebGPU host has
+  one; it was added after these measurements.
+- The SDL_GPU host checks the main window, not secondary windows. The
+  SDL3/WebGPU host checks both.
 - Drag, dialog, scheduled-wake and secondary-window paths were not exercised.
 - Region revisions were tested in fixtures only. Scratchpad uses no regions.
 - Other platforms were not measured.

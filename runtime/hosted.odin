@@ -771,18 +771,9 @@ hosted_root_describe :: proc(state: ^Hosted_Runtime_State, passes: ^u32) -> Node
 	count := u32(0)
 	for rt.invalidated && count < HOSTED_DESCRIPTION_STABILIZATION_LIMIT {
 		interaction_sequence := rt.interaction_consumption_sequence
-		ui, should_build := begin_frame(rt)
-		if !should_build { break }
-		state.render(state.app_state, &ui, state.logical_width, state.logical_height, state.dpi_scale)
-		root = hosted_description_root(rt)
-		if state.render_overlays != nil {
-			state.render_overlays(state.app_state, &ui, state.logical_width, state.logical_height, state.dpi_scale)
-		}
-		end_frame(&ui)
-		// Post-layout application work runs after end_frame of this same pass and
-		// before the host presents it, matching native/sdl_gpu. It runs even when
-		// no further frame is scheduled.
-		if state.on_after_frame != nil { state.on_after_frame(state.app_state, rt) }
+		described, ok := hosted_describe_pass(state)
+		if !ok { break }
+		root = described
 		count += 1
 		if state.interaction_update_policy == .Correct_After_Interaction &&
 		   rt.interaction_consumption_sequence != interaction_sequence && !rt.invalidated {
@@ -791,6 +782,37 @@ hosted_root_describe :: proc(state: ^Hosted_Runtime_State, passes: ^u32) -> Node
 	}
 	if passes != nil { passes^ = count }
 	return root
+}
+
+// hosted_describe_pass runs one application description and its after-frame
+// work. ok is false when the Runtime did not open a frame.
+@(private)
+hosted_describe_pass :: proc(state: ^Hosted_Runtime_State) -> (root: Node_ID, ok: bool) {
+	rt := &state.runtime
+	ui := begin_frame(rt) or_return
+	state.render(state.app_state, &ui, state.logical_width, state.logical_height, state.dpi_scale)
+	root = hosted_description_root(rt)
+	if state.render_overlays != nil {
+		state.render_overlays(state.app_state, &ui, state.logical_width, state.logical_height, state.dpi_scale)
+	}
+	end_frame(&ui)
+	// Post-layout application work runs after end_frame of this same pass and
+	// before the host presents it, matching native/sdl_gpu. It runs even when
+	// no further frame is scheduled.
+	if state.on_after_frame != nil { state.on_after_frame(state.app_state, rt) }
+	return root, true
+}
+
+// hosted_runtime_describe_once runs exactly one pending description, without
+// ticks, wakes, or presentation. It is the describe callback for
+// stale_description_check; ordinary hosts call hosted_runtime_step.
+hosted_runtime_describe_once :: proc(host: ^Hosted_Runtime, now_ns: u64) -> Hosted_Runtime_Status {
+	state, status := hosted_runtime_get_state(host)
+	if status != .Ok { return status }
+	if now_ns > HOSTED_MAX_MONOTONIC_NS { return .Invalid_Argument }
+	if motion_clock_set_time(&state.runtime, Motion_Time(i64(now_ns)), .Native_Monotonic) != .Ok { return .Time_Rewound }
+	_, _ = hosted_describe_pass(state)
+	return .Ok
 }
 
 hosted_deadline_min :: proc(current, candidate: u64) -> u64 {

@@ -2,6 +2,7 @@ package alicorn_sdl_gpu
 
 import "core:testing"
 import alicorn "../../runtime"
+import host_stale_check "alicorn:host/stale_check"
 
 Stale_Check_Test_App :: struct { value: int, builds: int }
 
@@ -29,9 +30,10 @@ test_native_stale_check_runs_once_per_delivered_cause :: proc(t: ^testing.T) {
 	app: Stale_Check_Test_App
 	application := Application{state=rawptr(&app), build=stale_check_test_build}
 	metrics := Window_Metrics{logical_width=320, logical_height=200, display_scale=1}
-	check: Native_Stale_Check
-	check.reported = make(map[Native_Stale_Site]bool)
-	defer { for site in check.reported { delete(site.file) }; delete(check.reported) }
+	check: host_stale_check.State
+	host_stale_check.init(&check)
+	defer host_stale_check.destroy(&check)
+	window: host_stale_check.Window
 
 	_ = stale_check_test_build(rawptr(&app), &rt, 320, 200, 1)
 	settle :: proc(rt: ^alicorn.Runtime) {
@@ -39,19 +41,22 @@ test_native_stale_check_runs_once_per_delivered_cause :: proc(t: ^testing.T) {
 	}
 	settle(&rt)
 	start := u64(1_000_000_000)
-	testing.expect_value(t, native_stale_check_before_wait(&check, &application, &rt, &metrics, start), 0)
+	_, ran := native_stale_check_before_wait(&check, &window, &application, &rt, &metrics, start)
+	testing.expect(t, ran)
 	testing.expect(t, check.checks == 1 && len(check.reported) == 0, "a current screen passes")
 	settle(&rt)
 
 	builds := app.builds
-	testing.expect_value(t, native_stale_check_before_wait(&check, &application, &rt, &metrics, start+10*NATIVE_CHECK_STALE_INTERVAL_NS), 0)
+	remaining: u64
+	remaining, ran = native_stale_check_before_wait(&check, &window, &application, &rt, &metrics, start+10*host_stale_check.INTERVAL_NS)
+	testing.expect(t, !ran && remaining == 0)
 	testing.expect(t, app.builds == builds && check.checks == 1, "nothing was delivered, so an idle application is not described")
 
 	app.value = 7
 	alicorn.cause_end(&rt, alicorn.cause_begin(&rt, .Async_Wake, "application wake event"))
-	remaining := native_stale_check_before_wait(&check, &application, &rt, &metrics, start+NATIVE_CHECK_STALE_INTERVAL_NS/2)
-	testing.expect(t, remaining == NATIVE_CHECK_STALE_INTERVAL_NS/2 && check.checks == 1,
+	remaining, ran = native_stale_check_before_wait(&check, &window, &application, &rt, &metrics, start+host_stale_check.INTERVAL_NS/2)
+	testing.expect(t, !ran && remaining == host_stale_check.INTERVAL_NS/2 && check.checks == 1,
 		"a second check waits out the interval, and the host learns how long that is")
-	testing.expect_value(t, native_stale_check_before_wait(&check, &application, &rt, &metrics, start+NATIVE_CHECK_STALE_INTERVAL_NS), 0)
-	testing.expect(t, check.checks == 2 && len(check.reported) > 0, "the undeclared change is reported")
+	_, ran = native_stale_check_before_wait(&check, &window, &application, &rt, &metrics, start+host_stale_check.INTERVAL_NS)
+	testing.expect(t, ran && check.checks == 2 && len(check.reported) > 0, "the undeclared change is reported")
 }

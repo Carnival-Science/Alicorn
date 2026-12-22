@@ -11,6 +11,7 @@ import "core:strings"
 import "base:runtime"
 import alicorn "alicorn:runtime"
 import presentation_host "alicorn:host/presentation"
+import host_stale_check "alicorn:host/stale_check"
 import "vendor:sdl3"
 import "vendor:wgpu"
 import "vendor:wgpu/sdl3glue"
@@ -875,6 +876,12 @@ sdl3_webgpu_run :: proc(
 	diagnostics_test_enabled := sdl3_webgpu_run_diagnostics_test_requested()
 	diagnostics_test_step := 0
 	fail_encode_after_present := sdl3_webgpu_run_encode_failure_test_requested()
+	when host_stale_check.ENABLED {
+		stale_check: host_stale_check.State
+		host_stale_check.init(&stale_check)
+		defer host_stale_check.finish(&stale_check)
+		stale_check_primary, stale_check_child: host_stale_check.Window
+	}
 	for !quit_requested {
 		now_ns := u64(sdl3.GetTicksNS())
 		iteration_start_ns := now_ns
@@ -1197,6 +1204,30 @@ sdl3_webgpu_run :: proc(
 		_ = sdl3_webgpu_application_apply_rebind(&application)
 		if window_manager.child != nil {
 			_ = sdl3_webgpu_application_apply_rebind(&window_manager.child.application)
+		}
+		when host_stale_check.ENABLED {
+			if window_manager.child == nil { stale_check_child = {} }
+			if timeout_ms != 0 {
+				check_ns := u64(sdl3.GetTicksNS())
+				remaining_ns, redraw := sdl3_webgpu_stale_check_before_wait(
+					&stale_check, &stale_check_primary, &application, check_ns,
+				)
+				if window_manager.child != nil && !window_manager.pending_close {
+					child_remaining_ns, child_redraw := sdl3_webgpu_stale_check_before_wait(
+						&stale_check, &stale_check_child, &window_manager.child.application, check_ns,
+					)
+					if child_remaining_ns != 0 && (remaining_ns == 0 || child_remaining_ns < remaining_ns) {
+						remaining_ns = child_remaining_ns
+					}
+					redraw ||= child_redraw
+				}
+				if redraw {
+					timeout_ms = 0
+				} else if remaining_ns != 0 {
+					check_timeout := int((remaining_ns+999_999)/1_000_000)
+					if timeout_ms < 0 || check_timeout < timeout_ms { timeout_ms = check_timeout }
+				}
+			}
 		}
 		if timeout_ms > 0 { timeout_ms = sdl3_webgpu_run_wait_timeout_ms(timeout_ms) }
 		if timeout_ms == 0 { zero_timeout_iterations += 1; continue }

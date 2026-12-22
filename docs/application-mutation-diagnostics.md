@@ -101,7 +101,7 @@ Alicorn: stale application description (1)
 | --- | --- |
 | One test | `check_stale=true`, or `testui.check_stale(&h)` at one point |
 | A whole suite | `-define:ALICORN_TESTUI_CHECK_STALE=true` |
-| A running SDL_GPU application | `-define:ALICORN_CHECK_STALE=true`; reports go to standard error |
+| A running native application, SDL_GPU or WebGPU | `-define:ALICORN_CHECK_STALE=true`; reports go to standard error |
 | Your own host | `alicorn.stale_description_check` on a settled Runtime |
 
 The check adds descriptions, so tests that count them fail under the suite-wide
@@ -109,11 +109,22 @@ define. It repairs what it finds, so each fault is reported once. A finding
 marked as differing on every description reads a clock or changes state while
 describing; that is a separate problem from a forgotten update.
 
-In a running application the check waits until the main window is about to sleep.
-It runs at most four times a second and only after input or a wake, prints each
-source line once, and prints a count on exit. It does not cover secondary
-windows or the WebGPU, browser and plugin hosts. The
-[research record](research/correctness-by-default.md) has the design and
+In a running application the check waits until a window is about to sleep. It
+runs at most four times a second and only after input, a wake or another
+callback, prints each source line once, and prints a count on exit.
+
+| Host | Main window | Secondary window |
+| --- | --- | --- |
+| SDL3/WebGPU (`ui/webgpu.run`) | yes | yes |
+| SDL_GPU (`ui.run`) | yes | no |
+| Browser, plugin | no | no |
+
+Each window is checked after its own events. If one window changes state that
+another shows, the other reports it after its next event. With `on_tick`
+the WebGPU host checks four times a second, because every tick is a callback;
+the SDL_GPU host never sleeps then, so it does not check.
+
+The [research record](research/correctness-by-default.md) has the design and
 results.
 
 ## Invalidation frontier (issue #193)

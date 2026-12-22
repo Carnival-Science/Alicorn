@@ -1054,7 +1054,7 @@ can check that selected app-owned revisions schedule the corresponding
 description or presentation work. To find an update nobody declared, use the
 [stale description check](application-mutation-diagnostics.md#stale-description-check):
 `testui.open(..., check_stale=true)` in tests, or
-`-define:ALICORN_CHECK_STALE=true` in a running SDL_GPU application.
+`-define:ALICORN_CHECK_STALE=true` in a running native application.
 
 Request a description yourself when state changes while describing or in
 after-frame work; no update policy covers that. If a description starts

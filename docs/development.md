@@ -25,6 +25,7 @@ host/plugin/      embeddable child-HWND editor adapter for external plugin hosts
 host/plugin/accessibility optional per-editor AccessKit bridge (Windows)
 host/diagnostics/ shared, renderer-neutral developer diagnostics
 host/fonts/       shared desktop font seeding
+host/stale_check/ sampled stale description check for the native hosts
 host/menus/       shared native menu model and platform adapters
 examples/         numbered native application lessons
 tests/fixtures/   focused runtime and lifecycle validation applications
