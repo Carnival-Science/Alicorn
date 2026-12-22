@@ -410,11 +410,11 @@ layout_child_cross_size :: proc(rt: ^Runtime, parent, child: ^Node, cross_size: 
 		}
 		cross := child.style.height if child.style.height >= 0 else cross_size
 		// A natural-height child keeps its measured height, except that an
-		// auto-height (-1) Container stretches to a Stretch Row's resolved
+		// auto-height (-1) flow box stretches to a Stretch Row's resolved
 		// height; the Row measured that height from its children, so every
 		// stretched child is at least as tall as its own content. An explicit
 		// LAYOUT_SIZE_FIT_CONTENT child still hugs its content.
-		stretch := parent.style.align == .Stretch && child.style.height == -1 && child.kind == .Container
+		stretch := parent.style.align == .Stretch && child.style.height == -1 && layout_node_is_flow_box(child)
 		if layout_node_uses_content_height(rt, child) && !stretch {
 			if state, ok := rt.measure_states[child.id]; ok && state.cache_key.valid {
 				cross = layout_unit_to_f32(state.result.size.height)
@@ -1043,7 +1043,7 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 		// A content-width child reports its natural width before allocation (a
 		// Row's main axis) or placement (a Column's cross axis). A Column's
 		// content-height pass above already measured it within the Column.
-		if child.kind == .Container && child.style.width < 0 && layout_node_uses_content_width(rt, child) &&
+		if layout_node_is_flow_box(child) && child.style.width < 0 && layout_node_uses_content_width(rt, child) &&
 			!(parent.style.direction == .Column && layout_node_uses_content_height(rt, child)) &&
 			!(parent.style.direction == .Row && layout_grow_weight_is_finite_positive(child.style.grow)) {
 			constraints := layout_authored_child_constraints(rt, child)

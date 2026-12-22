@@ -158,16 +158,25 @@ scroll_measures_flow_height :: proc(node: ^Node) -> bool {
 		(node.scroll_content_width_auto && node.scroll_content_height == 0))
 }
 
+// layout_node_is_flow_box reports whether a node can take its size from its
+// flow children. ui.scroll_content shares the Virtual_List kind with a virtual
+// list's row viewport, so it counts too. A row viewport states its height and
+// never asks for a fit-content width, so it keeps the size its list gave it.
+layout_node_is_flow_box :: proc(node: ^Node) -> bool {
+	if node == nil || (node.kind != .Container && node.kind != .Virtual_List) { return false }
+	return node.style.direction == .Column || node.style.direction == .Row
+}
+
 layout_node_has_content_height :: proc(node: ^Node) -> bool {
 	if node == nil || node.adaptive_owner { return false }
 	if node.kind == .Scroll_Region && node.scroll_content_height_auto { return true }
 	if !layout_size_is_fit_content(node.style.height) { return false }
 	if node.kind == .Scroll_Region { return true }
-	return node.kind == .Container && (node.style.direction == .Column || node.style.direction == .Row)
+	return layout_node_is_flow_box(node)
 }
 
 // An explicit fit-content boundary opts its descendants into natural main-axis
-// measurement. Within that bounded subtree, an ordinary auto-height Container
+// measurement. Within that bounded subtree, an ordinary auto-height flow box
 // derives its height from its own direct children. Outside such a subtree,
 // negative dimensions keep the existing externally allocated/intrinsic policy.
 // The parent chain is the description tree, so this is a bounded recursive
@@ -176,19 +185,18 @@ layout_node_uses_content_height :: proc(rt: ^Runtime, node: ^Node) -> bool {
 	if rt == nil || node == nil || node.adaptive_owner { return false }
 	rt.stats.measure_content_scope_checks += 1
 	if layout_node_has_content_height(node) { return true }
-	if node.kind != .Container || node.style.height >= 0 ||
-		(node.style.direction != .Column && node.style.direction != .Row) { return false }
+	if !layout_node_is_flow_box(node) || node.style.height >= 0 { return false }
 	parent, found := rt.nodes[node.parent]
 	if !found || parent == nil || node.parent == 0 { return false }
 	return layout_node_uses_content_height(rt, parent)
 }
 
 // layout_node_has_content_width reports an explicit content-width boundary:
-// a Row or Column Container whose width is LAYOUT_SIZE_FIT_CONTENT.
+// a Row or Column flow box whose width is LAYOUT_SIZE_FIT_CONTENT.
 layout_node_has_content_width :: proc(node: ^Node) -> bool {
-	if node == nil || node.adaptive_owner || node.kind != .Container { return false }
+	if node == nil || node.adaptive_owner { return false }
 	if !layout_size_is_fit_content(node.style.width) { return false }
-	return node.style.direction == .Column || node.style.direction == .Row
+	return layout_node_is_flow_box(node)
 }
 
 // Width mirrors the height rule above. Inside an explicit content-width
@@ -202,6 +210,8 @@ layout_node_uses_content_width :: proc(rt: ^Runtime, node: ^Node) -> bool {
 	// about 10% before this gate).
 	if rt == nil || !rt.content_width_declared || node == nil || node.adaptive_owner { return false }
 	if layout_node_has_content_width(node) { return true }
+	// Only a Container inherits. A virtual list's row viewport leaves its width
+	// unspecified and must not take it from whichever rows are realized.
 	if node.kind != .Container || node.style.width >= 0 ||
 		(node.style.direction != .Column && node.style.direction != .Row) { return false }
 	parent, found := rt.nodes[node.parent]
@@ -347,15 +357,15 @@ layout_measure_content_signature_walk :: proc(rt: ^Runtime, node: ^Node, content
 		child_uses_content_height := false
 		child_uses_content_width := false
 		if !child.adaptive_owner {
-			flow_container := child.kind == .Container && (child.style.direction == .Column || child.style.direction == .Row)
+			flow_box := layout_node_is_flow_box(child)
 			if layout_node_has_content_height(child) {
 				child_uses_content_height = true
-			} else if content_height_active && flow_container && child.style.height < 0 {
+			} else if content_height_active && flow_box && child.style.height < 0 {
 				child_uses_content_height = true
 			}
 			if layout_node_has_content_width(child) {
 				child_uses_content_width = true
-			} else if content_width_active && flow_container && child.style.width < 0 {
+			} else if content_width_active && flow_box && child.kind == .Container && child.style.width < 0 {
 				child_uses_content_width = true
 			}
 		}
@@ -470,7 +480,7 @@ layout_measure_content_height :: proc(rt: ^Runtime, node: ^Node, constraints: La
 	if scroll_measures_flow_height(node) {
 		content_constraints.height = layout_axis_constraint_normalize(0, -1)
 	}
-	if (node.kind != .Container && node.kind != .Scroll_Region) ||
+	if (node.kind != .Container && node.kind != .Virtual_List && node.kind != .Scroll_Region) ||
 		(node.style.direction != .Column && node.style.direction != .Row) {
 		record_trace(rt, .Measure, node.id, "fit-content height currently requires a Row or Column Container")
 		return 0
@@ -581,7 +591,7 @@ layout_measure_content_dependencies :: proc(
 	constraints: Layout_Constraints,
 ) -> Measure_Constraint_Dependencies {
 	if rt == nil || node == nil ||
-		(node.kind != .Container && !scroll_measures_flow_height(node)) { return {} }
+		(node.kind != .Container && node.kind != .Virtual_List && !scroll_measures_flow_height(node)) { return {} }
 	dependencies: Measure_Constraint_Dependencies
 	if node.scroll_content_width_auto { dependencies += {.Width_To_Height} }
 	if !constraints.width.unbounded_max { dependencies += {.Width_To_Width} }

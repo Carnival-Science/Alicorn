@@ -296,3 +296,26 @@ test_composition_layout_paints_only_the_color_it_is_given :: proc(t: ^testing.T)
 	_, themed := painted(&rt, "themed")
 	testing.expect(t, themed, "a surface with an empty fill paints its role")
 }
+
+@(test)
+test_composition_scroll_content_fills_an_auto_height_region :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 100})
+	defer alicorn.destroy_runtime(&rt)
+	ctx, ok := composition_frame_begin(&rt)
+	if !testing.expect(t, ok) { return }
+	region_id: Node_ID
+	region, opened := scroll_region_begin(&ctx, key="region", content_height_auto=true,
+		style=layout_style(.Column, grow=1, clip=true), axes=.Vertical, scrollbars=.Hidden)
+	if testing.expect(t, opened) {
+		region_id = region.id
+		if scroll_content(&ctx, layout_style(.Column, height=alicorn.LAYOUT_SIZE_FIT_CONTENT, clip=true), key="rows", offset_y=region.offset_y) {
+			for i in 0..<10 {
+				_ = layout(&ctx, layout_style(.Row, height=30), key=alicorn.key_u64(u64(i+1)))
+			}
+		}
+	}
+	scroll_region_end(&ctx, region)
+	composition_frame_end(&ctx)
+	state := alicorn.scroll_region_state(&rt, region_id)
+	testing.expectf(t, state.content_height == 300, "ten 30px rows make the extent: %.1f", state.content_height)
+}

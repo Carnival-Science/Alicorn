@@ -117,6 +117,12 @@ changelogs.
 
 ### Fixed
 
+- **`ui.scroll_content` could not be sized from its children.** An auto-height
+  scroll region gave it no height, and a `FIT_CONTENT` or auto-height one
+  squeezed its rows to nothing, so a list could vanish with only a trace line to
+  show for it. It now measures as a Row or Column container does. See
+  [composition beyond rows and columns](docs/reference.md#composition-beyond-rows-and-columns).
+
 - **SDL_GPU secondary windows delivered fewer callbacks than the others.**
   `on_start` received an empty waker, and `on_after_frame` and
   `render_overlays` were never called.

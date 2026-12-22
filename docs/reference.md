@@ -99,6 +99,16 @@ above.
 | Constraint-driven alternatives | | `ui.adaptive_begin` / `_end`, `ui.adaptive_alternative_begin` / `_end` |
 | A scoped style environment | | `ui.style_begin` / `ui.style_end` |
 
+`ui.scroll_content` sizes itself as a Row or Column container does, so it
+accepts `LAYOUT_SIZE_FIT_CONTENT` and it gives an auto-height scroll region its
+extent. The region does not move it: pass the offset it should follow, such as
+`offset_y=region.offset_y`. When nothing needs the offset, use a plain
+`ui.column`, which the region scrolls itself. A list that describes only its
+visible rows has no full height to measure, so give its region an explicit
+`content_height`. One difference from a container: a width left unspecified is
+never derived from the children, even inside a content-width owner, so state
+`width=LAYOUT_SIZE_FIT_CONTENT` for that.
+
 `ui.tooltip`, `ui.select`, `ui.tab_bar`, `ui.image`, `ui.gpu_surface`,
 `ui.text_paint_spans`, `ui.text_style_spans`, `ui.visual_row_background`,
 `ui.drag_source` and `ui.drop_target` are the matching single calls.
@@ -925,7 +935,7 @@ checker verifies only the mutation scopes the application explicitly reports.
 | `grid_begin` / `grid_end` | Describe a bounded two-dimensional container with explicit row/column tracks; `layout_boundary=true` contains both axes or `layout_boundary_axes` selects stable axes. |
 | `grid_fixed` / `grid_auto` / `grid_fraction` / `grid_min_max` | Declare fixed, measured, weighted, or bounded-flexible Grid tracks. |
 | `grid_cell` | Assign an already-emitted direct Grid child to a row/column and optional spans/alignment. |
-| `LAYOUT_SIZE_FIT_CONTENT` | Opt a Row or Column `Container` into measured height or width, or a `Scroll_Region` into a content-sized, max-capped viewport. |
+| `LAYOUT_SIZE_FIT_CONTENT` | Opt a Row or Column `Container` (or `ui.scroll_content`) into measured height or width, or a `Scroll_Region` into a content-sized, max-capped viewport. |
 | `button_content_style` | Set label alignment and padding inside a button. |
 | `Text_Style` / `Text_Slant` | Select weight, overflow, and upright/italic/oblique presentation. `font_size` is a logical-unit override; the active text scale still applies. Slant uses an authentic registered face when available and otherwise remains upright. |
 | `Style_Appearance_Revision` / `style_appearance_revision` | Read an exact equality snapshot of the active resolved style environment for application-owned appearance caches; it is not an ordered revision counter. |
@@ -998,7 +1008,8 @@ vertical padding; horizontal gaps affect width allocation, not height. Width
 is parent-provided or explicit unless the container also opts into
 content-sized width (below). Within an explicit fit-content subtree,
 nested Row and Column Containers with an unspecified (`-1`) height also derive
-their natural height from direct flow children. Wrapped text in a Row keeps its
+their natural height from direct flow children. `ui.scroll_content` follows
+these height rules too. Wrapped text in a Row keeps its
 natural measured height while the Row resolves its own height, then is placed
 against the resolved cross axis. In a fit-content Row whose `align` is
 `.Stretch` (the default), a child Container with an unspecified (`-1`) height
