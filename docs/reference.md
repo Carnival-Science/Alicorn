@@ -85,7 +85,7 @@ above.
 
 | Need | Lexical form | Explicit form |
 | --- | --- | --- |
-| A container with an exact `Layout_Style` and no added padding or gap | `ui.layout` | `ui.layout_begin` / `ui.layout_end` |
+| A container with an exact `Layout_Style` and no added padding or gap, unpainted or one flat `color` | `ui.layout` | `ui.layout_begin` / `ui.layout_end` |
 | A painted surface: theme role, `fill`, material, shape, stroke, height | `ui.surface` | `ui.surface_begin` / `ui.surface_end` |
 | Content that follows a scroll offset (gutters, sticky lanes, canvases) | `ui.scroll_content` | `ui.scroll_content_begin` / `ui.scroll_content_end` |
 | A scroll region with its own content | | `ui.scroll_region_begin` / `ui.scroll_region_end` |

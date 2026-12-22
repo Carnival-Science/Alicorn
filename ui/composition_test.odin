@@ -261,3 +261,38 @@ test_text_field_reports_an_uninitialized_buffer :: proc(t: ^testing.T) {
 	testing.expect(t, response.node == 0)
 	testing.expect(t, rt.hard_error && strings.contains(rt.diagnostic, "uninitialized text buffer"), "the silent no-op is reported")
 }
+
+@(test)
+test_composition_layout_paints_only_the_color_it_is_given :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 640, 480})
+	defer alicorn.destroy_runtime(&rt)
+	ctx, ok := composition_frame_begin(&rt)
+	if !testing.expect(t, ok) { return }
+	tint := alicorn.Color{10, 20, 30, 255}
+	if layout(&ctx, layout_style(.Row, height=20), key="plain") { _ = text(&ctx, "a", key="a") }
+	if layout(&ctx, layout_style(.Row, height=20), key="tinted", color=tint) { _ = text(&ctx, "b", key="b") }
+	scope, _ := layout_begin(&ctx, layout_style(.Row, height=20), key="explicit", color=tint)
+	layout_end(&ctx, scope)
+	if surface(&ctx, layout_style(.Row, height=20), key="themed", fill=alicorn.NO_BACKGROUND_COLOR) { _ = text(&ctx, "c", key="c") }
+	composition_frame_end(&ctx)
+	testing.expectf(t, !rt.hard_error, "balanced scopes: %s", rt.diagnostic)
+
+	painted :: proc(rt: ^alicorn.Runtime, key: UI_Key) -> (color: alicorn.Color, paints: bool) {
+		node, _ := composition_parent(rt, key, .Container)
+		list, listed := alicorn.paint_display_list(rt)
+		if !listed { return }
+		for command in list.commands {
+			if command.owner != node { continue }
+			if surface, is_surface := command.payload.(alicorn.Surface_Paint); is_surface { return surface.fill, true }
+		}
+		return
+	}
+	_, plain := painted(&rt, "plain")
+	testing.expect(t, !plain, "a layout without a color paints nothing")
+	for key in ([]string{"tinted", "explicit"}) {
+		color, paints := painted(&rt, key)
+		testing.expectf(t, paints && color == tint, "%s paints exactly its color, got %v %v", key, color, paints)
+	}
+	_, themed := painted(&rt, "themed")
+	testing.expect(t, themed, "a surface with an empty fill paints its role")
+}

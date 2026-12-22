@@ -400,13 +400,17 @@ layout_lexical_end :: proc(
 	_key: UI_Key,
 	_label: string,
 	_loc: odin_runtime.Source_Code_Location,
+	_color: Color,
 	opened: bool,
 ) {
 	if opened { alicorn.container_end(ui) }
 }
 
-// layout scopes an exact runtime style on one plain, non-painting container.
-// Unlike row/column, it supplies no convenience sizing defaults.
+// layout scopes an exact runtime style on one plain container. Unlike
+// row/column, it supplies no convenience sizing defaults. It paints nothing
+// unless color is given, and then exactly that flat color, so a conditional
+// highlight can pass alicorn.NO_BACKGROUND_COLOR when it is off. ui.surface is
+// the themed form: there an empty fill means the role's own color.
 @(deferred_in_out=layout_lexical_end)
 layout :: proc(
 	ui: ^UI,
@@ -414,8 +418,9 @@ layout :: proc(
 	key: UI_Key = alicorn.UI_Unkeyed{},
 	label: string = "layout",
 	loc := #caller_location,
+	color: Color = alicorn.NO_BACKGROUND_COLOR,
 ) -> bool {
-	return alicorn.container_begin(ui, .Container, label=label, key=key, style=style, loc=loc) != 0
+	return alicorn.container_begin(ui, .Container, label=label, key=key, style=style, color=color, loc=loc) != 0
 }
 
 @(private)

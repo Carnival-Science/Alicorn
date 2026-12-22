@@ -15,7 +15,8 @@ changelogs.
   select, tab bar, image, grid, adaptive regions, style scopes, tooltips, text
   spans, drag and drop, semantics and GPU surfaces. Each now has a `ui.*` form,
   with `ui.last_node` for controls that return only `bool`. `ui.text_field` takes
-  `label_visible=false`, and `ui.virtual_list` takes a style. See
+  `label_visible=false`, `ui.layout` takes a flat `color` (unlike `ui.surface`,
+  an empty one paints nothing), and `ui.virtual_list` takes a style. See
   [composition beyond rows and columns](docs/reference.md#composition-beyond-rows-and-columns).
 
 - **A custom host can register a mapped font file** with

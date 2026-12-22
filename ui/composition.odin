@@ -58,16 +58,17 @@ backdrop_blur :: alicorn.backdrop_blur
 // ---- exact-style containers and surfaces ------------------------------------
 
 // layout_begin is the procedure-owned form of ui.layout: one plain container
-// with exactly the supplied Layout_Style.
+// with exactly the supplied Layout_Style and, if given, a flat color.
 layout_begin :: proc(
 	ctx: ^UI,
 	style: Layout_Style,
 	key: UI_Key = alicorn.UI_Unkeyed{},
 	label: string = "layout",
 	loc := #caller_location,
+	color: Color = alicorn.NO_BACKGROUND_COLOR,
 ) -> (scope: Scope, ok: bool) {
 	if ctx == nil || ctx.runtime == nil { return }
-	return scope_make(ctx, alicorn.container_begin(ctx, .Container, label=label, key=key, style=style, loc=loc), .Layout)
+	return scope_make(ctx, alicorn.container_begin(ctx, .Container, label=label, key=key, style=style, color=color, loc=loc), .Layout)
 }
 
 layout_end :: proc(ctx: ^UI, scope: Scope) {
