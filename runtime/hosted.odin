@@ -244,6 +244,10 @@ Hosted_Runtime_Config :: struct {
 	// independent X/Y pixel scales from pixel/logical dimensions.
 	dpi_scale: f32,
 	runtime: Runtime_Config,
+	// webgpu_memory configures the native WebGPU host's instance backend
+	// restriction and descriptor-capacity limit. The zero value selects the
+	// documented platform defaults. SDL_GPU and browser hosts ignore it.
+	webgpu_memory: WebGPU_Memory_Config,
 	// menus are borrowed for the Hosted_Runtime lifetime. A host's native menu
 	// adapter snapshots labels and structure at initialization; Action_State is
 	// read from this borrowed storage whenever a menu opens or an accelerator

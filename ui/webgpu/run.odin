@@ -64,6 +64,7 @@ run :: proc(
 	window_chrome_layout: alicorn.Window_Chrome_Layout_Proc = nil,
 	window_chrome_appearance: alicorn.Window_Chrome_Appearance_Proc = nil,
 	on_after_frame: proc(^T, ^alicorn.Runtime) = nil,
+	webgpu_memory: alicorn.WebGPU_Memory_Config = {},
 ) {
 	run_state := ui.Hosted_Run_State(T){
 		app=state, render=render, render_overlays=render_overlays,
@@ -99,6 +100,7 @@ run :: proc(
 		rawptr(&run_state),
 		webgpu_unused_post_wake,
 	)
+	hosted.webgpu_memory = webgpu_memory
 	// Load the canonical desktop font stack after the app has had a chance to
 	// register custom faces: bundled defaults, then the bounded DirectWrite /
 	// script fallbacks. The SDL_GPU reference host calls the same function, so
