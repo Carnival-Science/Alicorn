@@ -9,6 +9,7 @@ Superseded records are in the [archive](../archive/README.md).
 | Question | Record |
 | --- | --- |
 | Does the current compiler work? | [Odin `dev-2026-12`](odin-dev-2026-12.md) |
+| Why did browser WASM builds crash? | [Issue #292 WASM compiler crash](issue-292-wasm-compiler-crash.md) |
 | What was checked by hand on Windows and macOS? | [Final #103 matrix](issue-103-final.md), [screen readers](accessibility-screen-reader.md) |
 | What is known about Linux? | [NixOS/Mango session](linux-nixos-mangowc-2026-10-23.md) |
 | Can a new author use Alicorn? | [Third independent trial](issue-308-independent-trial-3/README.md) |

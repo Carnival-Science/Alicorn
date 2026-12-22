@@ -183,6 +183,12 @@ changelogs.
 
 ### Fixed
 
+- **Browser WASM builds no longer abort in LLVM.** The stale description
+  checker called `reflect.equal`, which pulled half-precision comparisons into
+  `js_wasm32`; Odin `dev-2026-12` on Linux aborted compiling them. It now
+  compares rendered values. See the
+  [issue #292 crash record](docs/validation/issue-292-wasm-compiler-crash.md).
+
 - **WebGPU captures include the second window.** `windows.json` now describes
   it, with real window ids, positions and focus, and the bundle adds its
   inspector text and screenshot. Before, the entry was always `null`.
