@@ -632,8 +632,10 @@ wrap_glyphs :: proc(text: string, all_glyphs: []Paragraph_Glyph, max_width, line
 		g := all_glyphs[gi]
 		cp_idx := cluster_to_cp_idx(g.cluster, cp_byte_offsets[:])
 
-		// Mandatory break BEFORE this glyph?
-		if cp_idx > 0 && cp_idx < len(runes) && mandatory[cp_idx] {
+		// Mandatory break BEFORE this glyph? The break belongs to the first
+		// glyph of its cluster; the others share its codepoint index.
+		starts_cluster := gi == 0 || all_glyphs[gi - 1].cluster != g.cluster
+		if starts_cluster && cp_idx > 0 && cp_idx < len(runes) && mandatory[cp_idx] {
 			emit_line(&out, text, all_glyphs, line_start_glyph, gi, false, max_width, line_h, baseline, allocator)
 			line_start_glyph = gi
 			cur_width = 0

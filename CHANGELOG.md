@@ -174,6 +174,11 @@ changelogs.
   lowered by the same amount, on every backend. Accented letters with a glyph of
   their own, such as é, were already right.
 
+- **Indic and Burmese lines split after their first letter.** After a line break,
+  a syllable drawn with several glyphs, such as हि, put each glyph on its own
+  line. This affected Hindi, Bengali, Tamil, Punjabi, Malayalam and Burmese.
+  Wrapping at a width was already right.
+
 - **Moved content was blurred at 125% and 150%.** A drag preview or a finished
   translation could stop between device pixels, which softened every glyph and
   edge in it. It now rests on whole pixels. Motion still passes smoothly between

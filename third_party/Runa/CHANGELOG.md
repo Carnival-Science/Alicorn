@@ -42,6 +42,8 @@ patches to Runa:
 - The grid fit rounds an x-height from 4 to 10 px up from a fraction of 0.375
   and scales capitals and ascenders with it, so 11, 13 and 15 px text is not
   drawn smaller than its size. Advances do not change.
+- A hard line break applies once to a cluster of several glyphs. Each glyph used
+  to start its own line, which split Indic and Burmese syllables after a newline.
 
 ### Known limitations
 
