@@ -301,6 +301,48 @@ testing.expect(t, visible.ok, testui.visible_text_diagnostic(visible))
 element against an explicitly selected container. Every check rejects stale
 element snapshots; query the elements again after an input or description.
 
+## Cut off text and labels
+
+Bounds checks cannot see a truncated label. A button with a fixed width smaller
+than its text is exactly where the layout put it, and its label is still
+ellipsized. Ask about the text itself:
+
+```odin
+report := testui.expect_no_cut_text(&h)
+testing.expect(t, report.ok, testui.cut_text_diagnostic(&h, report))
+```
+
+A node is cut off when its shaped text or label does not fit the box the node
+gives it:
+
+- `.Ellipsized`: a shortened value ending in an ellipsis is shown.
+- `.Width`: the shaped run is wider than the box.
+- `.Height`: glyph ink reaches above or below the box. A box only a little
+  shorter than the line spacing passes when every glyph still shows, so in a
+  22-unit button a label with descenders can fail where another passes.
+
+A button's box is its bounds inside its padding, less the icon slot; a checkbox
+or slider keeps room for its mark or track. Wrapping text that fits passes.
+Wrapping text taller or wider than its node is reported even though it spills
+rather than clips.
+
+The check covers the whole scene by default. Pass `within` (an
+`element.visual_node`, or `alicorn.node_by_key`) for one subtree, and `except`
+for truncation you intend:
+
+```odin
+files, _ := alicorn.node_by_key(h.runtime, "changed-files", .Scroll_Region)
+report := testui.expect_no_cut_text(&h, except={files})
+```
+
+`report.count`, `node`, `cut` and `text` identify the failures, and
+`alicorn.node_presentation(rt, id).text_cut` answers for any single node.
+
+Each node is compared with its own box only. Clipping by an ancestor or the
+window is a layout question (`expect_inside`), so rows scrolled out of view
+pass. Text fields scroll their value and are not checked. Run the check at each
+viewport size you care about, with `resize`.
+
 ## Invalidation-frontier checks
 
 `frontier_checks.odin` adds an opt-in per-cause assertion over the runtime's

@@ -132,7 +132,7 @@ pending array, node map, the mutable style environment or the text engine.
 | `alicorn.style_active_theme(rt)` | The theme in effect, with an unset theme resolved to the default. |
 | `alicorn.modal_overlay_pending(rt, except)` | Whether a modal overlay other than `except` was already described in this description; `modal_overlay_root` answers for the retained tree. |
 | `alicorn.frame_stats_snapshot(rt)`, `alicorn.viewport_bounds(rt)`, `alicorn.paint_display_list(rt)`, `alicorn.node_info(rt, id)` | Existing snapshots for work counters, viewport, last completed paint and per-node geometry. |
-| `alicorn.node_presentation(rt, id)` | For traces and inspectors: the node's label, text, parent, bounds and clip, typography, style environment, spans, shaped-text summary, color, interaction state and `paint_hash`. Strings and slices borrow runtime storage until the next mutation. |
+| `alicorn.node_presentation(rt, id)` | For traces and inspectors: the node's label, text, parent, bounds and clip, typography, style environment, spans, shaped-text summary, color, interaction state, `paint_hash` and `text_cut` (`.Ellipsized`, `.Width`, `.Height`: how the node's own box cuts off its text or label; empty when it fits). Strings and slices borrow runtime storage until the next mutation. |
 | `alicorn.retained_node_order(rt)` | The retained node ids in tree order, parents first. Borrowed; fails while a description is open, as `paint_display_list` does. |
 | `alicorn.node_is_within(rt, id, ancestor)` | Whether `id` is `ancestor` or a descendant of it. |
 

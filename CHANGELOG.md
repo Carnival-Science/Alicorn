@@ -17,6 +17,11 @@ changelogs.
   `alicorn.node_presentation`, `retained_node_order` and `node_is_within` cover
   what traces and inspectors read.
 
+- **Find cut off text and labels.** `testui.expect_no_cut_text` asserts that no
+  label is ellipsized or too large for its button or text box, which bounds
+  checks cannot see. `alicorn.Node_Presentation.text_cut` answers for one node.
+  See [cut off text](testui/README.md#cut-off-text-and-labels).
+
 - **`testui` can ask what a node paints.** `node_fill` and `paint_commands` catch
   a surface that hides what is behind it, which text and layout queries cannot.
 

@@ -869,15 +869,8 @@ update_paint :: proc(rt: ^Runtime) {
 				}
 			} else if node.kind == .Button && node.button_presentation == .Default {
 				padding_x := maxf(node.button_content_style.padding_x, 0)
-				padding_y := maxf(node.button_content_style.padding_y, 0)
-				content_bounds := Rect{
-					node.bounds.x + padding_x,
-					node.bounds.y + padding_y,
-					maxf(node.bounds.w - 2*padding_x, 0),
-					maxf(node.bounds.h - 2*padding_y, 0),
-				}
-				text_bounds := content_bounds
-				if node.icon_id != .None { text_bounds.w = maxf(text_bounds.w-ICON_TRAILING_SLOT_WIDTH, 0) }
+				content_bounds := button_content_bounds(node)
+				text_bounds := node_text_box(node)
 				if node.text_run_valid {
 					#partial switch node.button_content_style.horizontal {
 					case .Center:
@@ -1000,11 +993,12 @@ update_paint :: proc(rt: ^Runtime) {
 				if checkbox_style.focused && show_focus && !checkbox_style.disabled {
 					append_focus_outline(node, checkbox_style.focus, style_focus_indicator_thickness(node.style_environment))
 				}
-				text_bounds := Rect{node.bounds.x+30, node.bounds.y, maxf(node.bounds.w-34, 0), node.bounds.h}
+				text_bounds := node_text_box(node)
 				if node.text_run_valid { text_bounds.y += (text_bounds.h-node.text_run.height)*0.5 }
 				append(&node.paint, paint_text_command(node.id, text_bounds, rect_intersection(node.clip, text_bounds), paint_text_handle_for_node(node), checkbox_style.label.text))
 			} else if node.kind == .Slider {
-				label_bounds := Rect{node.bounds.x+8, node.bounds.y+1, maxf(node.bounds.w-16, 0), minf(maxf(node.bounds.h-14, 0), node.text_run.height)}
+				label_bounds := node_text_box(node)
+				label_bounds.h = minf(label_bounds.h, node.text_run.height)
 				append(&node.paint, paint_text_command(node.id, label_bounds, rect_intersection(node.clip, label_bounds), paint_text_handle_for_node(node), slider_style.label.text))
 				track_x := node.bounds.x + minf(8, node.bounds.w*0.25)
 				track_width := maxf(node.bounds.w-minf(16, node.bounds.w*0.5), 1)
