@@ -91,6 +91,7 @@ The [status page](../webgpu-migration.md) says what these add up to.
 
 **Current candidate**
 
+- [Footprint: binary size and startup distributions (#292 P1)](issue-292-footprint-startup-2026-12-08.md)
 - [Stock WebGPU backend/descriptor limits (#292 P1)](issue-292-wgpu-limits-2026-12-08.md)
 - [PR #282 integration, Windows](webgpu-integration-pr282-2026-12-08.md)
 - [Physical macOS occlusion retest](webgpu-macos-occlusion-retest-2026-12-09.md)

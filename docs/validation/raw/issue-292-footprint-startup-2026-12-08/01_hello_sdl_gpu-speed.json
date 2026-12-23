@@ -1,0 +1,1758 @@
+{
+  "map": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\out\\issue-292\\binary-size\\maps\\01_hello_sdl_gpu.map",
+  "section_bytes": 7838406,
+  "attributed_bytes": 7634270,
+  "unassigned_leading_bytes": 204136,
+  "sections": {
+    "0001": 2365533,
+    "0002": 5232720,
+    "0003": 28570,
+    "0004": 5868,
+    "0005": 25032,
+    "0006": 179104,
+    "0007": 1323,
+    "0008": 256
+  },
+  "libraries": [
+    {
+      "library": "(unnamed data/literal gap)",
+      "bytes": 2820487,
+      "symbols": 12
+    },
+    {
+      "library": "asset",
+      "bytes": 2248284,
+      "symbols": 24
+    },
+    {
+      "library": "app/odin-object",
+      "bytes": 2133536,
+      "symbols": 2165
+    },
+    {
+      "library": "accesskit",
+      "bytes": 236918,
+      "symbols": 1870
+    },
+    {
+      "library": "libucrt",
+      "bytes": 97500,
+      "symbols": 1339
+    },
+    {
+      "library": "libcmt",
+      "bytes": 64176,
+      "symbols": 115
+    },
+    {
+      "library": "libvcruntime",
+      "bytes": 19749,
+      "symbols": 402
+    },
+    {
+      "library": "Import",
+      "bytes": 13495,
+      "symbols": 886
+    },
+    {
+      "library": "(after-embedded-asset)",
+      "bytes": 69,
+      "symbols": 22
+    },
+    {
+      "library": "<linker-defined>",
+      "bytes": 36,
+      "symbols": 2
+    },
+    {
+      "library": "<common>",
+      "bytes": 20,
+      "symbols": 3
+    }
+  ],
+  "groups": [
+    {
+      "group": "unnamed data/literal gap",
+      "bytes": 2820487
+    },
+    {
+      "group": "asset",
+      "bytes": 2248284
+    },
+    {
+      "group": "alicorn",
+      "bytes": 869638
+    },
+    {
+      "group": "alicorn_sdl_gpu",
+      "bytes": 364843
+    },
+    {
+      "group": "accesskit (static Rust library)",
+      "bytes": 236918
+    },
+    {
+      "group": "parse",
+      "bytes": 132659
+    },
+    {
+      "group": "MSVC runtime (libucrt)",
+      "bytes": 97500
+    },
+    {
+      "group": "fmt",
+      "bytes": 70336
+    },
+    {
+      "group": "cpu_renderer",
+      "bytes": 65216
+    },
+    {
+      "group": "runa",
+      "bytes": 64376
+    },
+    {
+      "group": "MSVC runtime (libcmt)",
+      "bytes": 64176
+    },
+    {
+      "group": "png",
+      "bytes": 62240
+    },
+    {
+      "group": "Odin/CRT compiler support",
+      "bytes": 55238
+    },
+    {
+      "group": "sdl3_accessibility",
+      "bytes": 50882
+    },
+    {
+      "group": "runtime",
+      "bytes": 48546
+    },
+    {
+      "group": "shape",
+      "bytes": 38744
+    },
+    {
+      "group": "os",
+      "bytes": 32384
+    },
+    {
+      "group": "compress_deflate",
+      "bytes": 30372
+    },
+    {
+      "group": "itemize",
+      "bytes": 29136
+    },
+    {
+      "group": "bidi",
+      "bytes": 25024
+    },
+    {
+      "group": "alicorn_host_fonts",
+      "bytes": 24840
+    },
+    {
+      "group": "strconv",
+      "bytes": 22048
+    },
+    {
+      "group": "diagnostics",
+      "bytes": 21152
+    },
+    {
+      "group": "MSVC runtime (libvcruntime)",
+      "bytes": 19749
+    },
+    {
+      "group": "unicode",
+      "bytes": 15932
+    },
+    {
+      "group": "reflect",
+      "bytes": 15920
+    },
+    {
+      "group": "Import",
+      "bytes": 13495
+    },
+    {
+      "group": "raster",
+      "bytes": 12496
+    },
+    {
+      "group": "Odin app/object symbols",
+      "bytes": 11706
+    },
+    {
+      "group": "image",
+      "bytes": 8112
+    },
+    {
+      "group": "strings",
+      "bytes": 8000
+    },
+    {
+      "group": "sdl3_dialogs",
+      "bytes": 6720
+    },
+    {
+      "group": "linebreak",
+      "bytes": 5136
+    },
+    {
+      "group": "slice",
+      "bytes": 4880
+    },
+    {
+      "group": "sdl3_live_resize",
+      "bytes": 3768
+    },
+    {
+      "group": "strconv_decimal",
+      "bytes": 3576
+    },
+    {
+      "group": "mem",
+      "bytes": 3240
+    },
+    {
+      "group": "hash",
+      "bytes": 3215
+    },
+    {
+      "group": "thread",
+      "bytes": 2832
+    },
+    {
+      "group": "qoi",
+      "bytes": 2665
+    },
+    {
+      "group": "sdl3_file_drag",
+      "bytes": 2520
+    },
+    {
+      "group": "text_interaction",
+      "bytes": 2176
+    },
+    {
+      "group": "io",
+      "bytes": 1824
+    },
+    {
+      "group": "terminal",
+      "bytes": 1728
+    },
+    {
+      "group": "main",
+      "bytes": 1600
+    },
+    {
+      "group": "bufio",
+      "bytes": 1536
+    },
+    {
+      "group": "math",
+      "bytes": 1408
+    },
+    {
+      "group": "sys_windows",
+      "bytes": 992
+    },
+    {
+      "group": "compress",
+      "bytes": 812
+    },
+    {
+      "group": "sdl3_clipboard",
+      "bytes": 736
+    },
+    {
+      "group": "ui",
+      "bytes": 592
+    },
+    {
+      "group": "sdl3_cursor",
+      "bytes": 520
+    },
+    {
+      "group": "sort",
+      "bytes": 368
+    },
+    {
+      "group": "utf8",
+      "bytes": 336
+    },
+    {
+      "group": "time",
+      "bytes": 332
+    },
+    {
+      "group": "log",
+      "bytes": 112
+    },
+    {
+      "group": "unnamed data after embedded asset",
+      "bytes": 69
+    },
+    {
+      "group": "sync",
+      "bytes": 64
+    },
+    {
+      "group": "<linker-defined>",
+      "bytes": 36
+    },
+    {
+      "group": "<common>",
+      "bytes": 20
+    },
+    {
+      "group": "accesskit",
+      "bytes": 8
+    }
+  ],
+  "top_symbols": [
+    {
+      "name": "(unnamed gap after unicode::simple_fold-.CASE_ORBIT-1857)",
+      "bytes": 1394812,
+      "section": "0002",
+      "offset": 3206412,
+      "library": "(unnamed data/literal gap)",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "embedded:atlas_0",
+      "bytes": 1048576,
+      "section": "0002",
+      "offset": 774120,
+      "library": "asset",
+      "object": "asset:atlas_0"
+    },
+    {
+      "name": "embedded:atlas_1",
+      "bytes": 786432,
+      "section": "0002",
+      "offset": 1822697,
+      "library": "asset",
+      "object": "asset:atlas_1"
+    },
+    {
+      "name": "(unnamed gap after compress_deflate::INFLATE_FIXED_DISTANCES)",
+      "bytes": 682172,
+      "section": "0002",
+      "offset": 91076,
+      "library": "(unnamed data/literal gap)",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "(unnamed gap after runtime::map_cell_index_dynamic-.MAP_CELL_RECIPROCALS-3178)",
+      "bytes": 446360,
+      "section": "0002",
+      "offset": 4601224,
+      "library": "(unnamed data/literal gap)",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "(unnamed gap after (after embedded asset sdl:shadow_shaders/issue248_shadow.frag.spv))",
+      "bytes": 147587,
+      "section": "0002",
+      "offset": 2701181,
+      "library": "(unnamed data/literal gap)",
+      "object": "(after-embedded-asset)"
+    },
+    {
+      "name": "embedded:font_ui_italic",
+      "bytes": 123916,
+      "section": "0002",
+      "offset": 3017304,
+      "library": "asset",
+      "object": "asset:font_ui_italic"
+    },
+    {
+      "name": "embedded:font_ui",
+      "bytes": 114552,
+      "section": "0002",
+      "offset": 2848768,
+      "library": "asset",
+      "object": "asset:font_ui"
+    },
+    {
+      "name": "alicorn_sdl_gpu::run_application_loop",
+      "bytes": 89344,
+      "section": "0001",
+      "offset": 54256,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "(unnamed gap after runtime::string_decode_rune-.accept_ranges-27273)",
+      "bytes": 70960,
+      "section": "0002",
+      "offset": 5047840,
+      "library": "(unnamed data/literal gap)",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "embedded:font_mono_italic",
+      "bytes": 56364,
+      "section": "0002",
+      "offset": 3141240,
+      "library": "asset",
+      "object": "asset:font_mono_italic"
+    },
+    {
+      "name": "embedded:font_mono",
+      "bytes": 53960,
+      "section": "0002",
+      "offset": 2963321,
+      "library": "asset",
+      "object": "asset:font_mono"
+    },
+    {
+      "name": "alicorn::update_paint",
+      "bytes": 53552,
+      "section": "0001",
+      "offset": 1505488,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::reconcile",
+      "bytes": 53536,
+      "section": "0001",
+      "offset": 1839120,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn_sdl_gpu::pump_events",
+      "bytes": 43776,
+      "section": "0001",
+      "offset": 215744,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::inspector_overlay_build",
+      "bytes": 37056,
+      "section": "0001",
+      "offset": 1734688,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "__xt_z",
+      "bytes": 35376,
+      "section": "0002",
+      "offset": 208,
+      "library": "libcmt",
+      "object": "libcmt:initializers.obj"
+    },
+    {
+      "name": "alicorn::inspect",
+      "bytes": 35184,
+      "section": "0001",
+      "offset": 1456176,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::layout_children",
+      "bytes": 29632,
+      "section": "0001",
+      "offset": 1563248,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::inspector_overlay_motion",
+      "bytes": 28272,
+      "section": "0001",
+      "offset": 1420096,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "(unnamed gap after alicorn::ICON_ATLAS_ENTRIES)",
+      "bytes": 27360,
+      "section": "0002",
+      "offset": 2609200,
+      "library": "(unnamed data/literal gap)",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "cpu_renderer::Append_Surface_Mesh",
+      "bytes": 26464,
+      "section": "0001",
+      "offset": 714848,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::text_run_build",
+      "bytes": 25696,
+      "section": "0001",
+      "offset": 1919504,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "png::load_from_context",
+      "bytes": 25248,
+      "section": "0001",
+      "offset": 847296,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "runa::layout_paragraph",
+      "bytes": 25152,
+      "section": "0001",
+      "offset": 1020928,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "__rtc_tzz",
+      "bytes": 23280,
+      "section": "0002",
+      "offset": 5197040,
+      "library": "libcmt",
+      "object": "libcmt:initsect.obj"
+    },
+    {
+      "name": "runa::raster_glyph",
+      "bytes": 22848,
+      "section": "0001",
+      "offset": 1806640,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "shape::shape_run",
+      "bytes": 22480,
+      "section": "0001",
+      "offset": 772336,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn_sdl_gpu::draw_display_list",
+      "bytes": 21152,
+      "section": "0001",
+      "offset": 414064,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "compress_deflate::inflate_to_buffer:proc(z:^compress::Context,expected_output_size:int,max_output_size:int,start:int,size_hint:int,checksum:compress_deflate::Inflate_Checksum,digest:^u32,D64:$$false)->(output:[]u8,err:compress::Error)",
+      "bytes": 20672,
+      "section": "0001",
+      "offset": 1367184,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "bidi::resolve_levels",
+      "bytes": 20608,
+      "section": "0001",
+      "offset": 280128,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::inspector_overlay_node_lines",
+      "bytes": 18656,
+      "section": "0001",
+      "offset": 930528,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn_sdl_gpu::native_text_rebuild_mesh",
+      "bytes": 18320,
+      "section": "0001",
+      "offset": 1164080,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "parse::[gsub.odin]::gsub_dispatch_lookup",
+      "bytes": 17280,
+      "section": "0001",
+      "offset": 602512,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "embedded:sdl:lighting_shaders/lighting.frag.spv",
+      "bytes": 17176,
+      "section": "0002",
+      "offset": 2664876,
+      "library": "asset",
+      "object": "asset:sdl:lighting_shaders/lighting.frag.spv"
+    },
+    {
+      "name": "alicorn_sdl_gpu::native_devtools_hud_render",
+      "bytes": 16928,
+      "section": "0001",
+      "offset": 375536,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "(unnamed gap after hash::[crc32.odin]::crc32_table)",
+      "bytes": 16384,
+      "section": "0002",
+      "offset": 37100,
+      "library": "(unnamed data/literal gap)",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::inspector_overlay_work",
+      "bytes": 15824,
+      "section": "0001",
+      "offset": 1242864,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::copy_node_description",
+      "bytes": 15264,
+      "section": "0001",
+      "offset": 1215808,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::Style_Node_Inspect",
+      "bytes": 14000,
+      "section": "0001",
+      "offset": 342016,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "fmt::fmt_struct",
+      "bytes": 13200,
+      "section": "0001",
+      "offset": 1957504,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "png::defilter_16",
+      "bytes": 13152,
+      "section": "0001",
+      "offset": 1680320,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "png::defilter_8",
+      "bytes": 13088,
+      "section": "0001",
+      "offset": 1592880,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::end_frame",
+      "bytes": 13040,
+      "section": "0001",
+      "offset": 2000192,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::layout_measure_node",
+      "bytes": 12528,
+      "section": "0001",
+      "offset": 1666896,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::destroy_runtime",
+      "bytes": 11808,
+      "section": "0001",
+      "offset": 1971456,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn_sdl_gpu::native_live_resize_present_if_due",
+      "bytes": 11568,
+      "section": "0001",
+      "offset": 675872,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "reflect::write_type_writer",
+      "bytes": 11504,
+      "section": "0001",
+      "offset": 1182400,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "wmain",
+      "bytes": 11312,
+      "section": "0001",
+      "offset": 198400,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "(unnamed gap after strconv::_POWER_OF_FIVE_128)",
+      "bytes": 10944,
+      "section": "0002",
+      "offset": 75600,
+      "library": "(unnamed data/literal gap)",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn_sdl_gpu::native_solid_build",
+      "bytes": 10816,
+      "section": "0001",
+      "offset": 1318848,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "parse::[cff_charstring.odin]::run_cs",
+      "bytes": 10757,
+      "section": "0001",
+      "offset": 695856,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "strconv::write_float",
+      "bytes": 10544,
+      "section": "0001",
+      "offset": 1656352,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn_sdl_gpu::native_secondary_window_create",
+      "bytes": 10176,
+      "section": "0001",
+      "offset": 632736,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "parse::[colr_brush.odin]::walk_brush",
+      "bytes": 10176,
+      "section": "0001",
+      "offset": 758880,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::grid_resolve_axis",
+      "bytes": 10128,
+      "section": "0001",
+      "offset": 998592,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "fmt::[fmt.odin]::_fmt_value_info",
+      "bytes": 9504,
+      "section": "0001",
+      "offset": 2024064,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::new_runtime",
+      "bytes": 9280,
+      "section": "0001",
+      "offset": 11680,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn_sdl_gpu::native_surface_render_command",
+      "bytes": 9216,
+      "section": "0001",
+      "offset": 1263040,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "(unnamed gap after (after embedded asset font_mono_italic))",
+      "bytes": 8552,
+      "section": "0002",
+      "offset": 3197604,
+      "library": "(unnamed data/literal gap)",
+      "object": "(after-embedded-asset)"
+    },
+    {
+      "name": "_RNvMs0_NtCs65Cqp5UmmLt_18accesskit_consumer4treeNtB5_9TreeState6update",
+      "bytes": 8439,
+      "section": "0001",
+      "offset": 2121873,
+      "library": "accesskit",
+      "object": "accesskit:accesskit.accesskit.84cc40d0a34f5fd4-cgu.0.rcgu.o"
+    },
+    {
+      "name": "alicorn_sdl_gpu::native_solid_make",
+      "bytes": 8336,
+      "section": "0001",
+      "offset": 393648,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::layout_measure_content_height",
+      "bytes": 7920,
+      "section": "0001",
+      "offset": 1292544,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "embedded:sdl:lighting_shaders/lighting.frag.metal",
+      "bytes": 7756,
+      "section": "0002",
+      "offset": 2682053,
+      "library": "asset",
+      "object": "asset:sdl:lighting_shaders/lighting.frag.metal"
+    },
+    {
+      "name": "image::alpha_drop_if_present",
+      "bytes": 7696,
+      "section": "0001",
+      "offset": 913488,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "sdl3_accessibility::native_accessibility_drain_actions",
+      "bytes": 7554,
+      "section": "0001",
+      "offset": 1121904,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "itemize::[word.odin]::init_wb_table",
+      "bytes": 7392,
+      "section": "0001",
+      "offset": 330512,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::[notice.odin]::notice_describe_card",
+      "bytes": 7360,
+      "section": "0001",
+      "offset": 971440,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::process_text_edit",
+      "bytes": 7296,
+      "section": "0001",
+      "offset": 1702576,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "__$startup_runtime$0",
+      "bytes": 7088,
+      "section": "0001",
+      "offset": 0,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::resolve_main_sizes",
+      "bytes": 7040,
+      "section": "0001",
+      "offset": 884928,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::inspector_overlay_motion_property_lines",
+      "bytes": 6912,
+      "section": "0001",
+      "offset": 1355664,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "itemize::[grapheme.odin]::init_gcb_table",
+      "bytes": 6880,
+      "section": "0001",
+      "offset": 489616,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::emit_key",
+      "bytes": 6864,
+      "section": "0001",
+      "offset": 1115040,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::process_pointer",
+      "bytes": 6624,
+      "section": "0001",
+      "offset": 1398160,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn::semantic_node_set",
+      "bytes": 6496,
+      "section": "0001",
+      "offset": 1094800,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "sdl3_accessibility::accessibility_projection_from_snapshot",
+      "bytes": 6464,
+      "section": "0001",
+      "offset": 553600,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "alicorn_sdl_gpu::win32_menu_subclass",
+      "bytes": 6464,
+      "section": "0001",
+      "offset": 1788336,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "sdl3_accessibility::accessibility_projection_apply_update",
+      "bytes": 6352,
+      "section": "0001",
+      "offset": 1387856,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    },
+    {
+      "name": "parse::gvar_point_deltas",
+      "bytes": 6128,
+      "section": "0001",
+      "offset": 477664,
+      "library": "app/odin-object",
+      "object": "01_hello.obj"
+    }
+  ],
+  "symbol_count": 7136,
+  "embedded_assets": [
+    {
+      "name": "font_ui",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\assets\\fonts\\AtkinsonHyperlegibleNext-Variable.ttf",
+      "bytes": 114552,
+      "section": "0002",
+      "offset": 2848768,
+      "file_offset": 5215744
+    },
+    {
+      "name": "font_ui_italic",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\assets\\fonts\\AtkinsonHyperlegibleNext-Italic-Variable.ttf",
+      "bytes": 123916,
+      "section": "0002",
+      "offset": 3017304,
+      "file_offset": 5384280
+    },
+    {
+      "name": "font_mono",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\assets\\fonts\\AtkinsonHyperlegibleMono-Variable.ttf",
+      "bytes": 53960,
+      "section": "0002",
+      "offset": 2963321,
+      "file_offset": 5330297
+    },
+    {
+      "name": "font_mono_italic",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\assets\\fonts\\AtkinsonHyperlegibleMono-Italic-Variable.ttf",
+      "bytes": 56364,
+      "section": "0002",
+      "offset": 3141240,
+      "file_offset": 5508216
+    },
+    {
+      "name": "atlas_0",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\assets\\icons\\generated\\atlas_0.r8",
+      "bytes": 1048576,
+      "section": "0002",
+      "offset": 774120,
+      "file_offset": 3141096
+    },
+    {
+      "name": "atlas_1",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\assets\\icons\\generated\\atlas_1.r8",
+      "bytes": 786432,
+      "section": "0002",
+      "offset": 1822697,
+      "file_offset": 4189673
+    },
+    {
+      "name": "sdl:gradient_shaders/issue248_gradient.frag.dxil",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_shaders\\issue248_gradient.frag.dxil",
+      "bytes": 2968,
+      "section": "0002",
+      "offset": 2639541,
+      "file_offset": 5006517
+    },
+    {
+      "name": "sdl:gradient_shaders/issue248_gradient.frag.metal",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_shaders\\issue248_gradient.frag.metal",
+      "bytes": 1920,
+      "section": "0002",
+      "offset": 2643309,
+      "file_offset": 5010285
+    },
+    {
+      "name": "sdl:gradient_shaders/issue248_gradient.frag.spv",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_shaders\\issue248_gradient.frag.spv",
+      "bytes": 4752,
+      "section": "0002",
+      "offset": 2646971,
+      "file_offset": 5013947
+    },
+    {
+      "name": "sdl:gradient_shaders/issue248_gradient.vert.dxil",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_shaders\\issue248_gradient.vert.dxil",
+      "bytes": 2860,
+      "section": "0002",
+      "offset": 2636680,
+      "file_offset": 5003656
+    },
+    {
+      "name": "sdl:gradient_shaders/issue248_gradient.vert.metal",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_shaders\\issue248_gradient.vert.metal",
+      "bytes": 798,
+      "section": "0002",
+      "offset": 2642510,
+      "file_offset": 5009486
+    },
+    {
+      "name": "sdl:gradient_shaders/issue248_gradient.vert.spv",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_shaders\\issue248_gradient.vert.spv",
+      "bytes": 1740,
+      "section": "0002",
+      "offset": 2645230,
+      "file_offset": 5012206
+    },
+    {
+      "name": "sdl:icon_shaders/icon.frag.dxil",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\icon_shaders\\icon.frag.dxil",
+      "bytes": 2164,
+      "section": "0002",
+      "offset": 2651724,
+      "file_offset": 5018700
+    },
+    {
+      "name": "sdl:icon_shaders/icon.frag.metal",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\icon_shaders\\icon.frag.metal",
+      "bytes": 351,
+      "section": "0002",
+      "offset": 2654806,
+      "file_offset": 5021782
+    },
+    {
+      "name": "sdl:icon_shaders/icon.frag.spv",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\icon_shaders\\icon.frag.spv",
+      "bytes": 916,
+      "section": "0002",
+      "offset": 2653889,
+      "file_offset": 5020865
+    },
+    {
+      "name": "sdl:image_shaders/image.frag.dxil",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\image_shaders\\image.frag.dxil",
+      "bytes": 2224,
+      "section": "0002",
+      "offset": 2655158,
+      "file_offset": 5022134
+    },
+    {
+      "name": "sdl:image_shaders/image.frag.metal",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\image_shaders\\image.frag.metal",
+      "bytes": 410,
+      "section": "0002",
+      "offset": 2658452,
+      "file_offset": 5025428
+    },
+    {
+      "name": "sdl:image_shaders/image.frag.spv",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\image_shaders\\image.frag.spv",
+      "bytes": 1068,
+      "section": "0002",
+      "offset": 2657383,
+      "file_offset": 5024359
+    },
+    {
+      "name": "sdl:lighting_shaders/lighting.frag.dxil",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\lighting_shaders\\lighting.frag.dxil",
+      "bytes": 6012,
+      "section": "0002",
+      "offset": 2658863,
+      "file_offset": 5025839
+    },
+    {
+      "name": "sdl:lighting_shaders/lighting.frag.metal",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\lighting_shaders\\lighting.frag.metal",
+      "bytes": 7756,
+      "section": "0002",
+      "offset": 2682053,
+      "file_offset": 5049029
+    },
+    {
+      "name": "sdl:lighting_shaders/lighting.frag.spv",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\lighting_shaders\\lighting.frag.spv",
+      "bytes": 17176,
+      "section": "0002",
+      "offset": 2664876,
+      "file_offset": 5031852
+    },
+    {
+      "name": "sdl:shadow_shaders/issue248_shadow.frag.dxil",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\shadow_shaders\\issue248_shadow.frag.dxil",
+      "bytes": 3052,
+      "section": "0002",
+      "offset": 2689810,
+      "file_offset": 5056786
+    },
+    {
+      "name": "sdl:shadow_shaders/issue248_shadow.frag.metal",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\shadow_shaders\\issue248_shadow.frag.metal",
+      "bytes": 2457,
+      "section": "0002",
+      "offset": 2692863,
+      "file_offset": 5059839
+    },
+    {
+      "name": "sdl:shadow_shaders/issue248_shadow.frag.spv",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\shadow_shaders\\issue248_shadow.frag.spv",
+      "bytes": 5860,
+      "section": "0002",
+      "offset": 2695321,
+      "file_offset": 5062297
+    }
+  ],
+  "missing_assets": [
+    {
+      "name": "wgsl:backdrop_effects.wgsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\renderer\\webgpu\\shaders\\backdrop_effects.wgsl"
+    },
+    {
+      "name": "wgsl:icons.wgsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\renderer\\webgpu\\shaders\\icons.wgsl"
+    },
+    {
+      "name": "wgsl:images.wgsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\renderer\\webgpu\\shaders\\images.wgsl"
+    },
+    {
+      "name": "wgsl:issue248_gradient.wgsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\renderer\\webgpu\\shaders\\issue248_gradient.wgsl"
+    },
+    {
+      "name": "wgsl:issue248_gradient_coordinate_diagnostic.wgsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\renderer\\webgpu\\shaders\\issue248_gradient_coordinate_diagnostic.wgsl"
+    },
+    {
+      "name": "wgsl:issue248_shadow.wgsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\renderer\\webgpu\\shaders\\issue248_shadow.wgsl"
+    },
+    {
+      "name": "wgsl:solid.wgsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\renderer\\webgpu\\shaders\\solid.wgsl"
+    },
+    {
+      "name": "wgsl:surfaces.wgsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\renderer\\webgpu\\shaders\\surfaces.wgsl"
+    },
+    {
+      "name": "wgsl:text.wgsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\renderer\\webgpu\\shaders\\text.wgsl"
+    },
+    {
+      "name": "sdl:accessibility_appearance_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\accessibility_appearance_test.odin"
+    },
+    {
+      "name": "sdl:accessibility_compat.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\accessibility_compat.odin"
+    },
+    {
+      "name": "sdl:appearance_preferences.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\appearance_preferences.odin"
+    },
+    {
+      "name": "sdl:appearance_preferences_darwin.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\appearance_preferences_darwin.odin"
+    },
+    {
+      "name": "sdl:appearance_preferences_darwin_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\appearance_preferences_darwin_test.odin"
+    },
+    {
+      "name": "sdl:appearance_preferences_other.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\appearance_preferences_other.odin"
+    },
+    {
+      "name": "sdl:appearance_preferences_windows.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\appearance_preferences_windows.odin"
+    },
+    {
+      "name": "sdl:application_api.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\application_api.odin"
+    },
+    {
+      "name": "sdl:application_host.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\application_host.odin"
+    },
+    {
+      "name": "sdl:application_loop.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\application_loop.odin"
+    },
+    {
+      "name": "sdl:blending.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\blending.odin"
+    },
+    {
+      "name": "sdl:blending_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\blending_test.odin"
+    },
+    {
+      "name": "sdl:blend_validation.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\blend_validation.odin"
+    },
+    {
+      "name": "sdl:buffer_capacity.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\buffer_capacity.odin"
+    },
+    {
+      "name": "sdl:buffer_capacity_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\buffer_capacity_test.odin"
+    },
+    {
+      "name": "sdl:caption_validation_windows.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\caption_validation_windows.odin"
+    },
+    {
+      "name": "sdl:caption_windows.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\caption_windows.odin"
+    },
+    {
+      "name": "sdl:caption_windows_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\caption_windows_test.odin"
+    },
+    {
+      "name": "sdl:clipboard.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\clipboard.odin"
+    },
+    {
+      "name": "sdl:command_bindings_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\command_bindings_test.odin"
+    },
+    {
+      "name": "sdl:connected_tab_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\connected_tab_test.odin"
+    },
+    {
+      "name": "sdl:content_transform_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\content_transform_test.odin"
+    },
+    {
+      "name": "sdl:context_menu_input.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\context_menu_input.odin"
+    },
+    {
+      "name": "sdl:controlled_text_host_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\controlled_text_host_test.odin"
+    },
+    {
+      "name": "sdl:devtools_hud.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\devtools_hud.odin"
+    },
+    {
+      "name": "sdl:devtools_hud_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\devtools_hud_test.odin"
+    },
+    {
+      "name": "sdl:devtools_recorder.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\devtools_recorder.odin"
+    },
+    {
+      "name": "sdl:devtools_recorder_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\devtools_recorder_test.odin"
+    },
+    {
+      "name": "sdl:dialogs.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\dialogs.odin"
+    },
+    {
+      "name": "sdl:dialog_fixture.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\dialog_fixture.odin"
+    },
+    {
+      "name": "sdl:dpi_transition_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\dpi_transition_test.odin"
+    },
+    {
+      "name": "sdl:effects_compositor.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\effects_compositor.odin"
+    },
+    {
+      "name": "sdl:effects_validation.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\effects_validation.odin"
+    },
+    {
+      "name": "sdl:events_darwin.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\events_darwin.odin"
+    },
+    {
+      "name": "sdl:event_dispatch.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\event_dispatch.odin"
+    },
+    {
+      "name": "sdl:file_drag.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\file_drag.odin"
+    },
+    {
+      "name": "sdl:file_drop_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\file_drop_test.odin"
+    },
+    {
+      "name": "sdl:flight_recorder.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\flight_recorder.odin"
+    },
+    {
+      "name": "sdl:flight_recorder_export.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\flight_recorder_export.odin"
+    },
+    {
+      "name": "sdl:flight_recorder_export_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\flight_recorder_export_test.odin"
+    },
+    {
+      "name": "sdl:flight_recorder_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\flight_recorder_test.odin"
+    },
+    {
+      "name": "sdl:fonts.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\fonts.odin"
+    },
+    {
+      "name": "sdl:frame_hit_test_windows_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\frame_hit_test_windows_test.odin"
+    },
+    {
+      "name": "sdl:gpu_canvas_validation.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gpu_canvas_validation.odin"
+    },
+    {
+      "name": "sdl:gpu_frame.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gpu_frame.odin"
+    },
+    {
+      "name": "sdl:gradient_shaders.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_shaders.odin"
+    },
+    {
+      "name": "sdl:gradient_showcase.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_showcase.odin"
+    },
+    {
+      "name": "sdl:hard_error_host_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\hard_error_host_test.odin"
+    },
+    {
+      "name": "sdl:host_memory.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\host_memory.odin"
+    },
+    {
+      "name": "sdl:icons.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\icons.odin"
+    },
+    {
+      "name": "sdl:icon_shaders.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\icon_shaders.odin"
+    },
+    {
+      "name": "sdl:icon_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\icon_test.odin"
+    },
+    {
+      "name": "sdl:icon_validation.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\icon_validation.odin"
+    },
+    {
+      "name": "sdl:images.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\images.odin"
+    },
+    {
+      "name": "sdl:image_shaders.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\image_shaders.odin"
+    },
+    {
+      "name": "sdl:image_validation.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\image_validation.odin"
+    },
+    {
+      "name": "sdl:inspector_fixture.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\inspector_fixture.odin"
+    },
+    {
+      "name": "sdl:inspector_overlay.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\inspector_overlay.odin"
+    },
+    {
+      "name": "sdl:inspector_overlay_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\inspector_overlay_test.odin"
+    },
+    {
+      "name": "sdl:issue248_validation.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\issue248_validation.odin"
+    },
+    {
+      "name": "sdl:issue248_validation_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\issue248_validation_test.odin"
+    },
+    {
+      "name": "sdl:lighting_shaders.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\lighting_shaders.odin"
+    },
+    {
+      "name": "sdl:main.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\main.odin"
+    },
+    {
+      "name": "sdl:material_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\material_test.odin"
+    },
+    {
+      "name": "sdl:menus_darwin.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\menus_darwin.odin"
+    },
+    {
+      "name": "sdl:menus_other.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\menus_other.odin"
+    },
+    {
+      "name": "sdl:menus_windows.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\menus_windows.odin"
+    },
+    {
+      "name": "sdl:menus_windows_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\menus_windows_test.odin"
+    },
+    {
+      "name": "sdl:menu_fixture.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\menu_fixture.odin"
+    },
+    {
+      "name": "sdl:menu_model_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\menu_model_test.odin"
+    },
+    {
+      "name": "sdl:menu_rebind_contract_darwin.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\menu_rebind_contract_darwin.odin"
+    },
+    {
+      "name": "sdl:menu_rebind_contract_other.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\menu_rebind_contract_other.odin"
+    },
+    {
+      "name": "sdl:native_host.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\native_host.odin"
+    },
+    {
+      "name": "sdl:objc_compat_darwin.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\objc_compat_darwin.odin"
+    },
+    {
+      "name": "sdl:observability.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\observability.odin"
+    },
+    {
+      "name": "sdl:observability_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\observability_test.odin"
+    },
+    {
+      "name": "sdl:paint_stream_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\paint_stream_test.odin"
+    },
+    {
+      "name": "sdl:pixel_finalization_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\pixel_finalization_test.odin"
+    },
+    {
+      "name": "sdl:pointer_event_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\pointer_event_test.odin"
+    },
+    {
+      "name": "sdl:pointer_input.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\pointer_input.odin"
+    },
+    {
+      "name": "sdl:point_marker_validation.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\point_marker_validation.odin"
+    },
+    {
+      "name": "sdl:postmortem.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\postmortem.odin"
+    },
+    {
+      "name": "sdl:postmortem_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\postmortem_test.odin"
+    },
+    {
+      "name": "sdl:presentation.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\presentation.odin"
+    },
+    {
+      "name": "sdl:presentation_validation.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\presentation_validation.odin"
+    },
+    {
+      "name": "sdl:rectangle_validation.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\rectangle_validation.odin"
+    },
+    {
+      "name": "sdl:render_capture.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\render_capture.odin"
+    },
+    {
+      "name": "sdl:render_capture_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\render_capture_test.odin"
+    },
+    {
+      "name": "sdl:retained_effects.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\retained_effects.odin"
+    },
+    {
+      "name": "sdl:retained_effects_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\retained_effects_test.odin"
+    },
+    {
+      "name": "sdl:scheduling.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\scheduling.odin"
+    },
+    {
+      "name": "sdl:scheduling_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\scheduling_test.odin"
+    },
+    {
+      "name": "sdl:scoped_pointer_capture_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\scoped_pointer_capture_test.odin"
+    },
+    {
+      "name": "sdl:secondary_window_host.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\secondary_window_host.odin"
+    },
+    {
+      "name": "sdl:secondary_window_host_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\secondary_window_host_test.odin"
+    },
+    {
+      "name": "sdl:semantic_virtualization_fixture.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\semantic_virtualization_fixture.odin"
+    },
+    {
+      "name": "sdl:shaders.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\shaders.odin"
+    },
+    {
+      "name": "sdl:shader_helpers.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\shader_helpers.odin"
+    },
+    {
+      "name": "sdl:shadow_shaders.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\shadow_shaders.odin"
+    },
+    {
+      "name": "sdl:slow_capture.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\slow_capture.odin"
+    },
+    {
+      "name": "sdl:solid.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\solid.odin"
+    },
+    {
+      "name": "sdl:stabilization_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\stabilization_test.odin"
+    },
+    {
+      "name": "sdl:stale_check.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\stale_check.odin"
+    },
+    {
+      "name": "sdl:stale_check_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\stale_check_test.odin"
+    },
+    {
+      "name": "sdl:surface.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\surface.odin"
+    },
+    {
+      "name": "sdl:surface_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\surface_test.odin"
+    },
+    {
+      "name": "sdl:text.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\text.odin"
+    },
+    {
+      "name": "sdl:text_input_host.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\text_input_host.odin"
+    },
+    {
+      "name": "sdl:text_input_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\text_input_test.odin"
+    },
+    {
+      "name": "sdl:text_specimen.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\text_specimen.odin"
+    },
+    {
+      "name": "sdl:text_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\text_test.odin"
+    },
+    {
+      "name": "sdl:titlebar_darwin.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\titlebar_darwin.odin"
+    },
+    {
+      "name": "sdl:titlebar_darwin_check.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\titlebar_darwin_check.odin"
+    },
+    {
+      "name": "sdl:titlebar_darwin_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\titlebar_darwin_test.odin"
+    },
+    {
+      "name": "sdl:validation.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\validation.odin"
+    },
+    {
+      "name": "sdl:vertex_buffers.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\vertex_buffers.odin"
+    },
+    {
+      "name": "sdl:wake_policy_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\wake_policy_test.odin"
+    },
+    {
+      "name": "sdl:widget_keyboard_test.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\widget_keyboard_test.odin"
+    },
+    {
+      "name": "sdl:window_diagnostics.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\window_diagnostics.odin"
+    },
+    {
+      "name": "sdl:window_diagnostics_windows.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\window_diagnostics_windows.odin"
+    },
+    {
+      "name": "sdl:window_host.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\window_host.odin"
+    },
+    {
+      "name": "sdl:window_move.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\window_move.odin"
+    },
+    {
+      "name": "sdl:window_visibility_windows.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\window_visibility_windows.odin"
+    },
+    {
+      "name": "sdl:wx_reference.odin",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\wx_reference.odin"
+    },
+    {
+      "name": "sdl:gradient_shaders/issue248_gradient.frag.glsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_shaders\\issue248_gradient.frag.glsl"
+    },
+    {
+      "name": "sdl:gradient_shaders/issue248_gradient.frag.hlsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_shaders\\issue248_gradient.frag.hlsl"
+    },
+    {
+      "name": "sdl:gradient_shaders/issue248_gradient.vert.glsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_shaders\\issue248_gradient.vert.glsl"
+    },
+    {
+      "name": "sdl:gradient_shaders/issue248_gradient.vert.hlsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_shaders\\issue248_gradient.vert.hlsl"
+    },
+    {
+      "name": "sdl:gradient_shaders/manifest.json",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\gradient_shaders\\manifest.json"
+    },
+    {
+      "name": "sdl:icon_shaders/icon.frag.glsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\icon_shaders\\icon.frag.glsl"
+    },
+    {
+      "name": "sdl:icon_shaders/icon.frag.hlsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\icon_shaders\\icon.frag.hlsl"
+    },
+    {
+      "name": "sdl:icon_shaders/manifest.json",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\icon_shaders\\manifest.json"
+    },
+    {
+      "name": "sdl:image_shaders/image.frag.glsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\image_shaders\\image.frag.glsl"
+    },
+    {
+      "name": "sdl:image_shaders/image.frag.hlsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\image_shaders\\image.frag.hlsl"
+    },
+    {
+      "name": "sdl:image_shaders/manifest.json",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\image_shaders\\manifest.json"
+    },
+    {
+      "name": "sdl:lighting_shaders/lighting.frag.glsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\lighting_shaders\\lighting.frag.glsl"
+    },
+    {
+      "name": "sdl:lighting_shaders/lighting.frag.hlsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\lighting_shaders\\lighting.frag.hlsl"
+    },
+    {
+      "name": "sdl:lighting_shaders/manifest.json",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\lighting_shaders\\manifest.json"
+    },
+    {
+      "name": "sdl:shadow_shaders/issue248_shadow.frag.glsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\shadow_shaders\\issue248_shadow.frag.glsl"
+    },
+    {
+      "name": "sdl:shadow_shaders/issue248_shadow.frag.hlsl",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\shadow_shaders\\issue248_shadow.frag.hlsl"
+    },
+    {
+      "name": "sdl:shadow_shaders/manifest.json",
+      "path": "C:\\Users\\saman\\dev\\alicorn-292-footprint\\native\\sdl_gpu\\shadow_shaders\\manifest.json"
+    }
+  ]
+}
