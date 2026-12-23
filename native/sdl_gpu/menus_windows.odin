@@ -151,9 +151,9 @@ win32_menu_wide :: proc(state: ^Win32_Menu_State, value: string) -> []u16 {
 	return win.utf8_to_utf16(value, state.allocator)
 }
 
-win32_menu_shortcut_label :: proc(shortcut: Application_Menu_Shortcut) -> string {
+win32_menu_shortcut_label :: proc(shortcut: Application_Menu_Shortcut, allocator: mem.Allocator) -> string {
 	// Shared with every native-menu host so accelerator text is identical.
-	return alicorn.menu_shortcut_label(shortcut)
+	return alicorn.menu_shortcut_label(shortcut, allocator)
 }
 
 win32_menu_build_items :: proc(state: ^Win32_Menu_State, menu: win.HMENU, items: []Application_Menu_Item) -> bool {
@@ -193,7 +193,9 @@ win32_menu_build_items :: proc(state: ^Win32_Menu_State, menu: win.HMENU, items:
 			label := item.label
 			temp_label := ""
 			if item.shortcut.key != 0 {
-				temp_label = fmt.aprintf("%s\t%s", item.label, win32_menu_shortcut_label(item.shortcut), allocator=state.allocator)
+				shortcut_label := win32_menu_shortcut_label(item.shortcut, state.allocator)
+				temp_label = fmt.aprintf("%s\t%s", item.label, shortcut_label, allocator=state.allocator)
+				if len(shortcut_label) > 0 { delete(shortcut_label, state.allocator) }
 				label = temp_label
 			}
 			wide := win32_menu_wide(state, label)
@@ -213,7 +215,10 @@ win32_menu_build_items :: proc(state: ^Win32_Menu_State, menu: win.HMENU, items:
 // returned string when it allocated a shortcut label.
 win32_menu_command_label :: proc(item: ^Application_Menu_Item, allocator: mem.Allocator) -> (label: string, owned: bool) {
 	if item.shortcut.key == 0 { return item.label, false }
-	return fmt.aprintf("%s\t%s", item.label, win32_menu_shortcut_label(item.shortcut), allocator=allocator), true
+	shortcut_label := win32_menu_shortcut_label(item.shortcut, allocator)
+	formatted := fmt.aprintf("%s\t%s", item.label, shortcut_label, allocator=allocator)
+	if len(shortcut_label) > 0 { delete(shortcut_label, allocator) }
+	return formatted, true
 }
 
 // win32_menu_refresh_accelerators rewrites the text of every popup command

@@ -1,6 +1,7 @@
 package alicorn
 
 import "core:fmt"
+import "core:mem"
 
 // Native menu descriptions are shared by every Alicorn host. The model lives in
 // the runtime package so the reference SDL_GPU host, the hosted SDL3/WebGPU
@@ -184,7 +185,8 @@ menu_menus_command_enabled :: proc(
 
 // menu_shortcut_label formats a shortcut for a native menu item label. Windows
 // uses this verbatim after a tab; other adapters may present their own labels.
-menu_shortcut_label :: proc(shortcut: Menu_Shortcut) -> string {
+// The returned string is allocated from allocator and owned by the caller.
+menu_shortcut_label :: proc(shortcut: Menu_Shortcut, allocator: mem.Allocator) -> string {
 	if shortcut.key == 0 { return "" }
 	modifiers := shortcut.modifiers
 	primary, shift, alt, super := "", "", "", ""
@@ -192,5 +194,5 @@ menu_shortcut_label :: proc(shortcut: Menu_Shortcut) -> string {
 	if Menu_Modifier.Shift in modifiers { shift = "Shift+" }
 	if Menu_Modifier.Alt in modifiers { alt = "Alt+" }
 	if Menu_Modifier.Super in modifiers { super = "Win+" }
-	return fmt.tprintf("%s%s%s%s%c", primary, shift, alt, super, shortcut.key)
+	return fmt.aprintf("%s%s%s%s%c", primary, shift, alt, super, shortcut.key, allocator=allocator)
 }

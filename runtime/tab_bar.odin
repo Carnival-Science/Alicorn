@@ -245,10 +245,10 @@ tab_bar :: proc(
 		return result
 	}
 	if opts.animate_selection_indicator {
-		result.item_indicators = make([]Node_ID, len(items), allocator=context.temp_allocator)
+		result.item_indicators = make([]Node_ID, len(items), allocator=rt.scratch_allocator)
 	}
 	if opts.animate_drag_reorder {
-		result.item_nodes = make([]Node_ID, len(items), allocator=context.temp_allocator)
+		result.item_nodes = make([]Node_ID, len(items), allocator=rt.scratch_allocator)
 	}
 
 	opts.min_tab_width = clampf(opts.min_tab_width, 48, 1024)
@@ -526,18 +526,16 @@ tab_bar :: proc(
 		}
 		label_id := text(ui, item.label, key=key_u64(2), style=label_layout, font=Font_Role.UI, text_style=label_style)
 		if item.label_italic && len(item.label) > 0 {
-			italic_span := make([dynamic]Text_Style_Span, 0, 1, allocator=context.temp_allocator)
-			append(&italic_span, Text_Style_Span{start=0, end=len(item.label), italic=true, italic_set=true})
+			italic_span := [1]Text_Style_Span{Text_Style_Span{start=0, end=len(item.label), italic=true, italic_set=true}}
 			_ = text_style_spans(ui, label_id, italic_span[:])
 		}
 		if item.label_muted && !selected_connected && len(item.label) > 0 {
-			muted_span := make([dynamic]Text_Paint_Span, 0, 1, allocator=context.temp_allocator)
-			append(&muted_span, Text_Paint_Span{
+			muted_span := [1]Text_Paint_Span{Text_Paint_Span{
 				start=0,
 				end=len(item.label),
 				color=style_color(ui, .Muted_Text),
 				color_set=true,
-			})
+			}}
 			_ = text_paint_spans(ui, label_id, muted_span[:])
 		}
 		_ = visual_part_attach(ui, label_id, tab_id, visual_part_core(.Label))
@@ -602,7 +600,7 @@ tab_bar :: proc(
 					close := &rt.pending[len(rt.pending)-1].description
 					close.icon_id = .Close
 					close.color = close_ink
-					_ = semantic_description(ui, .Button, fmt.tprintf("Close %s", item.label),
+					_ = semantic_description(ui, .Button, trace_format(rt, "Close %s", item.label),
 						actions=semantic_actions_add({}, .Press))
 				}
 				_ = visual_part_attach(ui, close_id, tab_id, visual_part_core(.Overlay), close_visibility,

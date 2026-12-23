@@ -112,7 +112,9 @@ win32_menu_build_items :: proc(
 			label := item.label
 			temp_label := ""
 			if item.shortcut.key != 0 {
-				temp_label = fmt.aprintf("%s\t%s", item.label, alicorn.menu_shortcut_label(item.shortcut), allocator=state.allocator)
+				shortcut_label := alicorn.menu_shortcut_label(item.shortcut, state.allocator)
+				temp_label = fmt.aprintf("%s\t%s", item.label, shortcut_label, allocator=state.allocator)
+				if len(shortcut_label) > 0 { delete(shortcut_label, state.allocator) }
 				label = temp_label
 			}
 			wide := win32_menu_wide(state, label)
@@ -149,7 +151,10 @@ win32_menu_refresh_state :: proc(state: ^Win32_Menu_State) {
 win32_menu_item_label :: proc(item: ^alicorn.Menu_Item, allocator: mem.Allocator) -> string {
 	if item == nil { return "" }
 	if item.shortcut.key != 0 {
-		return fmt.aprintf("%s\t%s", item.label, alicorn.menu_shortcut_label(item.shortcut), allocator=allocator)
+		shortcut_label := alicorn.menu_shortcut_label(item.shortcut, allocator)
+		label := fmt.aprintf("%s\t%s", item.label, shortcut_label, allocator=allocator)
+		if len(shortcut_label) > 0 { delete(shortcut_label, allocator) }
+		return label
 	}
 	return fmt.aprintf("%s", item.label, allocator=allocator)
 }

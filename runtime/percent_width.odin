@@ -204,7 +204,7 @@ layout_percent_width_update_one :: proc(rt: ^Runtime, child_id: Node_ID, depende
 		if !dependency.parent_invalid_reported {
 			parent_label := "<missing parent>"
 			if parent_found && parent != nil { parent_label = parent.label }
-			append_diagnostic(rt, fmt.tprintf(
+			append_diagnostic(rt, trace_format(rt,
 				"Invalid retained percentage width at %s:%d:%d: parent %q no longer has an independently definite width; its percentage child was reset to the ordinary unspecified width. A parent that becomes content-sized, allocated, growing, or compressible must be explicitly described with a new valid relationship.",
 				child.site.file, child.site.line, child.site.column, parent_label,
 			))

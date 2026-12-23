@@ -139,11 +139,13 @@ test_measure_constraint_provenance_names_changed_axes_and_minima :: proc(t: ^tes
 	}}
 	next := old
 	next.constraints.height = layout_axis_constraint_normalize(30, 200)
-	reason := measure_cache_reason(old, next)
+	reason := measure_cache_reason(old, next, context.allocator)
 	testing.expect(t, strings.contains(reason, "height constraint") && !strings.contains(reason, "width constraint") && strings.contains(reason, "30.000"),
 		"a height-minimum-only cache miss must not claim the unchanged width caused remeasurement")
+	delete(reason, context.allocator)
 	next.constraints.width = layout_axis_constraint_normalize(15, 100)
-	reason = measure_cache_reason(old, next)
+	reason = measure_cache_reason(old, next, context.allocator)
 	testing.expect(t, strings.contains(reason, "height constraint") && strings.contains(reason, "width constraint") && strings.contains(reason, "15.000"),
 		"a two-axis miss must explain both changed exact constraints, including minima")
+	delete(reason, context.allocator)
 }

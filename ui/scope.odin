@@ -136,8 +136,9 @@ scope_check :: proc(ctx: ^UI, scope: Scope, kind: Scope_Kind, api: string) -> bo
 	if scope.kind != kind {
 		// Misuse closes nothing, like every other rejected end: the scope stays
 		// open, so the matching end (or end_frame's balance check) still finds it.
-		alicorn.append_diagnostic(ctx.runtime, fmt.tprintf("%s was given a %s scope; end it with ui.%s_end. Nothing was closed",
-			api, scope_kind_name(scope.kind), scope_kind_name(scope.kind)))
+		alicorn.append_diagnostic(ctx.runtime, fmt.aprintf("%s was given a %s scope; end it with ui.%s_end. Nothing was closed",
+			api, scope_kind_name(scope.kind), scope_kind_name(scope.kind),
+			allocator=alicorn.runtime_scratch_allocator(ctx.runtime)))
 		return false
 	}
 	return alicorn.container_scope_verify(ctx, scope.stack, api)

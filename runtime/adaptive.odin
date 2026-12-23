@@ -122,7 +122,7 @@ adaptive_alternative_begin :: proc(
 	}
 	threshold := minimum_width
 	if math.is_nan(threshold) || math.is_inf(threshold) || threshold < 0 {
-		append_diagnostic(rt, fmt.tprintf("adaptive alternative %q has invalid minimum width %.3f; using zero", name, threshold))
+		append_diagnostic(rt, trace_format(rt, "adaptive alternative %q has invalid minimum width %.3f; using zero", name, threshold))
 		threshold = 0
 	}
 	id := container_begin_simple(ui, .Container, label=name, key=key, style=style, loc=loc)
@@ -198,9 +198,9 @@ adaptive_end :: proc(ui: ^UI) {
 		count += 1
 	}
 	if count != 2 {
-		append_diagnostic(rt, fmt.tprintf("adaptive region %d requires exactly two alternatives; found %d", owner_id, count))
+		append_diagnostic(rt, trace_format(rt, "adaptive region %d requires exactly two alternatives; found %d", owner_id, count))
 	} else if first_minimum <= 0 || second_minimum != 0 || first_minimum <= second_minimum {
-		append_diagnostic(rt, fmt.tprintf("adaptive region %d requires ordered alternatives: preferred minimum width > 0, followed by a zero-width fallback", owner_id))
+		append_diagnostic(rt, trace_format(rt, "adaptive region %d requires ordered alternatives: preferred minimum width > 0, followed by a zero-width fallback", owner_id))
 	}
 	container_end(ui)
 }

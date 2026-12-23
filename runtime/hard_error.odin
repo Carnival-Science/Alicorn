@@ -230,8 +230,8 @@ hard_error_drain :: proc(rt: ^Runtime, header := "", allocator := context.alloca
 // error outside one. It does nothing when no error is pending.
 hard_error_flush :: proc(rt: ^Runtime, host := "host") {
 	if !hard_error_pending(rt) { return }
-	header := fmt.tprintf("[alicorn] hard authoring error (%s)", host)
-	text, _ := hard_error_drain(rt, header, context.temp_allocator)
+	header := trace_format(rt, "[alicorn] hard authoring error (%s)", host)
+	text, _ := hard_error_drain(rt, header, rt.scratch_allocator)
 	if len(text) == 0 { return }
 	if rt.hard_errors.sink != nil {
 		rt.hard_errors.sink(rt.hard_errors.sink_data, text)

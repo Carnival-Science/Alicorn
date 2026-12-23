@@ -254,7 +254,7 @@ layout_main_measured_units :: proc(rt: ^Runtime, node: ^Node, direction: Layout_
 
 layout_trace_allocator_input_error :: proc(rt: ^Runtime, node: ^Node, message: string) {
 	if rt == nil || node == nil { return }
-	record_trace(rt, .Layout, node.id, fmt.tprintf(
+	record_trace(rt, .Layout, node.id, trace_format(rt,
 		"invalid 1D layout input (%s) at %s:%d:%d",
 		message,
 		node.site.file,
@@ -333,7 +333,7 @@ resolve_main_sizes :: proc(
 			layout_trace_allocator_input_error(rt, child, "minimum exceeds maximum or a bound is outside the supported range; canonicalized safely")
 		}
 		if allocated[index] < canonical.ideal {
-			record_trace(rt, .Layout, child.id, fmt.tprintf(
+			record_trace(rt, .Layout, child.id, trace_format(rt,
 				"%s compressed: ideal %.3f, allocated %.3f, compress weight %d",
 				axis,
 				layout_unit_to_f32(canonical.ideal),
@@ -341,10 +341,10 @@ resolve_main_sizes :: proc(
 				items[index].compress_weight,
 			))
 			if allocated[index] == canonical.minimum {
-				record_trace(rt, .Layout, child.id, fmt.tprintf("%s compression reached hard minimum %.3f", axis, sizes[index]))
+				record_trace(rt, .Layout, child.id, trace_format(rt, "%s compression reached hard minimum %.3f", axis, sizes[index]))
 			}
 		} else if allocated[index] > canonical.ideal {
-			record_trace(rt, .Layout, child.id, fmt.tprintf(
+			record_trace(rt, .Layout, child.id, trace_format(rt,
 				"%s expanded: ideal %.3f, allocated %.3f, expand weight %d",
 				axis,
 				layout_unit_to_f32(canonical.ideal),
@@ -352,18 +352,18 @@ resolve_main_sizes :: proc(
 				items[index].expand_weight,
 			))
 			if !canonical.max_unbounded && allocated[index] == canonical.maximum {
-				record_trace(rt, .Layout, child.id, fmt.tprintf("%s expansion reached hard maximum %.3f", axis, sizes[index]))
+				record_trace(rt, .Layout, child.id, trace_format(rt, "%s expansion reached hard maximum %.3f", axis, sizes[index]))
 			}
 		}
 	}
 	if result.overflow > 0 {
-		record_trace(rt, .Layout, children[0] if len(children) > 0 else 0, fmt.tprintf(
+		record_trace(rt, .Layout, children[0] if len(children) > 0 else 0, trace_format(rt,
 			"%s allocation overflow: preserved child sizes exceed available by %.3f; hard minima and unweighted ideals preserved",
 			axis,
 			layout_unit_to_f32(result.overflow),
 		))
 	} else if result.unused > 0 {
-		record_trace(rt, .Layout, children[0] if len(children) > 0 else 0, fmt.tprintf(
+		record_trace(rt, .Layout, children[0] if len(children) > 0 else 0, trace_format(rt,
 			"%s allocation leaves %.3f unused after reaching expansion limits",
 			axis,
 			layout_unit_to_f32(result.unused),
@@ -610,10 +610,10 @@ layout_split_children :: proc(rt: ^Runtime, parent: ^Node, inner: Rect, children
 		record_trace(rt, .Layout, parent.id, "Split allocation canonicalized invalid pane bounds")
 	}
 	if allocation.overflow > 0 {
-		record_trace(rt, .Layout, parent.id, fmt.tprintf("Split allocation overflow: pane hard minima exceed available by %.3f; minima preserved", layout_unit_to_f32(allocation.overflow)))
+		record_trace(rt, .Layout, parent.id, trace_format(rt, "Split allocation overflow: pane hard minima exceed available by %.3f; minima preserved", layout_unit_to_f32(allocation.overflow)))
 	}
 	if allocation.unused > 0 {
-		record_trace(rt, .Layout, parent.id, fmt.tprintf("Split allocation leaves %.3f unused after pane maxima", layout_unit_to_f32(allocation.unused)))
+		record_trace(rt, .Layout, parent.id, trace_format(rt, "Split allocation leaves %.3f unused after pane maxima", layout_unit_to_f32(allocation.unused)))
 	}
 	hit_size := minf(total, maxf(rt.nodes[children[1]].split_hit_size, thickness))
 	hit_offset := clampf(first+(thickness-hit_size)*0.5, 0, total-hit_size)
@@ -737,10 +737,10 @@ layout_adaptive_children :: proc(rt: ^Runtime, parent: ^Node, inner: Rect, child
 			if id == selected { continue }
 			candidate, found := rt.nodes[id]
 			if !found { continue }
-			rejected = fmt.tprintf("%s (requires %.3f)", candidate.label, candidate.adaptive_min_width)
+			rejected = trace_format(rt, "%s (requires %.3f)", candidate.label, candidate.adaptive_min_width)
 			break
 		}
-		record_trace(rt, .Layout, parent.id, fmt.tprintf(
+		record_trace(rt, .Layout, parent.id, trace_format(rt,
 			"adaptive selected %s at %.3f available width (%s); rejected %s",
 			selected_name,
 			available_width,
