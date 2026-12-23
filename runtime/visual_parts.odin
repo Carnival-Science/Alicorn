@@ -207,7 +207,8 @@ visual_part_owner_has_role :: proc(rt: ^Runtime, owner_id: Node_ID, role: Visual
 	if !found { return false }
 	if visual_part_has_core_role(rt, owner_id, owner_id, role) { return true }
 	if len(owner.children) == 0 { return false }
-	stack := make([dynamic]Node_ID, 0, allocator=context.temp_allocator)
+	stack := make([dynamic]Node_ID, 0, allocator=rt.scratch_allocator)
+	defer delete(stack)
 	for child_id in owner.children { append(&stack, child_id) }
 	for len(stack) > 0 {
 		candidate := pop(&stack)
@@ -226,7 +227,8 @@ visual_part_owner_label :: proc(rt: ^Runtime, owner_id: Node_ID) -> string {
 	if visual_part_has_core_role(rt, owner_id, owner_id, .Label) {
 		return owner.text if owner.kind == .Text else owner.label
 	}
-	stack := make([dynamic]Node_ID, 0, allocator=context.temp_allocator)
+	stack := make([dynamic]Node_ID, 0, allocator=rt.scratch_allocator)
+	defer delete(stack)
 	for child_id in owner.children { append(&stack, child_id) }
 	for len(stack) > 0 {
 		candidate := pop(&stack)
@@ -281,7 +283,8 @@ visual_part_invalidate_dependents :: proc(rt: ^Runtime, node_id: Node_ID, reason
 	}
 	owner, found := rt.nodes[owner_id]
 	if !found { return }
-	stack := make([dynamic]Node_ID, 0, allocator=context.temp_allocator)
+	stack := make([dynamic]Node_ID, 0, allocator=rt.scratch_allocator)
+	defer delete(stack)
 	for child_id in owner.children { append(&stack, child_id) }
 	for len(stack) > 0 {
 		part_id := pop(&stack)
