@@ -16,6 +16,12 @@ changelogs.
 - **A macOS menu shortcut runs once.** The SDL3 WebGPU host ran a menu command
   both for the key press and for the menu's own key equivalent, so Cmd+V pasted
   twice and a toggle undid itself.
+- **Scoped input, Select choices and notice actions update the whole screen.**
+  Under `.Correct_After_Interaction`, reading one of these while describing now
+  requests the corrective description that buttons, text fields and sliders
+  already had. Content described before the control no longer stays stale, and a
+  component does not need `ui.invalidate` after `ui.interaction_event_next`.
+
 - **A keyboard-focused list shows its outline.** A focused scroll region or
   virtual list painted its outline under its own rows, so a full list looked
   unfocused. It now paints above them and follows rounded corners. A focused

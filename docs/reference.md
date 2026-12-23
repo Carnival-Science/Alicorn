@@ -907,7 +907,7 @@ wakes that show nothing, such as progress for a hidden view; use
 | `Presentation_Output_ID` / `presentation_output_*` | Register disjoint retained roots as independently visible native outputs, inspect exact pending revisions, and acknowledge only after each target submits successfully. |
 | `region_begin` / `region_end` | Reuse an unchanged described subtree using an application-owned revision. |
 | `Application.wake_update_policy` | Opt a native app into one root description after `on_wake`, `on_scheduled_wake` or `on_dialog` returns, or after `on_close_requested` defers (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Wakes delivered before the next description share it; an invalidation already pending is not overridden. |
-| `Application.interaction_update_policy` | Opt a native app into a corrective description after a consumed widget activation or controlled-value change. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
+| `Application.interaction_update_policy` | Opt a native app into a corrective description after a description that consumed a control result: a widget activation, a controlled-value change, a Select choice, a notice action, or a key, pointer event or value action read from an interaction scope. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
 
 A description may read which node has focus (`focused_node`, `Node_Info.focused`,
 `Text_Field_Interaction.focused`), and the same frame may then move it: the focus
@@ -2496,7 +2496,8 @@ has the field-coverage audit, the test matrix, and the before/after numbers.
 
 `testui.open` takes `interaction_update_policy` (default
 `.Correct_After_Interaction`, the same type and default `ui.run` uses). After a
-description that consumed a widget activation or controlled-value change the
+description that consumed a control result (a widget activation, a
+controlled-value change, a Select choice, a notice action or scoped input) the
 harness describes once more inside the same turn, still bounded by
 `MAX_DESCRIPTIONS_PER_TURN` (4) for descriptions and the same bound for retained
 presentation frames. The consumed event is cleared when read, so the corrective

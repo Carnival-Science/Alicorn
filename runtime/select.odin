@@ -501,6 +501,7 @@ select_control_grouped :: proc(
 	if state.changed_pending && state.changed_trigger == trigger {
 		result.selected_key = state.changed_key
 		result.changed = true
+		interaction_consumption_note(rt)
 		state.changed_pending = false
 		state.changed_trigger = 0
 	}

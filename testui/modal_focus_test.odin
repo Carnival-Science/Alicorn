@@ -34,8 +34,6 @@ render_overlays :: proc(app: ^App, ctx: ^ui.UI) {
 		if !found { break }
 		if event.kind == .Key && event.key == .Escape {
 			app.open = false
-			// The overlay is already in this description.
-			ui.invalidate(ctx)
 		}
 	}
 	if ui.panel(ctx, width=300, padding=12, gap=8) {

@@ -166,6 +166,7 @@ notice_take_action :: proc(rt: ^Runtime) -> (event: Notice_Action_Event, found: 
 	rt.notice_actions[rt.notice_action_read] = {}
 	rt.notice_action_read = (rt.notice_action_read+1)%len(rt.notice_actions)
 	rt.notice_action_count -= 1
+	interaction_consumption_note(rt)
 	return event, true
 }
 

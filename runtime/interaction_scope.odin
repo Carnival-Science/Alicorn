@@ -62,6 +62,7 @@ interaction_event_next :: proc(rt: ^Runtime, owner: Node_ID) -> (event: Interact
 		}
 		_ = pop(&rt.interaction_events)
 		found = true
+		interaction_consumption_note(rt)
 		if len(rt.interaction_events) > 0 {
 			invalidate_root(rt, "pending scoped interaction input")
 		}
@@ -94,6 +95,7 @@ interaction_semantic_action_next :: proc(rt: ^Runtime, owner: Node_ID) -> (reque
 			record_trace(rt, .Action, owner, "scoped semantic action dropped: the owner no longer accepts it")
 			continue
 		}
+		interaction_consumption_note(rt)
 		if len(rt.interaction_semantic_actions) > 0 {
 			invalidate_root(rt, "pending scoped semantic action")
 		}
