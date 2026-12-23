@@ -274,6 +274,8 @@ presentation_validation_mark_pending :: proc(
 	app: ^Presentation_Validation_App,
 ) {
 	alicorn.invalidate_root(rt, "issue-204 failure-injection retry")
+	// The rebuilt description draws the same picture, so ask for its frame.
+	alicorn.request_presentation(rt, "issue-204 failure-injection retry")
 	if !presentation_validation_build(rt, app) || !alicorn.frame_needs_submission(rt) {
 		presentation_validation_fail_204("fixture did not create a pending Runtime revision")
 	}
