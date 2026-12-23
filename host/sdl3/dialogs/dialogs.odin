@@ -448,9 +448,12 @@ dialog_show_message_box_result :: proc(
 ShowSimpleMessageBox :: proc(service: Dialog_Service, kind: Dialog_Message_Kind, title, message: string) -> bool {
 	bridge := cast(^Native_Dialog_Bridge)service.data
 	if bridge == nil { return false }
-	title_c, title_err := strings.clone_to_cstring(title, context.temp_allocator)
-	message_c, message_err := strings.clone_to_cstring(message, context.temp_allocator)
-	if title_err != nil || message_err != nil { return false }
+	title_c, title_err := strings.clone_to_cstring(title, context.allocator)
+	if title_err != nil { return false }
+	defer delete(title_c, context.allocator)
+	message_c, message_err := strings.clone_to_cstring(message, context.allocator)
+	if message_err != nil { return false }
+	defer delete(message_c, context.allocator)
 	return sdl3.ShowSimpleMessageBox(dialog_message_flags(kind), title_c, message_c, bridge.window)
 }
 
@@ -459,12 +462,20 @@ ShowSimpleMessageBox :: proc(service: Dialog_Service, kind: Dialog_Message_Kind,
 ShowMessageBox :: proc(service: Dialog_Service, request: Dialog_Message_Request) -> (button_id: int, ok: bool) {
 	bridge := cast(^Native_Dialog_Bridge)service.data
 	if bridge == nil { return 0, false }
-	title_c, title_err := strings.clone_to_cstring(request.title, context.temp_allocator)
-	message_c, message_err := strings.clone_to_cstring(request.message, context.temp_allocator)
-	if title_err != nil || message_err != nil { return 0, false }
-	buttons := make([]sdl3.MessageBoxButtonData, len(request.buttons), context.temp_allocator)
+	title_c, title_err := strings.clone_to_cstring(request.title, context.allocator)
+	if title_err != nil { return 0, false }
+	defer delete(title_c, context.allocator)
+	message_c, message_err := strings.clone_to_cstring(request.message, context.allocator)
+	if message_err != nil { return 0, false }
+	defer delete(message_c, context.allocator)
+	buttons := make([]sdl3.MessageBoxButtonData, len(request.buttons), context.allocator)
+	if len(request.buttons) > 0 && buttons == nil { return 0, false }
+	defer delete(buttons, context.allocator)
+	defer for button in buttons {
+		if button.text != nil { delete(button.text, context.allocator) }
+	}
 	for button, i in request.buttons {
-		text, err := strings.clone_to_cstring(button.text, context.temp_allocator)
+		text, err := strings.clone_to_cstring(button.text, context.allocator)
 		if err != nil { return 0, false }
 		flags := sdl3.MessageBoxButtonFlags{}
 		if button.default_return { flags |= sdl3.MessageBoxButtonFlags{.RETURNKEY_DEFAULT} }

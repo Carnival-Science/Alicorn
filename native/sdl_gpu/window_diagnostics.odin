@@ -114,13 +114,17 @@ native_capture_secondary_diagnostics :: proc(
 	if child.window == nil || child.runtime == nil { return false }
 
 	inspection := alicorn.inspect(child.runtime)
-	inspection_path := fmt.tprintf("%s/secondary-inspector.txt", bundle_dir)
+	inspection_path := fmt.aprintf("%s/secondary-inspector.txt", bundle_dir, allocator=context.allocator)
+	defer delete(inspection_path, context.allocator)
 	inspection_ok := os.write_entire_file(inspection_path, inspection) == nil
 	delete(inspection)
 	if !inspection_ok { return false }
-	if !native_write_flight_timeline(fmt.tprintf("%s/secondary-timeline.json", bundle_dir), &child.flight_recorder) { return false }
+	timeline_path := fmt.aprintf("%s/secondary-timeline.json", bundle_dir, allocator=context.allocator)
+	defer delete(timeline_path, context.allocator)
+	if !native_write_flight_timeline(timeline_path, &child.flight_recorder) { return false }
 
-	screenshot_path := fmt.tprintf("%s/secondary-screenshot.ppm", bundle_dir)
+	screenshot_path := fmt.aprintf("%s/secondary-screenshot.ppm", bundle_dir, allocator=context.allocator)
+	defer delete(screenshot_path, context.allocator)
 	if !native_capture_display_ppm(
 		device, &child.text_renderer, &child.surface_renderer, &child.solid_renderer,
 		child.runtime.display[:],

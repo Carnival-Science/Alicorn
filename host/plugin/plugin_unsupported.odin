@@ -24,8 +24,14 @@ Plugin_Editor_Impl :: struct {
 @(private)
 plugin_process_looks_like_wayland :: proc() -> bool {
 	when ODIN_OS == .Linux {
-		if value, ok := os.lookup_env_alloc("XDG_SESSION_TYPE", context.temp_allocator); ok && value == "wayland" { return true }
-		if _, ok := os.lookup_env_alloc("WAYLAND_DISPLAY", context.temp_allocator); ok { return true }
+		if value, ok := os.lookup_env_alloc("XDG_SESSION_TYPE", context.allocator); ok {
+			defer delete(value, context.allocator)
+			if value == "wayland" { return true }
+		}
+		if value, ok := os.lookup_env_alloc("WAYLAND_DISPLAY", context.allocator); ok {
+			delete(value, context.allocator)
+			return true
+		}
 	}
 	return false
 }

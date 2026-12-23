@@ -513,13 +513,15 @@ sdl3_diagnostics_capture :: proc(diagnostics: ^SDL3_Diagnostics, failure_reason:
 			secondary = diag.Report{window_role="secondary", backend=diagnostics.backend, window=sdl3_diagnostics_window_info(child), rt=child_rt}
 		}
 	}
-	windows_path := fmt.tprintf("%s/windows.json", diagnostics.options.last_capture_dir)
+	windows_path := fmt.aprintf("%s/windows.json", diagnostics.options.last_capture_dir, allocator=context.allocator)
+	defer delete(windows_path, context.allocator)
 	if diag.write_windows_json(windows_path, report, &secondary) {
 		fmt.println("alicorn_diagnostics", "windows", windows_path)
 	} else {
 		fmt.println("alicorn_diagnostics", "windows_failed", windows_path)
 	}
-	screenshot_path := fmt.tprintf("%s/screenshot.ppm", diagnostics.options.last_capture_dir)
+	screenshot_path := fmt.aprintf("%s/screenshot.ppm", diagnostics.options.last_capture_dir, allocator=context.allocator)
+	defer delete(screenshot_path, context.allocator)
 	if presentation_host.hosted_surface_presenter_capture_ppm(&application.presenter, screenshot_path) {
 		fmt.println("alicorn_diagnostics", "screenshot", screenshot_path)
 	} else {
@@ -561,11 +563,13 @@ sdl3_diagnostics_window_info :: proc(application: ^SDL3_WebGPU_Application) -> d
 sdl3_diagnostics_capture_secondary :: proc(bundle_dir: string, child: ^SDL3_WebGPU_Application, rt: ^alicorn.Runtime) {
 	inspection := alicorn.inspect(rt)
 	defer delete(inspection)
-	inspection_path := fmt.tprintf("%s/secondary-inspector.txt", bundle_dir)
+	inspection_path := fmt.aprintf("%s/secondary-inspector.txt", bundle_dir, allocator=context.allocator)
+	defer delete(inspection_path, context.allocator)
 	if os.write_entire_file(inspection_path, inspection) != nil {
 		fmt.println("alicorn_diagnostics", "secondary_inspector_failed", inspection_path)
 	}
-	screenshot_path := fmt.tprintf("%s/secondary-screenshot.ppm", bundle_dir)
+	screenshot_path := fmt.aprintf("%s/secondary-screenshot.ppm", bundle_dir, allocator=context.allocator)
+	defer delete(screenshot_path, context.allocator)
 	captured := presentation_host.hosted_surface_presenter_capture_ppm(&child.presenter, screenshot_path)
 	fmt.println("alicorn_diagnostics", "secondary_screenshot" if captured else "secondary_screenshot_failed", screenshot_path)
 }

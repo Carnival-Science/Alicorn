@@ -81,7 +81,7 @@ Fallback_Candidate :: struct {
 	color:         bool,
 	path:          string,
 	face_index:    int,
-	find:          proc(query: Fallback_Query) -> (path: string, face_index: int),
+	find:          proc(query: Fallback_Query, allocator: mem.Allocator) -> (path: string, face_index: int),
 	query:         Fallback_Query,
 	// Blocks this face is consulted for. Empty means any cluster.
 	serves:        [][2]rune,
@@ -161,7 +161,9 @@ fallback_list_once :: proc(state: ^Fallback_State) {
 	if state.list == nil { return }
 	list := state.list
 	state.list = nil
-	fallback_add(state, list(context.temp_allocator))
+	candidates := list(state.allocator)
+	defer delete(candidates, state.allocator)
+	fallback_add(state, candidates)
 }
 
 // platform_fallback_candidates lists this platform's faces in rank order.
@@ -170,9 +172,19 @@ platform_fallback_candidates :: proc(allocator: mem.Allocator) -> []Fallback_Can
 	when ODIN_OS == .Windows {
 		windows_fallback_candidates(&list)
 	} else when ODIN_OS == .Darwin {
-		darwin_fallback_candidates(&list, darwin_preferred_languages(context.temp_allocator))
+		languages := darwin_preferred_languages(allocator)
+		defer {
+			for language in languages { delete(language, allocator) }
+			delete(languages, allocator)
+		}
+		darwin_fallback_candidates(&list, languages)
 	} else when ODIN_OS == .Linux {
-		linux_fallback_candidates(&list, linux_preferred_languages(context.temp_allocator))
+		languages := linux_preferred_languages(allocator)
+		defer {
+			for language in languages { delete(language, allocator) }
+			delete(languages, allocator)
+		}
+		linux_fallback_candidates(&list, languages)
 	}
 	return list[:]
 }
@@ -303,8 +315,8 @@ fallback_ranges_cover :: proc(ranges: [][2]rune, cluster: string) -> bool {
 @(private)
 fallback_find_path :: proc(state: ^Fallback_State, candidate: ^Fallback_Candidate) {
 	if candidate.path != "" || candidate.find == nil { return }
-	path, face_index := candidate.find(candidate.query)
-	candidate.path = strings.clone(path, state.allocator)
+	path, face_index := candidate.find(candidate.query, state.allocator)
+	candidate.path = path
 	candidate.face_index = face_index
 }
 
@@ -331,7 +343,7 @@ fallback_probe_file :: proc(state: ^Fallback_State, engine: ^alicorn.Text_Engine
 	font, font_err := runa.font_load_face(data, candidate.face_index, allocator)
 	// A bitmap color face keeps placeholder outlines that would draw as boxes.
 	if font_err == .None {
-		inventory, _ := runa.font_color_table_inventory(data, candidate.face_index, context.temp_allocator)
+		inventory, _ := runa.font_color_table_inventory(data, candidate.face_index, allocator)
 		if inventory.has_sbix && !inventory.has_colr {
 			runa.font_destroy(&font)
 			font_err = .Unsupported_Format

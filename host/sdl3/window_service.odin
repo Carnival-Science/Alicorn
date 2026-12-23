@@ -101,8 +101,10 @@ sdl3_webgpu_window_set_always_on_top :: proc(data: rawptr, always_on_top: bool) 
 sdl3_webgpu_window_set_title :: proc(data: rawptr, title: string) -> bool {
 	manager := cast(^SDL3_WebGPU_Window_Manager)data
 	if manager == nil || manager.child == nil || manager.child.window == nil { return false }
-	title_cstring, err := strings.clone_to_cstring(title, context.temp_allocator)
-	if err != nil || !sdl3.SetWindowTitle(manager.child.window, title_cstring) { return false }
+	title_cstring, err := strings.clone_to_cstring(title, context.allocator)
+	if err != nil { return false }
+	defer delete(title_cstring, context.allocator)
+	if !sdl3.SetWindowTitle(manager.child.window, title_cstring) { return false }
 	return true
 }
 
@@ -209,11 +211,12 @@ sdl3_webgpu_window_create_pending :: proc(
 	title := manager.pending_title
 	width := description.width if description.width > 0 else 640
 	height := description.height if description.height > 0 else 480
-	title_cstring, title_error := strings.clone_to_cstring(title, context.temp_allocator)
+	title_cstring, title_error := strings.clone_to_cstring(title, context.allocator)
 	if title_error != nil {
 		sdl3_webgpu_window_creation_failed(manager)
 		return false
 	}
+	defer delete(title_cstring, context.allocator)
 	flags := sdl3.WindowFlags{.HIDDEN, .RESIZABLE, .HIGH_PIXEL_DENSITY}
 	if description.always_on_top { flags += {.ALWAYS_ON_TOP} }
 	window := sdl3.CreateWindow(title_cstring, c.int(width), c.int(height), flags)

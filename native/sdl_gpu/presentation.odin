@@ -57,6 +57,7 @@ sdl_gpu_presenter_internal_state :: struct {
 	swapchain_acquired: bool,
 	surface_mask_was_initialized:   bool,
 	solid_white_was_initialized:   bool,
+	scratch:        Native_Host_Scratch,
 }
 
 sdl_gpu_presenter_state :: proc(presenter: ^Sdl_GPU_Presenter) -> ^sdl_gpu_presenter_internal_state {
@@ -75,6 +76,7 @@ sdl_gpu_presenter_release_renderers :: proc(state: ^sdl_gpu_presenter_internal_s
 	native_solid_destroy(&state.solid)
 	native_surface_destroy(&state.surface)
 	native_text_destroy(&state.text)
+	native_host_scratch_destroy(&state.scratch)
 }
 
 // Create an SDL_GPU presenter around a host-owned device and Runtime. The host
@@ -93,6 +95,11 @@ Sdl_GPU_Presenter_Create :: proc(
 	state.device = device
 	state.runtime = runtime
 	state.target_format = target_format
+	state.scratch = native_host_scratch_make(state_allocator)
+	if state.scratch.arena == nil {
+		free(state, allocator=state_allocator)
+		return
+	}
 	state.generation = sync.atomic_add(&sdl_gpu_presenter_generation_counter, 1) + 1
 	if state.generation == 0 {
 		state.generation = sync.atomic_add(&sdl_gpu_presenter_generation_counter, 1) + 1
@@ -249,6 +256,7 @@ sdl_gpu_presenter_encode_with_failure :: proc(
 	state.solid_white_was_initialized = state.solid.white_initialized
 	state.frame_pending = true
 	if failure_point == .Before_Render { return false }
+	native_host_scratch_reset(&state.scratch)
 	return draw_display_list(
 		command,
 		target,
@@ -261,6 +269,7 @@ sdl_gpu_presenter_encode_with_failure :: proc(
 		scale_x,
 		scale_y,
 		clear_background=clear_background,
+		scratch_allocator=state.scratch.allocator,
 		validation_fail_after_background_clear=failure_point == .After_Background_Clear,
 	)
 }

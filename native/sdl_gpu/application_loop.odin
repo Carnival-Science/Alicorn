@@ -1224,13 +1224,15 @@ run_application_loop :: proc(
 				// being written, i.e. the historical post-submit marker.
 				timing.startup.first_diagnostics_ns = native_startup_elapsed_ns(startup_origin)
 			}
-			windows_path := fmt.tprintf("%s/windows.json", diagnostics.last_capture_dir)
+			windows_path := fmt.aprintf("%s/windows.json", diagnostics.last_capture_dir, allocator=context.allocator)
+			defer delete(windows_path, context.allocator)
 			if native_write_window_diagnostics(windows_path, window, metrics^, rt, native_menu, &secondary_windows) {
 				fmt.println("alicorn_diagnostics", "windows", windows_path)
 			} else {
 				fmt.println("alicorn_diagnostics", "windows_failed", windows_path)
 			}
-			screenshot_path := fmt.tprintf("%s/screenshot.ppm", diagnostics.last_capture_dir)
+			screenshot_path := fmt.aprintf("%s/screenshot.ppm", diagnostics.last_capture_dir, allocator=context.allocator)
+			defer delete(screenshot_path, context.allocator)
 			if native_capture_display_ppm(
 				device, text_renderer, surface_renderer, solid_renderer, rt.display[:],
 				sdl3.Uint32(metrics.pixel_width), sdl3.Uint32(metrics.pixel_height),
@@ -1241,6 +1243,7 @@ run_application_loop :: proc(
 				inspector=inspector,
 				content_inset_top=native_menu.content_inset_top if native_menu != nil else 0,
 				native_menu=native_menu,
+				scratch_allocator=host_scratch.allocator,
 			) {
 				fmt.println("alicorn_diagnostics", "screenshot", screenshot_path)
 			} else {

@@ -4,6 +4,7 @@ package alicorn_host_fonts
 
 import "core:c"
 import "core:dynlib"
+import "core:mem"
 import "core:os"
 import "core:strconv"
 import "core:strings"
@@ -55,7 +56,7 @@ fontconfig_initialize :: proc() -> bool {
 	return false
 }
 
-fontconfig_match_with_library :: proc(family, language: cstring, codepoints: []rune) -> (file: string, face_index: int) {
+fontconfig_match_with_library :: proc(family, language: cstring, codepoints: []rune, allocator: mem.Allocator) -> (file: string, face_index: int) {
 	pattern := fontconfig_symbols.pattern_create()
 	if pattern == nil { return }
 	defer fontconfig_symbols.pattern_destroy(pattern)
@@ -81,18 +82,21 @@ fontconfig_match_with_library :: proc(family, language: cstring, codepoints: []r
 	defer fontconfig_symbols.pattern_destroy(match)
 	path: cstring
 	if fontconfig_symbols.pattern_get_string(match, "file", 0, &path) != 0 || path == nil { return }
-	resolved, err := strings.clone(string(path), context.temp_allocator)
-	if err != nil || resolved == "" || !os.exists(resolved) { return }
+	resolved, err := strings.clone(string(path), allocator)
+	if err != nil || resolved == "" || !os.exists(resolved) {
+		if len(resolved) > 0 { delete(resolved, allocator) }
+		return
+	}
 	index: c.int
 	if fontconfig_symbols.pattern_get_integer(match, "index", 0, &index) != 0 { index = 0 }
 	// The high bits select a variable instance; the low bits are the face.
 	return resolved, int(index) & 0xFFFF
 }
 
-fontconfig_match_with_command :: proc(family, language: cstring, codepoints: []rune) -> (file: string, face_index: int) {
+fontconfig_match_with_command :: proc(family, language: cstring, codepoints: []rune, allocator: mem.Allocator) -> (file: string, face_index: int) {
 	// NixOS may expose Fontconfig through fc-match's own store RPATH without
 	// putting libfontconfig.so on the host executable's loader path.
-	query_builder, builder_err := strings.builder_make(allocator=context.temp_allocator)
+	query_builder, builder_err := strings.builder_make(allocator=allocator)
 	if builder_err != nil { return }
 	defer strings.builder_destroy(&query_builder)
 	strings.write_string(&query_builder, string(family))
@@ -109,10 +113,10 @@ fontconfig_match_with_command :: proc(family, language: cstring, codepoints: []r
 	command := [?]string{"fc-match", "-f", "%{index}\n%{file}", query}
 	state, stdout, stderr, err := os.process_exec(
 		os.Process_Desc{command=command[:]},
-		context.temp_allocator,
+		allocator,
 	)
-	defer delete(stdout, context.temp_allocator)
-	defer delete(stderr, context.temp_allocator)
+	defer delete(stdout, allocator)
+	defer delete(stderr, allocator)
 	if err != nil || !state.success { return }
 	output := string(stdout)
 	newline := strings.index_byte(output, '\n')
@@ -120,35 +124,37 @@ fontconfig_match_with_command :: proc(family, language: cstring, codepoints: []r
 	index, _ := strconv.parse_int(output[:newline])
 	path := strings.trim_space(output[newline+1:])
 	if path == "" || !os.exists(path) { return }
-	resolved, clone_err := strings.clone(path, context.temp_allocator)
+	resolved, clone_err := strings.clone(path, allocator)
 	if clone_err != nil { return }
 	return resolved, index & 0xFFFF
 }
 
 // fontconfig_match returns the best installed face for a family, language and
-// set of codepoints. The path is temporary and empty when nothing matches.
-fontconfig_match :: proc(family, language: cstring, codepoints: []rune) -> (file: string, face_index: int) {
+// set of codepoints. The returned path is owned by allocator.
+fontconfig_match :: proc(family, language: cstring, codepoints: []rune, allocator: mem.Allocator) -> (file: string, face_index: int) {
 	if len(codepoints) == 0 { return }
 	if fontconfig_initialize() {
-		file, face_index = fontconfig_match_with_library(family, language, codepoints)
+		file, face_index = fontconfig_match_with_library(family, language, codepoints, allocator)
 		if file != "" { return }
 	}
-	return fontconfig_match_with_command(family, language, codepoints)
+	return fontconfig_match_with_command(family, language, codepoints, allocator)
 }
 
-fontconfig_find_font :: proc(family: cstring, codepoints: []rune) -> string {
-	path, _ := fontconfig_match(family, nil, codepoints)
+fontconfig_find_font :: proc(family: cstring, codepoints: []rune, allocator := context.allocator) -> string {
+	path, _ := fontconfig_match(family, nil, codepoints, allocator)
 	return path
 }
 
-linux_find_fallback :: proc(query: Fallback_Query) -> (path: string, face_index: int) {
-	return fontconfig_match(query.family, query.language, query.codepoints)
+linux_find_fallback :: proc(query: Fallback_Query, allocator: mem.Allocator) -> (path: string, face_index: int) {
+	return fontconfig_match(query.family, query.language, query.codepoints, allocator)
 }
 
-linux_preferred_languages :: proc(allocator := context.temp_allocator) -> []string {
+linux_preferred_languages :: proc(allocator := context.allocator) -> []string {
 	languages := make([dynamic]string, 0, 4, allocator)
 	for name in ([?]string{"LC_ALL", "LC_CTYPE", "LANG"}) {
-		if value, found := os.lookup_env(name, allocator); found && value != "" { append(&languages, value) }
+		if value, found := os.lookup_env(name, allocator); found {
+			if value != "" { append(&languages, value) } else { delete(value, allocator) }
+		}
 	}
 	return languages[:]
 }

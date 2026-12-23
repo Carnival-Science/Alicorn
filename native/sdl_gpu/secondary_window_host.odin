@@ -137,11 +137,12 @@ native_secondary_window_set_title :: proc(data: rawptr, title: string) -> bool {
 	child := manager.child
 	owned_title, err := strings.clone(title, context.allocator)
 	if err != nil { return false }
-	title_cstring, cstring_error := strings.clone_to_cstring(owned_title, context.temp_allocator)
+	title_cstring, cstring_error := strings.clone_to_cstring(owned_title, context.allocator)
 	if cstring_error != nil {
 		delete(owned_title, context.allocator)
 		return false
 	}
+	defer delete(title_cstring, context.allocator)
 	if !sdl3.SetWindowTitle(child.window, title_cstring) {
 		delete(owned_title, context.allocator)
 		return false
@@ -190,10 +191,11 @@ native_secondary_window_create :: proc(manager: ^Native_Secondary_Window_Manager
 	if len(manager.pending_title) > 0 { application.title = manager.pending_title }
 	width := description.width if description.width > 0 else (application.width if application.width > 0 else 640)
 	height := description.height if description.height > 0 else (application.height if application.height > 0 else 480)
-	title_cstring, title_error := strings.clone_to_cstring(application.title, context.temp_allocator)
+	title_cstring, title_error := strings.clone_to_cstring(application.title, context.allocator)
 	if title_error != nil {
 		return false
 	}
+	defer delete(title_cstring, context.allocator)
 	flags := sdl3.WindowFlags{.HIDDEN, .RESIZABLE, .HIGH_PIXEL_DENSITY}
 	if description.always_on_top { flags += {.ALWAYS_ON_TOP} }
 	window := sdl3.CreateWindow(title_cstring, c.int(width), c.int(height), flags)

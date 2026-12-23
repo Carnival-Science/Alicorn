@@ -110,10 +110,13 @@ win32_menu_build_items :: proc(
 			if !item.state.enabled { flags |= WIN32_MF_GRAYED }
 			if item.state.checked { flags |= WIN32_MF_CHECKED }
 			label := item.label
+			temp_label := ""
 			if item.shortcut.key != 0 {
-				label = fmt.tprintf("%s\t%s", item.label, alicorn.menu_shortcut_label(item.shortcut))
+				temp_label = fmt.aprintf("%s\t%s", item.label, alicorn.menu_shortcut_label(item.shortcut), allocator=state.allocator)
+				label = temp_label
 			}
 			wide := win32_menu_wide(state, label)
+			if len(temp_label) > 0 { delete(temp_label, state.allocator) }
 			if wide == nil { return false }
 			ok := win.AppendMenuW(menu, flags, win.UINT_PTR(native_id), win.LPCWSTR(&wide[0]))
 			delete(wide, state.allocator)
@@ -143,12 +146,12 @@ win32_menu_refresh_state :: proc(state: ^Win32_Menu_State) {
 	}
 }
 
-win32_menu_item_label :: proc(item: ^alicorn.Menu_Item) -> string {
+win32_menu_item_label :: proc(item: ^alicorn.Menu_Item, allocator: mem.Allocator) -> string {
 	if item == nil { return "" }
 	if item.shortcut.key != 0 {
-		return fmt.tprintf("%s\t%s", item.label, alicorn.menu_shortcut_label(item.shortcut))
+		return fmt.aprintf("%s\t%s", item.label, alicorn.menu_shortcut_label(item.shortcut), allocator=allocator)
 	}
-	return item.label
+	return fmt.aprintf("%s", item.label, allocator=allocator)
 }
 
 // win32_menu_refresh_accelerators updates only the label (and therefore the
@@ -163,11 +166,12 @@ win32_menu_refresh_accelerators :: proc(state: ^Win32_Menu_State) -> bool {
 		if !binding.is_command { continue }
 		label: string
 		if binding.top_menu != nil {
-			label = fmt.tprintf("&%s", binding.top_menu.label)
+			label = fmt.aprintf("&%s", binding.top_menu.label, allocator=state.allocator)
 		} else {
-			label = win32_menu_item_label(binding.item)
+			label = win32_menu_item_label(binding.item, state.allocator)
 		}
 		wide := win32_menu_wide(state, label)
+		if len(label) > 0 { delete(label, state.allocator) }
 		if wide == nil { ok = false; continue }
 		if !ModifyMenuW(binding.menu, binding.position, WIN32_MF_BYPOSITION, win.UINT_PTR(binding.native_id), win.LPCWSTR(&wide[0])) {
 			ok = false
@@ -329,7 +333,9 @@ native_menu_adapter_prepare :: proc(
 		}
 		// HMENU exposes the first label character as its Alt key. The borrowed
 		// application label itself stays untouched.
-		wide := win32_menu_wide(state, fmt.tprintf("&%s", description.label))
+		label := fmt.aprintf("&%s", description.label, allocator=state.allocator)
+		wide := win32_menu_wide(state, label)
+		delete(label, state.allocator)
 		if wide == nil {
 			if popup != nil { win.DestroyMenu(popup) }
 			win32_menu_state_destroy(state)

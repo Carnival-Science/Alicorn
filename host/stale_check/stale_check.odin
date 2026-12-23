@@ -65,6 +65,7 @@ before_wait :: proc(
 		if due := window.last_ns+INTERVAL_NS; now_ns < due { return due-now_ns, false }
 	}
 	event := last_event(rt)
+	defer if len(event) > 0 { delete(event, context.allocator) }
 	report := alicorn.stale_description_check(rt, describe, data)
 	defer alicorn.stale_description_report_destroy(&report)
 	if report.status == .Not_Settled { return }
@@ -79,7 +80,9 @@ before_wait :: proc(
 		fresh = true
 	}
 	if fresh {
-		fmt.eprintln(alicorn.stale_description_format(&report, event, context.temp_allocator))
+		formatted := alicorn.stale_description_format(&report, event, context.allocator)
+		defer delete(formatted, context.allocator)
+		fmt.eprintln(formatted)
 	}
 	return 0, true
 }
@@ -91,7 +94,7 @@ last_event :: proc(rt: ^alicorn.Runtime) -> string {
 	count := min(rt.trace.count, len(rt.trace.events))
 	for offset in 0..<count {
 		event := rt.trace.events[(rt.trace.next-1-offset+len(rt.trace.events)) % len(rt.trace.events)]
-		if event.kind == .Cause { return fmt.tprintf("%s", event.reason) }
+		if event.kind == .Cause { return fmt.aprintf("%s", event.reason, allocator=context.allocator) }
 	}
 	return ""
 }

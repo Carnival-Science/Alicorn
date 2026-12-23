@@ -76,7 +76,7 @@ browser_accessibility_init :: proc(
 		allocator=allocator,
 		initialized=true,
 	}
-	js.evaluate(fmt.tprintf("window.alicornAccessibilityInit('%s','%s','%s')", root_id, canvas_id, text_input_id))
+	browser_evaluate_format("window.alicornAccessibilityInit('%s','%s','%s')", root_id, canvas_id, text_input_id)
 	return true
 }
 
@@ -87,7 +87,7 @@ browser_accessibility_destroy :: proc(accessibility: ^Browser_Accessibility) {
 		browser_accessibility_binding_delete(binding, accessibility.allocator)
 	}
 	delete(accessibility.bindings)
-	js.evaluate(fmt.tprintf("window.alicornAccessibilityDestroy('%s')", accessibility.root_id))
+	browser_evaluate_format("window.alicornAccessibilityDestroy('%s')", accessibility.root_id)
 	accessibility^ = {}
 }
 
@@ -95,6 +95,14 @@ browser_accessibility_destroy :: proc(accessibility: ^Browser_Accessibility) {
 // serialize or reconcile the browser accessibility tree.
 browser_accessibility_sync :: proc(accessibility: ^Browser_Accessibility) -> bool {
 	if accessibility == nil || !accessibility.initialized || accessibility.host == nil { return false }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return false }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	rt, borrow_status := alicorn.hosted_runtime_borrow(accessibility.host)
 	if borrow_status != .Ok || rt == nil { return false }
 	revision := alicorn.semantic_revision(rt)
@@ -139,7 +147,7 @@ browser_accessibility_sync :: proc(accessibility: ^Browser_Accessibility) -> boo
 	}
 	defer delete(data, context.temp_allocator)
 	json_text := string(data)
-	js.evaluate(fmt.tprintf("window.alicornAccessibilityApply(%s)", json_text))
+	browser_evaluate_format("window.alicornAccessibilityApply(%s)", json_text)
 	if !browser_accessibility_bindings_sync(accessibility, snapshot) { return false }
 	accessibility.revision = revision
 	accessibility.has_revision = true
@@ -161,6 +169,14 @@ browser_accessibility_sync_unavailable :: proc(
 	viewport_height: f64,
 ) -> bool {
 	if accessibility == nil || !accessibility.initialized { return false }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return false }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	payload := Browser_Accessibility_Payload{
 		root=accessibility.root_id,
 		revision=revision,
@@ -178,7 +194,7 @@ browser_accessibility_sync_unavailable :: proc(
 	data, status := browser_accessibility_payload_json(payload, context.temp_allocator)
 	if status != .Success { return false }
 	defer delete(data, context.temp_allocator)
-	js.evaluate(fmt.tprintf("window.alicornAccessibilityApply(%s)", string(data)))
+	browser_evaluate_format("window.alicornAccessibilityApply(%s)", string(data))
 	_ = browser_accessibility_bindings_sync(accessibility, alicorn.Semantic_Snapshot{})
 	accessibility.revision = revision
 	accessibility.has_revision = true
@@ -374,13 +390,21 @@ browser_accessibility_current_dom_id :: proc(accessibility: ^Browser_Accessibili
 // has focused. A control that is not mirrored yet receives it with the next sync.
 browser_accessibility_focus_current :: proc(accessibility: ^Browser_Accessibility) {
 	if accessibility == nil || !accessibility.initialized { return }
-	js.evaluate(fmt.tprintf("window.alicornAccessibilityFocus('%s','%s')",
-		accessibility.root_id, browser_accessibility_current_dom_id(accessibility)))
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
+	browser_evaluate_format("window.alicornAccessibilityFocus('%s','%s')",
+		accessibility.root_id, browser_accessibility_current_dom_id(accessibility))
 }
 
 browser_accessibility_leave :: proc(accessibility: ^Browser_Accessibility, backward: bool) {
 	if accessibility == nil || !accessibility.initialized { return }
-	js.evaluate(fmt.tprintf("window.alicornAccessibilityLeave('%s',%v)", accessibility.root_id, backward))
+	browser_evaluate_format("window.alicornAccessibilityLeave('%s',%v)", accessibility.root_id, backward)
 }
 
 browser_accessibility_focus :: proc(event: js.Event) {
@@ -393,6 +417,14 @@ browser_accessibility_input :: proc(event: js.Event) {
 	if event.is_composing { return }
 	binding := cast(^Browser_Accessibility_Binding)event.user_data
 	if binding == nil { return }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	if binding.role == .Text_Field && binding.accessibility != nil && binding.accessibility.input != nil {
 		value := browser_accessibility_dom_value(binding.dom_id)
 		if value != binding.value { browser_mirror_adopt_edit(binding.accessibility.input, binding, value, event.timestamp) }
@@ -410,6 +442,14 @@ browser_accessibility_composition_end :: proc(event: js.Event) {
 
 browser_accessibility_input_commit :: proc(binding: ^Browser_Accessibility_Binding) {
 	if binding == nil || binding.accessibility == nil { return }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	value := browser_accessibility_dom_value(binding.dom_id)
 	if value == binding.value { return }
 	if binding.role == .Slider {
@@ -441,6 +481,14 @@ browser_accessibility_selection :: proc(event: js.Event) {
 	binding := cast(^Browser_Accessibility_Binding)event.user_data
 	if binding == nil || binding.accessibility == nil ||
 	   !alicorn.semantic_actions_has(binding.actions, .Set_Text_Selection) { return }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	rt, status := alicorn.hosted_runtime_borrow(binding.accessibility.host)
 	if status != .Ok || rt == nil { return }
 	if binding.accessibility.input != nil && binding.accessibility.input.composition_active { return }
@@ -480,6 +528,14 @@ browser_accessibility_text_position :: proc(
 ) -> (position: alicorn.Semantic_Text_Position, ok: bool) {
 	owner, found := alicorn.semantic_node_lookup(rt, owner_id)
 	if !found || (owner.role != .Text_Field && owner.role != .Text_Area) { return {}, false }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return {}, false }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	snapshot, truncated := alicorn.semantic_snapshot_bounded(
 		rt,
 		BROWSER_ACCESSIBILITY_MAX_NODES*2,

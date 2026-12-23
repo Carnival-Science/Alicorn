@@ -939,9 +939,10 @@ win32_chrome_frame_hit_test :: proc(state: ^Win32_Chrome_State, screen_x, screen
 	height := i32(client.bottom-client.top)
 	resize_x := i32(win.GetSystemMetricsForDpi(win.SM_CXSIZEFRAME, dpi)+win.GetSystemMetricsForDpi(win.SM_CXPADDEDBORDER, dpi))
 	resize_y := i32(win.GetSystemMetricsForDpi(win.SM_CYSIZEFRAME, dpi)+win.GetSystemMetricsForDpi(win.SM_CXPADDEDBORDER, dpi))
-	labels := make([]win.RECT, len(state.labels), allocator=context.temp_allocator)
+	labels := make([]win.RECT, len(state.labels), allocator=context.allocator)
+	if len(state.labels) > 0 && labels == nil { return win.LRESULT(win.HTCLIENT) }
 	for label, i in state.labels { labels[i] = label.bounds }
-	defer delete(labels, context.temp_allocator)
+	defer delete(labels, context.allocator)
 	return win32_integrated_frame_hit_test(x, y, width, height, state.chrome_height_pixels,
 		resize_x, resize_y, state.maximized, state.caption_controls[:], labels,
 		state.geometry.regions[:state.geometry.region_count], state.geometry.application_owned,

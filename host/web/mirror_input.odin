@@ -61,6 +61,14 @@ browser_mirror_root_key :: proc(input: ^Browser_Input, key: string) -> string {
 // control that received the event, moving it there first when it can.
 @(private="file")
 browser_mirror_control_focused :: proc(input: ^Browser_Input) -> bool {
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return false }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	target := browser_mirror_root_key(input, "alicornTarget")
 	if target == input.accessibility.root_id { return true }
 	if browser_accessibility_current_dom_id(input.accessibility) == target { return true }
@@ -77,6 +85,14 @@ browser_mirror_control_focused :: proc(input: ^Browser_Input) -> bool {
 browser_mirror_key_down :: proc(event: js.Event) {
 	input := cast(^Browser_Input)event.user_data
 	if input == nil || input.host == nil || input.accessibility == nil { return }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	if browser_mirror_root_key(input, "alicornClaimed") != "" { return }
 	input.mirror_active = true
 	if !browser_input_route_key(input, event, browser_mirror_control_focused(input)) { return }
@@ -106,6 +122,14 @@ browser_mirror_text_key :: proc(input: ^Browser_Input, key: alicorn.Application_
 browser_mirror_before_input :: proc(event: js.Event) {
 	input := cast(^Browser_Input)event.user_data
 	if input == nil || input.host == nil || input.accessibility == nil { return }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	if event.is_composing || input.composition_active || .Cancelable not_in event.options ||
 	   browser_mirror_root_key(input, "alicornClaimed") != "" { return }
 	if !browser_mirror_control_focused(input) { return }
@@ -160,6 +184,8 @@ browser_mirror_composition_start :: proc(event: js.Event) {
 	input := cast(^Browser_Input)event.user_data
 	if input == nil || input.accessibility == nil || !browser_mirror_control_focused(input) { return }
 	if _, ok := browser_mirror_text_owner(input); !ok { return }
+	// browser_mirror_control_focused owns its own scratch arena; this scope has
+	// no further temporary allocations.
 	if input.composition_active { browser_input_cancel_composition(input) }
 	input.suppress_composition_echo = false
 	input.composition_active = true
@@ -170,6 +196,14 @@ browser_mirror_composition_start :: proc(event: js.Event) {
 browser_mirror_composition_update :: proc(event: js.Event) {
 	input := cast(^Browser_Input)event.user_data
 	if input == nil || input.accessibility == nil || !input.composition_active { return }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	data := browser_mirror_root_key(input, "alicornInputData")
 	caret := browser_utf16_offset_to_character_index(data, max(int))
 	_ = browser_input_send_text(input, .Preedit, data, caret, caret)
@@ -179,6 +213,14 @@ browser_mirror_composition_update :: proc(event: js.Event) {
 browser_mirror_composition_end :: proc(event: js.Event) {
 	input := cast(^Browser_Input)event.user_data
 	if input == nil || input.accessibility == nil || !input.composition_active { return }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	data := browser_mirror_root_key(input, "alicornInputData")
 	if input.composition_cancel_on_end || len(data) == 0 {
 		_ = browser_input_send_text(input, .Cancel)
@@ -207,6 +249,14 @@ browser_mirror_focus_in :: proc(event: js.Event) {
 browser_mirror_focus_out :: proc(event: js.Event) {
 	input := cast(^Browser_Input)event.user_data
 	if input == nil || input.accessibility == nil { return }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	switch browser_mirror_root_key(input, "alicornFocusNext") {
 	case "mirror":
 	case "canvas":
@@ -228,7 +278,8 @@ browser_input_update_mirror_area :: proc(input: ^Browser_Input) {
 	left := canvas.x + f64(area.rect.x+area.cursor_x)
 	top := canvas.y + f64(area.rect.y+area.rect.h)
 	if input.mirror_geometry_valid && input.mirror_left == left && input.mirror_top == top { return }
-	js.set_element_style(input.accessibility.root_id, "left", fmt.tprintf("%.2fpx", left))
-	js.set_element_style(input.accessibility.root_id, "top", fmt.tprintf("%.2fpx", top))
+	style_buffer: [32]byte
+	js.set_element_style(input.accessibility.root_id, "left", fmt.bprintf(style_buffer[:], "%.2fpx", left))
+	js.set_element_style(input.accessibility.root_id, "top", fmt.bprintf(style_buffer[:], "%.2fpx", top))
 	input.mirror_left, input.mirror_top, input.mirror_geometry_valid = left, top, true
 }

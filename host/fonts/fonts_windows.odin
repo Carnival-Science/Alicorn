@@ -165,7 +165,7 @@ win32_dwrite_source_get_number_substitution :: proc "system" (self: rawptr, posi
 	return win.HRESULT(0)
 }
 
-win32_dwrite_utf16 :: proc(value: string, allocator := context.temp_allocator) -> []u16 {
+win32_dwrite_utf16 :: proc(value: string, allocator := context.allocator) -> []u16 {
 	result := make([dynamic]u16, 0, max(len(value), 2), allocator)
 	for offset := 0; offset < len(value); {
 		codepoint, byte_count := utf8.decode_rune_in_string(value[offset:])
@@ -181,7 +181,7 @@ win32_dwrite_utf16 :: proc(value: string, allocator := context.temp_allocator) -
 	return result[:]
 }
 
-win32_dwrite_utf16_locale :: proc(value: string, allocator := context.temp_allocator) -> []u16 {
+win32_dwrite_utf16_locale :: proc(value: string, allocator := context.allocator) -> []u16 {
 	result := make([dynamic]u16, 0, len(value)+1, allocator)
 	for byte in value { append(&result, u16(byte)) }
 	append(&result, 0)
@@ -225,6 +225,8 @@ win32_dwrite_locale_reading_direction :: proc(locale: string) -> i32 {
 win32_dwrite_map_font :: proc(fallback: rawptr, sample: string, locale_name: string) -> (font: rawptr, rejection: alicorn.Font_Rejection) {
 	text := win32_dwrite_utf16(sample)
 	locale := win32_dwrite_utf16_locale(locale_name)
+	defer delete(text, context.allocator)
+	defer delete(locale, context.allocator)
 	rejection = .Unavailable
 	if len(text) == 0 { return }
 	source_vtable := [?]rawptr{
@@ -312,9 +314,17 @@ win32_dwrite_font_file :: proc(mapped_font: rawptr, allocator: mem.Allocator) ->
 		return
 	}
 	defer { win32_dwrite_release(local_loader) }
-	if path, found := win32_dwrite_local_path(local_loader, reference_key, reference_key_size); found {
-		if stable, is_stable := stable_font_path(path, context.temp_allocator); is_stable {
-			if bytes, ok = map_font_file(stable, allocator); ok { return }
+	if path, found := win32_dwrite_local_path(local_loader, reference_key, reference_key_size, context.allocator); found {
+		defer delete(path, context.allocator)
+		stable, is_stable := stable_font_path(path, context.allocator)
+		if is_stable {
+			mapped, mapped_ok := map_font_file(stable, allocator)
+			delete(stable, context.allocator)
+			if mapped_ok {
+				bytes = mapped
+				ok = true
+				return
+			}
 		}
 	}
 	create_stream := transmute(Win32_DWrite_Loader_Create_Stream)(win32_dwrite_method(local_loader, 3))
@@ -350,16 +360,22 @@ win32_dwrite_font_file :: proc(mapped_font: rawptr, allocator: mem.Allocator) ->
 }
 
 // win32_dwrite_local_path returns where the local loader reads a file from.
-win32_dwrite_local_path :: proc(local_loader: rawptr, key: rawptr, key_size: u32) -> (path: string, ok: bool) {
+win32_dwrite_local_path :: proc(
+	local_loader: rawptr,
+	key: rawptr,
+	key_size: u32,
+	allocator := context.allocator,
+) -> (path: string, ok: bool) {
 	// IDWriteLocalFontFileLoader adds GetFilePathLengthFromKey and
 	// GetFilePathFromKey after the loader's CreateStreamFromKey.
 	path_length := transmute(Win32_DWrite_Loader_Get_Path_Length)(win32_dwrite_method(local_loader, 4))
 	length: u32
 	if !win32_dwrite_succeeded(path_length(local_loader, key, key_size, &length)) || length == 0 { return }
-	wide := make([]u16, int(length)+1, context.temp_allocator)
+	wide := make([]u16, int(length)+1, allocator)
+	defer delete(wide, allocator)
 	get_path := transmute(Win32_DWrite_Loader_Get_Path)(win32_dwrite_method(local_loader, 5))
 	if !win32_dwrite_succeeded(get_path(local_loader, key, key_size, raw_data(wide), length+1)) { return }
-	result, err := win.utf16_to_utf8(wide[:length], context.temp_allocator)
+	result, err := win.utf16_to_utf8(wide[:length], allocator)
 	return result, err == nil
 }
 

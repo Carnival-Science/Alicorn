@@ -120,9 +120,11 @@ browser_webgpu_run_start :: proc(
 		host.status = .Failed
 		return .Resource_Failure
 	}
+	selector := fmt.aprintf("#%s", canvas_id, allocator=context.allocator)
+	defer delete(selector, context.allocator)
 	surface_source := wgpu.SurfaceSourceCanvasHTMLSelector{
 		chain={sType=.SurfaceSourceCanvasHTMLSelector},
-		selector=fmt.tprintf("#%s", canvas_id),
+		selector=selector,
 	}
 	surface_descriptor := wgpu.SurfaceDescriptor{
 		nextInChain=&surface_source.chain,
