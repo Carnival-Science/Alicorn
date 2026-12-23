@@ -197,7 +197,8 @@ Correctness by default is a v0.3.0 release criterion, next to the
 | --- | --- |
 | Low-frequency callbacks update the screen without a manual call | Done |
 | The stale check runs in tests and in the WebGPU host | Done |
-| Scratchpad runs on the automatic policies and returns to idle | In progress |
+| Scratchpad runs on the automatic policies and returns to idle | Done |
+| Scratchpad needs no manual call in an ordinary handler | On a branch; see below |
 | Reading focus while describing does not leave stale output | Done |
 | Reading geometry while describing is documented as last-layout data | Done; Scratchpad still misreads it once |
 | Scroll, drag and tick policies are measured and documented | Not started |
@@ -205,6 +206,36 @@ Correctness by default is a v0.3.0 release criterion, next to the
 Track progress in Scratchpad with four numbers: remaining manual invalidation
 calls, stale updates, redundant descriptions, and application CPU time with idle
 activity.
+
+## Removing the manual calls from Scratchpad
+
+Scratchpad had 363 manual calls. On its `simplify-updates` branch 29 remain, and
+none is in an ordinary key, command, control, wake or dialog handler.
+
+| Remaining calls | Count |
+| --- | --- |
+| Text measured or loaded while describing | 10 |
+| State the other window shows | 9 |
+| Work that runs after a frame | 5 |
+| Drags, pointer movement and the wheel | 5 |
+
+Test walks with the stale check on run every command that needs no native dialog,
+every control and the main gestures. They reach 11 of the 29. Dropping those one
+at a time left a stale screen for 8. The other 18 were kept by reading the code.
+
+This needed one fix here: input delivered to an interaction scope, a Select choice
+and a notice action did not count as consumed interactions, so nothing described
+again after them.
+
+What the remaining calls suggest:
+
+- `on_drag` reports transitions, not every movement, so a policy could cover it
+  without describing on each pointer event.
+- The SDL3/WebGPU host does not describe the other window after shared state
+  changes. The SDL_GPU host does.
+- `ui.after_frame` runs its callback once but does not ask for a description, so
+  an application that defers a command must ask for itself. Scratchpad does so in
+  one place. Wait for a second consumer before adding an API.
 
 ## Not covered
 
