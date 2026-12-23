@@ -108,6 +108,10 @@ changelogs.
 
 ### Changed
 
+- **Opening a long screen is faster.** The first description of a screen copied
+  every earlier node for each new one. A list of 8,000 rows took 1.7 s to
+  describe the first time in an optimized build and now takes 47 ms.
+
 - **Finding what is under the pointer is faster.** Nodes that cannot take the
   pointer are skipped before their ancestors are checked, so the cost no longer
   grows with nesting depth. What is hit does not change.

@@ -24,6 +24,16 @@ current_node_last_child :: proc(ui: ^UI) -> Node_ID {
 	return 0
 }
 
+// pending_push appends a zeroed item and returns it for the caller to fill in
+// place. append_nothing grows an array by exactly one element, which copies every
+// earlier item for each new one, so the capacity is doubled here first.
+@(private)
+pending_push :: proc(rt: ^Runtime) -> ^Pending_Item {
+	if len(rt.pending) == cap(rt.pending) { reserve(&rt.pending, max(16, 2*cap(rt.pending))) }
+	append_nothing(&rt.pending)
+	return &rt.pending[len(rt.pending)-1]
+}
+
 current_identity_parent :: proc(ui: ^UI) -> Node_ID {
 	if len(ui.runtime.identity_stack) == 0 {
 		return 0
@@ -297,8 +307,7 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 		resolved_color = style_environment_color(rt, rt.style_environment, .Text)
 		color_theme_resolved = true
 	}
-	append_nothing(&rt.pending)
-	item := &rt.pending[len(rt.pending)-1]
+	item := pending_push(rt)
 	item.kind = .Description
 	item.description = Description{
 		id=id, parent=parent_node, site=source, key=key, explicit_key=explicit_key,
@@ -377,8 +386,7 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 		resolved_color = style_environment_color(rt, rt.style_environment, .Text)
 		color_theme_resolved = true
 	}
-	append_nothing(&rt.pending)
-	item := &rt.pending[len(rt.pending)-1]
+	item := pending_push(rt)
 	item.kind = .Description
 	item.description = Description{
 		id=id, parent=parent_node, site=source, key=key_string_value, explicit_key=ui_key_is_explicit(key),
