@@ -8,6 +8,9 @@ changelogs.
 
 ### Fixed
 
+- **A keyboard-focused list shows its outline.** A focused scroll region or
+  virtual list painted its outline under its own rows, so a full list looked
+  unfocused. It now paints above them and follows rounded corners.
 - **testui routes input in the hosts' order.** The SDL3 WebGPU host, the web
   host and testui now share one routing order. A test that sends a physical key
   gets the command or editing intent the SDL3 host would give it, `on_key` is

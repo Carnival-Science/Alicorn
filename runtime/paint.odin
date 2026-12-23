@@ -193,6 +193,38 @@ append_focus_outline :: proc(node: ^Node, color: Color, thickness: f32, shape :=
 	append_rect_outline(node, color, thickness)
 }
 
+// append_scroll_focus_outline_display marks a keyboard-focused scroll region. It
+// is composed after the region's descendants and scrollbars, so content that
+// fills the region cannot hide it. A region with rounded corners gets an outline
+// along that contour.
+append_scroll_focus_outline_display :: proc(rt: ^Runtime, node: ^Node) {
+	if node.kind != .Scroll_Region || !rt.focus_visible || rt.scroll_focus_visuals[node.id] != .Outline ||
+	   !semantic_focus_owner_needs_outline(rt, node.id) {
+		return
+	}
+	color := style_environment_color(rt, node.style_environment, .Focus)
+	thickness := style_focus_indicator_thickness(node.style_environment)
+	opacity: f32 = 1
+	if positioned_placement_is_valid(node.placement) { opacity = node.placement.opacity }
+	if style, found := rt.semantic_surfaces[node.id]; found && surface_shape_has_rounded_corners(style.shape) {
+		append(&rt.display_target, paint_surface_command(node.id, node.bounds, node.clip, Color{}, opacity=opacity,
+			shape=style.shape, stroke=Paint_Stroke{color=color, width=thickness}, stroke_placement=.Inside))
+		return
+	}
+	width := min(max(thickness, 0), node.bounds.w/2)
+	height := min(max(thickness, 0), node.bounds.h/2)
+	if width <= 0 || height <= 0 { return }
+	bounds := node.bounds
+	for edge in ([4]Rect{
+		{bounds.x, bounds.y, bounds.w, height},
+		{bounds.x, bounds.y+bounds.h-height, bounds.w, height},
+		{bounds.x, bounds.y+height, width, bounds.h-2*height},
+		{bounds.x+bounds.w-width, bounds.y+height, width, bounds.h-2*height},
+	}) {
+		append(&rt.display_target, paint_surface_command(node.id, edge, node.clip, color, opacity=opacity))
+	}
+}
+
 append_scrollbar_display :: proc(rt: ^Runtime, node: ^Node) {
 	if node.kind != .Scroll_Region { return }
 	resolved_style := style_scrollbar_resolve_retained(rt, node, Scrollbar_Visual_State{
@@ -688,11 +720,12 @@ compose_presented_subtree :: proc(
 			child_stationary_clip, child_translated_clip, clip_follow, presentation.translating)
 	}
 	if in_place { return }
-	// Scrollbars are local retained chrome: they paint above their scroll
-	// region's descendants, but remain below later siblings and top-level
-	// overlays such as modal command palettes.
+	// Scrollbars and the focus outline are local retained chrome: they paint
+	// above their scroll region's descendants, but remain below later siblings
+	// and top-level overlays such as modal command palettes.
 	scrollbar_start := len(rt.display_target)
 	append_scrollbar_display(rt, node)
+	append_scroll_focus_outline_display(rt, node)
 	for index := scrollbar_start; index < len(rt.display_target); index += 1 {
 		rt.display_target[index].opacity *= presentation.opacity
 		rt.display_target[index].translation[0] += presentation.translation[0]
@@ -904,7 +937,10 @@ update_paint :: proc(rt: ^Runtime) {
 						style_environment_color(rt, node.style_environment, .Muted_Text), 0.35)
 					append_rect_outline(node, edge, style_structural_border_thickness(node.style_environment))
 				}
-				if node.kind == .Scroll_Region && rt.scroll_focus_visuals[node.id] == .Outline && semantic_focus_owner_needs_outline(rt, node.id) {
+				// Without keyboard focus the outline stays part of the region's own
+				// background, under its content. See
+				// append_scroll_focus_outline_display for the keyboard case.
+				if node.kind == .Scroll_Region && !rt.focus_visible && rt.scroll_focus_visuals[node.id] == .Outline && semantic_focus_owner_needs_outline(rt, node.id) {
 					append_focus_outline(node, style_environment_color(rt, node.style_environment, .Focus), style_focus_indicator_thickness(node.style_environment))
 				}
 				if node.icon_id != .None {

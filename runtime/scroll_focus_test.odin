@@ -165,7 +165,9 @@ scroll_focus_test_outline_count :: proc(rt: ^Runtime, owner: Node_ID) -> int {
 	if !found { return 0 }
 	focus_color := style_environment_color(rt, node.style_environment, .Focus)
 	count := 0
-	for command in node.paint {
+	// The composed list holds the outline wherever it was painted.
+	for command in rt.display {
+		if command.owner != owner { continue }
 		if color, ok := paint_surface_color(command); ok && color == focus_color { count += 1 }
 	}
 	return count

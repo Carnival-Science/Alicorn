@@ -413,6 +413,8 @@ focus_indicator_set :: proc(rt: ^Runtime, visible: bool) {
 	rt.focus_visible = visible
 	if focused, found := rt.nodes[rt.focused]; found && focused.kind == .Button {
 		visual_part_invalidate_dependents(rt, focused.id, "keyboard focus indicator visibility changed")
+	} else if found && focused.kind == .Scroll_Region {
+		invalidate_interaction_paint(rt, focused.id, "keyboard focus indicator visibility changed")
 	}
 }
 

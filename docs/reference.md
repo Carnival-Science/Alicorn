@@ -1782,6 +1782,13 @@ diagnostics) remain non-hard; this contract does not promote them.
 - `virtual_list_begin` / `virtual_list_end` return the visible row range for a
   fixed-height list. Emit only those rows, and key each row by its data identity.
 - `virtual_list_ensure_visible` scrolls a fixed-row item into view.
+- **A keyboard-focused control's focus indicator stays visible above its own
+  content**, subject to clipping and to higher layers. A focused scroll region or
+  virtual list therefore outlines itself after its rows and scrollbars, along its
+  rounded contour if it has one. Later siblings, menus and modal overlays still
+  cover it. An outline from pointer or programmatic focus stays in the region's
+  background, under its content. A composite control that draws its own focus
+  indicator must keep the same guarantee.
 - `scroll_region_begin/end` and `virtual_list_metrics` are lower-level tools
   for custom or variable-height scrolling layouts.
   Use `content_height_auto=true` with `scroll_region_begin` when all content is
