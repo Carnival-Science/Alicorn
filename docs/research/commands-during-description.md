@@ -3,8 +3,7 @@
 Investigated against Alicorn `98c7e0e2` and Scratchpad `10343d5`. No behaviour or
 API was changed.
 
-**Follow-up:** the recommendation was implemented in Scratchpad on the branch
-`refactor/description-safe-commands`, and the rule is now in the
+**Follow-up:** the recommendation was implemented in Scratchpad (`bd68b15`), and the rule is now in the
 [guide](../guide.md#keep-borrowed-data-alive-until-the-description-ends). The
 text below describes the code as it was.
 
