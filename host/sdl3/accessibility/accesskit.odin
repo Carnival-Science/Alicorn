@@ -4,6 +4,7 @@ package sdl3_accessibility
 
 import libc "core:c/libc"
 import "base:runtime"
+import "core:mem"
 import "core:strings"
 import alicorn "alicorn:runtime"
 import ak "accesskit:accesskit"
@@ -469,8 +470,9 @@ native_accessibility_prepare_platform :: proc() -> bool {
 	when ODIN_OS == .Darwin {
 		// SDL's NSWindow subclass needs this forwarding method for VoiceOver to
 		// find the content view's focused accessibility element.
-		class_name, err := strings.clone_to_cstring("SDL3Window", context.temp_allocator)
+		class_name, err := strings.clone_to_cstring("SDL3Window", context.allocator)
 		if err != nil { return false }
+		defer delete(class_name, context.allocator)
 		ak.macos_add_focus_forwarder_to_window_class(class_name)
 	}
 	return true
@@ -536,6 +538,35 @@ Native_Accessibility_Update_Context :: struct {
 	force_snapshot: bool,
 }
 
+// Native_Accessibility_Sync_Arena owns the transient snapshot used by one
+// accessibility synchronization. Its lifetime is bounded to that call and its
+// memory is released on every return path. It deliberately does not borrow the
+// thread's temporary allocator: applications may hold unrelated temporary
+// allocations across host callbacks, and the default temporary allocator is a
+// growing arena that does not reclaim individual frees. Persistent projections
+// and AccessKit nodes clone what they retain before this arena is destroyed.
+Native_Accessibility_Sync_Arena :: struct {
+	backing:   mem.Allocator,
+	arena:     ^mem.Dynamic_Arena,
+	allocator: mem.Allocator,
+}
+
+native_accessibility_sync_arena_make :: proc(backing := context.allocator) -> Native_Accessibility_Sync_Arena {
+	result := Native_Accessibility_Sync_Arena{backing=backing}
+	result.arena = new(mem.Dynamic_Arena, allocator=backing)
+	if result.arena == nil { return {} }
+	mem.dynamic_arena_init(result.arena, block_allocator=backing, array_allocator=backing)
+	result.allocator = mem.dynamic_arena_allocator(result.arena)
+	return result
+}
+
+native_accessibility_sync_arena_destroy :: proc(scratch: ^Native_Accessibility_Sync_Arena) {
+	if scratch == nil || scratch.arena == nil { return }
+	mem.dynamic_arena_destroy(scratch.arena)
+	free(scratch.arena, allocator=scratch.backing)
+	scratch^ = {}
+}
+
 native_accessibility_sync :: proc(
 	host: ^Native_Accessibility_Host,
 	rt: ^alicorn.Runtime,
@@ -558,7 +589,10 @@ native_accessibility_sync :: proc(
 	sdl3.UnlockMutex(host.mutex)
 	if !plan.required { return false }
 
-	snapshot := alicorn.semantic_snapshot(rt, context.temp_allocator)
+	scratch := native_accessibility_sync_arena_make(context.allocator)
+	if scratch.arena == nil { return false }
+	defer native_accessibility_sync_arena_destroy(&scratch)
+	snapshot := alicorn.semantic_snapshot(rt, scratch.allocator)
 	defer alicorn.semantic_snapshot_destroy(&snapshot)
 	if snapshot.revision != revision { return false }
 
