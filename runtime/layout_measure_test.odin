@@ -256,30 +256,6 @@ test_measure_work_queue_deduplicates_and_font_generation_remains_broad :: proc(t
 }
 
 @(test)
-test_measure_dirty_without_valid_constraints_waits_for_layout :: proc(t: ^testing.T) {
-	rt := new_runtime(Rect{0, 0, 240, 120})
-	defer destroy_runtime(&rt)
-
-	node := new(Node, allocator=rt.persistent_allocator)
-	node.id = 7004
-	node.kind = .Text
-	node.active = true
-	rt.nodes[node.id] = node
-	rt.measure_states[node.id] = Measure_State{input_revision=1}
-
-	layout_measure_mark_dirty(&rt, node)
-	state := rt.measure_states[node.id]
-	testing.expect(t, dirty_has(node.dirty, .Measure) && !node.measure_queued && len(rt.measure_queue) == 0,
-		"a node without a prior constraint key must remain dirty without an unprocessable queue entry")
-
-	state.cache_key.valid = true
-	rt.measure_states[node.id] = state
-	layout_measure_mark_dirty(&rt, node)
-	testing.expect(t, dirty_has(node.dirty, .Measure) && node.measure_queued && len(rt.measure_queue) == 1,
-		"once layout has supplied constraints, later invalidation must enter the retained measurement queue")
-}
-
-@(test)
 test_constraint_change_with_equal_result_stays_local_and_results_honor_exact_bounds :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 640, 120})
 	defer destroy_runtime(&rt)
@@ -554,7 +530,7 @@ test_row_height_only_child_change_recomputes_cross_axis_placement :: proc(t: ^te
 }
 
 @(test)
-test_measure_dirty_without_parent_constraints_defers_measurement :: proc(t: ^testing.T) {
+test_measure_dirty_waits_for_and_queues_when_constraints_exist :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 100, 40})
 	defer destroy_runtime(&rt)
 	node := new(Node, allocator=rt.persistent_allocator)
@@ -568,6 +544,25 @@ test_measure_dirty_without_parent_constraints_defers_measurement :: proc(t: ^tes
 	layout_measure_retained_dirty_nodes(&rt)
 	testing.expect(t, rt.stats.measure_requests == 0 && dirty_has(node.dirty, .Measure),
 		"a new measure-dirty node must wait for parent-supplied constraints instead of guessing an unconstrained size")
+
+	// The direct invalidation path and the retained dirty-node scan must agree:
+	// unresolved work stays dirty but is not put into an unprocessable queue.
+	queued_node := new(Node, allocator=rt.persistent_allocator)
+	queued_node.id = 7004
+	queued_node.kind = .Text
+	queued_node.active = true
+	rt.nodes[queued_node.id] = queued_node
+	rt.measure_states[queued_node.id] = Measure_State{input_revision=1}
+	layout_measure_mark_dirty(&rt, queued_node)
+	state := rt.measure_states[queued_node.id]
+	testing.expect(t, dirty_has(queued_node.dirty, .Measure) && !queued_node.measure_queued && len(rt.measure_queue) == 0,
+		"direct invalidation without a prior constraint key must stay dirty without an unprocessable queue entry")
+
+	state.cache_key.valid = true
+	rt.measure_states[queued_node.id] = state
+	layout_measure_mark_dirty(&rt, queued_node)
+	testing.expect(t, dirty_has(queued_node.dirty, .Measure) && queued_node.measure_queued && len(rt.measure_queue) == 1,
+		"once layout has supplied constraints, direct invalidation must enter the retained measurement queue")
 }
 
 @(test)

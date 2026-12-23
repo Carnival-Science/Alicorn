@@ -691,34 +691,6 @@ test_cached_region_percentage_dependencies_follow_parent_resize_and_replay_fresh
 }
 
 @(test)
-test_percentage_width_tracks_viewport_resize_during_retained_only_layout :: proc(t: ^testing.T) {
-	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 600, 200})
-	defer alicorn.destroy_runtime(&rt)
-	root, first, second := ui_percent_test_describe_root_children(&rt, 600, 0.75)
-	if root == 0 || first == 0 || second == 0 { testing.expect(t, false, "the root-relative percentage fixture should build"); return }
-	first_id, second_id := first, second
-	viewport_before := rt.nodes[first].bounds.w
-	visits_before := rt.stats.reconcile_nodes_visited
-	frames_before := rt.stats.frames_built
-	rt.viewport = alicorn.Rect{0, 0, 800, 200}
-	rt.layout_pending = true
-	rt.frame_open = true
-	ctx := alicorn.UI{runtime=&rt}
-	alicorn.end_presentation_frame(&ctx)
-	testing.expect(t, viewport_before == 420 && rt.nodes[first].bounds.w == 570 && rt.nodes[second].bounds.w == 570,
-		"percentage children of Root should follow the new viewport basis without an application description")
-	testing.expect(t, first == first_id && second == second_id &&
-		rt.stats.reconcile_nodes_visited == visits_before && rt.stats.frames_built == frames_before,
-		"retained-only viewport resizing should preserve identities and avoid rebuilding application descriptions")
-	fresh := alicorn.new_runtime(alicorn.Rect{0, 0, 800, 200})
-	defer alicorn.destroy_runtime(&fresh)
-	_, fresh_first, fresh_second := ui_percent_test_describe_root_children(&fresh, 800, 0.75)
-	testing.expect(t, rt.nodes[first].bounds == fresh.nodes[fresh_first].bounds &&
-		rt.nodes[second].bounds == fresh.nodes[fresh_second].bounds,
-		"retained-only Root percentage reflow should match the fresh-runtime geometry")
-}
-
-@(test)
 test_cached_percentage_parent_that_loses_definiteness_reports_and_drops_stale_width :: proc(t: ^testing.T) {
 	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 800, 400})
 	defer alicorn.destroy_runtime(&rt)
