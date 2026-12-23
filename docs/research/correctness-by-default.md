@@ -219,8 +219,8 @@ none is in an ordinary key, command, control, wake or dialog handler.
 | Work that runs after a frame | 5 |
 | Drags, pointer movement and the wheel | 5 |
 
-Test walks with the stale check on run every command that needs no native dialog,
-every control and the main gestures. They reach 11 of the 29. Dropping those one
+Test walks with the stale check on run the commands that need no native dialog or
+clipboard, the visible controls and the main gestures. They reach 11 of the 29. Dropping those one
 at a time left a stale screen for 8. The other 18 were kept by reading the code.
 
 This needed one fix here: input delivered to an interaction scope, a Select choice
