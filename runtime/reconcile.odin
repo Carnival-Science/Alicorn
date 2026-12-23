@@ -1671,6 +1671,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 	rt.scroll_geometry_changed = false
 	rt.geometry_surface_bounds_changed = false
 	rt.presentation_pending = false
+	described_focus_settle(rt)
 	finalize_mark := perf_mark_begin()
 	presentation_outputs_prune_retired_roots(rt)
 	advance_presentation_revision(rt)
@@ -1949,6 +1950,7 @@ end_frame :: proc(ui: ^UI) {
 	ui.runtime.text_history.described += 1
 	interaction_scopes_publish(ui.runtime)
 	interaction_after_frame_dispatch(ui.runtime)
+	described_focus_settle(ui.runtime)
 	modal_focus_settled(ui.runtime)
 	hard_error_frame_completed(ui.runtime)
 	perf_finish_description(ui.runtime)

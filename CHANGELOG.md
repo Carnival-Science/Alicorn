@@ -187,6 +187,13 @@ changelogs.
   caret compared every character with every other one. In a debug build the caret
   of a 2,560-character line took over 100 ms and now takes 2 ms.
 
+- **A screen that shows which control has focus no longer lags behind it.** When
+  a description reads the focused node and the Runtime then moves focus (the
+  owner is removed or disabled, a context menu opens or closes, arrow keys in a
+  menu), it describes once more, at most twice in a row. Geometry reads still
+  come from the last layout. See
+  [frame and invalidation](docs/reference.md#frame-and-invalidation).
+
 - **Typing in one long line no longer grows memory quadratically.** The shape
   cache was limited to 4,096 entries but not by size, and each key cached the
   whole line again. It now also stays within 8 MiB.

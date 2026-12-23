@@ -673,6 +673,7 @@ begin_frame :: proc(rt: ^Runtime) -> (ui: UI, should_build: bool) {
 	layout_percent_width_pending_clear(rt)
 	clear(&rt.pending_scroll_focus_visuals)
 	pending_buffer_begin_description(rt)
+	described_focus_begin(rt)
 	clear(&rt.motion_intent_requests)
 	clear(&rt.motion_intent_request_indices)
 	clear(&rt.scroll_visibility_requests)

@@ -2255,6 +2255,11 @@ Frame_Stats :: struct {
 	// Explicit policy.
 	application_wake_callbacks: u64,
 	wake_root_invalidations: u64,
+	// described_focus_corrections counts descriptions requested because the
+	// Runtime moved focus after the application read it. limit_hits counts
+	// times it gave up because each description moved focus again.
+	described_focus_corrections: u64,
+	described_focus_limit_hits: u64,
 	accessibility_activation_wakes: u64,
 	accessibility_action_wakes: u64,
 	accessibility_reveal_wakes: u64,
@@ -2436,6 +2441,8 @@ Runtime :: struct {
 	semantic_reuse_fast_path_disabled: bool,
 	// Set only while stale_description_check is describing; nil otherwise.
 	stale_probe: ^Stale_Description_Probe,
+	// See described_focus.odin.
+	described_focus: Described_Focus,
 	semantic_tree_orders: map[Node_ID]u64,
 	// Adaptive alternatives retain their authored semantic descriptors outside
 	// the per-frame pending buffer so retained-only constraint selection can

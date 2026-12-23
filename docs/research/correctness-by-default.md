@@ -141,7 +141,8 @@ In Scratchpad, fixed only in the experiment:
 
 Still present in Scratchpad: the "Editor focused" status text and the editor
 caret can lag by one update. Both are described from focus or caret geometry
-that the same frame then changes.
+that the same frame then changes. The
+[follow-up](runtime-state-read-while-describing.md) found two different causes.
 
 ## The rule that remains
 

@@ -1025,6 +1025,12 @@ conservative and bounded:
   worker result and an action together. Drain the whole request queue: requests
   left in it do not call `on_wake` again until another wake or request arrives.
 
+Focus you read while describing is covered too: if the same frame then moves
+focus, the Runtime describes once more. Geometry is not. Bounds and caret
+positions come from the last layout, and a new node has none yet, so do not turn
+"not valid" into an answer on screen. See [frame and
+invalidation](reference.md#frame-and-invalidation).
+
 The host's async cause records the callback and the resulting description in
 diagnostics. Keep this borrowed callback context on the application thread and
 within the callback. Workers receive only the waker and the app's own

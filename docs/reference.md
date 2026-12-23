@@ -873,6 +873,22 @@ callbacks. This API does not provide a wxWidgets or native renderer adapter.
 | `Application.wake_update_policy` | Opt a native app into one root description after `on_wake` returns (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Wakes delivered before the next description share it; an invalidation already pending is not overridden; `on_scheduled_wake` is not covered. |
 | `Application.interaction_update_policy` | Opt a native app into a corrective description after a consumed widget activation or controlled-value change. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
 
+A description may read which node has focus (`focused_node`, `Node_Info.focused`,
+`Text_Field_Interaction.focused`), and the same frame may then move it: the focus
+owner is removed or disabled, or a context menu or modal overlay takes focus. The
+Runtime then asks for one more description, so no invalidation is needed. It does
+this at most twice in a row; a description that keeps moving the focus it reads
+is left as described (`Frame_Stats.described_focus_limit_hits`). A reused region
+still needs a new revision, and a focus value your callbacks copy into
+application state is yours to invalidate.
+
+Geometry reads (bounds, caret and line geometry, scroll sizes, split positions)
+answer from the last layout and are **not** corrected. A node that is new has no
+valid geometry yet: treat that as unknown. If the screen depends on the new
+layout, read it in `ui.after_frame`, store the answer and invalidate only when it
+changes. See the
+[research record](research/runtime-state-read-while-describing.md).
+
 The runtime does not watch Odin memory. A revision is a promise from the
 application: update it when the region's logical output changes. Revisions are
 monotonic: `invalidate_region` accepts an equal or greater revision and forces

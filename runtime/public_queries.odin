@@ -60,6 +60,7 @@ Text_Field_Interaction :: struct {
 
 focused_node :: proc(rt: ^Runtime) -> Node_ID {
 	if rt == nil { return 0 }
+	described_focus_note(rt)
 	return rt.focused
 }
 
@@ -277,6 +278,7 @@ node_info :: proc(rt: ^Runtime, id: Node_ID) -> (info: Node_Info, ok: bool) {
 	if rt == nil || id == 0 { return }
 	node, found := rt.nodes[id]
 	if !found || node == nil { return }
+	described_focus_note(rt)
 	key, key_ok := node_identity_key(rt, id)
 	if !key_ok { key = UI_Unkeyed{} }
 	info = Node_Info{
@@ -394,6 +396,7 @@ text_field_interaction :: proc(rt: ^Runtime, id: Node_ID) -> (state: Text_Field_
 		can_edit=node.focusable && !node.disabled,
 		focused=rt.focused == id,
 	}
+	described_focus_note(rt)
 	ok = true
 	return
 }
