@@ -331,6 +331,12 @@ part of a production build: Alicorn references it only through the
 `ALICORN_WEBGPU_TEST_D3D12_REMOVE_DEVICE` define (default `false`) and a runtime
 `dynlib` lookup, so default binaries contain no native-device accessor.
 
+`wgpu-native-v29.0.1.1-memory-hints.patch` (upstream
+[#619](https://github.com/gfx-rs/wgpu-native/pull/619)) is not part of that
+sequence. No supported build applies it; the
+[memory hints record](../docs/research/issue-292-wgpu-memory-hints.md) has its
+pin and build recipe.
+
 ## Reproducible local checks
 
 ```powershell

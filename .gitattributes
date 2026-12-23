@@ -4,3 +4,6 @@ assets/icons/reicon/*.svg text eol=lf
 assets/icons/reicon/sources.json text eol=lf
 assets/icons/generated/manifest.json text eol=lf
 runtime/icon_atlas_generated.odin text eol=lf
+
+# The memory hints record pins this patch by hash.
+dependencies/patches/wgpu-native-v29.0.1.1-memory-hints.patch text eol=lf

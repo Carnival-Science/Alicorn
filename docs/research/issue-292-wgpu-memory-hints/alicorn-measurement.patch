@@ -1,0 +1,25 @@
+diff --git a/host/sdl3/run.odin b/host/sdl3/run.odin
+index 4422a45..f345c47 100644
+--- a/host/sdl3/run.odin
++++ b/host/sdl3/run.odin
+@@ -190,7 +190,20 @@ sdl3_webgpu_run_request_device :: proc(state: ^SDL3_WebGPU_Run_State) {
+ 	}
+ 	device_limits := sdl3_webgpu_run_device_limits(state.memory_config)
+ 	sdl3_webgpu_run_link_device_limits(&device_limits)
++	// Measurement only: WGPUDeviceExtras as wgpu-native#619 extends it. A library
++	// without that change reads tracePath and ignores the rest.
++	Memory_Hint_Extras :: struct {
++		chain: wgpu.ChainedStruct,
++		trace_path: wgpu.StringView,
++		memory_hints: u32,
++		block_size_start, block_size_end: u64,
++	}
++	memory_extras := Memory_Hint_Extras{
++		chain=wgpu.ChainedStruct{sType=.DeviceExtras},
++		memory_hints=2, // WGPUMemoryHints_MemoryUsage
++	}
+ 	device_descriptor := wgpu.DeviceDescriptor{
++		nextInChain = &memory_extras.chain,
+ 		label = "Alicorn native WebGPU device",
+ 		requiredLimits = &device_limits.limits,
+ 		deviceLostCallbackInfo = {

@@ -91,6 +91,7 @@ question.
 | [#205 multiple surfaces](issue-205-multisurface-presentation.md) | GO. |
 | [AccessKit scroll position and paging](accesskit-scroll-upstream.md) | Propose the Windows Scroll pattern upstream. No Alicorn workaround. |
 | [#201 point markers](issue-201-dense-retained-markers.md) | GO on D3D12, Vulkan and Metal. |
+| [#292 wgpu memory hints](issue-292-wgpu-memory-hints.md) | Adopt with conditions. Saves about 180 MiB; nothing shipped yet. |
 
 The WebGPU decisions are in the
 [decision log](../webgpu-architecture-decisions.md).
