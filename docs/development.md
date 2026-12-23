@@ -577,6 +577,11 @@ known quality issue.
 - Keep SDL and GPU handles inside the native host.
 - Run the headless checks for runtime/API changes; run a native smoke on the
   target platform for host, input, text, or rendering changes.
+- Work that should be linear needs a scaling test. `runtime/scaling_test.odin`
+  times text, layout, reconciliation and semantics at one size and at four times
+  that size, and fails above 8 times the time: linear work takes about 4,
+  quadratic about 16. Add a case with any new per-item pass. Build with
+  `-define:ALICORN_SCALING_REPORT=true` to print the ratios.
 - Use benchmarks to compare a named workload, not as cross-machine promises.
 - The [performance evidence index](performance.md) links the published
   cross-platform text-layout runs, Mac retained-work suite, and native-hello
