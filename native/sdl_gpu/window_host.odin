@@ -229,6 +229,7 @@ native_live_resize_redraw_once :: proc(state: ^Native_Live_Resize_State) {
 	acquire_start := time.now()
 	acquired := sdl3.AcquireGPUSwapchainTexture(command, state.window, &swapchain, &swap_w, &swap_h)
 	acquire_ns := u64(time.duration_nanoseconds(time.since(acquire_start)))
+	state.rt.stats.surface_acquire_wait_ns += acquire_ns
 	if !acquired {
 		_ = sdl3.CancelGPUCommandBuffer(command)
 		return

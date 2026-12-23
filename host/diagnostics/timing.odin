@@ -259,6 +259,10 @@ make_sample :: proc(
 		stabilization_rebuilds=timing.application_stabilization_rebuilds-cursor.stabilization_rebuilds,
 		presentation_updates=rt.presentation_revision-cursor.presentation_revision,
 		surface_updates=current.surface_updates-previous.surface_updates,
+		presentation_requests=current.presentation_requests-previous.presentation_requests,
+		presentations_skipped=current.presentations_skipped-previous.presentations_skipped,
+		presentations_forced=current.presentations_forced-previous.presentations_forced,
+		surface_acquire_wait_ns=current.surface_acquire_wait_ns-previous.surface_acquire_wait_ns,
 		descriptions_emitted=current.descriptions_emitted-previous.descriptions_emitted,
 		descriptions_reused=current.descriptions_reused-previous.descriptions_reused,
 		regions_skipped=current.regions_skipped-previous.regions_skipped,
@@ -294,6 +298,11 @@ make_sample :: proc(
 		semantic_order_nodes_examined=current.semantic_order_nodes_examined-previous.semantic_order_nodes_examined,
 		global_fallbacks=current.global_fallbacks-previous.global_fallbacks,
 		text_shape_requests=current.text_shape_requests-previous.text_shape_requests,
+	}
+	for reason in alicorn.Presentation_Reason {
+		if current.presentation_reasons[reason] != previous.presentation_reasons[reason] {
+			sample.presentation_reasons += {reason}
+		}
 	}
 	for reason in alicorn.Retained_Global_Work_Reason {
 		sample.global_work_by_reason[reason] = current.global_work_by_reason[reason]-previous.global_work_by_reason[reason]

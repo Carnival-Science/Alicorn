@@ -135,6 +135,15 @@ changelogs.
   every earlier node for each new one. A list of 8,000 rows took 1.7 s to
   describe the first time in an optimized build and now takes 47 ms.
 
+- **Unchanged screens are not drawn again.** A description or worker wake that
+  leaves the picture as it was no longer submits a GPU frame, so it no longer
+  delays the next one behind the display's refresh. Accessibility is still
+  updated. New `Frame_Stats` counters and `presentation_last_reasons` say how
+  many frames were skipped and why the others were drawn. A custom host that
+  updated accessibility or window chrome only after submitting must now do it
+  after every step. See
+  [when a step needs a frame](docs/hosted-runtime.md#when-a-step-needs-a-frame).
+
 - **Finding what is under the pointer is faster.** Nodes that cannot take the
   pointer are skipped before their ancestors are checked, so the cost no longer
   grows with nesting depth. What is hit does not change.

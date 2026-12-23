@@ -278,6 +278,7 @@ lighting_display_insert :: proc(commands: ^[dynamic]Paint_Command, index: int, c
 lighting_publish :: proc(rt: ^Runtime) {
 	if rt == nil { return }
 	if !rt.lighting_declared && !rt.lighting_marker_present { return }
+	presentation_display_written(rt)
 	lighting_display_remove_marker(&rt.display_target)
 	lighting_display_remove_marker(&rt.display)
 	rt.lighting_marker_present = false

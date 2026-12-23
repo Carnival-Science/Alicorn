@@ -465,6 +465,7 @@ note_submission_cause :: proc(rt: ^Runtime, cause: Cause_Context) {
 // successfully. In particular, a nil swapchain texture is not an
 // acknowledgement: the revision remains pending so the host can retry.
 frame_submission_succeeded :: proc(rt: ^Runtime) {
+	presentation_note_submitted(rt)
 	if presentation_outputs_are_active(rt) {
 		for i in 0..<len(rt.presentation_outputs) {
 			output := &rt.presentation_outputs[i]

@@ -7,15 +7,17 @@ import alicorn "alicorn:runtime"
 import host_stale_check "alicorn:host/stale_check"
 import "vendor:sdl3"
 
-SDL3_WebGPU_Stale_Test_State :: struct { value: int, builds: int, after_frames: int }
+SDL3_WebGPU_Stale_Test_State :: struct { value, name: int, builds: int, after_frames: int }
 
 @(private="file")
 stale_test_render :: proc(data: rawptr, ui: ^alicorn.UI, _, _: int, _: f32) {
 	state := cast(^SDL3_WebGPU_Stale_Test_State)data
 	state.builds += 1
 	if alicorn.container_begin(ui, .Root, key="root", style=alicorn.layout_style(.Column, grow=1)) == 0 { return }
-	alicorn.container_begin(ui, .Container, label="result" if state.value == 0 else "changed", key="row",
-		style=alicorn.layout_style(.Row, height=20))
+	alicorn.container_begin(ui, .Container, key="row",
+		style=alicorn.layout_style(.Row, height=20),
+		color=alicorn.Color{0, 0, 0, 1} if state.value == 0 else alicorn.Color{1, 1, 1, 1})
+	_ = alicorn.semantic_description(ui, .Group, "result" if state.name == 0 else "renamed")
 	alicorn.container_end(ui)
 	alicorn.container_end(ui)
 }
@@ -83,4 +85,11 @@ test_sdl3_webgpu_stale_check_runs_once_per_delivered_cause :: proc(t: ^testing.T
 	builds = app.builds
 	_, redraw = sdl3_webgpu_stale_check_before_wait(&check, &window, &application, start+10*host_stale_check.INTERVAL_NS)
 	testing.expect(t, app.builds == builds && check.checks == 2 && !redraw, "the repair does not cause another check")
+
+	// A repair that only changes accessibility draws nothing, but the host still
+	// has to take the turn that sends it.
+	app.name = 1
+	alicorn.cause_end(rt, alicorn.cause_begin(rt, .Async_Wake, "application wake event"))
+	_, redraw = sdl3_webgpu_stale_check_before_wait(&check, &window, &application, start+20*host_stale_check.INTERVAL_NS)
+	testing.expect(t, redraw && !alicorn.frame_needs_submission(rt), "an accessibility-only repair is sent before the host sleeps")
 }

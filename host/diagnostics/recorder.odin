@@ -24,6 +24,8 @@ Sample :: struct {
 	app_builds, stabilization_rebuilds, host_wakes: u64,
 	pointer_events, hover_target_transitions: u64,
 	presentation_updates, gpu_submissions, surface_updates: u64,
+	presentation_requests, presentations_skipped, presentations_forced, surface_acquire_wait_ns: u64,
+	presentation_reasons: alicorn.Presentation_Reasons,
 	descriptions_emitted, descriptions_reused, regions_skipped, retained_subtrees_reused: u64,
 	reconcile_visits, layout_visits, paint_visits, composition_visits: u64,
 	nodes_created, nodes_retired: u64,

@@ -86,6 +86,9 @@ Native_Menu_Runtime :: struct {
 	chrome_appearance: Window_Chrome_Appearance,
 	chrome_appearance_resolved: bool,
 	chrome_redraw_pending: bool,
+	// Runtime frame the chrome was last resolved against. A frame that draws
+	// nothing new can still move a chrome region or change its appearance.
+	chrome_synced_frame: u64,
 	host_waker: ^Native_Host_Event_Waker,
 	pending_command: Application_Command_ID,
 	has_pending:     bool,
@@ -147,6 +150,14 @@ native_window_chrome_appearance_equal :: proc(a, b: Window_Chrome_Appearance) ->
 // Resolve the app's optional chrome colors at description boundaries. If app
 // paint already needs a frame, that submission will include the new host
 // appearance. Otherwise request a host-only frame to repaint chrome.
+// native_menu_chrome_take_stale reports whether a description or retained
+// update completed since chrome was last resolved, and marks it resolved.
+native_menu_chrome_take_stale :: proc(menu: ^Native_Menu_Runtime) -> bool {
+	if menu == nil || menu.runtime == nil || menu.chrome_synced_frame == menu.runtime.stats.frame { return false }
+	menu.chrome_synced_frame = menu.runtime.stats.frame
+	return true
+}
+
 native_menu_sync_chrome_appearance :: proc(menu: ^Native_Menu_Runtime, request_redraw := true) -> bool {
 	if menu == nil || menu.application == nil || menu.runtime == nil ||
 	   menu.application.window_chrome_appearance == nil {

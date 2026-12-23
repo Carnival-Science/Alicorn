@@ -100,7 +100,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # Issue #191/#192 research fixture: userland dependency ledger, no runtime API.
 & $Odin test tests\fixtures\observed_regions "-collection:alicorn=$RepoRoot" -out:out\observed_regions_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $Odin test ui "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) -out:out\alicorn_ui_tests.exe
+& $Odin test ui "-collection:alicorn=$RepoRoot" "-define:ALICORN_VERIFY_SKIPPED_FRAMES=true" @($AccessKit.CompilerArguments) -out:out\alicorn_ui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 foreach ($Example in @('02_form', '20_responsive_overlays')) {
     & $Odin test "examples\$Example" "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) "-out:out\alicorn_${Example}_tests.exe"
@@ -116,7 +116,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin build tests\fixtures\web_lifetime "-collection:alicorn=$RepoRoot" `
 	@($AccessKit.CompilerArguments) -out:out\web_lifetime_native.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $Odin test testui "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) -out:out\alicorn_testui_tests.exe
+& $Odin test testui "-collection:alicorn=$RepoRoot" "-define:ALICORN_VERIFY_SKIPPED_FRAMES=true" @($AccessKit.CompilerArguments) -out:out\alicorn_testui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # Issue #303: a reusable component maintained from outside the repository
 # through public packages only.

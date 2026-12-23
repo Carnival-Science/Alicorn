@@ -326,12 +326,14 @@ run_application_loop :: proc(
 			stale_check_remaining_ns := u64(0)
 			if wait_for_event {
 				stale_check_ran: bool
+				stale_check_semantics := alicorn.semantic_revision(rt)
 				stale_check_remaining_ns, stale_check_ran = native_stale_check_before_wait(
 					&stale_check, &stale_check_window, &application_instance, rt, metrics, u64(sdl3.GetTicksNS()),
 				)
 				// The check repairs what it finds, so draw that before sleeping. Work
 				// pending for another reason, such as a minimized window, still waits.
-				if stale_check_ran && (rt.invalidated || alicorn.presentation_needs_frame(rt) || alicorn.frame_needs_submission(rt)) {
+				// An accessibility-only repair draws nothing but still has to be sent.
+				if stale_check_ran && (alicorn.semantic_revision(rt) != stale_check_semantics || rt.invalidated || alicorn.presentation_needs_frame(rt) || alicorn.frame_needs_submission(rt)) {
 					wait_for_event = false
 				}
 			}
@@ -705,21 +707,6 @@ run_application_loop :: proc(
 			native_drag_autoscroll_update(child.runtime, &child.drag_autoscroll_deadline_ns, u64(sdl3.GetTicksNS()))
 			native_dialog_dispatch(child.dialog_bridge, &child.application, child.runtime)
 			native_dispatch_scheduled_wakes(&child.application, child.runtime, &child.scheduler_state, child.last_user_interaction_ns, &child.timing)
-			when ODIN_OS == .Windows || ODIN_OS == .Darwin {
-				if child.accessibility_ready {
-					scale_x := f32(child.metrics.pixel_width)/f32(max(child.metrics.logical_width, 1))
-					scale_y := f32(child.metrics.pixel_height)/f32(max(child.metrics.window_logical_height, 1))
-					_ = native_accessibility_sync(
-						&child.accessibility_host, child.runtime,
-						child.native_menu.content_inset_top, scale_x, scale_y,
-					)
-					counters := native_accessibility_take_counters(&child.accessibility_host)
-					child.runtime.stats.accessibility_activation_wakes += counters.activation_wakes
-					child.runtime.stats.accessibility_updates_submitted += counters.updates_submitted
-					child.runtime.stats.accessibility_requests_received += counters.actions_received
-					child.runtime.stats.accessibility_requests_dropped += counters.actions_dropped
-				}
-			}
 			if child.application.on_tick != nil {
 				now_ns := u64(sdl3.GetTicksNS())
 				if now_ns-child.last_tick_ns >= 16_666_667 {
@@ -753,7 +740,9 @@ run_application_loop :: proc(
 					_ = win32_menu_refresh_text_if_needed(&child.native_menu, child.runtime)
 					// App-authored headers must re-resolve chrome regions after each
 					// child description, exactly as the primary window does.
-					if application_frame_pending { native_menu_sync_chrome_layout(&child.native_menu) }
+					if native_menu_chrome_take_stale(&child.native_menu) || application_frame_pending {
+						native_menu_sync_chrome_layout(&child.native_menu)
+					}
 				}
 				_ = native_menu_sync_chrome_appearance(&child.native_menu, request_redraw=!application_frame_pending)
 			}
@@ -782,6 +771,23 @@ run_application_loop :: proc(
 				child.window, child.runtime, &child.text_input_state, &child.application,
 				&text_input_coordinator,
 			)
+			// After this turn's description, so an accessibility-only change is sent
+			// even when there is nothing to draw.
+			when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+				if child.accessibility_ready {
+					scale_x := f32(child.metrics.pixel_width)/f32(max(child.metrics.logical_width, 1))
+					scale_y := f32(child.metrics.pixel_height)/f32(max(child.metrics.window_logical_height, 1))
+					_ = native_accessibility_sync(
+						&child.accessibility_host, child.runtime,
+						child.native_menu.content_inset_top, scale_x, scale_y,
+					)
+					counters := native_accessibility_take_counters(&child.accessibility_host)
+					child.runtime.stats.accessibility_activation_wakes += counters.activation_wakes
+					child.runtime.stats.accessibility_updates_submitted += counters.updates_submitted
+					child.runtime.stats.accessibility_requests_received += counters.actions_received
+					child.runtime.stats.accessibility_requests_dropped += counters.actions_dropped
+				}
+			}
 			if !native_secondary_window_render(&secondary_windows, child) {
 				fail("secondary window GPU presentation failed")
 			}
@@ -905,8 +911,9 @@ run_application_loop :: proc(
 			if native_menu != nil {
 				_ = win32_menu_refresh_text_if_needed(native_menu, rt)
 				application_frame_pending := alicorn.frame_needs_submission(rt)
-				if application_frame_pending { native_menu_sync_chrome_layout(native_menu) }
-				if !native_menu.chrome_appearance_resolved || application_frame_pending {
+				chrome_stale := native_menu_chrome_take_stale(native_menu) || application_frame_pending
+				if chrome_stale { native_menu_sync_chrome_layout(native_menu) }
+				if !native_menu.chrome_appearance_resolved || chrome_stale {
 					_ = native_menu_sync_chrome_appearance(
 						native_menu,
 						request_redraw=!application_frame_pending,
@@ -982,7 +989,10 @@ run_application_loop :: proc(
 			if command == nil { fail("SDL application command acquisition failed") }
 			swapchain: ^sdl3.GPUTexture
 			swap_w, swap_h: sdl3.Uint32
-			if !sdl3.AcquireGPUSwapchainTexture(command, window, &swapchain, &swap_w, &swap_h) {
+			acquire_start := time.tick_now()
+			acquired := sdl3.AcquireGPUSwapchainTexture(command, window, &swapchain, &swap_w, &swap_h)
+			rt.stats.surface_acquire_wait_ns += u64(time.duration_nanoseconds(time.tick_since(acquire_start)))
+			if !acquired {
 				_ = sdl3.CancelGPUCommandBuffer(command)
 				fail("SDL application swapchain acquisition failed")
 			}

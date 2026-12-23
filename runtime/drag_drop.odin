@@ -398,6 +398,7 @@ drag_preview_pointer_moved :: proc(rt: ^Runtime) {
 				request_presentation(rt, "dragged subtree overlay needs rebuilding")
 				return
 			}
+			presentation_display_written(rt)
 			for offset in 0..<count {
 				command := rt.drag_preview.commands[offset]
 				command.translation[0] += translation[0]

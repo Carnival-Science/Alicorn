@@ -241,9 +241,21 @@ test_native_inspector_submit_refresh_converges_and_hard_error_sleeps :: proc(t: 
 	native_inspector_runtime_init(&overlay, Native_Inspector_Options{enabled=true, start_visible=true}, app.viewport)
 	defer native_inspector_destroy(&overlay)
 	native_inspector_update(&overlay, &app, app.viewport)
+	native_inspector_submission_succeeded(&overlay)
+	// The Tree tab shows none of the counters an app submit moves.
 	alicorn.frame_submission_succeeded(&app)
 	app.stats.gpu_submits += 1
+	tree_builds := overlay.builds
+	native_inspector_update(&overlay, &app, app.viewport)
+	testing.expect(t, overlay.builds == tree_builds+1 && !native_inspector_submission_pending(&overlay),
+		"an app submit refreshes the inspector, and a tab that shows no difference draws nothing")
+	// The Work tab shows them.
+	overlay.state.tab = .Work
+	alicorn.invalidate_root(&overlay.runtime, "test: inspector tab")
+	native_inspector_update(&overlay, &app, app.viewport)
 	native_inspector_submission_succeeded(&overlay)
+	alicorn.frame_submission_succeeded(&app)
+	app.stats.gpu_submits += 1
 	native_inspector_update(&overlay, &app, app.viewport)
 	testing.expect(t, native_inspector_submission_pending(&overlay), "an app submit can refresh inspector work/cause truth once")
 	native_inspector_submission_succeeded(&overlay)

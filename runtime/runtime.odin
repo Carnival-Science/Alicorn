@@ -2272,6 +2272,18 @@ Frame_Stats :: struct {
 	semantic_focus_search_visits: u64,
 	semantic_active_update_visits: u64,
 	gpu_submits:       u64,
+	// Every completed description, retained update, or surface publication asks
+	// for a frame once: requests = published + skipped. A skipped frame would
+	// have redrawn the same picture. A forced one was published although the
+	// display list was not written. presentation_reasons counts each published
+	// frame once per reason that applied. gpu_submits counts actual submissions;
+	// several published frames can share one.
+	presentation_requests: u64,
+	presentations_skipped: u64,
+	presentations_forced:  u64,
+	presentation_reasons:  [Presentation_Reason]u64,
+	// surface_acquire_wait_ns is host time spent waiting for a drawable.
+	surface_acquire_wait_ns: u64,
 	surface_updates:  u64,
 	surface_frames_consumed: u64,
 	surface_geometry_updates: u64,
@@ -2605,6 +2617,9 @@ Runtime :: struct {
 	// swapchain has no drawable texture for a loop iteration.
 	presentation_revision: u64,
 	submitted_revision:    u64,
+	// presentation_need decides whether a completed frame publishes a revision
+	// at all. See presentation_need.odin.
+	presentation_need:     Presentation_Need_State,
 	// A multi-surface host may register independent presentation outputs over
 	// disjoint retained roots. These sparse records keep per-output scheduling
 	// out of Node and preserve the legacy whole-display acknowledgement path

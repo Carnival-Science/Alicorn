@@ -561,12 +561,20 @@ write_capture :: proc(
     "presentation_revision": %d,
     "submitted_revision": %d,
     "frame_needs_submission": %t,
+    "presentation_requests": %d,
+    "presentations_skipped": %d,
+    "presentations_forced": %d,
+    "last_presentation_reasons": %s,
+    "surface_acquire_wait_ns": %d,
     "debug_bounds": %t
   }},
 `, len(rt.nodes), len(rt.display), u64(rt.focused), rt.stats.surface_updates,
 			rt.stats.surface_clear_count, rt.stats.surface_stale_update_rejections,
 			rt.stats.surface_frames_consumed, rt.presentation_revision, rt.submitted_revision,
-			alicorn.frame_needs_submission(rt), options.debug_bounds)
+			alicorn.frame_needs_submission(rt),
+			rt.stats.presentation_requests, rt.stats.presentations_skipped, rt.stats.presentations_forced,
+			presentation_reasons_json(alicorn.presentation_last_reasons(rt)), rt.stats.surface_acquire_wait_ns,
+			options.debug_bounds)
 	}
 
 	strings.write_string(&builder, `  "notes": [

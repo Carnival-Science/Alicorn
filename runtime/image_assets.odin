@@ -150,6 +150,7 @@ image_release :: proc(rt: ^Runtime, handle: Image_Handle) -> bool {
 	if !ok { return false }
 	delete(resource.rgba8, resource.allocator)
 	delete_key(&rt.images, u64(handle))
+	rt.presentation_need.image_releases += 1
 	invalidate_root(rt, "application image resource released")
 	return true
 }

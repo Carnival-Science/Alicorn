@@ -96,7 +96,7 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 "$ODIN" test tests/fixtures/observed_regions "-collection:alicorn=$REPO_ROOT" \
 	"-out:$OUT_DIR/observed_regions_tests"
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
-	test ui "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_ui_tests"
+	test ui "-collection:alicorn=$REPO_ROOT" -define:ALICORN_VERIFY_SKIPPED_FRAMES=true "-out:$OUT_DIR/alicorn_ui_tests"
 for example in 02_form 20_responsive_overlays; do
 	alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 		test "examples/$example" "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_${example}_tests"
@@ -105,7 +105,7 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test examples/08_control_gallery "-collection:alicorn=$REPO_ROOT" \
 	"-collection:alikit=$ALIKIT_ROOT" "-out:$OUT_DIR/alicorn_gallery_tests"
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
-	test testui "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_testui_tests"
+	test testui "-collection:alicorn=$REPO_ROOT" -define:ALICORN_VERIFY_SKIPPED_FRAMES=true "-out:$OUT_DIR/alicorn_testui_tests"
 # Issue #305: the browser lifetime fixture source also builds natively, where
 # ui.run blocks and the portable shape stays valid (native positive control).
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \

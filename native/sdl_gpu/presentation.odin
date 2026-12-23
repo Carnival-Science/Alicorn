@@ -4,6 +4,7 @@ import alicorn "../../runtime"
 import "core:c"
 import "core:mem"
 import "core:sync"
+import "core:time"
 import "vendor:sdl3"
 
 // SDL_GPU_PRESENTER_MAX_FRAMES_IN_FLIGHT bounds renderer resource reuse while
@@ -335,9 +336,12 @@ sdl_gpu_presenter_encode_window_with_failure :: proc(
 
 	swapchain: ^sdl3.GPUTexture
 	swapchain_width, swapchain_height: sdl3.Uint32
-	if !sdl3.WaitAndAcquireGPUSwapchainTexture(
+	acquire_start := time.tick_now()
+	acquired := sdl3.WaitAndAcquireGPUSwapchainTexture(
 		command, window, &swapchain, &swapchain_width, &swapchain_height,
-	) {
+	)
+	state.runtime.stats.surface_acquire_wait_ns += u64(time.duration_nanoseconds(time.tick_since(acquire_start)))
+	if !acquired {
 		return false
 	}
 	// SDL may report success with a nil swapchain texture for a minimized

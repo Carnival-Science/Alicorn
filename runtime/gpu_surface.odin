@@ -157,7 +157,7 @@ gpu_surface_note_payload_commit :: proc(rt: ^Runtime, id: Node_ID, revision: GPU
 	rt.surface_frame_pending = true
 	rt.presentation_pending = true
 	presentation_output_mark_node_dirty(rt, id)
-	advance_presentation_revision(rt)
+	presentation_publish(rt, {.Surface})
 	rt.stats.surface_updates += 1
 	if geometry { rt.stats.surface_geometry_updates += 1 }
 	record_trace_literal(rt, .Invalidation, id, reason)
@@ -524,7 +524,7 @@ gpu_surface_clear :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	rt.surface_frame_pending = true
 	rt.presentation_pending = true
 	presentation_output_mark_node_dirty(rt, id)
-	advance_presentation_revision(rt)
+	presentation_publish(rt, {.Surface})
 	rt.stats.surface_updates += 1
 	rt.stats.surface_clear_count += 1
 	if node.surface_kind == .Geometry { rt.stats.surface_geometry_updates += 1 }

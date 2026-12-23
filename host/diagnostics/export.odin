@@ -24,6 +24,37 @@ cause_name_schema :: proc(kind: alicorn.Cause_Kind) -> string {
 	return "unknown"
 }
 
+presentation_reason_name :: proc(reason: alicorn.Presentation_Reason) -> string {
+	switch reason {
+	case .First_Frame: return "first_frame"
+	case .Display_Changed: return "display_changed"
+	case .Requested: return "requested"
+	case .Motion: return "motion"
+	case .Surface: return "surface"
+	case .Viewport: return "viewport"
+	case .Device_Scale: return "device_scale"
+	case .Resources: return "resources"
+	case .Appearance: return "appearance"
+	case .Independent_Outputs: return "independent_outputs"
+	case .Skipping_Disabled: return "skipping_disabled"
+	}
+	return "unknown"
+}
+
+// presentation_reasons_json renders the reasons as a JSON array of names.
+presentation_reasons_json :: proc(reasons: alicorn.Presentation_Reasons, allocator := context.temp_allocator) -> string {
+	builder := strings.builder_make(allocator)
+	strings.write_byte(&builder, '[')
+	first := true
+	for reason in reasons {
+		if !first { strings.write_string(&builder, ", ") }
+		first = false
+		fmt.sbprintf(&builder, `"%s"`, presentation_reason_name(reason))
+	}
+	strings.write_byte(&builder, ']')
+	return strings.to_string(builder)
+}
+
 global_work_reason_name :: proc(reason: alicorn.Retained_Global_Work_Reason) -> string {
 	switch reason {
 	case .Measure_Font_Generation: return "measure_font_generation"
@@ -124,7 +155,20 @@ timeline_json :: proc(recorder: ^Recorder, clock := Clock_Calibration{}) -> stri
         "kind": "%s"
       }},
       "activity_class": "%s",
-      "work": {{
+`, index, recorder.sequence-u64(count)+u64(index)+1, sample.timestamp_ns, sample.cause_id, cause_name_schema(sample.cause_kind),
+			activity_class_name(activity_class(sample)))
+		// Odin's formatter takes at most 64 arguments, so a sample is written in
+		// parts.
+		fmt.sbprintf(&builder, `      "presentation": {{
+        "requests": %d,
+        "skipped": %d,
+        "forced": %d,
+        "reasons": %s,
+        "surface_acquire_wait_ns": %d
+      }},
+`, sample.presentation_requests, sample.presentations_skipped, sample.presentations_forced,
+			presentation_reasons_json(sample.presentation_reasons), sample.surface_acquire_wait_ns)
+		fmt.sbprintf(&builder, `      "work": {{
         "app_builds": %d,
         "stabilization_rebuilds": %d,
         "host_wakes": %d,
@@ -187,9 +231,7 @@ timeline_json :: proc(recorder: ^Recorder, clock := Clock_Calibration{}) -> stri
         "input_to_submit": %d
       }}
     }}%s
-`, index, recorder.sequence-u64(count)+u64(index)+1, sample.timestamp_ns, sample.cause_id, cause_name_schema(sample.cause_kind),
-			activity_class_name(activity_class(sample)),
-			sample.app_builds, sample.stabilization_rebuilds, sample.host_wakes,
+`, sample.app_builds, sample.stabilization_rebuilds, sample.host_wakes,
 			sample.pointer_events, sample.hover_target_transitions,
 			sample.presentation_updates, sample.gpu_submissions, sample.surface_updates,
 			sample.descriptions_emitted, sample.descriptions_reused, sample.regions_skipped,

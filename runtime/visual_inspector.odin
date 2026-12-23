@@ -427,6 +427,8 @@ inspector_overlay_work :: proc(ui: ^UI, inspected: ^Runtime, host: ^Inspector_Ho
 	append(&lines,fmt.tprintf("Nodes: created=%d retired=%d adjacency=%d",stats.nodes_created,stats.nodes_retired,stats.adjacency_rebuilds))
 	append(&lines,fmt.tprintf("Pointer events=%d hover transitions=%d",stats.pointer_events,stats.hover_target_transitions))
 	append(&lines,fmt.tprintf("GPU submits=%d surface updates=%d",stats.gpu_submits,stats.surface_updates))
+	append(&lines,fmt.tprintf("Presentation: requests=%d skipped=%d forced=%d",stats.presentation_requests,stats.presentations_skipped,stats.presentations_forced))
+	append(&lines,fmt.tprintf("Last frame drawn for: %v",presentation_last_reasons(inspected)))
 	activity := motion_activity(inspected)
 	motion_stats := motion_diagnostics_stats(inspected)
 	append(&lines,fmt.tprintf("Motion retained=%d active owners=%d properties=%d unestablished deadlines=%d",

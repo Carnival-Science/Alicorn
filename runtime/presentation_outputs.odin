@@ -359,6 +359,7 @@ presentation_output_frame_submission_succeeded :: proc(
 	if revision == output.acknowledged_revision { return .No_Pending_Frame }
 	output.acknowledged_revision = revision
 	output.pending = false
+	presentation_note_submitted(rt)
 	record_trace(rt, .Submit, output.root, "presentation output submission acknowledged")
 	presentation_outputs_refresh_aggregate(rt, completed_submission=true)
 	return .Ok

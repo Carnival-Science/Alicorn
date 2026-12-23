@@ -683,12 +683,11 @@ hosted_surface_present_pending :: proc(
 		return .Render_Failure
 	}
 
-	acquire_start: time.Tick
-	if state.timing_enabled { acquire_start = time.tick_now() }
+	acquire_start := time.tick_now()
 	surface_texture := wgpu.SurfaceGetCurrentTexture(state.surface)
-	if state.timing_enabled {
-		timing_sample.surface_acquire_ns = hosted_surface_timing_elapsed_ns(acquire_start)
-	}
+	acquire_ns := hosted_surface_timing_elapsed_ns(acquire_start)
+	state.runtime.stats.surface_acquire_wait_ns += acquire_ns
+	if state.timing_enabled { timing_sample.surface_acquire_ns = acquire_ns }
 	switch surface_texture.status {
 	case .SuccessOptimal, .SuccessSuboptimal:
 	case .Timeout:

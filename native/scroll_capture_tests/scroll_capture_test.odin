@@ -105,10 +105,13 @@ scroll_capture_test_pump :: proc(
 	events: []sdl3.Event, replay := true,
 	inspector: ^host.Native_Inspector_Overlay = nil, menu: ^host.Native_Menu_Runtime = nil,
 ) {
-	child := host.Native_Secondary_Window{active=true}
+	// Over 300 KB, so keep it off the test stack.
+	child := new(host.Native_Secondary_Window)
+	defer free(child)
+	child.active = true
 	child.event_queue = make([dynamic]host.Native_Secondary_Window_Queued_Event, 0, allocator=context.allocator)
 	defer delete(child.event_queue)
-	manager := host.Native_Secondary_Window_Manager{child=&child}
+	manager := host.Native_Secondary_Window_Manager{child=child}
 	for event in events {
 		queued := event
 		ok := host.native_secondary_window_enqueue_event(&manager, event) if replay else sdl3.PushEvent(&queued)
@@ -122,7 +125,7 @@ scroll_capture_test_pump :: proc(
 		nil, rt, &metrics, &quit, &logical_resizes, &pixel_resizes, &scales,
 		&text_events, &compositions, &text,
 		application=application, inspector=inspector, native_menu=menu,
-		secondary_child=&child if replay else nil, replay_secondary_events=replay,
+		secondary_child=child if replay else nil, replay_secondary_events=replay,
 	)
 }
 
@@ -315,8 +318,11 @@ test_scroll_capture_secondary_isolation_and_idle :: proc(t: ^testing.T) {
 		scroll_capture_test_pump(t, &primary, &primary_app, nil, replay=false)
 		scroll_capture_test_pump(t, &secondary, &secondary_app, nil)
 	}
-	child := host.Native_Secondary_Window{active=true, runtime=&secondary, application=secondary_app}
-	manager := host.Native_Secondary_Window_Manager{child=&child}
+	// Over 300 KB, so keep it off the test stack.
+	child := new(host.Native_Secondary_Window)
+	defer free(child)
+	child.active, child.runtime, child.application = true, &secondary, secondary_app
+	manager := host.Native_Secondary_Window_Manager{child=child}
 	testing.expect(t, primary_probe.captures == 1 && secondary_probe.captures == 1 && primary_app.on_tick == nil && secondary_app.on_tick == nil &&
 		primary.stats.frames_built == primary_builds && secondary.stats.frames_built == secondary_builds &&
 		!host.native_application_has_pending_work(&primary) && !alicorn.presentation_needs_frame(&primary) &&

@@ -206,6 +206,8 @@ Turn_Work :: struct {
 	semantic_projection_nodes_added, semantic_projection_nodes_updated: u64,
 	semantic_projection_nodes_removed: u64,
 	gpu_submits: u64,
+	// A skipped presentation would have redrawn an unchanged picture.
+	presentation_requests, presentations_skipped: u64,
 	// stage_timings_ns mirrors the runtime's per-stage attribution for this
 	// turn. Timers are always on; idle turns report zero.
 	stage_timings_ns: [alicorn.Runtime_Timing_Stage]u64,
@@ -844,6 +846,8 @@ capture_turn_observation :: proc(
 		semantic_projection_nodes_updated=after.semantic_projection_nodes_updated-before.semantic_projection_nodes_updated,
 		semantic_projection_nodes_removed=after.semantic_projection_nodes_removed-before.semantic_projection_nodes_removed,
 		gpu_submits=after.gpu_submits-before.gpu_submits,
+		presentation_requests=after.presentation_requests-before.presentation_requests,
+		presentations_skipped=after.presentations_skipped-before.presentations_skipped,
 	}
 	for index in 0..<alicorn.RUNTIME_TIMING_STAGE_COUNT {
 		stage := alicorn.Runtime_Timing_Stage(index)

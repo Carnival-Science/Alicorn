@@ -591,6 +591,7 @@ paint_sparse_finalize_range :: proc(rt: ^Runtime, node: ^Node) -> bool {
 		} else {
 			return false
 		}
+		presentation_display_written(rt)
 		if moved, ok := paint_sparse_splice_tail(&rt.display, start, old_count, new_count); ok {
 			moved_commands += moved
 		} else {
@@ -1340,6 +1341,7 @@ update_paint :: proc(rt: ^Runtime) {
 	if rt.tooltip.visible && rt.transient_overlay_kind == .None {
 		start := len(rt.display_target)
 		append_tooltip_overlay(rt)
+		presentation_display_written(rt)
 		for command in rt.display_target[start:] {
 			append(&rt.display, layout_finalize_paint_command(command, rt.presentation_scale_x, rt.presentation_scale_y))
 			rt.stats.display_commands_finalized += 1

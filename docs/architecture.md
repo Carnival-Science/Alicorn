@@ -54,7 +54,11 @@ must advance that revision when its output changes.
 Description, reconciliation, layout, paint, and presentation have distinct
 dirty state. An input-only change can update retained presentation without
 asking the application to describe the whole UI again. Changed constraints
-can require layout even when the description itself is reused.
+can require layout even when the description itself is reused. A frame reaches
+the GPU only when the finalized display list, or something else a renderer
+reads, may have changed. Every writer of that list marks it; see
+`runtime/presentation_need.odin` and
+[when a step needs a frame](hosted-runtime.md#when-a-step-needs-a-frame).
 
 The #25 axis allocator is a deterministic primitive over `Layout_Unit`
 participants and drives Row/Column main-axis allocation, Split panes, and

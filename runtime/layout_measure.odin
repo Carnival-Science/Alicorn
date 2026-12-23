@@ -1274,6 +1274,7 @@ layout_finalize_display_range :: proc(
 		rt.display_target[slot] = target
 		rt.display[slot] = layout_finalize_paint_command(target, rt.presentation_scale_x, rt.presentation_scale_y)
 	}
+	presentation_display_written(rt)
 	rt.stats.display_commands_finalized += u64(len(targets))
 	return true
 }
@@ -1287,6 +1288,7 @@ layout_finalize_display :: proc(rt: ^Runtime, reason: Retained_Global_Work_Reaso
 	if rt == nil { return }
 	rt.stats.global_work_by_reason[reason] += 1
 	rt.stats.display_finalization_full_passes += 1
+	presentation_display_written(rt)
 	clear(&rt.display)
 	for target in rt.display_target {
 		append(&rt.display, layout_finalize_paint_command(target, rt.presentation_scale_x, rt.presentation_scale_y))
@@ -1311,7 +1313,7 @@ set_presentation_scale :: proc(rt: ^Runtime, scale_x, scale_y: f32) -> bool {
 	_ = semantic_commit(rt)
 	layout_finalize_display(rt, .Display_Scale_Change)
 	request_presentation(rt, "device-scale finalization changed")
-	advance_presentation_revision(rt)
+	presentation_publish(rt, {.Device_Scale, .Display_Changed})
 	return true
 }
 

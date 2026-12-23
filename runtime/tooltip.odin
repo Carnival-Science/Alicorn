@@ -37,6 +37,7 @@ tooltip_source_at :: proc(rt: ^Runtime, hit: Node_ID) -> Node_ID {
 
 tooltip_remove_display_commands :: proc(rt: ^Runtime) {
 	if rt == nil || rt.transient_overlay_kind != .Tooltip { return }
+	presentation_display_written(rt)
 	// Tooltip commands are the final ownerless run in both mirrors.
 	for len(rt.display_target) > 0 && rt.display_target[len(rt.display_target)-1].owner == 0 {
 		_ = pop(&rt.display_target)

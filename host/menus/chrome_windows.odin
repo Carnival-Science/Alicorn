@@ -719,7 +719,10 @@ win32_chrome_sync :: proc(adapter: ^Native_Menu_Adapter) -> bool {
 	state := cast(^Win32_Menu_State)adapter.platform_data
 	rt := win32_chrome_runtime(&state.chrome)
 	if rt == nil { return false }
-	_ = win32_chrome_resolve_appearance(&state.chrome)
+	appearance_changed := win32_chrome_resolve_appearance(&state.chrome)
+	// The band is host paint. A description that changes only its colors leaves
+	// the application display list alone, so ask for the frame here.
+	if appearance_changed && !alicorn.frame_needs_submission(rt) { win32_chrome_request_redraw(&state.chrome) }
 	_ = win32_chrome_refresh_text(&state.chrome, rt)
 	win32_chrome_layout_labels(&state.chrome)
 	_ = win32_chrome_sync_layout(&state.chrome, rt)

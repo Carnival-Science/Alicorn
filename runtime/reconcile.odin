@@ -1623,10 +1623,9 @@ reconcile :: proc(rt: ^Runtime) {
 	rt.virtual_viewport_changed = false
 	// This description already observed the final geometry-surface bounds.
 	rt.geometry_surface_bounds_changed = false
-	rt.presentation_pending = false
 	finalize_mark := perf_mark_begin()
 	presentation_outputs_prune_retired_roots(rt)
-	advance_presentation_revision(rt)
+	published := presentation_publish_if_needed(rt)
 	perf_add_mark(rt, .Finalize, finalize_mark)
 	rt.stats.frame += 1
 	delete(focus_lineage)
@@ -1636,7 +1635,7 @@ reconcile :: proc(rt: ^Runtime) {
 		}
 	}
 	record_frame_reconciled_trace(rt)
-	note_submission_cause(rt, rt.frame_cause)
+	if published { note_submission_cause(rt, rt.frame_cause) }
 	if rt.invalidated { note_pending_work_cause(rt, rt.frame_cause) }
 	frontier_note_cause_end(rt, rt.frame_cause)
 	rt.frame_cause = Cause_Context{}
@@ -1670,15 +1669,15 @@ end_presentation_frame :: proc(ui: ^UI) {
 	rt.virtual_viewport_changed = false
 	rt.scroll_geometry_changed = false
 	rt.geometry_surface_bounds_changed = false
-	rt.presentation_pending = false
-	described_focus_settle(rt)
+	// Settling focus can ask for another frame, so publish this one first.
 	finalize_mark := perf_mark_begin()
 	presentation_outputs_prune_retired_roots(rt)
-	advance_presentation_revision(rt)
+	published := presentation_publish_if_needed(rt)
+	described_focus_settle(rt)
 	perf_add_mark(rt, .Finalize, finalize_mark)
 	rt.stats.frame += 1
 	record_trace(rt, .Composite, 0, "retained presentation frame flushed")
-	note_submission_cause(rt, rt.frame_cause)
+	if published { note_submission_cause(rt, rt.frame_cause) }
 	if rt.invalidated { note_pending_work_cause(rt, rt.frame_cause) }
 	frontier_note_cause_end(rt, rt.frame_cause)
 	rt.frame_cause = Cause_Context{}

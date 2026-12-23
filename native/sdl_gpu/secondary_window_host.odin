@@ -4,6 +4,7 @@ import "core:c"
 import "core:fmt"
 import "core:mem"
 import "core:strings"
+import "core:time"
 import alicorn "../../runtime"
 import "vendor:sdl3"
 
@@ -648,7 +649,10 @@ native_secondary_window_render :: proc(
 	if command == nil { return false }
 	swapchain: ^sdl3.GPUTexture
 	swap_w, swap_h: sdl3.Uint32
-	if !sdl3.AcquireGPUSwapchainTexture(command, child.window, &swapchain, &swap_w, &swap_h) {
+	acquire_start := time.tick_now()
+	acquired := sdl3.AcquireGPUSwapchainTexture(command, child.window, &swapchain, &swap_w, &swap_h)
+	child.runtime.stats.surface_acquire_wait_ns += u64(time.duration_nanoseconds(time.tick_since(acquire_start)))
+	if !acquired {
 		_ = sdl3.CancelGPUCommandBuffer(command)
 		return false
 	}

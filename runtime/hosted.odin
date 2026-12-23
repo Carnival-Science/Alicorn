@@ -1101,6 +1101,7 @@ hosted_runtime_resize :: proc(
 	if logical_changed || window_logical_changed {
 		rt.viewport.w = f32(logical_width)
 		rt.viewport.h = f32(next_height)
+		rt.presentation_need.top_inset_changed = true
 		invalidate_root(rt, "hosted surface logical size changed")
 	} else if dpi_changed {
 		invalidate_root(rt, "hosted surface DPI changed")
@@ -1126,6 +1127,7 @@ hosted_runtime_set_content_inset :: proc(
 	next := clamp(inset_top, 0, f32(state.window_logical_height))
 	if next == state.content_inset_top { return .Ok }
 	state.content_inset_top = next
+	state.runtime.presentation_need.top_inset_changed = true
 	next_height := hosted_app_logical_height(state.window_logical_height, next)
 	if next_height != state.logical_height {
 		state.logical_height = next_height

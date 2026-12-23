@@ -228,6 +228,50 @@ presents nothing for a second of host turns, a tick-only surface presents
 nothing, a hidden surface drops its deadline and samples once on restore, two
 sessions schedule independently, and live steps share the same deadline.
 
+### When a step needs a frame
+
+A description does not always change the picture. `render_required` and
+`frame_needs_submission` are true only when what is on screen may be out of date:
+
+| What happened | Frame |
+|---|---|
+| A worker wake or description that changed nothing | No |
+| Only accessibility changed | No |
+| Text, layout, color, hover, press, focus, or scrolling changed | Yes |
+| An animation starts, advances, or finishes; the caret blinks | Yes |
+| A GPU surface publishes or clears its payload | Yes |
+| The window is resized, exposed, or restored, or its scale changes | Yes |
+| A font or image changes, or the accessibility appearance does | Yes |
+| The host calls `hosted_runtime_request_presentation` | Yes |
+
+When Alicorn cannot tell, it draws. Applications need no dirty flag for this.
+Independent [presentation outputs](#multiple-outputs-from-one-runtime) decide per
+output, and each window has its own Runtime.
+
+A host must therefore do its other per-turn work after every step, not after
+every submission: accessibility (compare `semantic_revision`), the text input
+area, the cursor, and any window chrome placed from node bounds.
+
+To see why frames are drawn, read these `frame_stats_snapshot` fields:
+
+| Field | Meaning |
+|---|---|
+| `presentation_requests` | Completed descriptions, retained updates, and surface payloads that could need a frame |
+| `presentations_skipped` | Requests that would have redrawn the same picture |
+| `presentations_forced` | Frames required although no paint command changed |
+| `presentation_reasons` | Required frames by `Presentation_Reason` |
+| `gpu_submits` | Application frames submitted; several requests can share one |
+| `surface_acquire_wait_ns` | Time the host spent waiting for a drawable |
+
+`presentation_last_reasons(rt)` answers it for the last submitted frame. The
+inspector's Work tab, diagnostics captures, and timeline samples show the same
+values.
+
+Two defines help when working on Alicorn itself.
+`-define:ALICORN_PRESENT_EVERY_FRAME=true` draws after every description, for
+comparison. `-define:ALICORN_VERIFY_SKIPPED_FRAMES=true` panics when a skipped
+frame would have looked different; the check scripts run `ui` and `testui` with it.
+
 The Runtime cannot observe arbitrary application memory. If `on_tick`,
 `on_drag`, or `on_scroll` changes data used by the next description, that
 callback must call `invalidate_root` on its supplied Runtime. `on_wake`,
