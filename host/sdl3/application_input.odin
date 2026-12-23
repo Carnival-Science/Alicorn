@@ -144,6 +144,7 @@ sdl3_route_shortcuts :: proc(data: rawptr) -> alicorn.Key_Route_Result {
 		rune(event.key),
 		menu_modifiers_from_sdl(event.mod),
 		event.repeat,
+		host_menus.native_menu_adapter_queue_owner(&application.menu_adapter),
 	) {
 		return .Handled
 	}

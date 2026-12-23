@@ -484,7 +484,9 @@ owns presentation:
 
 The SDL3/WebGPU event host calls `menu_service_try_shortcut` after overlay-key
 handling and before application key/text routing, and skips it during an active
-IME composition. `ui.run` on the SDL_GPU host receives the same descriptions
+IME composition. macOS also performs the menu item's key equivalent for the same
+key press; a shortcut the host matches discards that queued copy, so the command
+runs once. `ui.run` on the SDL_GPU host receives the same descriptions
 through `Application.menus`.
 
 Menu presentation is policy, not a promise that labels are always painted.

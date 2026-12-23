@@ -85,16 +85,24 @@ menu_service_dispatch_command :: proc(
 // menu_service_try_shortcut matches one keyboard transition against the menu
 // shortcut table. Repeating key transitions are consumed without dispatching,
 // matching the native host: a held accelerator must not fire repeatedly.
+//
+// queued is the adapter that receives native menu commands. macOS performs a
+// menu's key equivalent in addition to delivering the key press, so a matched
+// shortcut discards that queued copy and the command runs once.
 menu_service_try_shortcut :: proc(
 	service: ^Menu_Service,
 	rt: ^alicorn.Runtime,
 	key: rune,
 	modifiers: alicorn.Menu_Modifiers,
 	repeat: bool,
+	queued: ^Native_Menu_Adapter = nil,
 ) -> bool {
 	if service == nil || service.command == nil { return false }
 	command, found := menu_service_match_shortcut(service, key, modifiers)
 	if !found { return false }
+	if queued != nil && queued.has_pending && queued.pending_command == command {
+		_, _ = native_menu_adapter_take_pending(queued)
+	}
 	if !repeat { _ = menu_service_dispatch_command(service, rt, command) }
 	return true
 }
@@ -146,6 +154,16 @@ native_menu_adapter_take_pending :: proc(adapter: ^Native_Menu_Adapter) -> (alic
 	adapter.pending_command = {}
 	adapter.has_pending = false
 	return command, true
+}
+
+// native_menu_adapter_queue_owner returns the adapter native menu callbacks
+// queue into. macOS has one menu bar, owned by one adapter, whichever window
+// has the keyboard.
+native_menu_adapter_queue_owner :: proc(adapter: ^Native_Menu_Adapter) -> ^Native_Menu_Adapter {
+	when ODIN_OS == .Darwin {
+		if darwin_active_adapter != nil { return darwin_active_adapter }
+	}
+	return adapter
 }
 
 @(private="package")

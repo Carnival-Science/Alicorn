@@ -142,6 +142,41 @@ test_menu_service_shortcut_dispatch_and_repeat_suppression :: proc(t: ^testing.T
 	testing.expect(t, fixture.state.calls == 1, "a disabled accelerator must not dispatch")
 }
 
+// The order of one host loop turn on macOS: the menu's key equivalent queues the
+// command, the key press is routed, then queued commands are dispatched.
+@(test)
+test_menu_shortcut_runs_once_when_the_native_menu_also_queues_it :: proc(t: ^testing.T) {
+	fixture: Menu_Fixture
+	service := menu_fixture_init(&fixture)
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&rt)
+	primary := alicorn.Menu_Modifiers{.Primary}
+	adapter: Native_Menu_Adapter
+	drain :: proc(adapter: ^Native_Menu_Adapter, service: ^Menu_Service, rt: ^alicorn.Runtime) {
+		if command, found := native_menu_adapter_take_pending(adapter); found {
+			_ = menu_service_dispatch_command(service, rt, command)
+		}
+	}
+
+	for repeat in ([]bool{false, true}) {
+		native_menu_adapter_queue(&adapter, alicorn.Action_ID(6))
+		_ = menu_service_try_shortcut(service, &rt, 'X', primary, repeat, &adapter)
+		drain(&adapter, service, &rt)
+	}
+	testing.expect_value(t, fixture.state.calls, 1)
+
+	// A menu click has no key press.
+	native_menu_adapter_queue(&adapter, alicorn.Action_ID(6))
+	drain(&adapter, service, &rt)
+	testing.expect_value(t, fixture.state.calls, 2)
+
+	// Another queued command survives an unrelated shortcut.
+	native_menu_adapter_queue(&adapter, alicorn.Action_ID(7))
+	_ = menu_service_try_shortcut(service, &rt, 'X', primary, false, &adapter)
+	drain(&adapter, service, &rt)
+	testing.expect_value(t, fixture.state.calls, 4)
+}
+
 @(test)
 test_menu_service_dispatch_applies_enabled_gate_and_trace :: proc(t: ^testing.T) {
 	fixture: Menu_Fixture

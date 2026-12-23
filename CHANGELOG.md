@@ -8,6 +8,9 @@ changelogs.
 
 ### Fixed
 
+- **A macOS menu shortcut runs once.** The SDL3 WebGPU host ran a menu command
+  both for the key press and for the menu's own key equivalent, so Cmd+V pasted
+  twice and a toggle undid itself.
 - **A keyboard-focused list shows its outline.** A focused scroll region or
   virtual list painted its outline under its own rows, so a full list looked
   unfocused. It now paints above them and follows rounded corners. A focused
