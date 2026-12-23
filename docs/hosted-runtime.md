@@ -228,10 +228,11 @@ presents nothing for a second of host turns, a tick-only surface presents
 nothing, a hidden surface drops its deadline and samples once on restore, two
 sessions schedule independently, and live steps share the same deadline.
 
-The Runtime cannot observe arbitrary application memory. If `on_scheduled_wake`,
+The Runtime cannot observe arbitrary application memory. If `on_tick`,
 `on_drag`, or `on_scroll` changes data used by the next description, that
-callback must call `invalidate_root` on its supplied Runtime. `on_wake` has an
-opt-in host policy: `Hosted_Runtime_Config.wake_update_policy = .Invalidate_Root`
+callback must call `invalidate_root` on its supplied Runtime. `on_wake`,
+`on_scheduled_wake`, `on_dialog` and `on_close_requested` have an opt-in host
+policy: `Hosted_Runtime_Config.wake_update_policy = .Invalidate_Root`
 makes the host request one root description after each delivered `on_wake`
 (worker wakes and semantic-request deliveries) returns. One root description
 serves all deliveries before the host's next description, and the policy never
@@ -242,8 +243,10 @@ semantic request delivered, and `hosted_runtime_deliver_wake` and
 arrives. A worker wake and an accessibility action in one turn therefore cost one
 callback. Drain platform actions into the Runtime before calling
 `hosted_runtime_deliver_wake`. Every delivery runs in an `.Async_Wake` cause. The zero value is
-`.Explicit`, under which `on_wake` must call `invalidate_root` itself exactly as
-for the other callbacks; `ui.run_hosted_config` and every `ui.run` entry point
+`.Explicit`, under which these callbacks must call `invalidate_root` themselves.
+The policy also describes once after each delivered `on_scheduled_wake` and
+`on_dialog`, and after `on_close_requested` returns `.Defer`. It never describes
+after `.Allow`, so closing is not delayed. `ui.run_hosted_config` and every `ui.run` entry point
 set `.Invalidate_Root` by default. `on_key` returning `true`,
 application-owned text input, and pointer button callbacks already request a
 description. See the [#304 record](research/issue-304-wake-invalidation.md).

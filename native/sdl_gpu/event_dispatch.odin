@@ -356,8 +356,10 @@ pump_events :: proc(
 		}
 		if event.type == .QUIT || event.type == .WINDOW_CLOSE_REQUESTED {
 			close_result := Application_Close_Result.Allow
-			if application != nil && application.on_close_requested != nil {
-				close_result = application.on_close_requested(application.state, rt)
+			if application != nil {
+				close_result = alicorn.application_close_request_deliver(
+					rt, application.state, application.on_close_requested, application.wake_update_policy,
+				)
 			}
 			if close_result == .Allow { quit_requested^ = true }
 		}

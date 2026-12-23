@@ -157,13 +157,16 @@ remembers having started it.** Otherwise each result asks for it again.
 
 `on_wake`, consumed control results, handled keys, application text input,
 pointer buttons, commands, menu commands and file drops already request a
-description. These do not:
+description. These did not when measured:
 
 | Callback | Frequency |
 | --- | --- |
 | `on_dialog`, `on_close_requested`, `on_scheduled_wake` | low |
 | `on_drag`, `on_scroll`, pointer movement | up to once per input event |
 | `on_tick` | every display frame |
+
+The first row is now covered by `wake_update_policy`. The other two rows stay
+explicit.
 
 ## Recommendation
 

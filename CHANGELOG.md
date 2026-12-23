@@ -24,6 +24,14 @@ changelogs.
   SDL3/WebGPU application. See the
   [stale description check](docs/application-mutation-diagnostics.md#stale-description-check).
 
+- **Dialogs, timers and deferred closes update the screen.**
+  `wake_update_policy` now also applies after `on_scheduled_wake` and
+  `on_dialog`, and after `on_close_requested` returns `.Defer`. `ui.run`,
+  `ui/webgpu.run` and the browser `run` select
+  `.Invalidate_Root`, so these callbacks no longer need `invalidate_root`. An
+  app whose timer only moves a GPU surface can pass `.Explicit`. The SDL3/WebGPU
+  loop now describes these at once instead of at the next event.
+
 - **`Visual_Part_Visibility.Owner_Selected`** shows a part only while its owner
   is selected.
   It and `testui.Status.Stale_Description` are new enum cases, so a `switch`

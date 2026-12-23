@@ -1,7 +1,8 @@
 package alicorn
 
 // Wake_Update_Policy decides what a host does after an application-owned
-// `on_wake` callback returns. The Runtime cannot observe arbitrary Odin memory,
+// `on_wake`, `on_scheduled_wake`, `on_dialog` or deferring `on_close_requested`
+// callback returns. The Runtime cannot observe arbitrary Odin memory,
 // so an application that adopts a worker result in `on_wake` has always had to
 // call `invalidate_root` itself; forgetting left a stale screen with no
 // diagnostic (issue #304, authoring audit finding 6).
@@ -14,14 +15,18 @@ package alicorn
 //                    once if nothing invalidated already. `ui.run`,
 //                    `ui/webgpu.run` and `testui.open` select this by default.
 //
-// Only the application wake callback is covered: external waker events, and
-// accessibility/semantic requests the host hands to `on_wake`.
-// `on_scheduled_wake`, `on_tick`, `on_drag`, `on_scroll`, `on_dialog` and the
-// other application callbacks keep their explicit invalidation contract, and
-// the presentation-only deadlines (caret blink, tooltip, notice, retained
-// motion, drag autoscroll, renderer recovery) never reach application code at
-// all. See docs/research/issue-304-wake-invalidation.md for the measurements
-// behind that boundary.
+// One policy covers the callbacks an application receives outside input: worker
+// wakes and the accessibility requests that share `on_wake`, due timers, dialog
+// results, and a close request the application deferred. An allowed close is not
+// described, because the window is going away. An application whose timer only
+// moves a GPU surface or retained motion selects Explicit.
+//
+// `on_tick`, `on_drag`, `on_scroll` and pointer movement can run on every frame
+// or input event, so they keep the explicit invalidation contract. The
+// presentation-only deadlines (caret blink, tooltip, notice, retained motion,
+// drag autoscroll, renderer recovery) never reach application code at all. See
+// docs/research/issue-304-wake-invalidation.md and
+// docs/research/correctness-by-default.md.
 Wake_Update_Policy :: enum {
 	Explicit,
 	Invalidate_Root,
@@ -46,6 +51,67 @@ application_wake_settle :: proc(rt: ^Runtime, policy: Wake_Update_Policy) -> boo
 	rt.stats.wake_root_invalidations += 1
 	invalidate_root(rt, "application wake callback returned")
 	return true
+}
+
+// application_callback_settle is application_wake_settle for the other covered
+// callbacks: it requests one description unless one is already pending, and
+// returns true when it did. Two timers due in one turn, or a dialog result that
+// meets a worker wake, therefore share a description.
+application_callback_settle :: proc(rt: ^Runtime, policy: Wake_Update_Policy, reason: string) -> bool {
+	if rt == nil || policy != .Invalidate_Root || rt.invalidated { return false }
+	invalidate_root(rt, reason)
+	return true
+}
+
+// application_scheduled_wake_deliver runs `on_scheduled_wake` for one due
+// deadline in its own cause and applies the policy. The host clears the deadline
+// first, so the callback may arm the next one.
+application_scheduled_wake_deliver :: proc(
+	rt: ^Runtime,
+	state: rawptr,
+	on_scheduled_wake: Application_Scheduled_Wake_Proc,
+	class: Scheduled_Wake_Class,
+	policy: Wake_Update_Policy,
+) {
+	if rt == nil || on_scheduled_wake == nil { return }
+	scope := cause_begin(rt, .Scheduled_Wake, class == .Frequent ? "frequent scheduled work" : "opportunistic scheduled work")
+	defer cause_end(rt, scope)
+	on_scheduled_wake(state, rt, class)
+	_ = application_callback_settle(rt, policy, "application scheduled wake callback returned")
+}
+
+// application_dialog_deliver runs `on_dialog` for one completed dialog and
+// applies the policy. result stays borrowed for the callback.
+application_dialog_deliver :: proc(
+	rt: ^Runtime,
+	state: rawptr,
+	on_dialog: Hosted_Dialog_Proc,
+	result: ^File_Dialog_Result,
+	policy: Wake_Update_Policy,
+) {
+	if rt == nil || on_dialog == nil { return }
+	scope := cause_begin(rt, .Async_Wake, "file dialog completed")
+	defer cause_end(rt, scope)
+	on_dialog(state, rt, result)
+	_ = application_callback_settle(rt, policy, "application dialog callback returned")
+}
+
+// application_close_request_deliver asks the application whether its window may
+// close. Only Defer applies the policy: that window stays open and usually shows
+// a save prompt. Allow, also the answer without a callback, requests nothing, so
+// the host closes at once.
+application_close_request_deliver :: proc(
+	rt: ^Runtime,
+	state: rawptr,
+	on_close_requested: Hosted_Close_Requested_Proc,
+	policy: Wake_Update_Policy,
+) -> Hosted_Close_Result {
+	if rt == nil || on_close_requested == nil { return .Allow }
+	scope := cause_begin(rt, .Host_Event, "window close requested")
+	defer cause_end(rt, scope)
+	result := on_close_requested(state, rt)
+	if result == .Defer { _ = application_callback_settle(rt, policy, "application deferred a close request") }
+	return result
 }
 
 // application_wake_deliver is the one way a host runs an application `on_wake`

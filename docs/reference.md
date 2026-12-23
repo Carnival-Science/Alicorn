@@ -258,7 +258,7 @@ All callbacks execute on the application thread:
 | `on_initialize` | `proc(app: ^App, runtime: ^Runtime)` | Register themes and application resources after Runtime creation and before the first description. |
 | `on_start` | `proc(app: ^App, waker: ui.Application_Waker)` | Start app-owned producers, copying the borrowed thread-safe waker if needed. Runs before the initial description. |
 | `on_wake` | `proc(app: ^App, ctx: ui.Application_Context)` | Adopt every synchronized result that is ready and drain queued application-owned accessibility actions. One call can serve both. The host requests a root description after it returns unless `wake_update_policy=.Explicit`. |
-| `wake_update_policy` | `alicorn.Wake_Update_Policy` (default `.Invalidate_Root`) | `.Invalidate_Root` describes the root once after an ordinary `on_wake` returns. Wakes delivered before the next description share it, and an invalidation already pending is never overridden. Separately, each window keeps at most one wake queued, so requests made while one is queued share its `on_wake` call. `.Explicit` keeps the pre-#304 contract: describe only when the callback invalidates. Does not apply to `on_scheduled_wake` or other callbacks. |
+| `wake_update_policy` | `alicorn.Wake_Update_Policy` (default `.Invalidate_Root`) | `.Invalidate_Root` describes the root once after an ordinary `on_wake` returns. Wakes delivered before the next description share it, and an invalidation already pending is never overridden. Separately, each window keeps at most one wake queued, so requests made while one is queued share its `on_wake` call. The same policy applies after `on_scheduled_wake` and `on_dialog` return, and after `on_close_requested` returns `.Defer`. `.Explicit` describes only when a callback invalidates. `on_tick`, `on_drag`, `on_scroll` and pointer movement are always explicit. |
 | `on_stop` | `proc(app: ^App)` | Stop and join every producer before returning; release shared result storage after joining. Release app-owned components here, exactly once. |
 
 `ui.wake(waker)` forwards to the existing host event request. The application
@@ -291,11 +291,11 @@ surface. These callbacks run on the application thread and default to `nil`:
 | `on_scroll_capture` | `proc(app: ^App, rt: ^Runtime, event: alicorn.Scroll_Event, target: Node_ID) -> bool` | Claim a scroll over a nested scroll region before retained scrolling. |
 | `on_scroll` | `proc(app: ^App, rt: ^Runtime, event: alicorn.Scroll_Event)` | Receive scrolling that no retained region or capture handler claimed. |
 | `on_text_input` | `proc(app: ^App, rt: ^Runtime, owner: Node_ID, event: alicorn.Hosted_Text_Input_Event)` | Receive text for an application-owned text-input target. Offsets are UTF-8 bytes. |
-| `on_scheduled_wake` | `proc(app: ^App, rt: ^Runtime)` | Service the one-shot application deadline installed by the hosted runtime. |
+| `on_scheduled_wake` | `proc(app: ^App, rt: ^Runtime)` | Service the one-shot application deadline installed by the hosted runtime. The root is described afterward unless `wake_update_policy=.Explicit`. |
 | `on_menu_command` | `proc(app: ^App, rt: ^Runtime, command: alicorn.Action_ID)` | Adopt a host-normalized native menu or accelerator command. |
 | `on_command` | `proc(app: ^App, rt: ^Runtime, command: alicorn.Action_ID)` | Adopt a command resolved by the opt-in `bindings` table; shares the menu enabled gate. |
-| `on_close_requested` | `proc(app: ^App, rt: ^Runtime) -> alicorn.Hosted_Close_Result` | Return `.Allow` to close immediately or `.Defer` to finish app-owned save/discard work. |
-| `on_dialog` | `proc(app: ^App, rt: ^Runtime, result: ^alicorn.File_Dialog_Result)` | Adopt one asynchronous file-dialog completion. Result strings are borrowed for the callback. |
+| `on_close_requested` | `proc(app: ^App, rt: ^Runtime) -> alicorn.Hosted_Close_Result` | Return `.Allow` to close immediately or `.Defer` to finish app-owned save/discard work. Only `.Defer` is followed by a description. |
+| `on_dialog` | `proc(app: ^App, rt: ^Runtime, result: ^alicorn.File_Dialog_Result)` | Adopt one asynchronous file-dialog completion. Result strings are borrowed for the callback. The root is described afterward unless `wake_update_policy=.Explicit`. |
 
 Read `UI_Host_Services.dialogs` and `UI_Host_Services.quit` from `on_services`.
 `ui.ui_dialog_show_file(service, request)` submits an asynchronous
@@ -870,7 +870,7 @@ callbacks. This API does not provide a wxWidgets or native renderer adapter.
 | `invalidate_region` | Mark a revisioned region as changed. |
 | `Presentation_Output_ID` / `presentation_output_*` | Register disjoint retained roots as independently visible native outputs, inspect exact pending revisions, and acknowledge only after each target submits successfully. |
 | `region_begin` / `region_end` | Reuse an unchanged described subtree using an application-owned revision. |
-| `Application.wake_update_policy` | Opt a native app into one root description after `on_wake` returns (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Wakes delivered before the next description share it; an invalidation already pending is not overridden; `on_scheduled_wake` is not covered. |
+| `Application.wake_update_policy` | Opt a native app into one root description after `on_wake`, `on_scheduled_wake` or `on_dialog` returns, or after `on_close_requested` defers (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Wakes delivered before the next description share it; an invalidation already pending is not overridden. |
 | `Application.interaction_update_policy` | Opt a native app into a corrective description after a consumed widget activation or controlled-value change. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
 
 A description may read which node has focus (`focused_node`, `Node_Info.focused`,

@@ -588,6 +588,18 @@ sdl3_webgpu_run_application_has_pending_work :: proc(application: ^SDL3_WebGPU_A
 	return rt.invalidated || alicorn.frame_needs_submission(rt)
 }
 
+// sdl3_webgpu_run_description_requested reports work that arrived after this
+// turn's step: dialog results, menu commands and events drained by the pump. The
+// loop must describe it now rather than wait for the next event. A window whose
+// presenter is gone cannot step, so its request must not keep the loop awake.
+@(private)
+sdl3_webgpu_run_description_requested :: proc(application: ^SDL3_WebGPU_Application) -> bool {
+	if application == nil || !application.initialized ||
+	   application.presenter.state == nil || application.presenter_device_lost { return false }
+	rt, status := alicorn.hosted_runtime_borrow(&application.hosted)
+	return status == .Ok && rt.invalidated
+}
+
 @(private)
 sdl3_webgpu_run_release_state :: proc(state: ^SDL3_WebGPU_Run_State) {
 	if state == nil { return }
@@ -1356,7 +1368,9 @@ sdl3_webgpu_run :: proc(
 			} else {
 				timeout_ms = int(min(u64(1000), (state.recovery_policy.retry_at_ns-now_ns+999_999)/1_000_000))
 			}
-		} else if step.has_more_work || (child_stepped && child_step.has_more_work) {
+		} else if step.has_more_work || (child_stepped && child_step.has_more_work) ||
+		   sdl3_webgpu_run_description_requested(&application) ||
+		   (window_manager.child != nil && sdl3_webgpu_run_description_requested(&window_manager.child.application)) {
 			timeout_ms = 0
 		} else if next_wake_ns != 0 {
 			if next_wake_ns <= now_ns {

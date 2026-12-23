@@ -1016,10 +1016,13 @@ conservative and bounded:
   your producer wakes at a high rate or most wakes have nothing to adopt, pass
   `wake_update_policy=.Explicit` and call `ui.invalidate(ctx, reason)` (or
   invalidate the changed region) only when something changed.
-- Only `on_wake` is covered. `on_scheduled_wake`, `on_tick`, `on_drag`,
-  `on_scroll` and the other callbacks keep the explicit contract, and
-  presentation-only deadlines (caret blink, tooltips, motion) never call the
-  application or describe it.
+- The same policy covers `on_scheduled_wake` and `on_dialog`, and a close
+  request that `on_close_requested` defers. An allowed close is not described.
+  A timer is described once per delivery. If your timer only moves a GPU surface
+  or retained motion, pass `wake_update_policy=.Explicit`.
+- `on_tick`, `on_drag`, `on_scroll` and pointer movement keep the explicit
+  contract, and presentation-only deadlines (caret blink, tooltips, motion)
+  never call the application or describe it.
 - Queued application-owned accessibility actions also reach `on_wake`, on the
   native, WebGPU, browser and plugin hosts and in TestUI. One call can serve a
   worker result and an action together. Drain the whole request queue: requests

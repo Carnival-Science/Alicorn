@@ -141,10 +141,8 @@ native_dialog_application_callback :: proc(
 	result: ^File_Dialog_Result,
 ) {
 	application := cast(^Application)data
-	if application == nil || application.on_dialog == nil { return }
-	cause := alicorn.cause_begin(rt, .Async_Wake, "native file dialog completed")
-	application.on_dialog(application.state, rt, result)
-	alicorn.cause_end(rt, cause)
+	if application == nil { return }
+	alicorn.application_dialog_deliver(rt, application.state, application.on_dialog, result, application.wake_update_policy)
 }
 
 native_dialog_dispatch :: proc(

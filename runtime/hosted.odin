@@ -330,8 +330,10 @@ Hosted_Runtime_Config :: struct {
 	// stabilization loop.
 	interaction_update_policy: Interaction_Update_Policy,
 	// wake_update_policy decides whether the host invalidates the root after
-	// on_wake returns. The zero value is Explicit, the low-level contract:
-	// the callback must invalidate for itself. ui.run selects Invalidate_Root.
+	// on_wake, on_scheduled_wake or on_dialog returns, or after
+	// on_close_requested defers. The zero value is Explicit, the low-level
+	// contract: the callback must invalidate for itself. ui.run selects
+	// Invalidate_Root.
 	wake_update_policy: Wake_Update_Policy,
 	// monotonic_now supplies scheduler/interaction timestamps. The host should
 	// pass the same clock used for hosted_runtime_step.
@@ -707,12 +709,7 @@ hosted_dispatch_scheduled_wakes :: proc(state: ^Hosted_Runtime_State, now_ns: u6
 		if class == .Frequent { state.scheduler_stats.frequent_wakes += 1 }
 		else { state.scheduler_stats.opportunistic_wakes += 1 }
 		state.scheduler_stats.maximum_lateness_ns = max(state.scheduler_stats.maximum_lateness_ns, lateness_ns)
-		if state.on_scheduled_wake != nil {
-			reason := class == .Frequent ? "frequent scheduled work" : "opportunistic scheduled work"
-			cause := cause_begin(&state.runtime, .Scheduled_Wake, reason)
-			state.on_scheduled_wake(state.app_state, &state.runtime, class)
-			cause_end(&state.runtime, cause)
-		}
+		application_scheduled_wake_deliver(&state.runtime, state.app_state, state.on_scheduled_wake, class, state.wake_update_policy)
 	}
 }
 
@@ -1442,16 +1439,14 @@ hosted_runtime_scroll :: proc(host: ^Hosted_Runtime, event: Scroll_Event) -> (ha
 // hosted_runtime_request_close asks the application whether a host close
 // request may proceed. A missing callback preserves the host's immediate-close
 // behavior. A Defer result requires the host to keep the surface alive until
-// the application completes its policy through Hosted_Quit_Service.
+// the application completes its policy through Hosted_Quit_Service; the
+// Wake_Update_Policy describes it once, so a save prompt appears.
 hosted_runtime_request_close :: proc(
 	host: ^Hosted_Runtime,
 ) -> (result: Hosted_Close_Result, status: Hosted_Runtime_Status) {
 	state, access_status := hosted_runtime_get_state(host)
 	if access_status != .Ok { return .Allow, access_status }
-	if state.on_close_requested != nil {
-		result = state.on_close_requested(state.app_state, &state.runtime)
-	}
-	return result, .Ok
+	return application_close_request_deliver(&state.runtime, state.app_state, state.on_close_requested, state.wake_update_policy), .Ok
 }
 
 // hosted_runtime_menu_command routes one host-normalized command through the
@@ -1485,11 +1480,7 @@ hosted_runtime_dialog :: proc(
 ) -> Hosted_Runtime_Status {
 	state, status := hosted_runtime_get_state(host)
 	if status != .Ok { return status }
-	if state.on_dialog != nil {
-		cause := cause_begin(&state.runtime, .Async_Wake, "hosted file dialog completed")
-		state.on_dialog(state.app_state, &state.runtime, result)
-		cause_end(&state.runtime, cause)
-	}
+	application_dialog_deliver(&state.runtime, state.app_state, state.on_dialog, result, state.wake_update_policy)
 	return .Ok
 }
 

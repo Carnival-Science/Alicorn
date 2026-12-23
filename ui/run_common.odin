@@ -45,7 +45,8 @@ Hosted_Run_State :: struct($T: typeid) {
 	on_file_drop: proc(^T, ^alicorn.Runtime, string),
 	on_tick: proc(^T, ^alicorn.Runtime),
 	interaction_update_policy: alicorn.Interaction_Update_Policy,
-	// wake_update_policy applies after on_wake returns. The entry points pass
+	// wake_update_policy applies after on_wake, on_scheduled_wake and on_dialog
+	// return, and after on_close_requested defers. The entry points pass
 	// Invalidate_Root by default; the zero value stays Explicit for state that
 	// a host or test constructs directly.
 	wake_update_policy: alicorn.Wake_Update_Policy,

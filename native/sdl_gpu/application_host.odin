@@ -236,12 +236,7 @@ native_dispatch_scheduled_wakes :: proc(
 		scheduled_wake_record_run(state, class, lateness_ns)
 		timing.scheduled_wakes += 1
 		timing.maximum_scheduled_lateness_ns = max(timing.maximum_scheduled_lateness_ns, lateness_ns)
-		if application.on_scheduled_wake != nil {
-			reason := class == .Frequent ? "frequent scheduled work" : "opportunistic scheduled work"
-			cause := alicorn.cause_begin(rt, .Scheduled_Wake, reason)
-			application.on_scheduled_wake(application.state, rt, class)
-			alicorn.cause_end(rt, cause)
-		}
+		alicorn.application_scheduled_wake_deliver(rt, application.state, application.on_scheduled_wake, class, application.wake_update_policy)
 	}
 }
 

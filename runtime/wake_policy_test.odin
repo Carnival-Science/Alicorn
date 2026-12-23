@@ -339,7 +339,7 @@ test_hosted_wake_callback_runs_on_the_owner_thread_and_late_wakes_are_ignored ::
 }
 
 @(test)
-test_hosted_presentation_only_deadlines_and_scheduled_wakes_describe_nothing :: proc(t: ^testing.T) {
+test_hosted_presentation_only_deadlines_describe_nothing :: proc(t: ^testing.T) {
 	host: Hosted_Runtime
 	app: Wake_Policy_App
 	if wake_policy_open(&host, &app, .Invalidate_Root) != .Ok { testing.expect(t, false, "open failed"); return }
@@ -370,14 +370,6 @@ test_hosted_presentation_only_deadlines_and_scheduled_wakes_describe_nothing :: 
 	testing.expect(t, app.renders == renders && app.wakes == 0 &&
 		rt.stats.application_wake_callbacks == wakes && rt.stats.descriptions_emitted == described,
 		"presentation-only deadlines emit zero application descriptions and zero wake callbacks")
-
-	// on_scheduled_wake is not an application wake for the policy: the callback
-	// runs, and the application keeps the explicit invalidation contract.
-	_ = hosted_runtime_set_deadline(&host, now+1_000)
-	step := hosted_runtime_step(&host, now+2_000)
-	testing.expect(t, app.scheduled == 1 && !step.description_built && app.renders == renders &&
-		rt.stats.application_wake_callbacks == wakes && rt.stats.wake_root_invalidations == 0,
-		"a scheduled wake that does not invalidate leaves the description alone under the wake policy")
 
 	// A settled window performs no work.
 	settled := hosted_runtime_step(&host, now+3_000)
