@@ -373,6 +373,69 @@ describes a settled screen again and reports what changed. To catch repeated
 work, count the requests in a test and assert that a second description adds
 none.
 
+### Keep borrowed data alive until the description ends
+
+A description often holds strings, slices and pointers into your data: the
+document being listed, the title passed to a label. A button handler runs in the
+middle of that description, so it must not free or replace what the rest of the
+description still reads.
+
+Changing a flag, a number or a selection is safe to do at once. Deleting an
+item, reloading a model or replacing a whole state snapshot is not: queue it and
+run it from `ui.after_frame`, once the description is over.
+
+Put the decision in the command, not in each caller.
+`alicorn.description_is_open` (import `alicorn:runtime` as `alicorn`) tells it
+where it was called from, so a button, a key handler and a menu all make the
+same call.
+
+```odin
+Document :: struct { id: int, title: string }
+
+App :: struct {
+	documents: [dynamic]Document,
+	pending_close: [dynamic]int, // ids, not pointers into documents
+}
+
+close_document :: proc(app: ^App, rt: ^alicorn.Runtime, id: int) {
+	if alicorn.description_is_open(rt) {
+		append(&app.pending_close, id)
+		return
+	}
+	for document, index in app.documents {
+		if document.id != id { continue }
+		delete(document.title)
+		ordered_remove(&app.documents, index)
+		alicorn.invalidate_root(rt, "document closed")
+		return
+	}
+}
+
+close_pending :: proc(state: rawptr, rt: ^alicorn.Runtime) {
+	app := cast(^App)state
+	pending := app.pending_close
+	app.pending_close = {}
+	defer delete(pending)
+	for id in pending { close_document(app, rt, id) }
+}
+
+render :: proc(app: ^App, ctx: ^ui.UI) {
+	for document in app.documents {
+		if ui.button(ctx, document.title, key=ui.key_pair(1, u64(document.id))) {
+			close_document(app, ctx.runtime, document.id)
+		}
+	}
+	_ = ui.after_frame(ctx, app, close_pending)
+}
+```
+
+- Queue copies or stable ids, never pointers or slices into the data. An earlier
+  queued command may replace what a later one refers to.
+- `after_frame` is one-shot, so register it in every description that may queue.
+- Free any queued copies when the application shuts down.
+- Read anything transient, such as which item a context menu was opened on, when
+  the command is queued. It may be gone by the time it runs.
+
 ## Load application fonts and images
 
 Load app-owned fonts in `Application.on_initialize`. It runs after Alicorn
