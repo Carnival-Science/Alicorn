@@ -18,7 +18,8 @@ changelogs.
   asked before a focused slider or scroll region, composition keeps its keys, and
   a live drag owns the pointer. Tests that relied on the old order need updating.
 - **Typed text reaches a scope's `on_text_change`** in hosted applications, as
-  cut, paste and undo already did.
+  cut, paste and undo already did. So do edits made through
+  `hosted_runtime_text_command`.
 - **A focused text owner's key is offered to scopes once.** The SDL3 host no
   longer offers a key the text owner kept a second time. Declare it in
   `text_preempt_keys` to take it.

@@ -59,6 +59,24 @@ test_hosted_typed_text_reaches_a_scope_text_change :: proc(t: ^testing.T) {
 	testing.expect_value(t, app.scoped_changes, 1)
 }
 
+@(test)
+test_hosted_text_command_reaches_a_scope_text_change :: proc(t: ^testing.T) {
+	host: Hosted_Runtime
+	app: App
+	if !start(t, &host, &app) { return }
+	defer text_field_buffer_destroy(&app.query)
+	defer hosted_runtime_destroy(&host)
+	rt, _ := hosted_runtime_borrow(&host)
+	field, found := node_by_key(rt, "query", .Text_Field)
+	testing.expect(t, found && focus(rt, field))
+	testing.expect_value(t, hosted_runtime_text_input(&host, 0, .Commit, "ab"), Hosted_Runtime_Status.Ok)
+
+	change, status := hosted_runtime_text_command(&host, 0, .Delete_Backward)
+	defer text_change_destroy(rt, &change)
+	testing.expect(t, status == .Ok && change.changed && change.text == "a", "the caller keeps the change")
+	testing.expect_value(t, app.scoped_changes, 2)
+}
+
 // The web host has no type-ahead of its own, so it depends on this one.
 @(test)
 test_hosted_committed_text_drives_select_type_ahead :: proc(t: ^testing.T) {

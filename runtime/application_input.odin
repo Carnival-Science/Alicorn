@@ -462,7 +462,9 @@ application_route_text_field_key :: proc(
 	return .Navigation, {}
 }
 
-application_dispatch_text_change :: proc(
+// application_deliver_text_change offers a change to the interaction scopes and
+// then the application, leaving it with the caller.
+application_deliver_text_change :: proc(
 	rt: ^Runtime,
 	state: rawptr,
 	callback: Application_Text_Change_Proc,
@@ -472,6 +474,17 @@ application_dispatch_text_change :: proc(
 	if !interaction_scope_dispatch_text_change(rt, change) && callback != nil {
 		callback(state, rt, change)
 	}
+}
+
+// application_dispatch_text_change delivers a change and then destroys it.
+application_dispatch_text_change :: proc(
+	rt: ^Runtime,
+	state: rawptr,
+	callback: Application_Text_Change_Proc,
+	change: Text_Change,
+) {
+	if rt == nil { return }
+	application_deliver_text_change(rt, state, callback, change)
 	owned_change := change
 	text_change_destroy(rt, &owned_change)
 }

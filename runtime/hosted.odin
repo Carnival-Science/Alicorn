@@ -1527,7 +1527,9 @@ hosted_runtime_text_command :: proc(host: ^Hosted_Runtime, owner: Node_ID, comma
 	info, found := node_info(&state.runtime, target_owner)
 	if !found || info.kind != .Text_Field { return {}, .Invalid_Target }
 	change = process_text_command(&state.runtime, target_owner, command)
-	if change.changed && state.on_text_change != nil { state.on_text_change(state.app_state, &state.runtime, change) }
+	if change.changed {
+		application_deliver_text_change(&state.runtime, state.app_state, state.on_text_change, change)
+	}
 	return change, .Ok
 }
 
