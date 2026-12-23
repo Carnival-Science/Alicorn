@@ -8,10 +8,11 @@ changelogs.
 
 ### Fixed
 
-- **A focused button answers its own Enter and Space in a modal key scope.** A
-  picker or dialog scope that registers `.Return` or `.Toggle` no longer takes
-  those keys from a focused button inside it, so applications can remove their
-  own forwarding through `alicorn.activate_focused`.
+- **Focused buttons and checkboxes answer their own keys.** Inside a dialog, or
+  whenever the keyboard focus ring shows, Enter and Space reach the control
+  before a modal key scope or `on_key`. Applications can remove code that
+  forwards or declines those keys. Global Enter or Space shortcuts belong in
+  bindings or menu accelerators, which still run first.
 - **Holding Enter or Space presses a control once.** Repeats no longer press
   buttons or checkboxes, choose menu items, or reach a modal scope as Enter. See
   [scoped component input](docs/reference.md#scoped-component-input).

@@ -438,13 +438,24 @@ interaction_scope_dispatch_key :: proc(
 		if node, exists := rt.nodes[rt.focused]; exists && node != nil && node.kind == .Text_Field { return false }
 	}
 	owner, found := interaction_scope_for_key(rt, key, composition_active, text_input_focused)
-	if !found { return false }
+	// Modified Enter and Space are commands, not presses.
+	pressable := target != 0 && modifiers == {}
+	if !found {
+		// No component claims the key, so a button or checkbox gets it before the
+		// application does: always inside a dialog, and elsewhere when its focus
+		// ring shows. A button that was only clicked leaves Space to the
+		// application's own shortcuts.
+		if pressable && (rt.focus_visible || modal_overlay_root(rt) != 0) {
+			return activate_focused(rt, .Enter if key == .Return else .Space)
+		}
+		return false
+	}
 	for scope in rt.interaction_scopes {
 		if scope.owner != owner || !scope.options.modal { continue }
 		// A modal scope receives its keys wherever focus is, but a focused
 		// button inside it still answers its own Enter and Space. A component
 		// that is not modal keeps them: it owns the controls it contains.
-		if target != 0 && modifiers == {} && node_is_within(rt, target, owner) {
+		if pressable && node_is_within(rt, target, owner) {
 			return activate_focused(rt, .Enter if key == .Return else .Space)
 		}
 		if repeat && key == .Return { return true }

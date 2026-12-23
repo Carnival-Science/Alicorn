@@ -1118,8 +1118,16 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 					handle.application_composition_owner = 0
 				}
 			}
-			// Native routing offers focused controls first when no text input
-			// owner has focus. Only then does the application see the key.
+			// The SDL3 and web hosts ask the application about Enter and Space
+			// before the focused control. A dialog's or keyboard-focused button has
+			// already answered by then, inside that same call.
+			if !handled && !text_focused && mapped && (app_key == .Return || app_key == .Toggle) {
+				application_key_offered = true
+				handled = alicorn.application_dispatch_key(
+					rt, rawptr(handle.state), handle.on_key, app_key, modifiers=input.modifiers, repeat=input.repeat,
+				)
+			}
+			// Other keys reach a focused control first, then the application.
 			if !handled && !text_focused && mapped {
 				handled = alicorn.application_route_focused_control_key(rt, app_key, input.modifiers, repeat=input.repeat)
 			}

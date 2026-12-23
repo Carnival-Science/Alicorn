@@ -474,11 +474,20 @@ focused scopes; otherwise, keyboard input follows the focused node's ancestor
 chain and pointer input follows the hit target's ancestor chain. Native text
 composition keeps priority for keys listed in `composition_yield_keys`.
 
-One exception protects ordinary controls inside a modal scope. When a button
-within the scope's owner has keyboard focus, unmodified Enter and Space press it
-and the scope receives neither. Space toggles a focused checkbox the same way.
-Scopes that are not modal keep these keys, because a composite component owns
-the controls it contains.
+Applications and dialogs do not need to decline Enter or Space for a focused
+control. Unmodified, both keys press a focused button, and Space toggles a
+focused checkbox, before `on_key` sees them when either:
+
+- the control is inside a modal overlay, however it got focus, or
+- its keyboard focus indicator is showing.
+
+A modal scope that lists these keys still lets a button inside its owner have
+them. A scope that is not modal keeps them, because a composite component owns
+the controls it contains. Outside a dialog, a button that was only clicked leaves
+Space and Enter to `on_key`. Declare a shortcut that must win everywhere, such as
+Space for playback, as a binding or menu accelerator; both run first. The web
+host treats any key press as keyboard input, so there a focused button always
+answers.
 
 A held Enter or Space presses a control once. Key repeats never press a focused
 button or checkbox, never choose from an open context menu or select, and never

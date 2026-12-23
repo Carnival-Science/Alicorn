@@ -123,3 +123,65 @@ test_held_key_does_not_choose_from_a_transient_overlay :: proc(t: ^testing.T) {
 	// With no menu or listbox open a repeat is left for ordinary routing.
 	testing.expect(t, !alicorn.application_dispatch_overlay_key(&rt, .Activate, repeat=true))
 }
+
+// An application that claims every Enter and Space it is offered.
+@(private="file")
+Greedy :: struct { pressed, claimed: int, dialog: bool }
+
+@(private="file")
+render_greedy :: proc(app: ^Greedy, ctx: ^ui.UI) {
+	if ui.column(ctx, padding=12, gap=8) {
+		if ui.button(ctx, "Play", key="play", width=120, height=32) { app.pressed += 1 }
+	}
+}
+
+@(private="file")
+render_greedy_dialog :: proc(app: ^Greedy, ctx: ^ui.UI) {
+	if !app.dialog { return }
+	modal, ok := ui.modal_begin(ctx, "greedy", ui.layout_style(.Column, align=.Center))
+	if !ok { return }
+	defer ui.modal_end(ctx, modal)
+	if ui.button(ctx, "Cancel", key="cancel", width=120, height=32) { app.pressed += 1 }
+}
+
+@(private="file")
+greedy_key :: proc(data: rawptr, rt: ^alicorn.Runtime, key: alicorn.Application_Key) -> bool {
+	app := cast(^Greedy)data
+	if key != .Return && key != .Toggle { return false }
+	app.claimed += 1
+	return true
+}
+
+@(test)
+test_keyboard_focused_button_answers_before_the_application :: proc(t: ^testing.T) {
+	app: Greedy
+	h, status := open(&app, render_greedy, width=480, height=360, on_key=greedy_key, check_stale=true)
+	if !testing.expect_value(t, status, Status.Ok) { return }
+	defer close(&h)
+
+	// Focused without the keyboard, as after a click: shortcuts still work.
+	play, found := alicorn.node_by_key(h.runtime, "play", .Button)
+	if !testing.expect(t, found && alicorn.focus(h.runtime, play)) { return }
+	testing.expect_value(t, step(&h, Input{kind=.Key, key=.Space}), Status.Ok)
+	testing.expect(t, app.claimed == 1 && app.pressed == 0, "a button without a focus ring should leave Space to the application")
+
+	testing.expect_value(t, step(&h, Input{kind=.Key, key=.Tab}), Status.Ok)
+	testing.expect_value(t, step(&h, Input{kind=.Key, key=.Space}), Status.Ok)
+	testing.expect_value(t, step(&h, Input{kind=.Key, key=.Return}), Status.Ok)
+	testing.expect_value(t, app.pressed, 2)
+	testing.expect_value(t, app.claimed, 1)
+}
+
+@(test)
+test_dialog_button_answers_before_the_application :: proc(t: ^testing.T) {
+	app: Greedy
+	app.dialog = true
+	h, status := open(&app, render_greedy, width=480, height=360, render_overlays=render_greedy_dialog, on_key=greedy_key, check_stale=true)
+	if !testing.expect_value(t, status, Status.Ok) { return }
+	defer close(&h)
+
+	testing.expect_value(t, step(&h, Input{kind=.Key, key=.Return}), Status.Ok)
+	testing.expect_value(t, step(&h, Input{kind=.Key, key=.Space}), Status.Ok)
+	testing.expect_value(t, app.pressed, 2)
+	testing.expect_value(t, app.claimed, 0)
+}
