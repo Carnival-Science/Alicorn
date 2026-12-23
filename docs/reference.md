@@ -258,7 +258,7 @@ All callbacks execute on the application thread:
 | `on_initialize` | `proc(app: ^App, runtime: ^Runtime)` | Register themes and application resources after Runtime creation and before the first description. |
 | `on_start` | `proc(app: ^App, waker: ui.Application_Waker)` | Start app-owned producers, copying the borrowed thread-safe waker if needed. Runs before the initial description. |
 | `on_wake` | `proc(app: ^App, ctx: ui.Application_Context)` | Adopt every synchronized result that is ready and drain queued application-owned accessibility actions. One call can serve both. The host requests a root description after it returns unless `wake_update_policy=.Explicit`. |
-| `wake_update_policy` | `alicorn.Wake_Update_Policy` (default `.Invalidate_Root`) | `.Invalidate_Root` describes the root once after an ordinary `on_wake` returns. Wakes delivered before the next description share it, and an invalidation already pending is never overridden. Separately, each window keeps at most one wake queued, so requests made while one is queued share its `on_wake` call. The same policy applies after `on_scheduled_wake` and `on_dialog` return, and after `on_close_requested` returns `.Defer`. `.Explicit` describes only when a callback invalidates. `on_tick`, `on_drag`, `on_scroll` and pointer movement are always explicit. |
+| `wake_update_policy` | `alicorn.Wake_Update_Policy` (default `.Invalidate_Root`) | `.Invalidate_Root` describes the root once after an ordinary `on_wake` returns. Wakes delivered before the next description share it, and an invalidation already pending is never overridden. Separately, each window keeps at most one wake queued, so requests made while one is queued share its `on_wake` call. The same policy applies after `on_scheduled_wake` and `on_dialog` return, and after `on_close_requested` returns `.Defer`. `.Explicit` describes only when a callback invalidates. `on_tick`, `on_drag`, `on_scroll` and pointer movement are always explicit. Debug builds report a [wake loop](#wake-loop-report) once. |
 | `on_stop` | `proc(app: ^App)` | Stop and join every producer before returning; release shared result storage after joining. Release app-owned components here, exactly once. |
 
 `ui.wake(waker)` forwards to the existing host event request. The application
@@ -860,6 +860,19 @@ For an application that owns its event loop, see
 session, UI-thread event ingress, wake/deadline handling, resize/DPI, close
 contract, per-surface scheduler, synchronous clipboard, file-drop, and tick
 callbacks. This API does not provide a wxWidgets or native renderer adapter.
+
+## Wake loop report
+
+A debug build reports a possible wake loop once per window. It counts
+`on_wake` deliveries, at most 250 ms apart, that each caused one description
+which changed no node, layout, paint, semantics or GPU surface. It reports at
+256. A wake that shows a new result takes eight off the count, so streaming
+results do not reach it. It never throttles. Release builds leave it out;
+`-define:ALICORN_WAKE_LOOP_DIAGNOSTIC` turns it on or off.
+
+It can miss a loop whose output differs each time. It can name deliberate
+wakes that show nothing, such as progress for a hidden view; use
+`wake_update_policy=.Explicit` for those.
 
 ## Frame and invalidation
 

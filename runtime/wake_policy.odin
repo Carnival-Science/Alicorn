@@ -131,6 +131,7 @@ application_wake_deliver :: proc(
 	if rt == nil || on_wake == nil { return {} }
 	scope := cause_begin(rt, .Async_Wake, "application wake event")
 	defer cause_end(rt, scope)
+	when WAKE_LOOP_DIAGNOSTIC_ENABLED { wake_loop_observe(rt, wake_loop_now_ns()) }
 	rt.semantic_request_delivered_sequence = rt.semantic_request_sequence
 	on_wake(state, rt)
 	_ = application_wake_settle(rt, policy)

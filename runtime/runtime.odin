@@ -2443,6 +2443,7 @@ Runtime :: struct {
 	stale_probe: ^Stale_Description_Probe,
 	// See described_focus.odin.
 	described_focus: Described_Focus,
+	wake_loop: Wake_Loop_State,
 	semantic_tree_orders: map[Node_ID]u64,
 	// Adaptive alternatives retain their authored semantic descriptors outside
 	// the per-frame pending buffer so retained-only constraint selection can

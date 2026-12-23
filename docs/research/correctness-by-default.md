@@ -166,7 +166,7 @@ description. These did not when measured:
 | `on_tick` | every display frame |
 
 The first row is now covered by `wake_update_policy`. The other two rows stay
-explicit.
+explicit. Debug builds also report a wake loop (step 3 below).
 
 ## Recommendation
 
@@ -195,7 +195,7 @@ Correctness by default is a v0.3.0 release criterion, next to the
 
 | Criterion | State |
 | --- | --- |
-| Low-frequency callbacks update the screen without a manual call | In progress |
+| Low-frequency callbacks update the screen without a manual call | Done |
 | The stale check runs in tests and in the WebGPU host | Done |
 | Scratchpad runs on the automatic policies and returns to idle | In progress |
 | Reading focus while describing does not leave stale output | Done |

@@ -1023,6 +1023,11 @@ conservative and bounded:
 - `on_tick`, `on_drag`, `on_scroll` and pointer movement keep the explicit
   contract, and presentation-only deadlines (caret blink, tooltips, motion)
   never call the application or describe it.
+- A description may start background work only if it remembers having started
+  it. Otherwise each completion wakes the application, which describes, which
+  starts the work again. A debug build reports this once as a possible wake
+  loop, after about 256 wakes in quick succession that change nothing. It does
+  not slow or stop them.
 - Queued application-owned accessibility actions also reach `on_wake`, on the
   native, WebGPU, browser and plugin hosts and in TestUI. One call can serve a
   worker result and an action together. Drain the whole request queue: requests

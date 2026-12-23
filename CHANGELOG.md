@@ -32,6 +32,11 @@ changelogs.
   app whose timer only moves a GPU surface can pass `.Explicit`. The SDL3/WebGPU
   loop now describes these at once instead of at the next event.
 
+- **Debug builds report a wake loop.** When application wakes keep describing
+  a window and nothing changes, Alicorn says so once on standard error (the
+  console in a browser). It changes nothing else. See
+  [wake loop report](docs/reference.md#wake-loop-report).
+
 - **`Visual_Part_Visibility.Owner_Selected`** shows a part only while its owner
   is selected.
   It and `testui.Status.Stale_Description` are new enum cases, so a `switch`
