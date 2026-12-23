@@ -832,9 +832,7 @@ blend_validation_gradient_gpu_benchmark :: proc(
 	defer renderers.solid.runtime = previous_runtime
 
 	solid := make([dynamic]alicorn.Paint_Command, 0, BLEND_GRADIENT_BENCHMARK_SURFACES, allocator=context.temp_allocator)
-	defer delete(solid)
 	gradient := make([dynamic]alicorn.Paint_Command, 0, BLEND_GRADIENT_BENCHMARK_SURFACES, allocator=context.temp_allocator)
-	defer delete(gradient)
 	for i in 0..<BLEND_GRADIENT_BENCHMARK_SURFACES {
 		bounds := alicorn.Rect{f32(i%16)*4, f32(i/16)*4, 4, 4}
 		solid_command := horizontal
@@ -1225,7 +1223,6 @@ blend_validation_gradient_reference :: proc(
 	background := sdl3.FColor{}
 	expected: [BLEND_VALIDATION_SIZE*BLEND_VALIDATION_SIZE*4]u8
 	replay := make([]u8, len(pixels), allocator=context.temp_allocator)
-	defer delete(replay)
 
 	flat_surface :: proc(command: alicorn.Paint_Command) -> (result: alicorn.Paint_Command, ok: bool) {
 		surface, payload_ok := command.payload.(alicorn.Surface_Paint)
@@ -1358,7 +1355,6 @@ blend_validation_shape_readbacks :: proc(
 	destination := blend_validation_background(background)
 	display := [3]alicorn.Paint_Command{circle, arc, bezier}
 	replay := make([]u8, len(pixels), allocator=context.temp_allocator)
-	defer delete(replay)
 	for scale in ([4]f32{1, 1.25, 1.5, 2}) {
 		if !blend_validation_readback(renderers, target, download, display[:], scale, background, pixels) {
 			fmt.println("shape_readback_failed", "scale", scale, "SDL_error", sdl3.GetError())
@@ -1475,22 +1471,16 @@ blend_validation_stage_benchmarks :: proc(
 
 	solid_display := make([dynamic]alicorn.Paint_Command, 0, BLEND_STAGE_BENCHMARK_SURFACES,
 		allocator=context.temp_allocator)
-	defer delete(solid_display)
 	gradient_display := make([dynamic]alicorn.Paint_Command, 0, BLEND_STAGE_BENCHMARK_SURFACES,
 		allocator=context.temp_allocator)
-	defer delete(gradient_display)
 	circle_display := make([dynamic]alicorn.Paint_Command, 0, BLEND_STAGE_BENCHMARK_SURFACES,
 		allocator=context.temp_allocator)
-	defer delete(circle_display)
 	arc_display := make([dynamic]alicorn.Paint_Command, 0, BLEND_STAGE_BENCHMARK_SURFACES,
 		allocator=context.temp_allocator)
-	defer delete(arc_display)
 	bezier_display := make([dynamic]alicorn.Paint_Command, 0, BLEND_STAGE_BENCHMARK_SURFACES,
 		allocator=context.temp_allocator)
-	defer delete(bezier_display)
 	rectangle_display := make([dynamic]alicorn.Paint_Command, 0, BLEND_STAGE_BENCHMARK_SURFACES,
 		allocator=context.temp_allocator)
-	defer delete(rectangle_display)
 
 	gradient_base := horizontal
 	gradient_surface, gradient_payload_ok := gradient_base.payload.(alicorn.Surface_Paint)

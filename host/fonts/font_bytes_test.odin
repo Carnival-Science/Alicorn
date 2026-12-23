@@ -18,7 +18,7 @@ test_system_font :: proc() -> string {
 	} else when ODIN_OS == .Windows {
 		path = "C:/Windows/Fonts/segoeui.ttf"
 	} else when ODIN_OS == .Linux {
-		japanese, _ := linux_find_fallback({family="sans-serif", language="ja", codepoints=LINUX_JAPANESE_SAMPLE[:]})
+		japanese, _ := linux_find_fallback({family="sans-serif", language="ja", codepoints=LINUX_JAPANESE_SAMPLE[:]}, context.temp_allocator)
 		for candidate in ([]string{ui_fallback_font_path(), japanese}) {
 			if _, stable := stable_font_path(candidate, context.temp_allocator); stable { return candidate }
 		}
