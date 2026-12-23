@@ -98,6 +98,10 @@ changelogs.
 
 ### Changed
 
+- **Finding what is under the pointer is faster.** Nodes that cannot take the
+  pointer are skipped before their ancestors are checked, so the cost no longer
+  grows with nesting depth. What is hit does not change.
+
 - **Theme file colors show as written.** `#C3935B` in a theme file used to
   display as `#8B4A1B`, darker and more saturated, while `ui.rgb(0xC3935B)` was
   right. The theme compiler converted colors to linear light and nothing

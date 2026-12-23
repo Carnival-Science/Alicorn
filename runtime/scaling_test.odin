@@ -204,3 +204,28 @@ test_semantic_updates_are_linear_in_their_nodes :: proc(t: ^testing.T) {
 		return time.tick_since(start), len(snapshot.nodes) == count
 	}})
 }
+
+@(test)
+test_pointer_queries_are_linear_in_nesting_depth :: proc(t: ^testing.T) {
+	// Walking the ancestors of every node, rather than only those of nodes under
+	// the pointer that can take it, is quadratic in the depth.
+	expect_scaling(t, {"find what is under the pointer", 40, proc(count: int) -> (elapsed: time.Duration, ok: bool) {
+		rt := scaling_runtime()
+		defer destroy_runtime(&rt)
+		ui, build := begin_frame(&rt)
+		if !build { return }
+		container_begin(&ui, .Root, key="root", style=layout_style(.Column, grow=1))
+		button(&ui, "target", key="target", style=layout_style(.Row, height=20))
+		for i in 0..<count { container_begin(&ui, .Container, key=key_u64(u64(i)), style=layout_style(.Column, grow=1)) }
+		text(&ui, "content", key="content")
+		for _ in 0..<count { container_end(&ui) }
+		container_end(&ui)
+		end_frame(&ui)
+		target := modal_overlay_test_button(&rt, "target")
+		bounds := layout_node_finalized_geometry(&rt, target).bounds
+		hits := 0
+		start := time.tick_now()
+		for _ in 0..<50 { if hit_test(&rt, bounds.x+1, bounds.y+1) == target { hits += 1 } }
+		return time.tick_since(start), hits == 50 && len(rt.nodes) > count
+	}})
+}
