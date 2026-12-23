@@ -65,7 +65,7 @@ scrollbar_hit_test :: proc(rt: ^Runtime, x, y: f32) -> Scrollbar_Hit {
 	for i := len(rt.order)-1; i >= 0; i -= 1 {
 		id := rt.order[i]
 		node, ok := rt.nodes[id]
-		if !ok || !node_is_presentation_active(rt, id) || node.kind != .Scroll_Region ||
+		if !ok || node.kind != .Scroll_Region || !node_is_presentation_active(rt, id) ||
 			!node_is_in_modal_overlay(rt, id, modal_root) || !rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) ||
 			!rounded_clip_hit(rt, id, x, y, true) { continue }
 		if node.scrollbar_vertical_visible && rect_contains(layout_finalize_rect(node.scrollbar_vertical_track, rt.presentation_scale_x, rt.presentation_scale_y), x, y) {
@@ -210,7 +210,7 @@ hit_test :: proc(rt: ^Runtime, x, y: f32, include_reveal_targets := false) -> No
 	for i := len(rt.order)-1; i >= 0; i -= 1 {
 		rt.stats.hit_test_nodes_examined += 1
 		id := rt.order[i]
-		if node, ok := rt.nodes[id]; ok && node_is_presentation_active(rt, id) && node.kind == .Split_Handle &&
+		if node, ok := rt.nodes[id]; ok && node.kind == .Split_Handle && node_is_presentation_active(rt, id) &&
 			node_is_in_modal_overlay(rt, id, modal_root) &&
 			rect_contains(layout_node_finalized_geometry(rt, id).hit_bounds, x, y) &&
 			rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) && rounded_clip_hit(rt, id, x, y) {
@@ -220,23 +220,26 @@ hit_test :: proc(rt: ^Runtime, x, y: f32, include_reveal_targets := false) -> No
 	for i := len(rt.order)-1; i >= 0; i -= 1 {
 		rt.stats.hit_test_nodes_examined += 1
 		id := rt.order[i]
-		if node, ok := rt.nodes[id]; ok && node_is_presentation_active(rt, id) && !node.disabled &&
-			visual_part_hit_test_visible(rt, id, include_reveal_target=include_reveal_targets) &&
-			node_is_in_modal_overlay(rt, id, modal_root) &&
-			rect_contains(layout_node_finalized_geometry(rt, id).bounds, x, y) &&
-			rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) && rounded_clip_hit(rt, id, x, y) {
-			if node.kind == .Button || node.kind == .Checkbox || node.kind == .Slider || node.kind == .Text_Field ||
-			   (node.kind == .Custom_Surface && node.surface_interaction == .Pointer) ||
-			   (node.text_input_target && node.focusable) {
-				if shape, exists := rt.pointer_hit_shapes[id]; exists && shape == .Circle {
-					bounds := layout_node_finalized_geometry(rt, id).bounds
-					radius := min(bounds.w, bounds.h)*0.5
-					dx, dy := x-(bounds.x+bounds.w*0.5), y-(bounds.y+bounds.h*0.5)
-					if radius <= 0 || dx*dx+dy*dy > radius*radius { continue }
-				}
-				return id
-			}
+		node, ok := rt.nodes[id]
+		if !ok || node.disabled { continue }
+		interactive := node.kind == .Button || node.kind == .Checkbox || node.kind == .Slider || node.kind == .Text_Field ||
+		               (node.kind == .Custom_Surface && node.surface_interaction == .Pointer) ||
+		               (node.text_input_target && node.focusable)
+		if !interactive { continue }
+
+		// Reject misses before walking ancestors for visibility and clipping.
+		geometry := layout_node_finalized_geometry(rt, id)
+		if !rect_contains(geometry.bounds, x, y) || !rect_contains(geometry.clip, x, y) { continue }
+		if !node_is_presentation_active(rt, id) ||
+		   !visual_part_hit_test_visible(rt, id, include_reveal_target=include_reveal_targets) ||
+		   !node_is_in_modal_overlay(rt, id, modal_root) || !rounded_clip_hit(rt, id, x, y) { continue }
+		if shape, exists := rt.pointer_hit_shapes[id]; exists && shape == .Circle {
+			bounds := geometry.bounds
+			radius := min(bounds.w, bounds.h)*0.5
+			dx, dy := x-(bounds.x+bounds.w*0.5), y-(bounds.y+bounds.h*0.5)
+			if radius <= 0 || dx*dx+dy*dy > radius*radius { continue }
 		}
+		return id
 	}
 	// Background drop surfaces are hit-testable only during an active drag.
 	// Ordinary pointer hit testing remains restricted to interactive nodes,
