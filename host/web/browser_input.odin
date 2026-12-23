@@ -596,70 +596,67 @@ browser_input_route_key :: proc(input: ^Browser_Input, event: js.Event, control_
 		return key_status == .Ok && handled
 	}
 
-	is_tab := key_event.code == "Tab" && !key_event.control
-	if is_tab {
-		if alicorn.application_dispatch_overlay_key(rt, .Other, is_tab=true, reverse_tab=key_event.shift) { return true }
-	} else if alicorn.application_dispatch_overlay_key(
-		rt, browser_input_context_key(key_event.code), repeat=event.key.repeat,
-	) {
-		return true
-	}
-
 	owner := alicorn.focused_node(rt)
 	info, has_focus := alicorn.node_info(rt, owner)
-	text_input_focused := control_focused && has_focus && (info.kind == .Text_Field || info.text_input_target)
+	text_input_focused := control_focused && alicorn.application_text_input_owner(rt) != 0
 	composition_active := input.composition_active
 	if has_focus && info.kind == .Text_Field {
 		if interaction, ok := alicorn.text_field_interaction(rt, owner); ok {
 			composition_active = composition_active || interaction.composition_active
 		}
 	}
-	app_key, app_mapped := web_application_key(key_event, input.platform, menus_open=alicorn.context_menu_is_open(rt))
-	// One canonical Key_Event path: the resolver runs before Application_Key
-	// routing, and legacy scoped text preemption was already applied inside it
-	// for keys the application maps. A miss falls through to text editing.
 	app_event := web_key_event(
 		key_event, input.platform, text_input_focused, composition_active, event.key.repeat,
 	)
-	if app_mapped {
+	if app_key, mapped := web_application_key(key_event, input.platform, menus_open=alicorn.context_menu_is_open(rt)); mapped {
 		app_event.application_key = app_key
 		app_event.has_application_key = true
 	}
-	activates := key_event.code == "Enter" || key_event.code == "NumpadEnter" || key_event.code == "Space"
-	if control_focused || !activates {
-		if app_handled, key_status := alicorn.hosted_runtime_key_event(input.host, app_event);
-			key_status == .Ok && app_handled {
-			return true
-		}
-	}
-	if text_input_focused && !composition_active {
-		text_key, mapped := web_text_navigation_key(key_event, input.platform)
-		// With a text proxy, let the browser paste into it: that needs no
-		// clipboard permission.
-		if mapped && text_key.key == .Paste && (input.text_input_id != "" || input.mirror_active) { return false }
-		if mapped {
-			result, text_status := alicorn.hosted_runtime_text_key(input.host, text_key, composition_active)
-			if text_status == .Ok && result != .Unhandled { return true }
-		}
-	}
+	text_key, has_text_key := web_text_navigation_key(key_event, input.platform)
+	// The routing order is shared with the SDL3 host and testui; only the steps
+	// the browser owns are supplied here. Control+Tab is left to the browser.
+	return alicorn.application_route_key_down(rt, {
+		data=input,
+		offer=browser_input_offer_key,
+		text_key=browser_input_text_key,
+		tab=browser_input_tab,
+		control_unfocused=!control_focused,
+	}, {
+		key_event=app_event,
+		overlay_key=browser_input_context_key(key_event.code),
+		text_key=text_key,
+		has_text_key=has_text_key,
+	}) == .Handled
+}
 
-	if is_tab {
-		if alicorn.focus_traverse_would_wrap(rt, .Previous if key_event.shift else .Next) {
-			// Let the browser continue to the next control of the page.
-			browser_accessibility_leave(input.accessibility, key_event.shift)
-			return false
-		}
-		return alicorn.application_dispatch_tab_focus(rt, key_event.shift)
-	}
+@(private="file")
+browser_input_offer_key :: proc(data: rawptr, event: alicorn.Key_Event) -> alicorn.Key_Route_Result {
+	input := cast(^Browser_Input)data
+	handled, status := alicorn.hosted_runtime_key_event(input.host, event)
+	return .Handled if status == .Ok && handled else .Unhandled
+}
 
-	if !control_focused || !app_mapped ||
-	   (text_input_focused && !alicorn.application_key_can_preempt_text_field(app_key, composition_active)) { return false }
-	return alicorn.application_route_focused_control_key(rt, app_key, alicorn.Input_Modifiers{
-		shift=key_event.shift,
-		control=key_event.control,
-		alt=key_event.alt,
-		super=key_event.meta,
-	}, repeat=event.key.repeat)
+@(private="file")
+browser_input_text_key :: proc(data: rawptr, event: alicorn.Application_Text_Key_Event) -> alicorn.Key_Route_Result {
+	input := cast(^Browser_Input)data
+	// With a text proxy, let the browser paste into it: that needs no clipboard
+	// permission.
+	if event.key == .Paste && (input.text_input_id != "" || input.mirror_active) { return .Platform }
+	result, status := alicorn.hosted_runtime_text_key(input.host, event)
+	return .Handled if status == .Ok && result != .Unhandled else .Unhandled
+}
+
+@(private="file")
+browser_input_tab :: proc(data: rawptr, reverse: bool) -> alicorn.Key_Route_Result {
+	input := cast(^Browser_Input)data
+	rt, status := alicorn.hosted_runtime_borrow(input.host)
+	if status != .Ok { return .Failed }
+	if alicorn.focus_traverse_would_wrap(rt, .Previous if reverse else .Next) {
+		// Let the browser continue to the next control of the page.
+		browser_accessibility_leave(input.accessibility, reverse)
+		return .Platform
+	}
+	return .Handled if alicorn.application_dispatch_tab_focus(rt, reverse) else .Unhandled
 }
 
 // Observe document-level keyboard modality so a canvas that receives focus via

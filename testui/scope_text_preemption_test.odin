@@ -477,7 +477,7 @@ test_scope_generic_text_target_yield_and_composition :: proc(t: ^testing.T) {
 	events := app.scope_events
 	keys := app.text_keys
 	testing.expect(t, step(&h, Input{kind=.Key, key=.Right}) == .Ok && app.scope_events == events &&
-		app.text_keys == keys+1 && app.last_text_key.key == .Right,
+		app.text_keys == keys,
 		"active composition should keep a declared yield key with the generic text target")
 	testing.expect(t, step(&h, Input{kind=.Key, key=.Space}) == .Ok && app.scope_events == events &&
 		app.activations == 1,

@@ -8,6 +8,20 @@ changelogs.
 
 ### Fixed
 
+- **testui routes input in the hosts' order.** The SDL3 WebGPU host, the web
+  host and testui now share one routing order. A test that sends a physical key
+  gets the command or editing intent the SDL3 host would give it, `on_key` is
+  asked before a focused slider or scroll region, composition keeps its keys, and
+  a live drag owns the pointer. Tests that relied on the old order need updating.
+- **Typed text reaches a scope's `on_text_change`** in hosted applications, as
+  cut, paste and undo already did.
+- **A focused text owner's key is offered to scopes once.** The SDL3 host no
+  longer offers a key the text owner kept a second time. Declare it in
+  `text_preempt_keys` to take it.
+- **Web: select type-ahead and field submit work.** Typing now moves through an
+  open select, and Enter in a controlled text field reports `submitted`.
+- **A canceled composition reaches a suspended text target.**
+
 - **Focused buttons and checkboxes answer their own keys.** Inside a dialog, or
   whenever the keyboard focus ring shows, Enter and Space reach the control
   before a modal key scope or `on_key`. Applications can remove code that

@@ -82,84 +82,8 @@ text_key_event_from_sdl :: proc(
 	key: sdl3.Keycode,
 	modifiers: sdl3.Keymod,
 ) -> (event: alicorn.Application_Text_Key_Event, mapped: bool) {
-	word := text_word_modifier_from_sdl(modifiers)
-	line := text_line_modifier_from_sdl(modifiers)
-	document := text_document_modifier_from_sdl(modifiers)
-	switch key {
-	case sdl3.K_LEFT:
-		if line { event.key = .Line_Start }
-		else if word { event.key = .Word_Left }
-		else { event.key = .Left }
-	case sdl3.K_RIGHT:
-		if line { event.key = .Line_End }
-		else if word { event.key = .Word_Right }
-		else { event.key = .Right }
-	case sdl3.K_HOME: event.key = .Document_Start if document else .Home
-	case sdl3.K_END: event.key = .Document_End if document else .End
-	case sdl3.K_UP:
-		when ODIN_OS == .Darwin {
-			event.key = .Document_Start if document else .Up
-		} else { event.key = .Up }
-	case sdl3.K_DOWN:
-		when ODIN_OS == .Darwin {
-			event.key = .Document_End if document else .Down
-		} else { event.key = .Down }
-	case sdl3.K_PAGEUP: event.key = .Page_Up
-	case sdl3.K_PAGEDOWN: event.key = .Page_Down
-	case sdl3.K_BACKSPACE:
-		if line { event.key = .Delete_Line_Backward }
-		else if word { event.key = .Delete_Word_Backward }
-		else { event.key = .Backspace }
-	case sdl3.K_DELETE:
-		if line { event.key = .Delete_Line_Forward }
-		else if word { event.key = .Delete_Word_Forward }
-		else { event.key = .Delete }
-	case sdl3.K_TAB: event.key = .Tab
-	case sdl3.K_A, sdl3.K_C, sdl3.K_X, sdl3.K_V:
-		// Editing chords take the primary modifier alone. Ctrl+Alt is AltGr on
-		// many layouts, and shifted chords stay with the application.
-		if !text_primary_modifier_from_sdl(modifiers) ||
-		   input_modifier_is_set(modifiers, sdl3.KMOD_ALT) ||
-		   input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT) {
-			return {}, false
-		}
-		switch key {
-		case sdl3.K_A: event.key = .Select_All
-		case sdl3.K_C: event.key = .Copy
-		case sdl3.K_X: event.key = .Cut
-		case: event.key = .Paste
-		}
-	case sdl3.K_Z:
-		if !text_primary_modifier_from_sdl(modifiers) || input_modifier_is_set(modifiers, sdl3.KMOD_ALT) {
-			return {}, false
-		}
-		event.key = .Redo if input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT) else .Undo
-	case sdl3.K_Y:
-		when ODIN_OS == .Darwin {
-			return {}, false
-		} else {
-			if !input_modifier_is_set(modifiers, sdl3.KMOD_CTRL) ||
-			   input_modifier_is_set(modifiers, sdl3.KMOD_ALT) || input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT) {
-				return {}, false
-			}
-			event.key = .Redo
-		}
-	case sdl3.K_INSERT:
-		when ODIN_OS == .Darwin {
-			return {}, false
-		} else {
-			control := input_modifier_is_set(modifiers, sdl3.KMOD_CTRL)
-			shift := input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT)
-			if control == shift || input_modifier_is_set(modifiers, sdl3.KMOD_ALT) { return {}, false }
-			event.key = .Copy if control else .Paste
-		}
-	case: return {}, false
-	}
-	event.shift = input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT)
-	event.control = input_modifier_is_set(modifiers, sdl3.KMOD_CTRL)
-	event.alt = input_modifier_is_set(modifiers, sdl3.KMOD_ALT)
-	event.super = input_modifier_is_set(modifiers, sdl3.KMOD_GUI)
-	return event, true
+	spec, _ := key_spec_from_sdl(key)
+	return alicorn.application_text_key_from_spec(spec, pointer_modifiers_from_sdl(modifiers))
 }
 
 pointer_button_from_sdl :: proc(button: int, modifiers: alicorn.Input_Modifiers) -> int {
@@ -283,50 +207,14 @@ application_key_from_sdl :: proc(
 	modifiers: sdl3.Keymod,
 	text_input_focused := false,
 ) -> (mapped: alicorn.Application_Key, ok: bool) {
-	primary := text_primary_modifier_from_sdl(modifiers)
-	control := input_modifier_is_set(modifiers, sdl3.KMOD_CTRL)
-	shift := input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT)
-	if key == sdl3.K_TAB && control {
-		return .Tab_Previous if shift else .Tab_Next, true
-	}
+	spec, _ := key_spec_from_sdl(key)
+	// The keypad and the shifted plus key zoom like their main-row twins.
 	switch key {
-	case sdl3.K_ESCAPE: return .Escape, true
-	case sdl3.K_RETURN, sdl3.K_KP_ENTER: return .Return, true
-	case sdl3.K_SPACE: return .Toggle, true
-	case sdl3.K_F2: return .Workspace_Rename, true
-	case sdl3.K_F3: return .Find_Previous if shift else .Find_Next, true
-	case sdl3.K_F10:
-		if shift { return .Context_Menu, true }
-	case sdl3.K_LEFT: return .Left, true
-	case sdl3.K_RIGHT: return .Right, true
-	case sdl3.K_UP: return .Up, true
-	case sdl3.K_DOWN: return .Down, true
-	case sdl3.K_PAGEUP: return .Page_Up, true
-	case sdl3.K_PAGEDOWN: return .Page_Down, true
-	case sdl3.K_HOME: return .Home, true
-	case sdl3.K_END: return .End, true
-	case sdl3.K_1:
-		if !text_input_focused { return .Command_1, true }
-	case sdl3.K_2:
-		if !text_input_focused { return .Command_2, true }
-	case sdl3.K_3:
-		if !text_input_focused { return .Command_3, true }
-	case sdl3.K_O:
-		if primary { return .Open_Repository, true }
-	case sdl3.K_P:
-		if primary && shift { return .Open_Command_Palette, true }
-	case sdl3.K_F:
-		if primary { return .Workspace_Search if shift else .Find, true }
-		if !text_input_focused { return .Fit_Selection, true }
-	case sdl3.K_EQUALS, sdl3.K_PLUS, sdl3.K_KP_PLUS:
-		if primary { return .Zoom_In, true }
-	case sdl3.K_MINUS, sdl3.K_KP_MINUS:
-		if primary { return .Zoom_Out, true }
-	case sdl3.K_0, sdl3.K_KP_0:
-		if primary { return .Zoom_Reset, true }
-	case:
+	case sdl3.K_PLUS, sdl3.K_KP_PLUS: spec = .Equal
+	case sdl3.K_KP_MINUS: spec = .Minus
+	case sdl3.K_KP_0: spec = .Zero
 	}
-	return {}, false
+	return alicorn.application_key_from_spec(spec, pointer_modifiers_from_sdl(modifiers), text_input_focused)
 }
 
 scroll_event_from_sdl :: proc(wheel: sdl3.MouseWheelEvent, modifiers: alicorn.Input_Modifiers) -> alicorn.Scroll_Event {

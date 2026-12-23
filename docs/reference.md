@@ -494,7 +494,8 @@ button or checkbox, never choose from an open context menu or select, and never
 deliver Enter to a modal scope, so the key that opened a dialog cannot also
 accept it. A custom host passes the transition's `repeat` flag to
 `application_dispatch_overlay_key`, `application_dispatch_key`, and
-`application_route_focused_control_key`.
+`application_route_focused_control_key`. `application_route_key_down` applies
+the whole key order the SDL3 and web hosts use.
 
 For a key event, `event.modifiers` is the host-normalized `Input_Modifiers`
 snapshot from that key transition, so a scope can distinguish Right from

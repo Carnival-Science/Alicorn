@@ -161,6 +161,7 @@ Application_Text_Key_Proc :: alicorn.Application_Text_Key_Proc
 Application_Text_Change_Proc :: alicorn.Application_Text_Change_Proc
 Application_Text_Input_Proc :: alicorn.Application_Text_Input_Proc
 Application_Pointer_Proc :: alicorn.Application_Pointer_Proc
+Application_Drag_Proc :: alicorn.Hosted_Drag_Proc
 Application_Scroll_Capture_Proc :: alicorn.Application_Scroll_Capture_Proc
 Application_Scroll_Proc :: alicorn.Application_Scroll_Proc
 
@@ -221,6 +222,7 @@ Test_Handle :: struct($T: typeid) {
 	on_text_change: Application_Text_Change_Proc,
 	on_text_input: Application_Text_Input_Proc,
 	on_pointer: Application_Pointer_Proc,
+	on_drag: Application_Drag_Proc,
 	on_scroll_capture: Application_Scroll_Capture_Proc,
 	on_scroll: Application_Scroll_Proc,
 	on_wake: Application_Wake_Proc,
@@ -367,6 +369,8 @@ open :: proc(
 	// application again would change nothing, and fails the turn with
 	// Status.Stale_Description when it would. See stale_checks.odin.
 	check_stale := CHECK_STALE_DEFAULT,
+	// on_drag receives drag events as ui.run's callback does.
+	on_drag: Application_Drag_Proc = nil,
 ) -> (handle: Test_Handle(T), status: Status) {
 	if state == nil || (render == nil) == (build_application == nil) { return {}, .Invalid_Application }
 	if width <= 0 || height <= 0 || scale <= 0 || !alicorn.number_is_finite(scale) {
@@ -383,6 +387,7 @@ open :: proc(
 	handle.on_text_change = on_text_change
 	handle.on_text_input = on_text_input
 	handle.on_pointer = on_pointer
+	handle.on_drag = on_drag
 	handle.on_scroll_capture = on_scroll_capture
 	handle.on_scroll = on_scroll
 	handle.on_command = on_command
@@ -681,8 +686,16 @@ run_descriptions :: proc(
 	trace_sequence_before: u64 = 0,
 	semantic_revision_before: u64 = 0,
 ) -> Status {
+	turn_sync_text_input(handle)
 	status := run_description_passes(handle, input, key, pointer_target,
 		stats_before, trace_sequence_before, semantic_revision_before)
+	// A description can move focus too; its cancellation needs describing.
+	if status == .Ok && turn_sync_text_input(handle) {
+		descriptions := handle.last_turn.descriptions
+		status = run_description_passes(handle, input, key, pointer_target,
+			stats_before, trace_sequence_before, semantic_revision_before)
+		handle.last_turn.descriptions += descriptions
+	}
 	handle.turn_cause = {}
 	if turn_record_hard_errors(handle) { return .Hard_Error }
 	if status == .Ok && handle.check_stale { return turn_check_stale(handle, input) }
@@ -873,15 +886,26 @@ turn_cause_event :: proc(rt: ^alicorn.Runtime, sequence_before, cause_id: u64) -
 application_has_text_focus :: proc(handle: ^Test_Handle($T)) -> (focused, composing: bool) {
 	rt := handle.runtime
 	id := alicorn.focused_node(rt)
-	info, ok := alicorn.node_info(rt, id)
-	if !ok { return }
-	focused = info.kind == .Text_Field || alicorn.text_input_target_is_active(rt, id)
-	if info.kind == .Text_Field {
+	focused = id != 0 && alicorn.application_text_input_owner(rt) == id
+	if info, ok := alicorn.node_info(rt, id); ok && info.kind == .Text_Field {
 		interaction, interaction_ok := alicorn.text_field_interaction(rt, id)
 		composing = interaction_ok && interaction.composition_active
 	}
-	composing = composing || handle.application_composition_owner == id
+	composing = composing || (id != 0 && handle.application_composition_owner == id)
 	return
+}
+
+// turn_sync_text_input cancels an application composition whose owner lost text
+// input, as the SDL3 host does after every input.
+@(private)
+turn_sync_text_input :: proc(handle: ^Test_Handle($T)) -> bool {
+	owner := handle.application_composition_owner
+	if owner == 0 || owner == alicorn.application_text_input_owner(handle.runtime) { return false }
+	handle.application_composition_owner = 0
+	_, _ = alicorn.application_route_text_input(
+		handle.runtime, rawptr(handle.state), handle.on_text_change, handle.on_text_input, owner, .Cancel,
+	)
+	return true
 }
 
 map_application_key :: proc(key: Key) -> (mapped: alicorn.Application_Key, ok: bool) {
@@ -923,6 +947,81 @@ map_application_key :: proc(key: Key) -> (mapped: alicorn.Application_Key, ok: b
 		return {}, false
 	}
 	return {}, false
+}
+
+@(private)
+Testui_Key_Route :: struct($T: typeid) {
+	handle: ^Test_Handle(T),
+}
+
+// testui_route_key runs one key press through the hosts' shared routing order.
+@(private)
+testui_route_key :: proc(handle: ^Test_Handle($T), input: Input) {
+	rt := handle.runtime
+	text_focused, composing := application_has_text_focus(handle)
+	key_event := testui_key_event(handle, input, text_focused, composing)
+	// Physical keys map as the SDL3 host maps them. The remaining Key values
+	// name a command or an editing intent directly.
+	_, physical := testui_key_spec(input.key)
+	app_key, mapped := alicorn.application_key_from_spec(key_event.key, input.modifiers, text_focused)
+	if !physical { app_key, mapped = map_application_key(input.key) }
+	if mapped {
+		key_event.application_key = app_key
+		key_event.has_application_key = true
+	}
+	text_key: alicorn.Application_Text_Key_Event
+	has_text_key: bool
+	if physical {
+		text_key, has_text_key = alicorn.application_text_key_from_spec(key_event.key, input.modifiers)
+	} else {
+		text_key, has_text_key = application_text_key_event(input.key, input.modifiers)
+	}
+	route := Testui_Key_Route(T){handle}
+	_ = alicorn.application_route_key_down(rt, {
+		data=&route,
+		offer=proc(data: rawptr, event: alicorn.Key_Event) -> alicorn.Key_Route_Result {
+			handle := (cast(^Testui_Key_Route(T))data).handle
+			rt := handle.runtime
+			if len(handle.binding_state.table.bindings) > 0 {
+				result := alicorn.binding_state_resolve(&handle.binding_state, event, handle.now_ns)
+				if result.dispatched {
+					testui_dispatch_binding_command(handle, rt, result.command)
+					return .Handled
+				}
+				if result.consumed { return .Handled }
+			}
+			if !event.has_application_key { return .Unhandled }
+			handled := alicorn.application_dispatch_key(
+				rt, rawptr(handle.state), handle.on_key, event.application_key,
+				event.text_input_focused, event.composition_active,
+				modifiers=event.input_modifiers, repeat=event.repeat,
+			)
+			return .Handled if handled else .Unhandled
+		},
+		text_key=proc(data: rawptr, event: alicorn.Application_Text_Key_Event) -> alicorn.Key_Route_Result {
+			handle := (cast(^Testui_Key_Route(T))data).handle
+			result := alicorn.application_route_text_key(
+				handle.runtime, rawptr(handle.state), handle.on_text_key, handle.on_text_change, event,
+			)
+			return .Handled if result != .Unhandled else .Unhandled
+		},
+		cancel_composition=proc(data: rawptr) -> alicorn.Key_Route_Result {
+			handle := (cast(^Testui_Key_Route(T))data).handle
+			_ = alicorn.binding_state_cancel(&handle.binding_state)
+			_, _ = alicorn.application_route_text_input(
+				handle.runtime, rawptr(handle.state), handle.on_text_change, handle.on_text_input,
+				alicorn.focused_node(handle.runtime), .Cancel,
+			)
+			handle.application_composition_owner = 0
+			return .Handled
+		},
+		keeps_control_tab=true,
+	}, {
+		key_event=key_event,
+		overlay_key=map_context_menu_key(input.key),
+		text_key=text_key,
+		has_text_key=has_text_key,
+	})
 }
 
 map_context_menu_key :: proc(key: Key) -> alicorn.Context_Menu_Key {
@@ -1021,190 +1120,56 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 	handle.last_binding_command = {}
 	#partial switch input.kind {
 	case .Key:
-		context_key := map_context_menu_key(input.key)
-		if alicorn.application_dispatch_overlay_key(
-			rt,
-			context_key,
-			is_tab=input.key == .Tab,
-			reverse_tab=input.modifiers.shift,
-			repeat=input.repeat,
-		) {
-			// Alicorn's Select and context-menu overlays own input first.
-		} else {
-			text_focused, composing := application_has_text_focus(handle)
-			binding_consumed := false
-			if len(handle.binding_state.table.bindings) > 0 {
-				key_event := testui_key_event(handle, input, text_focused, composing)
-				result := alicorn.binding_state_resolve(&handle.binding_state, key_event, handle.now_ns)
-				if result.dispatched {
-					testui_dispatch_binding_command(handle, rt, result.command)
-					binding_consumed = true
-				} else if result.consumed {
-					binding_consumed = true
-				}
-			}
-			if binding_consumed {
-				// The binding resolver owns this transition.
-			} else if input.key == .Tab {
-				_ = alicorn.binding_state_cancel(&handle.binding_state)
-				if input.modifiers.control {
-					_ = alicorn.application_dispatch_tab_navigation(
-						rt, rawptr(handle.state), handle.on_key, true, input.modifiers.shift,
-					)
-				} else {
-					text_event := alicorn.Application_Text_Key_Event{
-						key=.Tab,
-						shift=input.modifiers.shift,
-						control=input.modifiers.control,
-						alt=input.modifiers.alt,
-						super=input.modifiers.super,
-					}
-					if !alicorn.application_dispatch_text_key(rt, rawptr(handle.state), handle.on_text_key, text_event) {
-						_ = alicorn.application_dispatch_tab_focus(rt, input.modifiers.shift)
-					}
-				}
-			} else {
-			text_focused, composing := application_has_text_focus(handle)
-			app_key, mapped := map_application_key(input.key)
-			if input.key == .Return && input.modifiers.shift && text_focused {
-				app_key, mapped = .Find_Previous, true
-			}
-			handled := false
-			application_key_offered := false
-			if text_focused && mapped {
-				application_key_offered = true
-				handled = alicorn.application_dispatch_key(
-					rt, rawptr(handle.state), handle.on_key, app_key, true, composing,
-					modifiers=input.modifiers, repeat=input.repeat,
-				)
-			}
-			if !handled {
-				if text_event, text_key := application_text_key_event(input.key, input.modifiers); text_key {
-					handled = alicorn.application_dispatch_text_key(
-						rt, rawptr(handle.state), handle.on_text_key, text_event,
-					)
-				}
-			}
-			if !handled && input.key == .Return {
-				if node, found := rt.nodes[rt.focused]; found && node.kind == .Text_Field {
-					modified := input.modifiers.shift || input.modifiers.control ||
-						input.modifiers.alt || input.modifiers.super
-					if !input.repeat && !modified && !composing && !node.composition.active {
-						handled = alicorn.text_field_request_submit(rt, node.id)
-					}
-				}
-			}
-			if !handled && text_focused {
-				if node, found := rt.nodes[rt.focused]; found && node.kind == .Text_Field {
-					if text_event, mapped := application_text_key_event(input.key, input.modifiers); mapped {
-						result, change := alicorn.application_route_text_field_key(rt, node.id, text_event)
-						if result == .Edit {
-							alicorn.application_dispatch_text_change(rt, rawptr(handle.state), handle.on_text_change, change)
-							handled = true
-						} else {
-							handled = result == .Navigation
-						}
-					}
-				}
-			}
-			if !handled && input.key == .Escape && composing {
-				if node, found := rt.nodes[rt.focused]; found && node.kind == .Text_Field {
-					handled = alicorn.cancel_text_composition(rt, node.id, "Escape canceled headless text composition")
-				} else if handle.application_composition_owner == rt.focused {
-					handled = alicorn.application_dispatch_text_input(
-						rt, rawptr(handle.state), handle.on_text_input, handle.application_composition_owner,
-						alicorn.Application_Text_Input_Event{kind=.Cancel}, require_live_target=false,
-					)
-					handle.application_composition_owner = 0
-				}
-			}
-			// The SDL3 and web hosts ask the application about Enter and Space
-			// before the focused control. A dialog's or keyboard-focused button has
-			// already answered by then, inside that same call.
-			if !handled && !text_focused && mapped && (app_key == .Return || app_key == .Toggle) {
-				application_key_offered = true
-				handled = alicorn.application_dispatch_key(
-					rt, rawptr(handle.state), handle.on_key, app_key, modifiers=input.modifiers, repeat=input.repeat,
-				)
-			}
-			// Other keys reach a focused control first, then the application.
-			if !handled && !text_focused && mapped {
-				handled = alicorn.application_route_focused_control_key(rt, app_key, input.modifiers, repeat=input.repeat)
-			}
-			if !handled && mapped && !application_key_offered {
-				handled = alicorn.application_dispatch_key(
-					rt, rawptr(handle.state), handle.on_key, app_key, modifiers=input.modifiers, repeat=input.repeat,
-				)
-			}
-			}
-		}
+		testui_route_key(handle, input)
 	case .Text_Commit:
 		_ = alicorn.binding_state_cancel(&handle.binding_state)
-		if alicorn.select_typeahead(rt, input.text) { break }
 		id := alicorn.focused_node(rt)
-		info, found := alicorn.node_info(rt, id)
-		if !found { return .No_Focused_Element }
-		if info.kind == .Text_Field {
-			change := alicorn.process_text_input(rt, id, input.text)
-			alicorn.application_dispatch_text_change(rt, rawptr(handle.state), handle.on_text_change, change)
-		} else if alicorn.text_input_target_is_active(rt, id) {
-			if !alicorn.application_dispatch_text_input(rt, rawptr(handle.state), handle.on_text_input, id,
-				alicorn.Application_Text_Input_Event{kind=.Commit, text=input.text}) { return .Unsupported_Input }
-			handle.application_composition_owner = 0
-		} else {
-			return .Unsupported_Input
-		}
+		if id == 0 { return .No_Focused_Element }
+		found, _ := alicorn.application_route_text_input(
+			rt, rawptr(handle.state), handle.on_text_change, handle.on_text_input, id, .Commit, input.text,
+		)
+		if !found { return .Unsupported_Input }
+		handle.application_composition_owner = 0
 	case .Text_Preedit:
 		_ = alicorn.binding_state_cancel(&handle.binding_state)
 		id := alicorn.focused_node(rt)
-		info, found := alicorn.node_info(rt, id)
-		if !found { return .No_Focused_Element }
-		if info.kind == .Text_Field {
-			if !alicorn.process_text_editing(rt, id, input.text, input.composition_start_char, input.composition_length_char) {
-				return .Unsupported_Input
-			}
-		} else if alicorn.text_input_target_is_active(rt, id) {
-			event := alicorn.Application_Text_Input_Event{
-				kind=.Preedit,
-				text=input.text,
-				selection_start_byte=input.selection_start_byte,
-				selection_end_byte=input.selection_end_byte,
-			}
-			if len(input.text) == 0 { event.kind = .Cancel }
-			if !alicorn.application_dispatch_text_input(rt, rawptr(handle.state), handle.on_text_input, id, event) {
-				return .Unsupported_Input
-			}
-			handle.application_composition_owner = id if event.kind == .Preedit else 0
-		} else {
-			return .Unsupported_Input
+		info, exists := alicorn.node_info(rt, id)
+		if !exists { return .No_Focused_Element }
+		// Hosts report a character selection; explicit byte offsets still win.
+		bytes: Maybe([2]int)
+		if input.selection_start_byte != 0 || input.selection_end_byte != 0 {
+			bytes = [2]int{input.selection_start_byte, input.selection_end_byte}
+		}
+		found, applied := alicorn.application_route_text_input(
+			rt, rawptr(handle.state), handle.on_text_change, handle.on_text_input, id, .Preedit,
+			input.text, input.composition_start_char, input.composition_length_char, bytes,
+		)
+		if !found || !applied { return .Unsupported_Input }
+		if info.kind != .Text_Field {
+			handle.application_composition_owner = id if len(input.text) > 0 else 0
 		}
 	case .Text_Cancel:
 		_ = alicorn.binding_state_cancel(&handle.binding_state)
 		id := alicorn.focused_node(rt)
-		info, found := alicorn.node_info(rt, id)
-		if found && info.kind == .Text_Field {
-			_ = alicorn.cancel_text_composition(rt, id, "headless text composition canceled")
-		} else {
-			owner := handle.application_composition_owner
-			if owner == 0 && found && alicorn.text_input_target_is_active(rt, id) { owner = id }
-			if owner == 0 { return .Unsupported_Input }
-			if !alicorn.application_dispatch_text_input(rt, rawptr(handle.state), handle.on_text_input, owner,
-				alicorn.Application_Text_Input_Event{kind=.Cancel}, require_live_target=false) { return .Unsupported_Input }
-			handle.application_composition_owner = 0
+		info, exists := alicorn.node_info(rt, id)
+		if !(exists && info.kind == .Text_Field) {
+			if handle.application_composition_owner != 0 { id = handle.application_composition_owner }
+			else if !alicorn.text_input_target_is_active(rt, id) { return .Unsupported_Input }
 		}
+		found, _ := alicorn.application_route_text_input(
+			rt, rawptr(handle.state), handle.on_text_change, handle.on_text_input, id, .Cancel,
+		)
+		if !found { return .Unsupported_Input }
+		handle.application_composition_owner = 0
 	case .Pointer:
 		if input.pointer.kind == .Down {
 			_ = alicorn.binding_state_cancel(&handle.binding_state)
 		}
 		event := input.pointer
 		event.timestamp_ns = handle.now_ns
-		pointer_target = alicorn.process_pointer(rt, event)
-		event.target_key = alicorn.key_string("")
-		if key, ok := alicorn.node_identity_key(rt, pointer_target); ok { event.target_key = key }
-		if !alicorn.context_menu_pointer_consumed(rt) {
-			_ = alicorn.application_dispatch_pointer(rt, rawptr(handle.state), handle.on_pointer, event, pointer_target)
-		}
-		_ = alicorn.text_menu_offer_pointer(rt, event, pointer_target)
+		pointer_target = alicorn.application_route_pointer(
+			rt, rawptr(handle.state), handle.on_pointer, handle.on_drag, event,
+		)
 	case .Scroll:
 		event := input.scroll
 		_ = alicorn.application_dispatch_scroll(rt, rawptr(handle.state), event, handle.on_scroll_capture, handle.on_scroll)
@@ -1497,14 +1462,14 @@ click :: proc(handle: ^Test_Handle($T), element: ^Element) -> Status {
 	x := element.bounds.x + element.bounds.w*0.5
 	y := element.bounds.y + element.bounds.h*0.5
 	if alicorn.hit_test(handle.runtime, x, y) != element.visual_node { return .Not_Hit_Testable }
-	status := step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Down, x=x, y=y, button=alicorn.POINTER_BUTTON_PRIMARY}})
+	status := step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Down, x=x, y=y, button=alicorn.POINTER_BUTTON_PRIMARY, click_count=1}})
 	// A stale press still settled, so the gesture continues to its release.
 	pressed := status
 	if status != .Ok && status != .Stale_Description {
 		_ = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Cancel}})
 		return status
 	}
-	status = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Up, x=x, y=y, button=alicorn.POINTER_BUTTON_PRIMARY}})
+	status = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Up, x=x, y=y, button=alicorn.POINTER_BUTTON_PRIMARY, click_count=1}})
 	if status != .Ok && status != .Stale_Description {
 		_ = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Cancel}})
 	}
@@ -1513,13 +1478,13 @@ click :: proc(handle: ^Test_Handle($T), element: ^Element) -> Status {
 
 click_at :: proc(handle: ^Test_Handle($T), x, y: f32, button := alicorn.POINTER_BUTTON_PRIMARY) -> Status {
 	if handle == nil || handle.runtime == nil { return .Invalid_Application }
-	status := step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Down, x=x, y=y, button=button}})
+	status := step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Down, x=x, y=y, button=button, click_count=1}})
 	pressed := status
 	if status != .Ok && status != .Stale_Description {
 		_ = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Cancel}})
 		return status
 	}
-	status = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Up, x=x, y=y, button=button}})
+	status = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Up, x=x, y=y, button=button, click_count=1}})
 	if status != .Ok && status != .Stale_Description {
 		_ = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Cancel}})
 	}

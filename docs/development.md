@@ -575,6 +575,11 @@ known quality issue.
 - Keep app state in the app; do not make retained nodes own arbitrary pointers.
 - Preserve explicit invalidation and stable logical keys.
 - Keep SDL and GPU handles inside the native host.
+- Input dispatch parity is a standing regression objective: a passing testui test
+  must not hide behavior the hosts do differently. The routing order lives in
+  `runtime/input_routing.odin` and is called by the SDL3 host, the web host and
+  testui. Change it there, never in one caller, and add the case to
+  `testui/dispatch_parity_test.odin`.
 - Run the headless checks for runtime/API changes; run a native smoke on the
   target platform for host, input, text, or rendering changes.
 - Work that should be linear needs a scaling test. `runtime/scaling_test.odin`

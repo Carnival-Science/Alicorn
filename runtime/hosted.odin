@@ -88,16 +88,11 @@ Hosted_Key_Event :: struct {
 
 Hosted_Key_Proc :: proc(state: rawptr, rt: ^Runtime, focused_owner: Node_ID, event: Hosted_Key_Event) -> bool
 
-Hosted_Text_Input_Kind :: enum { Commit, Preedit, Cancel }
+Hosted_Text_Input_Kind :: Application_Text_Input_Event_Kind
 
 // Text input passed to an application-owned text target uses UTF-8 byte
 // offsets. The host converts its native character offsets at the boundary.
-Hosted_Text_Input_Event :: struct {
-	kind: Hosted_Text_Input_Kind,
-	text: string,
-	selection_start_byte: int,
-	selection_end_byte: int,
-}
+Hosted_Text_Input_Event :: Application_Text_Input_Event
 
 Hosted_Text_Input_Proc :: proc(
 	state: rawptr,
@@ -1176,33 +1171,7 @@ hosted_runtime_pointer :: proc(host: ^Hosted_Runtime, event: Pointer_Event) -> (
 		}
 	}
 	cause := pointer_cause_begin(rt, dispatched_event.kind)
-	captured_split_move := false
-	if dispatched_event.kind == .Move {
-		if captured, found := rt.nodes[rt.captured_node]; found && captured != nil && captured.kind == .Split_Handle {
-			captured_split_move = true
-		}
-	}
-	target = process_pointer(rt, dispatched_event)
-	if key, ok := node_identity_key(rt, target); ok { dispatched_event.target_key = key }
-	// Match native/sdl_gpu's arbitration exactly: a captured split keeps its
-	// application callback, a live drag consumes the event, and an open context
-	// menu owns pointer input. interaction_scope_dispatch_pointer runs inside
-	// application_dispatch_pointer, so hosted pointer input reaches the same
-	// scopes and callbacks in the same order as the reference host.
-	drag_event_dispatched := false
-	if drag_event, pending := drag_event_take(rt); pending {
-		drag_event_dispatched = true
-		if state.on_drag != nil { state.on_drag(state.app_state, rt, drag_event) }
-	}
-	drag_consumed := drag_event_dispatched || drag_is_active(rt)
-	blocked_by_context_menu := context_menu_pointer_consumed(rt)
-	blocked_by_drag := drag_consumed && !captured_split_move &&
-		interaction_pointer_capture_owner(rt) == 0 && !interaction_pointer_capture_pending(rt)
-	callback_available := state.on_pointer != nil || interaction_scope_has_input(rt)
-	if callback_available && !blocked_by_context_menu && !blocked_by_drag {
-		_ = application_dispatch_pointer(rt, state.app_state, state.on_pointer, dispatched_event, target)
-	}
-	_ = text_menu_offer_pointer(rt, dispatched_event, target)
+	target = application_route_pointer(rt, state.app_state, state.on_pointer, state.on_drag, dispatched_event)
 	cause_end(rt, cause)
 	return target, .Ok
 }
@@ -1423,15 +1392,9 @@ hosted_runtime_scroll :: proc(host: ^Hosted_Runtime, event: Scroll_Event) -> (ha
 		dispatched_event.y -= state.content_inset_top
 	}
 	cause := cause_begin(&state.runtime, .Scroll, "hosted scroll event")
-	if state.on_scroll_capture != nil {
-		target := scroll_region_hit_test(&state.runtime, dispatched_event.x, dispatched_event.y)
-		if target != 0 { handled = state.on_scroll_capture(state.app_state, &state.runtime, dispatched_event, target) }
-	}
-	if !handled { handled = process_scroll(&state.runtime, dispatched_event) }
-	if !handled && state.on_scroll != nil {
-		state.on_scroll(state.app_state, &state.runtime, dispatched_event)
-		handled = true
-	}
+	handled = application_dispatch_scroll(
+		&state.runtime, state.app_state, dispatched_event, state.on_scroll_capture, state.on_scroll,
+	)
 	cause_end(&state.runtime, cause)
 	return handled, .Ok
 }
@@ -1499,38 +1462,13 @@ hosted_runtime_text_input :: proc(
 	rt := &state.runtime
 	target_owner := owner
 	if target_owner == 0 { target_owner = focused_node(rt) }
-	info, found := node_info(rt, target_owner)
-	if !found { return .Invalid_Target }
 	text_cause := cause_begin(rt, .Text_Input, "hosted native text input")
-	if info.kind == .Text_Field {
-		switch kind {
-		case .Commit:
-			change := process_text_input(rt, target_owner, text)
-			if state.on_text_change != nil { state.on_text_change(state.app_state, rt, change) }
-			text_change_destroy(rt, &change)
-		case .Preedit:
-			_ = process_text_editing(rt, target_owner, text, selection_start_character, selection_length_characters)
-		case .Cancel:
-			_ = cancel_text_composition(rt, target_owner, "hosted native text composition canceled")
-		}
-	} else if text_input_target_is_active(rt, target_owner) && state.on_text_input != nil {
-		start_byte := utf8_character_index_to_byte_offset(text, selection_start_character)
-		end_character := selection_start_character + max(selection_length_characters, 0)
-		end_byte := utf8_character_index_to_byte_offset(text, end_character)
-		event := Hosted_Text_Input_Event{
-			kind=kind,
-			text=text,
-			selection_start_byte=start_byte,
-			selection_end_byte=end_byte,
-		}
-		state.on_text_input(state.app_state, rt, target_owner, event)
-		invalidate_root(rt, "hosted application text input")
-	} else {
-		cause_end(rt, text_cause)
-		return .Invalid_Target
-	}
+	found, _ := application_route_text_input(
+		rt, state.app_state, state.on_text_change, state.on_text_input, target_owner,
+		kind, text, selection_start_character, selection_length_characters,
+	)
 	cause_end(rt, text_cause)
-	return .Ok
+	return .Ok if found else .Invalid_Target
 }
 
 hosted_runtime_focus_changed :: proc(host: ^Hosted_Runtime, focused: bool, focus_visible := false) -> Hosted_Runtime_Status {
@@ -1655,26 +1593,9 @@ hosted_runtime_text_key :: proc(
 	state, access_status := hosted_runtime_get_state(host)
 	if access_status != .Ok { return .Unhandled, access_status }
 	if composition_active { return .Unhandled, .Ok }
-	if application_dispatch_text_key(
-		&state.runtime,
-		state.app_state,
-		state.on_text_key,
-		event,
-	) {
-		#partial switch event.key {
-		case .Backspace, .Delete, .Delete_Word_Backward, .Delete_Word_Forward,
-		     .Delete_Line_Backward, .Delete_Line_Forward, .Cut, .Paste, .Undo, .Redo:
-			return .Edit, .Ok
-		case:
-			return .Navigation, .Ok
-		}
-	}
-	owner := focused_node(&state.runtime)
-	route_result, change := application_route_text_field_key(&state.runtime, owner, event)
-	result = route_result
-	if route_result == .Edit {
-		application_dispatch_text_change(&state.runtime, state.app_state, state.on_text_change, change)
-	}
+	result = application_route_text_key(
+		&state.runtime, state.app_state, state.on_text_key, state.on_text_change, event,
+	)
 	return result, .Ok
 }
 

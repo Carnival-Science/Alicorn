@@ -12,16 +12,7 @@ sdl3_webgpu_application_text_owner :: proc(application: ^SDL3_WebGPU_Application
 	if application == nil || !application.text_input.window_focused { return 0 }
 	rt, status := alicorn.hosted_runtime_borrow(&application.hosted)
 	if status != .Ok { return 0 }
-	owner := alicorn.focused_node(rt)
-	info, found := alicorn.node_info(rt, owner)
-	if !found || !info.active || !info.focusable || info.disabled ||
-		alicorn.text_input_target_is_suspended(rt, owner) {
-		return 0
-	}
-	if info.kind == .Text_Field || info.text_input_target || alicorn.select_wants_text_input(rt) {
-		return owner
-	}
-	return 0
+	return alicorn.application_text_input_owner(rt)
 }
 
 @(private)
@@ -105,6 +96,74 @@ sdl3_webgpu_application_cancel_composition :: proc(
 	return sdl3.ClearComposition(application.window)
 }
 
+@(private="file")
+SDL3_Key_Route :: struct {
+	application: ^SDL3_WebGPU_Application,
+	rt: ^alicorn.Runtime,
+	event: sdl3.KeyboardEvent,
+	owner: alicorn.Node_ID,
+}
+
+@(private="file")
+sdl3_route_cancel_composition :: proc(data: rawptr) -> alicorn.Key_Route_Result {
+	route := cast(^SDL3_Key_Route)data
+	if !sdl3_webgpu_application_cancel_composition(route.application, route.owner) { return .Failed }
+	return .Handled
+}
+
+@(private="file")
+sdl3_route_shortcuts :: proc(data: rawptr) -> alicorn.Key_Route_Result {
+	route := cast(^SDL3_Key_Route)data
+	application, event := route.application, route.event
+
+	// Integrated-titlebar menu navigation: bare Alt, Alt+first letter, and
+	// menu-mode arrows/Escape are consumed before application key routing,
+	// matching the SDL_GPU host. A bare Alt press is held until release so
+	// Alt+Space stays with Windows.
+	if host_menus.native_menu_adapter_handle_keydown(
+		&application.menu_adapter, int(event.key), event.mod,
+	) {
+		return .Handled
+	}
+	// Native menu accelerators are matched before application key routing, in
+	// the same order as the SDL_GPU host. A held accelerator is consumed without
+	// dispatching a second command.
+	if host_menus.menu_service_try_shortcut(
+		&application.menu_service,
+		route.rt,
+		rune(event.key),
+		menu_modifiers_from_sdl(event.mod),
+		event.repeat,
+	) {
+		return .Handled
+	}
+	// Host diagnostics sit exactly where native/sdl_gpu places them: after menu
+	// accelerators and before application key routing. F10 toggles the
+	// performance HUD and is consumed; F11/F12 are host effects that do not
+	// consume the key, so the application still receives them.
+	if application.diagnostics != nil &&
+	   sdl3_diagnostics_key(application.diagnostics, event.key, event.mod, event.repeat) {
+		return .Handled
+	}
+	return .Unhandled
+}
+
+@(private="file")
+sdl3_route_offer_key :: proc(data: rawptr, event: alicorn.Key_Event) -> alicorn.Key_Route_Result {
+	route := cast(^SDL3_Key_Route)data
+	handled, status := alicorn.hosted_runtime_key_event(&route.application.hosted, event)
+	if status != .Ok { return .Failed }
+	return .Handled if handled else .Unhandled
+}
+
+@(private="file")
+sdl3_route_text_key :: proc(data: rawptr, event: alicorn.Application_Text_Key_Event) -> alicorn.Key_Route_Result {
+	route := cast(^SDL3_Key_Route)data
+	result, status := alicorn.hosted_runtime_text_key(&route.application.hosted, event)
+	if status != .Ok { return .Failed }
+	return .Handled if result != .Unhandled else .Unhandled
+}
+
 @(private)
 sdl3_webgpu_application_key_down :: proc(
 	application: ^SDL3_WebGPU_Application,
@@ -116,126 +175,33 @@ sdl3_webgpu_application_key_down :: proc(
 	owner := alicorn.focused_node(rt)
 	text_focused := sdl3_webgpu_application_text_owner(application) == owner && owner != 0
 	composition_active := sdl3_webgpu_application_text_composition_active(application, owner)
-	if event.key == sdl3.K_ESCAPE && composition_active {
-		if !sdl3_webgpu_application_cancel_composition(application, owner) { return .Failure }
-		return .Handled
-	}
 
-	overlay_handled := alicorn.application_dispatch_overlay_key(
-		rt,
-		context_menu_key_from_sdl(event.key),
-		is_tab=event.key == sdl3.K_TAB,
-		reverse_tab=input_modifier_is_set(event.mod, sdl3.KMOD_SHIFT),
-		repeat=event.repeat,
-	)
-	if overlay_handled {
-		if !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
-		return .Handled
-	}
-
-	// Integrated-titlebar menu navigation: bare Alt, Alt+first letter, and
-	// menu-mode arrows/Escape are consumed before application key routing,
-	// matching the SDL_GPU host. A bare Alt press is held until release so
-	// Alt+Space stays with Windows.
-	if !composition_active &&
-	   host_menus.native_menu_adapter_handle_keydown(
-		   &application.menu_adapter, int(event.key), event.mod,
-	   ) {
-		if !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
-		return .Handled
-	}
-
-	// Native menu accelerators are matched before application key routing, in
-	// the same order as the SDL_GPU host. Active IME composition keeps its keys;
-	// a held accelerator is consumed without dispatching a second command.
-	if !composition_active &&
-	   host_menus.menu_service_try_shortcut(
-		   &application.menu_service,
-		   rt,
-		   rune(event.key),
-		   menu_modifiers_from_sdl(event.mod),
-		   event.repeat,
-	   ) {
-		if !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
-		return .Handled
-	}
-
-	// Host diagnostics sit exactly where native/sdl_gpu places them: after menu
-	// accelerators and before application key routing. F10 toggles the
-	// performance HUD and is consumed; F11/F12 are host effects that do not
-	// consume the key, so the application still receives them.
-	if !composition_active && application.diagnostics != nil &&
-	   sdl3_diagnostics_key(application.diagnostics, event.key, event.mod, event.repeat) {
-		if !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
-		return .Handled
-	}
-
-	// Control+Tab is application navigation and remains consumed when an app
-	// chooses not to bind document cycling. Every key-down below uses the one
-	// Key_Event contract so bindings see keys outside the Application_Key
-	// vocabulary; a binding miss falls through to the existing routing.
-	control_tab := event.key == sdl3.K_TAB && input_modifier_is_set(event.mod, sdl3.KMOD_CTRL)
+	// Every key-down uses the one Key_Event contract so bindings see keys
+	// outside the Application_Key vocabulary.
 	key_event := key_event_from_sdl(event, text_focused, composition_active)
 	if key, mapped := application_key_from_sdl(event.key, event.mod, text_focused); mapped {
 		key_event = key_event_with_application_key(key_event, key)
 	}
+	text_event, has_text_key := text_key_event_from_sdl(event.key, event.mod)
 
-	key_handled, key_status := alicorn.hosted_runtime_key_event(&application.hosted, key_event)
-	if key_status != .Ok { return .Failure }
-	if key_handled {
-		if !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
-		return .Handled
-	}
-	if control_tab {
-		if !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
-		return .Handled
-	}
-
-	if text_focused && !composition_active {
-		if text_event, mapped := text_key_event_from_sdl(event.key, event.mod); mapped {
-			result, key_status := alicorn.hosted_runtime_text_key(
-				&application.hosted,
-				text_event,
-				composition_active,
-			)
-			if key_status != .Ok { return .Failure }
-			if result != .Unhandled {
-				if !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
-				return .Handled
-			}
-		}
-	}
-
-	if event.key == sdl3.K_TAB {
-		direction := alicorn.Focus_Direction.Next
-		if input_modifier_is_set(event.mod, sdl3.KMOD_SHIFT) { direction = .Previous }
-		focused, focus_status := alicorn.hosted_runtime_focus_traverse(&application.hosted, direction)
-		if focus_status != .Ok { return .Failure }
-		if focused != 0 {
-			if !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
-			return .Handled
-		}
-	}
-
-	if key, mapped := focused_control_key_from_sdl(event.key); mapped {
-		handled := alicorn.application_route_focused_control_key(
-			rt, key, pointer_modifiers_from_sdl(event.mod), repeat=event.repeat,
-		)
-		if handled { return .Handled }
-	}
-	if event.key == sdl3.K_RETURN || event.key == sdl3.K_KP_ENTER {
-		if event.repeat || input_modifier_is_set(event.mod, sdl3.KMOD_SHIFT|sdl3.KMOD_CTRL|sdl3.KMOD_ALT|sdl3.KMOD_GUI) || composition_active {
-			return .Ignored
-		}
-		if owner != 0 {
-			if info, ok := alicorn.node_info(rt, owner); ok && info.kind == .Text_Field &&
-				alicorn.text_field_request_submit(rt, owner) {
-				return .Handled
-			}
-		}
-	}
-	if !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
-	return .Ignored
+	// The order lives in runtime/input_routing.odin, shared with the web host
+	// and testui.
+	route := SDL3_Key_Route{application, rt, event, owner}
+	result := alicorn.application_route_key_down(rt, {
+		data=&route,
+		offer=sdl3_route_offer_key,
+		text_key=sdl3_route_text_key,
+		cancel_composition=sdl3_route_cancel_composition,
+		shortcuts=sdl3_route_shortcuts,
+		keeps_control_tab=true,
+	}, {
+		key_event=key_event,
+		overlay_key=context_menu_key_from_sdl(event.key),
+		text_key=text_event,
+		has_text_key=has_text_key,
+	})
+	if result == .Failed || !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
+	return .Handled if result == .Handled else .Ignored
 }
 
 @(private)
@@ -246,12 +212,6 @@ sdl3_webgpu_application_text_input :: proc(
 	if event.text == nil || !application.text_input.active || application.text_input.owner == 0 { return .Ignored }
 	text := string(event.text)
 	_ = alicorn.hosted_runtime_binding_cancel(&application.hosted)
-	rt, status := alicorn.hosted_runtime_borrow(&application.hosted)
-	if status != .Ok { return .Failure }
-	if alicorn.select_wants_text_input(rt) && alicorn.select_typeahead(rt, text) {
-		application.text_input.composition_owner = 0
-		return .Handled
-	}
 	input_status := alicorn.hosted_runtime_text_input(
 		&application.hosted,
 		application.text_input.owner,

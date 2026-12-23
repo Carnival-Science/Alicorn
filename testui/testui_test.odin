@@ -471,6 +471,12 @@ test_generic_text_target_receives_commit_preedit_and_escape_cancel :: proc(t: ^t
 	testing.expect(t, step(&h, Input{kind=.Text_Commit, text="hello"}) == .Ok &&
 		app.last_event.kind == .Commit && app.last_event.text == "hello" && app.last_owner == owner,
 		"committed text should reach the application's generic text-input callback")
+	testing.expect(t, step(&h, Input{kind=.Key, key=.Backspace}) == .Ok &&
+		app.last_key_event.key == .Backspace && app.last_owner == owner,
+		"Backspace should reach the editor callback as a logical text-editing key")
+	testing.expect(t, step(&h, Input{kind=.Key, key=.Word_Left, modifiers={control=true, shift=true}}) == .Ok &&
+		app.last_key_event.key == .Word_Left && app.last_key_event.control && app.last_key_event.shift,
+		"word navigation and modifiers should be directly simulatable without OS scancodes")
 	testing.expect(t, step(&h, Input{
 		kind=.Text_Preedit,
 		text="かな",
@@ -479,12 +485,6 @@ test_generic_text_target_receives_commit_preedit_and_escape_cancel :: proc(t: ^t
 	}) == .Ok && app.last_event.kind == .Preedit && app.last_event.selection_start_byte == 3 &&
 		app.last_event.selection_end_byte == 6,
 		"preedit should preserve UTF-8 byte selection offsets for an application-owned editor")
-	testing.expect(t, step(&h, Input{kind=.Key, key=.Backspace}) == .Ok &&
-		app.last_key_event.key == .Backspace && app.last_owner == owner,
-		"Backspace should reach the editor callback as a logical text-editing key")
-	testing.expect(t, step(&h, Input{kind=.Key, key=.Word_Left, modifiers={control=true, shift=true}}) == .Ok &&
-		app.last_key_event.key == .Word_Left && app.last_key_event.control && app.last_key_event.shift,
-		"word navigation and modifiers should be directly simulatable without OS scancodes")
 	testing.expect(t, step(&h, Input{kind=.Key, key=.Escape}) == .Ok &&
 		app.last_event.kind == .Cancel && app.last_owner == owner && app.event_count == 3 &&
 		app.key_event_count == 2,

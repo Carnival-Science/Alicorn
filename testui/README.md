@@ -184,7 +184,12 @@ as the native host without creating an SDL window or GPU device. Supplying both
   events reach the same application text-input callback as the native host;
   preedit selection offsets are UTF-8 byte offsets. The text-change and
   text-input callbacks borrow their strings for that callback; clone data the
-  application retains.
+  application retains. A preedit may give its selection as characters
+  (`composition_start_char`, `composition_length_char`), as an input method does.
+- A `Key` that names a physical key is translated with its modifiers as the SDL3
+  host translates it: the primary modifier with `.A` is Select All, and `.F2` is
+  `.Workspace_Rename`. `Key` values such as `.Word_Left` or `.Paste` name an
+  intent directly. Pass `on_drag` to `open` to receive drag events.
 - `advance_time` advances the harness's monotonic virtual clock explicitly
   and ticks retained motion once. No real sleep or automatic time advancement
   occurs. `last_turn` and `last_turn_diagnostic` explain bounded-turn failures.
@@ -371,9 +376,10 @@ The helper requires a debug build with `ALICORN_INVALIDATION_FRONTIER` enabled
 ## Guarantee boundary
 
 The harness uses Alicorn's standard runtime, bundled fonts, semantic queries,
-layout, and shared host-independent input-routing decisions. Pointer input is
-logical window input, so it exercises hit testing and clipping; it does not
-model an OS device driver.
+layout, and the input-routing order of the SDL3 and web hosts
+(`runtime/input_routing.odin`). Pointer input is logical window input, so it
+exercises hit testing and clipping; it does not model an OS device driver, window
+focus, host chrome, or native menu accelerators.
 
 It does not create SDL, a GPU device, or a platform accessibility bridge. It
 cannot verify rendered pixels, shaders/backdrop effects, native menus/dialogs,
