@@ -10,10 +10,13 @@ native_route_focused_control_key :: proc(
 	rt: ^alicorn.Runtime,
 	key: sdl3.Keycode,
 	mod: sdl3.Keymod = {},
+	repeat := false,
 ) -> bool {
 	key_action, mapped := sdl_host.focused_control_key_from_sdl(key)
 	if !mapped { return false }
-	return alicorn.application_route_focused_control_key(rt, key_action, sdl_host.pointer_modifiers_from_sdl(mod))
+	return alicorn.application_route_focused_control_key(
+		rt, key_action, sdl_host.pointer_modifiers_from_sdl(mod), repeat=repeat,
+	)
 }
 
 pointer_modifiers_from_sdl :: proc(mod: sdl3.Keymod) -> alicorn.Input_Modifiers {

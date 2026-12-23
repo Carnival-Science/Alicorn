@@ -527,6 +527,7 @@ pump_events :: proc(
 			context_menu_handled := alicorn.application_dispatch_overlay_key(
 				rt, context_key, is_tab=event.key.key == sdl3.K_TAB,
 				reverse_tab=native_text_modifier(event.key.mod, sdl3.KMOD_SHIFT),
+				repeat=event.key.repeat,
 			)
 			drag_cancelled := false
 			if !context_menu_handled && event.key.key == sdl3.K_ESCAPE && alicorn.drag_is_active(rt) {
@@ -641,7 +642,7 @@ pump_events :: proc(
 					if mapped && alicorn.application_dispatch_key(
 						rt, application.state, application.on_key, application_key,
 						text_input_focused=true, composition_active=composition_active,
-						modifiers=pointer_modifiers_from_sdl(event.key.mod),
+						modifiers=pointer_modifiers_from_sdl(event.key.mod), repeat=event.key.repeat,
 					) {
 						runtime_key_handled = true
 					}
@@ -694,7 +695,7 @@ pump_events :: proc(
 				)
 			}
 			if !runtime_key_handled {
-				runtime_key_handled = native_route_focused_control_key(rt, event.key.key, event.key.mod)
+				runtime_key_handled = native_route_focused_control_key(rt, event.key.key, event.key.mod, event.key.repeat)
 			}
 			if !runtime_key_handled && event.key.key == sdl3.K_ESCAPE {
 				if alicorn.cancel_text_composition(rt, rt.focused, "Escape canceled text composition") {

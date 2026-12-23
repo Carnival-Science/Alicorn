@@ -474,6 +474,19 @@ focused scopes; otherwise, keyboard input follows the focused node's ancestor
 chain and pointer input follows the hit target's ancestor chain. Native text
 composition keeps priority for keys listed in `composition_yield_keys`.
 
+One exception protects ordinary controls inside a modal scope. When a button
+within the scope's owner has keyboard focus, unmodified Enter and Space press it
+and the scope receives neither. Space toggles a focused checkbox the same way.
+Scopes that are not modal keep these keys, because a composite component owns
+the controls it contains.
+
+A held Enter or Space presses a control once. Key repeats never press a focused
+button or checkbox, never choose from an open context menu or select, and never
+deliver Enter to a modal scope, so the key that opened a dialog cannot also
+accept it. A custom host passes the transition's `repeat` flag to
+`application_dispatch_overlay_key`, `application_dispatch_key`, and
+`application_route_focused_control_key`.
+
 For a key event, `event.modifiers` is the host-normalized `Input_Modifiers`
 snapshot from that key transition, so a scope can distinguish Right from
 Shift+Right. The flags use the same physical-key vocabulary as

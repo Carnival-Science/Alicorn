@@ -1329,7 +1329,7 @@ hosted_application_key_handled :: proc(
 		if event.text_input_focused {
 			if interaction_scope_dispatch_key(
 				&state.runtime, key, event.composition_active,
-				text_input_focused=true, modifiers=event.modifiers,
+				text_input_focused=true, modifiers=event.modifiers, repeat=event.repeat,
 			) {
 				return true
 			}
@@ -1337,7 +1337,7 @@ hosted_application_key_handled :: proc(
 				return false
 			}
 		} else if interaction_scope_dispatch_key(
-			&state.runtime, key, event.composition_active, modifiers=event.modifiers,
+			&state.runtime, key, event.composition_active, modifiers=event.modifiers, repeat=event.repeat,
 		) {
 			return true
 		}

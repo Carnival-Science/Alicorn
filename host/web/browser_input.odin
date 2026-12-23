@@ -599,7 +599,9 @@ browser_input_route_key :: proc(input: ^Browser_Input, event: js.Event, control_
 	is_tab := key_event.code == "Tab" && !key_event.control
 	if is_tab {
 		if alicorn.application_dispatch_overlay_key(rt, .Other, is_tab=true, reverse_tab=key_event.shift) { return true }
-	} else if alicorn.application_dispatch_overlay_key(rt, browser_input_context_key(key_event.code)) {
+	} else if alicorn.application_dispatch_overlay_key(
+		rt, browser_input_context_key(key_event.code), repeat=event.key.repeat,
+	) {
 		return true
 	}
 
@@ -657,7 +659,7 @@ browser_input_route_key :: proc(input: ^Browser_Input, event: js.Event, control_
 		control=key_event.control,
 		alt=key_event.alt,
 		super=key_event.meta,
-	})
+	}, repeat=event.key.repeat)
 }
 
 // Observe document-level keyboard modality so a canvas that receives focus via

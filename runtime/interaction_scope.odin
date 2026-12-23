@@ -421,7 +421,16 @@ interaction_scope_dispatch_key :: proc(
 	composition_active := false,
 	text_input_focused := false,
 	modifiers: Input_Modifiers = {},
+	repeat := false,
 ) -> bool {
+	activation := (key == .Return || key == .Toggle) && !composition_active && !text_input_focused
+	target: Node_ID
+	if activation {
+		target, _ = focused_activation_target(rt, .Enter if key == .Return else .Space)
+	}
+	// A held key presses a control once. The repeats go nowhere, so they cannot
+	// accept whatever the first press opened.
+	if repeat && target != 0 { return true }
 	// Word and line movement belong to a built-in field's editing even when a
 	// scope preempts the unmodified key.
 	if text_input_focused && (modifiers.control || modifiers.alt || modifiers.super) &&
@@ -430,6 +439,17 @@ interaction_scope_dispatch_key :: proc(
 	}
 	owner, found := interaction_scope_for_key(rt, key, composition_active, text_input_focused)
 	if !found { return false }
+	for scope in rt.interaction_scopes {
+		if scope.owner != owner || !scope.options.modal { continue }
+		// A modal scope receives its keys wherever focus is, but a focused
+		// button inside it still answers its own Enter and Space. A component
+		// that is not modal keeps them: it owns the controls it contains.
+		if target != 0 && modifiers == {} && node_is_within(rt, target, owner) {
+			return activate_focused(rt, .Enter if key == .Return else .Space)
+		}
+		if repeat && key == .Return { return true }
+		break
+	}
 	append(&rt.interaction_events, Interaction_Event_Record{
 		owner=owner,
 		event=Interaction_Event{kind=.Key, key=key, modifiers=modifiers},

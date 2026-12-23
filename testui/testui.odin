@@ -1027,6 +1027,7 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 			context_key,
 			is_tab=input.key == .Tab,
 			reverse_tab=input.modifiers.shift,
+			repeat=input.repeat,
 		) {
 			// Alicorn's Select and context-menu overlays own input first.
 		} else {
@@ -1074,7 +1075,7 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 				application_key_offered = true
 				handled = alicorn.application_dispatch_key(
 					rt, rawptr(handle.state), handle.on_key, app_key, true, composing,
-					modifiers=input.modifiers,
+					modifiers=input.modifiers, repeat=input.repeat,
 				)
 			}
 			if !handled {
@@ -1120,11 +1121,11 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 			// Native routing offers focused controls first when no text input
 			// owner has focus. Only then does the application see the key.
 			if !handled && !text_focused && mapped {
-				handled = alicorn.application_route_focused_control_key(rt, app_key, input.modifiers)
+				handled = alicorn.application_route_focused_control_key(rt, app_key, input.modifiers, repeat=input.repeat)
 			}
 			if !handled && mapped && !application_key_offered {
 				handled = alicorn.application_dispatch_key(
-					rt, rawptr(handle.state), handle.on_key, app_key, modifiers=input.modifiers,
+					rt, rawptr(handle.state), handle.on_key, app_key, modifiers=input.modifiers, repeat=input.repeat,
 				)
 			}
 			}

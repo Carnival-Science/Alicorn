@@ -475,18 +475,26 @@ focus_traverse_would_wrap :: proc(rt: ^Runtime, direction: Focus_Direction) -> b
 	return true
 }
 
+// focused_activation_target is the focused control that this key would press,
+// if there is one.
+@(private)
+focused_activation_target :: proc(rt: ^Runtime, key: Activation_Key) -> (id: Node_ID, found: bool) {
+	node, ok := rt.nodes[rt.focused]
+	if !ok { return }
+	can_activate := node.kind == .Button || (node.kind == .Checkbox && key == .Space)
+	if !node_is_presentation_active(rt, rt.focused) || !node.focusable || node.disabled ||
+		!node_is_in_modal_overlay(rt, rt.focused, modal_overlay_root(rt)) || !can_activate {
+		return
+	}
+	return rt.focused, true
+}
+
 // activate_focused feeds a keyboard activation through the same retained
 // contract used by pointer-up. Enter activates buttons; Space activates both
 // buttons and checkboxes, matching the usual checkbox keyboard convention.
 activate_focused :: proc(rt: ^Runtime, key: Activation_Key) -> bool {
-	id := rt.focused
-	node, ok := rt.nodes[id]
+	id, ok := focused_activation_target(rt, key)
 	if !ok { return false }
-	can_activate := node.kind == .Button || (node.kind == .Checkbox && key == .Space)
-	if !node_is_presentation_active(rt, id) || !node.focusable || node.disabled ||
-		!node_is_in_modal_overlay(rt, id, modal_overlay_root(rt)) || !can_activate {
-		return false
-	}
 	focus_indicator_set(rt, true)
 	rt.activation_sequence += 1
 	rt.activation_node = id

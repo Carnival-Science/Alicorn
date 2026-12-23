@@ -126,6 +126,7 @@ sdl3_webgpu_application_key_down :: proc(
 		context_menu_key_from_sdl(event.key),
 		is_tab=event.key == sdl3.K_TAB,
 		reverse_tab=input_modifier_is_set(event.mod, sdl3.KMOD_SHIFT),
+		repeat=event.repeat,
 	)
 	if overlay_handled {
 		if !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
@@ -218,7 +219,7 @@ sdl3_webgpu_application_key_down :: proc(
 
 	if key, mapped := focused_control_key_from_sdl(event.key); mapped {
 		handled := alicorn.application_route_focused_control_key(
-			rt, key, pointer_modifiers_from_sdl(event.mod),
+			rt, key, pointer_modifiers_from_sdl(event.mod), repeat=event.repeat,
 		)
 		if handled { return .Handled }
 	}

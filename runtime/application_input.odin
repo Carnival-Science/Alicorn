@@ -182,16 +182,17 @@ application_dispatch_key :: proc(
 	text_input_focused := false,
 	composition_active := false,
 	modifiers: Input_Modifiers = {},
+	repeat := false,
 ) -> bool {
 	if rt == nil { return false }
 	if text_input_focused {
 		if interaction_scope_dispatch_key(
-			rt, key, composition_active, text_input_focused=true, modifiers=modifiers,
+			rt, key, composition_active, text_input_focused=true, modifiers=modifiers, repeat=repeat,
 		) {
 			return true
 		}
 		if !application_key_can_preempt_text_field(key, composition_active) { return false }
-	} else if interaction_scope_dispatch_key(rt, key, composition_active, modifiers=modifiers) {
+	} else if interaction_scope_dispatch_key(rt, key, composition_active, modifiers=modifiers, repeat=repeat) {
 		return true
 	}
 	if callback == nil || !callback(state, rt, key) {
@@ -241,8 +242,14 @@ application_dispatch_overlay_key :: proc(
 	key: Context_Menu_Key,
 	is_tab := false,
 	reverse_tab := false,
+	repeat := false,
 ) -> bool {
 	if rt == nil { return false }
+	// Holding the key that opened a menu or listbox must not choose from it.
+	if repeat && key == .Activate &&
+	   (select_open_owned(rt, &rt.select) || context_menu_input_active(rt)) {
+		return true
+	}
 	if is_tab && select_wants_text_input(rt) {
 		return select_handle_tab(rt, reverse_tab)
 	}
@@ -323,11 +330,12 @@ application_route_focused_control_key :: proc(
 	rt: ^Runtime,
 	key: Application_Key,
 	modifiers: Input_Modifiers = {},
+	repeat := false,
 ) -> bool {
 	// Give retained component scopes first refusal before default behavior on
 	// focused controls. A focusable virtual list is also a Scroll_Region, but
 	// its owning component may use the same arrows for roving selection.
-	if interaction_scope_dispatch_key(rt, key, modifiers=modifiers) { return true }
+	if interaction_scope_dispatch_key(rt, key, modifiers=modifiers, repeat=repeat) { return true }
 	if focused_scroll_region_key(rt, key) { return true }
 	#partial switch key {
 	case .Toggle: return activate_focused(rt, .Space)

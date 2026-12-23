@@ -6,6 +6,16 @@ changelogs.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A focused button answers its own Enter and Space in a modal key scope.** A
+  picker or dialog scope that registers `.Return` or `.Toggle` no longer takes
+  those keys from a focused button inside it, so applications can remove their
+  own forwarding through `alicorn.activate_focused`.
+- **Holding Enter or Space presses a control once.** Repeats no longer press
+  buttons or checkboxes, choose menu items, or reach a modal scope as Enter. See
+  [scoped component input](docs/reference.md#scoped-component-input).
+
 ### Added
 
 - **Modal overlays manage their own focus.** Closing one returns focus to the
