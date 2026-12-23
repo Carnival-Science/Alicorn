@@ -335,6 +335,44 @@ transient runtime state. Programmatic replacements use
 lower-level `text_field` and host edit callback remain available when that
 fits the application better.
 
+### Make describing safe to repeat
+
+Alicorn may describe your interface at any time: after a click, a wake, a resize
+or a diagnostic check. Describing it twice without a state change must give the
+same result and start no extra work.
+
+Wrong: this starts a request on every description. Each result wakes the
+application, which describes again and starts another request, so it never idles.
+
+```odin
+render :: proc(app: ^App, ctx: ^ui.UI) {
+	request_symbols(app, app.document) // reads the backend every time
+	symbol_list(app, ctx)
+}
+```
+
+Right: remember what was asked for, and ask again only when the inputs change.
+Record it before the request, so that a failure is not retried forever.
+
+```odin
+render :: proc(app: ^App, ctx: ^ui.UI) {
+	wanted := Symbols_Key{app.document, app.document_revision}
+	if app.symbols_requested != wanted {
+		app.symbols_requested = wanted
+		request_symbols(app, app.document)
+	}
+	symbol_list(app, ctx)
+}
+```
+
+Starting the work from the event that needs it, such as opening the panel, is
+simpler when there is one such event.
+
+The [stale description check](application-mutation-diagnostics.md#stale-description-check)
+describes a settled screen again and reports what changed. To catch repeated
+work, count the requests in a test and assert that a second description adds
+none.
+
 ## Load application fonts and images
 
 Load app-owned fonts in `Application.on_initialize`. It runs after Alicorn

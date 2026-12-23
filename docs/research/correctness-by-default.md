@@ -180,6 +180,27 @@ description. These do not:
 5. **Then describe `.Explicit` as an optimization** for applications whose wakes
    mostly change nothing.
 
+## Acceptance for v0.3.0
+
+Correctness by default is a v0.3.0 release criterion, next to the
+[WebGPU migration](../webgpu-migration.md):
+
+> Write ordinary Odin code and change your application state. Alicorn keeps the
+> interface current, reuses unchanged work and diagnoses stale output during
+> development.
+
+| Criterion | State |
+| --- | --- |
+| Low-frequency callbacks update the screen without a manual call | In progress |
+| The stale check runs in tests and in the WebGPU host | Done |
+| Scratchpad runs on the automatic policies and returns to idle | In progress |
+| Reading focus or geometry while describing does not leave stale output | Under investigation |
+| Scroll, drag and tick policies are measured and documented | Not started |
+
+Track progress in Scratchpad with four numbers: remaining manual invalidation
+calls, stale updates, redundant descriptions, and application CPU time with idle
+activity.
+
 ## Not covered
 
 - The browser and plugin hosts have no sampled check. The SDL3/WebGPU host has

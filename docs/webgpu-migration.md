@@ -115,7 +115,7 @@ diagnostic capture that names the adapter.
 | 4. Desktop acceptance | In progress | [#211](https://github.com/Carnival-Science/Alicorn/issues/211) |
 | 5. Remove SDL_GPU | Not started | [#212](https://github.com/Carnival-Science/Alicorn/issues/212) |
 | 6. Browser maturity | In progress: other engines, physical input methods, clipboard prompts, screen readers | [#210](https://github.com/Carnival-Science/Alicorn/issues/210) |
-| 7. Release readiness | In progress | v0.3.0 |
+| 7. Release readiness | In progress | v0.3.0, together with [correctness by default](research/correctness-by-default.md#acceptance-for-v030) |
 
 ## Rules the renderer must keep
 
