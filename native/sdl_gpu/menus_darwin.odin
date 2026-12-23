@@ -33,9 +33,9 @@ Darwin_Menu_Binding :: struct {
 darwin_active_menu: ^Native_Menu_Runtime
 
 darwin_menu_string :: proc(value: string) -> ^NS.String {
-	utf8, err := strings.clone_to_cstring(value, context.temp_allocator)
+	utf8, err := strings.clone_to_cstring(value, context.allocator)
 	if err != nil { return nil }
-	defer delete(utf8, context.temp_allocator)
+	defer delete(utf8, context.allocator)
 	return Foundation.String_initWithCString_encoding(
 		NS.alloc(NS.String), utf8, Foundation.StringEncoding(Foundation.UTF8StringEncoding),
 	)
@@ -91,7 +91,7 @@ darwin_menu_key_string :: proc(key: rune) -> string {
 	normalized := key
 	if normalized >= 'A' && normalized <= 'Z' { normalized += 'a' - 'A' }
 	bytes, length := utf8.encode_rune(normalized)
-	key_string, err := strings.clone_from_bytes(bytes[:length], context.temp_allocator)
+	key_string, err := strings.clone_from_bytes(bytes[:length], context.allocator)
 	if err != nil { return "" }
 	return key_string
 }
@@ -120,7 +120,9 @@ darwin_menu_refresh_accelerators :: proc(state: ^Darwin_Menu_State) -> bool {
 			native_item := NS.Menu_itemAtIndex(binding.menu, NS.Integer(binding.start_index+i))
 			if native_item == nil { ok = false; continue }
 			title := darwin_menu_string(description.label)
-			key := darwin_menu_string(darwin_menu_key_string(description.shortcut.key))
+			key_text := darwin_menu_key_string(description.shortcut.key)
+			key := darwin_menu_string(key_text)
+			delete(key_text, context.allocator)
 			if title == nil || key == nil {
 				if title != nil { darwin_objc_release(cast(^NS.Object)title) }
 				if key != nil { darwin_objc_release(cast(^NS.Object)key) }
@@ -221,6 +223,7 @@ darwin_menu_build_items :: proc(state: ^Darwin_Menu_State, menu: ^NS.Menu, items
 				key,
 				darwin_menu_shortcut_mask(description.shortcut.modifiers),
 			)
+			delete(key, context.allocator)
 			if item == nil { return false }
 			NS.MenuItem_setTag(item, NS.Integer(u32(description.command)))
 			NS.MenuItem_setEnabled(item, description.state.enabled)

@@ -85,8 +85,9 @@ native_run_application :: proc(
 	if width <= 0 { width = 960 }
 	height := application.height
 	if height <= 0 { height = 640 }
-	title_cstring, title_err := strings.clone_to_cstring(title, context.temp_allocator)
+	title_cstring, title_err := strings.clone_to_cstring(title, context.allocator)
 	if title_err != nil { fail("application title allocation failed") }
+	defer delete(title_cstring, context.allocator)
 	if !native_accessibility_prepare_platform() { fail("native accessibility platform preparation failed") }
 	// Windows requires AccessKit's subclassing adapter to be installed before
 	// the HWND is first shown or focused. run_application_loop builds the initial

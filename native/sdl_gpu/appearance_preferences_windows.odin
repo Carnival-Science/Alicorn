@@ -186,8 +186,9 @@ winrt_appearance_monitor_init :: proc(state: ^Win32_Appearance_State) -> bool {
 		return false
 	}
 
-	class_name := win.utf8_to_utf16("Windows.UI.ViewManagement.UISettings", context.temp_allocator)
+	class_name := win.utf8_to_utf16("Windows.UI.ViewManagement.UISettings", context.allocator)
 	if len(class_name) == 0 { return false }
+	defer delete(class_name, context.allocator)
 	class_id: rawptr
 	if !win.SUCCEEDED(WindowsCreateString(&class_name[0], u32(len(class_name)), &class_id)) { return false }
 	defer _ = WindowsDeleteString(class_id)

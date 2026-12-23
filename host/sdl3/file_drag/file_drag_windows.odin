@@ -387,8 +387,12 @@ WIN32_I_DROP_SOURCE_VTABLE: Win32_IDropSource_VTable = {
 // mock-consumer fixture, so the OLE contract is tested without entering
 // DoDragDrop.
 windows_file_drag_object_create :: proc(path: string) -> (^Win32_File_Drag_Object, bool) {
-	wide := win.utf8_to_utf16(path, context.temp_allocator)
-	if len(wide) == 0 || strings.contains_rune(path, 0) { return nil, false }
+	wide := win.utf8_to_utf16(path, context.allocator)
+	if len(wide) == 0 || strings.contains_rune(path, 0) {
+		delete(wide, context.allocator)
+		return nil, false
+	}
+	defer delete(wide, context.allocator)
 	object := cast(^Win32_File_Drag_Object)(win.CoTaskMemAlloc(win.SIZE_T(size_of(Win32_File_Drag_Object))))
 	if object == nil { return nil, false }
 	path_wide := cast([^]u16)(win.CoTaskMemAlloc(win.SIZE_T((len(wide)+1)*size_of(u16))))

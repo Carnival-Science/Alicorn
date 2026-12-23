@@ -6,6 +6,7 @@
 package alicorn_host_fonts
 
 import "core:log"
+import "core:mem"
 import "core:os"
 import "core:strings"
 import "core:testing"
@@ -382,8 +383,10 @@ test_per_need_rejects_a_bitmap_color_face :: proc(t: ^testing.T) {
 		"a bitmap color face must be passed over, not drawn from its placeholders")
 }
 
-test_find_serif :: proc(query: Fallback_Query) -> (string, int) {
-	if len(query.codepoints) == 2 && query.codepoints[0] == 'ŋ' && query.codepoints[1] == 'n' { return TEST_SERIF_FONT, 0 }
+test_find_serif :: proc(query: Fallback_Query, allocator: mem.Allocator) -> (string, int) {
+	if len(query.codepoints) == 2 && query.codepoints[0] == 'ŋ' && query.codepoints[1] == 'n' {
+		return strings.clone(TEST_SERIF_FONT, allocator), 0
+	}
 	return "", 0
 }
 

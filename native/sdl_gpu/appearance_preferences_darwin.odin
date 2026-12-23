@@ -50,9 +50,9 @@ darwin_appearance_service_request_refresh :: proc(service: ^Darwin_Appearance_Se
 }
 
 darwin_appearance_selector :: proc(value: string) -> NS.SEL {
-	utf8, err := strings.clone_to_cstring(value, context.temp_allocator)
+	utf8, err := strings.clone_to_cstring(value, context.allocator)
 	if err != nil { return nil }
-	defer delete(utf8, context.temp_allocator)
+	defer delete(utf8, context.allocator)
 	name := Foundation.String_initWithCString_encoding(
 		NS.alloc(NS.String), utf8, Foundation.StringEncoding(Foundation.UTF8StringEncoding),
 	)

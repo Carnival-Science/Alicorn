@@ -324,7 +324,8 @@ web_text_editing_chord :: proc(
 // navigator.platform or a user agent. Apple touch devices use Command with a
 // hardware keyboard, so they follow macOS.
 browser_platform_from_string :: proc(value: string) -> Browser_Platform {
-	lower := strings.to_lower(value, context.temp_allocator)
+	lower := strings.to_lower(value, context.allocator)
+	defer delete(lower, context.allocator)
 	if strings.contains(lower, "mac") || strings.contains(lower, "iphone") ||
 	   strings.contains(lower, "ipad") || lower == "ios" {
 		return .MacOS

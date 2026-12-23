@@ -20,8 +20,11 @@ Font_Bytes :: struct {
 
 // open_font_bytes maps an installed system font and copies any other file.
 open_font_bytes :: proc(path: string, allocator: mem.Allocator) -> (bytes: Font_Bytes, ok: bool) {
-	if stable, found := stable_font_path(path, context.temp_allocator); found {
-		if bytes, ok = map_font_file(stable, allocator); ok { return }
+	stable, found := stable_font_path(path, context.allocator)
+	if found {
+		mapped, mapped_ok := map_font_file(stable, allocator)
+		delete(stable, context.allocator)
+		if mapped_ok { return mapped, true }
 	}
 	data, err := os.read_entire_file_from_path(path, allocator)
 	return Font_Bytes{data=data}, err == nil

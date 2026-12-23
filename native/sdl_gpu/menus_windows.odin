@@ -190,7 +190,14 @@ win32_menu_build_items :: proc(state: ^Win32_Menu_State, menu: win.HMENU, items:
 			flags := win.UINT(0)
 			if !item.state.enabled { flags |= WIN32_MF_GRAYED }
 			if item.state.checked { flags |= WIN32_MF_CHECKED }
-			wide := win32_menu_wide(state, win32_menu_command_label(item))
+			label := item.label
+			temp_label := ""
+			if item.shortcut.key != 0 {
+				temp_label = fmt.aprintf("%s\t%s", item.label, win32_menu_shortcut_label(item.shortcut), allocator=state.allocator)
+				label = temp_label
+			}
+			wide := win32_menu_wide(state, label)
+			if len(temp_label) > 0 { delete(temp_label, state.allocator) }
 			if wide == nil { return false }
 			ok := win.AppendMenuW(menu, flags, win.UINT_PTR(native_id), win.LPCWSTR(&wide[0]))
 			delete(wide, state.allocator)
@@ -202,10 +209,11 @@ win32_menu_build_items :: proc(state: ^Win32_Menu_State, menu: win.HMENU, items:
 }
 
 // win32_menu_command_label is the HMENU text for one command item: the label
-// and, when bound, a tab-separated accelerator column.
-win32_menu_command_label :: proc(item: ^Application_Menu_Item) -> string {
-	if item.shortcut.key == 0 { return item.label }
-	return fmt.tprintf("%s\t%s", item.label, win32_menu_shortcut_label(item.shortcut))
+// and, when bound, a tab-separated accelerator column. The caller owns the
+// returned string when it allocated a shortcut label.
+win32_menu_command_label :: proc(item: ^Application_Menu_Item, allocator: mem.Allocator) -> (label: string, owned: bool) {
+	if item.shortcut.key == 0 { return item.label, false }
+	return fmt.aprintf("%s\t%s", item.label, win32_menu_shortcut_label(item.shortcut), allocator=allocator), true
 }
 
 // win32_menu_refresh_accelerators rewrites the text of every popup command
@@ -217,7 +225,9 @@ win32_menu_refresh_accelerators :: proc(state: ^Win32_Menu_State) -> bool {
 	ok := true
 	for binding in state.bindings {
 		if !binding.is_command || binding.item == nil { continue }
-		wide := win32_menu_wide(state, win32_menu_command_label(binding.item))
+		label, owned := win32_menu_command_label(binding.item, state.allocator)
+		wide := win32_menu_wide(state, label)
+		if owned { delete(label, state.allocator) }
 		if wide == nil { ok = false; continue }
 		info := win.MENUITEMINFOW{
 			cbSize=size_of(win.MENUITEMINFOW),
@@ -439,9 +449,10 @@ win32_menu_frame_hit_test :: proc(state: ^Win32_Menu_State, screen_x, screen_y: 
 	height := i32(client_rect.bottom-client_rect.top)
 	resize_x := i32(win.GetSystemMetricsForDpi(win.SM_CXSIZEFRAME, dpi)+win.GetSystemMetricsForDpi(win.SM_CXPADDEDBORDER, dpi))
 	resize_y := i32(win.GetSystemMetricsForDpi(win.SM_CYSIZEFRAME, dpi)+win.GetSystemMetricsForDpi(win.SM_CXPADDEDBORDER, dpi))
-	labels := make([]win.RECT, len(state.labels), allocator=context.temp_allocator)
+	labels := make([]win.RECT, len(state.labels), allocator=context.allocator)
+	if len(state.labels) > 0 && labels == nil { return win.LRESULT(win.HTCLIENT) }
 	for label, i in state.labels { labels[i] = label.bounds }
-	defer delete(labels, context.temp_allocator)
+	defer delete(labels, context.allocator)
 	return win32_integrated_frame_hit_test(x, y, width, height, state.chrome_height_pixels, resize_x, resize_y,
 		state.maximized, state.caption_controls[:], labels,
 		state.chrome_geometry.regions[:state.chrome_geometry.region_count],
@@ -1444,7 +1455,9 @@ native_menu_prepare :: proc(menu: ^Native_Menu_Runtime) -> bool {
 		}
 		// Native HMENU uses '&' to expose the first character as the Alt key.
 		// The integrated caption is drawn from the untouched label below.
-		wide := win32_menu_wide(state, fmt.tprintf("&%s", description.label))
+		label := fmt.aprintf("&%s", description.label, allocator=state.allocator)
+		wide := win32_menu_wide(state, label)
+		delete(label, state.allocator)
 		if wide == nil {
 			if popup != nil { win.DestroyMenu(popup) }
 			return false

@@ -117,8 +117,9 @@ plugin_register_class :: proc(host: ^Plugin_Host) -> bool {
 	impl := host.impl
 	if impl.class_registered { return true }
 	if impl.instance_module == nil { impl.instance_module = win.HINSTANCE(win.GetModuleHandleW(nil)) }
-	class_name := win.utf8_to_utf16(PLUGIN_CLASS_NAME, context.temp_allocator)
+	class_name := win.utf8_to_utf16(PLUGIN_CLASS_NAME, context.allocator)
 	if class_name == nil { return false }
+	defer delete(class_name, context.allocator)
 	wc := win.WNDCLASSEXW{
 		cbSize=u32(size_of(win.WNDCLASSEXW)),
 		style=win.CS_DBLCLKS | win.CS_HREDRAW | win.CS_VREDRAW,
@@ -630,12 +631,16 @@ plugin_host_create_editor :: proc(
 	editor_impl.visible = config.visible
 	editor_impl.attached = true
 
-	class_name := win.utf8_to_utf16(PLUGIN_CLASS_NAME, context.temp_allocator)
-	title := win.utf8_to_utf16("Alicorn plugin editor", context.temp_allocator)
+	class_name := win.utf8_to_utf16(PLUGIN_CLASS_NAME, context.allocator)
+	title := win.utf8_to_utf16("Alicorn plugin editor", context.allocator)
 	if class_name == nil || title == nil {
+		delete(class_name, context.allocator)
+		delete(title, context.allocator)
 		free(editor_impl)
 		return .Resource_Failure
 	}
+	defer delete(class_name, context.allocator)
+	defer delete(title, context.allocator)
 	style := win.WS_CHILD | win.WS_CLIPSIBLINGS | win.WS_CLIPCHILDREN
 	if config.visible { style |= win.WS_VISIBLE }
 	hwnd := win.CreateWindowExW(

@@ -156,7 +156,9 @@ browser_input_detach :: proc(input: ^Browser_Input) {
 // page should follow.
 browser_platform_detect :: proc(element_id: string) -> Browser_Platform {
 	if !browser_input_dom_id_is_safe(element_id) { return .Other }
-	js.evaluate(browser_platform_script(element_id))
+	script := browser_platform_script(element_id)
+	defer delete(script, context.allocator)
+	js.evaluate(script)
 	buffer: [256]byte
 	return browser_platform_from_string(js.get_element_key_string(element_id, "alicornPlatform", buffer[:]))
 }
@@ -186,7 +188,9 @@ browser_input_focus_dom_target :: proc(input: ^Browser_Input, wants_text: bool) 
 	if input == nil || input.text_input_id == "" { return }
 	if input.dom_focus_known && input.dom_focus_is_text == wants_text { return }
 	input.focus_transfer = true
-	js.evaluate(browser_input_focus_script(input.canvas_id, input.text_input_id, wants_text))
+	script := browser_input_focus_script(input.canvas_id, input.text_input_id, wants_text)
+	js.evaluate(script)
+	delete(script, context.allocator)
 	input.focus_transfer = false
 	input.dom_focus_known = true
 	input.dom_focus_is_text = wants_text
@@ -252,6 +256,14 @@ browser_input_cancel_composition :: proc(input: ^Browser_Input) {
 browser_input_text_input :: proc(event: js.Event) {
 	input := cast(^Browser_Input)event.user_data
 	if input == nil || input.host == nil { return }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	value := browser_input_text_value(input)
 	if event.is_composing || input.composition_active {
 		start_utf16 := int(max(js.get_element_key_f64(input.text_input_id, "selectionStart"), 0))
@@ -303,6 +315,14 @@ browser_input_composition_start :: proc(event: js.Event) {
 browser_input_composition_end :: proc(event: js.Event) {
 	input := cast(^Browser_Input)event.user_data
 	if input == nil || input.host == nil || !input.composition_active { return }
+	scratch := browser_scratch_make()
+	if scratch.arena == nil { return }
+	previous_temp := context.temp_allocator
+	context.temp_allocator = scratch.allocator
+	defer {
+		context.temp_allocator = previous_temp
+		browser_scratch_destroy(&scratch)
+	}
 	value := browser_input_text_value(input)
 	if input.composition_cancel_on_end || len(value) == 0 {
 		_ = browser_input_send_text(input, .Cancel)
@@ -332,9 +352,10 @@ browser_input_update_text_input_area :: proc(input: ^Browser_Input) {
 	top := canvas.y + f64(area.rect.y)
 	height := max(f64(area.rect.h), 1)
 	if input.proxy_geometry_valid && input.proxy_left == left && input.proxy_top == top && input.proxy_height == height { return }
-	js.set_element_style(input.text_input_id, "left", fmt.tprintf("%.2fpx", left))
-	js.set_element_style(input.text_input_id, "top", fmt.tprintf("%.2fpx", top))
-	js.set_element_style(input.text_input_id, "height", fmt.tprintf("%.2fpx", height))
+	style_buffer: [32]byte
+	js.set_element_style(input.text_input_id, "left", fmt.bprintf(style_buffer[:], "%.2fpx", left))
+	js.set_element_style(input.text_input_id, "top", fmt.bprintf(style_buffer[:], "%.2fpx", top))
+	js.set_element_style(input.text_input_id, "height", fmt.bprintf(style_buffer[:], "%.2fpx", height))
 	input.proxy_left, input.proxy_top, input.proxy_height = left, top, height
 	input.proxy_geometry_valid = true
 }

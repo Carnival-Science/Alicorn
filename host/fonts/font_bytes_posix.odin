@@ -24,7 +24,10 @@ system_font_roots :: proc() -> []string {
 stable_font_path :: proc(path: string, allocator: mem.Allocator) -> (resolved: string, ok: bool) {
 	buffer: [posix.PATH_MAX]byte
 	// Resolving first means a link in a system directory cannot lead elsewhere.
-	real := posix.realpath(strings.clone_to_cstring(path, context.temp_allocator), raw_data(buffer[:]))
+	path_cstring, clone_err := strings.clone_to_cstring(path, context.allocator)
+	if clone_err != nil { return }
+	defer delete(path_cstring, context.allocator)
+	real := posix.realpath(path_cstring, raw_data(buffer[:]))
 	if real == nil { return }
 	inside := false
 	for root in system_font_roots() {

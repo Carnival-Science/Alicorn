@@ -771,8 +771,9 @@ sdl3_webgpu_run :: proc(
 	defer sdl3.Quit()
 	if !sdl3_webgpu_prepare_accessibility_platform() { return .SDL_Failure }
 
-	title_cstring, title_error := strings.clone_to_cstring(title, context.temp_allocator)
+	title_cstring, title_error := strings.clone_to_cstring(title, context.allocator)
 	if title_error != nil { return .Invalid_Input }
+	defer delete(title_cstring, context.allocator)
 	window := sdl3.CreateWindow(
 		title_cstring,
 		c.int(width),

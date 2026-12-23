@@ -51,7 +51,7 @@ monospace_fallback_font_path :: proc() -> string {
 
 font_data_covers :: proc(data: []u8, codepoints: []rune) -> bool {
 	if len(data) == 0 || len(codepoints) == 0 { return false }
-	font, err := runa.font_load(data, context.temp_allocator)
+	font, err := runa.font_load(data, context.allocator)
 	if err != .None { return false }
 	defer runa.font_destroy(&font)
 	for codepoint in codepoints {

@@ -2,7 +2,6 @@
 
 package web_host
 
-import "core:fmt"
 import "core:mem"
 import "core:sys/wasm/js"
 import clipboard "alicorn:host/clipboard"
@@ -62,7 +61,7 @@ browser_clipboard_read_text :: proc(
 	if state == nil || completion == nil || !state.active || state.closed { return false }
 	request := browser_clipboard_request_begin(state, request_id, completion_data, completion)
 	if request == nil { return false }
-	js.evaluate(fmt.tprintf("globalThis.__alicornWebGPUClipboard.readText(%d)", request.token))
+	browser_evaluate_format("globalThis.__alicornWebGPUClipboard.readText(%d)", request.token)
 	return true
 }
 
@@ -83,12 +82,12 @@ browser_clipboard_write_text :: proc(
 	}
 	text_ptr: u32
 	if len(text) > 0 { text_ptr = u32(uintptr(raw_data(text))) }
-	js.evaluate(fmt.tprintf(
+	browser_evaluate_format(
 		"globalThis.__alicornWebGPUClipboard.writeText(%d,%d,%d)",
 		request.token,
 		text_ptr,
 		len(text),
-	))
+	)
 	return true
 }
 

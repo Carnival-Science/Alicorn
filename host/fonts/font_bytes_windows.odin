@@ -22,13 +22,22 @@ stable_font_path :: proc(path: string, allocator: mem.Allocator) -> (resolved: s
 	root_wide: [260]u16
 	length := alicorn_get_windows_directory(raw_data(root_wide[:]), len(root_wide))
 	if length == 0 || length >= len(root_wide) { return }
-	root, err := win.utf16_to_utf8(root_wide[:length], context.temp_allocator)
+	root, err := win.utf16_to_utf8(root_wide[:length], context.allocator)
 	if err != nil { return }
-	fonts := strings.concatenate({strings.to_lower(root, context.temp_allocator), "\\fonts\\"}, context.temp_allocator)
-	lower := strings.to_lower(path, context.temp_allocator)
-	full, _ := strings.replace_all(lower, "/", "\\", context.temp_allocator)
+	defer delete(root, context.allocator)
+	root_lower := strings.to_lower(root, context.allocator)
+	defer delete(root_lower, context.allocator)
+	fonts := strings.concatenate({root_lower, "\\fonts\\"}, context.allocator)
+	defer delete(fonts, context.allocator)
+	lower := strings.to_lower(path, context.allocator)
+	defer delete(lower, context.allocator)
+	full, full_allocated := strings.replace_all(lower, "/", "\\", context.allocator)
+	defer if full_allocated { delete(full, context.allocator) }
 	if !strings.has_prefix(full, fonts) || strings.contains(full, "\\..") { return }
-	attributes := alicorn_get_file_attributes(win.utf8_to_wstring(full, context.temp_allocator))
+	wide := win.utf8_to_utf16(full, context.allocator)
+	if len(wide) == 0 { return }
+	defer delete(wide, context.allocator)
+	attributes := alicorn_get_file_attributes(cast(cstring16)raw_data(wide))
 	// A link could lead anywhere.
 	if attributes == win.INVALID_FILE_ATTRIBUTES || attributes & win.FILE_ATTRIBUTE_REPARSE_POINT != 0 { return }
 	return strings.clone(full, allocator), true
