@@ -738,7 +738,7 @@ slider_f32 :: proc(
 	if math.is_nan(minimum) || math.is_inf(minimum) || math.is_nan(maximum) || math.is_inf(maximum) ||
 		math.is_nan(value) || math.is_inf(value) || math.is_nan(step) || math.is_inf(step) ||
 		math.is_inf(range) || maximum <= minimum || step < 0 {
-		append_diagnostic(ui.runtime, fmt.tprintf("slider_f32 requires a finite value, an increasing finite range, and a finite step >= 0 (got value=%.4f range=%.4f..%.4f step=%.4f).\nSuggestion: use step=0 for continuous input.", value, minimum, maximum, step))
+		append_diagnostic(ui.runtime, trace_format(ui.runtime, "slider_f32 requires a finite value, an increasing finite range, and a finite step >= 0 (got value=%.4f range=%.4f..%.4f step=%.4f).\nSuggestion: use step=0 for continuous input.", value, minimum, maximum, step))
 		return result
 	}
 	result.value = slider_normalize(value, minimum, maximum, step)
@@ -889,7 +889,7 @@ region_begin :: proc(ui: ^UI, key: string, revision: u64, source := Source_Site{
 	rt.pending[len(rt.pending)-1].description.identity_key_kind = 1
 	effective_revision := revision
 	if old, ok := rt.nodes[id]; ok && old.region && revision < old.region_revision {
-		append_diagnostic(rt, fmt.tprintf("region revision regressed for %q.\n  retained region: %s:%d:%d component=%q key=%q scope=%q revision=%d\n  new description: %s:%d:%d component=%q key=%q scope-depth=%d revision=%d\nSuggestion: keep the region revision monotonic; increment it when the region's logical output changes.", key, old.site.file, old.site.line, old.site.column, old.site.component, old.key, old.identity_key, old.region_revision, resolved_source.file, resolved_source.line, resolved_source.column, resolved_source.component, key, len(rt.identity_stack), revision))
+		append_diagnostic(rt, trace_format(rt, "region revision regressed for %q.\n  retained region: %s:%d:%d component=%q key=%q scope=%q revision=%d\n  new description: %s:%d:%d component=%q key=%q scope-depth=%d revision=%d\nSuggestion: keep the region revision monotonic; increment it when the region's logical output changes.", key, old.site.file, old.site.line, old.site.column, old.site.component, old.key, old.identity_key, old.region_revision, resolved_source.file, resolved_source.line, resolved_source.column, resolved_source.component, key, len(rt.identity_stack), revision))
 		// Preserve the retained high-water revision so another stale description
 		// cannot make the cache appear current on a later frame.
 		effective_revision = old.region_revision

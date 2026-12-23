@@ -114,7 +114,7 @@ text_field_controlled :: proc(
 	rt := ui.runtime
 	if !buffer.initialized {
 		// Drawing nothing would look like a layout mistake, so name the cause.
-		append_diagnostic(rt, fmt.tprintf("text field at %s:%d was given an uninitialized text buffer; create it with ui.text_buffer (or text_field_buffer_init) and destroy it once", loc.file_path, loc.line))
+		append_diagnostic(rt, trace_format(rt, "text field at %s:%d was given an uninitialized text buffer; create it with ui.text_buffer (or text_field_buffer_init) and destroy it once", loc.file_path, loc.line))
 		return result
 	}
 	source := resolve_source(Source_Site{}, "text_field", loc)

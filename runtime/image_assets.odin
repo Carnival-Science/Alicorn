@@ -191,7 +191,7 @@ font_load_fallback_bytes :: proc(rt: ^Runtime, role: Font_Role, data: []u8) -> b
 font_file_load_bytes :: proc(rt: ^Runtime, data: []u8) -> Font_File_ID {
 	if rt == nil { return 0 }
 	id, rejection, rejected := text_engine_font_file_register(&rt.text_engine, data)
-	if rejected { font_report_rejection(rt, rejection, fmt.tprintf("%d byte file", len(data))) }
+	if rejected { font_report_rejection(rt, rejection, trace_format(rt, "%d byte file", len(data))) }
 	return id
 }
 
@@ -211,7 +211,7 @@ font_rejections_trace :: proc(rt: ^Runtime) {
 	engine := &rt.text_engine
 	if len(engine.font_rejection_notes) == 0 { return }
 	for note in engine.font_rejection_notes {
-		record_trace(rt, .Font_Diagnostic, 0, fmt.tprintf(
+		record_trace(rt, .Font_Diagnostic, 0, trace_format(rt,
 			"font rejected (%v): %s; registry holds %d copied and %d mapped bytes in %d files and %d faces",
 			note.rejection, note.detail, engine.font_file_bytes, engine.font_mapped_bytes,
 			len(engine.font_file_order), len(engine.font_face_order)))
@@ -245,7 +245,7 @@ font_face_load :: proc(rt: ^Runtime, file: Font_File_ID, face_index: int) -> Fon
 		if found && stored != nil && face_index >= 0 && face_index < runa.font_num_faces(stored.data) {
 			full := len(rt.text_engine.font_face_order) >= FONT_FACE_COUNT_LIMIT
 			font_report_rejection(rt, .Registry_Full if full else .Unsupported_Format,
-				fmt.tprintf("face %d of a %d byte file", face_index, len(stored.data)))
+				trace_format(rt, "face %d of a %d byte file", face_index, len(stored.data)))
 		}
 	}
 	return id

@@ -2,6 +2,7 @@ package alicorn
 
 import "core:math"
 import "core:fmt"
+import "core:mem"
 
 layout_measure_mark_dirty :: proc(rt: ^Runtime, node: ^Node) {
 	if node == nil { return }
@@ -576,7 +577,7 @@ layout_measure_content_height :: proc(rt: ^Runtime, node: ^Node, constraints: La
 	// block (the reported "dark strip"). Report the state without assigning
 	// intent.
 	if realized_children == 0 {
-		record_trace(rt, .Measure, node.id, fmt.tprintf(
+		record_trace(rt, .Measure, node.id, trace_format(rt,
 			"fit-content container has no realized children: measured height is padding only (%.3f) for %s",
 			layout_unit_to_f32(Layout_Unit(total)),
 			node.label,
@@ -721,13 +722,13 @@ layout_map_child_size_change :: proc(dependencies: Parent_Size_Dependencies, chi
 	return changed
 }
 
-measure_constraint_change_reason :: proc(axis: string, old, next: Layout_Axis_Constraint) -> string {
-	return fmt.tprintf("normalized %s constraint min=%.3f max=%.3f unbounded=%t → min=%.3f max=%.3f unbounded=%t",
+measure_constraint_change_reason :: proc(axis: string, old, next: Layout_Axis_Constraint, allocator: mem.Allocator) -> string {
+	return fmt.aprintf("normalized %s constraint min=%.3f max=%.3f unbounded=%t → min=%.3f max=%.3f unbounded=%t",
 		axis, layout_unit_to_f32(old.min), layout_unit_to_f32(old.max), old.unbounded_max,
-		layout_unit_to_f32(next.min), layout_unit_to_f32(next.max), next.unbounded_max)
+		layout_unit_to_f32(next.min), layout_unit_to_f32(next.max), next.unbounded_max, allocator=allocator)
 }
 
-measure_cache_reason :: proc(old, next: Measure_Cache_Key) -> string {
+measure_cache_reason :: proc(old, next: Measure_Cache_Key, allocator: mem.Allocator) -> string {
 	if !old.valid { return "no retained constraints; initial measure" }
 	if old.input_revision != next.input_revision { return "local measurement-input fingerprint changed" }
 	if old.content_signature != next.content_signature { return "realized content measurement signature changed" }
@@ -747,11 +748,15 @@ measure_cache_reason :: proc(old, next: Measure_Cache_Key) -> string {
 		width_changed := old.constraints.width != next.constraints.width
 		height_changed := old.constraints.height != next.constraints.height
 		if width_changed && height_changed {
-			return fmt.tprintf("%s; %s", measure_constraint_change_reason("width", old.constraints.width, next.constraints.width),
-				measure_constraint_change_reason("height", old.constraints.height, next.constraints.height))
+			width_reason := measure_constraint_change_reason("width", old.constraints.width, next.constraints.width, allocator)
+			height_reason := measure_constraint_change_reason("height", old.constraints.height, next.constraints.height, allocator)
+			combined := fmt.aprintf("%s; %s", width_reason, height_reason, allocator=allocator)
+			delete(width_reason, allocator)
+			delete(height_reason, allocator)
+			return combined
 		}
-		if width_changed { return measure_constraint_change_reason("width", old.constraints.width, next.constraints.width) }
-		return measure_constraint_change_reason("height", old.constraints.height, next.constraints.height)
+		if width_changed { return measure_constraint_change_reason("width", old.constraints.width, next.constraints.width, allocator) }
+		return measure_constraint_change_reason("height", old.constraints.height, next.constraints.height, allocator)
 	}
 	return "declared measurement dependency changed"
 }
@@ -855,8 +860,8 @@ layout_measure_node :: proc(
 	rt.measure_states[node.id] = state
 	rt.stats.measure_cache_misses += 1
 	rt.stats.measure_nodes_executed += 1
-	reason := "natural-width text shape" if natural_request_needs_shape && key_matches else measure_cache_reason(state.cache_key, key)
-	record_trace(rt, .Measure, node.id, fmt.tprintf("measure cache miss: %s", reason))
+	reason := "natural-width text shape" if natural_request_needs_shape && key_matches else measure_cache_reason(state.cache_key, key, rt.scratch_allocator)
+	record_trace(rt, .Measure, node.id, trace_format(rt, "measure cache miss: %s", reason))
 	if node_has_text_product(node.kind, node.button_presentation) {
 		max_width: f32 = -1
 		if !constraints.width.unbounded_max {
@@ -940,7 +945,7 @@ layout_measure_node :: proc(
 			child_state.parent_size_dependencies += {.Width_To_Width}
 			rt.measure_states[child_id] = child_state
 		}
-		record_trace(rt, .Measure, node.id, fmt.tprintf("fit-content width (%s): content %.3f, measured %.3f",
+		record_trace(rt, .Measure, node.id, trace_format(rt, "fit-content width (%s): content %.3f, measured %.3f",
 			"Row children" if node.style.direction == .Row else "widest Column child",
 			layout_unit_to_f32(content_width), layout_unit_to_f32(result.size.width)))
 	}
@@ -948,7 +953,7 @@ layout_measure_node :: proc(
 		kind := "Column children"
 		if node.kind == .Scroll_Region { kind = "scroll extent" }
 		else if node.style.direction == .Row { kind = "Row children; cross-axis maximum" }
-		record_trace(rt, .Measure, node.id, fmt.tprintf(
+		record_trace(rt, .Measure, node.id, trace_format(rt,
 			"fit-content height (%s): content %.3f, measured %.3f",
 			kind,
 			layout_unit_to_f32(content_height),
@@ -1006,7 +1011,7 @@ layout_measure_propagate_parent_size_change :: proc(rt: ^Runtime, child_id: Node
 	parent, parent_ok := rt.nodes[child.parent]
 	if !parent_ok || parent == nil { return }
 	if !layout_node_uses_content_height(rt, parent) && !layout_node_uses_content_width(rt, parent) { return }
-	record_trace(rt, .Measure, parent.id, fmt.tprintf("parent size depends on child %d: child axes %v map to parent axes %v",
+	record_trace(rt, .Measure, parent.id, trace_format(rt, "parent size depends on child %d: child axes %v map to parent axes %v",
 		child_id, child_axes, parent_axes))
 	parent_state := rt.measure_states[parent.id]
 	if !parent_state.cache_key.valid {
@@ -1020,10 +1025,10 @@ layout_measure_propagate_parent_size_change :: proc(rt: ^Runtime, child_id: Node
 	parent_state = rt.measure_states[parent.id]
 	changed_axes := layout_measure_changed_axes(old_result, parent_state.result)
 	if changed_axes == {} {
-		record_trace(rt, .Measure, parent.id, fmt.tprintf("child size changed on %v; content clamp kept the parent size", parent_axes))
+		record_trace(rt, .Measure, parent.id, trace_format(rt, "child size changed on %v; content clamp kept the parent size", parent_axes))
 		return
 	}
-	record_trace(rt, .Measure, parent.id, fmt.tprintf("content size changed on axes %v after child change", changed_axes))
+	record_trace(rt, .Measure, parent.id, trace_format(rt, "content size changed on axes %v after child change", changed_axes))
 	frontier_note_changed(rt, .Measure, parent.id)
 	mark_layout_ancestors(rt, parent.id, changed_axes)
 	layout_measure_propagate_parent_size_change(rt, parent.id, changed_axes)
@@ -1129,7 +1134,7 @@ layout_measure_retained_dirty_nodes :: proc(rt: ^Runtime) {
 			record_trace(rt, .Measure, id, "remeasured result unchanged; parent placement retained")
 			continue
 		}
-		record_trace(rt, .Measure, id, fmt.tprintf("measured output changed on axes %v", changed_axes))
+		record_trace(rt, .Measure, id, trace_format(rt, "measured output changed on axes %v", changed_axes))
 		frontier_note_changed(rt, .Measure, id)
 		layout_measure_propagate_parent_size_change(rt, id, changed_axes)
 		placement_axes := layout_axes_intersection(changed_axes, state.parent_layout_dependencies)

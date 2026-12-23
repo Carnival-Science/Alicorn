@@ -115,7 +115,7 @@ position_child :: proc(
 	rt := ui != nil ? ui.runtime : nil
 	if rt == nil || !rt.frame_open || id == 0 {
 		if rt != nil {
-			append_diagnostic(rt, fmt.tprintf(
+			append_diagnostic(rt, trace_format(rt,
 				"position_child requires an open frame and a live child (%s:%d:%d)",
 				loc.file_path, loc.line, loc.column,
 			))
@@ -123,7 +123,7 @@ position_child :: proc(
 		return false
 	}
 	if !positioned_placement_is_valid(placement) {
-		append_diagnostic(rt, fmt.tprintf(
+		append_diagnostic(rt, trace_format(rt,
 			"position_child received a nonfinite, out-of-range, or unsupported placement (%s:%d:%d)",
 			loc.file_path, loc.line, loc.column,
 		))
@@ -133,7 +133,7 @@ position_child :: proc(
 		item := &rt.pending[i]
 		if item.kind != .Description || item.description.id != id { continue }
 		if item.description.parent == 0 || item.description.kind == .Root {
-			append_diagnostic(rt, fmt.tprintf(
+			append_diagnostic(rt, trace_format(rt,
 				"position_child requires a non-root child; node %d has no ordinary owner (%s:%d:%d)",
 				id, loc.file_path, loc.line, loc.column,
 			))
@@ -142,7 +142,7 @@ position_child :: proc(
 		item.description.placement = placement
 		return true
 	}
-	append_diagnostic(rt, fmt.tprintf(
+	append_diagnostic(rt, trace_format(rt,
 		"position_child references node %d that was not emitted in the current frame (%s:%d:%d)",
 		id, loc.file_path, loc.line, loc.column,
 	))

@@ -7,6 +7,15 @@ trace_current_cause :: proc(rt: ^Runtime) -> Cause_Context {
 	return rt.frame_cause
 }
 
+// trace_format formats transient trace/diagnostic text in the runtime's frame
+// scratch arena instead of the application thread's ambient temporary
+// allocator. Trace recording copies the text into persistent storage before
+// returning; the scratch arena is reset at the next frame boundary.
+trace_format :: proc(rt: ^Runtime, format: string, args: ..any) -> string {
+	if rt == nil || rt.scratch_allocator.procedure == nil { return "" }
+	return fmt.aprintf(format, ..args, allocator=rt.scratch_allocator)
+}
+
 trace_ring_store :: proc(rt: ^Runtime, entry: Trace_Event) {
 	old := &rt.trace.events[rt.trace.next]
 	if old.reason_owned && len(old.reason) > 0 { delete(old.reason, rt.persistent_allocator) }
@@ -75,18 +84,18 @@ record_trace_layout_invalidation :: proc(rt: ^Runtime, node: Node_ID, reason: Tr
 	frontier_note_trace(rt, cause, rt.trace.sequence, .Invalidation)
 }
 
-trace_layout_reason_format :: proc(reason: Trace_Layout_Reason) -> string {
+trace_layout_reason_format :: proc(reason: Trace_Layout_Reason, allocator: mem.Allocator) -> string {
 	switch reason.kind {
 	case .Start:
-		return fmt.tprintf("layout invalidation starts on axes %v", reason.axes)
+		return fmt.aprintf("layout invalidation starts on axes %v", reason.axes, allocator=allocator)
 	case .Propagate:
-		return fmt.tprintf("layout invalidation propagated from node %d on axes %v", reason.origin, reason.axes)
+		return fmt.aprintf("layout invalidation propagated from node %d on axes %v", reason.origin, reason.axes, allocator=allocator)
 	case .Boundary_Stop:
-		return fmt.tprintf("layout boundary stops axes %v; its requested outer dimensions are stable", reason.axes)
+		return fmt.aprintf("layout boundary stops axes %v; its requested outer dimensions are stable", reason.axes, allocator=allocator)
 	case .Boundary_Contains:
-		return fmt.tprintf("layout boundary contains axes %v; axes %v escape to ancestors", reason.axes, reason.remaining_axes)
+		return fmt.aprintf("layout boundary contains axes %v; axes %v escape to ancestors", reason.axes, reason.remaining_axes, allocator=allocator)
 	case .Boundary_Fit_Content:
-		return fmt.tprintf("layout boundary cannot contain %v because that outer dimension uses FIT_CONTENT", reason.rejected_axis)
+		return fmt.aprintf("layout boundary cannot contain %v because that outer dimension uses FIT_CONTENT", reason.rejected_axis, allocator=allocator)
 	case .None:
 		return ""
 	}
@@ -95,11 +104,11 @@ trace_layout_reason_format :: proc(reason: Trace_Layout_Reason) -> string {
 
 trace_materialize_layout_reason :: proc(rt: ^Runtime, event: ^Trace_Event) {
 	if rt == nil || event == nil || event.layout_reason.kind == .None { return }
-	reason := trace_layout_reason_format(event.layout_reason)
+	// The materialized reason is retained by the trace ring, so format it
+	// directly into persistent storage in one allocation.
+	reason := trace_layout_reason_format(event.layout_reason, rt.persistent_allocator)
 	if len(reason) == 0 { return }
-	owned_reason := owned_with_allocator(reason, rt.persistent_allocator)
-	if len(owned_reason) == 0 { return }
-	event.reason = owned_reason
+	event.reason = reason
 	event.reason_owned = true
 	event.layout_reason = {}
 }
@@ -243,7 +252,7 @@ semantic_focus_set :: proc(rt: ^Runtime, id: Semantic_ID, owner: Node_ID) -> boo
 		invalidate_interaction_paint(rt, owner, "semantic focus owner changed")
 	}
 	record_trace(rt, .Focus, rt.semantic_focus.realized_node,
-		fmt.tprintf("semantic focus set namespace=%d value=%d owner=%d", id.namespace, id.value, owner))
+		trace_format(rt, "semantic focus set namespace=%d value=%d owner=%d", id.namespace, id.value, owner))
 	return true
 }
 
@@ -262,7 +271,7 @@ semantic_focus_clear :: proc(rt: ^Runtime) -> bool {
 	refresh_semantic_focus_realization(rt)
 	invalidate_interaction_paint(rt, previous_owner, "semantic focus cleared")
 	record_trace(rt, .Focus, 0,
-		fmt.tprintf("semantic focus cleared namespace=%d value=%d", previous.namespace, previous.value))
+		trace_format(rt, "semantic focus cleared namespace=%d value=%d", previous.namespace, previous.value))
 	return true
 }
 
@@ -591,7 +600,7 @@ invalidate_region :: proc(rt: ^Runtime, key: string, revision: u64, reason := "e
 		}
 	}
 	if match_count == 0 {
-		append_diagnostic(rt, fmt.tprintf("invalidate_region could not find a live region named %q at revision %d.\nSuggestion: call it with the same key used by region_begin, after that region has been described at least once.", key, revision))
+		append_diagnostic(rt, trace_format(rt, "invalidate_region could not find a live region named %q at revision %d.\nSuggestion: call it with the same key used by region_begin, after that region has been described at least once.", key, revision))
 		return
 	}
 	// A local region key can intentionally occur under several keyed component
@@ -602,7 +611,7 @@ invalidate_region :: proc(rt: ^Runtime, key: string, revision: u64, reason := "e
 			node, found := rt.nodes[id]
 			if !found || node == nil || !node.active || !node.region || node.label != key { continue }
 			if revision < node.region_revision {
-				append_diagnostic(rt, fmt.tprintf("invalidate_region revision regressed for %q.\n  retained region: %s:%d:%d component=%q scope=%q revision=%d\n  requested revision: %d\nSuggestion: keep region revisions monotonic; increment the application's revision when its logical output changes.", key, node.site.file, node.site.line, node.site.column, node.site.component, node.identity_key, node.region_revision, revision))
+				append_diagnostic(rt, trace_format(rt, "invalidate_region revision regressed for %q.\n  retained region: %s:%d:%d component=%q scope=%q revision=%d\n  requested revision: %d\nSuggestion: keep region revisions monotonic; increment the application's revision when its logical output changes.", key, node.site.file, node.site.line, node.site.column, node.site.component, node.identity_key, node.region_revision, revision))
 				return
 			}
 		}
@@ -627,7 +636,7 @@ invalidate_region :: proc(rt: ^Runtime, key: string, revision: u64, reason := "e
 		cause_ctx = scope.cause
 	}
 	if len(rt.last_invalidation_reason) > 0 { delete(rt.last_invalidation_reason, rt.persistent_allocator) }
-	rt.last_invalidation_reason = owned(fmt.tprintf("region %s revision %d: %s", key, revision, reason), rt.persistent_allocator)
+	rt.last_invalidation_reason = fmt.aprintf("region %s revision %d: %s", key, revision, reason, allocator=rt.persistent_allocator)
 	record_trace_with_cause(rt, .Invalidation, 0, rt.last_invalidation_reason, cause_ctx)
 	frontier_note_region(rt, cause_ctx, key, revision, subscribers[:min(match_count, FRONTIER_SUBSCRIBER_LIMIT)])
 	note_pending_work_cause(rt, cause_ctx)

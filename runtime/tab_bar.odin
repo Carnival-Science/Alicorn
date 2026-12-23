@@ -602,7 +602,7 @@ tab_bar :: proc(
 					close := &rt.pending[len(rt.pending)-1].description
 					close.icon_id = .Close
 					close.color = close_ink
-					_ = semantic_description(ui, .Button, fmt.tprintf("Close %s", item.label),
+					_ = semantic_description(ui, .Button, trace_format(rt, "Close %s", item.label),
 						actions=semantic_actions_add({}, .Press))
 				}
 				_ = visual_part_attach(ui, close_id, tab_id, visual_part_core(.Overlay), close_visibility,

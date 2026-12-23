@@ -23,7 +23,7 @@ application_mutation_begin :: proc(
 		if tracking.sequence == 0 { tracking.sequence = 1 }
 		id := tracking.sequence
 		domain_name := domain if len(domain) > 0 else "<unspecified>"
-		cause_scope := cause_begin(rt, .Application, fmt.tprintf("application mutation: %s", domain_name))
+		cause_scope := cause_begin(rt, .Application, trace_format(rt, "application mutation: %s", domain_name))
 		cause := cause_scope.cause
 		entry := Application_Mutation_Entry{
 			id=id,
@@ -35,7 +35,7 @@ application_mutation_begin :: proc(
 		}
 		append(&tracking.entries, entry)
 		record_trace_with_cause(rt, .Mutation, 0,
-			fmt.tprintf("domain=%q impact=%v revision=%d reason=%s", domain_name, impact, before_revision, reason),
+			trace_format(rt, "domain=%q impact=%v revision=%d reason=%s", domain_name, impact, before_revision, reason),
 			cause)
 		return Application_Mutation_Scope{runtime=rt, id=id, cause_scope=cause_scope, active=true}
 	}
@@ -83,7 +83,7 @@ application_mutation_end :: proc(rt: ^Runtime, scope: ^Application_Mutation_Scop
 			expected := "invalidate_root or a successful invalidate_region"
 			if entry.impact == .Presentation { expected = "request_presentation or a description invalidation" }
 			record_trace_with_cause(owner, .Mutation_Diagnostic, 0,
-				fmt.tprintf("Unobserved application mutation: domain=%q revision=%d->%d (%s); expected %s, but none was requested in this scope. reason=%q",
+				trace_format(owner, "Unobserved application mutation: domain=%q revision=%d->%d (%s); expected %s, but none was requested in this scope. reason=%q",
 					entry.domain, entry.before_revision, after_revision, revision_note, expected, entry.reason),
 				entry.cause)
 		}

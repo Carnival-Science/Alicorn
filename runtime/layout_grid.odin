@@ -29,7 +29,7 @@ grid_axis_track_items :: proc(
 		case .Fixed:
 			value := track.value
 			if math.is_nan(value) || math.is_inf(value) || value < 0 {
-				record_trace(rt, .Layout, parent.id, fmt.tprintf("Grid %v track %d has invalid fixed extent; using zero", direction, index))
+				record_trace(rt, .Layout, parent.id, trace_format(rt, "Grid %v track %d has invalid fixed extent; using zero", direction, index))
 				value = 0
 			}
 			units := layout_unit_extent(value)
@@ -39,7 +39,7 @@ grid_axis_track_items :: proc(
 		case .Fraction:
 			weight := layout_grow_weight_units(track.value, maximum_weight)
 			if weight == 0 {
-				record_trace(rt, .Layout, parent.id, fmt.tprintf("Grid %v fraction track %d has a nonpositive weight; using weight 1", direction, index))
+				record_trace(rt, .Layout, parent.id, trace_format(rt, "Grid %v fraction track %d has a nonpositive weight; using weight 1", direction, index))
 				weight = 1
 			}
 			item = Elastic_Item{minimum=0, ideal=0, max_unbounded=true, expand_weight=weight, compress_weight=1}
@@ -47,7 +47,7 @@ grid_axis_track_items :: proc(
 			minimum := track.minimum
 			maximum := track.maximum
 			if math.is_nan(minimum) || math.is_inf(minimum) || minimum < 0 {
-				record_trace(rt, .Layout, parent.id, fmt.tprintf("Grid %v minmax track %d has invalid minimum; using zero", direction, index))
+				record_trace(rt, .Layout, parent.id, trace_format(rt, "Grid %v minmax track %d has invalid minimum; using zero", direction, index))
 				minimum = 0
 			}
 			min_units := layout_unit_extent(minimum)
@@ -55,13 +55,13 @@ grid_axis_track_items :: proc(
 			max_units := min_units
 			if !unbounded {
 				if math.is_nan(maximum) || math.is_inf(maximum) {
-					record_trace(rt, .Layout, parent.id, fmt.tprintf("Grid %v minmax track %d has invalid maximum; using its minimum", direction, index))
+					record_trace(rt, .Layout, parent.id, trace_format(rt, "Grid %v minmax track %d has invalid maximum; using its minimum", direction, index))
 				} else {
 					max_units = layout_unit_maximum(maximum)
 				}
 			}
 			if !unbounded && max_units < min_units {
-				record_trace(rt, .Layout, parent.id, fmt.tprintf("Grid %v minmax track %d has maximum below minimum; clamping maximum", direction, index))
+				record_trace(rt, .Layout, parent.id, trace_format(rt, "Grid %v minmax track %d has maximum below minimum; clamping maximum", direction, index))
 				max_units = min_units
 			}
 			item = Elastic_Item{minimum=min_units, ideal=min_units, maximum=max_units, max_unbounded=unbounded, expand_weight=1, compress_weight=1}
@@ -79,7 +79,7 @@ grid_item_cell_valid :: proc(rt: ^Runtime, parent: ^Node, child: ^Node, report :
 	if int(child.grid_row)+int(child.grid_row_span) > len(parent.grid_rows) ||
 		int(child.grid_column)+int(child.grid_column_span) > len(parent.grid_columns) {
 		if report {
-			record_trace(rt, .Layout, child.id, fmt.tprintf(
+			record_trace(rt, .Layout, child.id, trace_format(rt,
 				"Grid cell (%d,%d) span (%d,%d) is outside %d rows x %d columns; skipped",
 				int(child.grid_row), int(child.grid_column), int(child.grid_row_span), int(child.grid_column_span),
 				len(parent.grid_rows), len(parent.grid_columns),
@@ -107,7 +107,7 @@ grid_add_track_contribution :: proc(
 	if index < 0 || index >= len(items) { return }
 	minimum_value := layout_axis_minimum(child.style, direction)
 	if math.is_nan(minimum_value) || math.is_inf(minimum_value) || minimum_value < 0 {
-		record_trace(rt, .Layout, child.id, fmt.tprintf("Grid item has invalid %v minimum; using zero", direction))
+		record_trace(rt, .Layout, child.id, trace_format(rt, "Grid item has invalid %v minimum; using zero", direction))
 		minimum_value = 0
 	}
 	minimum := layout_unit_extent(minimum_value)
@@ -115,12 +115,12 @@ grid_add_track_contribution :: proc(
 	item := &items[index]
 	if tracks[index].kind == .Fixed {
 		if max(measured, minimum) > item.ideal {
-			record_trace(rt, .Layout, child.id, fmt.tprintf("Grid %v fixed track %d is smaller than its item minimum or measurement", direction, index))
+			record_trace(rt, .Layout, child.id, trace_format(rt, "Grid %v fixed track %d is smaller than its item minimum or measurement", direction, index))
 		}
 		return
 	}
 	if !item.max_unbounded && minimum > item.maximum {
-		record_trace(rt, .Layout, child.id, fmt.tprintf("Grid %v item minimum %.3f exceeds track %d maximum %.3f; clamping to the track maximum", direction, layout_unit_to_f32(minimum), index, layout_unit_to_f32(item.maximum)))
+		record_trace(rt, .Layout, child.id, trace_format(rt, "Grid %v item minimum %.3f exceeds track %d maximum %.3f; clamping to the track maximum", direction, layout_unit_to_f32(minimum), index, layout_unit_to_f32(item.maximum)))
 		minimum = item.maximum
 	}
 	if minimum > item.minimum { item.minimum = minimum }
@@ -193,7 +193,7 @@ grid_adjust_span_minimums :: proc(
 		if span <= 1 { continue }
 		minimum_value := layout_axis_minimum(child.style, direction)
 		if math.is_nan(minimum_value) || math.is_inf(minimum_value) || minimum_value < 0 {
-			record_trace(rt, .Layout, child_id, fmt.tprintf("Grid %v span [%d,%d) has invalid item minimum; using zero", direction, start, start+span))
+			record_trace(rt, .Layout, child_id, trace_format(rt, "Grid %v span [%d,%d) has invalid item minimum; using zero", direction, start, start+span))
 			minimum_value = 0
 		}
 		required := layout_unit_extent(minimum_value)
@@ -236,7 +236,7 @@ grid_adjust_span_minimums :: proc(
 				}
 			}
 		}
-		record_trace(rt, .Layout, child_id, fmt.tprintf("Grid %v span [%d,%d) minimum=%.3f tracks-before=%.3f raised=%t unresolved=%.3f after track limits", direction, start, start+span, layout_unit_to_f32(required), layout_unit_to_f32(current), adjusted, layout_unit_to_f32(Layout_Unit(remaining))))
+		record_trace(rt, .Layout, child_id, trace_format(rt, "Grid %v span [%d,%d) minimum=%.3f tracks-before=%.3f raised=%t unresolved=%.3f after track limits", direction, start, start+span, layout_unit_to_f32(required), layout_unit_to_f32(current), adjusted, layout_unit_to_f32(Layout_Unit(remaining))))
 	}
 }
 
@@ -264,7 +264,7 @@ grid_adjust_span_ideals :: proc(
 		current := grid_span_extent(sizes, start, span, gap)
 		deficit := i64(demand)-i64(current)
 		if deficit <= 0 {
-			record_trace(rt, .Layout, child_id, fmt.tprintf("Grid %v span [%d,%d) measured=%.3f current=%.3f adjusted=false unresolved=0.000", direction, start, start+span, layout_unit_to_f32(demand), layout_unit_to_f32(current)))
+			record_trace(rt, .Layout, child_id, trace_format(rt, "Grid %v span [%d,%d) measured=%.3f current=%.3f adjusted=false unresolved=0.000", direction, start, start+span, layout_unit_to_f32(demand), layout_unit_to_f32(current)))
 			continue
 		}
 		eligible := 0
@@ -273,7 +273,7 @@ grid_adjust_span_ideals :: proc(
 			if tracks[i].kind != .Fixed && (items[i].max_unbounded || items[i].maximum > items[i].ideal) { eligible += 1 }
 		}
 		if eligible == 0 {
-			record_trace(rt, .Layout, child_id, fmt.tprintf("Grid %v span [%d,%d) measured=%.3f current=%.3f adjusted=false unresolved=%.3f; fixed/capped tracks prevent contribution", direction, start, start+span, layout_unit_to_f32(demand), layout_unit_to_f32(current), layout_unit_to_f32(Layout_Unit(deficit))))
+			record_trace(rt, .Layout, child_id, trace_format(rt, "Grid %v span [%d,%d) measured=%.3f current=%.3f adjusted=false unresolved=%.3f; fixed/capped tracks prevent contribution", direction, start, start+span, layout_unit_to_f32(demand), layout_unit_to_f32(current), layout_unit_to_f32(Layout_Unit(deficit))))
 			continue
 		}
 		remaining := deficit
@@ -306,7 +306,7 @@ grid_adjust_span_ideals :: proc(
 			parent.grid_work_units += 1
 			adjusted = true
 		}
-		record_trace(rt, .Layout, child_id, fmt.tprintf("Grid %v span [%d,%d) measured=%.3f current=%.3f adjusted=%t unresolved=%.3f after track limits", direction, start, start+span, layout_unit_to_f32(demand), layout_unit_to_f32(current), adjusted, layout_unit_to_f32(Layout_Unit(remaining))))
+		record_trace(rt, .Layout, child_id, trace_format(rt, "Grid %v span [%d,%d) measured=%.3f current=%.3f adjusted=%t unresolved=%.3f after track limits", direction, start, start+span, layout_unit_to_f32(demand), layout_unit_to_f32(current), adjusted, layout_unit_to_f32(Layout_Unit(remaining))))
 		changed = changed || adjusted
 	}
 	return changed
@@ -325,21 +325,21 @@ grid_resolve_axis :: proc(
 ) {
 	grid_adjust_span_minimums(rt, parent, children, items, tracks, gap, direction)
 	allocation := layout_allocate_axis(available, items, sizes)
-	record_trace(rt, .Layout, parent.id, fmt.tprintf("Grid %v allocation available=%.3f overflow=%.3f unused=%.3f redistribution-passes=%d invalid-items=%d", direction, layout_unit_to_f32(available), layout_unit_to_f32(allocation.overflow), layout_unit_to_f32(allocation.unused), allocation.redistribution_passes, allocation.invalid_items))
+	record_trace(rt, .Layout, parent.id, trace_format(rt, "Grid %v allocation available=%.3f overflow=%.3f unused=%.3f redistribution-passes=%d invalid-items=%d", direction, layout_unit_to_f32(available), layout_unit_to_f32(allocation.overflow), layout_unit_to_f32(allocation.unused), allocation.redistribution_passes, allocation.invalid_items))
 	if grid_adjust_span_ideals(rt, parent, children, items, tracks, sizes, gap, direction) {
 		allocation = layout_allocate_axis(available, items, sizes)
-		record_trace(rt, .Layout, parent.id, fmt.tprintf("Grid %v post-span allocation available=%.3f overflow=%.3f unused=%.3f redistribution-passes=%d invalid-items=%d", direction, layout_unit_to_f32(available), layout_unit_to_f32(allocation.overflow), layout_unit_to_f32(allocation.unused), allocation.redistribution_passes, allocation.invalid_items))
+		record_trace(rt, .Layout, parent.id, trace_format(rt, "Grid %v post-span allocation available=%.3f overflow=%.3f unused=%.3f redistribution-passes=%d invalid-items=%d", direction, layout_unit_to_f32(available), layout_unit_to_f32(allocation.overflow), layout_unit_to_f32(allocation.unused), allocation.redistribution_passes, allocation.invalid_items))
 	}
 	for index in 0..<len(tracks) {
 		parent.grid_work_units += 1
 		if items[index].max_unbounded {
-			record_trace(rt, .Layout, parent.id, fmt.tprintf(
+			record_trace(rt, .Layout, parent.id, trace_format(rt,
 				"Grid %v track %d declared=%v resolved=%.3f min=%.3f ideal=%.3f max=unbounded",
 				direction, index, tracks[index].kind, layout_unit_to_f32(sizes[index]),
 				layout_unit_to_f32(items[index].minimum), layout_unit_to_f32(items[index].ideal),
 			))
 		} else {
-			record_trace(rt, .Layout, parent.id, fmt.tprintf(
+			record_trace(rt, .Layout, parent.id, trace_format(rt,
 				"Grid %v track %d declared=%v resolved=%.3f min=%.3f ideal=%.3f max=%.3f",
 				direction, index, tracks[index].kind, layout_unit_to_f32(sizes[index]),
 				layout_unit_to_f32(items[index].minimum), layout_unit_to_f32(items[index].ideal),
@@ -513,5 +513,5 @@ layout_grid_children :: proc(rt: ^Runtime, parent: ^Node, inner: Rect, children:
 			dirty_set(&child.dirty, .Layout, false)
 		}
 	}
-	record_trace(rt, .Layout, parent.id, fmt.tprintf("Grid staged solve completed; work units=%d", parent.grid_work_units))
+	record_trace(rt, .Layout, parent.id, trace_format(rt, "Grid staged solve completed; work units=%d", parent.grid_work_units))
 }

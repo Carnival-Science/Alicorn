@@ -192,7 +192,7 @@ append_diagnostic :: proc(rt: ^Runtime, message: string) {
 
 layout_sizing_report_invalid :: proc(rt: ^Runtime, message: string, loc := #caller_location) {
 	if rt == nil { return }
-	append_diagnostic(rt, fmt.tprintf("Invalid layout sizing at %s:%d:%d: %s", loc.file_path, loc.line, loc.column, message))
+	append_diagnostic(rt, trace_format(rt, "Invalid layout sizing at %s:%d:%d: %s", loc.file_path, loc.line, loc.column, message))
 }
 
 // layout_percent_width_resolve accepts only an independently definite parent
@@ -222,7 +222,7 @@ layout_percent_width_resolve :: proc(ui: ^UI, fraction: f32, loc := #caller_loca
 		} else if parent.style.width >= 0 && parent.style.grow == 0 && parent.style.compress_weight == 0 {
 			extent = clampf(parent.style.width, maxf(parent.style.min_width, 0), parent.style.max_width)
 		} else {
-			layout_sizing_report_invalid(rt, fmt.tprintf(
+			layout_sizing_report_invalid(rt, trace_format(rt,
 				"percentage width needs a definite parent width; parent %q is content-sized, allocated, growing, or compressible (a maximum width alone does not make it definite)",
 				parent.label,
 			), loc)
@@ -261,7 +261,7 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 		cause = "Two widgets used the same explicit key at the same call site under the same identity parent."
 		suggestion = "Give each repeated widget a unique stable key=item.id, or wrap each repeated component in a unique ui.key_scope(ctx, item.id)."
 	}
-	append_diagnostic(rt, fmt.tprintf("%s\n\n%s\nSuggestion: %s\n  retained identity: %d\n  first declaration: %s\n  duplicate declaration: %s",
+	append_diagnostic(rt, trace_format(rt, "%s\n\n%s\nSuggestion: %s\n  retained identity: %d\n  first declaration: %s\n  duplicate declaration: %s",
 		title, cause, suggestion, id, identity_declaration_text(rt, first), identity_declaration_text(rt, duplicate)))
 }
 
@@ -538,14 +538,14 @@ text_input_target :: proc(ui: ^UI, id: Node_ID) -> bool {
 		item := &rt.pending[i]
 		if item.kind != .Description || item.description.id != id { continue }
 		if item.description.disabled {
-			append_diagnostic(rt, fmt.tprintf("disabled node %d cannot own native text input", id))
+			append_diagnostic(rt, trace_format(rt, "disabled node %d cannot own native text input", id))
 			return false
 		}
 		item.description.text_input_target = true
 		item.description.focusable = true
 		return true
 	}
-	append_diagnostic(rt, fmt.tprintf("text_input_target references node %d that was not emitted in the current frame", id))
+	append_diagnostic(rt, trace_format(rt, "text_input_target references node %d that was not emitted in the current frame", id))
 	return false
 }
 
@@ -593,28 +593,28 @@ container_scope_verify :: proc(ui: ^UI, scope: Open_Container_Scope, api: string
 	if ui == nil || ui.runtime == nil { return false }
 	rt := ui.runtime
 	if scope.owner != rt {
-		append_diagnostic(rt, fmt.tprintf("%s: scope %d belongs to a different Runtime; a scope can only be ended on the context that began it. Nothing was closed", api, scope.node))
+		append_diagnostic(rt, trace_format(rt, "%s: scope %d belongs to a different Runtime; a scope can only be ended on the context that began it. Nothing was closed", api, scope.node))
 		return false
 	}
 	if !rt.frame_open {
-		append_diagnostic(rt, fmt.tprintf("%s: scope %d closed outside an open description; it was begun in a previous description or already closed", api, scope.node))
+		append_diagnostic(rt, trace_format(rt, "%s: scope %d closed outside an open description; it was begun in a previous description or already closed", api, scope.node))
 		return false
 	}
 	if scope.generation != rt.stats.frame {
-		append_diagnostic(rt, fmt.tprintf("%s: scope %d was begun in an earlier description (frame %d, now %d); a scope is valid only in the description that opened it. Nothing was closed", api, scope.node, scope.generation, rt.stats.frame))
+		append_diagnostic(rt, trace_format(rt, "%s: scope %d was begun in an earlier description (frame %d, now %d); a scope is valid only in the description that opened it. Nothing was closed", api, scope.node, scope.generation, rt.stats.frame))
 		return false
 	}
 	depth := len(rt.stack)
 	if depth != scope.depth || rt.stack[depth-1] != scope.node {
 		if depth > scope.depth && scope.depth > 0 && rt.stack[scope.depth-1] == scope.node {
-			append_diagnostic(rt, fmt.tprintf("%s: scope %d still has %d unclosed inner container scope(s); end the inner scopes first. Nothing was closed", api, scope.node, depth-scope.depth))
+			append_diagnostic(rt, trace_format(rt, "%s: scope %d still has %d unclosed inner container scope(s); end the inner scopes first. Nothing was closed", api, scope.node, depth-scope.depth))
 		} else {
-			append_diagnostic(rt, fmt.tprintf("%s: scope %d is not the innermost open container (stack depth %d, scope depth %d); it was already closed or ended out of order. Nothing was closed", api, scope.node, depth, scope.depth))
+			append_diagnostic(rt, trace_format(rt, "%s: scope %d is not the innermost open container (stack depth %d, scope depth %d); it was already closed or ended out of order. Nothing was closed", api, scope.node, depth, scope.depth))
 		}
 		return false
 	}
 	if len(rt.identity_stack) != scope.identity_depth {
-		append_diagnostic(rt, fmt.tprintf("%s: scope %d has an unclosed key_scope or component inside it; close it before the container. Nothing was closed", api, scope.node))
+		append_diagnostic(rt, trace_format(rt, "%s: scope %d has an unclosed key_scope or component inside it; close it before the container. Nothing was closed", api, scope.node))
 		return false
 	}
 	return true

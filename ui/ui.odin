@@ -400,7 +400,8 @@ flow_open :: proc(
 @(private)
 flow_overflow_error :: proc(ui: ^UI, loc: odin_runtime.Source_Code_Location, message: string) {
 	alicorn.append_diagnostic(ui.runtime,
-		fmt.tprintf("Invalid container overflow at %s:%d:%d: %s", loc.file_path, loc.line, loc.column, message))
+		fmt.aprintf("Invalid container overflow at %s:%d:%d: %s", loc.file_path, loc.line, loc.column, message,
+			allocator=alicorn.runtime_scratch_allocator(ui.runtime)))
 }
 
 // row and column fill their allocated width and measure their height from

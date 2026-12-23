@@ -186,8 +186,9 @@ test_menu_presentation_and_shortcut_labels :: proc(t: ^testing.T) {
 	testing.expect(t, menu_presentation_labels_visible(.Hidden, false),
 		"Hidden keeps a system menu bar; it only affects integrated-titlebar chrome")
 
-	label := alicorn.menu_shortcut_label(alicorn.Menu_Shortcut{'S', {.Primary, .Shift}})
+	label := alicorn.menu_shortcut_label(alicorn.Menu_Shortcut{'S', {.Primary, .Shift}}, context.allocator)
+	defer delete(label, context.allocator)
 	testing.expect(t, label == "Ctrl+Shift+S", "shortcut labels must keep the native host's formatting")
-	testing.expect(t, alicorn.menu_shortcut_label(alicorn.Menu_Shortcut{}) == "",
+	testing.expect(t, alicorn.menu_shortcut_label(alicorn.Menu_Shortcut{}, context.allocator) == "",
 		"an unbound shortcut has no label")
 }

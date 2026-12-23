@@ -50,7 +50,7 @@ restore_report_record :: proc(rt: ^Runtime, target: Node_ID, state: Restore_Cont
 	rt.restore_report_next = (rt.restore_report_next+1) % RESTORE_REPORT_CAPACITY
 	if rt.restore_report_count < RESTORE_REPORT_CAPACITY { rt.restore_report_count += 1 }
 	record_trace(rt, .Restore, target,
-		fmt.tprintf("restore %v token=%d outcome=%v reason=%v requested=(%.3f,%.3f) preferred=(%.3f,%.3f) resolved=(%.3f,%.3f) semantic=(%d,%d) realized=%d layout=%d",
+		trace_format(rt, "restore %v token=%d outcome=%v reason=%v requested=(%.3f,%.3f) preferred=(%.3f,%.3f) resolved=(%.3f,%.3f) semantic=(%d,%d) realized=%d layout=%d",
 			state.control, u64(state.token), state.outcome, state.reason,
 			state.requested.x, state.requested.y, state.preferred.x, state.preferred.y,
 			state.resolved.x, state.resolved.y, state.semantic_id.namespace,

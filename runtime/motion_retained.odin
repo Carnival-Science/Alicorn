@@ -770,7 +770,7 @@ motion_intent_requests_apply :: proc(rt: ^Runtime) {
 		if status != .Ok {
 			file, line, column := request.source.file, request.source.line, request.source.column
 			motion_diagnostic_record(rt, .Failure, request.owner, status, request.source, request.cause, coalesce=true)
-			append_diagnostic(rt, fmt.tprintf(
+			append_diagnostic(rt, trace_format(rt,
 				"motion intent for node %d declared at %s:%d:%d was not applied: %v",
 				request.owner, file, line, column, status,
 			))

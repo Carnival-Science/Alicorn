@@ -1089,7 +1089,7 @@ style_environment_diagnostic :: proc(
 	message: string,
 ) {
 	if rt == nil { return }
-	append_diagnostic(rt, fmt.tprintf("Style environment error at %s:%d:%d: %s", loc.file_path, loc.line, loc.column, message))
+	append_diagnostic(rt, trace_format(rt, "Style environment error at %s:%d:%d: %s", loc.file_path, loc.line, loc.column, message))
 }
 
 style_environment_pop :: proc(ui: ^UI, scope: Style_Environment_Scope) {
