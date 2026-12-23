@@ -1772,6 +1772,9 @@ Node :: struct {
 	paint:       [dynamic]Paint_Command,
 	surface_resource_generation: u64,
 	display_index: int,
+	// The commands in paint that form a button's focus outline. Composition
+	// repeats them after the button's children, which would otherwise cover them.
+	focus_paint_first, focus_paint_count: int,
 	measure_queued: bool,
 	measure_queue_generation: u64,
 	paint_queued: bool,
@@ -2582,6 +2585,9 @@ Runtime :: struct {
 	interaction_consumption_sequence: u64,
 	paint_queue: [dynamic]Node_ID,
 	composition_rebuild: bool,
+	// The button whose outline was composed after its children. That second run
+	// is not contiguous with the button's own, so it cannot be spliced in place.
+	focus_overlay_owner: Node_ID,
 	motion_composition_roots: [dynamic]Node_ID,
 	invalidated: bool,
 	layout_pending: bool,

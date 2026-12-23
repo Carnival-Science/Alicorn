@@ -234,3 +234,50 @@ test_modal_overlay_covers_a_focused_region :: proc(t: ^testing.T) {
 	testing.expect(t, overlay_first >= 0 && (count == 0 || first+count <= overlay_first),
 		"the overlay should cover the region's outline")
 }
+
+@(test)
+test_focus_outline_paints_above_a_buttons_children :: proc(t: ^testing.T) {
+	rt := new_runtime({0, 0, 200, 200})
+	defer destroy_runtime(&rt)
+	card, after: Node_ID
+	build :: proc(rt: ^Runtime) -> (card, after: Node_ID) {
+		invalidate_root(rt, "button children fixture")
+		ui, _ := begin_frame(rt)
+		container_begin(&ui, .Root, key="root", style=layout_style(.Column, width=200, height=200, gap=4))
+		card, _ = button_begin(&ui, "card", key="card", style=layout_style(.Column, width=100, height=40))
+		container_begin(&ui, .Container, key="fill", style=layout_style(.Column, width=100, height=40), color=FILL)
+		container_end(&ui)
+		button_end(&ui)
+		after, _ = button_begin(&ui, "after", key="after", style=layout_style(.Column, width=100, height=20))
+		button_end(&ui)
+		container_end(&ui)
+		end_frame(&ui)
+		return
+	}
+	card, after = build(&rt)
+	_ = focus(&rt, card)
+	focus_indicator_set(&rt, true)
+	build(&rt)
+	build(&rt)
+	expect_above_content_of(t, &rt, card)
+
+	// Moving focus away, and back by retained repaint, leaves no stale copy.
+	_ = focus(&rt, after)
+	update_paint(&rt)
+	build(&rt)
+	for command in rt.display { testing.expect(t, !is_outline(&rt, command, card), "the old outline should be gone") }
+	_ = focus(&rt, card)
+	update_paint(&rt)
+	build(&rt)
+	expect_above_content_of(t, &rt, card)
+}
+
+@(private="file")
+expect_above_content_of :: proc(t: ^testing.T, rt: ^Runtime, owner: Node_ID, loc := #caller_location) {
+	last_outline := -1
+	for command, index in rt.display { if is_outline(rt, command, owner) { last_outline = index } }
+	testing.expect(t, last_outline > last_descendant_command(rt, owner), "the outline should paint after the button's children", loc=loc)
+	bounds := rt.nodes[owner].bounds
+	testing.expect(t, pixel(rt, bounds.x+bounds.w/2, bounds.y+0.5) == style_environment_color(rt, rt.nodes[owner].style_environment, .Focus),
+		"the outline should be visible over an opaque child", loc=loc)
+}

@@ -1785,7 +1785,8 @@ diagnostics) remain non-hard; this contract does not promote them.
 - **A keyboard-focused control's focus indicator stays visible above its own
   content**, subject to clipping and to higher layers. A focused scroll region or
   virtual list therefore outlines itself after its rows and scrollbars, along its
-  rounded contour if it has one. Later siblings, menus and modal overlays still
+  rounded contour if it has one, and a focused button outlines itself after its
+  children. Later siblings, menus and modal overlays still
   cover it. An outline from pointer or programmatic focus stays in the region's
   background, under its content. A composite control that draws its own focus
   indicator must keep the same guarantee.

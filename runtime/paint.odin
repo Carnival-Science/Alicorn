@@ -505,7 +505,7 @@ paint_sparse_finalize_range :: proc(rt: ^Runtime, node: ^Node) -> bool {
 	// the current ordered stream, including any earlier splices. Lighting
 	// inserts an external marker with its own publication protocol.
 	if rt.lighting_marker_present { return false }
-	if node.kind == .Scroll_Region { return false }
+	if node.kind == .Scroll_Region || paint_needs_focus_overlay(rt, node) { return false }
 	if len(rt.display) != len(rt.display_target) { return false }
 	part_visible := visual_part_is_visible(rt, node.id)
 	start := node.display_index
@@ -659,7 +659,7 @@ compose_presented_subtree :: proc(
 ) {
 	if in_place {
 		// Scroll chrome is a second, non-contiguous run after the children.
-		if !part_visible || node.kind == .Scroll_Region || !node.active || !node.present {
+		if !part_visible || node.kind == .Scroll_Region || paint_needs_focus_overlay(rt, node) || !node.active || !node.present {
 			rt.composition_rebuild = true
 			return
 		}
@@ -735,6 +735,19 @@ compose_presented_subtree :: proc(
 			rt.display_target[index].clip = rect_intersection(stationary_clip, translated_clip)
 		}
 	}
+	if part_visible && node.focus_paint_count > 0 && len(node.children) > 0 {
+		for cached in node.paint[node.focus_paint_first:][:node.focus_paint_count] {
+			append(&rt.display_target, compose_paint_command_presentation(cached, presentation,
+				clip_follow, stationary_clip, translated_clip))
+		}
+		rt.focus_overlay_owner = node.id
+	}
+}
+
+// Whether a button's composed commands include, or now need, a second run after
+// its children.
+paint_needs_focus_overlay :: proc(rt: ^Runtime, node: ^Node) -> bool {
+	return node.id == rt.focus_overlay_owner || node.focus_paint_count > 0 && len(node.children) > 0
 }
 
 paint_rect_translate :: proc(rect: Rect, translation: [2]f32) -> Rect {
@@ -743,6 +756,7 @@ paint_rect_translate :: proc(rect: Rect, translation: [2]f32) -> Rect {
 
 rebuild_display :: proc(rt: ^Runtime) {
 	clear(&rt.display_target)
+	rt.focus_overlay_owner = 0
 	for id in rt.top_level {
 		compose_subtree(rt, id, {}, 1, rt.viewport, rt.viewport, false, false)
 	}
@@ -845,6 +859,7 @@ update_paint :: proc(rt: ^Runtime) {
 				}
 			}
 			clear(&node.paint)
+			node.focus_paint_count = 0
 			if node.kind == .Text_Field {
 				append(&node.paint, paint_surface_command(node.id, node.bounds, node.clip, field_style.surface))
 			}
@@ -1035,7 +1050,9 @@ update_paint :: proc(rt: ^Runtime) {
 					if show_focus && rt.focused == node.id && !node.disabled {
 						// Focus is an independent outline so it remains visible without
 						// replacing the selected, hover, or pressed fill.
+						node.focus_paint_first = len(node.paint)
 						append_focus_outline(node, resolved_style.focus, style_focus_indicator_thickness(node.style_environment), resolved_style.shape)
+						node.focus_paint_count = len(node.paint)-node.focus_paint_first
 					}
 				}
 				if len(node.label) > 0 {
