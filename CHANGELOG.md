@@ -7,6 +7,11 @@ changelogs.
 ## [Unreleased]
 
 ### Fixed
+- **Accessibility no longer costs the size of a document on every frame.** With
+  an assistive technology or any other UI Automation client active, each changed
+  frame copied all published text twice. Scrolling an 8 MB file spent 12.5 ms a
+  frame on it and now spends 0.2 ms. `semantic_snapshot_borrow` reads the
+  semantic tree without copying its text.
 
 - **A macOS menu shortcut runs once.** The SDL3 WebGPU host ran a menu command
   both for the key press and for the menu's own key equivalent, so Cmd+V pasted

@@ -1976,7 +1976,9 @@ a normalized `0.65` may be described as `65%`. The string is exposed alongside
 the numeric range through the native accessibility adapter.
 
 `semantic_snapshot(runtime, allocator)` returns an owned full snapshot; release
-it with `semantic_snapshot_destroy`. `semantic_update_since(runtime, from_revision)`
+it with `semantic_snapshot_destroy`. `semantic_snapshot_borrow` does not copy text:
+its strings belong to the runtime and are valid until the runtime next changes.
+Release it with `delete(snapshot.nodes)`. `semantic_update_since(runtime, from_revision)`
 exposes the current keyboard-focus ID and at most the newest revision
 transition (`from_revision` → `to_revision`). A consumer can apply a delta
 only when its base equals `from_revision`. A caller already at the current

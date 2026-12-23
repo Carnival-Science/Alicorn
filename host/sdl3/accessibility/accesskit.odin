@@ -592,8 +592,9 @@ native_accessibility_sync :: proc(
 	scratch := native_accessibility_sync_arena_make(context.allocator)
 	if scratch.arena == nil { return false }
 	defer native_accessibility_sync_arena_destroy(&scratch)
-	snapshot := alicorn.semantic_snapshot(rt, scratch.allocator)
-	defer alicorn.semantic_snapshot_destroy(&snapshot)
+	// The runtime does not change during a sync, and the projection copies the
+	// text it keeps, so the snapshot can borrow a document's text.
+	snapshot := alicorn.semantic_snapshot_borrow(rt, scratch.allocator)
 	if snapshot.revision != revision { return false }
 
 	sdl3.LockMutex(host.mutex)

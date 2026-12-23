@@ -736,4 +736,109 @@ test_native_accessibility_sync_multiple_windows_and_activation_cycles :: proc(t:
 		"a reactivated host should own a fresh copy of the current label")
 }
 
+// A scrolled editor changes a few small nodes every frame while the document's
+// text stays the same. The sync must not cost the document's size.
+@(test)
+test_native_accessibility_sync_does_not_copy_unchanged_document_text :: proc(t: ^testing.T) {
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 640, 480})
+	defer alicorn.destroy_runtime(&rt)
+	area := alicorn.Semantic_ID{namespace=SYNC_TEST_NAMESPACE, value=100}
+	run := alicorn.Semantic_ID{namespace=SYNC_TEST_NAMESPACE, value=101}
+	document := strings.repeat("x", 1<<20)
+	defer delete(document)
+	lengths := make([]u8, len(document))
+	defer delete(lengths)
+	for &length in lengths { length = 1 }
+	testing.expect(t, alicorn.semantic_node_set(&rt, {id=area, role=.Text_Area, label="Document", tree_order=2}), "the area should publish")
+	testing.expect(t, alicorn.semantic_text_run_set(&rt, run, area, document, lengths, 0), "the document text should publish")
+	testing.expect(t, sync_test_set_label(&rt, "Line 0"), "the status should publish")
 
+	tracker: Sync_Test_Alloc_Tracker
+	previous_allocator := context.allocator
+	context.allocator = sync_test_alloc_tracker_begin(&tracker)
+	defer {
+		context.allocator = previous_allocator
+		sync_test_alloc_tracker_destroy(&tracker)
+	}
+	host: Native_Accessibility_Host
+	waker: Native_Host_Event_Waker
+	if !testing.expect(t, sync_test_host_init(&host, &waker), "accessibility host should initialize") { return }
+	defer native_accessibility_host_destroy(&host)
+	if !testing.expect(t, native_accessibility_sync(&host, &rt, 0, 1, 1), "the initial sync should publish the document") { return }
+
+	labels := [2]string{"Line 1", "Line 2"}
+	warm_live := tracker.tracker.current_memory_allocated
+	for cycle in 0..<8 {
+		before := tracker.tracker.total_memory_allocated
+		testing.expect(t, sync_test_set_label(&rt, labels[cycle%2]), "each cycle should publish a small change")
+		testing.expect(t, native_accessibility_sync(&host, &rt, 0, 1, 1), "each cycle should synchronize")
+		allocated := tracker.tracker.total_memory_allocated-before
+		testing.expectf(t, allocated < i64(len(document)/4),
+			"cycle %d allocated %d bytes for a small change beside %d bytes of unchanged text", cycle, allocated, len(document))
+		if !sync_test_tracker_balanced(t, &tracker.tracker, warm_live, "a small change") { return }
+	}
+	projected, found := accessibility_projection_node_by_semantic_id(host.projection, run)
+	testing.expect(t, found && projected.value == document && len(projected.text_run_character_lengths) == len(document),
+		"the projection should still hold the whole document")
+}
+
+// Replaced, added and removed nodes own their text while unchanged ones hand
+// theirs over, whether the update is applied or rejected.
+@(test)
+test_accessibility_projection_update_keeps_text_ownership_balanced :: proc(t: ^testing.T) {
+	keep := alicorn.Semantic_ID{namespace=SYNC_TEST_NAMESPACE, value=1}
+	change := alicorn.Semantic_ID{namespace=SYNC_TEST_NAMESPACE, value=2}
+	remove := alicorn.Semantic_ID{namespace=SYNC_TEST_NAMESPACE, value=3}
+	add := alicorn.Semantic_ID{namespace=SYNC_TEST_NAMESPACE, value=4}
+	first := accessibility_projection_test_snapshot(1, {
+		{id=keep, role=.Group, label="Kept", tree_order=1},
+		{id=change, role=.Button, label="Before", parent=keep, tree_order=2},
+		{id=remove, role=.Button, label="Removed", parent=keep, tree_order=3},
+	})
+	next := accessibility_projection_test_snapshot(2, {
+		{id=keep, role=.Group, label="Kept", tree_order=1},
+		{id=change, role=.Button, label="After", parent=keep, tree_order=2},
+		{id=add, role=.Button, label="Added", parent=keep, tree_order=3},
+	})
+	tracker: Sync_Test_Alloc_Tracker
+	previous_allocator := context.allocator
+	context.allocator = sync_test_alloc_tracker_begin(&tracker)
+	defer {
+		context.allocator = previous_allocator
+		sync_test_alloc_tracker_destroy(&tracker)
+	}
+
+	projection, status := accessibility_projection_from_snapshot(first, context.allocator)
+	testing.expect(t, status == .Success, "the first tree should project")
+	kept, _ := accessibility_projection_node_by_semantic_id(projection, keep)
+	live := tracker.tracker.current_memory_allocated
+
+	// The unknown removal is found after another node was already removed, and
+	// the unknown change after another node was already replaced.
+	unknown := alicorn.Semantic_ID{namespace=SYNC_TEST_NAMESPACE, value=99}
+	rejected := [2]alicorn.Semantic_Update_View{
+		{from_revision=1, to_revision=2, removed_ids={remove, unknown}},
+		{from_revision=1, to_revision=2, changed_ids={change, add, unknown}, removed_ids={remove}},
+	}
+	for update in rejected {
+		delta, result := accessibility_projection_apply_update(&projection, update, next, context.allocator)
+		accessibility_projection_delta_destroy(&delta)
+		current, found := accessibility_projection_node_by_semantic_id(projection, change)
+		testing.expect(t, result == .Requires_Snapshot && projection.revision == 1 && len(projection.nodes) == 4 &&
+			found && current.label == "Before", "a rejected update must leave the projection untouched")
+		sync_test_tracker_balanced(t, &tracker.tracker, live, "a rejected update")
+	}
+
+	delta, result := accessibility_projection_apply_update(&projection,
+		{from_revision=1, to_revision=2, changed_ids={change, add}, removed_ids={remove}}, next, context.allocator)
+	changed, changed_found := accessibility_projection_node_by_semantic_id(projection, change)
+	added, added_found := accessibility_projection_node_by_semantic_id(projection, add)
+	after, _ := accessibility_projection_node_by_semantic_id(projection, keep)
+	testing.expect(t, result == .Applied && len(projection.nodes) == 4 && changed_found && changed.label == "After" &&
+		added_found && added.label == "Added", "the update should be applied")
+	testing.expect(t, after.label == "Kept" && raw_data(after.label) == raw_data(kept.label), "unchanged text should be handed over, not copied")
+	accessibility_projection_delta_destroy(&delta)
+	accessibility_projection_destroy(&projection)
+	sync_test_tracker_balanced(t, &tracker.tracker, 0, "an applied update")
+	testing.expect(t, len(tracker.tracker.bad_free_array) == 0, "no text should be released twice")
+}

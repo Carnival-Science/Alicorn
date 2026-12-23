@@ -359,6 +359,7 @@ semantic_node_equal :: proc(a, b: Semantic_Node) -> bool {
 
 semantic_byte_lengths_equal :: proc(a, b: []u8) -> bool {
 	if len(a) != len(b) { return false }
+	if raw_data(a) == raw_data(b) { return true }
 	for i in 0..<len(a) { if a[i] != b[i] { return false } }
 	return true
 }
@@ -915,17 +916,28 @@ semantic_keyboard_focus_indicator_hidden :: proc(rt: ^Runtime) -> bool {
 }
 
 semantic_snapshot :: proc(rt: ^Runtime, allocator := context.allocator) -> Semantic_Snapshot {
+	result := semantic_snapshot_borrow(rt, allocator)
+	for &node in result.nodes {
+		node.label = owned_with_allocator(node.label, allocator)
+		node.description = owned_with_allocator(node.description, allocator)
+		node.value = owned_with_allocator(node.value, allocator)
+		node.text_run_character_lengths, _ = semantic_text_run_lengths_clone(node.text_run_character_lengths, allocator)
+	}
+	return result
+}
+
+// semantic_snapshot_borrow is semantic_snapshot without copying text: labels,
+// descriptions, values and character lengths stay owned by the runtime, so its
+// cost follows the number of nodes and not the size of a document. Read it
+// before the runtime changes again. Release it with delete(snapshot.nodes), never
+// with semantic_snapshot_destroy.
+semantic_snapshot_borrow :: proc(rt: ^Runtime, allocator := context.allocator) -> Semantic_Snapshot {
 	if rt == nil { return Semantic_Snapshot{allocator=allocator} }
 	result := Semantic_Snapshot{revision=rt.semantic_revision, keyboard_focus=rt.semantic_keyboard_focus, allocator=allocator}
 	result.keyboard_focus_indicator_hidden = semantic_keyboard_focus_indicator_hidden(rt)
 	result.nodes = make([dynamic]Semantic_Node, 0, len(rt.semantic_entities), allocator=allocator)
 	for _, entity in rt.semantic_entities {
-		node := entity.node
-		node.label = owned_with_allocator(node.label, allocator)
-		node.description = owned_with_allocator(node.description, allocator)
-		node.value = owned_with_allocator(node.value, allocator)
-		node.text_run_character_lengths, _ = semantic_text_run_lengths_clone(node.text_run_character_lengths, allocator)
-		append(&result.nodes, node)
+		append(&result.nodes, entity.node)
 	}
 	// Map iteration is intentionally unordered. Sort by stable order and ID for
 	// deterministic snapshots without quadratic work on large ordinary trees.

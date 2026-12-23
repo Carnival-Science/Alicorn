@@ -766,9 +766,10 @@ accessibility_projection_apply_update :: proc(
 		delta.keyboard_focus = focus_id
 		return delta, .Applied
 	}
-	working, cloned := accessibility_projection_clone(projection^, allocator)
-	if !cloned { delta.requires_snapshot = true; return delta, .Requires_Snapshot }
+	// Text of unchanged nodes moves to the new projection when the update is
+	// applied. Copying it would make every scrolled frame cost the whole document.
 	old := projection^
+	working := accessibility_projection_share_text(old)
 	changed_semantics := make(map[alicorn.Semantic_ID]bool, allocator=allocator)
 	defer delete(changed_semantics)
 	removed_semantics := make(map[alicorn.Semantic_ID]bool, allocator=allocator)
@@ -776,18 +777,18 @@ accessibility_projection_apply_update :: proc(
 
 	for semantic_id in update.removed_ids {
 		if semantic_id == (alicorn.Semantic_ID{}) || removed_semantics[semantic_id] || changed_semantics[semantic_id] {
-			accessibility_projection_destroy(&working)
+			accessibility_projection_discard_shared(&working, changed_semantics)
 			accessibility_projection_delta_destroy(&delta)
 			return accessibility_projection_requires_snapshot(update, allocator), .Requires_Snapshot
 		}
 		index := accessibility_projection_find_semantic(working, semantic_id)
 		if index <= 0 {
-			accessibility_projection_destroy(&working)
+			accessibility_projection_discard_shared(&working, changed_semantics)
 			accessibility_projection_delta_destroy(&delta)
 			return accessibility_projection_requires_snapshot(update, allocator), .Requires_Snapshot
 		}
 		platform_id := working.nodes[index].id
-		accessibility_projection_destroy_node(&working.nodes[index], allocator)
+		if len(working.nodes[index].children) > 0 { delete(working.nodes[index].children) }
 		ordered_remove(&working.nodes, index)
 		removed_semantics[semantic_id] = true
 		append(&delta.removed_ids, platform_id)
@@ -795,13 +796,13 @@ accessibility_projection_apply_update :: proc(
 
 	for semantic_id in update.changed_ids {
 		if semantic_id == (alicorn.Semantic_ID{}) || changed_semantics[semantic_id] || removed_semantics[semantic_id] {
-			accessibility_projection_destroy(&working)
+			accessibility_projection_discard_shared(&working, changed_semantics)
 			accessibility_projection_delta_destroy(&delta)
 			return accessibility_projection_requires_snapshot(update, allocator), .Requires_Snapshot
 		}
 		source, found := accessibility_snapshot_find_node(snapshot, semantic_id)
 		if !found {
-			accessibility_projection_destroy(&working)
+			accessibility_projection_discard_shared(&working, changed_semantics)
 			accessibility_projection_delta_destroy(&delta)
 			return accessibility_projection_requires_snapshot(update, allocator), .Requires_Snapshot
 		}
@@ -809,20 +810,20 @@ accessibility_projection_apply_update :: proc(
 		if platform_id == 0 { platform_id = 1 }
 		for candidate in working.nodes {
 			if candidate.id == platform_id && candidate.semantic_id != semantic_id {
-				accessibility_projection_destroy(&working)
+				accessibility_projection_discard_shared(&working, changed_semantics)
 				accessibility_projection_delta_destroy(&delta)
 				return accessibility_projection_requires_snapshot(update, allocator), .Requires_Snapshot
 			}
 		}
-		projected, ok := accessibility_projection_node_from_semantic(source, platform_id, allocator)
+		projected, ok := accessibility_projection_node_from_semantic(source, platform_id, old.allocator)
 		if !ok {
-			accessibility_projection_destroy(&working)
+			accessibility_projection_discard_shared(&working, changed_semantics)
 			accessibility_projection_delta_destroy(&delta)
 			return accessibility_projection_requires_snapshot(update, allocator), .Requires_Snapshot
 		}
 		index := accessibility_projection_find_semantic(working, semantic_id)
 		if index > 0 {
-			accessibility_projection_destroy_node(&working.nodes[index], allocator)
+			if len(working.nodes[index].children) > 0 { delete(working.nodes[index].children) }
 			working.nodes[index] = projected
 		} else {
 			append(&working.nodes, projected)
@@ -836,7 +837,7 @@ accessibility_projection_apply_update :: proc(
 	accessibility_projection_apply_collection_selection(&working, snapshot, semantic_indices)
 	if !accessibility_projection_apply_text_selections(&working, snapshot, semantic_indices) ||
 	   !accessibility_projection_rebuild_structure(&working) || !accessibility_projection_matches_snapshot(working, snapshot) {
-		accessibility_projection_destroy(&working)
+		accessibility_projection_discard_shared(&working, changed_semantics)
 		accessibility_projection_delta_destroy(&delta)
 		return accessibility_projection_requires_snapshot(update, allocator), .Requires_Snapshot
 	}
@@ -856,7 +857,7 @@ accessibility_projection_apply_update :: proc(
 		if is_changed {
 			copy, ok := accessibility_projection_clone_node(node, allocator)
 			if !ok {
-				accessibility_projection_destroy(&working)
+				accessibility_projection_discard_shared(&working, changed_semantics)
 				accessibility_projection_delta_destroy(&delta)
 				return accessibility_projection_requires_snapshot(update, allocator), .Requires_Snapshot
 			}
@@ -866,7 +867,14 @@ accessibility_projection_apply_update :: proc(
 	working.revision = snapshot.revision
 	working.keyboard_focus = delta.keyboard_focus
 	working.keyboard_focus_semantic_id = snapshot.keyboard_focus
-	accessibility_projection_destroy(projection)
+	for &node in projection.nodes {
+		if removed_semantics[node.semantic_id] || changed_semantics[node.semantic_id] {
+			accessibility_projection_destroy_node(&node, old.allocator)
+		} else if len(node.children) > 0 {
+			delete(node.children)
+		}
+	}
+	delete(projection.nodes)
 	projection^ = working
 	return delta, .Applied
 }
@@ -881,25 +889,37 @@ accessibility_projection_requires_snapshot :: proc(update: alicorn.Semantic_Upda
 	}
 }
 
+// Returns a projection with its own nodes and child lists whose text still
+// belongs to source. Either discard it with accessibility_projection_discard_shared
+// or let it take the text over from source.
 @(private)
-accessibility_projection_clone :: proc(source: Accessibility_Projection, allocator: mem.Allocator) -> (copy: Accessibility_Projection, ok: bool) {
-	previous_allocator := context.allocator
-	context.allocator = allocator
-	defer context.allocator = previous_allocator
-	copy = Accessibility_Projection{
-		revision=source.revision,
-		keyboard_focus=source.keyboard_focus,
-		keyboard_focus_semantic_id=source.keyboard_focus_semantic_id,
-		root_id=source.root_id,
-		allocator=allocator,
-		nodes=make([dynamic]Accessibility_Projection_Node, 0, len(source.nodes), allocator=allocator),
-	}
+accessibility_projection_share_text :: proc(source: Accessibility_Projection) -> Accessibility_Projection {
+	shared := source
+	shared.nodes = make([dynamic]Accessibility_Projection_Node, 0, len(source.nodes), allocator=source.allocator)
 	for node in source.nodes {
-		cloned, cloned_ok := accessibility_projection_clone_node(node, allocator)
-		if !cloned_ok { accessibility_projection_destroy(&copy); return {}, false }
-		append(&copy.nodes, cloned)
+		entry := node
+		entry.children = nil
+		if len(node.children) > 0 {
+			entry.children = make([dynamic]u64, 0, len(node.children), allocator=source.allocator)
+			for child in node.children { append(&entry.children, child) }
+		}
+		append(&shared.nodes, entry)
 	}
-	return copy, true
+	return shared
+}
+
+// Only the replaced nodes own their text.
+@(private)
+accessibility_projection_discard_shared :: proc(shared: ^Accessibility_Projection, replaced: map[alicorn.Semantic_ID]bool) {
+	for &node in shared.nodes {
+		if replaced[node.semantic_id] {
+			accessibility_projection_destroy_node(&node, shared.allocator)
+		} else if len(node.children) > 0 {
+			delete(node.children)
+		}
+	}
+	delete(shared.nodes)
+	shared^ = {}
 }
 
 @(private)
@@ -929,9 +949,7 @@ accessibility_projection_clone_node :: proc(source: Accessibility_Projection_Nod
 	if len(source.text_run_character_lengths) > 0 {
 		copy.text_run_character_lengths = make([]u8, len(source.text_run_character_lengths), allocator=allocator)
 		if copy.text_run_character_lengths == nil { accessibility_projection_destroy_node(&copy, allocator); return {}, false }
-		for i in 0..<len(source.text_run_character_lengths) {
-			copy.text_run_character_lengths[i] = source.text_run_character_lengths[i]
-		}
+		mem.copy_non_overlapping(raw_data(copy.text_run_character_lengths), raw_data(source.text_run_character_lengths), len(source.text_run_character_lengths))
 	}
 	for child in source.children { append(&copy.children, child) }
 	return copy, true
@@ -1044,10 +1062,18 @@ accessibility_projection_sort_semantic_nodes :: proc(projection: ^Accessibility_
 	}
 }
 
+// Text shared between two projections is equal without being read.
+@(private)
+accessibility_projection_text_equal :: proc(a, b: string) -> bool {
+	return len(a) == len(b) && (raw_data(a) == raw_data(b) || a == b)
+}
+
 @(private)
 accessibility_projection_nodes_equal :: proc(a, b: Accessibility_Projection_Node) -> bool {
 	if a.id != b.id || a.semantic_id != b.semantic_id || a.semantic_parent != b.semantic_parent ||
-	   a.role != b.role || a.label != b.label || a.description != b.description || a.value != b.value ||
+	   a.role != b.role || !accessibility_projection_text_equal(a.label, b.label) ||
+	   !accessibility_projection_text_equal(a.description, b.description) ||
+	   !accessibility_projection_text_equal(a.value, b.value) ||
 	   a.text_selection != b.text_selection || a.live != b.live || a.live_atomic != b.live_atomic ||
 	   !alicorn.semantic_byte_lengths_equal(a.text_run_character_lengths, b.text_run_character_lengths) ||
 	   a.states != b.states || a.actions != b.actions || a.bounds != b.bounds || a.has_bounds != b.has_bounds ||
