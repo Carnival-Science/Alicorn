@@ -8,6 +8,7 @@ import "core:os"
 import "core:sort"
 import "core:strconv"
 import "core:strings"
+import "core:time"
 import "base:runtime"
 import alicorn "alicorn:runtime"
 import presentation_host "alicorn:host/presentation"
@@ -69,6 +70,39 @@ SDL3_WebGPU_Run_State :: struct {
 	width_px: u32,
 	height_px: u32,
 	next_wgpu_poll_ns: u64,
+	// Issue #292 startup attribution. All fields are monotonic elapsed
+	// nanoseconds from the host entry origin, captured only for reporting.
+	startup_origin: time.Tick,
+	startup_origin_unix_ns: u64,
+	startup_sdl_init_ns: u64,
+	startup_window_create_ns: u64,
+	startup_instance_create_ns: u64,
+	startup_surface_create_ns: u64,
+	startup_adapter_request_ns: u64,
+	startup_adapter_ready_ns: u64,
+	startup_device_request_ns: u64,
+	startup_device_ready_ns: u64,
+	startup_adapter_details_ns: u64,
+	startup_application_init_ns: u64,
+	startup_window_shown_ns: u64,
+	startup_first_present_ns: u64,
+	startup_first_input_ready_ns: u64,
+	startup_first_interactive_ns: u64,
+}
+
+@(private)
+sdl3_webgpu_startup_elapsed_ns :: proc(state: ^SDL3_WebGPU_Run_State) -> u64 {
+	if state == nil { return 0 }
+	return u64(time.duration_nanoseconds(time.tick_since(state.startup_origin)))
+}
+
+@(private)
+sdl3_webgpu_startup_note_interactive :: proc(state: ^SDL3_WebGPU_Run_State) {
+	if state == nil { return }
+	if state.startup_first_interactive_ns == 0 &&
+	   state.startup_first_present_ns != 0 && state.startup_first_input_ready_ns != 0 {
+		state.startup_first_interactive_ns = sdl3_webgpu_startup_elapsed_ns(state)
+	}
 }
 
 @(private)
@@ -99,6 +133,9 @@ sdl3_webgpu_run_adapter_callback :: proc "c" (
 		return
 	}
 	state.adapter = adapter
+	if state.startup_adapter_ready_ns == 0 {
+		state.startup_adapter_ready_ns = sdl3_webgpu_startup_elapsed_ns(state)
+	}
 	if state.windows != nil { state.windows.adapter = adapter }
 
 	caps, caps_status := wgpu.SurfaceGetCapabilities(state.surface, adapter)
@@ -148,6 +185,9 @@ sdl3_webgpu_run_request_device :: proc(state: ^SDL3_WebGPU_Run_State) {
 	state.device_lost_callback_pending = true
 	state.device_request_started_ns = u64(sdl3.GetTicksNS())
 	state.device_request_slow_reported = false
+	if state.startup_device_request_ns == 0 {
+		state.startup_device_request_ns = sdl3_webgpu_startup_elapsed_ns(state)
+	}
 	device_limits := sdl3_webgpu_run_device_limits(state.memory_config)
 	sdl3_webgpu_run_link_device_limits(&device_limits)
 	device_descriptor := wgpu.DeviceDescriptor{
@@ -182,6 +222,9 @@ sdl3_webgpu_run_request_adapter_attempt :: proc(state: ^SDL3_WebGPU_Run_State) {
 	state.adapter_complete = false
 	state.device_complete = false
 	state.adapter_pending = true
+	if state.startup_adapter_request_ns == 0 {
+		state.startup_adapter_request_ns = sdl3_webgpu_startup_elapsed_ns(state)
+	}
 	backend := state.backend_candidates[state.backend_candidate_index]
 	_ = wgpu.InstanceRequestAdapter(state.instance, &wgpu.RequestAdapterOptions{
 		compatibleSurface = state.surface,
@@ -279,6 +322,9 @@ sdl3_webgpu_run_device_callback :: proc "c" (
 		return
 	}
 	state.device = device
+	if state.startup_device_ready_ns == 0 {
+		state.startup_device_ready_ns = sdl3_webgpu_startup_elapsed_ns(state)
+	}
 	state.queue = wgpu.DeviceGetQueue(device)
 	if state.queue == nil {
 		state.failed = true
@@ -747,6 +793,9 @@ sdl3_webgpu_run :: proc(
 	smoke: bool = false,
 	clear_color: wgpu.Color = {0.04, 0.06, 0.08, 1},
 ) -> SDL3_WebGPU_Run_Result {
+	startup_origin_tick := time.tick_now()
+	startup_origin_unix_ns := u64(time.time_to_unix_nano(time.now()))
+	timing_report := sdl3_webgpu_run_timing_requested()
 	if hosted_config.render == nil || width <= 0 || height <= 0 { return .Invalid_Input }
 	requested_backend, backend_valid := sdl3_webgpu_run_requested_backend()
 	if !backend_valid { return .Invalid_Input }
@@ -769,6 +818,7 @@ sdl3_webgpu_run :: proc(
 	}
 	if !sdl3.Init({.VIDEO}) { return .SDL_Failure }
 	defer sdl3.Quit()
+	startup_sdl_init_ns := u64(time.duration_nanoseconds(time.tick_since(startup_origin_tick)))
 	if !sdl3_webgpu_prepare_accessibility_platform() { return .SDL_Failure }
 
 	title_cstring, title_error := strings.clone_to_cstring(title, context.temp_allocator)
@@ -781,10 +831,37 @@ sdl3_webgpu_run :: proc(
 	)
 	if window == nil { return .SDL_Failure }
 	defer sdl3.DestroyWindow(window)
+	startup_window_create_ns := u64(time.duration_nanoseconds(time.tick_since(startup_origin_tick)))
 
 	quit_requested := false
 	state: SDL3_WebGPU_Run_State
 	defer sdl3_webgpu_run_release_state(&state)
+	state.startup_origin = startup_origin_tick
+	state.startup_origin_unix_ns = startup_origin_unix_ns
+	state.startup_sdl_init_ns = startup_sdl_init_ns
+	state.startup_window_create_ns = startup_window_create_ns
+	defer {
+		if timing_report {
+			fmt.printf(
+				"[alicorn-webgpu-startup] startup_origin_unix_ns=%d sdl_init_ns=%d window_create_ns=%d instance_create_ns=%d surface_create_ns=%d adapter_request_ns=%d adapter_ready_ns=%d device_request_ns=%d device_ready_ns=%d adapter_details_ns=%d application_init_ns=%d window_shown_ns=%d first_present_ns=%d first_input_ready_ns=%d first_interactive_ns=%d\n",
+				state.startup_origin_unix_ns,
+				state.startup_sdl_init_ns,
+				state.startup_window_create_ns,
+				state.startup_instance_create_ns,
+				state.startup_surface_create_ns,
+				state.startup_adapter_request_ns,
+				state.startup_adapter_ready_ns,
+				state.startup_device_request_ns,
+				state.startup_device_ready_ns,
+				state.startup_adapter_details_ns,
+				state.startup_application_init_ns,
+				state.startup_window_shown_ns,
+				state.startup_first_present_ns,
+				state.startup_first_input_ready_ns,
+				state.startup_first_interactive_ns,
+			)
+		}
+	}
 	window_manager: SDL3_WebGPU_Window_Manager
 	window_manager.primary_window = window
 	state.windows = &window_manager
@@ -804,9 +881,11 @@ sdl3_webgpu_run :: proc(
 	)
 	state.instance = wgpu.CreateInstance(&instance_descriptor)
 	if state.instance == nil { return .WebGPU_Failure }
+	state.startup_instance_create_ns = sdl3_webgpu_startup_elapsed_ns(&state)
 	window_manager.instance = state.instance
 	state.surface = sdl3glue.GetSurface(state.instance, window)
 	if state.surface == nil { return .WebGPU_Failure }
+	state.startup_surface_create_ns = sdl3_webgpu_startup_elapsed_ns(&state)
 
 	logical_width, logical_height, pixel_width, pixel_height, metrics_ok :=
 		sdl3_webgpu_application_window_metrics(window)
@@ -880,6 +959,7 @@ sdl3_webgpu_run :: proc(
 		backend_name = "webgpu/unknown"
 		backend_detail = "adapter details unavailable"
 	}
+	state.startup_adapter_details_ns = sdl3_webgpu_startup_elapsed_ns(&state)
 	defer {
 		delete(backend_name)
 		delete(backend_detail)
@@ -914,6 +994,7 @@ sdl3_webgpu_run :: proc(
 		if result == .Runtime_Failure { return .Runtime_Failure }
 		return .Presenter_Failure
 	}
+	state.startup_application_init_ns = sdl3_webgpu_startup_elapsed_ns(&state)
 	if !sdl3_diagnostics_init(&diagnostics, &application, backend_name, backend_detail) {
 		_ = sdl3_webgpu_application_destroy(&application)
 		sdl3_webgpu_window_manager_destroy(
@@ -942,7 +1023,6 @@ sdl3_webgpu_run :: proc(
 		sdl3_webgpu_live_resize_report(&live_resize)
 		sdl3_webgpu_live_resize_release(&live_resize)
 	}
-	timing_report := sdl3_webgpu_run_timing_requested()
 	// The live-resize trace seam reads the presenter's per-frame sample, so the
 	// sample ring must be active even when --timings was not requested. The
 	// percentile report at exit stays tied to --timings.
@@ -977,6 +1057,7 @@ sdl3_webgpu_run :: proc(
 	}
 	if state.closing { return .Ok }
 	if !sdl3.ShowWindow(window) { return .SDL_Failure }
+	state.startup_window_shown_ns = sdl3_webgpu_startup_elapsed_ns(&state)
 
 	started_ns := u64(sdl3.GetTicksNS())
 	did_present := false
@@ -1102,9 +1183,13 @@ sdl3_webgpu_run :: proc(
 		}
 		#partial switch step.presentation {
 		case .Ok:
+			if state.startup_first_present_ns == 0 {
+				state.startup_first_present_ns = sdl3_webgpu_startup_elapsed_ns(&state)
+			}
 			did_present = true
 			presentations += 1
 			last_present_ns = now_ns
+			sdl3_webgpu_startup_note_interactive(&state)
 			if fail_encode_after_present {
 				fail_encode_after_present = false
 				fmt.println(
@@ -1220,6 +1305,10 @@ sdl3_webgpu_run :: proc(
 			}
 		}
 		sdl3_diagnostics_note_event_pump(&diagnostics, u64(sdl3.GetTicksNS())-event_pump_start)
+		if state.startup_first_input_ready_ns == 0 {
+			state.startup_first_input_ready_ns = sdl3_webgpu_startup_elapsed_ns(&state)
+		}
+		sdl3_webgpu_startup_note_interactive(&state)
 
 		if window_manager.pending_close && window_manager.child != nil {
 			_ = sdl3_webgpu_window_destroy(&window_manager)
