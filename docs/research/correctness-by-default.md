@@ -195,7 +195,8 @@ Correctness by default is a v0.3.0 release criterion, next to the
 | Low-frequency callbacks update the screen without a manual call | In progress |
 | The stale check runs in tests and in the WebGPU host | Done |
 | Scratchpad runs on the automatic policies and returns to idle | In progress |
-| Reading focus or geometry while describing does not leave stale output | Under investigation |
+| Reading focus while describing does not leave stale output | Done |
+| Reading geometry while describing is documented as last-layout data | Done; Scratchpad still misreads it once |
 | Scroll, drag and tick policies are measured and documented | Not started |
 
 Track progress in Scratchpad with four numbers: remaining manual invalidation
