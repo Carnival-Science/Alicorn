@@ -44,6 +44,8 @@ patches to Runa:
   drawn smaller than its size. Advances do not change.
 - A hard line break applies once to a cluster of several glyphs. Each glyph used
   to start its own line, which split Indic and Burmese syllables after a newline.
+- A capped shape cache also stays within `CACHE_MAX_BYTES` (8 MiB). The entry cap
+  alone let typing in one long line keep a shaped copy of the line for each key.
 
 ### Known limitations
 

@@ -196,7 +196,9 @@ across calls with zero heap allocations.
 Eviction is **classic O(1) LRU** with a soft cap of `max_entries`
 (default 4096, roughly 4-8 MB at body sizes). When inserting past
 the cap, the least-recently-used entry is evicted and its glyph
-storage + interned text key are freed. Pass `max_entries = 0` to
+storage + interned text key are freed. A capped cache also evicts
+until its glyphs and text fit in `CACHE_MAX_BYTES` (8 MiB), but it
+always keeps the entry just inserted. Pass `max_entries = 0` to
 disable eviction entirely — suitable for short-lived caches or
 workloads with a known finite key set, but unbounded growth on
 high-churn unique text.

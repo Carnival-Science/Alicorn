@@ -34,6 +34,11 @@ import "shape"
 // the heap up over hours.
 DEFAULT_CACHE_CAPACITY :: 4096
 
+// CACHE_MAX_BYTES bounds the glyphs and text a capped cache holds. The entry
+// cap alone does not: typing in one long line shapes the whole line again for
+// each key, so 4096 entries could hold hundreds of megabytes.
+CACHE_MAX_BYTES :: 8 * mem.Megabyte
+
 // Cache holds the caller-owned shape memoisation table. It's an opaque
 // struct — callers don't reach into the field set, just pass `^Cache`
 // to the shaping entry points.
@@ -58,6 +63,7 @@ Cache :: struct {
 	lru_head:  u32,                // most-recently-used slot; 0 = list empty
 	lru_tail:  u32,                // least-recently-used slot; 0 = list empty
 	capacity:  int,                // 0 = unbounded
+	bytes:     int,                // glyph and text storage of all live entries
 }
 
 // Shape_Key uniquely identifies a shaped run.
@@ -84,6 +90,7 @@ Shape_Key :: struct {
 Cache_Entry :: struct {
 	key:    Shape_Key,
 	glyphs: []Shaped_Glyph,
+	bytes:  int,                     // glyph and text storage
 	width:  f32,                     // sum of x_advance — measure-text shortcut
 	prev:   u32,                     // earlier in LRU list (more recently used); 0 = head
 	next:   u32,                     // later in LRU list (less recently used) OR next free slot when !in_use; 0 = tail / end-of-free-list
@@ -93,6 +100,7 @@ Cache_Entry :: struct {
 // cache_make allocates a new shape cache. `max_entries` is the soft
 // capacity — once the cache holds that many distinct keys, every
 // subsequent miss evicts the least-recently-used entry to make room.
+// A capped cache also evicts to stay within CACHE_MAX_BYTES.
 // Pass `max_entries = 0` to disable eviction entirely (the old v1.0
 // unbounded behaviour; suitable for short-lived caches or workloads
 // with a known finite key set).
@@ -187,11 +195,17 @@ shape_text_cached :: proc(font: ^Font, text: string, size: f32, c: ^Cache, scrip
 	entry := &c.entries[slot_idx]
 	entry.key    = stored_key
 	entry.glyphs = glyphs
+	entry.bytes  = cap(buf)*size_of(Shaped_Glyph) + len(owned_text)
 	entry.width  = w
 	entry.in_use = true
 
 	c.index[stored_key] = slot_idx
 	lru_insert_at_head(c, slot_idx)
+	c.bytes += entry.bytes
+	// Never evict the entry being returned, even when it is over the limit alone.
+	for c.capacity > 0 && c.bytes > CACHE_MAX_BYTES && c.lru_tail != slot_idx {
+		evict_lru_tail(c)
+	}
 	return glyphs
 }
 
@@ -286,6 +300,7 @@ evict_lru_tail :: proc(c: ^Cache) -> bool {
 	delete_key(&c.index, entry.key)
 	delete(entry.glyphs, c.allocator)
 	delete(entry.key.text, c.allocator)
+	c.bytes -= entry.bytes
 	lru_unlink(c, idx)
 	release_slot(c, idx)
 	return true

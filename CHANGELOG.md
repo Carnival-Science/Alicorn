@@ -183,6 +183,10 @@ changelogs.
 
 ### Fixed
 
+- **Typing in one long line no longer grows memory quadratically.** The shape
+  cache was limited to 4,096 entries but not by size, and each key cached the
+  whole line again. It now also stays within 8 MiB.
+
 - **Browser WASM builds no longer abort in LLVM.** The stale description
   checker called `reflect.equal`, which pulled half-precision comparisons into
   `js_wasm32`; Odin `dev-2026-12` on Linux aborted compiling them. It now
