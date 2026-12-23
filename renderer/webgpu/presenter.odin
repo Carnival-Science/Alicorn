@@ -1,5 +1,6 @@
 package webgpu_renderer
 
+import base "base:runtime"
 import "core:mem"
 import "core:sync"
 import alicorn "../../runtime"
@@ -166,6 +167,9 @@ WebGPU_Presenter_Encode :: proc(
 	clear_color: wgpu.Color = {0.04, 0.06, 0.08, 1},
 	output: alicorn.Presentation_Output_ID = {},
 ) -> WebGPU_Presenter_Result {
+	// Preparing a frame builds its temporary lists in the thread arena, which
+	// hosts do not reset. Release them here or every presented frame adds to it.
+	base.DEFAULT_TEMP_ALLOCATOR_TEMP_GUARD()
 	state := webgpu_presenter_state(presenter)
 	if state == nil || state.failed || state.runtime == nil || encoder == nil || target == nil ||
 	   target_width == 0 || target_height == 0 ||

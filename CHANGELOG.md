@@ -187,6 +187,10 @@ changelogs.
   cache was limited to 4,096 entries but not by size, and each key cached the
   whole line again. It now also stays within 8 MiB.
 
+- **Redrawing colored text with WebGPU no longer grows memory.** Text whose color
+  spans overlap, such as syntax highlighting, left its working memory in the
+  thread's temporary arena on every redraw.
+
 - **Browser WASM builds no longer abort in LLVM.** The stale description
   checker called `reflect.equal`, which pulled half-precision comparisons into
   `js_wasm32`; Odin `dev-2026-12` on Linux aborted compiling them. It now
