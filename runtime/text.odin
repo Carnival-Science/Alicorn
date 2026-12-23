@@ -1342,12 +1342,22 @@ text_run_destroy :: proc(run: ^Text_Run) {
 	run^ = {}
 }
 
-text_cluster_end :: proc(start: int, starts: []int, value_length: int) -> int {
-	result := value_length
-	for candidate in starts {
-		if candidate > start && candidate < result { result = candidate }
+// text_cluster_ends_make maps the byte where a shaped cluster starts to the byte
+// where the next one starts, or to the end of the text.
+text_cluster_ends_make :: proc(lines: []runa.Line, value_length: int, allocator: mem.Allocator) -> []int {
+	ends := make([]int, value_length+1, allocator)
+	for line in lines {
+		for glyph in line.glyphs {
+			if start := int(glyph.cluster); start < len(ends) { ends[start] = 1 }
+		}
 	}
-	return result
+	next := value_length
+	#reverse for &end, byte in ends {
+		starts_cluster := end != 0
+		end = next
+		if starts_cluster { next = byte }
+	}
+	return ends
 }
 
 text_max_int :: proc(a, b: int) -> int {
@@ -1416,10 +1426,20 @@ text_normalize_controls :: proc(value: string, allocator := context.temp_allocat
 	return
 }
 
-text_source_span_at :: proc(spans: []Text_Source_Span, output_byte, source_length: int) -> Text_Source_Span {
-	for span in spans {
-		if output_byte >= span.output_start && output_byte < span.output_end { return span }
+// text_source_span_from returns the index of the first span that ends after
+// output_byte. Spans follow each other in output order without gaps.
+text_source_span_from :: proc(spans: []Text_Source_Span, output_byte: int) -> int {
+	low, high := 0, len(spans)
+	for low < high {
+		middle := (low+high)/2
+		if spans[middle].output_end <= output_byte { low = middle+1 } else { high = middle }
 	}
+	return low
+}
+
+text_source_span_at :: proc(spans: []Text_Source_Span, output_byte, source_length: int) -> Text_Source_Span {
+	index := text_source_span_from(spans, output_byte)
+	if index < len(spans) && output_byte >= spans[index].output_start { return spans[index] }
 	return Text_Source_Span{output_byte, output_byte, source_length, source_length, .Text}
 }
 
@@ -1432,8 +1452,8 @@ text_source_range_for_output :: proc(spans: []Text_Source_Span, output_start, ou
 	source_start = source_length
 	source_end = 0
 	found := false
-	for span in spans {
-		if span.output_end <= output_start || span.output_start >= output_end { continue }
+	for span in spans[text_source_span_from(spans, output_start):] {
+		if span.output_start >= output_end { break }
 		if !found || span.source_start < source_start { source_start = span.source_start }
 		if !found || span.source_end > source_end { source_end = span.source_end }
 		found = true
@@ -1713,17 +1733,11 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 	// cluster. The next distinct shaped cluster therefore defines its source
 	// range; this is more useful for caret/selection geometry than assuming
 	// that every glyph maps one-to-one to a grapheme.
-	cluster_starts := make([dynamic]int, 0, 32, scratch_allocator)
+	cluster_ends := text_cluster_ends_make(lines, len(normalized_value), scratch_allocator)
 	run_has_unresolved_fallback := false
 	for line in lines {
 		for glyph in line.glyphs {
 			if glyph.unresolved_fallback { run_has_unresolved_fallback = true }
-			start := int(glyph.cluster)
-			known := false
-			for prior in cluster_starts {
-				if prior == start { known = true; break }
-			}
-			if !known { append(&cluster_starts, start) }
 		}
 	}
 
@@ -1742,7 +1756,7 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 		pen_x: f32 = 0
 		for glyph in line.glyphs {
 			output_start := int(glyph.cluster)
-			output_end := text_cluster_end(output_start, cluster_starts[:], len(normalized_value))
+			output_end := cluster_ends[min(output_start, len(normalized_value))]
 			cluster_start, cluster_end, control_advance, tab := text_source_range_for_output(source_spans[:], output_start, output_end, len(value))
 			glyph_weight := resolved_font_weight
 			if glyph.style_span >= 0 && glyph.style_span < len(resolved_style_spans) {
@@ -1819,7 +1833,7 @@ text_run_build :: proc(engine: ^Text_Engine, value: string, size: f32, max_width
 		}
 		run.lines[len(run.lines)-1].byte_end = len(value)
 	}
-	delete(cluster_starts)
+	delete(cluster_ends, scratch_allocator)
 	run.font_generation = text_run_font_generation_key(engine, font_role, run_has_unresolved_fallback)
 	engine.shape_calls += 1
 	ok = true
@@ -2286,26 +2300,26 @@ text_glyph_boundary_x :: proc(glyph: Text_Glyph, byte: int) -> f32 {
 	return glyph.x + glyph.x_advance*ratio
 }
 
-append_text_caret_point :: proc(points: ^[dynamic]Text_Caret_Point, point: Text_Caret_Point) {
-	for existing in points^ {
-		if existing.position == point.position && existing.line_index == point.line_index {
-			return
-		}
-	}
+// append_text_caret_point keeps the first point given for each position. seen
+// holds the affinities already added for each byte of the run's text.
+append_text_caret_point :: proc(points: ^[dynamic]Text_Caret_Point, seen: []bit_set[Text_Affinity; u8], point: Text_Caret_Point) {
+	known := &seen[point.position.byte]
+	if point.position.affinity in known^ { return }
+	known^ += {point.position.affinity}
 	append(points, point)
 }
 
-append_glyph_caret_points :: proc(run: ^Text_Run, line_index: int, glyph: Text_Glyph, points: ^[dynamic]Text_Caret_Point) {
+append_glyph_caret_points :: proc(run: ^Text_Run, line_index: int, glyph: Text_Glyph, points: ^[dynamic]Text_Caret_Point, seen: []bit_set[Text_Affinity; u8]) {
 	start, end := glyph.cluster_start, glyph.cluster_end
 	if start < 0 { start = 0 }
 	if end > len(run.value) { end = len(run.value) }
 	if end < start { end = start }
 	if start == end {
-		append_text_caret_point(points, Text_Caret_Point{Text_Position{start, .Leading}, line_index, glyph.x})
-		append_text_caret_point(points, Text_Caret_Point{Text_Position{start, .Trailing}, line_index, glyph.x})
+		append_text_caret_point(points, seen, Text_Caret_Point{Text_Position{start, .Leading}, line_index, glyph.x})
+		append_text_caret_point(points, seen, Text_Caret_Point{Text_Position{start, .Trailing}, line_index, glyph.x})
 		return
 	}
-	append_text_caret_point(points, Text_Caret_Point{
+	append_text_caret_point(points, seen, Text_Caret_Point{
 		Text_Position{start, .Leading},
 		line_index,
 		text_glyph_boundary_x(glyph, start),
@@ -2321,12 +2335,12 @@ append_glyph_caret_points :: proc(run: ^Text_Run, line_index: int, glyph: Text_G
 		byte := start + local_end
 		x := text_glyph_boundary_x(glyph, byte)
 		if byte == start {
-			append_text_caret_point(points, Text_Caret_Point{Text_Position{byte, .Leading}, line_index, x})
+			append_text_caret_point(points, seen, Text_Caret_Point{Text_Position{byte, .Leading}, line_index, x})
 		} else if byte == end {
-			append_text_caret_point(points, Text_Caret_Point{Text_Position{byte, .Trailing}, line_index, x})
+			append_text_caret_point(points, seen, Text_Caret_Point{Text_Position{byte, .Trailing}, line_index, x})
 		} else {
-			append_text_caret_point(points, Text_Caret_Point{Text_Position{byte, .Leading}, line_index, x})
-			append_text_caret_point(points, Text_Caret_Point{Text_Position{byte, .Trailing}, line_index, x})
+			append_text_caret_point(points, seen, Text_Caret_Point{Text_Position{byte, .Leading}, line_index, x})
+			append_text_caret_point(points, seen, Text_Caret_Point{Text_Position{byte, .Trailing}, line_index, x})
 		}
 	}
 }
@@ -2334,13 +2348,15 @@ append_glyph_caret_points :: proc(run: ^Text_Run, line_index: int, glyph: Text_G
 text_run_line_caret_points :: proc(run: ^Text_Run, line_index: int, points: ^[dynamic]Text_Caret_Point) {
 	if run == nil || line_index < 0 || line_index >= len(run.lines) { return }
 	line := run.lines[line_index]
+	seen := make([]bit_set[Text_Affinity; u8], len(run.value)+1, points.allocator)
+	defer delete(seen, points.allocator)
 	for i := line.glyph_start; i < line.glyph_end; i += 1 {
-		append_glyph_caret_points(run, line_index, run.glyphs[i], points)
+		append_glyph_caret_points(run, line_index, run.glyphs[i], points, seen)
 	}
 	// Glyph-derived points carry bidi-aware edges. Add line endpoints only as
 	// fallbacks for empty lines or source boundaries not represented by a glyph.
-	append_text_caret_point(points, Text_Caret_Point{Text_Position{line.byte_start, .Leading}, line_index, line.x})
-	append_text_caret_point(points, Text_Caret_Point{Text_Position{line.byte_end, .Trailing}, line_index, line.width})
+	append_text_caret_point(points, seen, Text_Caret_Point{Text_Position{line.byte_start, .Leading}, line_index, line.x})
+	append_text_caret_point(points, seen, Text_Caret_Point{Text_Position{line.byte_end, .Trailing}, line_index, line.width})
 }
 
 text_run_position_x :: proc(run: ^Text_Run, line_index: int, position: Text_Position, scratch_allocator := context.temp_allocator) -> (x: f32, found: bool) {

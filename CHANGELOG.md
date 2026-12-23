@@ -183,6 +183,10 @@ changelogs.
 
 ### Fixed
 
+- **Long lines are measured in linear time.** Shaping a line and finding its
+  caret compared every character with every other one. In a debug build the caret
+  of a 2,560-character line took over 100 ms and now takes 2 ms.
+
 - **Typing in one long line no longer grows memory quadratically.** The shape
   cache was limited to 4,096 entries but not by size, and each key cached the
   whole line again. It now also stays within 8 MiB.
