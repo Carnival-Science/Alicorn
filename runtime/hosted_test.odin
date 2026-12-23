@@ -824,6 +824,35 @@ test_hosted_runtime_hidden_motion_and_drag_deadlines :: proc(t: ^testing.T) {
 	testing.expect(t, settled.next_wake_ns == 0)
 }
 
+@(test)
+test_hosted_escape_ends_a_drag_and_its_autoscroll :: proc(t: ^testing.T) {
+	host: Hosted_Runtime
+	app: Hosted_Test_App
+	if hosted_test_open(&host, &app) != .Ok { testing.expect(t, false, "open failed"); return }
+	defer hosted_waker_release(&app.waker)
+	defer hosted_runtime_destroy(&host)
+	_ = hosted_runtime_step(&host, 0)
+	rt, _ := hosted_runtime_borrow(&host)
+	button_bounds := rt.nodes[app.button].bounds
+	viewport := scroll_region_state(rt, app.scroll).viewport_bounds
+	_, _ = hosted_runtime_pointer(&host, Pointer_Event{kind=.Down, x=button_bounds.x+button_bounds.w/2,
+		y=button_bounds.y+button_bounds.h/2, button=POINTER_BUTTON_PRIMARY})
+	_, _ = hosted_runtime_pointer(&host, Pointer_Event{kind=.Move, x=viewport.x+viewport.w/2, y=viewport.y+viewport.h-2})
+	armed := hosted_runtime_step(&host, 1)
+	testing.expect(t, armed.next_wake_ns != 0 && drag_autoscroll_can_step(rt))
+
+	// The same entry the SDL3 and web hosts give the router for Escape.
+	result := application_route_key_down(rt, {
+		data=&host,
+		cancel_drag=proc(data: rawptr) -> Key_Route_Result {
+			return .Handled if hosted_runtime_pointer_cancel(cast(^Hosted_Runtime)data) == .Ok else .Failed
+		},
+	}, {key_event={key=.Escape}, overlay_key=.Cancel})
+	testing.expect(t, result == .Handled && rt.captured_node == 0 && app.pointer_cancels == 1)
+	settled := hosted_runtime_step(&host, armed.next_wake_ns+1)
+	testing.expect(t, settled.next_wake_ns == 0 && !drag_autoscroll_can_step(rt))
+}
+
 hosted_test_worker :: proc(worker: ^thread.Thread) {
 	app := (^Hosted_Test_App)(worker.data)
 	_, app.worker_status = hosted_runtime_borrow(app.host)

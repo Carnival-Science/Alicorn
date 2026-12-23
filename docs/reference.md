@@ -2887,6 +2887,12 @@ virtualized source may disappear after `.Started`; the semantic source ID
 remains valid for the rest of the session. Escape, native pointer cancellation,
 and focus loss cancel and release the drag.
 
+Escape ends one interaction per press: an input-method composition, then a live
+drag, then an open popup, and only then reaches interaction scopes and the
+application. A drag cancelled inside a dialog leaves the dialog open, and holding
+the key ends nothing further. The application receives `.Cancelled` through
+`on_drag` and a `.Cancel` pointer event through `on_pointer`.
+
 While a local drag is held inside the 24-logical-pixel edge zone of a
 scrollable viewport, the native host schedules bounded 16 ms autoscroll ticks.
 The runtime changes only the retained scroll offset; the application rebuilds

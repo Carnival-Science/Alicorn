@@ -1183,29 +1183,14 @@ hosted_runtime_pointer :: proc(host: ^Hosted_Runtime, event: Pointer_Event) -> (
 // platform policy and calls hosted_runtime_application_key when it has
 // translated a key into the Application_Key vocabulary.
 // hosted_runtime_pointer_cancel cancels a captured application interaction
-// when host chrome takes pointer ownership. It mirrors the native host's
-// explicit pointer-cancel path without changing window focus.
+// when host chrome takes pointer ownership or Escape ends a drag, without
+// changing window focus.
 hosted_runtime_pointer_cancel :: proc(host: ^Hosted_Runtime) -> Hosted_Runtime_Status {
 	state, status := hosted_runtime_get_state(host)
 	if status != .Ok { return status }
-	rt := &state.runtime
-	captured := pointer_capture_owner(rt)
-	scope_captured := interaction_pointer_capture_owner(rt) != 0 || interaction_pointer_capture_pending(rt)
-	drag_was_active := drag_is_active(rt)
-	if captured == 0 && !drag_was_active && !scope_captured { return .Ok }
-	cancel_cause := pointer_cause_begin(rt, .Cancel)
-	_ = cancel_pointer_capture(rt)
-	state.drag_deadline_ns = 0
-	if drag_was_active && drag_is_active(rt) { _ = drag_cancel(rt) }
-	if drag_event, pending := drag_event_take(rt); pending && state.on_drag != nil {
-		state.on_drag(state.app_state, rt, drag_event)
+	if application_cancel_pointer(&state.runtime, state.app_state, state.on_pointer, state.on_drag) {
+		state.drag_deadline_ns = 0
 	}
-	if state.on_pointer != nil && !scope_captured {
-		cancelled := Pointer_Event{kind=.Cancel}
-		if key, ok := node_identity_key(rt, captured); ok { cancelled.target_key = key }
-		state.on_pointer(state.app_state, rt, cancelled, captured)
-	}
-	cause_end(rt, cancel_cause)
 	return .Ok
 }
 

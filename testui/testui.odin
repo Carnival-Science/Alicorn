@@ -1015,6 +1015,13 @@ testui_route_key :: proc(handle: ^Test_Handle($T), input: Input) {
 			handle.application_composition_owner = 0
 			return .Handled
 		},
+		cancel_drag=proc(data: rawptr) -> alicorn.Key_Route_Result {
+			handle := (cast(^Testui_Key_Route(T))data).handle
+			_ = alicorn.application_cancel_pointer(
+				handle.runtime, rawptr(handle.state), handle.on_pointer, handle.on_drag,
+			)
+			return .Handled
+		},
 		keeps_control_tab=true,
 	}, {
 		key_event=key_event,

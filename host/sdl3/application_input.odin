@@ -4,6 +4,7 @@ package sdl3_host
 
 import alicorn "alicorn:runtime"
 import host_menus "alicorn:host/menus"
+import sdl3_cursor "alicorn:host/sdl3/cursor"
 import "core:c"
 import "vendor:sdl3"
 
@@ -112,6 +113,15 @@ sdl3_route_cancel_composition :: proc(data: rawptr) -> alicorn.Key_Route_Result 
 }
 
 @(private="file")
+sdl3_route_cancel_drag :: proc(data: rawptr) -> alicorn.Key_Route_Result {
+	application := (cast(^SDL3_Key_Route)data).application
+	if alicorn.hosted_runtime_pointer_cancel(&application.hosted) != .Ok { return .Failed }
+	// No pointer event follows the key press to refresh the drag cursor.
+	_ = sdl3_cursor.apply(&application.cursor, alicorn.hosted_runtime_pointer_cursor(&application.hosted))
+	return .Handled
+}
+
+@(private="file")
 sdl3_route_shortcuts :: proc(data: rawptr) -> alicorn.Key_Route_Result {
 	route := cast(^SDL3_Key_Route)data
 	application, event := route.application, route.event
@@ -192,6 +202,7 @@ sdl3_webgpu_application_key_down :: proc(
 		offer=sdl3_route_offer_key,
 		text_key=sdl3_route_text_key,
 		cancel_composition=sdl3_route_cancel_composition,
+		cancel_drag=sdl3_route_cancel_drag,
 		shortcuts=sdl3_route_shortcuts,
 		keeps_control_tab=true,
 	}, {

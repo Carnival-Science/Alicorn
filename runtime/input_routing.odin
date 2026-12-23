@@ -33,6 +33,9 @@ Application_Key_Route_Host :: struct {
 	// Optional. Escape cancels an active composition before anything else sees
 	// it. A host whose input method cancels its own composition leaves it nil.
 	cancel_composition: proc(data: rawptr) -> Key_Route_Result,
+	// Cancels the live drag, releases the pointer and notifies the application,
+	// normally through application_cancel_pointer.
+	cancel_drag: proc(data: rawptr) -> Key_Route_Result,
 	// Optional. Menus, accelerators and diagnostics that precede the application.
 	shortcuts: proc(data: rawptr) -> Key_Route_Result,
 	// Optional. Replaces ordinary focus traversal.
@@ -45,12 +48,28 @@ Application_Key_Route_Host :: struct {
 	control_unfocused: bool,
 }
 
+// application_route_key_down resolves one key press. Escape ends one
+// interaction, in this order: composition, live drag, transient popup, then the
+// scopes and application. Holding it does not go on to end the next one.
 application_route_key_down :: proc(
 	rt: ^Runtime,
 	host: Application_Key_Route_Host,
 	input: Application_Key_Down,
 ) -> Key_Route_Result {
 	if rt == nil { return .Failed }
+	escape := input.key_event.key == .Escape
+	if escape && input.key_event.repeat && rt.escape_press_resolved { return .Handled }
+	result := application_route_key_press(rt, host, input)
+	if escape { rt.escape_press_resolved = result == .Handled }
+	return result
+}
+
+@(private="file")
+application_route_key_press :: proc(
+	rt: ^Runtime,
+	host: Application_Key_Route_Host,
+	input: Application_Key_Down,
+) -> Key_Route_Result {
 	event := input.key_event
 	composing := event.composition_active
 	shift := event.input_modifiers.shift
@@ -58,6 +77,9 @@ application_route_key_down :: proc(
 
 	if event.key == .Escape && composing && host.cancel_composition != nil {
 		return host.cancel_composition(host.data)
+	}
+	if event.key == .Escape && !composing && drag_is_active(rt) {
+		return host.cancel_drag(host.data)
 	}
 	if application_dispatch_overlay_key(
 		rt, input.overlay_key, is_tab=event.key == .Tab, reverse_tab=shift, repeat=event.repeat,
@@ -316,6 +338,35 @@ application_route_text_input :: proc(
 		rt, state, on_text_input, owner, event, require_live_target=kind != .Cancel,
 	)
 	return delivered, delivered
+}
+
+// application_cancel_pointer ends the pointer sequence in progress: retained
+// capture is released, a live drag reports .Cancelled and on_pointer receives
+// .Cancel, each once. It reports false when there was nothing to cancel.
+application_cancel_pointer :: proc(
+	rt: ^Runtime,
+	state: rawptr,
+	on_pointer: Application_Pointer_Proc,
+	on_drag: Hosted_Drag_Proc,
+) -> bool {
+	if rt == nil { return false }
+	captured := pointer_capture_owner(rt)
+	scope_captured := interaction_pointer_capture_owner(rt) != 0 || interaction_pointer_capture_pending(rt)
+	drag_was_active := drag_is_active(rt)
+	if captured == 0 && !drag_was_active && !scope_captured { return false }
+	cause := pointer_cause_begin(rt, .Cancel)
+	_ = cancel_pointer_capture(rt)
+	if drag_was_active && drag_is_active(rt) { _ = drag_cancel(rt) }
+	if drag_event, pending := drag_event_take(rt); pending && on_drag != nil {
+		on_drag(state, rt, drag_event)
+	}
+	if on_pointer != nil && !scope_captured {
+		cancelled := Pointer_Event{kind=.Cancel}
+		if key, ok := node_identity_key(rt, captured); ok { cancelled.target_key = key }
+		on_pointer(state, rt, cancelled, captured)
+	}
+	cause_end(rt, cause)
+	return true
 }
 
 // application_route_pointer runs one pointer transition in application

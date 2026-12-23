@@ -587,6 +587,9 @@ browser_input_route_key :: proc(input: ^Browser_Input, event: js.Event, control_
 		if key_event.code == "Escape" && input.composition_active {
 			input.composition_cancel_on_end = true
 		}
+		// This press is the input method's; a repeat must not reach a drag or
+		// dialog once the composition has ended.
+		if key_event.code == "Escape" { rt.escape_press_resolved = true }
 		owner := alicorn.focused_node(rt)
 		info, has_focus := alicorn.node_info(rt, owner)
 		text_focused := has_focus && (info.kind == .Text_Field || info.text_input_target)
@@ -620,6 +623,7 @@ browser_input_route_key :: proc(input: ^Browser_Input, event: js.Event, control_
 		offer=browser_input_offer_key,
 		text_key=browser_input_text_key,
 		tab=browser_input_tab,
+		cancel_drag=browser_input_cancel_drag,
 		control_unfocused=!control_focused,
 	}, {
 		key_event=app_event,
@@ -644,6 +648,12 @@ browser_input_text_key :: proc(data: rawptr, event: alicorn.Application_Text_Key
 	if event.key == .Paste && (input.text_input_id != "" || input.mirror_active) { return .Platform }
 	result, status := alicorn.hosted_runtime_text_key(input.host, event)
 	return .Handled if status == .Ok && result != .Unhandled else .Unhandled
+}
+
+@(private="file")
+browser_input_cancel_drag :: proc(data: rawptr) -> alicorn.Key_Route_Result {
+	input := cast(^Browser_Input)data
+	return .Handled if alicorn.hosted_runtime_pointer_cancel(input.host) == .Ok else .Failed
 }
 
 @(private="file")

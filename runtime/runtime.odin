@@ -2398,6 +2398,8 @@ Runtime :: struct {
 	scoped_pointer_capture_owner: Node_ID,
 	scoped_pointer_capture_button: int,
 	interaction_scope_cancel_handled_by_scope: bool,
+	// The held Escape press already ended an interaction; its repeats go nowhere.
+	escape_press_resolved: bool,
 	interaction_after_frame: [dynamic]Retained_After_Frame_Callback,
 	dispatching_after_frame: [dynamic]Retained_After_Frame_Callback,
 	measure_states: map[Node_ID]Measure_State,

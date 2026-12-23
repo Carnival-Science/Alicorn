@@ -21,6 +21,9 @@ changelogs.
 - **Web: select type-ahead and field submit work.** Typing now moves through an
   open select, and Enter in a controlled text field reports `submitted`.
 - **A canceled composition reaches a suspended text target.**
+- **Escape cancels a live drag** in the SDL3 and web hosts and in testui, as
+  documented. That press reaches nothing else, so a drag inside a dialog leaves
+  the dialog open. Holding Escape no longer goes on to end a second interaction.
 
 - **Focused buttons and checkboxes answer their own keys.** Inside a dialog, or
   whenever the keyboard focus ring shows, Enter and Space reach the control
