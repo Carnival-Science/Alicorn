@@ -311,3 +311,28 @@ predates v0.2.4.
 
 **Quit on `SIGTERM`.** The Scratchpad and Punks smoke builds did not quit promptly on
 `SIGTERM`. `examples/01_hello` behaves the same at `v0.2.4`.
+
+## Refresh for v0.2.7 (2026-12-23)
+
+Seven consumers were run from clean clones on macOS 27.2.1 arm64 with Odin
+`dev-2026-12`. Scope, History, Monitor, Punks, Acetate and AliKit's menu tests
+were run against both `v0.2.6` and `f01e93f7`, so that older breakage is told
+apart from new. Scratchpad and the rest of AliKit were run against `38e8b458`,
+which differs from `f01e93f7` only in how two compatibility files import the
+runtime. Consumers' declared Odin `dev-2026-11` pins were not rerun: that
+compiler was not available.
+
+| Consumer and head | Compilation | Tests | Native execution | Physical acceptance |
+| --- | --- | --- | --- | --- |
+| Scratchpad `f0534fe` | Native build passes | 318 frontend tests, Go and bridge suites pass | Smoke and recovery smoke pass with an isolated profile | Not done |
+| AliKit `9ad5d95` | Command palette quick start builds | All 18 packages pass | Not run | Not done |
+| Punks `dcf2527` | Source check passes | 11 of 11 pass | Packaging stops on the Homebrew Odin SDK `LC_RPATH`, on both revisions | Not done |
+| Acetate `3336833c` | SDL_GPU and WebGPU adapter checks pass | `ruler_validation` passes | Full host not built | Not done |
+| alicorn-scope `e80d800` | Fails on both revisions; passes on both after the two GPU surface call changes above | 8 of 8 pass after them | Not run | Not done |
+| alicorn-monitor `f331d22` | Fails on both revisions; passes on both after adding `.Tab_Next` and `.Tab_Previous` | `--self-test` passes after them | Self-test only | Not done |
+| alicorn-history `33669cb` | Builds | Self-test fails the same headless stabilization case on both revisions | Not run | Not done |
+
+No consumer that was run fails against the candidate in a way it does not fail
+against `v0.2.6`. AliKit's menu test uses `style_color_contrast_ratio`, which
+compiles through the deprecated forwarder. Scratchpad's checked-in generated
+themes were rewritten by its build with different line endings.

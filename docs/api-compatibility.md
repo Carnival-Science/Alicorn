@@ -70,6 +70,6 @@ Copy and complete these fields for each deliberate change:
 - Consumer build, test and smoke results with exact revisions
 - Known limits and platforms or consumers still awaiting verification
 
-The [v0.2.5 migration notes](migrations/v0.2.5.md) are the current example. Refresh
+The [v0.2.7 migration notes](migrations/v0.2.7.md) are the current example. Refresh
 the [consumer upgrade matrix](research/issue-307-consumer-upgrade-matrix.md) for
 each release.

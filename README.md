@@ -6,8 +6,8 @@ Describe interfaces with ordinary [Odin](https://odin-lang.org/) code. Change yo
 response to input. Alicorn updates the interface, reuses unchanged work, and
 helps you find mistakes when the screen no longer matches your data.
 
-This guide follows development on `master`. Using [v0.2.6](https://github.com/Carnival-Science/Alicorn/releases/tag/v0.2.6)?
-Follow the [v0.2.6 guide](https://github.com/Carnival-Science/Alicorn/blob/v0.2.6/docs/getting-started.md).
+This guide follows development on `master`. Using [v0.2.7](https://github.com/Carnival-Science/Alicorn/releases/tag/v0.2.7)?
+Follow the [v0.2.7 guide](https://github.com/Carnival-Science/Alicorn/blob/v0.2.7/docs/getting-started.md).
 State and Reuse and the stale description check came after that release.
 
 ## Getting started

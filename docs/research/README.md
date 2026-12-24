@@ -19,7 +19,7 @@ question.
 | [Correctness by default](correctness-by-default.md) | GO. Callback invalidations are redundant under automatic updates; extend them to the remaining low-frequency callbacks. |
 | [Runtime state read while describing](runtime-state-read-while-describing.md) | GO for describing again when the Runtime moves focus that was read. NO-GO for correcting geometry reads. |
 | [#305 ownership and lifetime](issue-305-ui-run-ownership-and-lifetime.md) | GO. One lifetime contract for native and browser. |
-| [#307 consumer upgrade matrix](issue-307-consumer-upgrade-matrix.md) | Completed at `37c625e`. Refresh it for each release. |
+| [#307 consumer upgrade matrix](issue-307-consumer-upgrade-matrix.md) | Completed at `37c625e`; refreshed for v0.2.7. Refresh it for each release. |
 | [#310 appearance settings](issue-310-host-appearance.md) | GO. Native WebGPU still reports only light or dark. |
 | [#281 consumer archive](issue-281-consumer-distribution.md) and [AccessKit cache](issue-281-accesskit-cache.md) | GO. |
 | [#206 fit-content panel](issue-206-fit-content-panel.md) | No layout defect. Deferred scopes must open where their children are described. |

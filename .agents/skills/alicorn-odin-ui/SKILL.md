@@ -15,7 +15,7 @@ repository's versioned public docs and complete examples define the API.
    not whichever repository docs happen to be nearby.
 2. Read `docs/getting-started.md` for the compiler baseline and consumer setup.
    This skill was checked against Odin `dev-2026-12` and Alicorn
-   `548b1046dfb88268a7df8b3cad9cc93a274f46f0`; verify current docs when either
+   `f01e93f7b50dc79da202e70b981c990c67ffb0b2`; verify current docs when either
    pin differs. Use the actual Alicorn revision pinned by the target application.
 3. Read `docs/reference.md` for exact signatures and public contracts. Treat
    research and prototype pages as non-contractual unless the app's pinned

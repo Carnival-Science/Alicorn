@@ -8,7 +8,7 @@ Alicorn is in `vendor/alicorn` under your application directory.
 Read [Idiomatic Alicorn](idiomatic-alicorn.md) for everyday authoring patterns.
 
 For supported entry points and upgrades, see the [API compatibility policy](api-compatibility.md)
-and [v0.2.5 migration notes](migrations/v0.2.5.md). `CONSUMER-DISTRIBUTION.json`
+and [v0.2.7 migration notes](migrations/v0.2.7.md). `CONSUMER-DISTRIBUTION.json`
 records the source revision and SHA-256 of each packaged file.
 
 ## Install host prerequisites

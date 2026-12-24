@@ -5,8 +5,8 @@ The published site is <https://alicorn.carnival.science/>. It is maintained in
 component pages synced from AliKit at a pinned revision.
 
 These pages follow `master`. For the released API, use the
-[v0.2.6 documentation](https://github.com/Carnival-Science/Alicorn/tree/v0.2.6/docs).
-Read the [v0.2.5 upgrade notes](migrations/v0.2.5.md) before moving from v0.2.4.
+[v0.2.7 documentation](https://github.com/Carnival-Science/Alicorn/tree/v0.2.7/docs).
+Read the [v0.2.7 upgrade notes](migrations/v0.2.7.md) before moving from v0.2.6.
 
 ## Build an application
 
@@ -26,7 +26,7 @@ Keep these at hand:
 - [Component authoring](component-authoring.md) — the standard for reusable parts.
 - [Using Alicorn in an application](consumer.md) — the source archive, offline
   builds, optional packages and packaging.
-- [Upgrade notes](migrations/v0.2.5.md) and the
+- [Upgrade notes](migrations/v0.2.7.md) and the
   [API compatibility policy](api-compatibility.md).
 - [Choosing Alicorn](choosing-alicorn.md) — where it fits and where it does not.
 - [Authoring skill](../.agents/skills/alicorn-odin-ui/SKILL.md) for coding agents.
@@ -64,6 +64,7 @@ Dated evidence, kept for provenance. The guides above are current; these may not
 - [Validation](validation/README.md) — what was run, and where.
 - [Benchmarks](benchmarks/README.md) — measurements.
 - [Commit ledgers](releases/) — every commit in
+  [v0.2.7](releases/v0.2.7-commit-ledger.md),
   [v0.2.5](releases/v0.2.5-commit-ledger.md) and
   [v0.2.4](releases/v0.2.4-commit-ledger.md).
 - [Archive](archive/README.md) — superseded records.

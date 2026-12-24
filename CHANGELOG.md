@@ -6,6 +6,19 @@ changelogs.
 
 ## [Unreleased]
 
+## [0.2.7] - 2026-12-23
+
+Writing a correct Alicorn application is simpler. Ordinary handlers change state
+and return, development checks name a screen that fell behind, and dialogs and
+keys behave without application code. The release also fixes memory growth,
+skips frames that would look the same, finds the pointer target faster and
+renders multilingual text on every desktop.
+
+Read the [upgrade notes](docs/migrations/v0.2.7.md) before moving from v0.2.6.
+The [commit ledger](docs/releases/v0.2.7-commit-ledger.md) lists every change.
+
+Compare: [v0.2.6...v0.2.7](https://github.com/Carnival-Science/Alicorn/compare/v0.2.6...v0.2.7).
+
 ### Documentation and examples
 - **The docs and examples describe the current update model.** Applications
   started with `ui.run` change their state and the host describes the interface
@@ -22,6 +35,7 @@ changelogs.
   reported with its source line.
 - `tools/run_example` accepts examples 20 to 22, and `tools/test` runs the tests
   of examples 18 and 22.
+- The macOS menu smoke of example 16 uses Command, so it passes.
 
 ### Fixed
 - **Assistive technology can press rows and menu items.** A `Press` on a button
@@ -267,8 +281,10 @@ changelogs.
 
 - **Renamed color procedures.** `alicorn.style_color_mix`,
   `style_color_luminance` and `style_color_contrast_ratio` are now `color_mix`,
-  `color_luminance` and `color_contrast_ratio`. `theme.theme_json_srgb_to_linear`
-  is gone; use `alicorn.color_to_linear`.
+  `color_luminance` and `color_contrast_ratio`, and
+  `theme.theme_json_srgb_to_linear` is `alicorn.color_to_linear`. The old names
+  still compile with a deprecation warning until v0.2.8, as does
+  `arm_deferred_system_fallbacks`.
 
 - An application that wants the whole stack at startup, as before, calls
   `load_system_fallback_fonts(rt)` (`alicorn:host/fonts`) from `on_initialize`.

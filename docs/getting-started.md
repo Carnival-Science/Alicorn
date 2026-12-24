@@ -5,7 +5,7 @@ without a window and check that three clicks produce **Count: 3**.
 
 Need Odin or SDL3? See [prerequisites](#install-the-prerequisites).
 Already have a consumer archive? [Start an independent project](#start-an-independent-project)
-using the guide in that archive. For [v0.2.6](https://github.com/Carnival-Science/Alicorn/blob/v0.2.6/docs/getting-started.md),
+using the guide in that archive. For [v0.2.7](https://github.com/Carnival-Science/Alicorn/blob/v0.2.7/docs/getting-started.md),
 use the release instructions. The walkthrough below follows `master`.
 
 ## Run the counter

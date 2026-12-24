@@ -71,6 +71,7 @@ CONSUMER_FILES = {
     "docs/getting-started.md",
     "docs/layout.md",
     "docs/migrations/v0.2.5.md",
+    "docs/migrations/v0.2.7.md",
     "docs/icon-assets.md",
     "docs/recipes.md",
     "docs/reference.md",
