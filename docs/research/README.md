@@ -26,6 +26,7 @@ question.
 | [#206 fit-content panel](issue-206-fit-content-panel.md) | No layout defect. Deferred scopes must open where their children are described. |
 | [AliKit proposal](alicorn-kit.md) | GO as a separate, optional repository. |
 | [Breaking defaults after v0.2.7](breaking-defaults.md) | Audit, then outcome: ten ideal programs drove `ui.Program`, window contexts for callbacks and host services. Renderer selection, inline dialogs and a tree control are not done. |
+| [Porting Scratchpad to the program API](scratchpad-program-api-port.md) | Port complete on a branch, no headless performance cost. Startup and tests are simpler; features are not. Friction ledger and next steps. Native measurements outstanding. |
 
 ## Invalidation and regions
 
