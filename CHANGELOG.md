@@ -93,7 +93,38 @@ Compare: [v0.2.6...v0.2.7](https://github.com/Carnival-Science/Alicorn/compare/v
   buttons or checkboxes, choose menu items, or reach a modal scope as Enter. See
   [scoped component input](docs/reference.md#scoped-component-input).
 
+- **Rounded panels clip their children to the corners.** A child of a clipped
+  surface with rounded corners painted square over the corners and the inside of
+  the border. Both GPU renderers now follow the rounded contour, inset effect
+  layers included, and clicks in the cut-off corners no longer hit the child.
+- **A growing, fit-content scroll region keeps its scroll position** when the
+  screen is described again. The offset could return to the start.
+- **The hosts no longer leak temporary memory.** With accessibility active, every
+  semantic update kept a whole copy of the semantic tree, about 1.4 MB for each
+  change to a 1.4 MB document. Font, menu, dialog, clipboard, browser and trace
+  code also left temporary allocations behind
+  ([#313](https://github.com/Carnival-Science/Alicorn/issues/313)).
+
 ### Added
+
+- **Scrolling is a property of rows, columns and panels.** `ui.row`,
+  `ui.column`, their `_begin` forms and panels take `overflow=`: `.Visible`,
+  `.Clip`, `.Scroll_X`, `.Scroll_Y` or `.Scroll_Both`. A scrolling container
+  keeps its identity, is keyboard focusable and is named for screen readers by
+  `label`. Horizontal scrolling measures the content's natural width.
+  `ui.scroll_column` still works, and the default behaves as before. See
+  [content that overflows](docs/layout.md#choose-what-happens-when-content-overflows).
+
+- **Capture a slow frame.** Run a native application with `--slow-frame-ms=16
+  --slow-frame-dir=PATH` to save diagnostics around the first presented frame
+  that takes that long. WebGPU timing also records how long each input waited,
+  which inputs a frame answered and how long startup took.
+  `tools/timeline_to_perfetto.py` opens a recorded timeline in Perfetto.
+
+- **WebGPU backend and memory settings.** `webgpu.run` and
+  `Hosted_Runtime_Config.webgpu_memory` take an `alicorn.WebGPU_Memory_Config`
+  with a backend policy and a binding limit
+  ([#292](https://github.com/Carnival-Science/Alicorn/issues/292)).
 
 - **Modal overlays manage their own focus.** Closing one returns focus to the
   control that had it, through nested and replaced overlays, and
@@ -202,6 +233,20 @@ Compare: [v0.2.6...v0.2.7](https://github.com/Carnival-Science/Alicorn/compare/v
   pointer are skipped before their ancestors are checked, so the cost no longer
   grows with nesting depth. What is hit does not change.
 
+- **The native WebGPU host uses less memory by default.** It starts only the
+  platform's primary backend (D3D12 on Windows with Vulkan as a fallback, Metal
+  on macOS, Vulkan on Linux with GL as a fallback) and asks for 16,384 bindings
+  instead of 1,000,000, which removes about 30 MB of descriptor heap for each
+  D3D12 device. `--wgpu-backend-policy=all` starts every backend again. See
+  [Try WebGPU](docs/webgpu-migration.md#try-webgpu).
+
+- **Small updates rebuild less.** Retained motion, edits behind a backdrop blur,
+  tooltips and small reorders of siblings now update only the affected part of
+  the display list.
+
+- **The text engine is Runa 1.7.0**, up from 1.5.3. Alicorn's own additions are
+  listed in its [changelog](third_party/Runa/CHANGELOG.md).
+
 - **Theme file colors show as written.** `#C3935B` in a theme file used to
   display as `#8B4A1B`, darker and more saturated, while `ui.rgb(0xC3935B)` was
   right. The theme compiler converted colors to linear light and nothing
@@ -265,42 +310,6 @@ Compare: [v0.2.6...v0.2.7](https://github.com/Carnival-Science/Alicorn/compare/v
   faces; before, a CJK face that also covered them came first.
 - **Loading fonts costs less.** Font files are deduplicated by comparing bytes
   instead of hashing every byte.
-
-### Upgrade notes
-
-- **Regenerate compiled themes, then look at your theme files.** Run
-  `theme compile` again for every checked-in generated theme; an old one keeps
-  the darker colors. A theme whose values were lightened to make up for the
-  darkening will now look pale. To keep the look it had, replace each component
-  `c` with `c / 12.92` if `c <= 0.04045`, else `((c + 0.055) / 1.055) ^ 2.4`.
-
-- **Update pictures and heights that contain fallback text.** A line with a
-  fallback glyph is now as high as any other. With the bundled fonts at 16 px it
-  is 20.80 px, where Segoe UI Symbol made it 21.28. Reference screenshots with
-  text at 11, 13 or 15 device pixels also change.
-
-- **Renamed color procedures.** `alicorn.style_color_mix`,
-  `style_color_luminance` and `style_color_contrast_ratio` are now `color_mix`,
-  `color_luminance` and `color_contrast_ratio`, and
-  `theme.theme_json_srgb_to_linear` is `alicorn.color_to_linear`. The old names
-  still compile with a deprecation warning until v0.2.8, as does
-  `arm_deferred_system_fallbacks`.
-
-- An application that wants the whole stack at startup, as before, calls
-  `load_system_fallback_fonts(rt)` (`alicorn:host/fonts`) from `on_initialize`.
-  On macOS and Linux that now includes the Chinese, Japanese, Korean and Arabic
-  faces.
-- `load_default_fonts` takes `System_Fallbacks` (`.Per_Need`, the default, or
-  `.Eager`) in place of the `defer_system_fallbacks` flag.
-  `arm_deferred_system_fallbacks` is now `arm_system_fallbacks`, and
-  `load_default_fonts` calls it.
-- `text_engine_arm_system_fallback_loader` is replaced by
-  `text_engine_arm_system_fallback_resolver`, which is asked per grapheme
-  cluster.
-- The native host flag `--deferred-system-fonts` is gone;
-  `--eager-system-fonts` selects the old behavior.
-
-### Fixed
 
 - **Long lines are measured in linear time.** Shaping a line and finding its
   caret compared every character with every other one. In a debug build the caret
@@ -376,6 +385,40 @@ Compare: [v0.2.6...v0.2.7](https://github.com/Carnival-Science/Alicorn/compare/v
   It now ends with exactly one of `on_stop` or `on_open_failed`: a request still
   pending at shutdown (SDL_GPU), an early WebGPU initialization failure, and a
   WebGPU failure after callbacks had started were the exceptions.
+
+### Upgrade notes
+
+- **Regenerate compiled themes, then look at your theme files.** Run
+  `theme compile` again for every checked-in generated theme; an old one keeps
+  the darker colors. A theme whose values were lightened to make up for the
+  darkening will now look pale. To keep the look it had, replace each component
+  `c` with `c / 12.92` if `c <= 0.04045`, else `((c + 0.055) / 1.055) ^ 2.4`.
+
+- **Update pictures and heights that contain fallback text.** A line with a
+  fallback glyph is now as high as any other. With the bundled fonts at 16 px it
+  is 20.80 px, where Segoe UI Symbol made it 21.28. Reference screenshots with
+  text at 11, 13 or 15 device pixels also change.
+
+- **Renamed color procedures.** `alicorn.style_color_mix`,
+  `style_color_luminance` and `style_color_contrast_ratio` are now `color_mix`,
+  `color_luminance` and `color_contrast_ratio`, and
+  `theme.theme_json_srgb_to_linear` is `alicorn.color_to_linear`. The old names
+  still compile with a deprecation warning until v0.2.8, as does
+  `arm_deferred_system_fallbacks`.
+
+- An application that wants the whole stack at startup, as before, calls
+  `load_system_fallback_fonts(rt)` (`alicorn:host/fonts`) from `on_initialize`.
+  On macOS and Linux that now includes the Chinese, Japanese, Korean and Arabic
+  faces.
+- `load_default_fonts` takes `System_Fallbacks` (`.Per_Need`, the default, or
+  `.Eager`) in place of the `defer_system_fallbacks` flag.
+  `arm_deferred_system_fallbacks` is now `arm_system_fallbacks`, and
+  `load_default_fonts` calls it.
+- `text_engine_arm_system_fallback_loader` is replaced by
+  `text_engine_arm_system_fallback_resolver`, which is asked per grapheme
+  cluster.
+- The native host flag `--deferred-system-fonts` is gone;
+  `--eager-system-fonts` selects the old behavior.
 
 ## [0.2.6] - 2026-12-14
 
