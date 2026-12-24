@@ -7,6 +7,11 @@ changelogs.
 ## [Unreleased]
 
 ### Fixed
+- **Assistive technology can press rows and menu items.** A `Press` on a button
+  that published another role (tree item, list option, menu item, table cell)
+  was queued for the application instead of activating the button. It now
+  returns the button's ordinary result. An application that handled the queued
+  request for such a button can drop that code.
 - **macOS smoke runs no longer time out behind other windows.** A smoke window
   could open fully covered by another application, so it never presented. It now
   stays above other windows without taking keyboard focus, and a smoke timeout

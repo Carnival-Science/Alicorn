@@ -2020,6 +2020,8 @@ arbitrary item on demand.
 
 `semantic_action_request` requests an advertised action. Supported realized
 Press/Select/Focus operations use Alicorn's existing activation or focus path;
+`Press` on a button activates it whatever role the button publishes, so a tree
+row or list option reports the press as its ordinary button result;
 logical-only operations and other domain actions are queued for the
 application. `semantic_reveal_request` is separate: it queues a Reveal request
 for a logical collection item and does not synthesize a click or require that

@@ -1774,7 +1774,10 @@ semantic_action_request :: proc(
 	if visual != nil {
 		#partial switch action {
 		case .Press:
-			if entity.node.role != .Button && entity.node.role != .Checkbox && entity.node.role != .Radio_Button { break }
+			// A button publishes whatever role suits it (a tree item, a list
+			// option, a menu item). The visual node decides, not the role.
+			if visual.kind != .Button && entity.node.role != .Button && entity.node.role != .Checkbox &&
+			   entity.node.role != .Radio_Button { break }
 			rt.activation_sequence += 1
 			rt.activation_node = visual.id
 			rt.stats.accessibility_action_wakes += 1

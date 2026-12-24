@@ -917,10 +917,8 @@ grid_fixture_select :: proc(app: ^Grid_Fixture_App, index: int) {
 
 @(private)
 grid_fixture_render :: proc(app: ^Grid_Fixture_App, ctx: ^ui.UI) {
-	// A semantic Press on a Table_Cell role is queued by the runtime instead of
-	// being routed as control activation (only Button/Checkbox/Radio_Button are
-	// routed directly). Consume the ordinary application request so the
-	// advertised Press is actually performable.
+	// A Press on a button-backed cell activates the button. Cells with no button
+	// still queue it, so consume the ordinary application request.
 	for {
 		event, found := alicorn.semantic_request_pop(ctx.runtime)
 		if !found { break }
