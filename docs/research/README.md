@@ -24,6 +24,7 @@ question.
 | [#281 consumer archive](issue-281-consumer-distribution.md) and [AccessKit cache](issue-281-accesskit-cache.md) | GO. |
 | [#206 fit-content panel](issue-206-fit-content-panel.md) | No layout defect. Deferred scopes must open where their children are described. |
 | [AliKit proposal](alicorn-kit.md) | GO as a separate, optional repository. |
+| [Breaking defaults after v0.2.7](breaking-defaults.md) | Proposal. Most default behaviour is met; the break worth making is `ui.run`, the callbacks and the `ui` package boundary. |
 
 ## Invalidation and regions
 
