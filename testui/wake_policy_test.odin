@@ -71,7 +71,8 @@ test_wake_default_updates_visible_text_without_manual_invalidation :: proc(t: ^t
 @(test)
 test_wake_explicit_policy_is_the_negative_control :: proc(t: ^testing.T) {
 	app := Wake_App{}
-	h, status := open_host(&app, wake_app_render, on_wake=wake_app_on_wake, wake_update_policy=.Explicit)
+	// Stale on purpose: this test shows the missing update.
+	h, status := open_host(&app, wake_app_render, on_wake=wake_app_on_wake, wake_update_policy=.Explicit, check_stale=false)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 

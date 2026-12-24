@@ -123,7 +123,8 @@ check_shape :: proc(t: ^testing.T, shape: Shape, policy: alicorn.Interaction_Upd
 		row = Row{index+1, strings.clone(fmt.tprintf("document %d", index+1), overwriting_allocator())}
 	}
 	app.field, _ = ui.text_buffer("typed text", overwriting_allocator())
-	h, status := open_host(&app, render, interaction_update_policy=policy)
+	// Under .Explicit the screen is stale until the test refreshes it.
+	h, status := open_host(&app, render, interaction_update_policy=policy, check_stale=policy != .Explicit)
 	defer close(&h)
 	if !testing.expect_value(t, status, Status.Ok, loc=loc) { return }
 

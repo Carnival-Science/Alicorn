@@ -118,9 +118,11 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # Type-check every fixture program. Only tools/check.ps1 builds them all, so an
 # API change would otherwise pass here and fail in CI.
+# odin check rejects linker flags.
+$CheckArguments = @($AccessKit.CompilerArguments | Where-Object { $_ -notlike '-extra-linker-flags*' })
 foreach ($Fixture in Get-ChildItem -Directory tests\fixtures) {
     if (-not (Test-Path -LiteralPath (Join-Path $Fixture.FullName 'main.odin') -PathType Leaf)) { continue }
-    & $Odin check $Fixture.FullName "-collection:alicorn=$RepoRoot" "-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments)
+    & $Odin check $Fixture.FullName "-collection:alicorn=$RepoRoot" "-define:WGPU_SHARED=true" @CheckArguments
     if ($LASTEXITCODE -ne 0) { throw "Fixture check failed: $($Fixture.Name)" }
 }
 # Issue #305: the same lifetime fixture source also builds natively, where
@@ -128,9 +130,9 @@ foreach ($Fixture in Get-ChildItem -Directory tests\fixtures) {
 & $Odin build tests\fixtures\web_lifetime "-collection:alicorn=$RepoRoot" `
 	@($AccessKit.CompilerArguments) -out:out\web_lifetime_native.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-# testui's own tests count description passes exactly, and the stale check adds
-# one; the tests of the check turn it on per handle.
-& $Odin test testui "-collection:alicorn=$RepoRoot" "-define:ALICORN_VERIFY_SKIPPED_FRAMES=true" "-define:ALICORN_TESTUI_CHECK_STALE=false" @($AccessKit.CompilerArguments) -out:out\alicorn_testui_tests.exe
+# The stale check is on; a test that counts descriptions, or is stale on
+# purpose, turns it off where it opens its handle.
+& $Odin test testui "-collection:alicorn=$RepoRoot" "-define:ALICORN_VERIFY_SKIPPED_FRAMES=true" @($AccessKit.CompilerArguments) -out:out\alicorn_testui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # Issue #303: a reusable component maintained from outside the repository
 # through public packages only.

@@ -104,10 +104,10 @@ done
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test examples/08_control_gallery "-collection:alicorn=$REPO_ROOT" \
 	"-collection:alikit=$ALIKIT_ROOT" "-out:$OUT_DIR/alicorn_gallery_tests"
-# testui's own tests count description passes exactly, and the stale check adds
-# one; the tests of the check turn it on per handle.
+# The stale check is on; a test that counts descriptions, or is stale on
+# purpose, turns it off where it opens its handle.
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
-	test testui "-collection:alicorn=$REPO_ROOT" -define:ALICORN_VERIFY_SKIPPED_FRAMES=true -define:ALICORN_TESTUI_CHECK_STALE=false "-out:$OUT_DIR/alicorn_testui_tests"
+	test testui "-collection:alicorn=$REPO_ROOT" -define:ALICORN_VERIFY_SKIPPED_FRAMES=true "-out:$OUT_DIR/alicorn_testui_tests"
 # The ideal consumer programs the application API is designed against. Each is a
 # complete program and its headless test.
 for program in tests/ideal/*; do

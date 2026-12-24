@@ -18,7 +18,8 @@ appearance_app_render :: proc(app: ^Appearance_App, ctx: ^ui.UI) {
 @(test)
 test_set_appearance_reaches_the_application_and_settles :: proc(t: ^testing.T) {
 	app: Appearance_App
-	h, status := open(&app, appearance_app_render, width=600, height=300)
+	// Counts descriptions; the check adds one.
+	h, status := open(&app, appearance_app_render, width=600, height=300, check_stale=false)
 	defer close(&h)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	testing.expect(t, expect_text(&h, "Scheme: Unknown").ok, "the harness reports no scheme until the test does")

@@ -39,6 +39,7 @@ test_headless_scratchpad_scene_drives_interactions_and_stage_timings :: proc(t: 
 		width=scratchpad.SCRATCHPAD_WIDTH,
 		height=scratchpad.SCRATCHPAD_HEIGHT,
 		initialize=scratchpad_scene_test_initialize,
+		check_stale=false, // measures stage work; the check adds a description
 	)
 	defer close(&handle)
 	if !testing.expectf(t, status == .Ok, "the Scratchpad-shaped scene should stabilize headlessly: %v", status) {

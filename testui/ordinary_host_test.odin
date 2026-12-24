@@ -94,7 +94,8 @@ test_ordinary_host_counter_label_before_control :: proc(t: ^testing.T) {
 @(test)
 test_explicit_policy_keeps_the_one_turn_lag :: proc(t: ^testing.T) {
 	app := Counter_App{}
-	h, status := open_host(&app, counter_label_first_render, interaction_update_policy=.Explicit)
+	// Stale on purpose: this test shows the lag.
+	h, status := open_host(&app, counter_label_first_render, interaction_update_policy=.Explicit, check_stale=false)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 

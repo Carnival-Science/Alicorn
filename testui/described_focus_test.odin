@@ -137,7 +137,8 @@ test_focus_read_follows_a_disabled_focus_owner :: proc(t: ^testing.T) {
 @(test)
 test_focus_read_in_a_region_still_needs_a_revision :: proc(t: ^testing.T) {
 	app := Reads_App{in_region=true}
-	h, status := open(&app, reads_focus_render)
+	// Stale on purpose: the test calls the check itself.
+	h, status := open(&app, reads_focus_render, check_stale=false)
 	defer close(&h)
 	testing.expect_value(t, status, Status.Ok)
 	alicorn.focus(h.runtime, app.editor)
@@ -174,7 +175,8 @@ reads_oscillating_render :: proc(app: ^Reads_App, ctx: ^ui.UI) {
 @(test)
 test_focus_read_that_changes_focus_stops :: proc(t: ^testing.T) {
 	app: Reads_App
-	h, status := open(&app, reads_oscillating_render)
+	// Counts descriptions; the check adds one.
+	h, status := open(&app, reads_oscillating_render, check_stale=false)
 	defer close(&h)
 	testing.expect_value(t, status, Status.Ok)
 	alicorn.focus(h.runtime, app.a)
@@ -194,13 +196,14 @@ test_focus_read_that_changes_focus_stops :: proc(t: ^testing.T) {
 test_focus_read_during_menu_navigation :: proc(t: ^testing.T) {
 	for watch in ([2]bool{false, true}) {
 		app := Reads_App{watch_focus=watch}
+		// Counts descriptions; the check adds one.
 		h, status := open_host(&app, reads_focus_render, render_overlays=proc(app: ^Reads_App, ctx: ^ui.UI) {
 			if alicorn.context_menu_begin(ctx, "menu") {
 				alicorn.context_menu_item(ctx, alicorn.Action_ID(1), "Rename")
 				alicorn.context_menu_item(ctx, alicorn.Action_ID(2), "Remove")
 				_ = alicorn.context_menu_end(ctx)
 			}
-		})
+		}, check_stale=false)
 		defer close(&h)
 		testing.expect_value(t, status, Status.Ok)
 		alicorn.focus(h.runtime, app.editor)
@@ -248,7 +251,8 @@ reads_caret_render :: proc(app: ^Reads_App, ctx: ^ui.UI) {
 test_caret_geometry_belongs_to_the_previous_layout :: proc(t: ^testing.T) {
 	for guesses in ([2]bool{true, false}) {
 		app := Reads_App{lines=3, caret_line=2, guesses=guesses}
-		h, status := open(&app, reads_caret_render)
+		// Stale on purpose: the test calls the check itself.
+		h, status := open(&app, reads_caret_render, check_stale=false)
 		defer close(&h)
 		testing.expect_value(t, status, Status.Ok)
 		_ = check_stale(&h)

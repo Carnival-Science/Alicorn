@@ -133,8 +133,9 @@ test_public_harness_runs_full_application_build_callback :: proc(t: ^testing.T) 
 	testing.expect(t, empty_status == .Invalid_Application,
 		"open should reject an application with no render or full-build callback")
 
+	// Counts descriptions; the check adds one.
 	h, status := open_host(&app, width=240, height=120, scale=2,
-		build_application=harness_test_full_build)
+		build_application=harness_test_full_build, check_stale=false)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&h)) { return }
 	defer close(&h)
 	testing.expect(t, app.descriptions == 1 && app.width == 240 && app.height == 120 && app.scale == 2,
@@ -343,7 +344,8 @@ harness_visual_transition_fill :: proc(rt: ^alicorn.Runtime, owner: alicorn.Node
 @(test)
 test_button_hover_transition_is_visible_through_testui_and_returns_to_idle :: proc(t: ^testing.T) {
 	app := Harness_Visual_Transition_App{}
-	h, status := open(&app, harness_visual_transition_render, width=320, height=120)
+	// Counts descriptions; the check adds one.
+	h, status := open(&app, harness_visual_transition_render, width=320, height=120, check_stale=false)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&h)) { return }
 	defer close(&h)
 	result := find(&h, Query{
