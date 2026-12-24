@@ -1,6 +1,6 @@
 package theme
 
-import alicorn "alicorn:runtime"
+import alicorn "../runtime"
 
 // Kept from v0.2.6 for one release; removal is planned in v0.2.8.
 @(deprecated="use alicorn.color_to_linear")
