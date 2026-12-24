@@ -6,7 +6,7 @@ changelogs.
 
 ## [Unreleased]
 
-## [0.2.7] - 2026-12-23
+## [0.2.7] - 2026-12-24
 
 Writing a correct Alicorn application is simpler. Ordinary handlers change state
 and return, development checks name a screen that fell behind, and dialogs and
