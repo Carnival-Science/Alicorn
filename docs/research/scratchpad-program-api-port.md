@@ -1,7 +1,7 @@
 # Porting Scratchpad to the program API
 
-Date: 2026-12-24. Status: port complete on a branch; four native scenes and the
-native startup, idle and memory measurements are outstanding.
+Date: 2026-12-24. Status: port complete on a branch, with native checks done.
+A session with VoiceOver itself is outstanding.
 
 [Scratchpad](https://github.com/samanshaiza004/scratchpad) is a text editor of
 about 31,000 lines of Odin. We ported it to the API described in
@@ -10,7 +10,7 @@ real application simpler, before designing more of it.
 
 ## Result
 
-The port works and costs nothing at run time. It simplifies how an application
+The port works, with no measurable cost at run time. It simplifies how an application
 is started and tested. It does **not** make features easier to write: fresh
 coding agents built the same seven features on both versions with the same
 success, about the same effort and nearly the same code.
@@ -198,13 +198,46 @@ table row is 12 rounds of 1,200 edits; the others are 10 rounds.
 - Release binary: 12.27, 12.29 and 12.28 MB. Type check: 0.98, 0.85 and 0.86 s.
   Debug build: 6.1, 5.8 and 5.9 s. Odin builds the whole program each time, so
   there is no separate incremental figure.
-- Seven native scenes were captured from A and C. Six are identical. The command
-  palette differs by 92 pixels, the size of a text caret.
 
-**Not measured.** The Mac's screen locked during the native run. Still needed:
-the Git diff, Git history, floating window and large-text scenes; native
-startup, idle CPU, memory and typing latency; and a check with VoiceOver. The
-headless figures cover description, layout and painting, not the GPU.
+### Native application
+
+Release builds on the same Mac, one running at a time, with fresh profiles and
+the order alternated. Startup, idle and memory are medians of six runs with an
+empty workspace view; the range is in brackets.
+
+| Measure | A | C |
+| --- | ---: | ---: |
+| Launch to window on screen | 2.05 s (1.64–2.45) | 1.92 s (0.70–2.10) |
+| CPU used until 5 s after the window appears | 1.06 s | 0.99 s |
+| Idle CPU, share of one core | 0.24% | 0.24% |
+| Idle wakeups per second | 4.8 | 4.8 |
+| Memory footprint | 54.5 MiB | 54.0 MiB |
+
+Typing used real keystrokes: 60 letters in a small file, then 60 in a 1.5 MB
+file, three runs each. Latency runs from the key reaching the application to the
+frame being submitted. macOS supplies no display time here.
+
+| Typing, 180 keys each | A p50 | C p50 | A p95 | C p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Small file | 7.8 ms | 7.9 ms | 10.6 ms | 10.2 ms |
+| 1.5 MB file | 3.2 ms | 3.2 ms | 5.6 ms | 4.6 ms |
+
+- These include waiting for the display, so they are longer than the headless
+  figures and the two files cannot be compared with each other.
+- The first key typed after launch is slow in both versions: it took 85 to 98 ms in A and 99 to
+  111 ms in C. C was slower in all three pairs, by 1 to 25 ms. Three pairs are
+  too few to call it a regression, and the small-file p99 is made of these keys.
+- Every saved file held exactly what was typed.
+- All 11 native scenes were captured from A and C. Ten are identical. Git
+  history differs in one line of text, as it does between two runs of the same
+  version, because each run makes new commits.
+- The accessibility tree lists the same controls in both versions for the start
+  screen, Quick Open, Settings and the floating window. Opening Quick Open,
+  opening a file and returning a floating document to its tabs work
+  through accessibility presses.
+
+**Not covered.** No one has listened to the port with VoiceOver, only compared
+what the application reports to it. GPU time was not measured.
 
 ## Authoring trials
 
