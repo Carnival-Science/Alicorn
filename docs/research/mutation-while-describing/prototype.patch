@@ -1,0 +1,160 @@
+--- a/runtime/runtime.odin
++++ b/runtime/runtime.odin
+@@ -2595,6 +2595,12 @@
+ 	activation_node: Node_ID,
+ 	activation_sequence: u64,
+ 	interaction_consumption_sequence: u64,
++	proto_pass_start: u64,
++	proto_corrective: bool,
++	proto_discards: int,
++	proto_carried: int,
++	proto_discard_total: u64,
++	proto_detached: int,
+ 	paint_queue: [dynamic]Node_ID,
+ 	composition_rebuild: bool,
+ 	// The button whose outline was composed after its children. That second run
+--- a/runtime/runtime_state.odin
++++ b/runtime/runtime_state.odin
+@@ -665,6 +665,8 @@
+ 	// invalidate_root call made while the application is describing the frame
+ 	// then represents new work and must remain pending after reconciliation.
+ 	rt.invalidated = false
++	rt.proto_pass_start = rt.interaction_consumption_sequence
++	rt.proto_detached = 0
+ 	rt.frame_open = true
+ 	// A lighting declaration belongs to one application description. A frame
+ 	// that does not re-declare it keeps the last painted pixels; the marker is
+--- a/runtime/reconcile.odin
++++ b/runtime/reconcile.odin
+@@ -1889,6 +1889,10 @@
+ 	ui.runtime.style_environment.text_scale = ui.runtime.root_text_scale
+ 	ui.runtime.style_environment.accessibility = ui.runtime.root_accessibility_appearance
+ 	ui.runtime.style_environment.accessibility_set = true
++	if proto_pass_abandoned(ui.runtime) {
++		proto_discard_pass(ui.runtime)
++		return
++	}
+ 	if len(ui.runtime.stack) != 0 || len(ui.runtime.identity_stack) != 0 {
+ 		append_diagnostic(ui.runtime, "unbalanced container or identity scope at end_frame")
+ 		clear(&ui.runtime.stack)
+@@ -1908,6 +1912,11 @@
+ 	if ui.runtime.context_menu.open && !ui.runtime.context_menu.described {
+ 		context_menu_close_internal(ui.runtime, false)
+ 	}
++	if proto_pass_abandoned(ui.runtime) {
++		proto_discard_pass(ui.runtime)
++		return
++	}
++	ui.runtime.proto_discards = 0
+ 	reconcile(ui.runtime)
+ 	for source_id in ui.runtime.drag_preview_modes {
+ 		node, found := ui.runtime.nodes[source_id]
+--- a/runtime/description.odin
++++ b/runtime/description.odin
+@@ -256,6 +256,7 @@
+ 
+ @(private)
+ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Identity_Declaration, explicit_key: bool, scope := false, collision := false) {
++	if proto_pass_abandoned(rt) { return }
+ 	title := "Repeated widget identity"
+ 	cause := "Two widgets were created from the same call site under the same identity parent without unique keys."
+ 	suggestion := "Add key=item.id to the repeated widget, or wrap each repeated component in a unique ui.key_scope(ctx, item.id)."
+--- a/runtime/layout_widgets.odin
++++ b/runtime/layout_widgets.odin
+@@ -642,7 +642,7 @@
+ }
+ 
+ interaction_consumption_note :: proc(rt: ^Runtime) {
+-	if rt != nil { rt.interaction_consumption_sequence += 1 }
++	if rt != nil { rt.interaction_consumption_sequence += 1; if PROTO_DETACH { proto_detach(rt) } }
+ }
+ 
+ consume_activation :: proc(rt: ^Runtime, id: Node_ID) -> bool {
+--- a/runtime/interaction_scope.odin
++++ b/runtime/interaction_scope.odin
+@@ -360,6 +360,9 @@
+ 	callback: Interaction_After_Frame_Proc,
+ ) -> bool {
+ 	if rt == nil || callback == nil { return false }
++	for carried in rt.interaction_after_frame[:min(rt.proto_carried, len(rt.interaction_after_frame))] {
++		if carried.state == state && carried.callback == callback { return true }
++	}
+ 	append(&rt.interaction_after_frame, Retained_After_Frame_Callback{state, callback})
+ 	return true
+ }
+@@ -657,6 +660,7 @@
+ interaction_after_frame_dispatch :: proc(rt: ^Runtime) {
+ 	if rt == nil { return }
+ 	callbacks := rt.interaction_after_frame
++	rt.proto_carried = 0
+ 	rt.interaction_after_frame = rt.dispatching_after_frame
+ 	rt.dispatching_after_frame = callbacks
+ 	clear(&rt.interaction_after_frame)
+--- a/runtime/hosted.odin
++++ b/runtime/hosted.odin
+@@ -767,6 +767,7 @@
+ 	count := u32(0)
+ 	for rt.invalidated && count < HOSTED_DESCRIPTION_STABILIZATION_LIMIT {
+ 		interaction_sequence := rt.interaction_consumption_sequence
++		rt.proto_corrective = state.interaction_update_policy == .Correct_After_Interaction
+ 		described, ok := hosted_describe_pass(state)
+ 		if !ok { break }
+ 		root = described
+--- a/runtime/proto_discard.odin
++++ b/runtime/proto_discard.odin
+@@ -0,0 +1,35 @@
++package alicorn
++import "core:strings"
++PROTO_DISCARD :: #config(PROTO_DISCARD, false)
++PROTO_DETACH :: #config(PROTO_DETACH, false)
++
++// The pass has handed input to the application under the corrective policy, so
++// another description must follow and this one is only finishing.
++proto_pass_abandoned :: proc(rt: ^Runtime) -> bool {
++	return PROTO_DISCARD && rt.proto_corrective && rt.proto_discards < 2 && rt.interaction_consumption_sequence != rt.proto_pass_start
++}
++
++proto_discard_pass :: proc(rt: ^Runtime) {
++	rt.proto_discards += 1
++	rt.proto_discard_total += 1
++	clear(&rt.pending)
++	clear(&rt.pending_interaction_scopes)
++	rt.frame_open = false
++	// Post-layout work waits for the pass that is laid out.
++	rt.proto_carried = len(rt.interaction_after_frame)
++	perf_finish_description(rt)
++	invalidate_root(rt, "description repeated after consumed interaction")
++}
++
++// Copies every string the pending description still borrows into the frame arena.
++proto_detach :: proc(rt: ^Runtime) {
++	if !rt.frame_open { return }
++	own :: proc(rt: ^Runtime, s: ^string) { if len(s^) > 0 { s^ = strings.clone(s^, rt.scratch_allocator) } }
++	for &item in rt.pending[min(rt.proto_detached, len(rt.pending)):] {
++		d := &item.description
++		own(rt, &d.key); own(rt, &d.label); own(rt, &d.text); own(rt, &d.tooltip_text); own(rt, &d.identity_key)
++		own(rt, &item.semantic.label); own(rt, &item.semantic.value); own(rt, &item.semantic.description)
++	}
++	for &label in rt.identity_labels { own(rt, &label) }
++	rt.proto_detached = len(rt.pending)
++}
+--- a/testui/testui.odin
++++ b/testui/testui.odin
+@@ -610,6 +610,7 @@
+ describe_once :: proc(handle: ^Test_Handle($T)) -> bool {
+ 	rt := handle.runtime
+ 	interaction_sequence := rt.interaction_consumption_sequence
++	rt.proto_corrective = handle.interaction_update_policy == .Correct_After_Interaction
+ 	built := describe_pass(handle)
+ 	// Mirror the host's corrective description: ui.run (native and hosted) asks
+ 	// for one more description after a pass that consumed a widget activation or
+--- a/native/sdl_gpu/application_host.odin
++++ b/native/sdl_gpu/application_host.odin
+@@ -43,6 +43,7 @@
+ 	result := Native_Description_Stabilization{}
+ 	for rt.invalidated && (!stop_on_hard_error || !rt.hard_error) && result.passes < NATIVE_DESCRIPTION_STABILIZATION_LIMIT {
+ 		interaction_sequence := rt.interaction_consumption_sequence
++		rt.proto_corrective = application.interaction_update_policy == .Correct_After_Interaction
+ 		_ = alicorn.runtime_set_display_scale(rt, metrics.display_scale)
+ 		// Intent-based motion resolves targets from the same monotonic domain as
+ 		// native presentation sampling. Inject it before every application
