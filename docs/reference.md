@@ -377,8 +377,8 @@ service returns `false` or does nothing.
 | Procedure | Effect |
 | --- | --- |
 | `ui.quit` | Finish a deferred close and let the host tear down. |
-| `ui.open_window`, `ui.close_window` | Open a secondary window; close this one. |
-| `ui.set_window_title`, `ui.set_window_always_on_top` | Change this window. |
+| `ui.open_window` | Open a secondary window. |
+| `ui.close_window`, `ui.set_window_title`, `ui.set_window_always_on_top` | Close or change the open secondary window, from either window. They never act on the primary window; `ui.quit` closes that. |
 | `ui.open_file_dialog` | Submit a `ui.UI_File_Dialog_Request`; `on_dialog` receives the result. The browser host has no dialogs. |
 | `ui.clipboard_get`, `ui.clipboard_set` | Synchronous text clipboard, where the host has one. |
 | `ui.clipboard_read`, `ui.clipboard_write` | Asynchronous clipboard; works in a browser. |
@@ -453,7 +453,8 @@ there. Callbacks receive the window's state, and a context for its own Runtime,
 never the primary's. Window title, size and `always_on_top` are arguments of
 `ui.open_window` (the size defaults to 640 by 480); menus, bindings, chrome,
 close policy and update policies come from its program. `ui.close_window`,
-`ui.set_window_title` and `ui.set_window_always_on_top` act on the open window.
+`ui.set_window_title` and `ui.set_window_always_on_top` act on that secondary
+window, whichever window calls them.
 A browser host has no secondary windows, so the call returns `false`.
 
 ### Application command bindings
