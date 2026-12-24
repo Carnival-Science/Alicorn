@@ -281,6 +281,12 @@ returned is an inert no-op for the hosted runners (the browser `ui.run` and
 default to `nil`, preserving existing simple apps without polling or synthetic
 callbacks. The bridge uses `host.Application` and the existing native loop.
 An optional `smoke=true` uses the host's bounded smoke mode for example tests.
+The run succeeds after one presented frame with no GPU work in flight and fails
+after 15 seconds, printing the unmet condition. On macOS a window the system
+reports as hidden never presents, so the smoke window stays above other windows
+and refuses keyboard focus; a run with `--smoke-hold-ms` stays an ordinary
+window. A locked or sleeping display, or another application's full-screen
+Space, can still hide it.
 
 `ui.run` and `ui/webgpu.run` also accept the full input and host-capability hook
 surface. These callbacks run on the application thread and default to `nil`:

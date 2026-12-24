@@ -7,6 +7,10 @@ changelogs.
 ## [Unreleased]
 
 ### Fixed
+- **macOS smoke runs no longer time out behind other windows.** A smoke window
+  could open fully covered by another application, so it never presented. It now
+  stays above other windows without taking keyboard focus, and a smoke timeout
+  prints which condition was not met.
 - **Accessibility no longer costs the size of a document on every frame.** With
   an assistive technology or any other UI Automation client active, each changed
   frame copied all published text twice. Scrolling an 8 MB file spent 12.5 ms a

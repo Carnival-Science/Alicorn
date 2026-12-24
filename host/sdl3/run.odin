@@ -396,6 +396,42 @@ sdl3_webgpu_run_timing_requested :: proc() -> bool {
 	return false
 }
 
+SDL3_WEBGPU_SMOKE_TIMEOUT_NS :: u64(15_000_000_000)
+
+// sdl3_webgpu_run_smoke_timeout_reason names the first smoke success condition
+// that is still unmet. results counts the primary window's presentation
+// attempts by outcome, which separates a window the system would not let draw
+// (Hidden, Suspended) from GPU work that never finished.
+@(private)
+sdl3_webgpu_run_smoke_timeout_reason :: proc(
+	recovering, did_present, child_complete, hold_complete, in_flight: bool,
+	results: [presentation_host.Hosted_Surface_Result]u64,
+	allocator := context.temp_allocator,
+) -> string {
+	if recovering { return "the WebGPU device was lost and not yet recovered" }
+	if !did_present {
+		builder := strings.builder_make(allocator)
+		strings.write_string(&builder, "no frame was presented; attempts by result:")
+		attempted := false
+		for count, result in results {
+			if count == 0 { continue }
+			attempted = true
+			fmt.sbprintf(&builder, " %v=%d", result, count)
+		}
+		if !attempted { strings.write_string(&builder, " none") }
+		if results[.Hidden] > 0 || results[.Suspended] > 0 {
+			strings.write_string(&builder,
+				". The window was not visible to the system: check that it is not fully covered or on " +
+				"another Space, and that the display is awake and unlocked")
+		}
+		return strings.to_string(builder)
+	}
+	if !child_complete { return "the secondary window had not presented a frame with its GPU work finished" }
+	if !hold_complete { return "--smoke-hold-ms had not elapsed since the last presented frame" }
+	if in_flight { return "a frame was presented, but submitted GPU work never finished" }
+	return "every condition was met only after the deadline"
+}
+
 // sdl3_webgpu_run_smoke_hold_ns reads an optional idle hold for bounded smoke
 // runs. When nonzero, --smoke exits only after the last presented frame has
 // been idle for that long, so a benchmark can observe an idle window instead of
@@ -1052,6 +1088,7 @@ sdl3_webgpu_run :: proc(
 	no_frame_steps: u64 = 0
 	zero_timeout_iterations: u64 = 0
 	last_present_ns: u64 = 0
+	smoke_results: [presentation_host.Hosted_Surface_Result]u64
 	defer {
 		if timing_enabled {
 			exit_ns := u64(sdl3.GetTicksNS())
@@ -1069,6 +1106,18 @@ sdl3_webgpu_run :: proc(
 		if timing_report { sdl3_webgpu_run_report_timing(&application) }
 	}
 	if state.closing { return .Ok }
+	// A process started from a terminal or CI is often not activated, so its
+	// window opens behind the front application. Fully covered, it can never
+	// present and a smoke run times out. Keep it above other windows. A run with
+	// --smoke-hold-ms stays an ordinary window, which occlusion checks rely on.
+	// Only macOS hides a covered window from presentation. The window refuses
+	// keyboard focus, so typing meanwhile stays in the front application
+	// and cannot change the state a smoke run goes on to check.
+	smoke_on_top := ODIN_OS == .Darwin && smoke && smoke_hold_ns == 0
+	if smoke_on_top {
+		_ = sdl3.SetWindowFocusable(window, false)
+		_ = sdl3.SetWindowAlwaysOnTop(window, true)
+	}
 	if !sdl3.ShowWindow(window) { return .SDL_Failure }
 	state.startup_window_shown_ns = sdl3_webgpu_startup_elapsed_ns(&state)
 
@@ -1127,6 +1176,10 @@ sdl3_webgpu_run :: proc(
 			) {
 				fmt.eprintln("[alicorn-webgpu] secondary window setup failed")
 			}
+			// The topmost primary would otherwise cover an ordinary child.
+			if smoke_on_top && window_manager.child != nil {
+				_ = sdl3.SetWindowAlwaysOnTop(window_manager.child.window, true)
+			}
 		}
 		if window_manager.pending_close && window_manager.child != nil {
 			_ = sdl3_webgpu_window_destroy(&window_manager)
@@ -1155,6 +1208,7 @@ sdl3_webgpu_run :: proc(
 			return .Runtime_Failure
 		}
 		steps += 1
+		smoke_results[step.presentation] += 1
 		if step.presentation == .No_Frame { no_frame_steps += 1 }
 		child_step: SDL3_WebGPU_Application_Step
 		child_stepped := window_manager.child != nil && !window_manager.pending_close
@@ -1281,7 +1335,13 @@ sdl3_webgpu_run :: proc(
 		   smoke_hold_complete && !sdl3_webgpu_application_has_in_flight(&application) {
 			return .Ok
 		}
-		if smoke && now_ns-started_ns > 15_000_000_000 { return .Smoke_Timeout }
+		if smoke && now_ns-started_ns > SDL3_WEBGPU_SMOKE_TIMEOUT_NS {
+			fmt.eprintln("[alicorn-webgpu] smoke run timed out after 15 s:", sdl3_webgpu_run_smoke_timeout_reason(
+				state.recovery_active || state.device_lost, did_present, child_smoke_complete,
+				smoke_hold_complete, sdl3_webgpu_application_has_in_flight(&application), smoke_results,
+			))
+			return .Smoke_Timeout
+		}
 
 		event: sdl3.Event
 		event_pump_start := u64(sdl3.GetTicksNS())

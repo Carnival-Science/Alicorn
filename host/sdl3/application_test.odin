@@ -2,9 +2,11 @@
 
 package sdl3_host
 
+import "core:strings"
 import "core:sync"
 import "core:testing"
 import alicorn "alicorn:runtime"
+import presentation_host "alicorn:host/presentation"
 import "vendor:sdl3"
 
 // SDL's event subsystem is a process-global with an unsynchronized init count and
@@ -555,4 +557,15 @@ test_sdl3_webgpu_application_color_scheme_joins_the_runtime_preferences :: proc(
 	root := alicorn.style_root_accessibility_observation_get(rt)
 	testing.expect(t, root.color_scheme == .Dark && root.text_scale == 1.5,
 		"a theme change leaves the other preferences alone")
+}
+
+@(test)
+test_sdl3_webgpu_smoke_timeout_names_the_unmet_condition :: proc(t: ^testing.T) {
+	results: [presentation_host.Hosted_Surface_Result]u64
+	results[.Hidden] = 62
+	hidden := sdl3_webgpu_run_smoke_timeout_reason(false, false, true, true, false, results)
+	testing.expect(t, strings.contains(hidden, "no frame was presented") && strings.contains(hidden, "Hidden=62") &&
+		strings.contains(hidden, "not visible"), hidden)
+	stuck := sdl3_webgpu_run_smoke_timeout_reason(false, true, true, true, true, results)
+	testing.expect(t, strings.contains(stuck, "GPU work never finished"), stuck)
 }
