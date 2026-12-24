@@ -559,7 +559,6 @@ titlebar_render :: proc(app: ^App, ctx: ^ui.UI) {
 	}
 	if result.item_index >= 0 && result.item_index < count && result.action == .Select {
 		app.titlebar_selected = item_ids[result.item_index]
-		alicorn.invalidate_root(ctx.runtime, "titlebar smoke tab selected")
 	}
 	alicorn.container_end(ctx)
 	blank := alicorn.container_begin(
@@ -822,7 +821,6 @@ menu_smoke_push_shortcut :: proc(key: sdl3.Keycode, modifiers: sdl3.Keymod) {
 menu_command :: proc(app: ^App, rt: ^alicorn.Runtime, command: alicorn.Action_ID) {
 	app.menu_count += 1
 	app.menu_last = command
-	alicorn.invalidate_root(rt, "native menu command")
 	if !app.menu_smoke { return }
 	if app.menu_count <= len(app.menu_seen) { app.menu_seen[app.menu_count-1] = command }
 	if app.menu_count == len(app.menu_expected) {
@@ -837,7 +835,6 @@ menu_command :: proc(app: ^App, rt: ^alicorn.Runtime, command: alicorn.Action_ID
 wake :: proc(app: ^App, ctx: ui.Application_Context) {
 	if app == nil || ctx == nil { return }
 	app.wake_deliveries += 1
-	ui.invalidate(ctx, "native WebGPU application wake delivered")
 }
 
 child_chrome_render :: proc(child: ^Child_App, ctx: ^ui.UI) {
@@ -856,9 +853,7 @@ child_chrome_render :: proc(child: ^Child_App, ctx: ^ui.UI) {
 		ctx, .Container, label="child-chrome-action", key="child-chrome-action",
 		style=alicorn.layout_style(.Row, width=190, height=height),
 	)
-	if ui.button(ctx, "Child action") {
-		alicorn.invalidate_root(ctx.runtime, "child chrome action")
-	}
+	_ = ui.button(ctx, "Child action")
 	alicorn.container_end(ctx)
 	drag := alicorn.container_begin(
 		ctx, .Container, label="child-chrome-drag", key="child-chrome-drag",
@@ -928,14 +923,12 @@ child_menu_command :: proc(data: rawptr, rt: ^alicorn.Runtime, command: alicorn.
 	child.menu_count += 1
 	child.menu_last = command
 	child.menu_ok = command == MENU_CHILD_ACTION
-	alicorn.invalidate_root(rt, "child chrome menu command")
 }
 
 child_close_requested :: proc(data: rawptr, rt: ^alicorn.Runtime) -> alicorn.Hosted_Close_Result {
 	child := cast(^Child_App)data
 	if !child.close_deferred {
 		child.close_deferred = true
-		alicorn.invalidate_root(rt, "child chrome close deferred")
 		return .Defer
 	}
 	return .Allow
@@ -1024,6 +1017,10 @@ open_auxiliary_window :: proc(app: ^App) -> bool {
 		on_initialize=auxiliary_initialize,
 		on_host_services=auxiliary_host_services,
 		on_stop=auxiliary_stop,
+		// Hosted_Runtime_Config defaults to .Explicit. Ask for the same update
+		// policies ui.run and ui.window_open choose.
+		interaction_update_policy=.Correct_After_Interaction,
+		wake_update_policy=.Invalidate_Root,
 	}
 	if child.chrome_smoke || child.topmost_smoke {
 		config.menus = app.child_menus[:]
@@ -1060,14 +1057,12 @@ dialog_done :: proc(app: ^App, rt: ^alicorn.Runtime, result: ^ui.UI_File_Dialog_
 		app.dialog_accepted = false
 		app.dialog_result = "Error"
 	}
-	alicorn.invalidate_root(rt, "hosted file dialog completed")
 }
 
 close_requested :: proc(app: ^App, rt: ^alicorn.Runtime) -> alicorn.Hosted_Close_Result {
 	if app.defer_close_once {
 		app.defer_close_once = false
 		app.close_deferred = true
-		alicorn.invalidate_root(rt, "hosted close request deferred")
 		return .Defer
 	}
 	return .Allow
@@ -1126,14 +1121,12 @@ services_scheduled_wake :: proc(app: ^App, rt: ^alicorn.Runtime, class: alicorn.
 		app.scheduled_opportunistic += 1
 		app.opportunistic_class_ok = true
 	}
-	alicorn.invalidate_root(rt, "services smoke scheduled wake")
 }
 
 services_file_drop :: proc(app: ^App, rt: ^alicorn.Runtime, path: string) {
 	if !app.services_smoke { return }
 	app.file_drops += 1
 	app.file_drop_ok = path == DROP_SMOKE_PATH
-	alicorn.invalidate_root(rt, "services smoke file drop")
 }
 
 services_push_file_drop :: proc(app: ^App) {

@@ -24,8 +24,9 @@ uses the same Runtime as the detailed API below.
 4. **Scrolling:** use `overflow=.Scroll_Y` for a form or `.Scroll_X` for a toolbar
    ([layout guide](layout.md#choose-what-happens-when-content-overflows)). Use
    `ui.virtual_list` for a large collection of fixed-height rows.
-5. **Regions and reuse:** add explicit revisions when a subtree can be reused
-   independently from the rest of the description.
+5. **Regions and reuse:** skip describing a subtree with a revision you advance.
+   Alicorn already reuses unchanged layout, text and paint, so add a region only
+   for a cost you measured.
 6. **Async host wake:** add typed lifecycle callbacks to `ui.run`; app-owned
    workers publish results and use the borrowed native waker to wake the window.
 7. **GPU and custom surfaces:** update retained geometry or versioned image
@@ -34,9 +35,10 @@ uses the same Runtime as the detailed API below.
    standard](component-authoring.md), then package an adaptive control with
    namespaced theme roles, a checked theme contract, and semantic augmentation;
    see the [third-party Mode Rail](../examples/11_third_party_component/README.md).
-9. **Runtime, allocator, and diagnostics:** use explicit invalidation,
-   allocation configuration, tracing, and inspection when the application
-   needs those controls.
+9. **Runtime, allocator, and diagnostics:** own the loop, allocation, tracing
+   and inspection when the application needs those controls.
+
+[When the interface updates](#when-the-interface-updates) applies to every step.
 
 A native-only application can keep a local `App` in `main` and a `defer` after
 `ui.run`: the native `ui.run` blocks until the window closes, so the examples in
@@ -315,10 +317,8 @@ The lower-level controls report a proposed value; the application stores it.
 A slider's optional step is `0` for continuous input or a positive snapping
 increment.
 
-The runtime retains UI identity and interaction state, but does not observe
-arbitrary application memory. When a logical change needs a new description,
-invalidate the root or the affected region. The native host handles ordinary
-pointer and window input and schedules the next build.
+Neither form needs an update call: the interface is described again after a
+control was used. See [When the interface updates](#when-the-interface-updates).
 
 For an ordinary form, start with `alicorn:ui`: `ui.text_buffer` owns committed
 text, `ui.text_field` supplies a visible/accessibility label, and pointer-bound
@@ -331,9 +331,52 @@ contract without the convenience layer. Initialize it once with an allocator
 and destroy it with the app; describe it with `text_field_controlled` and use
 the returned `changed` flag to update dependent state. IME preedit remains
 transient runtime state. Programmatic replacements use
-`text_field_buffer_set` and the application's normal invalidation path. The
+`text_field_buffer_set`; the event that made the change updates the screen, as
+for any other state. The
 lower-level `text_field` and host edit callback remain available when that
 fits the application better.
+
+### When the interface updates
+
+Change your state where the event arrives. In an application started with
+`ui.run`, `ui/webgpu.run`, the browser `run` or `ui.window_open`, the interface
+is described again after each of these, with no call from you:
+
+| Your code ran because of | Described again |
+| --- | --- |
+| A button, checkbox, slider, text field, Select, tab, menu item or notice action used while describing | yes |
+| An event read from an interaction scope while describing | yes |
+| `on_key` or `on_text_key` returning `true`, text input, an edit in a text field | yes |
+| `on_command`, `on_menu_command`, `on_file_drop`, a pointer button in `on_pointer` | yes |
+| `on_wake`, `on_scheduled_wake`, `on_dialog`, `on_close_requested` returning `.Defer` | yes |
+| A resize, a display change, a new theme or a changed system appearance | yes |
+
+Ask for the update yourself in these places, and only when something changed:
+
+| Where the change happened | Why |
+| --- | --- |
+| `on_drag`, `on_scroll`, `on_scroll_capture`, `on_tick`, pointer movement | These run at a high rate and often change nothing |
+| `on_after_frame` or `ui.after_frame` | The description they follow is already finished |
+| While describing, when no control was used | The host cannot tell that state changed |
+| State that another window shows | Each window has its own Runtime. Give that window an `on_wake` and call `ui.wake` with the waker its `on_start` received |
+
+```odin
+app.zoom = next_zoom
+alicorn.invalidate_root(rt, "zoom changed") // from on_scroll_capture
+```
+
+The reason is text for diagnostics. A [region](#grow-only-when-the-app-needs-it)
+also needs its revision advanced, whatever caused the change.
+
+An extra request costs one description. A missing one leaves old data on screen,
+so let a tool look for it: open tests with `check_stale=true`, and see the
+[stale description check](application-mutation-diagnostics.md#stale-description-check).
+[State and Reuse](../examples/22_state_and_reuse/README.md) shows ordinary
+updates, reuse, and a diagnosed mistake in one program.
+
+Code that owns its loop through `host.Application`, `Hosted_Runtime_Config` or a
+bare `Runtime` gets none of this by default. See
+[the lower-level policies](reference.md#frame-and-invalidation).
 
 ### Make describing safe to repeat
 
@@ -429,6 +472,8 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 }
 ```
 
+- `close_document` asks for a description because `close_pending` runs it after
+  the frame, where [nothing asks for you](#when-the-interface-updates).
 - Queue copies or stable ids, never pointers or slices into the data. An earlier
   queued command may replace what a later one refers to.
 - `after_frame` is one-shot, so register it in every description that may queue.
@@ -753,7 +798,7 @@ if move, mapped := alicorn.roving_move_for_key(key); mapped {
 	if index := alicorn.roving_propose(view, app.focused, move); index >= 0 {
 		app.focused = index
 		app.reveal = true          // call virtual_list_ensure_visible later
-		alicorn.invalidate_root(rt, "focus moved")
+		return true                // from on_key: handled, so describe again
 	}
 }
 ```
@@ -1152,28 +1197,16 @@ need:
 - `Text_Field_Buffer` and `text_field_controlled` when an app-owned form or
   search string should adopt committed input through one explicit allocator
   contract. The host never retains the application's buffer pointer;
-- `.Correct_After_Interaction` on a native `Application` for a small app whose
-  controls update ordinary app state during the UI description. A consumed
-  activation or controlled-value result requests a corrective description
-  before presentation, so labels can appear before or after their controls.
-  The default `.Explicit` policy is unchanged; regions still require their
-  own revision updates, and no application memory is observed or polled;
-- a custom GPU surface for a bounded, high-frequency visualization.
+- a custom GPU surface for a bounded, high-frequency visualization;
+- `host.Application` or `Hosted_Runtime_Config` when you own the window or the
+  loop. Both start with `interaction_update_policy` and `wake_update_policy` set
+  to `.Explicit`, so nothing is described until your code calls
+  `invalidate_root`. Set `.Correct_After_Interaction` and `.Invalidate_Root` to
+  get the behavior of `ui.run`.
 
-This policy is opt-in. State remains application-owned, and the policy uses
-the existing bounded host stabilization loop; it does not create a reactive
-model or change the explicit invalidation contract for advanced applications.
-
-During development, [application mutation diagnostics](application-mutation-diagnostics.md)
-can check that selected app-owned revisions schedule the corresponding
-description or presentation work. To find an update nobody declared, use the
-[stale description check](application-mutation-diagnostics.md#stale-description-check):
-`testui.open(..., check_stale=true)` in tests, or
-`-define:ALICORN_CHECK_STALE=true` in a running native application.
-
-Request a description yourself when state changes while describing or in
-after-frame work; no update policy covers that. If a description starts
-background work, remember that it did, or every result will start it again.
+A region needs its revision advanced in every case. During development, the
+[stale description check](application-mutation-diagnostics.md#stale-description-check)
+finds a region or callback you forgot.
 
 For aligned label/value layouts, use the small retained Grid rather than
 nesting Rows to reproduce the same columns:
@@ -1486,7 +1519,8 @@ user must be able to read, at the smallest window and largest text you support.
 A hard authoring error at `open` or on any later turn fails with
 `Status.Hard_Error`, keeps the diagnostic in `hard_error_text(&h)`, and refuses
 queries and clicks until the app is repaired and `testui.refresh(&h)` returns
-`.Ok`. Pass `interaction_update_policy=.Explicit` to keep the lower-level
+`.Ok`. Pass `check_stale=true` to `open` to fail any turn that leaves old data on
+screen; `stale_text(&h)` names the node and its source line. Pass `interaction_update_policy=.Explicit` to keep the lower-level
 behavior in which a description happens only when something invalidates.
 `testui.wake(&h)` delivers the `on_wake` callback given to `open` and, like
 `ui.run`, describes once afterward by default; `wake_update_policy=.Explicit`

@@ -19,10 +19,11 @@ identity → reconcile → layout → paint → presentation
 
 ## Ownership
 
-The application owns its model and decides when it changes. Alicorn owns
+The application owns its model and changes it directly. Alicorn owns
 retained node identity, interaction state, geometry, text products, paint
 products, and GPU-facing runtime resources. It does not observe arbitrary Odin
-memory or keep application pointers in retained nodes.
+memory or keep application pointers in retained nodes. The host knows when state
+may have changed, because every application callback runs through it.
 
 The native host owns the window, input pump, application loop, GPU submission,
 and resource lifetime. The app supplies ordinary callbacks and typed UI
@@ -46,10 +47,36 @@ geometry queries rather than retained node or shaping storage.
 
 ## Work and invalidation
 
-`begin_frame` skips application description when the root is not invalidated.
-After a logical mutation, the app explicitly invalidates the root or a region.
-A region's revision lets Alicorn reuse an unchanged subtree; the application
-must advance that revision when its output changes.
+Two layers share this work. Keep them apart when reading the rest of the docs.
+
+**Hosted applications** use `ui.run`, `ui/webgpu.run`, the browser `run`,
+`ui.window_open`, or `testui.open`. The host requests a description after the
+events that can change application state:
+
+- a description that consumed a control result is followed by one more
+  (`interaction_update_policy=.Correct_After_Interaction`);
+- `on_wake`, `on_scheduled_wake`, `on_dialog` and a deferred close request one
+  (`wake_update_policy=.Invalidate_Root`);
+- handled keys, text edits, pointer buttons, commands and file drops always
+  request one.
+
+Application code does not invalidate for any of these. High-rate callbacks and
+after-frame work do ask, because the host cannot tell cheaply whether they
+changed anything. The guide has the [full
+table](guide.md#when-the-interface-updates).
+
+**The lower-level runtime** serves embedders: `host.Application`,
+`Hosted_Runtime_Config`, and a bare `Runtime` driven with `begin_frame` and
+`end_frame`. Both policies default to `.Explicit` there. `begin_frame` skips the
+application description unless the root is invalidated, and the code that owns
+the loop decides when to call `invalidate_root` or `invalidate_region`, or opts
+in to the policies above.
+
+In both layers a region's revision belongs to the application. It lets Alicorn
+skip describing an unchanged subtree, and the application must advance it when
+the output changes. No policy does that for you. The
+[stale description check](application-mutation-diagnostics.md#stale-description-check)
+finds both kinds of mistake: a missing request and a revision that did not move.
 
 Description, reconciliation, layout, paint, and presentation have distinct
 dirty state. An input-only change can update retained presentation without
@@ -230,8 +257,8 @@ inspector; source spans remain compiler-only. Runtime work counters expose
 computed-style resolutions and retained cache hits, and inspector reads do not
 alter those counts.
 
-This is explicit reuse, not automatic dependency tracking. A stale region
-revision can produce stale content.
+Region reuse is explicit, not automatic dependency tracking. A region whose
+revision does not move keeps its old content.
 
 Runtime trace records can share a monotonic cause ID from input or another
 external cause through semantic action, invalidation, retained work, and GPU submit.

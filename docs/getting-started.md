@@ -109,6 +109,10 @@ Open `main.odin`. The count lives in `App`. When the button returns true,
 `render` increments the count. The button stays at the same call site even
 as its label changes. [Repeated items need stable keys](guide.md#give-repeated-data-stable-identity).
 
+Nothing in `main.odin` asks for an update. `ui.run` describes the interface again
+after a control was used, a key was handled or a worker reported back. The guide
+lists [the few places that must ask](guide.md#when-the-interface-updates).
+
 Try changing `app.count += 1` to `app.count += 2` and rerun the test.
 It should fail on the first click. Change it back and check that it passes.
 
@@ -130,6 +134,7 @@ packages only.
 | A result from a worker or a browser Promise | Store it, call `ui.wake`, and adopt it in `on_wake` | [Portable Lifetime](../examples/21_portable_lifetime/README.md) |
 | A browser build | Keep `App` in package storage, acquire in `on_start`, release in `on_stop` | [Portable Lifetime](../examples/21_portable_lifetime/README.md) |
 | Light and dark, or enlarged text | [Choose a theme from `ui.system_color_scheme`](guide.md#follow-the-users-appearance-settings); the host applies text size | [Portable Lifetime](../examples/21_portable_lifetime/README.md) |
+| To know that the screen matches your data | Open tests with `check_stale=true`; a failure names the source line that shows old data | [State and Reuse](../examples/22_state_and_reuse/README.md) |
 | Keys for a whole custom control | [Check the focused node and its ancestors](guide.md#handle-keys-for-a-whole-compound-control) with `focused_node` and `node_info` | [Segmented Control](../examples/12_custom_segmented_control/README.md) |
 | Your own look on existing behavior | Compose parts around a built-in owner | [Composable Select](../examples/18_composable_select_parts/README.md) |
 
@@ -137,8 +142,9 @@ To build your own application for the browser, copy `build.sh` and
 `web/index.html` from Portable Lifetime and point the script's `REPO_ROOT` at
 `vendor/alicorn`. It needs `wasm-ld` and Node.js on `PATH`.
 
-Region caching and revisions are an optimization for a measured cost. Leave them
-until a profile asks for them.
+Alicorn already reuses unchanged layout, text and paint. Region caching and
+revisions are an optimization for a measured cost. Leave them until a profile
+asks for them.
 
 Then continue with [component recipes](recipes.md), the
 [layout guide](layout.md), and the [public API reference](reference.md).

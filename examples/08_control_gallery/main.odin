@@ -4,12 +4,18 @@ package main
 // composition, and the signal workbench all use Alicorn's public APIs.
 //
 // Sections live beside this file:
-//   showcase.odin         interactive signal chart and playhead motion
-//   foundations.odin      text, fonts, buttons, icon inventory, groups
+//   shell.odin            sidebar, compact header, and appearance picker
+//   workbench.odin        interactive signal chart and playhead
+//   rotary.odin           knobs and the XY pad, built on interaction scopes
 //   controls.odin         text field, validation, checkbox, slider, select
 //   collections.odin      virtual list, document tabs, drag reorder, scroll
 //   layout_surfaces.odin  split panes, Grid, positioned text, surfaces
-//   overlays_themes.odin  modal, tooltip, notice, context menu, motion, themes
+//   overlays.odin         modal, tooltip, notice, context menu
+//   motion_themes.odin    motion and the three treatments side by side
+//
+// Handlers change App and return. The host describes again after input,
+// commands, and wakes, so only two places ask for a description themselves:
+// gallery_after_frame and gallery_drag, which no update policy covers.
 //
 // Run `tools/run_example.ps1 -Example 08_control_gallery` (or the .sh runner).
 // Pass `--smoke` to describe every section plus the modal once, print
@@ -255,7 +261,6 @@ App :: struct {
 	// Surfaces page XY pad, driven by scoped pointer capture.
 	pad_x, pad_y:      f32,
 	pad_dragging:      bool,
-	control_values_changed: bool,
 	pad_cancelled:     int,
 
 	// Treatments: three registered themes plus their typed layout specs.
@@ -425,17 +430,9 @@ gallery_active_theme :: proc(app: ^App) -> alicorn.Style_Theme_ID {
 	return 0
 }
 
-gallery_choose_theme :: proc(app: ^App, ctx: ^ui.UI, choice: Theme_Choice) {
+gallery_choose_theme :: proc(app: ^App, choice: Theme_Choice) {
 	app.theme_choice_explicit = true
-	if app.theme_choice == choice { return }
 	app.theme_choice = choice
-	alicorn.invalidate_root(ctx.runtime, "Gallery theme changed")
-}
-
-gallery_set_section :: proc(app: ^App, rt: ^alicorn.Runtime, section: Section) {
-	if app == nil || rt == nil { return }
-	app.section = section
-	alicorn.invalidate_root(rt, "gallery section changed")
 }
 
 gallery_next_request_generation :: proc(app: ^App) -> u64 {
@@ -726,7 +723,6 @@ gallery_theme_output_adopt :: proc(
 		if app.typed_style_generation == 0 { app.typed_style_generation = 1 }
 	}
 	if !app.theme_choice_explicit { app.theme_choice = .Custom }
-	alicorn.invalidate_root(rt, "Gallery theme candidate and provenance adopted")
 	theme.theme_json_compile_output_destroy(&app.active_output, app.allocator)
 	app.active_output = candidate^
 	candidate^ = theme.Theme_JSON_Compile_Output{}
@@ -789,7 +785,6 @@ gallery_typed_style_candidate_adopt :: proc(app: ^App, rt: ^alicorn.Runtime, can
 	app.typed_style_last_adoption_ms = f64(time.diff(candidate.requested_at, time.now()))/f64(time.Millisecond)
 	app.typed_style_measurement_before = alicorn.frame_stats_snapshot(rt)
 	app.typed_style_measurement_pending = true
-	alicorn.invalidate_root(rt, "Gallery typed style candidate adopted")
 	gallery_theme_status_set(app, fmt.tprintf(
 		"Applied typed candidate %d in %.2f ms; Runtime theme generation %d.",
 		candidate.request_generation, app.typed_style_last_adoption_ms, app.theme_generation,
@@ -798,7 +793,9 @@ gallery_typed_style_candidate_adopt :: proc(app: ^App, rt: ^alicorn.Runtime, can
 	return true
 }
 
-gallery_generate_geometry :: proc(app: ^App, rt: ^alicorn.Runtime) {
+// gallery_generate_geometry publishes the spectrum after layout. It reports
+// whether the surface width changed: labels are described from that width.
+gallery_generate_geometry :: proc(app: ^App, rt: ^alicorn.Runtime) -> (width_changed: bool) {
 	if app == nil || rt == nil || app.geometry_surface == 0 || app.section != .Surfaces { return }
 	surface, ok := alicorn.gpu_surface_context(rt, app.geometry_surface)
 	if !ok || surface.logical_bounds.w <= 0 || surface.logical_bounds.h <= 0 { return }
@@ -806,7 +803,7 @@ gallery_generate_geometry :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	if app.geometry_ready && accent == app.geometry_accent && app.pad_x == app.geometry_cutoff { return }
 	width := surface.logical_bounds.w
 	height := surface.logical_bounds.h
-	width_changed := width != app.geometry_width
+	resized := width != app.geometry_width
 	app.geometry_width = width
 	app.geometry_height = height
 	rectangles: [48]alicorn.GPU_Surface_Filled_Rectangle
@@ -833,13 +830,21 @@ gallery_generate_geometry :: proc(app: ^App, rt: ^alicorn.Runtime) {
 		app.geometry_ready = true
 		app.geometry_accent = accent
 		app.geometry_cutoff = cutoff
-		if width_changed { alicorn.invalidate_root(rt, "Place spectrum labels in the resized surface") }
+		width_changed = resized
 	}
+	return
 }
 
+// gallery_after_frame runs between a finished description and its presentation.
+// No update policy covers state that changes here, because a host that
+// described after every after-frame hook would never settle. So this hook asks
+// for one more description itself, and only when something it shows changed.
 gallery_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
-	gallery_generate_geometry(app, rt)
-	gallery_update_signal(app, rt)
+	changed := false
+	defer if changed { alicorn.invalidate_root(rt, "Gallery after-frame state changed") }
+
+	if gallery_generate_geometry(app, rt) { changed = true }
+	if gallery_update_signal(app, rt) { changed = true }
 
 	if app.typed_style_measurement_pending {
 		before := app.typed_style_measurement_before
@@ -854,9 +859,9 @@ gallery_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
 			composition_nodes=after.composition_nodes_visited-before.composition_nodes_visited,
 		}
 		app.typed_style_measurement_pending = false
-		// Publish the captured counters once. This feedback-only description is
-		// intentionally bounded and is not part of the paint-only Runtime path.
-		alicorn.invalidate_root(rt, "Gallery typed candidate counters published")
+		// Show the captured counters once. This feedback-only description is not
+		// part of the paint-only Runtime path being measured.
+		changed = true
 	}
 
 	if app.pending_theme_ready {
@@ -867,21 +872,18 @@ gallery_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
 		app.pending_theme_ready = false
 		if generation != app.latest_request_generation {
 			gallery_theme_status_set(app, fmt.tprintf("Discarded stale theme candidate %d; a newer request exists.", generation))
-			alicorn.invalidate_root(rt, "Gallery stale theme candidate status")
 		} else {
-			if !gallery_theme_output_adopt(app, rt, &candidate) {
-				alicorn.invalidate_root(rt, "Gallery theme candidate rejection status")
-			}
+			_ = gallery_theme_output_adopt(app, rt, &candidate)
 		}
 		theme.theme_json_compile_output_destroy(&candidate, app.allocator)
+		changed = true
 	}
 	if app.typed_style_candidate_pending {
 		candidate := app.typed_style_candidate
 		app.typed_style_candidate = {}
 		app.typed_style_candidate_pending = false
-		if !gallery_typed_style_candidate_adopt(app, rt, &candidate) {
-			alicorn.invalidate_root(rt, "Gallery typed candidate result status")
-		}
+		_ = gallery_typed_style_candidate_adopt(app, rt, &candidate)
+		changed = true
 	}
 
 	// Presentation callbacks are installed between descriptions.
@@ -914,11 +916,11 @@ gallery_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	if app.smoke_stage < GALLERY_SECTION_COUNT {
 		app.section = Section(app.smoke_stage)
 		app.smoke_stage += 1
-		alicorn.invalidate_root(rt, "gallery smoke section")
+		changed = true
 	} else if !app.smoke_dialog_shown {
 		app.smoke_dialog_shown = true
 		app.dialog_open = true
-		alicorn.invalidate_root(rt, "gallery smoke modal")
+		changed = true
 	} else {
 		fmt.println("gallery_smoke", "sections", GALLERY_SECTION_COUNT, "modal", true, "ok", true)
 		os.exit(0)
@@ -957,25 +959,24 @@ gallery_drag :: proc(app: ^App, rt: ^alicorn.Runtime, event: alicorn.Drag_Event)
 	app.order[insert] = moved
 	app.selected_order = insert
 	gallery_drag_status_set(app, fmt.tprintf("Moved %s to position %d.", moved.label, insert+1))
+	// on_drag can run on every pointer move, so the host leaves this to us.
 	alicorn.invalidate_root(rt, "gallery drag reorder adopted")
 }
 
-gallery_menu_command :: proc(app: ^App, rt: ^alicorn.Runtime, command: alicorn.Action_ID) {
+gallery_menu_command :: proc(app: ^App, _: ^alicorn.Runtime, command: alicorn.Action_ID) {
 	switch command {
-	case GALLERY_ACTION_OVERVIEW: gallery_set_section(app, rt, .Workbench)
-	case GALLERY_ACTION_CONTROLS: gallery_set_section(app, rt, .Controls)
-	case GALLERY_ACTION_COLLECTIONS: gallery_set_section(app, rt, .Collections)
-	case GALLERY_ACTION_LAYOUT: gallery_set_section(app, rt, .Surfaces)
-	case GALLERY_ACTION_OVERLAYS: gallery_set_section(app, rt, .Overlays)
-	case GALLERY_ACTION_MOTION: gallery_set_section(app, rt, .Motion)
-	case GALLERY_ACTION_ALIKIT: gallery_set_section(app, rt, .AliKit)
+	case GALLERY_ACTION_OVERVIEW: app.section = .Workbench
+	case GALLERY_ACTION_CONTROLS: app.section = .Controls
+	case GALLERY_ACTION_COLLECTIONS: app.section = .Collections
+	case GALLERY_ACTION_LAYOUT: app.section = .Surfaces
+	case GALLERY_ACTION_OVERLAYS: app.section = .Overlays
+	case GALLERY_ACTION_MOTION: app.section = .Motion
+	case GALLERY_ACTION_ALIKIT: app.section = .AliKit
 	case GALLERY_ACTION_RELOAD_THEME:
 		app.theme_choice_explicit = false
 		gallery_start_compile(app)
-		alicorn.invalidate_root(rt, "gallery theme reload requested")
 	case GALLERY_ACTION_ABOUT:
 		app.pending_notice = true
-		alicorn.invalidate_root(rt, "gallery about requested")
 	case:
 	}
 }
@@ -1043,7 +1044,7 @@ gallery_start :: proc(app: ^App, waker: ui.Application_Waker) {
 	gallery_start_compile(app)
 }
 
-gallery_wake :: proc(app: ^App, ctx: ui.Application_Context) {
+gallery_wake :: proc(app: ^App, _: ui.Application_Context) {
 	sync.mutex_lock(&app.completion_mutex)
 	complete := app.worker_complete
 	read_failed := app.read_failed
@@ -1080,7 +1081,6 @@ gallery_wake :: proc(app: ^App, ctx: ui.Application_Context) {
 		app.pending_theme_ready = true
 	}
 	theme.theme_json_compile_output_destroy(&candidate, app.allocator)
-	ui.invalidate(ctx, "Control Gallery theme compilation completed")
 }
 
 gallery_stop :: proc(app: ^App) {

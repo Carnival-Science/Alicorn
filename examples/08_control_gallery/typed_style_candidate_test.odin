@@ -43,7 +43,10 @@ gallery_typed_style_test_install_theme :: proc(app: ^App, rt: ^alicorn.Runtime) 
 	return true
 }
 
+// These tests drive a bare Runtime, so they request each description that the
+// host and gallery_after_frame request in the application.
 gallery_typed_style_test_describe :: proc(rt: ^alicorn.Runtime, theme_id: alicorn.Style_Theme_ID) -> alicorn.Style_Node_Inspection {
+	alicorn.invalidate_root(rt, "typed style test description")
 	ctx, ready := alicorn.begin_frame(rt)
 	if !ready { return {} }
 	alicorn.container_begin(&ctx, .Root, key="typed-style-test-root",

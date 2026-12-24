@@ -1,6 +1,6 @@
 param(
     [Parameter(Mandatory=$true)]
-    [ValidateSet('01_hello', '02_form', '03_async_list', '04_custom_surface', '05_inspector', '06_secondary_windows', '07_simple_appearance', '08_control_gallery', '09_retained_motion', '11_third_party_component', '12_custom_segmented_control', '13_surface_gradients', '14_shape_primitives', '18_composable_select_parts', '19_browser_alikit_showcase', '19_timeline_lab')]
+    [ValidateSet('01_hello', '02_form', '03_async_list', '04_custom_surface', '05_inspector', '06_secondary_windows', '07_simple_appearance', '08_control_gallery', '09_retained_motion', '11_third_party_component', '12_custom_segmented_control', '13_surface_gradients', '14_shape_primitives', '18_composable_select_parts', '19_browser_alikit_showcase', '19_timeline_lab', '20_responsive_overlays', '21_portable_lifetime', '22_state_and_reuse')]
     [string]$Example,
     [string]$Odin,
     [string]$AliKitRoot,

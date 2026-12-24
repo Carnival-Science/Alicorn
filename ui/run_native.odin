@@ -631,7 +631,7 @@ run_application :: proc(
 // Runtime before the first description (for theme and resource registration);
 // on_services supplies host capabilities before on_start, which receives the
 // borrowed worker waker;
-// on_wake adopts results and explicitly invalidates through its context;
+// on_wake adopts results, and the host then describes the root once;
 // on_stop stops and joins all producers before the host destroys the waker.
 // Rendering uses the same bounded corrective-description policy as host.Run.
 run :: proc(

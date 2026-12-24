@@ -28,9 +28,10 @@ the 80 ms poll period; the change-to-adoption metric includes the debounce.
 
 Try a valid save, an invalid JSON save, then another valid save. The preview
 must keep its last-good colors through the invalid version and apply the next
-valid one. Paint-only reloads request presentation without rebuilding the
-application description; only the initial theme registration, metric/motion
-changes, or diagnostic text changes need root invalidation.
+valid one. The worker wakes the application only when a candidate is ready.
+`on_wake` adopts it and returns; `ui.run` then describes once, so the example
+never requests an update itself. A color-only theme changes no described value,
+so that description reuses the retained layout and only affected paint is redone.
 
 The first slice demonstrates colors and button recipes. Named material
 definitions are validated by the compiler but are not registered or replaced

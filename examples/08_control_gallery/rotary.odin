@@ -160,23 +160,7 @@ gallery_knob :: proc(
 				color=alicorn.style_color(ctx, .Muted_Text))
 		}
 	}
-	changed = value^ != before
-	if changed { gallery_values_changed(app, ctx) }
-	return changed
-}
-
-// gallery_values_changed is called when a custom control applied input to a
-// shared value during this description. Other views of the value (the three
-// treatment previews, the waveform) may already have been described with the
-// old one, so one corrective description is requested after this frame. That
-// pass consumes no input and changes nothing, so the loop settles at once.
-gallery_values_changed :: proc(app: ^App, ctx: ^ui.UI) {
-	if app.control_values_changed { return }
-	app.control_values_changed = ui.after_frame(ctx, rawptr(app), proc(data: rawptr, rt: ^alicorn.Runtime) {
-		app := cast(^App)data
-		app.control_values_changed = false
-		alicorn.invalidate_root(rt, "Gallery shared control value changed")
-	})
+	return value^ != before
 }
 
 gallery_knob_paint :: proc(app: ^App, ctx: ^ui.UI, owner: alicorn.Node_ID, size, t: f32) {
@@ -276,7 +260,6 @@ gallery_xy_pad :: proc(app: ^App, ctx: ^ui.UI, width, height: f32) {
 		_ = alicorn.position_child(ctx, well, alicorn.positioned(0, 0))
 	}
 	info, has_info := alicorn.node_info(ctx.runtime, owner)
-	pad_before := [2]f32{app.pad_x, app.pad_y}
 	for {
 		event, found := ui.interaction_event_next(ctx, owner)
 		if !found { break }
@@ -311,7 +294,6 @@ gallery_xy_pad :: proc(app: ^App, ctx: ^ui.UI, width, height: f32) {
 	}
 	app.pad_x = clamp(app.pad_x, 0, 1)
 	app.pad_y = clamp(app.pad_y, 0, 1)
-	if app.pad_x != pad_before.x || app.pad_y != pad_before.y { gallery_values_changed(app, ctx) }
 	_ = alicorn.semantic_description(ctx, .Group, "Filter pad",
 		description="Cutoff on the horizontal axis, resonance on the vertical axis. Use the arrow keys or drag.",
 		value=fmt.tprintf("Cutoff %.0f percent, resonance %.0f percent", app.pad_x*100, (1-app.pad_y)*100),

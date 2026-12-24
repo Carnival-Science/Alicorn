@@ -2,9 +2,9 @@
 
 **Direct to write. Retained to run.**
 
-Describe interfaces with ordinary Odin code. Alicorn retains identity,
-interaction, layout, text, and rendering products between updates, so the work
-follows what changed.
+Describe interfaces with ordinary Odin code. Change your application state in
+response to input. Alicorn updates the interface, reuses unchanged work, and
+helps you find mistakes when the screen no longer matches your data.
 
 <p align="center">
   <a href="examples/08_control_gallery/media/control-gallery-showcase.mp4"><img src="examples/08_control_gallery/media/control-gallery-preview.gif" alt="The Alicorn Control Gallery recorded from its native window: a signal workbench with a scrubbable waveform, rotary knobs, and level meters; a settings page; a confirmation dialog; three live treatment cards that follow one shared knob value; the whole application switching between its Ember, Paper, and Hardware treatments; and the same build in a narrow window." width="100%" /></a>
@@ -39,6 +39,47 @@ if ui.button(ctx, fmt.tprintf("Count: %d", app.count)) {
 See the [complete app](examples/01_hello/main.odin) and
 [the test that clicks it](examples/01_hello/main_test.odin).
 
+## How it works
+
+Every snippet and number here comes from one small program,
+[State and Reuse](examples/22_state_and_reuse/README.md), and
+[its tests](examples/22_state_and_reuse/main_test.odin).
+
+**Change your state. The screen follows.** This row mutes a track. The summary
+above it is described first and still shows the new count, with no update call
+anywhere in the program.
+
+```odin
+if ui.button(ctx, label, width=100, height=26) {
+	muted^ = !muted^
+}
+```
+
+**Unchanged work is reused.** Opening the window shapes 50 pieces of text and
+lays out its whole tree. Muting one of 24 tracks shapes 2 and lays out nothing.
+A settled window does no work. The program has no caching code.
+
+**Mistakes name their line.** You can cache an expensive subtree yourself with a
+region and a revision. Forget to advance the revision and the screen keeps old
+data. The example does this on purpose with `--broken-cache`, and the stale
+description check reports it after the click:
+
+```text
+Alicorn: stale application description (1)
+  after: pointer input
+
+  alicorn.ui.root/column/summary/muted-count
+    described at .../examples/22_state_and_reuse/main.odin:40
+    retained Text: "0 of 24 tracks muted"
+    fresh Text:    "1 of 24 tracks muted"
+    region "summary" was reused at revision 0 although its content changed
+```
+
+Turn it on with `check_stale=true` in a test, or
+`-define:ALICORN_CHECK_STALE=true` in a running native application. See
+[when the interface updates](docs/guide.md#when-the-interface-updates) for the
+few places that ask for an update themselves.
+
 Working on Alicorn itself? See the [development guide](docs/development.md).
 
 ## What it provides
@@ -47,6 +88,7 @@ Working on Alicorn itself? See the [development guide](docs/development.md).
 |---|---|
 | **Ordinary Odin authoring** | Procedural UI over application-owned state, with no parallel widget model. |
 | **Retained execution** | Stable identity, and incremental layout, text, paint, and interaction between updates. Settled interfaces skip description, layout, and paint work when nothing requires an update. |
+| **Stale output diagnosis** | A development check that finds text and state on screen that no longer match your data, and names the source line. |
 | **Composable layout** | Rows, Columns, grids, splits, intrinsic (fit-content) sizing, and virtualized collections. |
 | **Custom controls** | Scoped pointer capture, keyboard behavior, semantic actions, and named visual parts. |
 | **Styling** | Typed themes with live replacement, materials with analytic relief, static two-stop gradients, and retained button state transitions. |

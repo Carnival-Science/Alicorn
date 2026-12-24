@@ -74,22 +74,20 @@ render :: proc(state: ^App, ctx: ^ui.UI) {
 	}
 }
 
+// on_wake adopts what arrived since the last description. ui.run describes the
+// application once after it returns.
 on_wake :: proc(state: ^App, ctx: ui.Application_Context) {
 	rt := cast(^alicorn.Runtime)ctx
 	if state == nil || rt == nil { return }
 	state.wake_deliveries += 1
-	changed := false
 	for {
 		event, found := alicorn.semantic_request_pop(rt)
 		if !found { break }
-		if event.kind == .Perform && event.id == state.input_semantic_id &&
-		   event.action == .Set_Value && ui.text_buffer_set(&state.name, event.text_value) {
-			changed = true
+		if event.kind == .Perform && event.id == state.input_semantic_id && event.action == .Set_Value {
+			_ = ui.text_buffer_set(&state.name, event.text_value)
 		}
 		alicorn.semantic_request_event_destroy(rt, &event)
 	}
-	if changed { ui.invalidate(ctx, "browser accessibility value applied") }
-	else { ui.invalidate(ctx, "browser application wake delivered") }
 }
 
 on_start :: proc(state: ^App, waker: ui.Application_Waker) {

@@ -1,10 +1,77 @@
 # Application mutation diagnostics
 
-Alicorn does not inspect or poll application memory. Applications remain
-responsible for requesting a new description or presentation when their state
-changes. Debug builds can check that contract for selected mutation domains by
-bracketing synchronous state changes with `application_mutation_begin` and
-`application_mutation_end`.
+Most applications started with `ui.run` never request an update themselves; the
+guide lists [when the interface updates](guide.md#when-the-interface-updates).
+These tools find what went wrong when the screen and your data disagree, or when
+work ran that you did not expect.
+
+| Question | Tool |
+| --- | --- |
+| Does the screen show old data, and which line shows it? | [Stale description check](#stale-description-check) |
+| Did a change I bracketed request the work it needs? | [Mutation scopes](#mutation-scopes) |
+| Why did this update touch that node? | [Invalidation frontier](#invalidation-frontier-issue-193) |
+
+## Stale description check
+
+Start here. The check describes a settled application once more, with region
+reuse turned off, and names whatever changed. It finds a forgotten update request
+and a region whose revision did not move, without any annotation in your code.
+
+```odin
+h, status := testui.open(&app, render, on_wake=receive, check_stale=true)
+if testui.wake(&h) == .Stale_Description {
+    fmt.println(testui.stale_text(&h))
+}
+```
+
+```text
+Alicorn: stale application description (1)
+  after: application wake
+
+  alicorn.ui.root/search/result-count
+    described at .../search.odin:41
+    retained Text: "12 results"
+    fresh Text:    "19 results"
+```
+
+| Where | How |
+| --- | --- |
+| One test | `check_stale=true`, or `testui.check_stale(&h)` at one point |
+| A whole suite | `-define:ALICORN_TESTUI_CHECK_STALE=true` |
+| A running native application, SDL_GPU or WebGPU | `-define:ALICORN_CHECK_STALE=true`; reports go to standard error |
+| Your own host | `alicorn.stale_description_check` on a settled Runtime |
+
+The check adds descriptions, so tests that count them fail under the suite-wide
+define. It repairs what it finds, so each fault is reported once. A finding
+marked as differing on every description reads a clock or changes state while
+describing; that is a separate problem from a forgotten update.
+
+In a running application the check waits until a window is about to sleep. It
+runs at most four times a second and only after input, a wake or another
+callback, prints each source line once, and prints a count on exit.
+
+| Host | Main window | Secondary window |
+| --- | --- | --- |
+| SDL3/WebGPU (`ui/webgpu.run`) | yes | yes |
+| SDL_GPU (`ui.run`) | yes | no |
+| Browser, plugin | no | no |
+
+Each window is checked after its own events. If one window changes state that
+another shows, the other reports it after its next event. With `on_tick`
+the WebGPU host checks four times a second, because every tick is a callback;
+the SDL_GPU host never sleeps then, so it does not check.
+
+[State and Reuse](../examples/22_state_and_reuse/README.md) has a deliberate
+mistake, the test that expects the report, and the fix. The
+[research record](research/correctness-by-default.md) has the design and results.
+
+## Mutation scopes
+
+Scopes are for code that requests its own updates: a host that owns its loop, a
+callback that must ask, or a set of region revisions. Bracket a synchronous state
+change with `application_mutation_begin` and `application_mutation_end`, and a
+debug build reports a change that requested nothing. Alicorn does not inspect or
+poll application memory, so it checks only what you bracket.
 
 Enable the checker by building with both Odin debug mode and the explicit
 define:
@@ -73,59 +140,6 @@ instrumentation compiles away when disabled, but normal Odin argument
 evaluation still occurs at the call site. Keep domain and reason arguments
 cheap; guard expensive diagnostic-string construction with the same compile
 time condition used to enable the checker.
-
-## Stale description check
-
-The scopes above check changes you report. This check finds the ones nobody
-reported. It describes a settled application once more, with region reuse turned
-off, and names whatever changed.
-
-```odin
-h, status := testui.open(&app, render, on_wake=receive, check_stale=true)
-if testui.wake(&h) == .Stale_Description {
-    fmt.println(testui.stale_text(&h))
-}
-```
-
-```text
-Alicorn: stale application description (1)
-  after: application wake
-
-  alicorn.ui.root/search/result-count
-    described at .../search.odin:41
-    retained Text: "12 results"
-    fresh Text:    "19 results"
-```
-
-| Where | How |
-| --- | --- |
-| One test | `check_stale=true`, or `testui.check_stale(&h)` at one point |
-| A whole suite | `-define:ALICORN_TESTUI_CHECK_STALE=true` |
-| A running native application, SDL_GPU or WebGPU | `-define:ALICORN_CHECK_STALE=true`; reports go to standard error |
-| Your own host | `alicorn.stale_description_check` on a settled Runtime |
-
-The check adds descriptions, so tests that count them fail under the suite-wide
-define. It repairs what it finds, so each fault is reported once. A finding
-marked as differing on every description reads a clock or changes state while
-describing; that is a separate problem from a forgotten update.
-
-In a running application the check waits until a window is about to sleep. It
-runs at most four times a second and only after input, a wake or another
-callback, prints each source line once, and prints a count on exit.
-
-| Host | Main window | Secondary window |
-| --- | --- | --- |
-| SDL3/WebGPU (`ui/webgpu.run`) | yes | yes |
-| SDL_GPU (`ui.run`) | yes | no |
-| Browser, plugin | no | no |
-
-Each window is checked after its own events. If one window changes state that
-another shows, the other reports it after its next event. With `on_tick`
-the WebGPU host checks four times a second, because every tick is a callback;
-the SDL_GPU host never sleeps then, so it does not check.
-
-The [research record](research/correctness-by-default.md) has the design and
-results.
 
 ## Invalidation frontier (issue #193)
 

@@ -45,6 +45,8 @@ class ConsumerSelectionTests(unittest.TestCase):
             "examples/21_portable_lifetime/native.odin",
             "examples/21_portable_lifetime/build.sh",
             "examples/21_portable_lifetime/web/index.html",
+            "examples/22_state_and_reuse/main.odin",
+            "examples/22_state_and_reuse/main_test.odin",
             "examples/04_custom_surface/main.odin",
             "examples/04_custom_surface/upgrade_test.odin",
             "docs/api-compatibility.md",
@@ -238,7 +240,8 @@ class ConsumerSelectionTests(unittest.TestCase):
     def test_entry_documents_name_every_archived_authoring_example(self) -> None:
         root = pathlib.Path(__file__).resolve().parents[1]
         components = ("examples/12_custom_segmented_control", "examples/18_composable_select_parts",
-                      "examples/20_responsive_overlays", "examples/21_portable_lifetime")
+                      "examples/20_responsive_overlays", "examples/21_portable_lifetime",
+                      "examples/22_state_and_reuse")
         for document, examples in (
             ("docs/getting-started.md", components),
             (distribution.AUTHORING_SKILL, components),

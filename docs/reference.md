@@ -293,9 +293,9 @@ surface. These callbacks run on the application thread and default to `nil`:
 
 | Parameter | Signature | Responsibility |
 | --- | --- | --- |
-| `on_drag` | `proc(app: ^App, rt: ^Runtime, event: alicorn.Drag_Event)` | Adopt application drag state; invalidate explicitly when the next description changes. |
-| `on_scroll_capture` | `proc(app: ^App, rt: ^Runtime, event: alicorn.Scroll_Event, target: Node_ID) -> bool` | Claim a scroll over a nested scroll region before retained scrolling. |
-| `on_scroll` | `proc(app: ^App, rt: ^Runtime, event: alicorn.Scroll_Event)` | Receive scrolling that no retained region or capture handler claimed. |
+| `on_drag` | `proc(app: ^App, rt: ^Runtime, event: alicorn.Drag_Event)` | Adopt application drag state. Call `invalidate_root` when it changed. |
+| `on_scroll_capture` | `proc(app: ^App, rt: ^Runtime, event: alicorn.Scroll_Event, target: Node_ID) -> bool` | Claim a scroll over a nested scroll region before retained scrolling. Call `invalidate_root` when application state changed. |
+| `on_scroll` | `proc(app: ^App, rt: ^Runtime, event: alicorn.Scroll_Event)` | Receive scrolling that no retained region or capture handler claimed. Call `invalidate_root` when application state changed. |
 | `on_text_input` | `proc(app: ^App, rt: ^Runtime, owner: Node_ID, event: alicorn.Hosted_Text_Input_Event)` | Receive text for an application-owned text-input target. Offsets are UTF-8 bytes. |
 | `on_scheduled_wake` | `proc(app: ^App, rt: ^Runtime)` | Service the one-shot application deadline installed by the hosted runtime. The root is described afterward unless `wake_update_policy=.Explicit`. |
 | `on_menu_command` | `proc(app: ^App, rt: ^Runtime, command: alicorn.Action_ID)` | Adopt a host-normalized native menu or accelerator command. |
@@ -905,10 +905,15 @@ wakes that show nothing, such as progress for a hidden view; use
 
 ## Frame and invalidation
 
+Applications started with `ui.run` rarely call these. The guide lists [what is
+described again without a call](guide.md#when-the-interface-updates). Code that
+owns its loop uses them directly, because both policies below default to
+`.Explicit` there.
+
 | API | Use |
 | --- | --- |
 | `begin_frame` / `end_frame` | Open and complete an application description when invalidated. |
-| `invalidate_root` | Request a new description after application state changes. |
+| `invalidate_root` | Request a new description. Under `ui.run`, needed only after a change made in a high-rate callback, in after-frame work, or while describing without using a control. |
 | `invalidate_region` | Mark a revisioned region as changed. |
 | `Presentation_Output_ID` / `presentation_output_*` | Register disjoint retained roots as independently visible native outputs, inspect exact pending revisions, and acknowledge only after each target submits successfully. |
 | `region_begin` / `region_end` | Reuse an unchanged described subtree using an application-owned revision. |
@@ -957,9 +962,10 @@ seeded `Skip_Ancestor_Clear` case in `tests/fixtures/observed_regions` and the
 that feed `region_begin`'s own arguments (its style, for example) belong to the
 enclosing scope, not to the region body.
 
-For optional debug-time checks around app-owned state updates, see
-[application mutation diagnostics](application-mutation-diagnostics.md). The
-checker verifies only the mutation scopes the application explicitly reports.
+To find a request or revision you forgot, use the
+[stale description check](application-mutation-diagnostics.md#stale-description-check).
+It compares the screen with a fresh description. Mutation scopes, on the same
+page, check only the changes you bracket.
 
 ## Content and layout
 
@@ -984,7 +990,7 @@ checker verifies only the mutation scopes the application explicitly reports.
 | `Text_Field_Buffer` | App-owned committed text with an explicit allocator. Initialize and destroy it with the matching helpers; keep one owner and do not copy the owning struct. |
 | `text_field_buffer_init` / `text_field_buffer_destroy` | Copy initial text into the chosen allocator and release the owned text when the application is done with the buffer. The allocator must outlive the buffer. |
 | `text_field_controlled` | Bind a retained text field to a `Text_Field_Buffer`. The buffer pointer is borrowed only during the call; committed input is adopted on the next description, while IME preedit remains transient. Returns `changed` and one-shot `submitted` flags. |
-| `text_field_buffer_set` | Replace a controlled buffer's value using its stored allocator. Call the normal application invalidation path after programmatic changes. |
+| `text_field_buffer_set` | Replace a controlled buffer's value using its stored allocator. The screen follows [as for any other state](guide.md#when-the-interface-updates). |
 | `Text_Field_Response` | Return the retained node ID and one-description `changed` / `submitted` events from a controlled text field. |
 | `text_field_value` | Read the borrowed current value of an active retained text field. |
 | `alicorn:text_interaction` | Import `Text_Selection_Range` and `text_selection_*` for Unicode word/line selection ranges and drag-extension rules in application-owned editors. |
@@ -2342,14 +2348,14 @@ move, mapped := alicorn.roving_move_for_key(key)
 if mapped {
     if index := alicorn.roving_propose(view, app.focused_index, move); index >= 0 {
         app.focused_index = index       // caller applies the proposal
-        app.reveal_pending = true       // caller reveals and invalidates
+        app.reveal_pending = true       // caller reveals; on_key returns true
     }
 }
 ```
 
 The model proposes only indexes. The application still owns the focused index,
 selection policy, whether focus changes selection, reveal through
-`virtual_list_ensure_visible`, activation, focus restoration, and invalidation.
+`virtual_list_ensure_visible`, activation, and focus restoration.
 `roving_propose` returns `-1` when there is no move (a disabled-only direction,
 a boundary without wrap, a page size of zero, or a current index that is outside
 the view). It never returns a disabled index or the current index.
@@ -2439,7 +2445,7 @@ if index := alicorn.popup_typeahead_input(&typeahead, view, committed_text, acti
 accumulated query no longer matches but the new input does. It skips disabled
 items, wraps after the current index, allocates nothing, and returns only an
 index proposal. The caller still owns active identity, focus, reveal,
-activation, invalidation, and when to call `popup_typeahead_reset` (normally on
+activation, and when to call `popup_typeahead_reset` (normally on
 close and reopen). Apply a returned index immediately so activation arriving
 before the next description uses the matched item. `-1` means there is no
 current match; it must not be replayed as a pending navigation request. If no

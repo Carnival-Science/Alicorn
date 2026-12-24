@@ -26,7 +26,8 @@ capture_editor_scroll :: proc(
 	app := cast(^App)state
 	if target != app.editor_region || !event.modifiers.control { return false }
 	// Apply the application gesture using event.delta_x / event.delta_y.
-	// Request the appropriate Alicorn invalidation if application state changes.
+	// Scrolling runs at a high rate, so ask for a description only on a change.
+	// alicorn.invalidate_root(rt, "editor zoom changed")
 	return true
 }
 ```

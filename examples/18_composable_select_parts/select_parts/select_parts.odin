@@ -405,13 +405,11 @@ select_parts_recent_keys :: proc(state: ^Select_Parts_State) -> []u64 {
 	return state.recent_keys[:state.recent_count]
 }
 
+// select_parts_close answers input: a press, a key, or committed text. The host
+// describes again after input it delivered, so closing only changes state.
 @(private)
-select_parts_close :: proc(
-	ctx: ^ui.UI,
-	state: ^Select_Parts_State,
-	request: Select_Parts_Focus_Request,
-) {
-	if ctx == nil || state == nil { return }
+select_parts_close :: proc(state: ^Select_Parts_State, request: Select_Parts_Focus_Request) {
+	if state == nil { return }
 	state.open = false
 	alicorn.popup_typeahead_reset(&state.typeahead)
 	state.typeahead_pending = false
@@ -419,7 +417,16 @@ select_parts_close :: proc(
 	state.just_opened = false
 	state.focus_retry = 0
 	state.pending_focus = request
-	alicorn.invalidate_root(ctx.runtime, "select parts closed")
+}
+
+// select_parts_close_while_describing closes a popup because of what this
+// description found, not because of input. No update policy covers that, so it
+// asks for the next description itself.
+@(private)
+select_parts_close_while_describing :: proc(ctx: ^ui.UI, state: ^Select_Parts_State, request: Select_Parts_Focus_Request) {
+	if ctx == nil || state == nil { return }
+	select_parts_close(state, request)
+	alicorn.invalidate_root(ctx.runtime, "select parts closed by its description")
 }
 
 @(private)
@@ -520,10 +527,8 @@ select_parts_set_active :: proc(
 
 @(private)
 select_parts_activate_active :: proc(
-	rt: ^alicorn.Runtime,
 	state: ^Select_Parts_State,
 	groups: []Select_Parts_Group,
-	ctx: ^ui.UI,
 ) -> bool {
 	if state == nil || !state.open { return false }
 	index := select_parts_active_index(state, groups)
@@ -539,7 +544,7 @@ select_parts_activate_active :: proc(
 		state.changed_key = option.key
 		state.changed_trigger = state.trigger_node
 	}
-	select_parts_close(ctx, state, .Trigger)
+	select_parts_close(state, .Trigger)
 	return true
 }
 
@@ -558,7 +563,7 @@ select_parts_process_input :: proc(
 			x, y := event.pointer.x, event.pointer.y
 			bounds := state.panel_bounds
 			if event.pointer.kind == .Down && !(x >= bounds.x && y >= bounds.y && x <= bounds.x+bounds.w && y <= bounds.y+bounds.h) {
-				select_parts_close(ctx, state, .Trigger)
+				select_parts_close(state, .Trigger)
 				continue
 			}
 			continue
@@ -569,9 +574,9 @@ select_parts_process_input :: proc(
 		// item, even when text and key events were batched before this frame.
 		#partial switch event.key {
 		case .Escape:
-			select_parts_close(ctx, state, .Trigger)
+			select_parts_close(state, .Trigger)
 		case .Return, .Toggle:
-			_ = select_parts_activate_active(rt, state, groups, ctx)
+			_ = select_parts_activate_active(state, groups)
 		case:
 			if move, mapped := alicorn.roving_move_for_key(event.key); mapped {
 				_ = select_parts_move_active(rt, state, groups, move)
@@ -593,8 +598,7 @@ select_parts_text :: proc(
 	if text == " " && state.typeahead.length == 0 {
 		// Space is delivered as text input because option rows are generic text
 		// targets. Treat it as activation only when it cannot begin a prefix.
-		ctx := ui.UI{runtime=rt}
-		return select_parts_activate_active(rt, state, groups, &ctx)
+		return select_parts_activate_active(state, groups)
 	}
 	index := alicorn.popup_typeahead_input(
 		&state.typeahead,
@@ -606,7 +610,6 @@ select_parts_text :: proc(
 		state.typeahead_pending = true
 		_ = select_parts_set_active(rt, state, groups, index)
 	}
-	alicorn.invalidate_root(rt, "select parts type-ahead input")
 	return true
 }
 
@@ -620,10 +623,9 @@ select_parts_text_key :: proc(
 	event: alicorn.Application_Text_Key_Event,
 ) -> bool {
 	if rt == nil || state == nil || !state.open { return false }
-	ctx := ui.UI{runtime=rt}
 	#partial switch event.key {
 	case .Tab:
-		select_parts_close(&ctx, state, .Next if !event.shift else .Previous)
+		select_parts_close(state, .Next if !event.shift else .Previous)
 		return true
 	case:
 		if move, mapped := alicorn.roving_move_for_text_key(event.key); mapped {
@@ -889,7 +891,7 @@ select_parts_row :: proc(
 			state.changed_key = option.key
 			state.changed_trigger = state.trigger_node
 		}
-		select_parts_close(ctx, state, .Trigger)
+		select_parts_close(state, .Trigger)
 		return true
 	}
 	return false
@@ -916,7 +918,7 @@ select_parts :: proc(
 	if state.open {
 		modal_root := alicorn.modal_overlay_root(rt)
 		if modal_root != 0 && modal_root != state.overlay_node {
-			select_parts_close(ctx, state, .Trigger)
+			select_parts_close_while_describing(ctx, state, .Trigger)
 		}
 	}
 	valid := select_parts_groups_valid(groups)
@@ -985,7 +987,7 @@ select_parts :: proc(
 
 	if activated && !disabled {
 		if state.open {
-			select_parts_close(ctx, state, .Trigger)
+			select_parts_close(state, .Trigger)
 		} else if alicorn.modal_overlay_root(rt) == 0 && option_count > 0 {
 			state.open = true
 			state.just_opened = true
@@ -1009,7 +1011,7 @@ select_parts :: proc(
 		}
 	}
 	if state.open && (disabled || !valid || option_count == 0) {
-		select_parts_close(ctx, state, .Trigger)
+		select_parts_close_while_describing(ctx, state, .Trigger)
 	}
 	return changed
 }
@@ -1027,8 +1029,7 @@ select_parts_overlay :: proc(
 	if ctx == nil || ctx.runtime == nil || state == nil || !state.open { return false }
 	modal_root := alicorn.modal_overlay_root(ctx.runtime)
 	if (modal_root != 0 && modal_root != state.overlay_node) || select_parts_foreign_modal_pending(ctx, state) {
-		select_parts_close(ctx, state, .None)
-		alicorn.invalidate_root(ctx.runtime, "select parts closed below a foreign modal layer")
+		select_parts_close_while_describing(ctx, state, .None)
 		return false
 	}
 	if !select_parts_recipe_valid(recipe) || !select_parts_groups_valid(groups) { return false }

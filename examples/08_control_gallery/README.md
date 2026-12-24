@@ -30,7 +30,7 @@ Components page renders the pinned AliKit packages.
 |---|---|---|
 | **Signal Workbench.** The knobs are dragged and the playhead is scrubbed across the waveform. | Rotary knobs are custom controls. Each one uses a circular hit target and takes **scoped pointer capture**, so a drag keeps working after the pointer leaves the knob and Cancel restores the starting value. The waveform is **retained GPU geometry** republished only when its inputs change, and the playhead and meters move by **retained motion** without an application tick. | [`rotary.odin`](rotary.odin), [`workbench.odin`](workbench.odin) |
 | **Controls and Overlays.** A setting is chosen and a confirmation dialog opens, then closes with Escape. | The dialog is **content-sized** on both axes. Escape dismisses it through the dialog's interaction scope, and focus returns to the button that opened it. | [`controls.odin`](controls.odin), [`overlays.odin`](overlays.odin) |
-| **One value, three treatments.** A single drag on the Paper card's knob, and the Ember and Hardware cards follow in the same frames. | Each card is one shared application state rendered under a different **registered theme**, using its own typography, density, corners, control anatomy, materials, and state transitions. A corrective description keeps every view of the value in agreement, then the cards settle to zero work. | [`motion_themes.odin`](motion_themes.odin), [`treatments.odin`](treatments.odin) |
+| **One value, three treatments.** A single drag on the Paper card's knob, and the Ember and Hardware cards follow in the same frames. | Each card is one shared application state rendered under a different **registered theme**, using its own typography, density, corners, control anatomy, materials, and state transitions. Using a control describes the page once more, so every view of the value agrees with no update call in the gallery. The cards then settle to zero work. | [`motion_themes.odin`](motion_themes.odin), [`treatments.odin`](treatments.odin) |
 | **Use.** The whole application switches to Paper, then to Hardware. | **Typed themes** replace the treatment live. Retained nodes keep their identity and focus, and buttons animate their state with eased, immediate, or spring transitions. | [`shell.odin`](shell.odin), [`treatments.odin`](treatments.odin) |
 | **Narrow window.** The same build at 520 units wide. | The sidebar becomes a top bar and the panels stack. Knob columns are as wide as their captions, and side-by-side panels share the tallest one's height. The gallery uses public layout APIs for these sizes: intrinsic (fit-content) sizing, wrapping, and panel composition. | [`shell.odin`](shell.odin), [`parts.odin`](parts.odin) |
 
@@ -138,7 +138,8 @@ unload the registered faces. Ordinary Alicorn applications do not include these
 Gallery assets, and the reduced consumer-source archive omits the Gallery.
 
 `main.odin` owns application state, the theme compilation worker, native menus,
-smoke mode, and the after-frame hook. `shell.odin` owns the sidebar, compact
+smoke mode, and the after-frame hook. That hook and `gallery_drag` are the only
+two places in the gallery that request an update. `shell.odin` owns the sidebar, compact
 top bar, and per-section scroll regions.
 
 ## Smoke, tests, and review flags

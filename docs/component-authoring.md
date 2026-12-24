@@ -113,6 +113,15 @@ template](#documentation-template-for-component-pages) encodes this list.
    `testui.expect_visible_text` for text the user must be able to read;
    `testui.expect_text` only proves that a string was published.
 
+   Open at least the interaction tests with `check_stale=true`. A component that
+   consumes input changes its state and returns a result; it does not call
+   `invalidate_root`, because reading the input already [requests a
+   description](guide.md#when-the-interface-updates). A component that changes
+   state while describing for another reason, such as closing because its owner
+   became disabled, does have to ask. `select_parts_close_while_describing` in
+   [Composable Select](../examples/18_composable_select_parts/select_parts/select_parts.odin)
+   shows the case.
+
 ### Components that own a container
 
 A component that opens a container and lets the caller describe its body is an

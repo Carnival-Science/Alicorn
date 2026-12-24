@@ -34,6 +34,7 @@ Install Odin and the native prerequisites from
 | 19 | [Browser AliKit Showcase](19_browser_alikit_showcase/README.md) | Real AliKit selection, progress, notice, and dialog packages on the shared native/browser WebGPU renderer |
 | 20 | [Recording Review](20_responsive_overlays/README.md) | Responsive fit-content panels, clipped scrolling, accessible application menus and confirmation dialogs |
 | 21 | [Portable Lifetime](21_portable_lifetime/README.md) | Application-owned resources and asynchronous completion across native and browser hosts |
+| 22 | [State and Reuse](22_state_and_reuse/README.md) | How the screen follows state, what a click costs, and a deliberate stale value that is reported with its source line |
 
 Run a lesson from the repository root. The runner resolves Odin and native
 linker dependencies, builds the selected program, and launches it:
@@ -52,6 +53,7 @@ linker dependencies, builds the selected program, and launches it:
 ./tools/run_example.sh 19_browser_alikit_showcase
 ./tools/run_example.sh 20_responsive_overlays --large-text
 ./tools/run_example.sh 21_portable_lifetime
+./tools/run_example.sh 22_state_and_reuse
 ```
 
 ```powershell
@@ -67,12 +69,23 @@ linker dependencies, builds the selected program, and launches it:
 .\tools\run_example.ps1 -Example 19_browser_alikit_showcase
 .\tools\run_example.ps1 -Example 20_responsive_overlays -AppArgs @('--large-text')
 .\tools\run_example.ps1 -Example 21_portable_lifetime
+.\tools\run_example.ps1 -Example 22_state_and_reuse
 ```
 
 Use `--odin PATH` on the shell runner or `-Odin PATH` on PowerShell to select
 an Odin executable explicitly. Add `--speed` or `-Speed` for an optimized
 build. Program arguments follow the example name on the shell runner and use
 `-AppArgs` on PowerShell.
+
+## What the lessons have in common
+
+Applications started with `ui.run` change their state and stop there. They do not
+request updates after a button, a key, a menu command or a worker result, because
+the host does. The few `invalidate_root` calls left are in drag and scroll
+callbacks, in after-frame work, in a component that closes itself while
+describing (18), and in programs that own their loop (15, and the scripted checks
+in 09). The guide has the
+[full table](../docs/guide.md#when-the-interface-updates).
 
 ## Try each lesson
 
@@ -83,7 +96,7 @@ build. Program arguments follow the example name on the shell runner and use
 3. In `03_async_list`, watch 500-row pages arrive, scroll while they load, and
    select rows. The list describes only visible records. The worker publishes
    completed prefixes under a mutex and calls `ui.wake`; `on_wake` adopts the
-   latest prefix and invalidates the UI. Wakes can coalesce, and the host
+   latest prefix, and the host describes the list once afterward. Wakes can coalesce, and the host
    returns to event wait after the worker completes. Pass `--smoke` to check
    completion and bounded post-load descriptions
    (`./tools/run_example.sh 03_async_list --smoke`).
@@ -100,7 +113,8 @@ build. Program arguments follow the example name on the shell runner and use
    ```
 
 6. In `06_secondary_windows`, open and close a child window, then compare its
-   counter and lifecycle with the main window.
+   counter and lifecycle with the main window. The tool window is opened with
+   `ui.window_open`, which takes the same callbacks as `ui.run`.
 7. In `07_simple_appearance`, change panel fill, border, or swatch colors.
 8. In `08_control_gallery`, tour six sections of the public API: foundations,
    controls, collections, layout and surfaces, overlays and commands, and motion
@@ -123,7 +137,8 @@ build. Program arguments follow the example name on the shell runner and use
    selection retarget, a bounded smoke exit, and an automatic diagnostics
    capture after the marker has settled. Select **Rotate documents** repeatedly,
    including mid-movement: buttons slide to their new slots and are clickable
-   there at once.
+   there at once. `main.odin` is the lesson; `validation.odin` holds the scripted
+   native checks.
 11. In `11_third_party_component`, select options quickly, focus **Balanced**,
     then resize below the wide-layout threshold and back. The third instance
     keeps the same recipe while using its own purple token, pill geometry, larger
@@ -162,6 +177,10 @@ build. Program arguments follow the example name on the shell runner and use
     zoom. Leave the app untouched after motion settles. The optional trace is
     buffered and exported only when requested; it records pre-presentation
     frame readiness, not GPU or display completion.
+22. In `22_state_and_reuse`, mute a few tracks and watch the summary above them.
+    Then run it with `--broken-cache` and the stale description check to see a
+    wrong count reported with its source line. See the
+    [example notes](22_state_and_reuse/README.md).
 
 ## Opt-in WebGPU examples
 

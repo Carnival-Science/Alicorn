@@ -12,7 +12,7 @@ standard](component-authoring.md): complete copyable source, composable parts,
 styling and motion, keyboard/accessibility contracts, and `testui` conformance.
 The excerpts below are not standalone programs. Use this source map when you
 need complete imports, state, initialization, teardown, host hooks, and tests.
-The reduced consumer archive includes complete examples 04, 12, 18, 20 and 21,
+The reduced consumer archive includes complete examples 04, 12, 18, 20, 21 and 22,
 plus the Hello, Form and WebGPU entry examples. Rows that point into the Control
 Gallery, other maintainer examples, or `docs/validation` describe sources in a
 full repository checkout; those files are deliberately omitted from the
@@ -179,6 +179,10 @@ change. Give each row a keyed region with an application-owned revision, and on
 a selection change advance just those two revisions. Selection stays an
 ordinary application field; Alicorn retains no pointer to it.
 
+This is an optimization. Plain rows need no revision: start there, and add
+regions when a profile shows the cost of describing the list. Test the result
+with `check_stale=true`, which reports a row whose revision you forgot.
+
 ```odin
 Row :: struct {
 	id:       int,
@@ -285,6 +289,10 @@ if event.kind == .Dropped {
 	alicorn.invalidate_root(rt, "reorder adopted")
 }
 ```
+
+`on_drag` runs for every move of the pointer, so it asks for a description only
+when it changed something. A button or key handler [does not need
+to](guide.md#when-the-interface-updates).
 
 Source: `collections.odin` (`gallery_reorder_list`) and `main.odin`
 (`gallery_drag`). Reference:
@@ -504,10 +512,9 @@ _ = alicorn.semantic_numeric_range(ctx, f64(app.gain), 0, 1, 0.01)
 alicorn.button_end(ctx)
 ```
 
-If other views of the same value were described earlier in the frame, request
-one corrective description when the value changes: `gallery_values_changed`
-registers a one-shot `ui.after_frame` callback that invalidates the root. The
-next pass consumes no input, so it settles immediately.
+Other views of the same value stay current, including those described earlier in
+the frame. Reading an event from the scope counts as using a control, so the host
+describes once more. The next pass consumes no input and settles.
 
 Listing `semantic_actions` publishes Increment, Decrement, and Set_Value on
 the knob's Slider semantics, so it is adjustable from a screen reader as well
@@ -553,8 +560,10 @@ Import `alicorn:testui`, open the same render procedure the application uses, an
 send pointer or keyboard input. Assert the application's own result first, then
 what the user can read. `expect_text` only proves a string was published;
 `expect_visible_text` checks the glyphs inside the clip, so use it at your smallest
-window and with enlarged text. Complete tests:
-[Hello](../examples/01_hello/visible_text_test.odin) and
+window and with enlarged text. Open with `check_stale=true` to fail a turn that
+leaves old data on screen. Complete tests:
+[Hello](../examples/01_hello/visible_text_test.odin),
+[State and Reuse](../examples/22_state_and_reuse/main_test.odin) and
 [Recording Review](../examples/20_responsive_overlays/main_test.odin). Reference:
 [TestUI](../testui/README.md).
 

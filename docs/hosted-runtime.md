@@ -272,9 +272,14 @@ Two defines help when working on Alicorn itself.
 comparison. `-define:ALICORN_VERIFY_SKIPPED_FRAMES=true` panics when a skipped
 frame would have looked different; the check scripts run `ui` and `testui` with it.
 
+This page is for code that owns the loop. A host built on `Hosted_Runtime_Config`
+starts with both update policies at `.Explicit`; `ui.run` and the other hosted
+entry points [set them for the application](guide.md#when-the-interface-updates).
+
 The Runtime cannot observe arbitrary application memory. If `on_tick`,
-`on_drag`, or `on_scroll` changes data used by the next description, that
-callback must call `invalidate_root` on its supplied Runtime. `on_wake`,
+`on_drag`, `on_scroll` or `on_scroll_capture` changes data used by the next
+description, that callback must call `invalidate_root` on its supplied Runtime,
+under either policy. `on_wake`,
 `on_scheduled_wake`, `on_dialog` and `on_close_requested` have an opt-in host
 policy: `Hosted_Runtime_Config.wake_update_policy = .Invalidate_Root`
 makes the host request one root description after each delivered `on_wake`

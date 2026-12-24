@@ -151,7 +151,6 @@ gallery_signal_plot :: proc(app: ^App, ctx: ^ui.UI) {
 		keys=PLAYHEAD_KEYS, pointers={.Primary_Down},
 	})
 	info, has_info := alicorn.node_info(ctx.runtime, owner)
-	playhead_before := app.playhead_ms
 	step := GALLERY_WINDOW_MS/68
 	for {
 		event, found := ui.interaction_event_next(ctx, owner)
@@ -183,7 +182,6 @@ gallery_signal_plot :: proc(app: ^App, ctx: ^ui.UI) {
 		}
 	}
 	app.playhead_ms = clamp(app.playhead_ms, 0, GALLERY_WINDOW_MS)
-	if app.playhead_ms != playhead_before { gallery_values_changed(app, ctx) }
 	// Published after input, so the announced position matches the painted one.
 	_ = alicorn.semantic_description(ctx, .Slider, "Playhead",
 		description="Drag the waveform or use the arrow keys to move the playhead.",
@@ -382,8 +380,9 @@ gallery_meter :: proc(app: ^App, ctx: ^ui.UI, key, label: string, fraction, heig
 }
 
 // gallery_update_signal runs after layout. It republishes retained geometry
-// only when the plot's inputs or size changed.
-gallery_update_signal :: proc(app: ^App, rt: ^alicorn.Runtime) {
+// only when the plot's inputs or size changed, and reports a new width because
+// the playhead is described from it.
+gallery_update_signal :: proc(app: ^App, rt: ^alicorn.Runtime) -> (width_changed: bool) {
 	if app.section != .Workbench { return }
 	surface, ok := alicorn.gpu_surface_context(rt, app.signal_surface)
 	if !ok { return }
@@ -475,10 +474,10 @@ gallery_update_signal :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	if alicorn.gpu_surface_update_geometry_with_rectangles_and_stroke_path(
 		rt, plot.surface, shading[:fill_count], segments[:segment_count], nil, trace,
 	) {
-		width_changed := plot.width != app.signal_plot.width
+		width_changed = plot.width != app.signal_plot.width
 		app.signal_plot = plot
-		if width_changed { alicorn.invalidate_root(rt, "Place the playhead in the resized plot") }
 	}
+	return
 }
 
 gallery_signal_trace_point_count :: proc(plot_width, pixel_scale: f32) -> int {

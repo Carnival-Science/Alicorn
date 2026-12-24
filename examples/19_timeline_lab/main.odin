@@ -173,6 +173,8 @@ trace_scroll_capture :: proc(
 				app.zoom_anchor_pending = true
 				app.zoom_anchor_seconds = anchor_seconds
 				app.zoom_anchor_local_x = local_x
+				// Scrolling keeps its explicit contract: only a zoom changes what
+				// is described, so ordinary scrolling never describes.
 				alicorn.invalidate_root(rt, "timeline zoom around pointer")
 				if app.trace_enabled {
 					trace_append(app, Trace_Record{
@@ -298,7 +300,6 @@ zoom_around :: proc(app: ^App, rt: ^alicorn.Runtime, new_zoom, local_x: f32) {
 	app.zoom_anchor_local_x = anchor_x
 	app.zoom = lab_clamp(new_zoom, 0.65, 18)
 	app.zoom_anchor_pending = true
-	alicorn.invalidate_root(rt, "timeline zoom control")
 }
 
 export_trace :: proc(app: ^App) -> bool {

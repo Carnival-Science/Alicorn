@@ -6,6 +6,23 @@ changelogs.
 
 ## [Unreleased]
 
+### Documentation and examples
+- **The docs and examples describe the current update model.** Applications
+  started with `ui.run` change their state and the host describes the interface
+  again. The guide now lists [when the interface
+  updates](docs/guide.md#when-the-interface-updates) and the few places that
+  still ask. Choosing Alicorn, Architecture and the reference no longer tell
+  application authors to invalidate after ordinary changes, and they state what
+  the lower-level hosts leave to you. No defaults changed.
+- **The examples dropped their redundant invalidation calls.** Those that remain
+  say why. Inspector and Secondary Windows now use `ui.run` and
+  `ui.window_open`.
+- **New example: [State and Reuse](examples/22_state_and_reuse/README.md).** It
+  shows an ordinary update, the work a click reuses, and a deliberate stale value
+  reported with its source line.
+- `tools/run_example` accepts examples 20 to 22, and `tools/test` runs the tests
+  of examples 18 and 22.
+
 ### Fixed
 - **Assistive technology can press rows and menu items.** A `Press` on a button
   that published another role (tree item, list option, menu item, table cell)

@@ -1,108 +1,72 @@
 package main
 
-// 06 · Secondary Windows opens a small independent native tool window. The
-// host API is used only for per-window lifecycle and the open/close service.
+// 06 · Secondary Windows opens a second native window with its own state.
+// ui.window_open takes the same typed state, render procedure, and callbacks as
+// ui.run.
 
 import "core:fmt"
-import alicorn "alicorn:runtime"
-import host "alicorn:native/sdl_gpu"
+import "core:os"
 import ui "alicorn:ui"
 
-Window_State :: struct {
-	is_tool:     bool,
+App :: struct {
 	count:       int,
 	open_failed: bool,
-	services:    host.Application_Services,
+	services:    ui.UI_Host_Services,
 }
 
-build_window :: proc(
-	state: rawptr,
-	rt: ^alicorn.Runtime,
-	_logical_width, _logical_height: int,
-	_dpi_scale: f32,
-) -> alicorn.Node_ID {
-	app := cast(^Window_State)state
-	ctx, should_build := alicorn.begin_frame(rt)
-	if !should_build { return 0 }
+Tool :: struct {
+	count:    int,
+	services: ui.UI_Host_Services,
+}
 
-	root := alicorn.container_begin(&ctx, .Root, label="secondary-window-example-root", style=ui.layout_style(grow=1))
-	if ui.column(&ctx, grow=1, padding=24, gap=12, clip=true, label="secondary-window-example") {
-		if app.is_tool {
-			ui.text(&ctx, "A separate tool window", size=24)
-			ui.text(&ctx, "This window has its own application state and Runtime.")
-			if ui.button(&ctx, "Increment tool counter") {
-				app.count += 1
-			}
-			ui.text(&ctx, fmt.tprintf("Tool counter: %d", app.count))
-			if ui.button(&ctx, "Close tool window") {
-				host.application_close_window(app.services.windows)
-			}
-		} else {
-			ui.text(&ctx, "Main window", size=24)
-			ui.text(&ctx, "Open a companion window and compare its independent counter.")
-			if ui.button(&ctx, "Increment main counter") {
-				app.count += 1
-			}
-			ui.text(&ctx, fmt.tprintf("Main counter: %d", app.count))
-			if ui.button(&ctx, "Open tool window") {
-				app.open_failed = !open_tool_window(app)
-			}
-			if app.open_failed {
-				ui.text(&ctx, "The host couldn't open a tool window; one may already be open.")
-			}
-			ui.text(&ctx, "Only one tool window can be open at a time; close it before opening another.")
+render :: proc(app: ^App, ctx: ^ui.UI) {
+	if ui.column(ctx, grow=1, padding=24, gap=12, clip=true) {
+		ui.text(ctx, "Main window", size=24)
+		ui.text(ctx, "Open a companion window and compare its independent counter.")
+		if ui.button(ctx, "Increment main counter") { app.count += 1 }
+		ui.text(ctx, fmt.tprintf("Main counter: %d", app.count))
+		if ui.button(ctx, "Open tool window") { app.open_failed = !open_tool(app) }
+		if app.open_failed {
+			ui.text(ctx, "The host couldn't open a tool window; one may already be open.")
 		}
+		ui.text(ctx, "Only one tool window can be open at a time; close it before opening another.")
 	}
-	alicorn.container_end(&ctx)
-	alicorn.end_frame(&ctx)
-	return root
 }
 
-open_tool_window :: proc(primary: ^Window_State) -> bool {
-	tool := new(Window_State, allocator=context.allocator)
-	if tool == nil { return false }
-	tool^ = Window_State{is_tool=true}
-	application := host.Application{
-		state=rawptr(tool),
-		title="Alicorn Tool Window",
-		width=480,
-		height=320,
-		interaction_update_policy=.Correct_After_Interaction,
-		build=build_window,
-		on_services=window_services,
-		on_stop=tool_window_destroy_state,
+render_tool :: proc(tool: ^Tool, ctx: ^ui.UI) {
+	if ui.column(ctx, grow=1, padding=24, gap=12, clip=true) {
+		ui.text(ctx, "A separate tool window", size=24)
+		ui.text(ctx, "This window has its own application state and Runtime.")
+		if ui.button(ctx, "Increment tool counter") { tool.count += 1 }
+		ui.text(ctx, fmt.tprintf("Tool counter: %d", tool.count))
+		if ui.button(ctx, "Close tool window") { ui.ui_window_close(tool.services.windows) }
 	}
-	accepted := host.application_open_window(
-		primary.services.windows,
-		host.Application_Window_Description{
-			application=application,
-			width=480,
-			height=320,
-			on_open_failed=tool_window_destroy_state,
-		},
-	)
-	if !accepted { free(tool, allocator=context.allocator) }
-	return accepted
 }
 
-window_services :: proc(state: rawptr, services: host.Application_Services) {
-	app := cast(^Window_State)state
-	app.services = services
+open_tool :: proc(app: ^App) -> bool {
+	tool := new(Tool)
+	// Exactly one of on_stop and on_open_failed runs for an accepted window, so
+	// either one is the place to free its state.
+	if ui.window_open(app.services.windows, tool, render_tool, title="Alicorn Tool Window",
+		width=480, height=320, on_services=tool_services, on_stop=free_tool, on_open_failed=free_tool) {
+		return true
+	}
+	free(tool)
+	return false
 }
 
-tool_window_destroy_state :: proc(state: rawptr) {
-	free(cast(^Window_State)state, allocator=context.allocator)
-}
+free_tool :: proc(tool: ^Tool) { free(tool) }
+
+app_services :: proc(app: ^App, services: ui.UI_Host_Services) { app.services = services }
+
+tool_services :: proc(tool: ^Tool, services: ui.UI_Host_Services) { tool.services = services }
 
 main :: proc() {
-	primary := Window_State{}
-	host.Run(host.Application{
-		state=rawptr(&primary),
-		title="Alicorn · Secondary Windows",
-		width=720,
-		height=480,
-		interaction_update_policy=.Correct_After_Interaction,
-		build=build_window,
-		on_services=window_services,
-	})
+	app := App{}
+	smoke := false
+	for argument in os.args {
+		if argument == "--smoke" { smoke = true }
+	}
+	ui.run(&app, render, title="Alicorn · Secondary Windows", width=720, height=480,
+		on_services=app_services, smoke=smoke)
 }

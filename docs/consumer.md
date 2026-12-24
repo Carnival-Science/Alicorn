@@ -75,6 +75,8 @@ includes the version-matched `.agents/skills/alicorn-odin-ui/SKILL.md`,
   confirmation dialog.
 - `examples/21_portable_lifetime` — native and browser lifetime and asynchronous
   completion.
+- `examples/22_state_and_reuse` — how the screen follows state, what is reused,
+  and a stale value reported with its source line.
 
 Each selected example ships with its tests. The manifest lists the files.
 The Control Gallery needs AliKit and lives in the full checkout.

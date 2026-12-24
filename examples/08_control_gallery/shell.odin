@@ -58,11 +58,11 @@ gallery_theme_picker_select :: proc(app: ^App, ctx: ^ui.UI, width: f32) {
 		gallery_theme_choice_key(app.theme_choice), style=ui.layout_style(width=width, height=spec.button_height))
 	if choice.changed {
 		switch choice.selected_key {
-		case 1: gallery_choose_theme(app, ctx, .Ember)
-		case 2: gallery_choose_theme(app, ctx, .Paper)
-		case 3: gallery_choose_theme(app, ctx, .Hardware)
-		case GALLERY_THEME_KEY_PALETTE_DEFAULT: gallery_choose_theme(app, ctx, .Default)
-		case GALLERY_THEME_KEY_PALETTE_CUSTOM: gallery_choose_theme(app, ctx, .Custom)
+		case 1: gallery_choose_theme(app, .Ember)
+		case 2: gallery_choose_theme(app, .Paper)
+		case 3: gallery_choose_theme(app, .Hardware)
+		case GALLERY_THEME_KEY_PALETTE_DEFAULT: gallery_choose_theme(app, .Default)
+		case GALLERY_THEME_KEY_PALETTE_CUSTOM: gallery_choose_theme(app, .Custom)
 		}
 	}
 }
@@ -101,7 +101,7 @@ gallery_nav_item :: proc(app: ^App, ctx: ^ui.UI, index: int, title: string) {
 	)
 	if owner == 0 { return }
 	defer alicorn.button_end(ctx)
-	if activated { gallery_set_section(app, ctx.runtime, Section(index)) }
+	if activated { app.section = Section(index) }
 
 	shape := gallery_panel_shape(spec.control_radius)
 	hover := alicorn.surface_begin(ctx, alicorn.surface_core_color_role(.Subtle_Surface), key="hover",
@@ -230,7 +230,7 @@ gallery_top_bar :: proc(app: ^App, ctx: ^ui.UI) {
 		choice := alicorn.select_control(ctx, "gallery-section-select", "Section", options[:],
 			u64(int(app.section)+1), style=ui.layout_style(width=-1, height=spec.button_height, grow=1))
 		if choice.changed && choice.selected_key > 0 && choice.selected_key <= GALLERY_SECTION_COUNT {
-			gallery_set_section(app, ctx.runtime, Section(choice.selected_key-1))
+			app.section = Section(choice.selected_key-1)
 		}
 		gallery_theme_picker_select(app, ctx, 128)
 		_ = gallery_space(ctx, width=6, height=1)

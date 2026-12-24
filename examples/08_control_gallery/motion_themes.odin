@@ -112,7 +112,7 @@ gallery_treatment_card :: proc(app: ^App, ctx: ^ui.UI, treatment: Treatment, wid
 					if ui.row(ctx, key="actions", gap=8) {
 						if ui.button(ctx, "In use" if active else "Use", key="use", width=-1, grow=1, height=spec.button_height,
 							variant=.Primary, state=alicorn.Button_State{selected=active}) {
-							gallery_choose_theme(app, ctx, Theme_Choice(int(treatment)))
+							gallery_choose_theme(app, Theme_Choice(int(treatment)))
 						}
 						if ui.button(ctx, "Reset", key="reset", width=-1, grow=1, height=spec.button_height) {
 							app.gain = GALLERY_DEFAULT_GAIN
@@ -185,7 +185,7 @@ gallery_motion_themes :: proc(app: ^App, ctx: ^ui.UI) {
 					}
 					if ui.button(ctx, "Use palette", key="theme-custom", width=120, height=spec.button_height,
 						state=alicorn.Button_State{selected=app.theme_choice == .Custom, disabled=app.registered_theme == 0}) {
-						gallery_choose_theme(app, ctx, .Custom)
+						gallery_choose_theme(app, .Custom)
 					}
 				}
 				status := gallery_theme_status_text(app)

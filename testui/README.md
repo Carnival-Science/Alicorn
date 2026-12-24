@@ -126,7 +126,7 @@ as the native host without creating an SDL window or GPU device. Supplying both
   semantic action also reaches `on_wake`, in the turn that queued it.
 - `open(..., check_stale=true)` describes the application once more after every
   settled turn and fails the turn with `Status.Stale_Description` if anything
-  changed: an invalidation was forgotten, or a region kept its revision while its
+  changed: an update was never requested, or a region kept its revision while its
   content changed. `stale_text(&h)` names each node, its source line and both
   values. `check_stale(&h)` checks once. Build with
   `-define:ALICORN_TESTUI_CHECK_STALE=true` to audit a whole suite; tests that

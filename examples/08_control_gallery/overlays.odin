@@ -97,16 +97,15 @@ gallery_notice_card :: proc(state: rawptr, ctx: ^ui.UI, notice: alicorn.Notice_P
 	return result
 }
 
-gallery_close_dialog :: proc(app: ^App, ctx: ^ui.UI, message: string) {
+gallery_close_dialog :: proc(app: ^App, message: string) {
 	app.dialog_open = false
 	gallery_command_status_set(app, message)
-	alicorn.invalidate_root(ctx.runtime, "gallery dialog dismissed")
 }
 
-gallery_delete_selected_record :: proc(app: ^App, ctx: ^ui.UI) {
-	if app == nil || ctx == nil { return }
+gallery_delete_selected_record :: proc(app: ^App) {
+	if app == nil { return }
 	if app.record_count <= 0 {
-		gallery_close_dialog(app, ctx, "There are no recordings left to delete.")
+		gallery_close_dialog(app, "There are no recordings left to delete.")
 		return
 	}
 	deleted_position := -1
@@ -128,7 +127,7 @@ gallery_delete_selected_record :: proc(app: ^App, ctx: ^ui.UI) {
 		app.selected_record = 0
 	}
 	app.renamed_record = false
-	gallery_close_dialog(app, ctx, fmt.tprintf("Deleted %s.", gallery_record_label(nil, deleted_record)))
+	gallery_close_dialog(app, fmt.tprintf("Deleted %s.", gallery_record_label(nil, deleted_record)))
 }
 
 gallery_context_menu_overlay :: proc(app: ^App, ctx: ^ui.UI) {
@@ -145,10 +144,7 @@ gallery_context_menu_overlay :: proc(app: ^App, ctx: ^ui.UI) {
 	alicorn.context_menu_item(ctx, GALLERY_ACTION_DELETE, "Delete take", enabled=false)
 	if theme_scope.active { alicorn.style_environment_pop(ctx, theme_scope) }
 	action := alicorn.context_menu_end(ctx)
-	if action != 0 {
-		gallery_apply_command(app, action)
-		alicorn.invalidate_root(ctx.runtime, "gallery context command adopted")
-	}
+	if action != 0 { gallery_apply_command(app, action) }
 }
 
 gallery_dialog_overlay :: proc(app: ^App, ctx: ^ui.UI) {
@@ -172,7 +168,7 @@ gallery_dialog_overlay :: proc(app: ^App, ctx: ^ui.UI) {
 		event, found := alicorn.interaction_event_next(ctx.runtime, overlay)
 		if !found { break }
 		if event.kind == .Key && event.key == .Escape {
-			gallery_close_dialog(app, ctx, "Cancelled with Escape; focus returned to the opener.")
+			gallery_close_dialog(app, "Cancelled with Escape; focus returned to the opener.")
 		}
 	}
 	// The dialog is fit-content on both axes: as wide as its content up to 420
@@ -195,11 +191,11 @@ gallery_dialog_overlay :: proc(app: ^App, ctx: ^ui.UI) {
 		if ui.row(ctx, key="actions", gap=8, align=.Center) {
 			_ = gallery_space(ctx, height=1, grow=1)
 			if ui.button(ctx, "Cancel", key="dialog-cancel", width=104, height=spec.button_height, variant=.Quiet) {
-				gallery_close_dialog(app, ctx, "Cancelled; focus returned to the opener.")
+				gallery_close_dialog(app, "Cancelled; focus returned to the opener.")
 			}
 			_ = ui.initial_focus(ctx)
 			if ui.button(ctx, "Delete", key="dialog-delete", width=104, height=spec.button_height, variant=.Danger) {
-				gallery_delete_selected_record(app, ctx)
+				gallery_delete_selected_record(app)
 			}
 		}
 	}

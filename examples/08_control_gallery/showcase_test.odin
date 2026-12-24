@@ -519,7 +519,6 @@ test_gallery_knob_views_agree_after_input_and_settle :: proc(t: ^testing.T) {
 	testing.expectf(t, work.descriptions_emitted == 0 && work.layout_nodes_visited == 0 && work.paint_nodes_visited == 0,
 		"settled treatment cards should do no work, got describe %d layout %d paint %d",
 		work.descriptions_emitted, work.layout_nodes_visited, work.paint_nodes_visited)
-	testing.expect(t, !app.control_values_changed, "no corrective description should remain pending")
 }
 
 // Dragging a knob changes every card's value caption on each step, between

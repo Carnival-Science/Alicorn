@@ -27,6 +27,7 @@ AUTHORING_EXAMPLE_DIRS = (
     "examples/18_composable_select_parts",
     "examples/20_responsive_overlays",
     "examples/21_portable_lifetime",
+    "examples/22_state_and_reuse",
 )
 AUTHORING_SKILL = ".agents/skills/alicorn-odin-ui/SKILL.md"
 COMPONENT_AUTHORING_GUIDE = "docs/component-authoring.md"

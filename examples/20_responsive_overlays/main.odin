@@ -80,7 +80,6 @@ render_overlays :: proc(app: ^App, ctx: ^ui.UI) {
 		alicorn.context_menu_item(ctx, PUBLISH, "Publish review", enabled=false)
 		if alicorn.context_menu_end(ctx) == REVIEW {
 			app.dialog_open = true
-			alicorn.invalidate_root(ctx.runtime, "show review confirmation")
 		}
 	}
 	if !app.dialog_open { return }
@@ -91,7 +90,7 @@ render_overlays :: proc(app: ^App, ctx: ^ui.UI) {
 
 	_ = alicorn.interaction_scope_register(ctx.runtime, overlay, app, {keys={.Escape}, modal=true})
 	if event, found := alicorn.interaction_event_next(ctx.runtime, overlay); found && event.key == .Escape {
-		close_dialog(app, ctx)
+		app.dialog_open = false
 	}
 	if ui.panel(ctx, sizing=ui.sizing(width=ui.fit_content(), max_width=ui.logical(370)),
 		padding=16, gap=12) {
@@ -101,18 +100,13 @@ render_overlays :: proc(app: ^App, ctx: ^ui.UI) {
 		ui.text(ctx, DETAIL, text_style={overflow=.Wrap})
 		if ui.row(ctx, gap=8) {
 			if ui.button(ctx, "Cancel", key="cancel", width=112, height=46) {
-				close_dialog(app, ctx)
+				app.dialog_open = false
 			}
 			_ = ui.initial_focus(ctx)
 			if ui.button(ctx, "Remove", key="remove", width=112, height=46, variant=.Danger) {
 				app.removed = true
-				close_dialog(app, ctx)
+				app.dialog_open = false
 			}
 		}
 	}
-}
-
-close_dialog :: proc(app: ^App, ctx: ^ui.UI) {
-	app.dialog_open = false
-	alicorn.invalidate_root(ctx.runtime, "dismiss review confirmation")
 }

@@ -38,6 +38,22 @@ Keep one-call controls canonical when they fit. Copy the full package when a
 recipe is an excerpt; imports, state lifetime, theme registration, teardown,
 host hooks, and tests are part of a working example.
 
+## Keep the screen current
+
+- In a `ui.run`, `ui/webgpu.run`, browser `run` or `ui.window_open` application,
+  change state where the event arrives and stop. Do not add `invalidate_root` or
+  `ui.invalidate` after a control, a handled key, a command, a file drop,
+  `on_wake`, a timer or a dialog. The host describes again.
+- Do ask, only when something changed, from `on_drag`, `on_scroll`,
+  `on_scroll_capture`, `on_tick`, pointer movement and after-frame work, and when
+  state changes while describing without a control being used.
+- Code on `host.Application`, `Hosted_Runtime_Config` or a bare Runtime owns this
+  itself: both update policies default to `.Explicit` there.
+- Do not add regions or revisions without a measured cost. A revision that does
+  not advance keeps old content on screen.
+- The full table is `docs/guide.md#when-the-interface-updates`;
+  `examples/22_state_and_reuse/` shows it working and shows a diagnosed mistake.
+
 ## Author the component
 
 1. Put domain values and stable identities in application-owned state. Pass
@@ -80,6 +96,9 @@ host hooks, and tests are part of a working example.
    Alicorn and optional AliKit collections. Use the repository runner where it
    applies; never silently substitute a different compiler or checkout.
 2. Use `alicorn:testui` for deterministic input and semantic/layout checks.
+   Open with `check_stale=true`; `.Stale_Description` means old data stayed on
+   screen, and `testui.stale_text(&h)` names the source line. Fix the missing
+   request or revision; do not silence it with a blanket invalidation.
    `expect_text` proves a string was published, not that it can be read: use
    `expect_visible_text` and `element.bounds` at the smallest window and enlarged
    text the app supports. Cover pointer and keyboard paths, disabled behavior, focus, reorder/removal,
@@ -124,6 +143,9 @@ host hooks, and tests are part of a working example.
   browser completions through `on_wake`, a light theme that follows the user's
   setting, and a browser build script; included in
   the reduced consumer archive.
+- `examples/22_state_and_reuse/` — ordinary updates, reuse of unchanged work and
+  a deliberate stale value with the report that finds it; included in the reduced
+  consumer archive.
 - `examples/08_control_gallery/alikit_showcase.odin` and its README — full
   repository references for runnable usage against pinned AliKit packages;
   follow the consumer app's lock before copying any AliKit source. Neither file

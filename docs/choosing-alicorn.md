@@ -10,10 +10,10 @@ is not a promise that Alicorn is the best GUI approach in general.
 
 ```text
 application-owned data
-        │ logical change / input command
+        │ a handler or worker result changes it
         ▼
-explicit invalidation or scheduled wake
-        │ only when description is needed
+the host requests one description
+        │ only after something happened
         ▼
 ordinary Odin UI description
         │ stable call sites + keys
@@ -24,8 +24,10 @@ retained identity, focus, geometry, text and paint products
 native host presents; when idle, it waits for input or a deadline
 ```
 
-The application owns domain state. Alicorn does not inspect arbitrary Odin
-memory or infer that a field changed. It retains the UI state and derived
+The application owns domain state and changes it with ordinary assignments.
+Alicorn does not watch Odin memory. `ui.run` describes the interface again after
+the events that can change state, and compares the result with what it retained.
+It keeps the UI state and derived
 products needed to preserve focus, scroll, geometry, shaping, paint, and
 bounded GPU resources. The native SDL3 host owns the window, input pump,
 platform services, GPU submission, and event-driven loop.
@@ -39,17 +41,20 @@ execution work on every host iteration.
 frames or small interactions should reuse unchanged runtime work.
 
 ```odin
-if alicorn.button(&ui, "Save") {
+ui.text(ctx, "Saved" if app.saved else "Unsaved")
+if ui.button(ctx, "Save") {
     app.saved = true
 }
 ```
 
-The app changes `app.saved` and explicitly invalidates the root or affected
-region. A button result is an event, not storage owned by the button. A common
-mistake is changing app memory and expecting the retained tree to notice.
+That is the whole update. The text above the button is correct too, because
+`ui.run` describes once more after a control was used. The same holds for key
+handlers, menu commands, worker results, dialogs and timers. A button result is
+an event, not storage owned by the button.
 
-Read [the application guide](guide.md#keep-state-in-your-application) and
-[frame/invalidation reference](reference.md#frame-and-invalidation).
+A few places still ask for an update themselves, such as drag callbacks and
+after-frame work. The guide [lists them
+all](guide.md#when-the-interface-updates).
 
 ### Stable identity
 
@@ -61,9 +66,8 @@ filtered, or reordered.
 
 ```odin
 for item in app.items {
-    if alicorn.component_begin(&ui, item.id) {
-        alicorn.text(&ui, item.name)
-        alicorn.component_end(&ui)
+    if ui.key_scope(ctx, item.id) {
+        ui.text(ctx, item.name)
     }
 }
 ```
@@ -72,29 +76,45 @@ Use the item's durable key, not its current index. Duplicate keys are a
 diagnostic, not a request for positional fallback. See
 [identity and repeated UI](guide.md#give-repeated-data-stable-identity).
 
-### Explicit invalidation and regions
+### Finding a stale screen
 
-**Problem:** The runtime cannot safely watch application variables for
-changes, and rebuilding a costly subtree may be unnecessary.
+**Problem:** A cache that was not refreshed, or a callback that forgot to ask for
+an update, leaves old data on screen. Nothing crashes, so it is easy to miss.
 
-**Use it when:** App state changes, or an expensive subtree has a clear
-application-owned revision.
-
-After changing app state, call `invalidate_root(rt, "reason")`:
+**Use it when:** Always, in tests. Also in a running development build.
 
 ```odin
-app.filter = next_filter
-alicorn.invalidate_root(rt, "filter changed")
+h, status := testui.open(&app, render, check_stale=true)
 ```
 
-For a costly subtree, use `region_begin/end` (or its convenience form) with a
-stable key and increment its revision whenever its described output changes.
-A stale revision deliberately means stale content; do not use time or pointer
-identity as a substitute for a real revision. The common mistake is to change
-app memory without invalidation, or to change region output while leaving its
-revision unchanged.
+After each settled event the check describes the application once more and
+compares. If anything differs, it names the node, its source line, and the old
+and new values. [State and Reuse](../examples/22_state_and_reuse/README.md)
+contains one deliberate mistake and the report it produces. See the
+[stale description check](application-mutation-diagnostics.md#stale-description-check).
 
-See [regions and revisions](reference.md#frame-and-invalidation) and the
+### Regions and revisions
+
+**Problem:** Describing a very large subtree can cost too much, even though
+Alicorn already reuses its layout, text and paint.
+
+**Use it when:** A profile shows that cost. Most applications need no regions.
+
+`region_begin/end` skips describing a subtree while its revision stays the same.
+You own the revision, so you must advance it whenever the content changes. A
+revision that does not move means stale content, even after a root description.
+Do not use time or pointer identity as a revision.
+
+See [regions and revisions](reference.md#frame-and-invalidation) and
+[Selection without waking every row](recipes.md#selection-without-waking-every-row).
+
+### Hosted applications and your own host
+
+`ui.run`, `ui/webgpu.run`, the browser `run`, `ui.window_open` and `testui.open`
+request descriptions for you. The lower-level `host.Application`,
+`Hosted_Runtime_Config` and a bare `Runtime` do not: their policies default to
+`.Explicit`, and the code that owns the loop calls `invalidate_root` or sets the
+policies. See the
 [architecture overview](architecture.md#work-and-invalidation).
 
 ### Retained focus, scroll, and layout
@@ -190,7 +210,7 @@ _ = alicorn.action_update(rt,
 ```
 
 Cause IDs can connect an input or external event through the resulting
-invalidation, runtime work, and successful GPU submit. These are explicit
+description, runtime work, and successful GPU submit. These are explicit
 runtime contracts, not hidden application-state observation or a screen-reader
 accessibility tree. Do not treat a semantic identity as an accessibility role
 or export it as if it were a complete platform element.
@@ -206,7 +226,7 @@ Alicorn may fit well when:
 - the application is written in Odin and is a native desktop tool;
 - you want app-owned data and procedural descriptions, with the runtime
   retaining interaction and derived UI products;
-- most frames can be event-driven, with explicit bounded refreshes;
+- your interface changes in response to events, not on every display frame;
 - you need a small set of controls, retained virtualization, editable text,
   menus/dialogs, or bounded custom GPU surfaces;
 - you are comfortable working with an experimental API and helping discover
@@ -216,7 +236,9 @@ Alicorn is probably not the right fit yet when:
 
 - you require a mature, broad widget ecosystem or stable long-term API;
 - screen-reader/platform accessibility-tree support is a release requirement;
-- you need a web UI, mobile UI, or a large set of native platform widgets;
+- you need a web page, a mobile UI, or a large set of native platform widgets
+  (the browser target draws the same Alicorn UI with WebGPU in Chromium-family
+  browsers only);
 - a production application depends on complete native text/editor behavior,
   extensive accessibility, or established third-party tooling;
 - your team does not want to own Odin or participate in early-stage runtime
@@ -251,9 +273,9 @@ performance claims or certification of a particular application.
 
 | Coming from | Familiar assumption | Alicorn translation |
 |---|---|---|
-| Dear ImGui | Call widgets while building each frame; keep values in app state | Keep values in app state, describe on invalidation, and let retained Alicorn state reuse identity and derived work |
-| Qt Widgets | Create widget objects, connect signals, and update them over time | Keep domain data in Odin structs, emit controls from procedures, and use stable keys/revisions for retained state |
-| React/Electron | Components describe a tree from application state; browser owns DOM/rendering and process boundaries | Describe with Odin control flow; Alicorn retains its own node/runtime products, while SDL host owns native services and GPU presentation |
+| Dear ImGui | Call widgets while building each frame; keep values in app state | Keep values in app state and call widgets the same way. Alicorn runs that code after events, not every frame, and reuses identity and derived work |
+| Qt Widgets | Create widget objects, connect signals, and update them over time | Keep domain data in Odin structs, emit controls from procedures, and change your data in handlers; there are no widgets to update. Give repeated items stable keys |
+| React/Electron | Components describe a tree from application state; browser owns DOM/rendering and process boundaries | Describe with Odin control flow and change state directly; there is no setter to call. Alicorn retains its own node/runtime products, while SDL host owns native services and GPU presentation |
 
 These are translations, not automatic porting recipes. Keep application
 behavior and domain models in the application. Let Alicorn own only the
@@ -282,7 +304,7 @@ compares three authoring modes for the same tree — plain root invalidation,
 keyed per-row regions, and a hand-optimized app-owned revision path — across
 100 to 3,000 live controls and a 100k-logical-row virtualized list, with
 per-stage counters, fresh-runtime correctness checks, and true-idle proofs.
-It shows what explicit invalidation buys and what it does not: a changed label
+It shows what regions buy and what they do not: a changed label
 costs 8.98 ms under root invalidation versus 1.48 ms under keyed regions at
 1,000 controls (with measure, layout, paint, and composition staying O(1)),
 an identical-value write returns to true idle in 0.2 ms under regions, and

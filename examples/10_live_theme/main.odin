@@ -227,6 +227,8 @@ start_app :: proc(app: ^App, waker: ui.Application_Waker) {
 	if app.worker == nil { app.status = "Could not start the opt-in theme watcher." }
 }
 
+// wake_app adopts one compiled candidate. ui.run describes the application after
+// it returns, so the status text and the first theme ID need no further call.
 wake_app :: proc(app: ^App, ctx: ui.Application_Context) {
 	sync.mutex_lock(&app.mutex)
 	if !app.candidate_ready {
@@ -239,24 +241,21 @@ wake_app :: proc(app: ^App, ctx: ui.Application_Context) {
 	sync.mutex_unlock(&app.mutex)
 
 	accepted := false
-	registered_now := false
 	unchanged := false
 	if candidate.has_style {
 		rt := cast(^alicorn.Runtime)ctx
 		if app.theme_id == 0 {
 			app.theme_id = alicorn.style_theme_register(rt, candidate.style)
 			accepted = app.theme_id != 0
-			registered_now = accepted
 		} else {
 			replacement := alicorn.style_theme_replace(rt, app.theme_id, candidate.style)
 			accepted = replacement == .Replaced
 			unchanged = replacement == .Unchanged
 		}
 	}
-	status_changed := false
 	if candidate.has_style && accepted {
 		app.theme_signature = candidate.signature
-		status_changed = live_status_clear(app)
+		live_status_clear(app)
 		now_ns := time.to_unix_nanoseconds(time.now())
 		adoption_delay_ns := now_ns - candidate.compiled_at_unix_ns
 		change_to_adoption_ns := now_ns - candidate.change_detected_unix_ns
@@ -266,28 +265,17 @@ wake_app :: proc(app: ^App, ctx: ui.Application_Context) {
 			" compile_to_adoption_ns=", adoption_delay_ns)
 	} else if candidate.has_style && unchanged {
 		app.theme_signature = candidate.signature
-		status_changed = live_status_clear(app)
+		live_status_clear(app)
 		fmt.println("[live-theme] valid candidate produced no runtime changes; source_bytes=",
 			candidate.source_bytes, " compile=", candidate.compile_duration)
 	} else if candidate.has_style {
 		live_status_set(app, "Runtime rejected the candidate; the previous last-good theme remains active.")
-		status_changed = true
 	} else {
 		fmt.println("[live-theme] rejected; last-good theme retained: ", candidate.diagnostic)
 		live_status_set_owned(app, candidate.diagnostic)
 		candidate.diagnostic = ""
-		status_changed = true
 	}
 	live_candidate_destroy(&candidate, odin_runtime.heap_allocator())
-	if registered_now {
-		// The first accepted candidate gives the following description a stable
-		// theme ID to scope the preview under.
-		ui.invalidate(ctx, "initial live theme registered")
-	} else if status_changed {
-		// Paint-only replacements already request presentation in the runtime;
-		// rebuild the application only when visible diagnostic text changes.
-		ui.invalidate(ctx, "live theme diagnostic changed")
-	}
 }
 
 live_status_set :: proc(app: ^App, value: string) {
@@ -302,12 +290,10 @@ live_status_set_owned :: proc(app: ^App, value: string) {
 	app.status_owned = value != ""
 }
 
-live_status_clear :: proc(app: ^App) -> (changed: bool) {
-	changed = app.status != ""
+live_status_clear :: proc(app: ^App) {
 	if app.status_owned { delete(app.status, odin_runtime.heap_allocator()) }
 	app.status = ""
 	app.status_owned = false
-	return
 }
 
 stop_app :: proc(app: ^App) {

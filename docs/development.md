@@ -573,7 +573,12 @@ known quality issue.
 ## Change boundaries
 
 - Keep app state in the app; do not make retained nodes own arbitrary pointers.
-- Preserve explicit invalidation and stable logical keys.
+- Preserve stable logical keys and both update layers. Hosted entry points request
+  descriptions for the application; `host.Application`, `Hosted_Runtime_Config`
+  and a bare Runtime default to `.Explicit`. Do not move a default between them.
+- Examples and docs do not invalidate where the host already does. The guide's
+  [table](guide.md#when-the-interface-updates) is the source of truth; update it
+  with any change to the policies.
 - Keep SDL and GPU handles inside the native host.
 - Input dispatch parity is a standing regression objective: a passing testui test
   must not hide behavior the hosts do differently. The routing order lives in

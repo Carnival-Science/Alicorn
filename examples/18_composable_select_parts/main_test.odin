@@ -471,10 +471,11 @@ test_select_parts_dynamic_disable_and_close_reset_typeahead_state :: proc(t: ^te
 	app.options[1].disabled = true
 	queued := alicorn.interaction_scope_dispatch_key(handle.runtime, .Return)
 	status = behavior_rebuild(&handle)
-	testing.expect(t, queued && status == .Ok && app.a.selected_key == 10 && !app.a.open,
-		"if the pending active option becomes disabled, activation should reconcile to the selected enabled option")
-	testing.expect(t, app.a.typeahead.length == 0,
-		"closing after activation should retire the transient prefix state")
+	testing.expect(t, queued && status == .Ok && app.a.selected_key == 10 && app.a.open,
+		"Enter on an option that became disabled should choose nothing, not another option")
+	status = testui.step(&handle, testui.Input{kind=.Key, key=.Escape})
+	testing.expect(t, status == .Ok && !app.a.open && app.a.typeahead.length == 0,
+		"closing should retire the transient prefix state")
 }
 
 @(test)

@@ -46,7 +46,8 @@ Keep these at hand:
 ## Understand the runtime
 
 - [Architecture](architecture.md) — ownership, identity, invalidation, semantics.
-- [Mutation diagnostics](application-mutation-diagnostics.md) — find out why work ran.
+- [Update diagnostics](application-mutation-diagnostics.md) — find old data on screen, and
+  why work ran.
 - [Performance evidence](performance.md)
 - [Font fallback](unicode-font-fallback.md) and [icon assets](icon-assets.md)
 
