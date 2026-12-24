@@ -116,6 +116,13 @@ foreach ($Program in Get-ChildItem -Directory tests\ideal) {
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & "$PSScriptRoot\check_web_ui_package.ps1" -Odin $Odin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# Type-check every fixture program. Only tools/check.ps1 builds them all, so an
+# API change would otherwise pass here and fail in CI.
+foreach ($Fixture in Get-ChildItem -Directory tests\fixtures) {
+    if (-not (Test-Path -LiteralPath (Join-Path $Fixture.FullName 'main.odin') -PathType Leaf)) { continue }
+    & $Odin check $Fixture.FullName "-collection:alicorn=$RepoRoot" "-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments)
+    if ($LASTEXITCODE -ne 0) { throw "Fixture check failed: $($Fixture.Name)" }
+}
 # Issue #305: the same lifetime fixture source also builds natively, where
 # ui.run blocks and the portable shape stays valid (native positive control).
 & $Odin build tests\fixtures\web_lifetime "-collection:alicorn=$RepoRoot" `

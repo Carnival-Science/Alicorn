@@ -31,8 +31,6 @@ Probe_App :: struct {
 	rendered: int,
 	hold_ms: int,
 	ready_file: string,
-	scheduler: ui.UI_Scheduler,
-	quit: alicorn.Hosted_Quit_Service,
 	armed: bool,
 	reported: bool,
 }
@@ -59,11 +57,6 @@ probe_initialize :: proc(app: ^Probe_App, window: ui.Application_Context) {
 	}
 }
 
-probe_services :: proc(app: ^Probe_App, services: ui.UI_Host_Services) {
-	app.scheduler = services.scheduler
-	app.quit = services.quit
-}
-
 probe_after_frame :: proc(app: ^Probe_App, window: ui.Application_Context) {
 	rt := ui.runtime_of(window)
 	app.rendered += 1
@@ -72,18 +65,18 @@ probe_after_frame :: proc(app: ^Probe_App, window: ui.Application_Context) {
 		return
 	}
 	if app.armed { return }
-	app.armed = ui.ui_schedule_after(app.scheduler, .Frequent, 250_000_000)
+	app.armed = ui.schedule_after(window, .Frequent, 250_000_000)
 	if !app.armed {
 		app.reported = true
 		if len(app.ready_file) > 0 {
 			_ = os.write_entire_file_from_bytes(app.ready_file, transmute([]u8)string("ready\n"))
 		}
 		fmt.printf("[webgpu-memory-probe] ready scene=%v frames=%d\n", app.scene_kind, app.rendered)
-		ui.ui_quit_request(app.quit)
+		ui.quit(window)
 	}
 }
 
-probe_scheduled_wake :: proc(app: ^Probe_App, _: ui.Application_Context, _class: ui.UI_Scheduled_Wake_Class) {
+probe_scheduled_wake :: proc(app: ^Probe_App, window: ui.Application_Context, _class: ui.UI_Scheduled_Wake_Class) {
 	if !app.armed || app.reported { return }
 	app.reported = true
 	if len(app.ready_file) > 0 {
@@ -93,7 +86,7 @@ probe_scheduled_wake :: proc(app: ^Probe_App, _: ui.Application_Context, _class:
 	if app.hold_ms > 0 {
 		time.sleep(time.Duration(app.hold_ms)*time.Millisecond)
 	}
-	ui.ui_quit_request(app.quit)
+	ui.quit(window)
 }
 
 probe_stop :: proc(app: ^Probe_App) {
@@ -139,7 +132,11 @@ main :: proc() {
 	webgpu.run(
 		app,
 		ui.Program(Probe_App){
-			render=probe_render, on_initialize=probe_initialize, on_services=probe_services, on_after_frame=probe_after_frame, on_scheduled_wake=probe_scheduled_wake, on_stop=probe_stop,
+			render=probe_render,
+			on_initialize=probe_initialize,
+			on_after_frame=probe_after_frame,
+			on_scheduled_wake=probe_scheduled_wake,
+			on_stop=probe_stop,
 		},
 		title="Alicorn WebGPU memory probe",
 		width=960,

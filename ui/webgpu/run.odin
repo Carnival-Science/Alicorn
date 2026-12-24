@@ -18,9 +18,9 @@ import host_fonts "alicorn:host/fonts"
 // It lives in its own package so SDL_GPU-only consumers of alicorn:ui
 // do not compile the WebGPU host or require wgpu-native at build time.
 //
-// on_services supplies host capabilities before on_start. The WebGPU host
-// supports one independently retained secondary window through
-// UI_Host_Services.windows, native AccessKit adapters on Windows/macOS, and
+// Host services are bound before on_initialize and reached through the ui
+// procedures. The WebGPU host supports one independently retained secondary
+// window through ui.open_window, native AccessKit adapters on Windows/macOS, and
 // shared native menus through the menus/menu_presentation arguments (Windows
 // system menu bar and macOS NSMenu; browser menus remain TODO). Integrated
 // titlebars are ported for Windows/macOS through host/sdl3; the browser host

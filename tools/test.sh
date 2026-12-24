@@ -114,6 +114,14 @@ for program in tests/ideal/*; do
 	alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 		test "$program" "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_ideal_$(basename "$program")_tests"
 done
+# Type-check every fixture program. Only tools/check.sh builds them all, so an
+# API change would otherwise pass here and fail in CI. The plugin host is Win32.
+ACCESSKIT_C_ROOT=$(alicorn_accesskit_library_directory)
+for fixture in tests/fixtures/*/main.odin; do
+	case "$fixture" in */plugin_host/*) continue ;; esac
+	dirname "$fixture"
+done | xargs -P 4 -I FIXTURE "$ODIN" check FIXTURE "-collection:alicorn=$REPO_ROOT" \
+	"-collection:accesskit=$ACCESSKIT_BINDING_ROOT" "-collection:accesskit_c=$ACCESSKIT_C_ROOT"
 # Issue #305: the browser lifetime fixture source also builds natively, where
 # ui.run blocks and the portable shape stays valid (native positive control).
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \

@@ -56,8 +56,6 @@ Stress_Child :: struct {
 	images: [STRESS_CHILD_IMAGES]alicorn.Image_Handle,
 	image_count: int,
 	frames: int,
-	quit: alicorn.Hosted_Quit_Service,
-	windows: ui.UI_Window_Service,
 	allocator: mem.Allocator,
 }
 
@@ -65,8 +63,6 @@ Stress_App :: struct {
 	mode: Stress_Mode,
 	allocator: mem.Allocator,
 	rt: ^alicorn.Runtime,
-	quit: alicorn.Hosted_Quit_Service,
-	windows: ui.UI_Window_Service,
 	base_images: [dynamic]alicorn.Image_Handle,
 	churn_images: [dynamic]alicorn.Image_Handle,
 	churn_per_batch: int,
@@ -280,17 +276,11 @@ stress_child_initialize :: proc(child: ^Stress_Child, window: ui.Application_Con
 	}
 }
 
-stress_child_services :: proc(child: ^Stress_Child, services: ui.UI_Host_Services) {
-	if child == nil { return }
-	child.quit = services.quit
-	child.windows = services.windows
-}
-
 stress_child_after_frame :: proc(child: ^Stress_Child, window: ui.Application_Context) {
 	rt := ui.runtime_of(window)
 	if child == nil || child.failed { return }
 	if child.frames >= STRESS_CHILD_FRAMES {
-		ui.ui_quit_request(child.quit)
+		ui.quit(window)
 		return
 	}
 	alicorn.invalidate_root(rt, "descriptor stress child frame")
@@ -307,12 +297,6 @@ stress_child_open_failed :: proc(child: ^Stress_Child) {
 	child.failed = true
 	child.stopped = true
 	child.active = false
-}
-
-stress_services :: proc(app: ^Stress_App, services: ui.UI_Host_Services) {
-	if app == nil { return }
-	app.quit = services.quit
-	app.windows = services.windows
 }
 
 stress_initialize :: proc(app: ^Stress_App, window: ui.Application_Context) {
@@ -370,7 +354,7 @@ stress_after_frame :: proc(app: ^Stress_App, window: ui.Application_Context) {
 				len(app.base_images),
 				app.rendered_frames,
 			)
-			ui.ui_quit_request(app.quit)
+			ui.quit(window)
 		} else {
 			alicorn.invalidate_root(rt, "descriptor stress images frame")
 		}
@@ -388,13 +372,13 @@ stress_after_frame :: proc(app: ^Stress_App, window: ui.Application_Context) {
 				len(app.churn_images),
 				app.rendered_frames,
 			)
-			ui.ui_quit_request(app.quit)
+			ui.quit(window)
 			return
 		}
 		stress_churn_next_batch(app, rt)
 		if app.failed {
 			app.finished = true
-			ui.ui_quit_request(app.quit)
+			ui.quit(window)
 			return
 		}
 		alicorn.invalidate_root(rt, "descriptor stress churn batch")
@@ -411,7 +395,7 @@ stress_after_frame :: proc(app: ^Stress_App, window: ui.Application_Context) {
 				len(app.font_chunks),
 				app.font_rune_count,
 			)
-			ui.ui_quit_request(app.quit)
+			ui.quit(window)
 		} else {
 			app.font_phase += 1
 			alicorn.invalidate_root(rt, "descriptor stress font phase")
@@ -426,7 +410,7 @@ stress_after_frame :: proc(app: ^Stress_App, window: ui.Application_Context) {
 			app.finished = true
 			app.windows_reported = true
 			fmt.printf("[webgpu-descriptor-stress] windows FAIL child_failure=true cycles=%d\n", app.cycles_started)
-			ui.ui_quit_request(app.quit)
+			ui.quit(window)
 			return
 		}
 		if app.cycles_started >= app.cycle_target {
@@ -440,17 +424,17 @@ stress_after_frame :: proc(app: ^Stress_App, window: ui.Application_Context) {
 				STRESS_CHILD_IMAGES,
 				STRESS_CHILD_FRAMES,
 			)
-			ui.ui_quit_request(app.quit)
+			ui.quit(window)
 			return
 		}
-		stress_open_child(app)
+		stress_open_child(app, window)
 		alicorn.invalidate_root(rt, "descriptor stress next child window")
 	case .Capacity:
 	}
 }
 
-stress_open_child :: proc(app: ^Stress_App) -> bool {
-	if app == nil || app.windows.open == nil { app.failed = true; return false }
+stress_open_child :: proc(app: ^Stress_App, window: ui.Application_Context) -> bool {
+	if app == nil { return false }
 	app.child = Stress_Child{
 		primary=app,
 		active=true,
@@ -458,10 +442,14 @@ stress_open_child :: proc(app: ^Stress_App) -> bool {
 	}
 	app.cycles_started += 1
 	ok := ui.open_window(
-		TODO_OWNER,
+		window,
 		&app.child,
 		ui.Program(Stress_Child){
-			render=stress_child_render, on_initialize=stress_child_initialize, on_services=stress_child_services, on_stop=stress_child_stop, on_open_failed=stress_child_open_failed, on_after_frame=stress_child_after_frame,
+			render=stress_child_render,
+			on_initialize=stress_child_initialize,
+			on_stop=stress_child_stop,
+			on_open_failed=stress_child_open_failed,
+			on_after_frame=stress_child_after_frame,
 		},
 		title="Alicorn descriptor stress child",
 		width=640,
@@ -520,7 +508,10 @@ stress_run_app :: proc(mode: Stress_Mode, cycles: int) -> int {
 	webgpu.run(
 		app,
 		ui.Program(Stress_App){
-			render=stress_primary_render, on_initialize=stress_initialize, on_services=stress_services, on_after_frame=stress_after_frame, on_stop=stress_stop,
+			render=stress_primary_render,
+			on_initialize=stress_initialize,
+			on_after_frame=stress_after_frame,
+			on_stop=stress_stop,
 		},
 		title="Alicorn WebGPU descriptor stress",
 		width=960,
