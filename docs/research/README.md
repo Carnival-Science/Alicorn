@@ -17,7 +17,7 @@ question.
 | [#303 explicit composition](issue-303-explicit-composition.md) | GO. `ui.row_begin` and friends, plus public read queries. |
 | [#304 wake callbacks](issue-304-wake-invalidation.md) and [#309 host delivery](issue-309-host-wake-delivery.md) | GO. Safe by default, bounded, and the same on every host. |
 | [Correctness by default](correctness-by-default.md) | GO. Callback invalidations are redundant under automatic updates; extend them to the remaining low-frequency callbacks. |
-| [Changing data while it is described](mutation-while-describing.md) | Proposed. Discard the output of a description that delivered input, and stop holding application strings past the handler. Prototyped. |
+| [Changing data while it is described](mutation-while-describing.md) | Part shipped. Alicorn no longer holds application strings past the handler ([#323](https://github.com/Carnival-Science/Alicorn/issues/323)). Discarding the output of a description that delivered input is proposed and prototyped. |
 | [Runtime state read while describing](runtime-state-read-while-describing.md) | GO for describing again when the Runtime moves focus that was read. NO-GO for correcting geometry reads. |
 | [#305 ownership and lifetime](issue-305-ui-run-ownership-and-lifetime.md) | GO. One lifetime contract for native and browser. |
 | [#307 consumer upgrade matrix](issue-307-consumer-upgrade-matrix.md) | Completed at `37c625e`; refreshed for v0.2.7. Refresh it for each release. |

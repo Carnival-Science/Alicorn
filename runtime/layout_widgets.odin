@@ -641,8 +641,12 @@ text_field_ex :: proc(ui: ^UI, value: string, source := Source_Site{}, key := ""
 	return id
 }
 
+// interaction_consumption_note runs whenever a description is about to return
+// input to the application.
 interaction_consumption_note :: proc(rt: ^Runtime) {
-	if rt != nil { rt.interaction_consumption_sequence += 1 }
+	if rt == nil { return }
+	rt.interaction_consumption_sequence += 1
+	description_own_text(rt)
 }
 
 consume_activation :: proc(rt: ^Runtime, id: Node_ID) -> bool {
@@ -753,6 +757,8 @@ slider_f32 :: proc(
 		node.control_pending = false
 		if result.changed { interaction_consumption_note(ui.runtime) }
 	}
+	// A value outside the range is reported as a change without any input.
+	if result.changed { description_own_text(ui.runtime) }
 	description := &ui.runtime.pending[len(ui.runtime.pending)-1].description
 	description.control_value = result.value
 	description.control_minimum = minimum

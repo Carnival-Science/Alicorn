@@ -666,6 +666,7 @@ begin_frame :: proc(rt: ^Runtime) -> (ui: UI, should_build: bool) {
 	// then represents new work and must remain pending after reconciliation.
 	rt.invalidated = false
 	rt.frame_open = true
+	rt.description_owns_text = false
 	// A lighting declaration belongs to one application description. A frame
 	// that does not re-declare it keeps the last painted pixels; the marker is
 	// removed by the next paint stage.

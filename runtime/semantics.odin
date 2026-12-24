@@ -1084,7 +1084,7 @@ semantic_collection_begin :: proc(
 		pending.description.semantic_id = id
 		if pending.semantic.role == .None { rt.stats.semantic_descriptions_emitted += 1 }
 		pending.semantic.role = role
-		pending.semantic.label = label
+		pending.semantic.label = described_text(rt, label)
 		pending.semantic.is_collection = true
 		pending.semantic.logical_count = logical_count
 		pending.semantic.realized_first = realized_first
@@ -1117,9 +1117,9 @@ semantic_collection_item :: proc(
 	pending.description.semantic_id = item.id
 	if pending.semantic.role == .None { ui.runtime.stats.semantic_descriptions_emitted += 1 }
 	pending.semantic.role = item.role
-	pending.semantic.label = item.label
-	pending.semantic.description = item.description
-	pending.semantic.value = item.value
+	pending.semantic.label = described_text(ui.runtime, item.label)
+	pending.semantic.description = described_text(ui.runtime, item.description)
+	pending.semantic.value = described_text(ui.runtime, item.value)
 	pending.semantic.states = item.states
 	pending.semantic.actions = item.actions
 	pending.semantic.parent = collection.id
@@ -1281,9 +1281,9 @@ semantic_description :: proc(
 	d := &pending.description
 	if pending.semantic.role == .None { ui.runtime.stats.semantic_descriptions_emitted += 1 }
 	pending.semantic.role = role
-	pending.semantic.label = label
-	pending.semantic.description = description
-	pending.semantic.value = value
+	pending.semantic.label = described_text(ui.runtime, label)
+	pending.semantic.description = described_text(ui.runtime, description)
+	pending.semantic.value = described_text(ui.runtime, value)
 	pending.semantic.states = states
 	pending.semantic.actions = actions
 	// Paging is added once layout knows whether the content overflows (see
@@ -1344,7 +1344,7 @@ semantic_augment :: proc(
 		semantic_description_defaults(&pending.description, &pending.semantic)
 	}
 	if pending.semantic.role == .None { return false }
-	if len(description) > 0 { pending.semantic.description = description }
+	if len(description) > 0 { pending.semantic.description = described_text(ui.runtime, description) }
 	for state in Semantic_State {
 		if state in states_add { pending.semantic.states = semantic_states_add(pending.semantic.states, state) }
 	}
@@ -1386,7 +1386,7 @@ semantic_text_field_label :: proc(ui: ^UI, label: string) -> bool {
 	if ui.runtime.pending[last].kind != .Description { return false }
 	pending := &ui.runtime.pending[last]
 	if pending.semantic.role != .Text_Field { return false }
-	pending.semantic.label = label
+	pending.semantic.label = described_text(ui.runtime, label)
 	return true
 }
 
@@ -1399,7 +1399,7 @@ semantic_range_value_text :: proc(ui: ^UI, value: string) -> bool {
 	if ui.runtime.pending[last].kind != .Description { return false }
 	pending := &ui.runtime.pending[last]
 	if pending.semantic.role != .Slider || !pending.semantic.has_numeric_value { return false }
-	pending.semantic.value = value
+	pending.semantic.value = described_text(ui.runtime, value)
 	return true
 }
 

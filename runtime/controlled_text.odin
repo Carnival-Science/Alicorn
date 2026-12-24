@@ -135,6 +135,9 @@ text_field_controlled :: proc(
 	if retained, found := rt.nodes[result.node]; found && state_found {
 		if state.edit_revision > state.seen_edit_revision &&
 		   buffer.text == state.model_text && buffer.text != retained.text {
+			// Adopting the edit frees the old text, which this description or an
+			// earlier ui.text(buffer.text) may still show.
+			description_own_text(rt)
 			if text_field_buffer_set(buffer, retained.text) {
 				result.changed = true
 			} else {
@@ -150,8 +153,8 @@ text_field_controlled :: proc(
 	if len(rt.pending) > 0 {
 		item := &rt.pending[len(rt.pending)-1]
 		if item.kind == .Description && item.description.id == result.node {
-			item.description.text = buffer.text
-			item.semantic.value = buffer.text
+			item.description.text = described_text(rt, buffer.text)
+			item.semantic.value = item.description.text
 		}
 	}
 	if !state_found { state = Controlled_Text_Field_State{} }

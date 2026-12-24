@@ -2,6 +2,8 @@ package main
 
 import "core:testing"
 import "core:fmt"
+import "core:mem"
+import "core:strings"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
 import ui "alicorn:ui"
@@ -406,4 +408,54 @@ test_gallery_alikit_controls_and_dialog :: proc(t: ^testing.T) {
 		"Escape should dismiss the AliKit Dialog")
 	testing.expect(t, alicorn.focused_node(handle.runtime) == opener.element.visual_node,
 		"Escape dismissal should restore focus to the Dialog trigger")
+}
+
+// Fills freed text with '#' and keeps it mapped, so reading it is visible.
+@(private="file")
+gallery_overwriting_allocator_proc :: proc(
+	data: rawptr, mode: mem.Allocator_Mode, size, alignment: int,
+	old: rawptr, old_size: int, loc := #caller_location,
+) -> ([]byte, mem.Allocator_Error) {
+	backing := context.temp_allocator
+	#partial switch mode {
+	case .Alloc, .Alloc_Non_Zeroed:
+		return backing.procedure(backing.data, mode, size, alignment, old, old_size, loc)
+	case .Free:
+		if old != nil { mem.set(old, '#', old_size) }
+		return nil, nil
+	}
+	return nil, .Mode_Not_Implemented
+}
+
+// Revert replaces the name after its field was described, which frees the text
+// that field was given (#323). The explicit policy keeps that one description
+// on screen instead of correcting it.
+@(test)
+test_gallery_revert_does_not_show_freed_text :: proc(t: ^testing.T) {
+	app, app_ok := gallery_interaction_test_app(.Controls)
+	if !testing.expect(t, app_ok) { return }
+	ui.text_buffer_destroy(&app.name)
+	app.name, _ = ui.text_buffer("Renamed", mem.Allocator{gallery_overwriting_allocator_proc, nil})
+	defer ui.text_buffer_destroy(&app.name)
+	handle, status := testui.open(
+		&app,
+		render,
+		width=1000,
+		height=840,
+		initialize=gallery_interaction_test_initialize,
+		render_overlays=gallery_render_overlays,
+		interaction_update_policy=.Explicit,
+	)
+	if !testing.expect_value(t, status, testui.Status.Ok) { return }
+	defer testui.close(&handle)
+	defer gallery_stop(&app)
+
+	revert := testui.find(&handle, testui.Query{role=.Button, name="Revert", match_role=true, match_name=true})
+	defer testui.destroy_find_result(&revert)
+	testing.expect_value(t, testui.click(&handle, &revert.element), testui.Status.Ok)
+	testing.expect_value(t, app.name.text, "Alicorn")
+	for _, node in handle.runtime.nodes {
+		testing.expectf(t, !strings.contains(node.text, "###") && !strings.contains(node.label, "###"),
+			"%v shows freed text %q", node.kind, node.text)
+	}
 }

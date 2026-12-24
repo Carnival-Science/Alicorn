@@ -309,7 +309,7 @@ context_menu_semantic_item :: proc(ui: ^UI, id: Node_ID, label: string, enabled:
 		if pending.semantic.role != .None && pending.semantic.role != .Button && pending.semantic.role != .Menu_Item { return }
 		pending.description.semantic_id = semantic_visual_id(id)
 		pending.semantic.role = .Menu_Item
-		pending.semantic.label = label
+		pending.semantic.label = described_text(rt, label)
 		pending.semantic.parent = panel_semantic_id
 		pending.semantic.collection_id = panel_semantic_id
 		pending.semantic.collection_index = position

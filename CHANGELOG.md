@@ -6,6 +6,15 @@ changelogs.
 
 ## [Unreleased]
 
+### Fixed
+- **A handler can free text that was already described.** Alicorn kept pointers
+  to the labels, text and keys it was given until the description ended, so
+  clearing a field on submit, or deleting a labelled row, made it read freed
+  memory. A description that delivers input now takes its own copies first. A
+  description without input copies nothing. The [reference](docs/reference.md#how-long-arguments-must-live)
+  lists how long each kind of argument must live
+  ([#323](https://github.com/Carnival-Science/Alicorn/issues/323)).
+
 ## [0.2.7] - 2026-12-24
 
 Writing a correct Alicorn application is simpler. Ordinary handlers change state

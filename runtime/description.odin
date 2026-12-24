@@ -328,6 +328,8 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 		scroll_content_width=scroll_content_width, scroll_viewport_width=scroll_viewport_width, scroll_line_width=scroll_line_width,
 		scroll_axes=scroll_axes, scroll_axis_behavior=scroll_axis_behavior,
 	}
+	if rt.description_owns_text { pending_item_own_text(rt, item) }
+
 	semantic_description_defaults(&item.description, &item.semantic)
 	if item.semantic.role != .None { rt.stats.semantic_descriptions_emitted += 1 }
 	item.accessibility = rt.style_environment.accessibility
@@ -407,6 +409,8 @@ report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Id
 		scroll_content_width=scroll_content_width, scroll_viewport_width=scroll_viewport_width, scroll_line_width=scroll_line_width,
 		scroll_axes=scroll_axes, scroll_axis_behavior=scroll_axis_behavior,
 	}
+	if rt.description_owns_text { pending_item_own_text(rt, item) }
+
 	semantic_description_defaults(&item.description, &item.semantic)
 	if item.semantic.role != .None { rt.stats.semantic_descriptions_emitted += 1 }
 	item.accessibility = rt.style_environment.accessibility
@@ -423,6 +427,7 @@ key_scope :: proc(ui: ^UI, key: string, source: Source_Site, body: proc()) {
 
 key_scope_begin_ex :: proc(ui: ^UI, key: string, source := Source_Site{}, loc := #caller_location) -> bool {
 	rt := ui.runtime
+	key := described_text(rt, key)
 	resolved_source := resolve_source(source, "key_scope", loc)
 	parent := current_identity_parent(ui)
 	id := identity_hash(parent, resolved_source, key, true, rt.source_hash_memo)
@@ -438,6 +443,7 @@ key_scope_begin_ex :: proc(ui: ^UI, key: string, source := Source_Site{}, loc :=
 
 key_scope_begin_key :: proc(ui: ^UI, key: UI_Key, source := Source_Site{}, loc := #caller_location) -> bool {
 	rt := ui.runtime
+	key := described_key(rt, key)
 	resolved_source := resolve_source(source, "key_scope", loc)
 	parent := current_identity_parent(ui)
 	id := identity_hash_key(parent, resolved_source, key, rt.source_hash_memo)

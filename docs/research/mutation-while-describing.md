@@ -1,6 +1,10 @@
 # Changing data while it is being described
 
-Investigated 2026-12-24 against `ef0eda26`. Prototyped, not shipped. The
+Investigated 2026-12-24 against `ef0eda26`. **Detach** has since shipped
+([#323](https://github.com/Carnival-Science/Alicorn/issues/323), [result
+below](#detach-as-shipped)). **Discard** is a prototype
+([#324](https://github.com/Carnival-Science/Alicorn/issues/324)). "Today" in this
+record means before either. The
 [prototype patch](mutation-while-describing/prototype.patch) and the
 [hazard program](mutation-while-describing/hazards_test.odin) are kept beside
 this record.
@@ -69,7 +73,7 @@ if field.submitted {
 ```
 
 The Control Gallery's **Revert** button has the same shape
-(`examples/08_control_gallery/controls.odin`, found by reading, not run).
+(`examples/08_control_gallery/controls.odin`). A test has since confirmed it.
 
 That is a defect in Alicorn whatever is decided about the rest. In these runs the
 stale bytes were replaced by the second description, so nothing wrong was
@@ -110,6 +114,37 @@ egui has the same mechanism.
 drops a pass and runs another, up to a limit. It is used there for layout that
 settles on the second pass, and must be requested. Alicorn can do it unasked,
 because it already knows when the second description is coming.
+
+## Detach as shipped
+
+`runtime/described_text.odin` copies when a control is about to return input, and
+copies strings described later in the same pass as they arrive. The prototype
+missed those: `clicked := ui.button(...)` can be acted on after more rows have
+been described. Adopting typed text also frees the previous text inside Alicorn,
+so it copies first too.
+
+`testui/described_text_lifetime_test.odin` covers a delete in a loop, a delete
+then `return`, a result used later, submit-and-clear, and a field whose text is
+also shown elsewhere, each under `.Explicit` and `.Correct_After_Interaction`.
+All ten fail without the change. `runtime/described_text_test.odin` finds string
+fields by reflection, so a new one that is not copied fails.
+
+Describing 1,000 rows (3,002 nodes with text; `-o:speed`, Apple silicon, median
+of 200, typical run):
+
+| Description | Strings copied | Bytes | Time to describe |
+| --- | --- | --- | --- |
+| Before the change, no input | - | - | 0.39 ms |
+| No input | 0 | 0 | 0.40 ms |
+| Click on the first row | 3,002 | 35,016 | 0.45 ms |
+| Click on the last row | 3,002 | 35,016 | 0.46 ms |
+
+The difference without input is within the noise between runs. The
+[program](mutation-while-describing/detach_bench/main.odin) is kept with this record.
+
+Detach does not change what the rest of the description does. A `return` still
+loses the scroll position, and a removal from `app.docs[:]` still repeats a key.
+Those need discard.
 
 ## The other models
 

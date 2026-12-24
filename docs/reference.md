@@ -168,8 +168,33 @@ Common layout, text, and button style types are re-exported by `alicorn:ui`;
 `ui.layout_style` keeps explicit sizing available without importing the lower
 level package. Existing button positional arguments, including `key` and
 `loc`, retain their positions; use named arguments for the added options.
-Arguments are borrowed for the description, and buttons retain their existing
-one-shot activation behavior.
+Arguments are borrowed as described in [How long arguments must
+live](#how-long-arguments-must-live), and buttons retain their existing one-shot
+activation behavior.
+
+#### How long arguments must live
+
+Alicorn reads text, labels, keys, tooltips and accessibility strings when the
+description ends. They must live until then, with one exception: **once a control
+has returned input, Alicorn no longer reads any string it was given in that
+description**, before or after the control. A handler can free them.
+
+| Argument | Must live until |
+| --- | --- |
+| Text, labels, string keys, tooltips, semantic labels, descriptions and values | The description ends, or a control returns input |
+| Text and style spans, grid tracks, select options | The call returns; Alicorn copies them |
+| `Text_Buffer` pointer | The call returns; pass it again in the next description |
+| State passed to `interaction_scope` | The scope is no longer described, or the Runtime is destroyed |
+| State passed to `ui.after_frame` | The callback has run |
+| Trace, invalidation and diagnostic reasons; notice text | The call returns; Alicorn copies them |
+
+This covers what Alicorn reads. Your own code still must not read what it freed:
+an `item` copied before the delete holds a dangling title after it. Changing the
+list being described has further effects; see [Keep borrowed data alive until the
+description ends](guide.md#keep-borrowed-data-alive-until-the-description-ends).
+
+`Frame_Stats.described_strings_copied` and `described_string_bytes_copied` count
+the copies. They do not change in a description without input.
 
 The convenience package includes `key_scope`, `text`, `text_field`, `checkbox`, `slider_f32`,
 `icon`, `icon_button`, `button`, `row`, `column`, `panel`, `layout`, `box`,

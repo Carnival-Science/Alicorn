@@ -65,7 +65,7 @@ TEXT_INPUT_ALLOCATOR_TEST_FONT :: #load("../assets/fonts/AtkinsonHyperlegibleNex
 Controlled_Text_Field_Test_State :: struct {
 	value: Text_Field_Buffer,
 	result: Text_Field_Response,
-	pending_semantic_value_uses_current_buffer: bool,
+	pending_semantic_value_is_current_copy: bool,
 }
 
 controlled_text_field_test_render :: proc(rt: ^Runtime, state: ^Controlled_Text_Field_Test_State) -> Node_ID {
@@ -82,8 +82,9 @@ controlled_text_field_test_render :: proc(rt: ^Runtime, state: ^Controlled_Text_
 	_ = semantic_text_field_label(&ui, "Name")
 	if len(rt.pending) > 0 {
 		pending := rt.pending[len(rt.pending)-1]
-		state.pending_semantic_value_uses_current_buffer =
-			raw_data(pending.semantic.value) == raw_data(state.value.text)
+		state.pending_semantic_value_is_current_copy =
+			pending.semantic.value == state.value.text &&
+			raw_data(pending.semantic.value) != raw_data(state.value.text)
 	}
 	container_end(&ui)
 	end_frame(&ui)
@@ -119,8 +120,8 @@ test_controlled_text_field_adopts_commits_but_not_ime_preedit :: proc(t: ^testin
 	_ = controlled_text_field_test_render(&rt, &state)
 	testing.expect(t, state.value.text == "seed!" && state.result.changed,
 		"a committed input event should be copied into the app-owned buffer on the next description")
-	testing.expect(t, state.pending_semantic_value_uses_current_buffer,
-		"the pending semantic value must be rebound before the app-owned buffer releases its previous text")
+	testing.expect(t, state.pending_semantic_value_is_current_copy,
+		"after an edit the pending semantic value must be a copy of the new text, which a handler may release")
 	testing.expect(t, state.result.node == field, "controlled adoption must preserve the retained field identity")
 	semantic, semantic_found := semantic_node_lookup(&rt, semantic_visual_id(field))
 	testing.expect(t, semantic_found && semantic.value == "seed!",

@@ -19,7 +19,7 @@ tooltip :: proc(ui: ^UI, text: string, delay_ms := TOOLTIP_DEFAULT_DELAY_MS) -> 
 	last := len(ui.runtime.pending)-1
 	if ui.runtime.pending[last].kind != .Description { return false }
 	description := &ui.runtime.pending[last].description
-	description.tooltip_text = text
+	description.tooltip_text = described_text(ui.runtime, text)
 	description.tooltip_delay_ms = delay_ms
 	return true
 }

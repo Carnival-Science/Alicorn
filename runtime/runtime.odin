@@ -2154,6 +2154,10 @@ Frame_Stats :: struct {
 	// skipped with exact (non-hashed) evidence.
 	descriptions_retained_match: u64,
 	structure_sequence_matches: u64,
+	// Application strings copied because a description delivered input, whose
+	// handler may free them (#323). Zero for descriptions without input.
+	described_strings_copied: u64,
+	described_string_bytes_copied: u64,
 	regions_skipped:   u64,
 	retained_subtrees_reused: u64,
 	nodes_created:     u64,
@@ -2595,6 +2599,8 @@ Runtime :: struct {
 	activation_node: Node_ID,
 	activation_sequence: u64,
 	interaction_consumption_sequence: u64,
+	// The open description has delivered input and owns its strings (#323).
+	description_owns_text: bool,
 	paint_queue: [dynamic]Node_ID,
 	composition_rebuild: bool,
 	// The button whose outline was composed after its children. That second run
