@@ -66,6 +66,7 @@ CONSUMER_FILES = {
     COMPONENT_AUTHORING_GUIDE,
     "docs/consumer.md",
     "docs/guide.md",
+    "docs/idiomatic-alicorn.md",
     "docs/application-mutation-diagnostics.md",
     "docs/getting-started.md",
     "docs/layout.md",

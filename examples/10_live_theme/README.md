@@ -8,12 +8,15 @@ the last good runtime theme stays active.
 
 From the repository root:
 
-```powershell
-odin build examples/10_live_theme `
-  -collection:alicorn=. `
-  -out:out/examples/10_live_theme.exe
-out/examples/10_live_theme.exe --live-theme examples/10_live_theme/theme.json
+```sh
+./tools/run.sh examples/10_live_theme -- --live-theme theme.json
 ```
+
+```powershell
+./tools/run.ps1 examples/10_live_theme -AppArgs @('--live-theme', 'theme.json')
+```
+
+The runner starts in the example directory. Edit `examples/10_live_theme/theme.json`.
 
 Without `--live-theme`, the app starts no watcher or worker. With the option,
 the worker checks file metadata every 80 ms, waits for a 240 ms quiet period,

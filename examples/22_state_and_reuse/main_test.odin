@@ -1,5 +1,6 @@
 package main
 
+import "core:fmt"
 import "core:strings"
 import "core:testing"
 import testui "alicorn:testui"
@@ -37,6 +38,13 @@ test_unchanged_work_is_reused :: proc(t: ^testing.T) {
 
 	testing.expect_value(t, click_button(&h, "Mute 01"), testui.Status.Ok)
 	click := testui.last_turn(&h).work
+	when #config(ALICORN_REPORT_REUSE, false) {
+		fmt.println("| Work | Open | Mute one track |")
+		fmt.println("| --- | ---: | ---: |")
+		fmt.printf("| Text shaping requests | %d | %d |\n", first.text_shape_requests, click.text_shape_requests)
+		fmt.printf("| Layout node visits | %d | %d |\n", first.layout_nodes_visited, click.layout_nodes_visited)
+		fmt.printf("| Paint node visits | %d | %d |\n", first.paint_nodes_visited, click.paint_nodes_visited)
+	}
 	testing.expectf(t, click.text_shape_requests*4 < first.text_shape_requests,
 		"a click should shape the changed text, not every row: first %d, click %d",
 		first.text_shape_requests, click.text_shape_requests)

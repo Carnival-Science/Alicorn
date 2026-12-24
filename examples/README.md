@@ -1,81 +1,66 @@
 # Alicorn examples
 
-Follow the numbered native applications in order. Ordinary application UI
-uses only `alicorn:ui`, including the controlled form fields in step 2 and
-worker lifecycle/virtualization in step 3. Later
-lessons use lower-level runtime APIs only when demonstrating a specialized
-runtime capability; both paths share the same UI context and retained Runtime.
+## Learning path
 
-Install Odin and the native prerequisites from
-[Getting Started](../docs/getting-started.md) first.
+Start with [Getting Started](../docs/getting-started.md). The directory numbers
+are stable identifiers. For a first tour, follow these eight programs.
 
-| Step | Example | What it teaches |
-|---|---|---|
-| 1 | [Hello](01_hello/main.odin) | Typed `ui.run`, app-owned state, text, and a button |
-| 2 | [Form](02_form/main.odin) | One-package controls, managed text buffers, accessible labels, and app-owned values |
-| 3 | [Async List](03_async_list/main.odin) | Typed `ui.run` lifecycle, app-owned worker/page storage, incremental wake adoption, `ui.key_scope`, scoped virtualization, and true idle |
-| 4 | [Custom Surface](04_custom_surface/main.odin) | Retained GPU geometry inside a clipped UI panel; resize and DPI-aware updates |
-| 5 | [Inspector](05_inspector/main.odin) | Retained tree, focus, semantic actions, and invalidation causes |
-| 6 | [Secondary Windows](06_secondary_windows/main.odin) | Opening and closing a tool window with independent application state |
-| 7 | [Appearance](07_simple_appearance/main.odin) | Direct colors, panels, borders, rounded surfaces, and fixed-size boxes |
-| 8 | [Control Gallery](08_control_gallery/README.md) | The complete public surface: controls and validation, virtualized collections, tabs, drag reorder, split/Grid layout, positioned text, surfaces, overlays, menus, notices, motion, and themes |
-| 9 | [Retained Motion](09_retained_motion/main.odin) | Native per-window demand scheduling, paint-only analytic translation, and opt-in layout continuity |
-| 10 | [Live Theme](10_live_theme/main.odin) | Compiled theme loading, validation, and live replacement |
-| 11 | [Third-Party Component](11_third_party_component/main.odin) | A reusable public-API compound control with a typed theme contract, unusual per-instance styling, adaptive focus identity, accessible Button behavior, and interruptible motion |
-| 12 | [Custom Segmented Control](12_custom_segmented_control/main.odin) | A third-party control that owns its complete visual presentation while public Button owners provide hit testing, focus, semantics, and activation |
-| 13 | [Surface Gradients](13_surface_gradients/main.odin) | Theme-resolved horizontal and vertical two-stop semantic surface fills with rounded geometry and clipping |
-| 14 | [Shape Primitives](14_shape_primitives/main.odin) | Bounded circle, arc, and cubic Bezier surfaces plus opt-in circular Button hit geometry |
-| 15 | [Host-Owned SDL_GPU](15_host_owned_sdl_gpu/main.odin) | A host owning the SDL window, device, command buffer, target, and event loop while Alicorn supplies retained UI and the SDL_GPU presenter |
-| 15* | [WebGPU Feasibility](15_webgpu_feasibility/main.odin) | The opt-in shared WebGPU fixture: offscreen readback, compositor slices, effects, and device-loss probes |
-| 16 | [Native WebGPU UI](16_native_webgpu_ui/main.odin) | Opt-in `webgpu.run` (`alicorn:ui/webgpu`) using SDL3 input and the shared Hosted_Runtime/WebGPU surface presenter, with an app-owned wake callback probe |
-| 17 | [Browser WebGPU UI](17_browser_webgpu_ui/main.odin) | `ui.run` on `js_wasm32` with async WebGPU bootstrap, browser input, and demand-driven frames |
-| 18 | [Composable Select Parts](18_composable_select_parts/main.odin) | A copyable userland Select: custom trigger/row parts, semantic List_Box groups, virtual reveal, modal keyboard/type-ahead input, focus restoration, and an application-owned pinned Recent group |
-| 19 | [Timeline Lab](19_timeline_lab/main.odin) | Native scroll feel across a 100,000-row virtual list, horizontal waveform, nested controls, and pannable 2D session map; optional buffered trace; SDL_GPU and WebGPU |
-| 19 | [Browser AliKit Showcase](19_browser_alikit_showcase/README.md) | Real AliKit selection, progress, notice, and dialog packages on the shared native/browser WebGPU renderer |
-| 20 | [Recording Review](20_responsive_overlays/README.md) | Responsive fit-content panels, clipped scrolling, accessible application menus and confirmation dialogs |
-| 21 | [Portable Lifetime](21_portable_lifetime/README.md) | Application-owned resources and asynchronous completion across native and browser hosts |
-| 22 | [State and Reuse](22_state_and_reuse/README.md) | How the screen follows state, what a click costs, and a deliberate stale value that is reported with its source line |
+1. [Hello](01_hello/main.odin) keeps a counter in an ordinary struct.
+2. [Form](02_form/main.odin) binds fields directly to your data.
+3. [State and Reuse](22_state_and_reuse/README.md) measures one click and diagnoses a stale summary.
+4. [Appearance](07_simple_appearance/main.odin) changes the look of a panel.
+5. [Recording Review](20_responsive_overlays/README.md) keeps actions reachable in a small window and restores focus after confirmation.
+6. [Inspector](05_inspector/main.odin) connects an interaction to the work it caused.
+7. [Async List](03_async_list/main.odin) adopts worker results and displays a large collection.
+8. [Secondary Windows](06_secondary_windows/main.odin) gives each window independent state.
 
-Run a lesson from the repository root. The runner resolves Odin and native
-linker dependencies, builds the selected program, and launches it:
+For a small app to copy, try the [checklist](../docs/idiomatic-alicorn.md).
+Use the [Control Gallery](08_control_gallery/README.md) to compare treatments,
+study how controls work together and exercise the public API.
 
-```sh
-./tools/run_example.sh 01_hello
-./tools/run_example.sh 05_inspector --inspector
-./tools/run_example.sh 08_control_gallery
-./tools/run_example.sh 11_third_party_component
-./tools/run_example.sh 12_custom_segmented_control
-./tools/run_example.sh 13_surface_gradients
-./tools/run_example.sh 14_shape_primitives
-./tools/run_example.sh 18_composable_select_parts
-./tools/run_example.sh 19_timeline_lab --renderer=sdl_gpu
-./tools/run_example.sh 19_timeline_lab --renderer=webgpu
-./tools/run_example.sh 19_browser_alikit_showcase
-./tools/run_example.sh 20_responsive_overlays --large-text
-./tools/run_example.sh 21_portable_lifetime
-./tools/run_example.sh 22_state_and_reuse
-```
+## Launch a specific example
+
+Run from the full checkout. The scripts start the app in its package directory.
+For PowerShell use `./tools/run.ps1`, replace `--webgpu` with `-WebGPU` and
+`--alikit-root` with `-AliKitRoot`. Pass application arguments with `-AppArgs`.
 
 ```powershell
-.\tools\run_example.ps1 -Example 01_hello
-.\tools\run_example.ps1 -Example 05_inspector -AppArgs @('--inspector')
-.\tools\run_example.ps1 -Example 08_control_gallery
-.\tools\run_example.ps1 -Example 11_third_party_component
-.\tools\run_example.ps1 -Example 12_custom_segmented_control
-.\tools\run_example.ps1 -Example 13_surface_gradients
-.\tools\run_example.ps1 -Example 14_shape_primitives
-.\tools\run_example.ps1 -Example 18_composable_select_parts
-.\tools\run_example.ps1 -Example 19_timeline_lab -AppArgs @('--renderer=webgpu')
-.\tools\run_example.ps1 -Example 19_browser_alikit_showcase
-.\tools\run_example.ps1 -Example 20_responsive_overlays -AppArgs @('--large-text')
-.\tools\run_example.ps1 -Example 21_portable_lifetime
-.\tools\run_example.ps1 -Example 22_state_and_reuse
+./tools/run.ps1 examples/05_inspector -AppArgs @('--inspector')
+./tools/run.ps1 examples/10_live_theme -AppArgs @('--live-theme', 'theme.json')
+./tools/run.ps1 examples/16_native_webgpu_ui -WebGPU
 ```
 
-Use `--odin PATH` on the shell runner or `-Odin PATH` on PowerShell to select
-an Odin executable explicitly. Add `--speed` or `-Speed` for an optimized
-build. Program arguments follow the example name on the shell runner and use
-`-AppArgs` on PowerShell.
+Prepare [AliKit](08_control_gallery/README.md) for the Gallery and AliKit
+Showcase. Native WebGPU examples, including Timeline Lab with either renderer,
+need the [WebGPU toolchain](../dependencies/webgpu-toolchain.md).
+The browser versions have their own build and serve instructions.
+
+| ID | Example | What it teaches | From the checkout root (shell) |
+|---|---|---|---|
+| 1 | [Hello](01_hello/main.odin) | Typed `ui.run`, app-owned state, text, and a button | `./tools/run.sh examples/01_hello` |
+| 2 | [Form](02_form/main.odin) | One-package controls, managed text buffers, accessible labels, and app-owned values | `./tools/run.sh examples/02_form` |
+| 3 | [Async List](03_async_list/main.odin) | Typed `ui.run` lifecycle, app-owned worker/page storage, incremental wake adoption, `ui.key_scope`, scoped virtualization, and true idle | `./tools/run.sh examples/03_async_list` |
+| 4 | [Custom Surface](04_custom_surface/main.odin) | Retained GPU geometry inside a clipped UI panel; resize and DPI-aware updates | `./tools/run.sh examples/04_custom_surface` |
+| 5 | [Inspector](05_inspector/main.odin) | Retained tree, focus, semantic actions, and invalidation causes | `./tools/run.sh examples/05_inspector -- --inspector` |
+| 6 | [Secondary Windows](06_secondary_windows/main.odin) | Opening and closing a tool window with independent application state | `./tools/run.sh examples/06_secondary_windows` |
+| 7 | [Appearance](07_simple_appearance/main.odin) | Direct colors, panels, borders, rounded surfaces, and fixed-size boxes | `./tools/run.sh examples/07_simple_appearance` |
+| 8 | [Control Gallery](08_control_gallery/README.md) | The complete public surface: controls and validation, virtualized collections, tabs, drag reorder, split/Grid layout, positioned text, surfaces, overlays, menus, notices, motion, and themes | `./tools/run.sh examples/08_control_gallery` |
+| 9 | [Retained Motion](09_retained_motion/main.odin) | Native per-window demand scheduling, paint-only analytic translation, and opt-in layout continuity | `./tools/run.sh examples/09_retained_motion` |
+| 10 | [Live Theme](10_live_theme/main.odin) | Compiled theme loading, validation, and live replacement | `./tools/run.sh examples/10_live_theme -- --live-theme theme.json` |
+| 11 | [Third-Party Component](11_third_party_component/main.odin) | A reusable public-API compound control with a typed theme contract, unusual per-instance styling, adaptive focus identity, accessible Button behavior, and interruptible motion | `./tools/run.sh examples/11_third_party_component` |
+| 12 | [Custom Segmented Control](12_custom_segmented_control/main.odin) | A third-party control that owns its complete visual presentation while public Button owners provide hit testing, focus, semantics, and activation | `./tools/run.sh examples/12_custom_segmented_control` |
+| 13 | [Surface Gradients](13_surface_gradients/main.odin) | Theme-resolved horizontal and vertical two-stop semantic surface fills with rounded geometry and clipping | `./tools/run.sh examples/13_surface_gradients` |
+| 14 | [Shape Primitives](14_shape_primitives/main.odin) | Bounded circle, arc, and cubic Bezier surfaces plus opt-in circular Button hit geometry | `./tools/run.sh examples/14_shape_primitives` |
+| 15 | [Host-Owned SDL_GPU](15_host_owned_sdl_gpu/main.odin) | A host owning the SDL window, device, command buffer, target, and event loop while Alicorn supplies retained UI and the SDL_GPU presenter | `./tools/run.sh examples/15_host_owned_sdl_gpu` |
+| 15* | [WebGPU Feasibility](15_webgpu_feasibility/main.odin) | The opt-in shared WebGPU fixture: offscreen readback, compositor slices, effects, and device-loss probes | `./tools/run.sh examples/15_webgpu_feasibility` |
+| 16 | [Native WebGPU UI](16_native_webgpu_ui/main.odin) | Opt-in `webgpu.run` (`alicorn:ui/webgpu`) using SDL3 input and the shared Hosted_Runtime/WebGPU surface presenter, with an app-owned wake callback probe | `./tools/run.sh examples/16_native_webgpu_ui --webgpu` |
+| 17 | [Browser WebGPU UI](17_browser_webgpu_ui/main.odin) | `ui.run` on `js_wasm32` with async WebGPU bootstrap, browser input, and demand-driven frames | [Build and serve](17_browser_webgpu_ui/README.md) |
+| 18 | [Composable Select Parts](18_composable_select_parts/main.odin) | A copyable userland Select: custom trigger/row parts, semantic List_Box groups, virtual reveal, modal keyboard/type-ahead input, focus restoration, and an application-owned pinned Recent group | `./tools/run.sh examples/18_composable_select_parts` |
+| 19 | [Timeline Lab](19_timeline_lab/main.odin) | Native scroll feel across a 100,000-row virtual list, horizontal waveform, nested controls, and pannable 2D session map; optional buffered trace; SDL_GPU and WebGPU | `./tools/run.sh examples/19_timeline_lab --webgpu` |
+| 19 | [Browser AliKit Showcase](19_browser_alikit_showcase/README.md) | Real AliKit selection, progress, notice, and dialog packages on the shared native/browser WebGPU renderer | `./tools/run.sh examples/19_browser_alikit_showcase --webgpu --alikit-root .deps/alicorn-kit` |
+| 20 | [Recording Review](20_responsive_overlays/README.md) | Responsive fit-content panels, clipped scrolling, accessible application menus and confirmation dialogs | `./tools/run.sh examples/20_responsive_overlays` |
+| 21 | [Portable Lifetime](21_portable_lifetime/README.md) | Application-owned resources and asynchronous completion across native and browser hosts | `./tools/run.sh examples/21_portable_lifetime` |
+| 22 | [State and Reuse](22_state_and_reuse/README.md) | How the screen follows state, what a click costs, and a deliberate stale value that is reported with its source line | `./tools/run.sh examples/22_state_and_reuse` |
 
 ## What the lessons have in common
 
@@ -99,18 +84,24 @@ in 09). The guide has the
    latest prefix, and the host describes the list once afterward. Wakes can coalesce, and the host
    returns to event wait after the worker completes. Pass `--smoke` to check
    completion and bounded post-load descriptions
-   (`./tools/run_example.sh 03_async_list --smoke`).
+   (`./tools/run.sh examples/03_async_list -- --smoke`).
 4. In `04_custom_surface`, change the waveform function or segment count. The
    application description stays idle while scheduled callbacks update the
    retained surface geometry.
 5. In `05_inspector`, press **F9**, choose Tree, Focus, Work, and Causes, then
    press **P** and click an app control to pick it without activating it.
-   **Escape** closes the inspector. To keep it open while triggering the
+   Note the button identity in Tree. Press **Escape**, activate **Activate and
+   record a cause**, then reopen with **F9**. Compare Work and Causes with the
+   action count. The button should keep its identity. To keep it open while triggering the
    intentional duplicate-key diagnostic, run:
 
    ```sh
-   ./tools/run_example.sh 05_inspector --inspector-open --identity-error
+   ./tools/run.sh examples/05_inspector -- --inspector-open --identity-error
    ```
+
+   In the diagnostic, find both calls to `emit_intentional_duplicate`.
+   Both labels get the same key. Give each declaration a distinct stable ID
+   and run with the same flags again. The collision should disappear.
 
 6. In `06_secondary_windows`, open and close a child window, then compare its
    counter and lifecycle with the main window. The tool window is opened with
@@ -186,7 +177,7 @@ in 09). The guide has the
 
 `15_webgpu_feasibility`, `16_native_webgpu_ui`, `17_browser_webgpu_ui`, and
 `19_browser_alikit_showcase` use the WebGPU renderer. (`15_host_owned_sdl_gpu`
-is the SDL_GPU host-owned presentation lesson.) These examples are opt-in and
+is the SDL_GPU host-owned presentation lesson.) The native WebGPU builds
 need the pinned wgpu-native `v29.0.1.1` runtime described
 in [`webgpu-toolchain.md`](../dependencies/webgpu-toolchain.md).
 Build them with `tools/build_examples.ps1` or `tools/build_examples.sh`, which
@@ -248,9 +239,9 @@ The starter and Control Gallery also have older dedicated runners:
 ```
 
 The `widget_gallery` runner name is retained for compatibility; it launches
-the Control Gallery. `tools/run_example` is the recommended path for any
-numbered lesson because it supplies the `alicorn:ui` collection and platform
-linker settings automatically.
+the Control Gallery. For individual lessons, use the
+[launch table](#launch-a-specific-example). The older numbered runner accepts
+only a subset of these directories.
 
 For application-owned session files, see the headless
 [durable restoration fixture](../tests/fixtures/durable_restoration/main.odin)

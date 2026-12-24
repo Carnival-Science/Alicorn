@@ -12,7 +12,7 @@ is not a promise that Alicorn is the best GUI approach in general.
 application-owned data
         │ a handler or worker result changes it
         ▼
-the host requests one description
+the host schedules a description when needed
         │ only after something happened
         ▼
 ordinary Odin UI description
@@ -26,7 +26,7 @@ native host presents; when idle, it waits for input or a deadline
 
 The application owns domain state and changes it with ordinary assignments.
 Alicorn does not watch Odin memory. `ui.run` describes the interface again after
-the events that can change state, and compares the result with what it retained.
+a consumed control action and compares the result with what it retained.
 It keeps the UI state and derived
 products needed to preserve focus, scroll, geometry, shaping, paint, and
 bounded GPU resources. The native SDL3 host owns the window, input pump,
@@ -48,9 +48,10 @@ if ui.button(ctx, "Save") {
 ```
 
 That is the whole update. The text above the button is correct too, because
-`ui.run` describes once more after a control was used. The same holds for key
-handlers, menu commands, worker results, dialogs and timers. A button result is
-an event, not storage owned by the button.
+`ui.run` describes once more after a control was used. With the default policies, handled keys,
+menu commands, worker results adopted in `on_wake`, dialog results and
+`on_scheduled_wake` also trigger updates. If `on_tick` changes displayed
+state, request the update explicitly.
 
 A few places still ask for an update themselves, such as drag callbacks and
 after-frame work. The guide [lists them

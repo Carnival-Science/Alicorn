@@ -2,46 +2,59 @@
 
 **Direct to write. Retained to run.**
 
-Describe interfaces with ordinary Odin code. Change your application state in
+Describe interfaces with ordinary [Odin](https://odin-lang.org/) code. Change your application state in
 response to input. Alicorn updates the interface, reuses unchanged work, and
 helps you find mistakes when the screen no longer matches your data.
+
+This guide follows development on `master`. Using [v0.2.6](https://github.com/Carnival-Science/Alicorn/releases/tag/v0.2.6)?
+Follow the [v0.2.6 guide](https://github.com/Carnival-Science/Alicorn/blob/v0.2.6/docs/getting-started.md).
+State and Reuse and the stale description check came after that release.
+
+## Getting started
+
+[Run the counter](docs/getting-started.md) and click **Count: 0**.
+Here is the entire native application.
+
+```odin
+package main
+
+import "core:fmt"
+import ui "alicorn:ui"
+
+App :: struct {
+	count: int,
+}
+
+render :: proc(app: ^App, ctx: ^ui.UI) {
+	if ui.column(ctx, padding=24, gap=12) {
+		ui.text(ctx, "Hello, Alicorn", size=24)
+		if ui.button(ctx, fmt.tprintf("Count: %d", app.count)) {
+			app.count += 1
+		}
+	}
+}
+
+main :: proc() {
+	app := App{}
+	ui.run(&app, render, title="Alicorn starter", width=720, height=480)
+}
+```
+
+`App` owns the count. Alicorn remembers the button as its label changes.
+[See the click test](examples/01_hello/main_test.odin) or
+[learn how to structure a larger application](docs/idiomatic-alicorn.md).
 
 <p align="center">
   <a href="examples/08_control_gallery/media/control-gallery-showcase.mp4"><img src="examples/08_control_gallery/media/control-gallery-preview.gif" alt="The Alicorn Control Gallery recorded from its native window: a signal workbench with a scrubbable waveform, rotary knobs, and level meters; a settings page; a confirmation dialog; three live treatment cards that follow one shared knob value; the whole application switching between its Ember, Paper, and Hardware treatments; and the same build in a narrow window." width="100%" /></a>
 </p>
 
-<p align="center">
-  <b><a href="examples/08_control_gallery/media/control-gallery-showcase.mp4">Watch the native showcase · 30 seconds</a></b><br />
-  <sub>The <a href="examples/08_control_gallery/README.md">Control Gallery</a>, recorded from its real native window (SDL_GPU on Direct3D 12) with ordinary mouse and keyboard input. The narrow-window take is centred on a padded frame and appended to the wide take; the <a href="examples/08_control_gallery/media/showcase-manifest.md">capture manifest</a> records the revision and commands.</sub>
-</p>
-
-<p align="center">
-  <a href="docs/getting-started.md">Getting Started</a> ·
-  <a href="https://alicorn.carnival.science/">Documentation</a> ·
-  <a href="CHANGELOG.md">Changelog</a> ·
-  <a href="https://github.com/Carnival-Science/Alicorn/releases/tag/v0.2.6">Latest release · v0.2.6</a>
-</p>
-
-An experimental GUI runtime for [Odin](https://odin-lang.org/). Native-first,
-open source.
-
-## Getting started
-
-[Run the counter](docs/getting-started.md) and click **Count: 0**.
-You own the count. Alicorn remembers the button as its label changes.
-
-```odin
-if ui.button(ctx, fmt.tprintf("Count: %d", app.count)) {
-	app.count += 1
-}
-```
-
-See the [complete app](examples/01_hello/main.odin) and
-[the test that clicks it](examples/01_hello/main_test.odin).
+[Watch the 30-second showcase](examples/08_control_gallery/media/control-gallery-showcase.mp4) ·
+[Explore the Control Gallery](examples/08_control_gallery/README.md) ·
+[Documentation](https://alicorn.carnival.science/) · [Changelog](CHANGELOG.md)
 
 ## How it works
 
-Every snippet and number here comes from one small program,
+Every snippet and number in this section comes from one small program,
 [State and Reuse](examples/22_state_and_reuse/README.md), and
 [its tests](examples/22_state_and_reuse/main_test.odin).
 
@@ -55,9 +68,10 @@ if ui.button(ctx, label, width=100, height=26) {
 }
 ```
 
-**Unchanged work is reused.** Opening the window shapes 50 pieces of text and
-lays out its whole tree. Muting one of 24 tracks shapes 2 and lays out nothing.
-A settled window does no work. The program has no caching code.
+**Unchanged work is reused.** In the [reproducible TestUI run](examples/22_state_and_reuse/README.md#unchanged-work-is-reused),
+opening the window took 50 text shaping requests and 153 layout visits.
+Muting one of 24 tracks took two shaping requests and zero layout visits.
+Once settled, the next idle turn skipped description, layout and paint.
 
 **Mistakes name their line.** You can cache an expensive subtree yourself with a
 region and a revision. Forget to advance the revision and the screen keeps old
@@ -102,7 +116,7 @@ your own code. See its [component catalog](https://github.com/samanshaiza004/ali
 Also available, each documented separately:
 
 - An opt-in **WebGPU renderer** for native SDL3 hosts, and the renderer for
-  Chromium-family browsers. SDL_GPU is the native default in v0.2.5. v0.3.0 is
+  Chromium-family browsers. SDL_GPU is the default native renderer. v0.3.0 is
   planned to use only WebGPU, so please
   [try it in your application](docs/webgpu-migration.md#try-webgpu).
 - Optional **color emoji** through `alicorn:emoji`; applications that don't
@@ -148,9 +162,8 @@ workload shapes inform Alicorn's performance work; see the
 
 ## Documentation
 
-Application developers can start from the reduced
-[consumer source archive](docs/consumer.md) and
-[consumer-first Getting Started](docs/getting-started.md). Contributors should
+[Try Hello](docs/getting-started.md), follow the [learning path](examples/README.md#learning-path),
+or use the [consumer source archive](docs/consumer.md) in your own application. Contributors should
 use the [Development guide](docs/development.md) and
 [documentation index](docs/README.md). The published site is
 <https://alicorn.carnival.science/>.

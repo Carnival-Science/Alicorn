@@ -5,13 +5,15 @@ the archive and run the [counter](../examples/01_hello/main.odin) and
 [its test](../examples/01_hello/main_test.odin). The commands below assume
 Alicorn is in `vendor/alicorn` under your application directory.
 
+Read [Idiomatic Alicorn](idiomatic-alicorn.md) for everyday authoring patterns.
+
 For supported entry points and upgrades, see the [API compatibility policy](api-compatibility.md)
 and [v0.2.5 migration notes](migrations/v0.2.5.md). `CONSUMER-DISTRIBUTION.json`
 records the source revision and SHA-256 of each packaged file.
 
 ## Install host prerequisites
 
-See [platform requirements](getting-started.md#1-install-the-prerequisites).
+See [platform requirements](getting-started.md#install-the-prerequisites).
 The first native build checks out the `odin-accesskit` revision in
 `dependencies/odin-accesskit.json`.
 

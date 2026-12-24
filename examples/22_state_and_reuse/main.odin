@@ -41,6 +41,7 @@ summary :: proc(app: ^App, ctx: ^ui.UI) {
 }
 
 track_row :: proc(ctx: ^ui.UI, index: int, muted: ^bool) {
+	// Tracks never move here. For sortable rows, use the track ID instead.
 	if ui.key_scope(ctx, u64(index+1)) {
 		if ui.row(ctx, height=30, gap=10, align=.Center) {
 			ui.text(ctx, fmt.tprintf("Track %02d", index+1), style=ui.layout_style(.Row, grow=1))

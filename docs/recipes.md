@@ -1,6 +1,7 @@
 # Component recipes
 
-These recipes are compact, working excerpts from the
+Start with the [checklist](idiomatic-alicorn.md) for a complete small program.
+Most recipes below adapt code from the
 [Control Gallery](../examples/08_control_gallery/main.odin). The gallery is the
 runnable source of truth: each recipe names the file and section that implements
 it end to end. Use the [API reference](reference.md) for every parameter and
@@ -139,36 +140,42 @@ Source: `controls.odin`. Reference:
 
 ## A virtualized list with selection
 
-Emit only `[list.first, list.last)`. Every row must occupy exactly
-`row_height`; keys follow data identity, not the current position.
+For a short list, loop over records and use the same button shown below.
+For a large list, keep the records and selection in your application.
 
 ```odin
-selected: int
-
-if list, ok := ui.virtual_list(
-	ctx, 500, 28,
-	key="records",
-	height=260,
-	grow=0,
-	label="500 stable records",
-	focusable=true,
-); ok {
-	for position in list.first..<list.last {
-		if ui.button(
-			ctx,
-			fmt.tprintf("Record %03d", position+1),
-			key=ui.key_u64(u64(position+1)),
-			style=ui.layout_style(.Row, height=28),
-			state=alicorn.Button_State{selected=position == app.selected},
-			content_style=alicorn.button_content_style(.Start, .Center, padding_x=10),
-		) {
-			app.selected = position
-		}
-	}
+Record :: struct { id: u64, title: string }
+App :: struct {
+    records: []Record,
+    selected_id: u64, // Zero means no selection. Assign unique nonzero IDs.
 }
 ```
 
-Source: `collections.odin`. Reference:
+Use the position only to fetch a record. Sorting changes its position while
+its key and selection follow the ID. Describe exactly the requested range
+and keep every row at the declared height.
+
+```odin
+if list, ok := ui.virtual_list(
+    ctx, len(app.records), 28, key="records", height=260, grow=0,
+    label="Records", focusable=true,
+); ok {
+    for position in list.first..<list.last {
+        record := app.records[position]
+        if ui.button(ctx, record.title, key=ui.key_u64(record.id), height=28,
+            state=alicorn.Button_State{selected=record.id == app.selected_id}) {
+            app.selected_id = record.id
+        }
+    }
+}
+```
+
+Use `focusable=true` when the viewport needs its own keyboard scrolling stop.
+If the items already handle all navigation and reveal, use `focusable=false`
+to avoid an extra Tab stop. Check that keyboard users can still reach rows
+outside the initial viewport.
+
+Adapted from `collections.odin`. Reference:
 [collections and panes](reference.md#collections-and-panes),
 [semantic focus in virtualized views](reference.md#semantic-focus-in-virtualized-views).
 

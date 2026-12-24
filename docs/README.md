@@ -4,20 +4,19 @@ The published site is <https://alicorn.carnival.science/>. It is maintained in
 [alicorn-website](https://github.com/Carnival-Science/alicorn-website), with
 component pages synced from AliKit at a pinned revision.
 
-The current release is [v0.2.6](../CHANGELOG.md#026---2026-12-14). Read the
-[v0.2.5 upgrade notes](migrations/v0.2.5.md) before moving from v0.2.4. `master` may be
-ahead of the release.
+These pages follow `master`. For the released API, use the
+[v0.2.6 documentation](https://github.com/Carnival-Science/Alicorn/tree/v0.2.6/docs).
+Read the [v0.2.5 upgrade notes](migrations/v0.2.5.md) before moving from v0.2.4.
 
 ## Build an application
 
-Read these in order.
+1. [Getting Started](getting-started.md) — run, test and change a counter.
+2. [Idiomatic Alicorn](idiomatic-alicorn.md) — build a checklist with stable task IDs.
+3. [Learning path](../examples/README.md#learning-path) — pick the next runnable lesson.
 
-1. [Getting Started](getting-started.md) — install Odin, vendor Alicorn, build and
-   test a first application.
-2. [Application guide](guide.md) — from basic controls to native integration.
-3. [Layout guide](layout.md) — choose a layout tool by the problem.
-4. [Recipes](recipes.md) — copyable patterns, each with complete source.
-5. [Examples](../examples/README.md) — runnable lessons.
+Use the [application guide](guide.md) for larger programs, the
+[layout guide](layout.md) for sizing and positioning, and the
+[recipes](recipes.md) for individual controls.
 
 Keep these at hand:
 

@@ -3,32 +3,76 @@
 Build a window with a button that counts clicks. Then run the same interface
 without a window and check that three clicks produce **Count: 3**.
 
-## 1. Install the prerequisites
+Need Odin or SDL3? See [prerequisites](#install-the-prerequisites).
+Already have a consumer archive? [Start an independent project](#start-an-independent-project)
+using the guide in that archive. For [v0.2.6](https://github.com/Carnival-Science/Alicorn/blob/v0.2.6/docs/getting-started.md),
+use the release instructions. The walkthrough below follows `master`.
 
-Install the complete Odin distribution from the
-[official Odin installation guide](https://odin-lang.org/docs/install/). Keep
-`odin` with its `base`, `core`, and `vendor` directories. Alicorn currently
-targets Odin `dev-2026-12`. Check the selected compiler with `odin version`
-and its SDK root with `odin root`; the root must contain `base/`, `core/`, and
-`vendor/`. If multiple Odin copies are installed, set `ALICORN_ODIN` to the
-intended executable and `ODIN_ROOT` to that installation's root before using
-the helper scripts. They report an actionable install/PATH message if no Odin
-executable is found.
+## Run the counter
 
-Install Git and the tools for your platform. The shell scripts use curl and unzip.
+The first build needs network access for AccessKit. In a terminal, clone
+Alicorn and enter the checkout. Skip these two commands if you are already there.
 
-- **Windows:** MSVC and a Windows SDK, plus the Odin SDL3 vendor runtime.
-- **macOS:** Xcode Command Line Tools and SDL3 3.4.20, for example
-  `brew install sdl3`.
-- **Linux:** SDL3 development files, Fontconfig, Vulkan and Wayland development
-  files for your session, `pkg-config`, and a C compiler. Native Linux
-  acceptance is narrower than Windows and macOS.
+```sh
+git clone https://github.com/Carnival-Science/Alicorn.git
+cd Alicorn
+```
 
-The default native renderer is SDL_GPU. WebGPU, emoji, and AliKit are optional.
-The first native build downloads the pinned AccessKit artifact and binding;
-subsequent builds use the verified local cache and can run offline.
+Run the first command for your platform. Click three times, check **Count: 3**,
+then close the window and run the second command.
 
-## 2. Obtain the source
+**macOS or Linux**
+
+```sh
+./tools/run.sh examples/01_hello
+./tools/test.sh examples/01_hello
+```
+
+**Windows PowerShell**
+
+```powershell
+./tools/run.ps1 examples/01_hello
+./tools/test.ps1 examples/01_hello
+```
+
+## Understand the program
+
+Open [main.odin](../examples/01_hello/main.odin).
+
+- `App` owns the count.
+- `render` describes the column. When the button returns true, the handler
+  increments the count. The call site identifies this button even as its label changes.
+- `ui.run` manages the window, input and rendering. It describes the interface
+  again after activation. See [when the interface updates](guide.md#when-the-interface-updates).
+
+[The click test](../examples/01_hello/main_test.odin) checks the count and
+button identity. [The small-window test](../examples/01_hello/visible_text_test.odin)
+checks that **Count: 1** is readable at 430 × 540. An accessible name can
+still be correct when the text is clipped. Use `testui.expect_visible_text`
+at your smallest window and with enlarged text.
+
+## Change something
+
+In the same column, immediately after the count button, add a second button.
+
+```odin
+if ui.button(ctx, "Reset") {
+    app.count = 0
+}
+```
+
+Run Hello again. Increment twice, choose **Reset** and check that the earlier
+button reads **Count: 0**. Try Tab and Space as well.
+
+Try changing `app.count += 1` to `app.count += 2` and rerun the test.
+It should fail on the first click. Change it back and check that it passes.
+
+Read [Idiomatic Alicorn](idiomatic-alicorn.md) for the next few decisions.
+
+## Start an independent project
+
+Leave the checkout and create a new project directory. The copy step below starts from the original Hello files. To keep Reset,
+copy your edited files instead.
 
 Start in an empty application directory. Both options put Alicorn in
 `vendor/alicorn`. Run the commands from the application directory.
@@ -54,7 +98,7 @@ archive predates bundled Hello tests. For that release, save both Odin
 blocks from [its guide](https://github.com/Carnival-Science/Alicorn/blob/v0.2.5/docs/getting-started.md)
 before running the test command. Skip the copy step below for that release.
 
-Replace `<revision>` with the revision in the filename. Verify the checksum
+Replace every `<revision>` (including the angle brackets) with the revision in the filename. Verify the checksum
 before extracting. On macOS:
 
 ```sh
@@ -77,8 +121,6 @@ New-Item -ItemType Directory -Force .\vendor | Out-Null
 tar -xzf .\alicorn-consumer-source-<revision>.tar.gz -C .\vendor
 ```
 
-## 3. Run the counter
-
 Copy [the app](../examples/01_hello/main.odin) and its tests into your application directory.
 Click the button three times. When it reads **Count: 3**, close the window
 to run the tests.
@@ -99,30 +141,13 @@ Copy-Item ./vendor/alicorn/examples/01_hello/*.odin .
 ./vendor/alicorn/tools/test.ps1 .
 ```
 
-[The click test](../examples/01_hello/main_test.odin) checks the count and
-button identity. [The small-window test](../examples/01_hello/visible_text_test.odin)
-checks that **Count: 1** is readable at 430 × 540. An accessible name can
-still be correct when the text is clipped. Use `testui.expect_visible_text`
-at your smallest window and with enlarged text.
-
-Open `main.odin`. The count lives in `App`. When the button returns true,
-`render` increments the count. The button stays at the same call site even
-as its label changes. [Repeated items need stable keys](guide.md#give-repeated-data-stable-identity).
-
-Nothing in `main.odin` asks for an update. `ui.run` describes the interface again
-after a control was used, a key was handled or a worker reported back. The guide
-lists [the few places that must ask](guide.md#when-the-interface-updates).
-
-Try changing `app.count += 1` to `app.count += 2` and rerun the test.
-It should fail on the first click. Change it back and check that it passes.
-
 For release builds, compiler options and packaging, see the
 [consumer guide](consumer.md#build-an-external-application).
 
-## 4. Grow the application
+## Grow the application
 
-Take these in order. Each row links to a complete program that uses public
-packages only.
+Choose a task below or follow the [eight-example learning path](../examples/README.md#learning-path)
+in the full checkout.
 
 | When you need | Do this | Complete example |
 | --- | --- | --- |
@@ -148,6 +173,31 @@ asks for them.
 
 Then continue with [component recipes](recipes.md), the
 [layout guide](layout.md), and the [public API reference](reference.md).
+
+## Install the prerequisites
+
+Install the complete Odin distribution from the
+[official Odin installation guide](https://odin-lang.org/docs/install/). Keep
+`odin` with its `base`, `core`, and `vendor` directories. Alicorn currently
+targets Odin `dev-2026-12`. Check the selected compiler with `odin version`
+and its SDK root with `odin root`; the root must contain `base/`, `core/`, and
+`vendor/`. If multiple Odin copies are installed, set `ALICORN_ODIN` to the
+intended executable and `ODIN_ROOT` to that installation's root before using
+the helper scripts. They report an actionable install/PATH message if no Odin
+executable is found.
+
+Install Git and the tools for your platform. The shell scripts use curl and unzip.
+
+- **Windows:** MSVC and a Windows SDK, plus the Odin SDL3 vendor runtime.
+- **macOS:** Xcode Command Line Tools and SDL3 3.4.20, for example
+  `brew install sdl3`.
+- **Linux:** SDL3 development files, Fontconfig, Vulkan and Wayland development
+  files for your session, `pkg-config`, and a C compiler. Native Linux
+  acceptance is narrower than Windows and macOS.
+
+The default native renderer is SDL_GPU. WebGPU, emoji, and AliKit are optional.
+The first native build downloads the pinned AccessKit artifact and binding;
+subsequent builds use the verified local cache and can run offline.
 
 ## Contributor setup
 

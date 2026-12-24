@@ -17,14 +17,28 @@ before the buttons.
 
 ## Unchanged work is reused
 
-The program contains no caching code. The test compares the work of opening the
-window with the work of one click:
+The normal path uses no application cache. To reproduce the table, run the
+test with reporting enabled from the Alicorn root.
+
+```sh
+./tools/test.sh examples/22_state_and_reuse -define:ALICORN_REPORT_REUSE=true
+```
+
+```powershell
+./tools/test.ps1 examples/22_state_and_reuse -OdinArgs @('-define:ALICORN_REPORT_REUSE=true')
+```
+
+TestUI opens a 560 × 560 interface and clicks **Mute 01** once. The test
+prints the work counters for those two turns, without the diagnostic pass
+used by the separate stale check. These are sample counts, independent of
+the relative shaping and layout assertions. They measure runtime work,
+excluding GPU presentation.
 
 | Work | Open | Mute one track |
 | --- | ---: | ---: |
-| Pieces of text shaped | 50 | 2 |
-| Nodes laid out | 153 | 0 |
-| Nodes painted | 77 | 3 |
+| Text shaping requests | 50 | 2 |
+| Layout node visits | 153 | 0 |
+| Paint node visits | 77 | 3 |
 
 `render` still runs from top to bottom after a click. Its results are compared
 with what Alicorn kept, and only the differences go further. When nothing

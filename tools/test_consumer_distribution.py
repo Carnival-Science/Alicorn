@@ -13,7 +13,6 @@ import subprocess
 import sys
 import tarfile
 import tempfile
-import textwrap
 import unittest
 from urllib.parse import unquote, urlsplit
 
@@ -65,6 +64,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             "docs/application-mutation-diagnostics.md",
             "docs/getting-started.md",
             "docs/recipes.md",
+            "docs/idiomatic-alicorn.md",
             "docs/assets/layout/grow-allocation.svg",
             "assets/fonts/emoji/Twemoji-17.0.3.ttf",
             "native/sdl_gpu/gradient_shaders.odin",
@@ -228,7 +228,10 @@ class ConsumerSelectionTests(unittest.TestCase):
         readme = (root / "README.md").read_text(encoding="utf-8")
         starter = (root / "examples/01_hello/main.odin").read_text(encoding="utf-8")
         excerpt = readme.split("```odin\n", 1)[1].split("```", 1)[0]
-        self.assertIn(textwrap.indent(excerpt, "\t\t"), starter)
+        # The README shows the whole application without the teaching comments.
+        self.assertEqual(excerpt.splitlines(), [
+            line for line in starter.splitlines() if not line.lstrip().startswith("//")
+        ])
         guide = (root / "docs/getting-started.md").read_text(encoding="utf-8")
         for suffix, copy in (("sh", "cp vendor"), ("ps1", "Copy-Item ./vendor")):
             start = guide.index(f"{copy}/alicorn/examples/01_hello/*.odin .")
