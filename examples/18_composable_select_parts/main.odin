@@ -104,7 +104,8 @@ build_compact_groups :: proc(app: ^App) {
 	}
 }
 
-initialize_app :: proc(app: ^App, rt: ^alicorn.Runtime) {
+initialize_app :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	registration := theme.theme_json_register(rt, string(THEME_JSON), THEME_PATH)
 	defer theme.theme_json_register_result_destroy(&registration)
 	app.theme_id = registration.theme_id
@@ -140,7 +141,7 @@ initialize_app :: proc(app: ^App, rt: ^alicorn.Runtime) {
 }
 
 initialize :: proc(state: rawptr, rt: ^alicorn.Runtime) {
-	initialize_app(cast(^App)state, rt)
+	initialize_app(cast(^App)state, ui.Application_Context(rt))
 }
 
 consume_pin_input :: proc(app: ^App, ctx: ^ui.UI) {
@@ -231,7 +232,8 @@ render_overlays :: proc(app: ^App, ctx: ^ui.UI) {
 	_ = parts.select_parts_overlay(ctx, "Workspace profile", &app.rich, app.rich_groups[:], app.rich_recipe, 202)
 }
 
-on_text_input :: proc(app: ^App, rt: ^alicorn.Runtime, owner: alicorn.Node_ID, event: alicorn.Hosted_Text_Input_Event) {
+on_text_input :: proc(app: ^App, window: ui.Application_Context, owner: alicorn.Node_ID, event: alicorn.Hosted_Text_Input_Event) {
+	rt := ui.runtime_of(window)
 	if event.kind != .Commit || len(event.text) == 0 { return }
 	if app.compact.open {
 		_ = parts.select_parts_text(rt, &app.compact, app.compact_groups[:], event.text)
@@ -242,10 +244,11 @@ on_text_input :: proc(app: ^App, rt: ^alicorn.Runtime, owner: alicorn.Node_ID, e
 
 on_text_key :: proc(
 	app: ^App,
-	rt: ^alicorn.Runtime,
+	window: ui.Application_Context,
 	owner: alicorn.Node_ID,
 	event: alicorn.Application_Text_Key_Event,
 ) -> bool {
+	rt := ui.runtime_of(window)
 	if app.compact.open {
 		return parts.select_parts_text_key(rt, &app.compact, app.compact_groups[:], event)
 	}
@@ -278,13 +281,11 @@ main :: proc() {
 	app_prepare(&app)
 	ui.run(
 		&app,
-		render_contents,
+		ui.Program(App){
+			render=render_contents, render_overlays=render_overlays, on_initialize=initialize_app, on_text_input=on_text_input, on_text_key=on_text_key,
+		},
 		title="Alicorn - Composable Select Parts",
 		width=1080,
 		height=560,
-		render_overlays=render_overlays,
-		on_initialize=initialize_app,
-		on_text_input=on_text_input,
-		on_text_key=on_text_key,
 	)
 }

@@ -105,7 +105,7 @@ in 09). The guide has the
 
 6. In `06_secondary_windows`, open and close a child window, then compare its
    counter and lifecycle with the main window. The tool window is opened with
-   `ui.window_open`, which takes the same callbacks as `ui.run`.
+   `ui.open_window`, which takes the same `ui.Program` as `ui.run`.
 7. In `07_simple_appearance`, change panel fill, border, or swatch colors.
 8. In `08_control_gallery`, tour six sections of the public API: foundations,
    controls, collections, layout and surfaces, overlays and commands, and motion

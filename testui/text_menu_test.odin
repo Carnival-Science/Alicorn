@@ -53,7 +53,7 @@ menu_open :: proc(t: ^testing.T, app: ^Edit_App, fake: ^Fake_Clipboard, value: s
 	app.value = strings.clone(value)
 	fake.contents = strings.clone("")
 	status: Status
-	handle, status = open(app, edit_render, on_text_change=edit_change, render_overlays=menu_overlays, on_pointer=menu_pointer)
+	handle, status = open_host(app, edit_render, on_text_change=edit_change, render_overlays=menu_overlays, on_pointer=menu_pointer)
 	if !testing.expect(t, status == .Ok) { return {}, false }
 	alicorn.text_field_clipboard_bind(handle.runtime,
 		{data=fake, read_text=fake_read, write_text=fake_write}, rawptr(app), fake_sink)

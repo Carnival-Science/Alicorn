@@ -113,7 +113,7 @@ template](#documentation-template-for-component-pages) encodes this list.
    `testui.expect_visible_text` for text the user must be able to read;
    `testui.expect_text` only proves that a string was published.
 
-   Open at least the interaction tests with `check_stale=true`. A component that
+   Interaction tests run with the stale description check on. A component that
    consumes input changes its state and returns a result; it does not call
    `invalidate_root`, because reading the input already [requests a
    description](guide.md#when-the-interface-updates). A component that changes

@@ -33,7 +33,7 @@ harness_test_text_changed :: proc(state: rawptr, _rt: ^alicorn.Runtime, change: 
 test_public_harness_drives_focus_text_and_physical_button_input :: proc(t: ^testing.T) {
 	app := Harness_Test_App{}
 	defer if len(app.name) > 0 { delete(app.name) }
-	h, status := open(&app, harness_test_render, width=240, height=120, on_text_change=harness_test_text_changed)
+	h, status := open_host(&app, harness_test_render, width=240, height=120, on_text_change=harness_test_text_changed)
 	if !testing.expect(t, status == .Ok, "headless application should open without a native window") { return }
 	defer close(&h)
 	testing.expect(t, strings.contains(last_turn_diagnostic(&h), "input=initialization"),
@@ -129,11 +129,11 @@ harness_test_full_build :: proc(
 @(test)
 test_public_harness_runs_full_application_build_callback :: proc(t: ^testing.T) {
 	app := Harness_Full_Build_App{}
-	_, empty_status := open(&app, width=240, height=120)
+	_, empty_status := open_host(&app, width=240, height=120)
 	testing.expect(t, empty_status == .Invalid_Application,
 		"open should reject an application with no render or full-build callback")
 
-	h, status := open(&app, width=240, height=120, scale=2,
+	h, status := open_host(&app, width=240, height=120, scale=2,
 		build_application=harness_test_full_build)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&h)) { return }
 	defer close(&h)
@@ -226,7 +226,7 @@ harness_modal_render_overlay :: proc(app: ^Harness_Modal_App, ui: ^alicorn.UI) {
 @(test)
 test_modal_overlay_blocks_background_pointer_and_keyboard_actions :: proc(t: ^testing.T) {
 	app := Harness_Modal_App{}
-	h, status := open(
+	h, status := open_host(
 		&app,
 		harness_modal_render,
 		width=320,
@@ -289,7 +289,7 @@ harness_time_pointer :: proc(state: rawptr, _rt: ^alicorn.Runtime, event: alicor
 @(test)
 test_virtual_time_is_explicit_and_shared_with_synthetic_pointer_events :: proc(t: ^testing.T) {
 	app := Harness_Time_App{}
-	h, status := open(&app, harness_time_render, width=160, height=80, on_pointer=harness_time_pointer)
+	h, status := open_host(&app, harness_time_render, width=160, height=80, on_pointer=harness_time_pointer)
 	if !testing.expect(t, status == .Ok) { return }
 	defer close(&h)
 	testing.expect(t, step(&h, Input{kind=.Time_Advance, delta_ns=50_000_000}) == .Ok,
@@ -453,7 +453,7 @@ harness_generic_text_key :: proc(
 @(test)
 test_generic_text_target_receives_commit_preedit_and_escape_cancel :: proc(t: ^testing.T) {
 	app := Harness_Generic_Text_App{}
-	h, status := open(
+	h, status := open_host(
 		&app,
 		harness_generic_text_render,
 		width=240,

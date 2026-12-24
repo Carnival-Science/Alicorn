@@ -84,7 +84,8 @@ check :: proc(state: ^App, label, actual, expected: string) {
 
 // Each step queues input; the next one, a few frames later, checks the
 // application's own value.
-advance :: proc(state: ^App, rt: ^alicorn.Runtime) {
+advance :: proc(state: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	node, found := alicorn.node_by_key(rt, ui.key_string("name"), .Text_Field)
 	if !found { return }
 	state.frames += 1
@@ -172,7 +173,15 @@ main :: proc() {
 	saved := sdl3.GetClipboardText()
 	previous := strings.clone_to_cstring(string(cstring(saved)))
 	sdl3.free(rawptr(saved))
-	ui.run(&app, render, title="Alicorn native text editing", width=700, height=420, on_after_frame=advance)
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_after_frame=advance,
+		},
+		title="Alicorn native text editing",
+		width=700,
+		height=420,
+	)
 	_ = sdl3.SetClipboardText(previous)
 	if app.failures != 0 || app.step < 20 { os.exit(1) }
 }

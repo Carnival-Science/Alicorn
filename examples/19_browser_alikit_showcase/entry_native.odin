@@ -3,6 +3,7 @@
 package main
 
 import "core:os"
+import ui "alicorn:ui"
 import webgpu "alicorn:ui/webgpu"
 
 main :: proc() {
@@ -20,8 +21,9 @@ main :: proc() {
 	}
 	webgpu.run(
 		&app,
-		render_content,
-		render_overlays=show_dialog,
+		ui.Program(App){
+			render=render_content, render_overlays=show_dialog,
+		},
 		title="AliKit · WebGPU showcase",
 		width=920,
 		height=720,

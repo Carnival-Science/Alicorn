@@ -104,8 +104,16 @@ done
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test examples/08_control_gallery "-collection:alicorn=$REPO_ROOT" \
 	"-collection:alikit=$ALIKIT_ROOT" "-out:$OUT_DIR/alicorn_gallery_tests"
+# testui's own tests count description passes exactly, and the stale check adds
+# one; the tests of the check turn it on per handle.
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
-	test testui "-collection:alicorn=$REPO_ROOT" -define:ALICORN_VERIFY_SKIPPED_FRAMES=true "-out:$OUT_DIR/alicorn_testui_tests"
+	test testui "-collection:alicorn=$REPO_ROOT" -define:ALICORN_VERIFY_SKIPPED_FRAMES=true -define:ALICORN_TESTUI_CHECK_STALE=false "-out:$OUT_DIR/alicorn_testui_tests"
+# The ideal consumer programs the application API is designed against. Each is a
+# complete program and its headless test.
+for program in tests/ideal/*; do
+	alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
+		test "$program" "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_ideal_$(basename "$program")_tests"
+done
 # Issue #305: the browser lifetime fixture source also builds natively, where
 # ui.run blocks and the portable shape stays valid (native positive control).
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \

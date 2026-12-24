@@ -40,7 +40,7 @@ host hooks, and tests are part of a working example.
 
 ## Keep the screen current
 
-- In a `ui.run`, `ui/webgpu.run`, browser `run` or `ui.window_open` application,
+- In a `ui.run`, `ui/webgpu.run`, browser `run` or `ui.open_window` application,
   change state where the event arrives and stop. Do not add `invalidate_root` or
   `ui.invalidate` after a control, a handled key, a command, a file drop,
   `on_wake`, a timer or a dialog. The host describes again.
@@ -96,7 +96,7 @@ host hooks, and tests are part of a working example.
    Alicorn and optional AliKit collections. Use the repository runner where it
    applies; never silently substitute a different compiler or checkout.
 2. Use `alicorn:testui` for deterministic input and semantic/layout checks.
-   Open with `check_stale=true`; `.Stale_Description` means old data stayed on
+   The stale check is on by default; `.Stale_Description` means old data stayed on
    screen, and `testui.stale_text(&h)` names the source line. Fix the missing
    request or revision; do not silence it with a blanket invalidation.
    `expect_text` proves a string was published, not that it can be read: use

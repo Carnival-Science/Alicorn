@@ -23,7 +23,6 @@ App :: struct {
 	cycle: int,
 	target_cycles: int,
 	runtime: ^alicorn.Runtime,
-	quit: alicorn.Hosted_Quit_Service,
 	baseline_printed: bool,
 	cycle_buffer: [32]byte,
 	tick_calls: int,
@@ -57,15 +56,13 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 	}
 }
 
-initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
+initialize :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	app.runtime = rt
 }
 
-on_services :: proc(app: ^App, services: ui.UI_Host_Services) {
-	app.quit = services.quit
-}
-
-on_tick :: proc(app: ^App, rt: ^alicorn.Runtime) {
+on_tick :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	app.tick_calls += 1
 	if !app.baseline_printed {
 		app.baseline_printed = true
@@ -73,7 +70,7 @@ on_tick :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	}
 	if app.cycle >= app.target_cycles {
 		probe_report("final", app)
-		ui.ui_quit_request(app.quit)
+		ui.quit(window)
 		return
 	}
 	app.cycle += 1
@@ -94,13 +91,12 @@ main :: proc() {
 	}
 	ui.run(
 		&app,
-		render,
+		ui.Program(App){
+			render=render, on_initialize=initialize, on_tick=on_tick,
+		},
 		title="Alicorn issue 313 accessibility memory probe",
 		width=560,
 		height=320,
-		on_initialize=initialize,
-		on_services=on_services,
-		on_tick=on_tick,
 	)
 	probe_report("shutdown", &app)
 }

@@ -86,7 +86,7 @@ test_replay_log_round_trips_public_input_identity_revision_and_work :: proc(t: ^
 test_replay_log_redacts_text_by_default_and_requires_opt_in_for_text_replay :: proc(t: ^testing.T) {
 	secret := "private-source-fragment-7f2a"
 	app := Harness_Test_App{}
-	h, status := open(&app, harness_test_render, width=240, height=120,
+	h, status := open_host(&app, harness_test_render, width=240, height=120,
 		on_text_change=harness_test_text_changed)
 	if !testing.expect(t, status == .Ok, "the text fixture should open") { return }
 	defer close(&h)
@@ -113,7 +113,7 @@ test_replay_log_redacts_text_by_default_and_requires_opt_in_for_text_replay :: p
 	defer delete(encoded)
 
 	blocked_app := Harness_Test_App{}
-	blocked, blocked_status := open(&blocked_app, harness_test_render, width=240, height=120,
+	blocked, blocked_status := open_host(&blocked_app, harness_test_render, width=240, height=120,
 		on_text_change=harness_test_text_changed)
 	if !testing.expect(t, blocked_status == .Ok, "a fresh handle should open for the redaction guard") { return }
 	defer close(&blocked)
@@ -126,7 +126,7 @@ test_replay_log_redacts_text_by_default_and_requires_opt_in_for_text_replay :: p
 	// Re-run the same focus and input sequence against a clean handle so the
 	// opted-in fixture is an independently replayable recording.
 	private_app := Harness_Test_App{}
-	private_handle, private_status := open(&private_app, harness_test_render, width=240, height=120,
+	private_handle, private_status := open_host(&private_app, harness_test_render, width=240, height=120,
 		on_text_change=harness_test_text_changed)
 	if !testing.expect(t, private_status == .Ok, "the explicit text-capture fixture should open") { return }
 	defer close(&private_handle)
@@ -153,7 +153,7 @@ test_replay_log_redacts_text_by_default_and_requires_opt_in_for_text_replay :: p
 	defer replay_log_destroy(&private_decoded)
 
 	final_app := Harness_Test_App{}
-	final_handle, final_status := open(&final_app, harness_test_render, width=240, height=120,
+	final_handle, final_status := open_host(&final_app, harness_test_render, width=240, height=120,
 		on_text_change=harness_test_text_changed)
 	if !testing.expect(t, final_status == .Ok, "a fresh text handle should open for faithful replay") { return }
 	defer close(&final_handle)

@@ -10,7 +10,6 @@ App :: struct {
 	wake_deliveries: int,
 	waker: ui.Application_Waker,
 	name: ui.Text_Buffer,
-	host_services: ui.UI_Host_Services,
 	clipboard_text: string,
 	clipboard_status: string,
 	clipboard_sequence: u64,
@@ -52,15 +51,14 @@ render :: proc(state: ^App, ctx: ^ui.UI) {
 		if ui.button(ctx, "Read clipboard") {
 			state.clipboard_sequence += 1
 			request_id := ui.UI_Clipboard_Request_ID(state.clipboard_sequence)
-			if !ui.ui_clipboard_read_text(state.host_services.clipboard, request_id, rawptr(state), on_clipboard_complete) {
+			if !ui.clipboard_read(ctx, request_id, rawptr(state), on_clipboard_complete) {
 				state.clipboard_status = "Clipboard read could not be queued."
 			}
 		}
 		if ui.button(ctx, "Copy sample text") {
 			state.clipboard_sequence += 1
 			request_id := ui.UI_Clipboard_Request_ID(state.clipboard_sequence | (u64(1) << 63))
-			if !ui.ui_clipboard_write_text(
-				state.host_services.clipboard,
+			if !ui.clipboard_write(ctx,
 				request_id,
 				"Alicorn browser clipboard sample",
 				rawptr(state),
@@ -90,13 +88,11 @@ on_wake :: proc(state: ^App, ctx: ui.Application_Context) {
 	}
 }
 
-on_start :: proc(state: ^App, waker: ui.Application_Waker) {
+on_start :: proc(state: ^App, window: ui.Application_Context) {
+	waker := ui.waker(window)
 	state.waker = waker
 }
 
-on_services :: proc(state: ^App, services: ui.UI_Host_Services) {
-	state.host_services = services
-}
 
 on_clipboard_complete :: proc(
 	data: rawptr,
@@ -147,11 +143,9 @@ main :: proc() {
 	app.name = name
 	ui.run(
 		&app,
-		render,
+		ui.Program(App){
+			render=render, on_start=on_start, on_stop=on_stop, on_wake=on_wake,
+		},
 		title="Alicorn · WebGPU Browser",
-		on_start=on_start,
-		on_stop=on_stop,
-		on_services=on_services,
-		on_wake=on_wake,
 	)
 }

@@ -143,7 +143,7 @@ stock_combo_on_key :: proc(state: rawptr, rt: ^alicorn.Runtime, key: alicorn.App
 test_pattern_check_stock_select_conforms :: proc(t: ^testing.T) {
 	app := Stock_Combo_App{}
 	stock_combo_reset(&app)
-	h, status := open(&app, stock_combo_render, width=520, height=420,
+	h, status := open_host(&app, stock_combo_render, width=520, height=420,
 		render_overlays=stock_combo_overlays, on_key=stock_combo_on_key)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&h)) { return }
 	defer close(&h)
@@ -485,7 +485,7 @@ custom_combo_on_text_input :: proc(
 @(test)
 test_pattern_check_custom_combobox_conforms :: proc(t: ^testing.T) {
 	app := Custom_Combo_App{selected=20, active_key=20}
-	h, status := open(&app, custom_combo_render, width=520, height=420,
+	h, status := open_host(&app, custom_combo_render, width=520, height=420,
 		render_overlays=custom_combo_overlays,
 		on_key=custom_combo_on_key,
 		on_text_key=custom_combo_on_text_key,
@@ -674,7 +674,7 @@ modal_pattern_on_key :: proc(state: rawptr, rt: ^alicorn.Runtime, key: alicorn.A
 @(test)
 test_pattern_check_app_owned_modal_dialog_conforms :: proc(t: ^testing.T) {
 	app := Modal_Pattern_App{transient_visible=true}
-	h, status := open(&app, modal_pattern_render, width=640, height=480,
+	h, status := open_host(&app, modal_pattern_render, width=640, height=480,
 		render_overlays=modal_pattern_overlays, on_key=modal_pattern_on_key)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&h)) { return }
 	defer close(&h)
@@ -763,7 +763,7 @@ bad_modal_overlays :: proc(app: ^Bad_Modal_App, ui: ^alicorn.UI) {
 @(test)
 test_pattern_check_negative_background_left_focusable :: proc(t: ^testing.T) {
 	app := Bad_Modal_App{}
-	h, status := open(&app, bad_modal_render, width=640, height=480, render_overlays=bad_modal_overlays)
+	h, status := open_host(&app, bad_modal_render, width=640, height=480, render_overlays=bad_modal_overlays)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&h)) { return }
 	defer close(&h)
 	parts := []Pattern_Part{
@@ -784,7 +784,7 @@ test_pattern_check_negative_background_left_focusable :: proc(t: ^testing.T) {
 
 run_custom_combo_fault :: proc(t: ^testing.T, fault: Custom_Combo_Fault, expected: Pattern_Step) {
 	app := Custom_Combo_App{selected=20, active_key=20, fault=fault}
-	h, status := open(&app, custom_combo_render, width=520, height=420,
+	h, status := open_host(&app, custom_combo_render, width=520, height=420,
 		render_overlays=custom_combo_overlays,
 		on_key=custom_combo_on_key,
 		on_text_key=custom_combo_on_text_key,
@@ -831,7 +831,7 @@ test_pattern_check_negative_trigger_missing_focus :: proc(t: ^testing.T) {
 test_pattern_check_negative_stale_key_binding_after_reorder :: proc(t: ^testing.T) {
 	app := Stock_Combo_App{reorder_bad=true}
 	stock_combo_reset(&app)
-	h, status := open(&app, stock_combo_render, width=520, height=420,
+	h, status := open_host(&app, stock_combo_render, width=520, height=420,
 		render_overlays=stock_combo_overlays, on_key=stock_combo_on_key)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&h)) { return }
 	defer close(&h)

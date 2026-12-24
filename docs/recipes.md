@@ -188,7 +188,7 @@ ordinary application field; Alicorn retains no pointer to it.
 
 This is an optimization. Plain rows need no revision: start there, and add
 regions when a profile shows the cost of describing the list. Test the result
-with `check_stale=true`, which reports a row whose revision you forgot.
+with `testui`, whose stale check reports a row whose revision you forgot.
 
 ```odin
 Row :: struct {
@@ -290,7 +290,7 @@ if owner != 0 {
 	alicorn.button_end(ctx)
 }
 
-// ui.run(on_drag=...)
+// ui.Program(App){on_drag=...}
 if event.kind == .Dropped {
 	// Find source and target in application state, then apply Before/After.
 	alicorn.invalidate_root(rt, "reorder adopted")
@@ -414,7 +414,7 @@ Post notices between frames. Use stable IDs for conditions that update in place
 and let the application dismiss or resolve persistent failures.
 
 ```odin
-// After end_frame, for example from ui.run(on_after_frame=...):
+// After end_frame, for example from ui.Program(App){on_after_frame=...}:
 _ = alicorn.notice_post(rt, alicorn.Notice{
 	id="workspace-failure",
 	title="Couldn't refresh folder",
@@ -439,7 +439,7 @@ Copy and register a typed theme once, then select it with a scoped
 `Style_Environment`. A zero theme ID inherits the default.
 
 ```odin
-// on_initialize(app, rt):
+// on_initialize(app, window), with rt := ui.runtime_of(window):
 light := alicorn.DEFAULT_STYLE_THEME
 light.colors = /* replace the semantic color roles */
 app.light_theme = alicorn.style_theme_register(rt, light)
@@ -567,7 +567,7 @@ Import `alicorn:testui`, open the same render procedure the application uses, an
 send pointer or keyboard input. Assert the application's own result first, then
 what the user can read. `expect_text` only proves a string was published;
 `expect_visible_text` checks the glyphs inside the clip, so use it at your smallest
-window and with enlarged text. Open with `check_stale=true` to fail a turn that
+window and with enlarged text. A `testui` handle also fails a turn that
 leaves old data on screen. Complete tests:
 [Hello](../examples/01_hello/visible_text_test.odin),
 [State and Reuse](../examples/22_state_and_reuse/main_test.odin) and

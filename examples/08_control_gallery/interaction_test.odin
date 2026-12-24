@@ -70,7 +70,7 @@ gallery_interaction_test_app :: proc(section: Section) -> (app: App, ok: bool) {
 }
 
 gallery_interaction_test_initialize :: proc(data: rawptr, rt: ^alicorn.Runtime) {
-	gallery_initialize(cast(^App)data, rt)
+	gallery_initialize(cast(^App)data, ui.Application_Context(rt))
 }
 
 gallery_interaction_split_divider_color :: proc(rt: ^alicorn.Runtime) -> (id: alicorn.Node_ID, color: alicorn.Color, found: bool) {
@@ -92,7 +92,7 @@ test_gallery_split_divider_tracks_ember_paper_and_hardware_themes :: proc(t: ^te
 	app, app_ok := gallery_interaction_test_app(.Surfaces)
 	if !testing.expect(t, app_ok, "the gallery surface fixture should initialize") { return }
 	defer ui.text_buffer_destroy(&app.name)
-	handle, status := testui.open(
+	handle, status := testui.open_host(
 		&app,
 		render,
 		width=1000,
@@ -137,7 +137,7 @@ test_gallery_narrow_layout_and_scroll_interactions :: proc(t: ^testing.T) {
 	app, app_ok := gallery_interaction_test_app(.Collections)
 	if !testing.expect(t, app_ok, "the gallery fixture should initialize its text buffer") { return }
 	defer ui.text_buffer_destroy(&app.name)
-	handle, status := testui.open(
+	handle, status := testui.open_host(
 		&app,
 		render,
 		width=720,
@@ -273,7 +273,7 @@ test_gallery_dialog_escape_restores_safe_focus :: proc(t: ^testing.T) {
 	app, app_ok := gallery_interaction_test_app(.Overlays)
 	if !testing.expect(t, app_ok, "the gallery fixture should initialize its text buffer") { return }
 	defer ui.text_buffer_destroy(&app.name)
-	handle, status := testui.open(
+	handle, status := testui.open_host(
 		&app,
 		render,
 		width=900,
@@ -335,7 +335,7 @@ test_gallery_alikit_controls_and_dialog :: proc(t: ^testing.T) {
 	app, app_ok := gallery_interaction_test_app(.AliKit)
 	if !testing.expect(t, app_ok, "the gallery fixture should initialize its text buffer") { return }
 	defer ui.text_buffer_destroy(&app.name)
-	handle, status := testui.open(
+	handle, status := testui.open_host(
 		&app,
 		render,
 		width=960,
@@ -437,7 +437,7 @@ test_gallery_revert_does_not_show_freed_text :: proc(t: ^testing.T) {
 	ui.text_buffer_destroy(&app.name)
 	app.name, _ = ui.text_buffer("Renamed", mem.Allocator{gallery_overwriting_allocator_proc, nil})
 	defer ui.text_buffer_destroy(&app.name)
-	handle, status := testui.open(
+	handle, status := testui.open_host(
 		&app,
 		render,
 		width=1000,
@@ -445,6 +445,8 @@ test_gallery_revert_does_not_show_freed_text :: proc(t: ^testing.T) {
 		initialize=gallery_interaction_test_initialize,
 		render_overlays=gallery_render_overlays,
 		interaction_update_policy=.Explicit,
+		// The one description Explicit leaves behind is stale on purpose.
+		check_stale=false,
 	)
 	if !testing.expect_value(t, status, testui.Status.Ok) { return }
 	defer testui.close(&handle)

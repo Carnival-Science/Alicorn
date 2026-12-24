@@ -94,7 +94,7 @@ test_ordinary_host_counter_label_before_control :: proc(t: ^testing.T) {
 @(test)
 test_explicit_policy_keeps_the_one_turn_lag :: proc(t: ^testing.T) {
 	app := Counter_App{}
-	h, status := open(&app, counter_label_first_render, interaction_update_policy=.Explicit)
+	h, status := open_host(&app, counter_label_first_render, interaction_update_policy=.Explicit)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 
@@ -372,7 +372,7 @@ test_deprecated_app_keys_still_reach_the_application_and_generic_bindings_work :
 			scope="Global",
 		},
 	}
-	h, status := open(&probe, key_probe_render, on_key=key_probe_on_key,
+	h, status := open_host(&probe, key_probe_render, on_key=key_probe_on_key,
 		bindings=alicorn.Binding_Table{bindings=bindings}, on_command=key_probe_on_command)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)

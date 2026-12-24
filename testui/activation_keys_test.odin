@@ -59,7 +59,7 @@ open_dialog :: proc(app: ^App, h: ^Test_Handle(App), t: ^testing.T, modal := tru
 	app.modal = modal
 	app.query, _ = ui.text_buffer("")
 	status: Status
-	h^, status = open(app, render, width=480, height=360, render_overlays=render_overlays, check_stale=true)
+	h^, status = open_host(app, render, width=480, height=360, render_overlays=render_overlays, check_stale=true)
 	if !testing.expect_value(t, status, Status.Ok) || !testing.expect(t, focus_button(h, "open")) { return false }
 	press(h, t, .Return)
 	return testing.expect(t, app.open)
@@ -155,7 +155,7 @@ greedy_key :: proc(data: rawptr, rt: ^alicorn.Runtime, key: alicorn.Application_
 @(test)
 test_keyboard_focused_button_answers_before_the_application :: proc(t: ^testing.T) {
 	app: Greedy
-	h, status := open(&app, render_greedy, width=480, height=360, on_key=greedy_key, check_stale=true)
+	h, status := open_host(&app, render_greedy, width=480, height=360, on_key=greedy_key, check_stale=true)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 
@@ -176,7 +176,7 @@ test_keyboard_focused_button_answers_before_the_application :: proc(t: ^testing.
 test_dialog_button_answers_before_the_application :: proc(t: ^testing.T) {
 	app: Greedy
 	app.dialog = true
-	h, status := open(&app, render_greedy, width=480, height=360, render_overlays=render_greedy_dialog, on_key=greedy_key, check_stale=true)
+	h, status := open_host(&app, render_greedy, width=480, height=360, render_overlays=render_greedy_dialog, on_key=greedy_key, check_stale=true)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 

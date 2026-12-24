@@ -6,14 +6,14 @@ import testui "alicorn:testui"
 import ui "alicorn:ui"
 
 test_scroll_capture :: proc(application: rawptr, rt: ^alicorn.Runtime, event: alicorn.Scroll_Event, target: alicorn.Node_ID) -> bool {
-	return scroll_capture(cast(^App)application, rt, event, target)
+	return scroll_capture(cast(^App)application, ui.Application_Context(rt), event, target)
 }
 
 @(test)
 test_timeline_lab_scrolls_preserve_fractional_offsets_and_route_nested_axes :: proc(t: ^testing.T) {
 	app := app_default()
 	app.trace_enabled = true
-	handle, status := testui.open(
+	handle, status := testui.open_host(
 		&app,
 		render_contents,
 		width=1480,
@@ -91,7 +91,7 @@ test_timeline_lab_pointer_zoom_and_free_diagonal_canvas :: proc(t: ^testing.T) {
 	app := app_default()
 	app.axis_lock = false
 	app.trace_enabled = true
-	handle, status := testui.open(
+	handle, status := testui.open_host(
 		&app,
 		render_contents,
 		width=1480,
@@ -118,7 +118,7 @@ test_timeline_lab_pointer_zoom_and_free_diagonal_canvas :: proc(t: ^testing.T) {
 	if !testing.expect(t, status == .Ok && app.zoom > 4.0 && app.trace_count == 1 &&
 		app.trace_records[0].kind == .Zoom,
 		"Control-scroll over the ruler should change zoom and record the captured zoom event") { return }
-	after_frame(&app, handle.runtime)
+	after_frame(&app, ui.Application_Context(handle.runtime))
 	zoomed := alicorn.scroll_region_state(handle.runtime, app.timeline_id)
 	zoomed_seconds := (zoomed.offset_x+local_x)/app.zoom
 	if !testing.expect(t, abs(zoomed_seconds-anchored_seconds) < 0.02,
@@ -154,7 +154,7 @@ render_balance_probe :: proc(probe: ^Balance_Probe, ctx: ^ui.UI) {
 test_timeline_lab_playhead_scrolls_with_the_content_and_idle_events_are_not_timed :: proc(t: ^testing.T) {
 	app := app_default()
 	app.trace_enabled = true
-	handle, status := testui.open(&app, render_contents, width=1480, height=960, on_scroll_capture=test_scroll_capture)
+	handle, status := testui.open_host(&app, render_contents, width=1480, height=960, on_scroll_capture=test_scroll_capture)
 	if !testing.expect(t, status == .Ok, "Timeline Lab should open in TestUI") { return }
 	defer testui.close(&handle)
 
@@ -168,7 +168,7 @@ test_timeline_lab_playhead_scrolls_with_the_content_and_idle_events_are_not_time
 		kind=.Scroll,
 		scroll=alicorn.Scroll_Event{delta_x=1, x=timeline.viewport_bounds.x+64, y=timeline.viewport_bounds.y+50},
 	})
-	after_frame(&app, handle.runtime)
+	after_frame(&app, ui.Application_Context(handle.runtime))
 	testing.expect(t, status == .Ok && app.trace_count == 1 && app.trace_records[0].frame_ready_ns == 0,
 		"an event that moved nothing should not be assigned a frame time")
 
@@ -176,7 +176,7 @@ test_timeline_lab_playhead_scrolls_with_the_content_and_idle_events_are_not_time
 		kind=.Scroll,
 		scroll=alicorn.Scroll_Event{delta_x=-2, x=timeline.viewport_bounds.x+64, y=timeline.viewport_bounds.y+50},
 	})
-	after_frame(&app, handle.runtime)
+	after_frame(&app, ui.Application_Context(handle.runtime))
 	scrolled := alicorn.scroll_region_state(handle.runtime, app.timeline_id)
 	after, still_found := handle.runtime.nodes[app.playhead_id]
 	if !testing.expect(t, status == .Ok && still_found && scrolled.offset_x > 0, "the timeline should scroll") { return }
@@ -189,7 +189,7 @@ test_timeline_lab_playhead_scrolls_with_the_content_and_idle_events_are_not_time
 @(test)
 test_timeline_lab_scrolls_to_every_edge_at_the_launch_size :: proc(t: ^testing.T) {
 	app := app_default()
-	handle, status := testui.open(&app, render_contents, width=WINDOW_WIDTH, height=WINDOW_HEIGHT, on_scroll_capture=test_scroll_capture)
+	handle, status := testui.open_host(&app, render_contents, width=WINDOW_WIDTH, height=WINDOW_HEIGHT, on_scroll_capture=test_scroll_capture)
 	if !testing.expect(t, status == .Ok, "Timeline Lab should open in TestUI") { return }
 	defer testui.close(&handle)
 

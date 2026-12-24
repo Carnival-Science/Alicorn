@@ -10,7 +10,7 @@ import theme "alicorn:theme"
 
 select_parts_test_open :: proc(app: ^App) -> (handle: testui.Test_Handle(App), status: testui.Status) {
 	app_prepare(app)
-	handle, status = testui.open(
+	handle, status = testui.open_host(
 		app,
 		width=1080,
 		height=560,
@@ -220,7 +220,7 @@ test_select_parts_smoke_open_navigate_and_select :: proc(t: ^testing.T) {
 @(test)
 test_select_parts_semantic_parity_with_stock_select :: proc(t: ^testing.T) {
 	stock := Stock_Parity_App{selected=20}
-	stock_handle, stock_status := testui.open(&stock, width=320, height=240, build_application=stock_parity_build)
+	stock_handle, stock_status := testui.open_host(&stock, width=320, height=240, build_application=stock_parity_build)
 	defer if stock_handle.runtime != nil { testui.close(&stock_handle) }
 	if !testing.expect(t, stock_status == .Ok, testui.last_turn_diagnostic(&stock_handle)) { return }
 	stock_trigger := testui.find(&stock_handle, testui.Query{role=.Combo_Box, name="Theme", match_role=true, match_name=true})
@@ -233,7 +233,7 @@ test_select_parts_semantic_parity_with_stock_select :: proc(t: ^testing.T) {
 
 	parity_app := Parts_Parity_App{selected=20, recipe=parts.recipe_default(.Compact)}
 	parity_app.state.selected_key = 20
-	parts_handle, parts_status := testui.open(&parity_app, width=320, height=240,
+	parts_handle, parts_status := testui.open_host(&parity_app, width=320, height=240,
 		initialize=parts_parity_initialize, build_application=parts_parity_build)
 	defer if parts_handle.runtime != nil { testui.close(&parts_handle) }
 	if !testing.expect(t, parts_status == .Ok, testui.last_turn_diagnostic(&parts_handle)) { return }
@@ -339,7 +339,7 @@ behavior_open :: proc(app: ^Behavior_App) -> (handle: testui.Test_Handle(Behavio
 	app.a.selected_key = 20
 	app.b.selected_key = 20
 	app.groups[0] = parts.Select_Parts_Group{options=app.options[:app.option_count]}
-	return testui.open(app, width=420, height=360, initialize=behavior_initialize, build_application=behavior_build,
+	return testui.open_host(app, width=420, height=360, initialize=behavior_initialize, build_application=behavior_build,
 		on_text_input=proc(state: rawptr, rt: ^alicorn.Runtime, owner: alicorn.Node_ID, event: alicorn.Application_Text_Input_Event) {
 			app := cast(^Behavior_App)state
 			if event.kind != .Commit || len(event.text) == 0 { return }
@@ -600,7 +600,7 @@ test_select_parts_modal_overlay_blocks_nested_popup_and_teardown_is_clean :: pro
 test_select_parts_appearance_switch_preserves_semantic_identity :: proc(t: ^testing.T) {
 	app := Parts_Parity_App{selected=20, recipe=parts.recipe_default(.Compact)}
 	app.state.selected_key = 20
-	handle, status := testui.open(&app, width=360, height=280,
+	handle, status := testui.open_host(&app, width=360, height=280,
 		initialize=parts_parity_initialize, build_application=parts_parity_build)
 	defer testui.close(&handle)
 	if !testing.expect(t, status == .Ok, testui.last_turn_diagnostic(&handle)) { return }
@@ -679,7 +679,7 @@ test_select_parts_idle_time_and_ime_preedit_leave_no_residual_wake :: proc(t: ^t
 test_select_parts_group_headers_expose_group_parents_without_counting_header_rows :: proc(t: ^testing.T) {
 	app := Parts_Parity_App{selected=20, recipe=parts.recipe_default(.Compact), grouped=true}
 	app.state.selected_key = 20
-	handle, status := testui.open(&app, width=360, height=280,
+	handle, status := testui.open_host(&app, width=360, height=280,
 		initialize=parts_parity_initialize, build_application=parts_parity_build)
 	defer testui.close(&handle)
 	if !testing.expect(t, status == .Ok, testui.last_turn_diagnostic(&handle)) { return }

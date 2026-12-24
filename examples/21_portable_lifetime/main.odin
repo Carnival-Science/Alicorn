@@ -10,7 +10,6 @@ App :: struct {
 	buffer: ui.Text_Buffer,
 	buffer_ready: bool,
 	waker: ui.Application_Waker,
-	services: ui.UI_Host_Services,
 	work: Native_Work,
 	completion: Completion,
 	pending_completion: Completion,
@@ -37,7 +36,7 @@ render :: proc(state: ^App, ctx: ^ui.UI) {
 			state.completion = .Pending
 			state.request += 1
 			when ODIN_OS == .JS {
-				if !ui.ui_clipboard_read_text(state.services.clipboard,
+				if !ui.clipboard_read(ctx,
 					state.request, rawptr(state), browser_complete) {
 					state.completion = .Unavailable
 				}
@@ -77,12 +76,12 @@ when ODIN_OS == .JS {
 	}
 }
 
-start :: proc(state: ^App, waker: ui.Application_Waker) {
+start :: proc(state: ^App, window: ui.Application_Context) {
+	waker := ui.waker(window)
 	state.waker = waker
 	state.buffer, state.buffer_ready = ui.text_buffer("Portable state")
 }
 
-services :: proc(state: ^App, value: ui.UI_Host_Services) { state.services = value }
 
 stop :: proc(state: ^App) {
 	if state.buffer_ready {
@@ -90,15 +89,24 @@ stop :: proc(state: ^App) {
 		state.buffer_ready = false
 	}
 	state.waker = {}
-	state.services = {}
 }
 
 main :: proc() {
 	when ODIN_OS == .JS {
-		ui.run(&app, render, title="Alicorn · Portable Lifetime",
-			on_initialize=appearance_initialize, on_start=start, on_services=services, on_wake=browser_wake, on_stop=stop)
+		ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_initialize=appearance_initialize, on_start=start, on_wake=browser_wake, on_stop=stop,
+		},
+		title="Alicorn · Portable Lifetime",
+	)
 	} else {
-		ui.run(&app, render, title="Alicorn · Portable Lifetime",
-			on_initialize=appearance_initialize, on_start=start, on_wake=native_wake, on_stop=stop_and_join)
+		ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_initialize=appearance_initialize, on_start=start, on_wake=native_wake, on_stop=stop_and_join,
+		},
+		title="Alicorn · Portable Lifetime",
+	)
 	}
 }

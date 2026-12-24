@@ -10,7 +10,6 @@ import ui "alicorn:ui"
 
 App :: struct {
 	name, locked, read: ui.Text_Buffer,
-	services: ui.UI_Host_Services,
 	renders: int,
 }
 
@@ -29,7 +28,7 @@ render :: proc(state: ^App, ctx: ^ui.UI) {
 		ui.text(ctx, fmt.tprintf("renders=[%d]", state.renders))
 		ui.text(ctx, fmt.tprintf("read=[%s]", state.read.text))
 		if ui.button(ctx, "Read clipboard", width=200, height=32) {
-			_ = ui.ui_clipboard_read_text(state.services.clipboard, 1, rawptr(state), read_done)
+			_ = ui.clipboard_read(ctx, 1, rawptr(state), read_done)
 		}
 	}
 }
@@ -39,11 +38,15 @@ read_done :: proc(data: rawptr, _: ui.UI_Clipboard_Request_ID, result: ui.UI_Cli
 	_ = ui.text_buffer_set(&state.read, text if result == .Success else "failed")
 }
 
-on_services :: proc(state: ^App, services: ui.UI_Host_Services) { state.services = services }
-
 main :: proc() {
 	app.name, _ = ui.text_buffer("")
 	app.locked, _ = ui.text_buffer("locked value")
 	app.read, _ = ui.text_buffer("")
-	ui.run(&app, render, title="Alicorn text editing fixture", on_services=on_services)
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render,
+		},
+		title="Alicorn text editing fixture",
+	)
 }

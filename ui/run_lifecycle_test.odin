@@ -42,8 +42,6 @@ Run_Lifecycle_Test_App :: struct {
 	text_key_events: int,
 	text_key_owner: Node_ID,
 	last_text_key: alicorn.Application_Text_Navigation_Key,
-	host_services: UI_Host_Services,
-	service_callbacks: int,
 	last_clipboard_request: clipboard.Clipboard_Request_ID,
 	clipboard_result: clipboard.Clipboard_Result,
 	clipboard_text_matches: bool,
@@ -68,11 +66,6 @@ run_clipboard_integration_set :: proc(data: rawptr, text: string) -> bool {
 	return true
 }
 
-run_lifecycle_test_services :: proc(app: ^Run_Lifecycle_Test_App, services: UI_Host_Services) {
-	app.service_callbacks += 1
-	app.host_services = services
-}
-
 run_lifecycle_test_clipboard_completion :: proc(
 	data: rawptr,
 	request_id: clipboard.Clipboard_Request_ID,
@@ -95,9 +88,9 @@ run_lifecycle_test_worker :: proc(data: rawptr) {
 	wake(app.waker)
 }
 
-run_lifecycle_test_start :: proc(app: ^Run_Lifecycle_Test_App, waker: Application_Waker) {
+run_lifecycle_test_start :: proc(app: ^Run_Lifecycle_Test_App, window: Application_Context) {
 	app.starts += 1
-	app.waker = waker
+	app.waker = waker(window)
 	app.worker = thread.create_and_start_with_data(rawptr(app), run_lifecycle_test_worker)
 }
 
@@ -128,14 +121,14 @@ run_lifecycle_test_render :: proc(app: ^Run_Lifecycle_Test_App, ctx: ^UI) {
 	app.text = text(ctx, fmt.tprintf("Result: %d", app.adopted))
 }
 
-run_lifecycle_test_initialize :: proc(app: ^Run_Lifecycle_Test_App, _rt: ^alicorn.Runtime) {
+run_lifecycle_test_initialize :: proc(app: ^Run_Lifecycle_Test_App, _window: Application_Context) {
 	app.initializations += 1
 	app.initialized = true
 }
 
 run_lifecycle_test_text_key :: proc(
 	app: ^Run_Lifecycle_Test_App,
-	_rt: ^alicorn.Runtime,
+	_window: Application_Context,
 	owner: Node_ID,
 	event: alicorn.Application_Text_Key_Event,
 ) -> bool {
@@ -196,6 +189,9 @@ test_typed_stop_joins_a_worker_that_wakes_during_shutdown :: proc(t: ^testing.T)
 		on_start=run_lifecycle_test_start, on_stop=run_lifecycle_test_stop}
 	application := run_application(&state, "Shutdown test", 240, 120)
 	queue := Run_Wake_Test_Queue{live=true}
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 240, 120})
+	defer alicorn.destroy_runtime(&rt)
+	application.on_initialize(application.state, &rt)
 	application.on_start(application.state, host.Application_Waker{data=rawptr(&queue), wake=run_test_enqueue_wake})
 	application.on_stop(application.state)
 	queue.live = false // The host retires the borrowed backing state only now.
@@ -208,10 +204,9 @@ test_runner_keeps_optional_hooks_absent_and_preserves_simple_app_policy :: proc(
 	app := Run_Lifecycle_Test_App{}
 	state := Hosted_Run_State(Run_Lifecycle_Test_App){
 		app=&app, render=run_lifecycle_test_render,
-		interaction_update_policy=.Correct_After_Interaction,
 	}
 	application := run_application(&state, "Simple test", 240, 120)
-	testing.expect(t, application.on_initialize == nil && application.on_start == nil && application.on_wake == nil && application.on_stop == nil && application.on_tick == nil && application.on_text_key == nil &&
+	testing.expect(t, application.on_wake == nil && application.on_tick == nil && application.on_text_key == nil &&
 		application.interaction_update_policy == .Correct_After_Interaction,
 		"ordinary ui.run users must retain the existing policy and no polling or synthetic lifecycle callbacks")
 	wake(Application_Waker{})
@@ -225,16 +220,16 @@ test_runner_keeps_optional_hooks_absent_and_preserves_simple_app_policy :: proc(
 test_runner_forwards_the_wake_update_policy_to_the_native_host :: proc(t: ^testing.T) {
 	app := Run_Lifecycle_Test_App{}
 	defaulted := Hosted_Run_State(Run_Lifecycle_Test_App){
-		app=&app, render=run_lifecycle_test_render, wake_update_policy=.Invalidate_Root,
+		app=&app, render=run_lifecycle_test_render,
 		on_wake=run_lifecycle_test_wake,
 	}
 	explicit := Hosted_Run_State(Run_Lifecycle_Test_App){
-		app=&app, render=run_lifecycle_test_render, on_wake=run_lifecycle_test_wake,
+		app=&app, render=run_lifecycle_test_render, on_wake=run_lifecycle_test_wake, explicit_wake_updates=true,
 	}
 	testing.expect(t, run_application(&defaulted, "Wake policy", 240, 120).wake_update_policy == .Invalidate_Root,
 		"the ui.run default must reach the native Application")
 	testing.expect(t, run_application(&explicit, "Wake policy", 240, 120).wake_update_policy == .Explicit,
-		"an unconfigured state keeps the low-level Explicit contract")
+		"explicit_wake_updates must reach the native Application")
 }
 
 @(test)
@@ -260,8 +255,7 @@ test_native_ui_run_injects_sdl3_clipboard_service_before_use :: proc(t: ^testing
 	state := Hosted_Run_State(Run_Lifecycle_Test_App){
 		app=&app,
 		render=run_lifecycle_test_render,
-		on_services=run_lifecycle_test_services,
-		host_services=UI_Host_Services{clipboard=sdl3_clipboard.UI_Clipboard_Service(&clipboard_backend)},
+		host_services={clipboard=sdl3_clipboard.UI_Clipboard_Service(&clipboard_backend)},
 	}
 	application := run_application(&state, "Clipboard service test", 240, 120)
 	native_services := host.Application_Services{
@@ -271,12 +265,13 @@ test_native_ui_run_injects_sdl3_clipboard_service_before_use :: proc(t: ^testing
 			set_text=run_clipboard_integration_set,
 		},
 	}
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 240, 120})
+	defer alicorn.destroy_runtime(&rt)
+	application.on_initialize(application.state, &rt)
 	application.on_services(application.state, native_services)
-	testing.expect(t, app.service_callbacks == 1 && app.host_services.clipboard.read_text != nil &&
-		app.host_services.clipboard.write_text != nil,
-		"the native ui.run service callback must expose the SDL3 clipboard capability")
-	read_accepted := ui_clipboard_read_text(
-		app.host_services.clipboard,
+	window := Application_Context(&rt)
+	read_accepted := clipboard_read(
+		window,
 		clipboard.Clipboard_Request_ID(17),
 		rawptr(&app),
 		run_lifecycle_test_clipboard_completion,
@@ -284,8 +279,8 @@ test_native_ui_run_injects_sdl3_clipboard_service_before_use :: proc(t: ^testing
 	testing.expect(t, read_accepted && backend.reads == 1 && app.clipboard_result == .Success &&
 		app.last_clipboard_request == clipboard.Clipboard_Request_ID(17) && app.clipboard_text_matches,
 		"clipboard reads should complete on the owner thread with the request ID and borrowed UTF-8 text")
-	write_accepted := ui_clipboard_write_text(
-		app.host_services.clipboard,
+	write_accepted := clipboard_write(
+		window,
 		clipboard.Clipboard_Request_ID(18),
 		"written through ui.run",
 		rawptr(&app),

@@ -91,24 +91,29 @@ key_pair :: proc(first, second: u64) -> UI_Key { return alicorn.key_pair(first, 
 
 // Font files and faces are Runtime-owned. Registering a family is immutable;
 // a theme opts into it by assigning the resulting ID to a semantic role.
-font_file_load_bytes :: proc(rt: ^Runtime, data: []u8) -> Font_File_ID {
-	return alicorn.font_file_load_bytes(rt, data)
+font_file_load_bytes :: proc(window: Application_Context, data: []u8) -> Font_File_ID {
+	return alicorn.font_file_load_bytes((^Runtime)(window), data)
 }
 
-font_face_load :: proc(rt: ^Runtime, file: Font_File_ID, face_index: int) -> Font_Face_ID {
-	return alicorn.font_face_load(rt, file, face_index)
+font_face_load :: proc(window: Application_Context, file: Font_File_ID, face_index: int) -> Font_Face_ID {
+	return alicorn.font_face_load((^Runtime)(window), file, face_index)
 }
 
-font_family_register :: proc(rt: ^Runtime, family: Font_Family) -> Font_Family_ID {
-	return alicorn.font_family_register(rt, family)
+font_family_register :: proc(window: Application_Context, family: Font_Family) -> Font_Family_ID {
+	return alicorn.font_family_register((^Runtime)(window), family)
 }
 
-style_theme_register :: proc(rt: ^Runtime, theme: Style_Theme) -> Style_Theme_ID {
-	return alicorn.style_theme_register(rt, theme)
+style_theme_register :: proc(window: Application_Context, theme: Style_Theme) -> Style_Theme_ID {
+	return alicorn.style_theme_register((^Runtime)(window), theme)
 }
 
-style_theme_replace :: proc(rt: ^Runtime, id: Style_Theme_ID, theme: Style_Theme) -> alicorn.Style_Theme_Replace_Result {
-	return alicorn.style_theme_replace(rt, id, theme)
+style_theme_replace :: proc(window: Application_Context, id: Style_Theme_ID, theme: Style_Theme) -> alicorn.Style_Theme_Replace_Result {
+	return alicorn.style_theme_replace((^Runtime)(window), id, theme)
+}
+
+// focus moves keyboard focus from a callback or from after_frame.
+focus :: proc(window: Application_Context, node: Node_ID) -> bool {
+	return alicorn.focus((^Runtime)(window), node)
 }
 
 @(private)
@@ -735,10 +740,13 @@ text :: proc(
 	font: alicorn.Font_Role = .UI,
 	text_style: alicorn.Text_Style = alicorn.DEFAULT_TEXT_STYLE,
 	decorative: bool = false,
+	width: f32 = -1,
+	height: f32 = -1,
+	grow: f32 = -1,
 ) -> alicorn.Node_ID {
 	effective_text_style := text_style
 	if size > 0 { effective_text_style.font_size = size }
-	id := alicorn.text(ui, value, key, style=style, loc=loc, font=font, text_style=effective_text_style, color=color)
+	id := alicorn.text(ui, value, key, style=control_style(style, width, height, grow), loc=loc, font=font, text_style=effective_text_style, color=color)
 	if id != 0 && !decorative { _ = alicorn.semantic_static_text(ui) }
 	return id
 }
@@ -1050,19 +1058,24 @@ virtual_list :: proc(
 	return
 }
 
-// Application_Context is borrowed for one application-thread wake callback.
-// Do not retain it or pass it to a worker. Only Application_Waker may cross
-// that boundary; the app owns result storage and its synchronization.
-Application_Context :: distinct ^alicorn.Runtime
-Application_Wake_Callback :: proc(data: rawptr)
-
-// Application_Waker is a backend-neutral, borrowed request to schedule the
-// application thread. Its backing state remains valid through on_stop; stop
-// and join every producer before returning from that callback.
-Application_Waker :: struct {
-	data: rawptr,
-	wake: Application_Wake_Callback,
-}
+// Application_Context is the running window a callback belongs to, and
+// Application_Waker is the only part of it a worker may keep.
+Application_Context :: alicorn.Application_Context
+Application_Wake_Callback :: alicorn.Application_Wake_Callback
+Application_Waker :: alicorn.Application_Waker
+Program :: alicorn.Program
+Text_Change :: alicorn.Text_Change
+Pointer_Event :: alicorn.Pointer_Event
+Pointer_Kind :: alicorn.Pointer_Kind
+Drag_Event :: alicorn.Drag_Event
+Scroll_Event :: alicorn.Scroll_Event
+Command_Binding :: alicorn.Command_Binding
+Binding_Table :: alicorn.Binding_Table
+Binding_Key :: alicorn.Binding_Key
+Key_Spec :: alicorn.Key_Spec
+Menu :: alicorn.Menu
+Line_Segment :: alicorn.GPU_Surface_Line_Segment
+Filled_Circle :: alicorn.GPU_Surface_Filled_Circle
 Interaction_Scope_Options :: alicorn.Interaction_Scope_Options
 Interaction_Event :: alicorn.Interaction_Event
 Interaction_Semantic_Action :: alicorn.Interaction_Semantic_Action

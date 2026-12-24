@@ -71,7 +71,8 @@ hosted_render :: proc(app: ^App, ctx: ^ui.UI) {
 	describe_pass(app, ctx)
 }
 
-application_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
+application_initialize :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	app.rt = rt
 	if app.use_scratchpad {
 		if !scratchpad.register_theme(&app.scratch, rt) {
@@ -85,7 +86,8 @@ application_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	}
 }
 
-application_start :: proc(app: ^App, waker: ui.Application_Waker) {
+application_start :: proc(app: ^App, window: ui.Application_Context) {
+	waker := ui.waker(window)
 	app.waker = waker
 	if app.frame_budget <= 1 { return }
 	app.start_tick = time.tick_now()
@@ -293,34 +295,30 @@ main :: proc() {
 
 	if backend == "sdl-gpu" {
 		ui.run(
-			state=&app,
-			render=run_render,
-			title="Alicorn material stream",
-			width=MATERIAL_STREAM_WIDTH,
-			height=MATERIAL_STREAM_HEIGHT,
-			smoke=smoke,
-			on_initialize=application_initialize,
-			on_start=application_start,
-			on_wake=application_wake,
-			on_stop=application_stop,
-		)
+		&app,
+		ui.Program(App){
+			render=run_render, on_initialize=application_initialize, on_start=application_start, on_wake=application_wake, on_stop=application_stop,
+		},
+		title="Alicorn material stream",
+		width=MATERIAL_STREAM_WIDTH,
+		height=MATERIAL_STREAM_HEIGHT,
+		smoke=smoke,
+	)
 		if use_scratchpad { scratchpad.scene_destroy(&app.scratch) }
 		return
 	}
 	if backend == "d3d12" || backend == "vulkan" {
 		// ui/webgpu.run reads the backend flag from os.args.
 		webgpu.run(
-			state=&app,
-			render=hosted_render,
-			title="Alicorn material stream",
-			width=MATERIAL_STREAM_WIDTH,
-			height=MATERIAL_STREAM_HEIGHT,
-			smoke=smoke,
-			on_initialize=application_initialize,
-			on_start=application_start,
-			on_wake=application_wake,
-			on_stop=application_stop,
-		)
+		&app,
+		ui.Program(App){
+			render=hosted_render, on_initialize=application_initialize, on_start=application_start, on_wake=application_wake, on_stop=application_stop,
+		},
+		title="Alicorn material stream",
+		width=MATERIAL_STREAM_WIDTH,
+		height=MATERIAL_STREAM_HEIGHT,
+		smoke=smoke,
+	)
 		if use_scratchpad { scratchpad.scene_destroy(&app.scratch) }
 		return
 	}

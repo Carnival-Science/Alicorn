@@ -50,13 +50,13 @@ geometry queries rather than retained node or shaping storage.
 Two layers share this work. Keep them apart when reading the rest of the docs.
 
 **Hosted applications** use `ui.run`, `ui/webgpu.run`, the browser `run`,
-`ui.window_open`, or `testui.open`. The host requests a description after the
+`ui.open_window`, or `testui.open`. The host requests a description after the
 events that can change application state:
 
 - a description that consumed a control result is followed by one more
-  (`interaction_update_policy=.Correct_After_Interaction`);
+  (unless `explicit_interaction_updates` is set);
 - `on_wake`, `on_scheduled_wake`, `on_dialog` and a deferred close request one
-  (`wake_update_policy=.Invalidate_Root`);
+  (unless `explicit_wake_updates` is set);
 - handled keys, text edits, pointer buttons, commands and file drops always
   request one.
 

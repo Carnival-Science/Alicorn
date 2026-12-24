@@ -440,16 +440,18 @@ run_application :: proc(
 		root := run_describe(cast(^Hosted_Run_State(T))data, &ctx)
 		alicorn.end_frame(&ctx)
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_after_frame != nil { state.on_after_frame(state.app, rt) }
+		if state.on_after_frame != nil { state.on_after_frame(state.app, Application_Context(rt)) }
 		return root
 	}
 	initialize :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 		state := cast(^Hosted_Run_State(T))data
-		state.on_initialize(state.app, rt)
+		run_window_bind(state, rt)
+		if state.on_initialize != nil { state.on_initialize(state.app, Application_Context(rt)) }
 	}
 	start :: proc(data: rawptr, waker: host.Application_Waker) {
 		state := cast(^Hosted_Run_State(T))data
-		state.on_start(state.app, Application_Waker{data=waker.data, wake=waker.wake})
+		state.host_services.waker = {data=waker.data, wake=waker.wake}
+		if state.on_start != nil { state.on_start(state.app, Application_Context(state.runtime)) }
 	}
 	on_services :: proc(data: rawptr, services: host.Application_Services) {
 		state := cast(^Hosted_Run_State(T))data
@@ -472,7 +474,6 @@ run_application :: proc(
 				set_title=run_native_window_set_title,
 			}
 		}
-		if state.on_services != nil { state.on_services(state.app, state.host_services) }
 	}
 	woken :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 		state := cast(^Hosted_Run_State(T))data
@@ -488,7 +489,7 @@ run_application :: proc(
 	}
 	on_text_change :: proc(data: rawptr, rt: ^alicorn.Runtime, change: alicorn.Text_Change) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_text_change != nil { state.on_text_change(state.app, rt, change) }
+		if state.on_text_change != nil { state.on_text_change(state.app, Application_Context(rt), change) }
 	}
 	on_text_key :: proc(
 		data: rawptr,
@@ -497,15 +498,15 @@ run_application :: proc(
 		event: alicorn.Application_Text_Key_Event,
 	) -> bool {
 		state := cast(^Hosted_Run_State(T))data
-		return state.on_text_key != nil && state.on_text_key(state.app, rt, owner, event)
+		return state.on_text_key != nil && state.on_text_key(state.app, Application_Context(rt), owner, event)
 	}
 	on_pointer :: proc(data: rawptr, rt: ^alicorn.Runtime, event: alicorn.Pointer_Event, target: Node_ID) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_pointer != nil { state.on_pointer(state.app, rt, event, target) }
+		if state.on_pointer != nil { state.on_pointer(state.app, Application_Context(rt), event, target) }
 	}
 	on_drag :: proc(data: rawptr, rt: ^alicorn.Runtime, event: alicorn.Drag_Event) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_drag != nil { state.on_drag(state.app, rt, event) }
+		if state.on_drag != nil { state.on_drag(state.app, Application_Context(rt), event) }
 	}
 	on_scroll_capture :: proc(
 		data: rawptr,
@@ -514,11 +515,11 @@ run_application :: proc(
 		target: Node_ID,
 	) -> bool {
 		state := cast(^Hosted_Run_State(T))data
-		return state.on_scroll_capture != nil && state.on_scroll_capture(state.app, rt, event, target)
+		return state.on_scroll_capture != nil && state.on_scroll_capture(state.app, Application_Context(rt), event, target)
 	}
 	on_scroll :: proc(data: rawptr, rt: ^alicorn.Runtime, event: alicorn.Scroll_Event) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_scroll != nil { state.on_scroll(state.app, rt, event) }
+		if state.on_scroll != nil { state.on_scroll(state.app, Application_Context(rt), event) }
 	}
 	on_text_input :: proc(
 		data: rawptr,
@@ -528,7 +529,7 @@ run_application :: proc(
 	) {
 		state := cast(^Hosted_Run_State(T))data
 		if state.on_text_input != nil {
-			state.on_text_input(state.app, rt, owner, alicorn.Hosted_Text_Input_Event{
+			state.on_text_input(state.app, Application_Context(rt), owner, alicorn.Hosted_Text_Input_Event{
 				kind=alicorn.Hosted_Text_Input_Kind(event.kind),
 				text=event.text,
 				selection_start_byte=event.selection_start_byte,
@@ -539,46 +540,46 @@ run_application :: proc(
 	on_scheduled_wake :: proc(data: rawptr, rt: ^alicorn.Runtime, class: host.Scheduled_Wake_Class) {
 		state := cast(^Hosted_Run_State(T))data
 		if state.on_scheduled_wake != nil {
-			state.on_scheduled_wake(state.app, rt, alicorn.Scheduled_Wake_Class(class))
+			state.on_scheduled_wake(state.app, Application_Context(rt), alicorn.Scheduled_Wake_Class(class))
 		}
 	}
 	on_file_drop :: proc(data: rawptr, rt: ^alicorn.Runtime, path: string) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_file_drop != nil { state.on_file_drop(state.app, rt, path) }
+		if state.on_file_drop != nil { state.on_file_drop(state.app, Application_Context(rt), path) }
 	}
 	on_tick :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_tick != nil { state.on_tick(state.app, rt) }
+		if state.on_tick != nil { state.on_tick(state.app, Application_Context(rt)) }
 	}
 	on_menu_command :: proc(data: rawptr, rt: ^alicorn.Runtime, command: host.Application_Command_ID) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_menu_command != nil { state.on_menu_command(state.app, rt, command) }
+		if state.on_menu_command != nil { state.on_menu_command(state.app, Application_Context(rt), command) }
 	}
 	on_command :: proc(data: rawptr, rt: ^alicorn.Runtime, command: host.Application_Command_ID) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_command != nil { state.on_command(state.app, rt, command) }
+		if state.on_command != nil { state.on_command(state.app, Application_Context(rt), command) }
 	}
 	on_close_requested :: proc(data: rawptr, rt: ^alicorn.Runtime) -> host.Application_Close_Result {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_close_requested != nil { return host.Application_Close_Result(state.on_close_requested(state.app, rt)) }
+		if state.on_close_requested != nil { return host.Application_Close_Result(state.on_close_requested(state.app, Application_Context(rt))) }
 		return .Allow
 	}
 	on_dialog :: proc(data: rawptr, rt: ^alicorn.Runtime, result: ^host.File_Dialog_Result) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_dialog != nil { state.on_dialog(state.app, rt, result) }
+		if state.on_dialog != nil { state.on_dialog(state.app, Application_Context(rt), result) }
 	}
 	chrome_metrics :: proc(data: rawptr, rt: ^alicorn.Runtime, metrics: alicorn.Window_Chrome_Metrics) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.window_chrome_metrics != nil { state.window_chrome_metrics(state.app, rt, metrics) }
+		if state.window_chrome_metrics != nil { state.window_chrome_metrics(state.app, Application_Context(rt), metrics) }
 	}
 	chrome_layout :: proc(data: rawptr, rt: ^alicorn.Runtime) -> alicorn.Window_Chrome_Layout {
 		state := cast(^Hosted_Run_State(T))data
-		if state.window_chrome_layout != nil { return state.window_chrome_layout(state.app, rt) }
+		if state.window_chrome_layout != nil { return state.window_chrome_layout(state.app, Application_Context(rt)) }
 		return {}
 	}
 	chrome_appearance :: proc(data: rawptr, rt: ^alicorn.Runtime) -> alicorn.Window_Chrome_Appearance {
 		state := cast(^Hosted_Run_State(T))data
-		if state.window_chrome_appearance != nil { return state.window_chrome_appearance(state.app, rt) }
+		if state.window_chrome_appearance != nil { return state.window_chrome_appearance(state.app, Application_Context(rt)) }
 		return {}
 	}
 
@@ -593,8 +594,8 @@ run_application :: proc(
 		window_decorations=host.Window_Decoration_Mode(run_state.window_decorations),
 		window_chrome_height=run_state.window_chrome_height,
 		build=build,
-		interaction_update_policy=host.Application_Interaction_Update_Policy(run_state.interaction_update_policy),
-		wake_update_policy=host.Application_Wake_Update_Policy(run_state.wake_update_policy),
+		interaction_update_policy=host.Application_Interaction_Update_Policy(alicorn.program_interaction_update_policy(run_state.program)),
+		wake_update_policy=host.Application_Wake_Update_Policy(alicorn.program_wake_update_policy(run_state.program)),
 	}
 	// Leave these callbacks nil for ordinary integrated titlebars so native
 	// hosts keep their default draggable caption surface.
@@ -603,9 +604,9 @@ run_application :: proc(
 		application.window_chrome_layout = chrome_layout
 	}
 	if run_state.window_chrome_appearance != nil { application.window_chrome_appearance = chrome_appearance }
-	if run_state.on_initialize != nil { application.on_initialize = initialize }
-	if run_state.on_services != nil { application.on_services = on_services }
-	if run_state.on_start != nil { application.on_start = start }
+	application.on_initialize = initialize
+	application.on_services = on_services
+	application.on_start = start
 	if run_state.on_wake != nil { application.on_wake = woken }
 	if run_state.on_stop != nil { application.on_stop = stop }
 	if run_state.on_key != nil { application.on_key = on_key }
@@ -626,76 +627,35 @@ run_application :: proc(
 	return application
 }
 
-// run borrows state until the synchronous native host returns. Optional hooks
-// run on the application thread: on_initialize receives the newly created
-// Runtime before the first description (for theme and resource registration);
-// on_services supplies host capabilities before on_start, which receives the
-// borrowed worker waker;
-// on_wake adopts results, and the host then describes the root once;
-// on_stop stops and joins all producers before the host destroys the waker.
-// Rendering uses the same bounded corrective-description policy as host.Run.
-run :: proc(
+// run borrows state until the synchronous native host returns. Pass a render
+// procedure for an interface alone, or a Program when the application also has
+// callbacks, overlays, commands or window chrome. Callbacks run on the
+// application thread and receive the window they belong to:
+// on_initialize before the first description (themes and resources), on_start
+// once ui.waker is usable, on_wake to adopt worker results, after which the host
+// describes the root once, and on_stop, which stops and joins all producers.
+run :: proc{run_render, run_program}
+
+run_render :: proc(
 	state: ^$T,
 	render: proc(^T, ^UI),
 	title: string = "Alicorn",
 	width: int = 720,
 	height: int = 480,
-	render_overlays: proc(^T, ^UI) = nil,
-	on_start: proc(^T, Application_Waker) = nil,
-	on_wake: proc(^T, Application_Context) = nil,
-	on_stop: proc(^T) = nil,
 	smoke: bool = false,
-	on_initialize: proc(^T, ^alicorn.Runtime) = nil,
-	on_key: proc(^T, ^alicorn.Runtime, alicorn.Application_Key) -> bool = nil,
-	on_text_change: proc(^T, ^alicorn.Runtime, alicorn.Text_Change) = nil,
-	on_pointer: proc(^T, ^alicorn.Runtime, alicorn.Pointer_Event, Node_ID) = nil,
-	on_text_key: proc(^T, ^alicorn.Runtime, Node_ID, alicorn.Application_Text_Key_Event) -> bool = nil,
-	on_services: proc(^T, UI_Host_Services) = nil,
-	on_drag: proc(^T, ^alicorn.Runtime, alicorn.Drag_Event) = nil,
-	on_scroll_capture: proc(^T, ^alicorn.Runtime, alicorn.Scroll_Event, Node_ID) -> bool = nil,
-	on_scroll: proc(^T, ^alicorn.Runtime, alicorn.Scroll_Event) = nil,
-	on_text_input: proc(^T, ^alicorn.Runtime, Node_ID, alicorn.Hosted_Text_Input_Event) = nil,
-	on_scheduled_wake: proc(^T, ^alicorn.Runtime, alicorn.Scheduled_Wake_Class) = nil,
-	on_file_drop: proc(^T, ^alicorn.Runtime, string) = nil,
-	on_tick: proc(^T, ^alicorn.Runtime) = nil,
-	interaction_update_policy: alicorn.Interaction_Update_Policy = .Correct_After_Interaction,
-	wake_update_policy: alicorn.Wake_Update_Policy = .Invalidate_Root,
-	menus: []alicorn.Menu = nil,
-	menu_presentation: alicorn.Menu_Presentation = .Labels,
-	on_menu_command: proc(^T, ^alicorn.Runtime, alicorn.Action_ID) = nil,
-	bindings: alicorn.Binding_Table = {},
-	on_command: proc(^T, ^alicorn.Runtime, alicorn.Action_ID) = nil,
-	on_close_requested: proc(^T, ^alicorn.Runtime) -> alicorn.Hosted_Close_Result = nil,
-	on_dialog: proc(^T, ^alicorn.Runtime, ^alicorn.File_Dialog_Result) = nil,
-	window_decorations: alicorn.Window_Decoration_Mode = .System,
-	window_chrome_height: f32 = 0,
-	window_chrome_metrics: alicorn.Window_Chrome_Metrics_Proc = nil,
-	window_chrome_layout: alicorn.Window_Chrome_Layout_Proc = nil,
-	window_chrome_appearance: alicorn.Window_Chrome_Appearance_Proc = nil,
-	on_after_frame: proc(^T, ^alicorn.Runtime) = nil,
 ) {
-	run_state := Hosted_Run_State(T){
-		app=state, render=render, render_overlays=render_overlays,
-		menus=menus, menu_presentation=menu_presentation,
-		bindings=bindings, on_command=on_command,
-		window_decorations=window_decorations,
-		window_chrome_height=window_chrome_height,
-		window_chrome_metrics=window_chrome_metrics,
-		window_chrome_layout=window_chrome_layout,
-		window_chrome_appearance=window_chrome_appearance,
-		interaction_update_policy=interaction_update_policy,
-		wake_update_policy=wake_update_policy,
-		on_initialize=on_initialize, on_start=on_start, on_wake=on_wake, on_stop=on_stop,
-		on_key=on_key, on_text_change=on_text_change, on_pointer=on_pointer,
-		on_text_key=on_text_key,
-		on_services=on_services,
-		on_drag=on_drag, on_scroll_capture=on_scroll_capture, on_scroll=on_scroll,
-		on_text_input=on_text_input, on_scheduled_wake=on_scheduled_wake,
-		on_file_drop=on_file_drop, on_tick=on_tick,
-		on_after_frame=on_after_frame,
-		on_menu_command=on_menu_command, on_close_requested=on_close_requested,
-		on_dialog=on_dialog,
-	}
+	run_program(state, alicorn.Program(T){render=render}, title, width, height, smoke)
+}
+
+run_program :: proc(
+	state: ^$T,
+	program: alicorn.Program(T),
+	title: string = "Alicorn",
+	width: int = 720,
+	height: int = 480,
+	smoke: bool = false,
+) {
+	run_state := Hosted_Run_State(T){app=state, program=program}
 	clipboard_backend: sdl3_clipboard.UI_Clipboard_Backend
 	run_state.host_services.clipboard = sdl3_clipboard.UI_Clipboard_Service(&clipboard_backend)
 	window_service: Run_Native_Window_Service_Context

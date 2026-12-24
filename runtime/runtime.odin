@@ -2353,6 +2353,8 @@ Retained_After_Frame_Callback :: struct {
 }
 
 Runtime :: struct {
+	// application_services is what the host of this window can do; see program.odin.
+	application_services: ^Application_Host_Services,
 	text_clipboard: Text_Field_Clipboard,
 	text_history: Text_History,
 	text_menu: Text_Menu,

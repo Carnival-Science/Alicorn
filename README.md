@@ -89,7 +89,7 @@ Alicorn: stale application description (1)
     region "summary" was reused at revision 0 although its content changed
 ```
 
-Turn it on with `check_stale=true` in a test, or
+It is on in every `testui` handle; use
 `-define:ALICORN_CHECK_STALE=true` in a running native application. See
 [when the interface updates](docs/guide.md#when-the-interface-updates) for the
 few places that ask for an update themselves.

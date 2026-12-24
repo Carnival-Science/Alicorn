@@ -52,7 +52,7 @@ visible :: proc(handle: ^Test_Handle($T), text: string) -> bool {
 @(test)
 test_wake_default_updates_visible_text_without_manual_invalidation :: proc(t: ^testing.T) {
 	app := Wake_App{}
-	h, status := open(&app, wake_app_render, on_wake=wake_app_on_wake)
+	h, status := open_host(&app, wake_app_render, on_wake=wake_app_on_wake)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 
@@ -71,7 +71,7 @@ test_wake_default_updates_visible_text_without_manual_invalidation :: proc(t: ^t
 @(test)
 test_wake_explicit_policy_is_the_negative_control :: proc(t: ^testing.T) {
 	app := Wake_App{}
-	h, status := open(&app, wake_app_render, on_wake=wake_app_on_wake, wake_update_policy=.Explicit)
+	h, status := open_host(&app, wake_app_render, on_wake=wake_app_on_wake, wake_update_policy=.Explicit)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 
@@ -90,7 +90,7 @@ test_wake_explicit_policy_is_the_negative_control :: proc(t: ^testing.T) {
 @(test)
 test_wake_manual_invalidation_is_not_duplicated :: proc(t: ^testing.T) {
 	app := Wake_App{}
-	h, status := open(&app, wake_app_render, on_wake=wake_app_on_wake_manual)
+	h, status := open_host(&app, wake_app_render, on_wake=wake_app_on_wake_manual)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 
@@ -106,7 +106,7 @@ test_wake_manual_invalidation_is_not_duplicated :: proc(t: ^testing.T) {
 @(test)
 test_wake_without_adopted_data_costs_one_description_by_default :: proc(t: ^testing.T) {
 	app := Wake_App{}
-	h, status := open(&app, wake_app_render, on_wake=wake_app_on_wake)
+	h, status := open_host(&app, wake_app_render, on_wake=wake_app_on_wake)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 
@@ -115,7 +115,7 @@ test_wake_without_adopted_data_costs_one_description_by_default :: proc(t: ^test
 	testing.expect(t, visible(&h, "Result: 0"), "a no-op wake leaves the output unchanged")
 
 	quiet := Wake_App{}
-	q, quiet_status := open(&quiet, wake_app_render, on_wake=wake_app_on_wake, wake_update_policy=.Explicit)
+	q, quiet_status := open_host(&quiet, wake_app_render, on_wake=wake_app_on_wake, wake_update_policy=.Explicit)
 	if !testing.expect_value(t, quiet_status, Status.Ok) { return }
 	defer close(&q)
 	testing.expect_value(t, wake(&q), Status.Ok)
@@ -135,7 +135,7 @@ test_wake_requires_an_application_wake_callback :: proc(t: ^testing.T) {
 @(test)
 test_wake_replays_deterministically :: proc(t: ^testing.T) {
 	first := Wake_App{}
-	h, status := open(&first, wake_app_render, on_wake=wake_app_on_wake_counting)
+	h, status := open_host(&first, wake_app_render, on_wake=wake_app_on_wake_counting)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 
@@ -151,7 +151,7 @@ test_wake_replays_deterministically :: proc(t: ^testing.T) {
 	// The wake input carries no payload; the replay re-delivers it to a fresh
 	// application whose callback publishes the same sequence of values.
 	second := Wake_App{}
-	r, replay_status := open(&second, wake_app_render, on_wake=wake_app_on_wake_counting)
+	r, replay_status := open_host(&second, wake_app_render, on_wake=wake_app_on_wake_counting)
 	if !testing.expect_value(t, replay_status, Status.Ok) { return }
 	defer close(&r)
 	replay_error, mismatch := replay_log_play(&log, &r)
@@ -191,7 +191,7 @@ wake_app_on_wake_drain :: proc(state: rawptr, rt: ^alicorn.Runtime) {
 @(test)
 test_semantic_action_reaches_on_wake_once :: proc(t: ^testing.T) {
 	app := Wake_App{}
-	h, status := open(&app, wake_app_render_owned, on_wake=wake_app_on_wake_drain)
+	h, status := open_host(&app, wake_app_render_owned, on_wake=wake_app_on_wake_drain)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 	testing.expect_value(t, step(&h, Input{

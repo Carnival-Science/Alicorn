@@ -11,12 +11,10 @@ import ui "alicorn:ui"
 App :: struct {
 	count:       int,
 	open_failed: bool,
-	services:    ui.UI_Host_Services,
 }
 
 Tool :: struct {
 	count:    int,
-	services: ui.UI_Host_Services,
 }
 
 render :: proc(app: ^App, ctx: ^ui.UI) {
@@ -25,7 +23,7 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 		ui.text(ctx, "Open a companion window and compare its independent counter.")
 		if ui.button(ctx, "Increment main counter") { app.count += 1 }
 		ui.text(ctx, fmt.tprintf("Main counter: %d", app.count))
-		if ui.button(ctx, "Open tool window") { app.open_failed = !open_tool(app) }
+		if ui.button(ctx, "Open tool window") { app.open_failed = !open_tool(ctx) }
 		if app.open_failed {
 			ui.text(ctx, "The host couldn't open a tool window; one may already be open.")
 		}
@@ -39,16 +37,16 @@ render_tool :: proc(tool: ^Tool, ctx: ^ui.UI) {
 		ui.text(ctx, "This window has its own application state and Runtime.")
 		if ui.button(ctx, "Increment tool counter") { tool.count += 1 }
 		ui.text(ctx, fmt.tprintf("Tool counter: %d", tool.count))
-		if ui.button(ctx, "Close tool window") { ui.ui_window_close(tool.services.windows) }
+		if ui.button(ctx, "Close tool window") { ui.close_window(ctx) }
 	}
 }
 
-open_tool :: proc(app: ^App) -> bool {
+open_tool :: proc(ctx: ^ui.UI) -> bool {
 	tool := new(Tool)
 	// Exactly one of on_stop and on_open_failed runs for an accepted window, so
 	// either one is the place to free its state.
-	if ui.window_open(app.services.windows, tool, render_tool, title="Alicorn Tool Window",
-		width=480, height=320, on_services=tool_services, on_stop=free_tool, on_open_failed=free_tool) {
+	if ui.open_window(ctx, tool, ui.Program(Tool){render=render_tool, on_stop=free_tool, on_open_failed=free_tool},
+		title="Alicorn Tool Window", width=480, height=320) {
 		return true
 	}
 	free(tool)
@@ -57,16 +55,11 @@ open_tool :: proc(app: ^App) -> bool {
 
 free_tool :: proc(tool: ^Tool) { free(tool) }
 
-app_services :: proc(app: ^App, services: ui.UI_Host_Services) { app.services = services }
-
-tool_services :: proc(tool: ^Tool, services: ui.UI_Host_Services) { tool.services = services }
-
 main :: proc() {
 	app := App{}
 	smoke := false
 	for argument in os.args {
 		if argument == "--smoke" { smoke = true }
 	}
-	ui.run(&app, render, title="Alicorn · Secondary Windows", width=720, height=480,
-		on_services=app_services, smoke=smoke)
+	ui.run(&app, render, title="Alicorn · Secondary Windows", width=720, height=480, smoke=smoke)
 }

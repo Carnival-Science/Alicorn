@@ -52,9 +52,9 @@ ownership_render :: proc(app: ^Ownership_App, ctx: ^UI) {
 
 // ownership_start is the recommended place to acquire what the app owns: the
 // host pairs it with on_stop.
-ownership_start :: proc(app: ^Ownership_App, waker: Application_Waker) {
+ownership_start :: proc(app: ^Ownership_App, window: Application_Context) {
 	app.starts += 1
-	app.waker = waker
+	app.waker = waker(window)
 	ownership_init(app)
 }
 

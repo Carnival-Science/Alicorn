@@ -86,7 +86,7 @@ test_gallery_typed_style_rapid_edits_rollback_and_bounded_replacement :: proc(t:
 	defer ui.text_buffer_destroy(&app.name)
 	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 720, 640})
 	defer alicorn.destroy_runtime(&rt)
-	gallery_initialize(&app, &rt)
+	gallery_initialize(&app, ui.Application_Context(&rt))
 	defer gallery_stop(&app)
 	if !testing.expect(t, gallery_typed_style_test_install_theme(&app, &rt), "the compiled fixture theme should register") { return }
 
@@ -177,7 +177,7 @@ test_gallery_invalid_typed_edit_supersedes_pending_candidate :: proc(t: ^testing
 	defer ui.text_buffer_destroy(&app.name)
 	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 720, 640})
 	defer alicorn.destroy_runtime(&rt)
-	gallery_initialize(&app, &rt)
+	gallery_initialize(&app, ui.Application_Context(&rt))
 	defer gallery_stop(&app)
 	if !testing.expect(t, gallery_typed_style_test_install_theme(&app, &rt), "the fixture theme should register") { return }
 
@@ -205,7 +205,7 @@ test_gallery_return_to_active_typed_values_supersedes_pending_candidate :: proc(
 	defer ui.text_buffer_destroy(&app.name)
 	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 720, 640})
 	defer alicorn.destroy_runtime(&rt)
-	gallery_initialize(&app, &rt)
+	gallery_initialize(&app, ui.Application_Context(&rt))
 	defer gallery_stop(&app)
 	if !testing.expect(t, gallery_typed_style_test_install_theme(&app, &rt), "the fixture theme should register") { return }
 
@@ -233,7 +233,7 @@ test_gallery_theme_metadata_only_reload_keeps_appearance_generation :: proc(t: ^
 	defer ui.text_buffer_destroy(&app.name)
 	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 720, 640})
 	defer alicorn.destroy_runtime(&rt)
-	gallery_initialize(&app, &rt)
+	gallery_initialize(&app, ui.Application_Context(&rt))
 	defer gallery_stop(&app)
 	if !testing.expect(t, gallery_typed_style_test_install_theme(&app, &rt), "the compiled fixture theme should register") { return }
 

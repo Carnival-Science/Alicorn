@@ -71,7 +71,7 @@ on_key :: proc(state: rawptr, _: ^alicorn.Runtime, key: alicorn.Application_Key)
 @(private="file")
 start :: proc(t: ^testing.T, app: ^App, h: ^Test_Handle(App)) -> bool {
 	status: Status
-	h^, status = open(app, render, width=480, height=360, render_overlays=render_overlays,
+	h^, status = open_host(app, render, width=480, height=360, render_overlays=render_overlays,
 		on_key=on_key, on_drag=on_drag, on_pointer=on_pointer)
 	return testing.expect_value(t, status, Status.Ok)
 }

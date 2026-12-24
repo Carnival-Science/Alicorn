@@ -8,8 +8,8 @@ import clipboard "alicorn:host/clipboard"
 
 Run_Hosted_Config_Test_App :: struct {
 	waker: Application_Waker,
+	window: Application_Context,
 	renders, initializations, starts, wakes, stops, keys, pointers: int,
-	service_calls: int,
 	service_available_before_start: bool,
 	service_read_available: bool,
 	text_key_events: int,
@@ -38,29 +38,27 @@ run_hosted_config_test_render :: proc(app: ^Run_Hosted_Config_Test_App, ctx: ^UI
 	}
 }
 
-run_hosted_config_test_initialize :: proc(app: ^Run_Hosted_Config_Test_App, _rt: ^alicorn.Runtime) {
+run_hosted_config_test_initialize :: proc(app: ^Run_Hosted_Config_Test_App, _window: Application_Context) {
 	app.initializations += 1
 }
 
-run_hosted_config_test_start :: proc(app: ^Run_Hosted_Config_Test_App, waker: Application_Waker) {
+run_hosted_config_test_start :: proc(app: ^Run_Hosted_Config_Test_App, window: Application_Context) {
 	app.starts += 1
-	app.service_available_before_start = app.service_calls == 1
-	app.waker = waker
-}
-
-run_hosted_config_test_services :: proc(app: ^Run_Hosted_Config_Test_App, services: UI_Host_Services) {
-	app.service_calls += 1
+	app.window = window
+	app.waker = waker(window)
+	services := alicorn.application_services(runtime_of(window))
 	app.service_read_available = services.clipboard.read_text != nil
 	app.scheduler_available = services.scheduler.schedule != nil && services.scheduler.cancel != nil
 	app.clipboard_text_available = services.clipboard_text.get_text != nil
 	app.file_drag = services.file_drag
+	app.service_available_before_start = app.service_read_available
 }
 
-run_hosted_config_test_file_drop :: proc(app: ^Run_Hosted_Config_Test_App, _rt: ^alicorn.Runtime, _path: string) {
+run_hosted_config_test_file_drop :: proc(app: ^Run_Hosted_Config_Test_App, _window: Application_Context, _path: string) {
 	app.file_drops += 1
 }
 
-run_hosted_config_test_tick :: proc(app: ^Run_Hosted_Config_Test_App, _rt: ^alicorn.Runtime) {
+run_hosted_config_test_tick :: proc(app: ^Run_Hosted_Config_Test_App, _window: Application_Context) {
 	app.ticks += 1
 }
 
@@ -94,14 +92,14 @@ run_hosted_config_test_stop :: proc(app: ^Run_Hosted_Config_Test_App) {
 	app.stops += 1
 }
 
-run_hosted_config_test_key :: proc(app: ^Run_Hosted_Config_Test_App, _rt: ^alicorn.Runtime, key: alicorn.Application_Key) -> bool {
+run_hosted_config_test_key :: proc(app: ^Run_Hosted_Config_Test_App, _window: Application_Context, key: alicorn.Application_Key) -> bool {
 	app.keys += 1
 	return key == .Find
 }
 
 run_hosted_config_test_text_key :: proc(
 	app: ^Run_Hosted_Config_Test_App,
-	_rt: ^alicorn.Runtime,
+	_window: Application_Context,
 	_owner: Node_ID,
 	event: alicorn.Application_Text_Key_Event,
 ) -> bool {
@@ -110,17 +108,17 @@ run_hosted_config_test_text_key :: proc(
 	return true
 }
 
-run_hosted_config_test_pointer :: proc(app: ^Run_Hosted_Config_Test_App, _rt: ^alicorn.Runtime, _event: alicorn.Pointer_Event, _target: Node_ID) {
+run_hosted_config_test_pointer :: proc(app: ^Run_Hosted_Config_Test_App, _window: Application_Context, _event: alicorn.Pointer_Event, _target: Node_ID) {
 	app.pointers += 1
 }
 
-run_hosted_config_test_drag :: proc(app: ^Run_Hosted_Config_Test_App, _rt: ^alicorn.Runtime, _event: alicorn.Drag_Event) {
+run_hosted_config_test_drag :: proc(app: ^Run_Hosted_Config_Test_App, _window: Application_Context, _event: alicorn.Drag_Event) {
 	app.drag_events += 1
 }
 
 run_hosted_config_test_scroll_capture :: proc(
 	app: ^Run_Hosted_Config_Test_App,
-	_rt: ^alicorn.Runtime,
+	_window: Application_Context,
 	_event: alicorn.Scroll_Event,
 	_target: Node_ID,
 ) -> bool {
@@ -128,31 +126,31 @@ run_hosted_config_test_scroll_capture :: proc(
 	return false
 }
 
-run_hosted_config_test_scroll :: proc(app: ^Run_Hosted_Config_Test_App, _rt: ^alicorn.Runtime, _event: alicorn.Scroll_Event) {
+run_hosted_config_test_scroll :: proc(app: ^Run_Hosted_Config_Test_App, _window: Application_Context, _event: alicorn.Scroll_Event) {
 	app.scroll_events += 1
 }
 
 run_hosted_config_test_text_input :: proc(
 	app: ^Run_Hosted_Config_Test_App,
-	_rt: ^alicorn.Runtime,
+	_window: Application_Context,
 	_owner: Node_ID,
 	_event: alicorn.Hosted_Text_Input_Event,
 ) {
 	app.text_inputs += 1
 }
 
-run_hosted_config_test_scheduled :: proc(app: ^Run_Hosted_Config_Test_App, _rt: ^alicorn.Runtime, _class: alicorn.Scheduled_Wake_Class) {
+run_hosted_config_test_scheduled :: proc(app: ^Run_Hosted_Config_Test_App, _window: Application_Context, _class: alicorn.Scheduled_Wake_Class) {
 	app.scheduled += 1
 }
 
-run_hosted_config_test_menu_command :: proc(app: ^Run_Hosted_Config_Test_App, _rt: ^alicorn.Runtime, command: alicorn.Action_ID) {
+run_hosted_config_test_menu_command :: proc(app: ^Run_Hosted_Config_Test_App, _window: Application_Context, command: alicorn.Action_ID) {
 	app.menu_commands += 1
 	app.last_menu_command = command
 }
 
 run_hosted_config_test_close_requested :: proc(
 	app: ^Run_Hosted_Config_Test_App,
-	_rt: ^alicorn.Runtime,
+	_window: Application_Context,
 ) -> alicorn.Hosted_Close_Result {
 	app.close_requests += 1
 	return app.close_result
@@ -160,7 +158,7 @@ run_hosted_config_test_close_requested :: proc(
 
 run_hosted_config_test_dialog :: proc(
 	app: ^Run_Hosted_Config_Test_App,
-	_rt: ^alicorn.Runtime,
+	_window: Application_Context,
 	result: ^alicorn.File_Dialog_Result,
 ) {
 	app.dialogs += 1
@@ -183,8 +181,7 @@ test_shared_ui_run_adapts_to_hosted_runtime :: proc(t: ^testing.T) {
 		render=run_hosted_config_test_render,
 		render_overlays=run_hosted_config_test_render,
 		on_initialize=run_hosted_config_test_initialize,
-		on_services=run_hosted_config_test_services,
-		host_services=UI_Host_Services{
+		host_services=alicorn.Application_Host_Services{
 			clipboard=clipboard.Clipboard_Service{read_text=run_hosted_config_test_clipboard_read},
 			file_drag=alicorn.File_Drag_Service{start=run_hosted_config_test_file_drag_start},
 		},
@@ -201,8 +198,6 @@ test_shared_ui_run_adapts_to_hosted_runtime :: proc(t: ^testing.T) {
 		on_scheduled_wake=run_hosted_config_test_scheduled,
 		on_file_drop=run_hosted_config_test_file_drop,
 		on_tick=run_hosted_config_test_tick,
-		interaction_update_policy=.Correct_After_Interaction,
-		wake_update_policy=.Invalidate_Root,
 		on_menu_command=run_hosted_config_test_menu_command,
 		on_close_requested=run_hosted_config_test_close_requested,
 		on_dialog=run_hosted_config_test_dialog,
@@ -226,13 +221,13 @@ test_shared_ui_run_adapts_to_hosted_runtime :: proc(t: ^testing.T) {
 	testing.expect(t, alicorn.hosted_runtime_init(&session, config) == .Ok,
 		"the common ui.run state should initialize through the embedding-host Runtime contract")
 	defer alicorn.hosted_runtime_destroy(&session)
-	testing.expect(t, app.initializations == 1 && app.starts == 1 && app.service_calls == 1 &&
+	testing.expect(t, app.initializations == 1 && app.starts == 1 &&
 		app.service_read_available && app.service_available_before_start,
 		"host services should be delivered after initialization and before the app start hook")
 	testing.expect(t, app.scheduler_available && app.clipboard_text_available,
 		"UI_Host_Services should publish the native-shaped scheduler and synchronous clipboard")
-	testing.expect(t, app.file_drag.start != nil && ui_file_drag_start(app.file_drag, "C:/alicorn/drag.txt") &&
-		!ui_file_drag_start(app.file_drag, "C:/alicorn/other.txt"),
+	testing.expect(t, app.file_drag.start != nil && start_file_drag(app.window, "C:/alicorn/drag.txt") &&
+		!start_file_drag(app.window, "C:/alicorn/other.txt"),
 		"UI_Host_Services should publish the shared file-drag service with the native call shape")
 
 	first := alicorn.hosted_runtime_step(&session, 1)

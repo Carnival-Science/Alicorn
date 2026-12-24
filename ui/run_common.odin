@@ -2,62 +2,22 @@ package ui
 
 import alicorn "alicorn:runtime"
 
-// Hosted_Run_State contains the application description shared by platform
-// hosts. Keeping this independent of native/sdl_gpu lets compile-time host
-// adapters reuse the exact same root and overlay composition. Opt-in host
-// packages such as alicorn:ui/webgpu construct this value directly so the
-// default SDL_GPU path never imports their WebGPU code.
+// Hosted_Run_State is one window's application state and Program, shared by the
+// platform hosts. Opt-in host packages such as alicorn:ui/webgpu construct this
+// value directly so the default SDL_GPU path never imports their WebGPU code.
 Hosted_Run_State :: struct($T: typeid) {
-	app: ^T,
-	render: proc(^T, ^UI),
-	render_overlays: proc(^T, ^UI),
-	// menus are borrowed for the run. Hosts snapshot labels and structure at
-	// startup and read Action_State from the same storage when a menu opens or
-	// an accelerator matches.
-	menus: []alicorn.Menu,
-	menu_presentation: alicorn.Menu_Presentation,
-	// bindings is opt-in. An empty table leaves the ordinary ui.run path
-	// unchanged. When set, every host key-down becomes one alicorn.Key_Event and
-	// the host resolver runs after native menu accelerators and before the
-	// built-in Application_Key vocabulary. on_command receives resolved commands.
-	bindings: alicorn.Binding_Table,
-	on_command: proc(^T, ^alicorn.Runtime, alicorn.Action_ID),
-	window_decorations: alicorn.Window_Decoration_Mode,
-	window_chrome_height: f32,
-	window_chrome_metrics: alicorn.Window_Chrome_Metrics_Proc,
-	window_chrome_layout: alicorn.Window_Chrome_Layout_Proc,
-	window_chrome_appearance: alicorn.Window_Chrome_Appearance_Proc,
-	on_initialize: proc(^T, ^alicorn.Runtime),
-	on_services: proc(^T, UI_Host_Services),
-	host_services: UI_Host_Services,
-	on_start: proc(^T, Application_Waker),
-	on_wake: proc(^T, Application_Context),
-	on_stop: proc(^T),
-	on_key: proc(^T, ^alicorn.Runtime, alicorn.Application_Key) -> bool,
-	on_text_change: proc(^T, ^alicorn.Runtime, alicorn.Text_Change),
-	on_text_key: proc(^T, ^alicorn.Runtime, Node_ID, alicorn.Application_Text_Key_Event) -> bool,
-	on_pointer: proc(^T, ^alicorn.Runtime, alicorn.Pointer_Event, Node_ID),
-	on_drag: proc(^T, ^alicorn.Runtime, alicorn.Drag_Event),
-	on_scroll_capture: proc(^T, ^alicorn.Runtime, alicorn.Scroll_Event, Node_ID) -> bool,
-	on_scroll: proc(^T, ^alicorn.Runtime, alicorn.Scroll_Event),
-	on_text_input: proc(^T, ^alicorn.Runtime, Node_ID, alicorn.Hosted_Text_Input_Event),
-	on_scheduled_wake: proc(^T, ^alicorn.Runtime, alicorn.Scheduled_Wake_Class),
-	on_file_drop: proc(^T, ^alicorn.Runtime, string),
-	on_tick: proc(^T, ^alicorn.Runtime),
-	interaction_update_policy: alicorn.Interaction_Update_Policy,
-	// wake_update_policy applies after on_wake, on_scheduled_wake and on_dialog
-	// return, and after on_close_requested defers. The entry points pass
-	// Invalidate_Root by default; the zero value stays Explicit for state that
-	// a host or test constructs directly.
-	wake_update_policy: alicorn.Wake_Update_Policy,
-	on_menu_command: proc(^T, ^alicorn.Runtime, alicorn.Action_ID),
-	on_close_requested: proc(^T, ^alicorn.Runtime) -> alicorn.Hosted_Close_Result,
-	on_dialog: proc(^T, ^alicorn.Runtime, ^alicorn.File_Dialog_Result),
-	hosted_waker: alicorn.Hosted_Waker,
-	// on_after_frame runs after end_frame of the same description pass and
-	// before presentation, matching the native host's build-then-after-frame
-	// ordering.
-	on_after_frame: proc(^T, ^alicorn.Runtime),
+	app:           ^T,
+	using program: alicorn.Program(T),
+	host_services: alicorn.Application_Host_Services,
+	hosted_waker:  alicorn.Hosted_Waker,
+	runtime:       ^alicorn.Runtime,
+}
+
+// run_window_bind connects a new Runtime to this window's services before any
+// application callback can ask for them.
+run_window_bind :: proc(state: ^Hosted_Run_State($T), rt: ^alicorn.Runtime) {
+	state.runtime = rt
+	alicorn.application_services_bind(rt, &state.host_services)
 }
 
 @(private)
@@ -84,7 +44,7 @@ run_describe :: proc(state: ^Hosted_Run_State($T), ctx: ^UI) -> alicorn.Node_ID 
 
 @(private)
 run_application_key :: proc(state: ^Hosted_Run_State($T), rt: ^alicorn.Runtime, key: alicorn.Application_Key) -> bool {
-	return state != nil && state.on_key != nil && state.on_key(state.app, rt, key)
+	return state != nil && state.on_key != nil && state.on_key(state.app, Application_Context(rt), key)
 }
 
 @(private)
@@ -138,15 +98,14 @@ run_hosted_callbacks :: proc(run_state: ^Hosted_Run_State($T)) -> alicorn.Hosted
 	}
 	initialize :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_initialize != nil { state.on_initialize(state.app, rt) }
+		run_window_bind(state, rt)
+		if state.on_initialize != nil { state.on_initialize(state.app, Application_Context(rt)) }
 	}
 	start :: proc(data: rawptr, waker: alicorn.Hosted_Waker) {
 		state := cast(^Hosted_Run_State(T))data
 		state.hosted_waker = waker
-		if state.on_services != nil { state.on_services(state.app, state.host_services) }
-		if state.on_start != nil {
-			state.on_start(state.app, Application_Waker{data=rawptr(&state.hosted_waker), wake=run_hosted_wake})
-		}
+		state.host_services.waker = {data=rawptr(&state.hosted_waker), wake=run_hosted_wake}
+		if state.on_start != nil { state.on_start(state.app, Application_Context(state.runtime)) }
 	}
 	wake :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 		state := cast(^Hosted_Run_State(T))data
@@ -169,7 +128,7 @@ run_hosted_callbacks :: proc(run_state: ^Hosted_Run_State($T)) -> alicorn.Hosted
 	}
 	text_change :: proc(data: rawptr, rt: ^alicorn.Runtime, change: alicorn.Text_Change) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_text_change != nil { state.on_text_change(state.app, rt, change) }
+		if state.on_text_change != nil { state.on_text_change(state.app, Application_Context(rt), change) }
 	}
 	text_key :: proc(
 		data: rawptr,
@@ -178,15 +137,15 @@ run_hosted_callbacks :: proc(run_state: ^Hosted_Run_State($T)) -> alicorn.Hosted
 		event: alicorn.Application_Text_Key_Event,
 	) -> bool {
 		state := cast(^Hosted_Run_State(T))data
-		return state.on_text_key != nil && state.on_text_key(state.app, rt, owner, event)
+		return state.on_text_key != nil && state.on_text_key(state.app, Application_Context(rt), owner, event)
 	}
 	pointer :: proc(data: rawptr, rt: ^alicorn.Runtime, event: alicorn.Pointer_Event, target: Node_ID) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_pointer != nil { state.on_pointer(state.app, rt, event, target) }
+		if state.on_pointer != nil { state.on_pointer(state.app, Application_Context(rt), event, target) }
 	}
 	drag :: proc(data: rawptr, rt: ^alicorn.Runtime, event: alicorn.Drag_Event) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_drag != nil { state.on_drag(state.app, rt, event) }
+		if state.on_drag != nil { state.on_drag(state.app, Application_Context(rt), event) }
 	}
 	scroll_capture :: proc(
 		data: rawptr,
@@ -195,11 +154,11 @@ run_hosted_callbacks :: proc(run_state: ^Hosted_Run_State($T)) -> alicorn.Hosted
 		target: Node_ID,
 	) -> bool {
 		state := cast(^Hosted_Run_State(T))data
-		return state.on_scroll_capture != nil && state.on_scroll_capture(state.app, rt, event, target)
+		return state.on_scroll_capture != nil && state.on_scroll_capture(state.app, Application_Context(rt), event, target)
 	}
 	scroll :: proc(data: rawptr, rt: ^alicorn.Runtime, event: alicorn.Scroll_Event) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_scroll != nil { state.on_scroll(state.app, rt, event) }
+		if state.on_scroll != nil { state.on_scroll(state.app, Application_Context(rt), event) }
 	}
 	text_input :: proc(
 		data: rawptr,
@@ -208,40 +167,40 @@ run_hosted_callbacks :: proc(run_state: ^Hosted_Run_State($T)) -> alicorn.Hosted
 		event: alicorn.Hosted_Text_Input_Event,
 	) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_text_input != nil { state.on_text_input(state.app, rt, owner, event) }
+		if state.on_text_input != nil { state.on_text_input(state.app, Application_Context(rt), owner, event) }
 	}
 	scheduled_wake :: proc(data: rawptr, rt: ^alicorn.Runtime, class: alicorn.Scheduled_Wake_Class) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_scheduled_wake != nil { state.on_scheduled_wake(state.app, rt, class) }
+		if state.on_scheduled_wake != nil { state.on_scheduled_wake(state.app, Application_Context(rt), class) }
 	}
 	file_drop :: proc(data: rawptr, rt: ^alicorn.Runtime, path: string) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_file_drop != nil { state.on_file_drop(state.app, rt, path) }
+		if state.on_file_drop != nil { state.on_file_drop(state.app, Application_Context(rt), path) }
 	}
 	tick :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_tick != nil { state.on_tick(state.app, rt) }
+		if state.on_tick != nil { state.on_tick(state.app, Application_Context(rt)) }
 	}
 	after_frame :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_after_frame != nil { state.on_after_frame(state.app, rt) }
+		if state.on_after_frame != nil { state.on_after_frame(state.app, Application_Context(rt)) }
 	}
 	menu_command :: proc(data: rawptr, rt: ^alicorn.Runtime, command: alicorn.Action_ID) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_menu_command != nil { state.on_menu_command(state.app, rt, command) }
+		if state.on_menu_command != nil { state.on_menu_command(state.app, Application_Context(rt), command) }
 	}
 	command :: proc(data: rawptr, rt: ^alicorn.Runtime, command: alicorn.Action_ID) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_command != nil { state.on_command(state.app, rt, command) }
+		if state.on_command != nil { state.on_command(state.app, Application_Context(rt), command) }
 	}
 	close_requested :: proc(data: rawptr, rt: ^alicorn.Runtime) -> alicorn.Hosted_Close_Result {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_close_requested != nil { return state.on_close_requested(state.app, rt) }
+		if state.on_close_requested != nil { return state.on_close_requested(state.app, Application_Context(rt)) }
 		return .Allow
 	}
 	dialog :: proc(data: rawptr, rt: ^alicorn.Runtime, result: ^alicorn.File_Dialog_Result) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_dialog != nil { state.on_dialog(state.app, rt, result) }
+		if state.on_dialog != nil { state.on_dialog(state.app, Application_Context(rt), result) }
 	}
 	host_services :: proc(data: rawptr, services: alicorn.Hosted_Host_Services) {
 		state := cast(^Hosted_Run_State(T))data
@@ -255,16 +214,16 @@ run_hosted_callbacks :: proc(run_state: ^Hosted_Run_State($T)) -> alicorn.Hosted
 	}
 	chrome_metrics :: proc(data: rawptr, rt: ^alicorn.Runtime, metrics: alicorn.Window_Chrome_Metrics) {
 		state := cast(^Hosted_Run_State(T))data
-		if state.window_chrome_metrics != nil { state.window_chrome_metrics(state.app, rt, metrics) }
+		if state.window_chrome_metrics != nil { state.window_chrome_metrics(state.app, Application_Context(rt), metrics) }
 	}
 	chrome_layout :: proc(data: rawptr, rt: ^alicorn.Runtime) -> alicorn.Window_Chrome_Layout {
 		state := cast(^Hosted_Run_State(T))data
-		if state.window_chrome_layout != nil { return state.window_chrome_layout(state.app, rt) }
+		if state.window_chrome_layout != nil { return state.window_chrome_layout(state.app, Application_Context(rt)) }
 		return {}
 	}
 	chrome_appearance :: proc(data: rawptr, rt: ^alicorn.Runtime) -> alicorn.Window_Chrome_Appearance {
 		state := cast(^Hosted_Run_State(T))data
-		if state.window_chrome_appearance != nil { return state.window_chrome_appearance(state.app, rt) }
+		if state.window_chrome_appearance != nil { return state.window_chrome_appearance(state.app, Application_Context(rt)) }
 		return {}
 	}
 
@@ -277,8 +236,8 @@ run_hosted_callbacks :: proc(run_state: ^Hosted_Run_State($T)) -> alicorn.Hosted
 		window_chrome_height=run_state.window_chrome_height,
 		on_host_services=host_services,
 		render=describe,
-		interaction_update_policy=run_state.interaction_update_policy,
-		wake_update_policy=run_state.wake_update_policy,
+		interaction_update_policy=alicorn.program_interaction_update_policy(run_state.program),
+		wake_update_policy=alicorn.program_wake_update_policy(run_state.program),
 	}
 	// A non-nil layout callback transfers titlebar hit testing to the app. Keep
 	// the host's integrated-caption drag behavior when the app declares no layout.
@@ -287,10 +246,10 @@ run_hosted_callbacks :: proc(run_state: ^Hosted_Run_State($T)) -> alicorn.Hosted
 		config.window_chrome_layout = chrome_layout
 	}
 	if run_state.window_chrome_appearance != nil { config.window_chrome_appearance = chrome_appearance }
-	if run_state.on_initialize != nil { config.on_initialize = initialize }
-	if run_state.on_services != nil || run_state.on_start != nil { config.on_start = start }
+	config.on_initialize = initialize
+	config.on_start = start
 	if run_state.on_wake != nil { config.on_wake = wake }
-	if run_state.on_stop != nil || run_state.on_start != nil { config.on_stop = stop }
+	config.on_stop = stop
 	if run_state.on_key != nil { config.on_key = key }
 	if run_state.on_text_change != nil { config.on_text_change = text_change }
 	if run_state.on_text_key != nil { config.on_text_key = text_key }

@@ -80,15 +80,12 @@ import "alicorn:testui"
 @(test)
 test_hide_completed :: proc(t: ^testing.T) {
     app := App{tasks={{17, "Edit", false}, {42, "Review", false}, {83, "Publish", false}}}
-    h, status := testui.open(&app, render, width=420, height=340, check_stale=true)
+    h, status := testui.open(&app, render, width=420, height=340)
     if !testing.expect_value(t, status, testui.Status.Ok) { return }
     defer testui.close(&h)
 
     for name in ([]string{"Review", "Hide completed"}) {
-        item := testui.find(&h, {name=name, match_name=true})
-        defer testui.destroy_find_result(&item)
-        if !testing.expect(t, item.match == .Unique) { return }
-        if !testing.expect_value(t, testui.click(&h, &item.element), testui.Status.Ok) { return }
+        if !testing.expect_value(t, testui.click(&h, name), testui.Status.Ok) { return }
     }
     testing.expect(t, app.tasks[1].done && app.hide_done)
     testing.expect(t, testui.expect_text(&h, "2 remaining").ok)
@@ -121,8 +118,8 @@ test_hide_completed :: proc(t: ^testing.T) {
   [Form](../examples/02_form/main.odin) owns an editable buffer.
   [Portable Lifetime](../examples/21_portable_lifetime/main.odin) shows where to
   acquire and release resources when the browser can outlive `main`.
-- **Verification.** Check the model and visible result separately. Use
-  `testui.open(&app, render, check_stale=true)` during correctness testing.
+- **Verification.** Check the model and visible result separately. Every
+  `testui.open` handle also fails a turn that leaves old data on screen.
   Check visible text at small sizes, then try real keyboard input, assistive
   technology and display scaling on the target host. See [Hello's visibility check](../examples/01_hello/visible_text_test.odin).
 - **Performance.** Start with the loop. Measure [what a click costs](../examples/22_state_and_reuse/README.md)

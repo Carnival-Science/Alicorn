@@ -17,7 +17,8 @@ App :: struct {
 
 app: App
 
-initialize :: proc(state: ^App, rt: ^alicorn.Runtime) {
+initialize :: proc(state: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	state.initialized = alicorn.system_color_scheme(rt)
 	light := alicorn.DEFAULT_STYLE_THEME
 	light.colors[int(alicorn.Style_Color_Role.Window_Background)] = ui.rgb(0xF6F4EF)
@@ -50,5 +51,11 @@ render :: proc(state: ^App, ctx: ^ui.UI) {
 }
 
 main :: proc() {
-	ui.run(&app, render, title="Alicorn appearance fixture", on_initialize=initialize)
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_initialize=initialize,
+		},
+		title="Alicorn appearance fixture",
+	)
 }

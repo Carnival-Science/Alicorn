@@ -25,7 +25,7 @@ test_gallery_wide_waveform_geometry_fits_surface_budget :: proc(t: ^testing.T) {
 
 gallery_showcase_open :: proc(t: ^testing.T, app: ^App, section: Section, width := 1180, height := 756) -> (handle: testui.Test_Handle(App), ok: bool) {
 	status: testui.Status
-	handle, status = testui.open(app, render, width=width, height=height,
+	handle, status = testui.open_host(app, render, width=width, height=height,
 		initialize=gallery_interaction_test_initialize, render_overlays=gallery_render_overlays)
 	ok = testing.expect(t, status == .Ok, fmt.tprintf("TestUI should render %v", section))
 	return

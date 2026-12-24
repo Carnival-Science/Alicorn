@@ -19,7 +19,8 @@ App :: struct {
 	roles: Gradient_Roles,
 }
 
-initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
+initialize :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	app.roles = Gradient_Roles{
 		tab_inactive_start=alicorn.style_extension_color_role_id("app.example.gradients", "tab.inactive.start"),
 		tab_inactive_end=alicorn.style_extension_color_role_id("app.example.gradients", "tab.inactive.end"),
@@ -117,5 +118,13 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 
 main :: proc() {
 	app := App{}
-	ui.run(&app, render, title="Alicorn · Surface Gradients", width=940, height=620, on_initialize=initialize)
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_initialize=initialize,
+		},
+		title="Alicorn · Surface Gradients",
+		width=940,
+		height=620,
+	)
 }

@@ -146,7 +146,7 @@ run_case :: proc(scene: Scene, adoption: Adoption, policy: alicorn.Wake_Update_P
 	defer if scene == .Scratchpad { scratchpad.scene_destroy(&app.scratchpad) }
 	width, height := 960, 640
 	if scene == .Scratchpad { width, height = scratchpad.SCRATCHPAD_WIDTH, scratchpad.SCRATCHPAD_HEIGHT }
-	handle, status := testui.open(app, app_render, width=width, height=height,
+	handle, status := testui.open_host(app, app_render, width=width, height=height,
 		initialize=app_initialize,
 		on_wake=app_wake, wake_update_policy=policy,
 		// The corrective description after consumed interactions is not part of

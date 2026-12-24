@@ -55,7 +55,8 @@ app_default :: proc() -> App {
 	}
 }
 
-initialize_app :: proc(app: ^App, rt: ^alicorn.Runtime) {
+initialize_app :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	registration := theme.theme_json_register(rt, string(THEME_JSON), THEME_PATH)
 	defer theme.theme_json_register_result_destroy(&registration)
 	app.theme_id = registration.theme_id
@@ -91,7 +92,7 @@ initialize_app :: proc(app: ^App, rt: ^alicorn.Runtime) {
 }
 
 initialize :: proc(state: rawptr, rt: ^alicorn.Runtime) {
-	initialize_app(cast(^App)state, rt)
+	initialize_app(cast(^App)state, ui.Application_Context(rt))
 }
 
 render_contents :: proc(app: ^App, ctx: ^ui.UI) {
@@ -130,6 +131,13 @@ render_contents :: proc(app: ^App, ctx: ^ui.UI) {
 
 main :: proc() {
 	app := app_default()
-	ui.run(&app, render_contents, title="Alicorn · Custom Segmented Control", width=1180, height=620,
-		on_initialize=initialize_app)
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render_contents, on_initialize=initialize_app,
+		},
+		title="Alicorn · Custom Segmented Control",
+		width=1180,
+		height=620,
+	)
 }

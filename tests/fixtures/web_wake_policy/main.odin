@@ -58,7 +58,10 @@ render :: proc(state: ^App, ctx: ^ui.UI) {
 	}
 }
 
-on_start :: proc(state: ^App, waker: ui.Application_Waker) { state.waker = waker }
+on_start :: proc(state: ^App, window: ui.Application_Context) {
+	waker := ui.waker(window)
+	state.waker = waker
+}
 
 // on_wake adopts and returns. It never calls ui.invalidate.
 on_wake :: proc(state: ^App, _: ui.Application_Context) {
@@ -68,9 +71,20 @@ on_wake :: proc(state: ^App, _: ui.Application_Context) {
 
 main :: proc() {
 	when POLICY == "explicit" {
-		ui.run(&app, render, title="Alicorn wake policy fixture", on_start=on_start, on_wake=on_wake,
-			wake_update_policy=.Explicit)
+		ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_start=on_start, on_wake=on_wake, explicit_wake_updates=true,
+		},
+		title="Alicorn wake policy fixture",
+	)
 	} else {
-		ui.run(&app, render, title="Alicorn wake policy fixture", on_start=on_start, on_wake=on_wake)
+		ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_start=on_start, on_wake=on_wake,
+		},
+		title="Alicorn wake policy fixture",
+	)
 	}
 }

@@ -6,6 +6,28 @@ changelogs.
 
 ## [Unreleased]
 
+A deliberate source break for applications. Read the
+[v0.3.0 upgrade notes](docs/migrations/v0.3.0.md).
+
+### Changed
+- **One program value.** Callbacks, overlays, bindings, menus and window chrome
+  move from `ui.run` parameters into `ui.Program(T)`, which also drives
+  `ui/webgpu.run`, the browser `run`, `ui.open_window` and `testui.open`.
+- **Callbacks receive `ui.Application_Context`** in place of `^ui.Runtime`, and
+  `on_start` in place of a waker.
+- **Host services are procedures.** `ui.quit(ctx)`, `ui.clipboard_get(ctx)` and
+  the rest replace `UI_Host_Services`, `on_services` and the `ui_*` procedures.
+- `ui.window_open` is now `ui.open_window`.
+- `testui.open` takes a program; the callback-by-callback form is
+  `testui.open_host`. The stale description check is on by default.
+
+### Added
+- `ui.dialog`, `ui.geometry_surface`, `ui.open_context_menu`, and `width`,
+  `height` and `grow` on `ui.text`.
+- `testui.click` by accessible name and `testui.press_key`.
+- [Ten ideal programs](tests/ideal), each with a headless test, that the
+  application API is designed against.
+
 ### Fixed
 - **A handler can free text that was already described.** Alicorn kept pointers
   to the labels, text and keys it was given until the description ended, so

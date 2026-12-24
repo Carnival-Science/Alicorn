@@ -117,7 +117,8 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 	}
 }
 
-start_app :: proc(app: ^App, waker: ui.Application_Waker) {
+start_app :: proc(app: ^App, window: ui.Application_Context) {
+	waker := ui.waker(window)
 	app.waker = waker
 	app.worker = thread.create_and_start_with_data(rawptr(app), load_items, name="alicorn-example-loader")
 	app.load_failed = app.worker == nil
@@ -179,10 +180,14 @@ main :: proc() {
 	app := App{items=make([]Item, ASYNC_LIST_ITEM_COUNT), smoke=smoke}
 	// Result storage outlives the worker; run returns after on_stop joins it.
 	defer delete(app.items)
-	ui.run(&app, render, title="Alicorn · Async List", width=860, height=680,
-		on_start=start_app,
-		on_wake=wake_app,
-		on_stop=stop_app,
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_start=start_app, on_wake=wake_app, on_stop=stop_app,
+		},
+		title="Alicorn · Async List",
+		width=860,
+		height=680,
 		smoke=smoke,
 	)
 }

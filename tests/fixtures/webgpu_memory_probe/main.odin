@@ -45,7 +45,8 @@ probe_render :: proc(app: ^Probe_App, ctx: ^ui.UI) {
 	}
 }
 
-probe_initialize :: proc(app: ^Probe_App, rt: ^alicorn.Runtime) {
+probe_initialize :: proc(app: ^Probe_App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	app.rt = rt
 	if app.scene_kind != .Scratchpad { return }
 	if !scratchpad.scene_init(&app.scene, .Idle, app.allocator) {
@@ -63,7 +64,8 @@ probe_services :: proc(app: ^Probe_App, services: ui.UI_Host_Services) {
 	app.quit = services.quit
 }
 
-probe_after_frame :: proc(app: ^Probe_App, rt: ^alicorn.Runtime) {
+probe_after_frame :: proc(app: ^Probe_App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	app.rendered += 1
 	if app.rendered < app.frames {
 		alicorn.invalidate_root(rt, "webgpu memory probe next frame")
@@ -81,7 +83,7 @@ probe_after_frame :: proc(app: ^Probe_App, rt: ^alicorn.Runtime) {
 	}
 }
 
-probe_scheduled_wake :: proc(app: ^Probe_App, _rt: ^alicorn.Runtime, _class: ui.UI_Scheduled_Wake_Class) {
+probe_scheduled_wake :: proc(app: ^Probe_App, _: ui.Application_Context, _class: ui.UI_Scheduled_Wake_Class) {
 	if !app.armed || app.reported { return }
 	app.reported = true
 	if len(app.ready_file) > 0 {
@@ -136,14 +138,11 @@ main :: proc() {
 	app.ready_file = parse_arg_string("--ready-file=")
 	webgpu.run(
 		app,
-		probe_render,
+		ui.Program(Probe_App){
+			render=probe_render, on_initialize=probe_initialize, on_services=probe_services, on_after_frame=probe_after_frame, on_scheduled_wake=probe_scheduled_wake, on_stop=probe_stop,
+		},
 		title="Alicorn WebGPU memory probe",
 		width=960,
 		height=640,
-		on_initialize=probe_initialize,
-		on_services=probe_services,
-		on_after_frame=probe_after_frame,
-		on_scheduled_wake=probe_scheduled_wake,
-		on_stop=probe_stop,
 	)
 }

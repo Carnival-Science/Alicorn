@@ -33,6 +33,9 @@ main :: proc() {
 }
 ```
 
+An application that needs more than `render` declares a `ui.Program(App)` and
+passes that instead. See [Programs](#programs).
+
 `ui.row`, `ui.column`, `ui.panel`, and `ui.layout` are lexical scopes. Use each directly in
 an `if` condition so Odin closes the scope at the end of that block. Describe
 their children in that same block: wrapping the opening call in a procedure or
@@ -269,35 +272,61 @@ owner-relative decoration such as a full-width highlight; the default
 owners, and context menus keep their specialized layout policy and do not
 honor placement.
 
-### Typed lifecycle and worker wakes
+### Programs
 
-Append optional named callbacks to `ui.run(&app, render, ...)`. The callbacks
-borrow the same `^App` passed to `run`. On native, the runner is synchronous and
-the state must stay alive until it returns; in the browser, `run` returns before
-the session starts, so the state must have program lifetime and is borrowed
-until `on_stop` returns (see [Ownership and lifetime](#ownership-and-lifetime-by-target)).
-All callbacks execute on the application thread:
+`ui.Program(T)` is everything an application tells a host, apart from its state
+and window options. One value drives `ui.run`, `ui/webgpu.run`, the browser
+`run`, `ui.open_window` and `testui.open`:
 
-| Parameter | Signature | Responsibility |
+```odin
+program := ui.Program(App){
+	render          = render,
+	render_overlays = overlays,
+	on_start        = start,
+	on_wake         = receive,
+	on_stop         = stop,
+}
+
+main :: proc() {
+	app: App
+	ui.run(&app, program, title="Async List")
+}
+```
+
+`render` is required. The zero value of every other field is the ordinary
+behavior. Every callback borrows the same `^App` passed to `run`, runs on the
+application thread, and receives a `ui.Application_Context` naming the window it
+belongs to. A context is borrowed for that call: do not retain it or pass it to a
+worker. [Host services](#host-services) are reached through it.
+
+| Field | Signature | Responsibility |
 | --- | --- | --- |
-| `on_initialize` | `proc(app: ^App, runtime: ^Runtime)` | Register themes and application resources after Runtime creation and before the first description. |
-| `on_start` | `proc(app: ^App, waker: ui.Application_Waker)` | Start app-owned producers, copying the borrowed thread-safe waker if needed. Runs before the initial description. |
-| `on_wake` | `proc(app: ^App, ctx: ui.Application_Context)` | Adopt every synchronized result that is ready and drain queued application-owned accessibility actions. One call can serve both. The host requests a root description after it returns unless `wake_update_policy=.Explicit`. |
-| `wake_update_policy` | `alicorn.Wake_Update_Policy` (default `.Invalidate_Root`) | `.Invalidate_Root` describes the root once after an ordinary `on_wake` returns. Wakes delivered before the next description share it, and an invalidation already pending is never overridden. Separately, each window keeps at most one wake queued, so requests made while one is queued share its `on_wake` call. The same policy applies after `on_scheduled_wake` and `on_dialog` return, and after `on_close_requested` returns `.Defer`. `.Explicit` describes only when a callback invalidates. `on_tick`, `on_drag`, `on_scroll` and pointer movement are always explicit. Debug builds report a [wake loop](#wake-loop-report) once. |
-| `on_stop` | `proc(app: ^App)` | Stop and join every producer before returning; release shared result storage after joining. Release app-owned components here, exactly once. |
+| `render` | `proc(app: ^App, ctx: ^ui.UI)` | Describe the window. |
+| `render_overlays` | `proc(app: ^App, ctx: ^ui.UI)` | Describe dialogs and popups. They follow the whole main description. |
+| `on_initialize` | `proc(app: ^App, window: ui.Application_Context)` | Register themes, fonts and resources before the first description. |
+| `on_start` | `proc(app: ^App, window: ui.Application_Context)` | Start app-owned producers. `ui.waker(window)` returns the borrowed thread-safe waker. Runs before the first description. |
+| `on_wake` | `proc(app: ^App, window: ui.Application_Context)` | Adopt every synchronized result that is ready and drain queued accessibility actions. One call can serve both. |
+| `on_stop` | `proc(app: ^App)` | Stop and join every producer before returning; release app-owned components here, exactly once. |
+| `on_open_failed` | `proc(app: ^App)` | A secondary window that was accepted never started. |
+| `explicit_wake_updates` | `bool` | By default the root is described once after `on_wake`, `on_scheduled_wake` or `on_dialog` returns, and after `on_close_requested` returns `.Defer`. Set this to describe only when a callback calls `ui.invalidate`. |
+| `explicit_interaction_updates` | `bool` | By default a description that consumed a widget activation or controlled-value change is described once more. Set this to opt out. |
+
+Wakes delivered before the next description share it, each window keeps at most
+one wake queued, and an invalidation already pending is never overridden.
+`on_tick`, `on_drag`, `on_scroll` and pointer movement never request a
+description by themselves. Debug builds report a [wake loop](#wake-loop-report)
+once.
 
 `ui.wake(waker)` forwards to the existing host event request. The application
 supplies result storage and synchronization; a waker does not publish bytes,
 transfer ownership, or itself invalidate: the description request comes from the
-host after the delivered `on_wake` callback returns, governed by
-`wake_update_policy` (a `Frame_Stats` pair, `application_wake_callbacks` and
-`wake_root_invalidations`, counts callbacks and policy invalidations). The same
-policy is a field of `host.Application` and `Hosted_Runtime_Config`, where the
-zero value is `.Explicit` so embedders keep the explicit contract;
-`ui.run`, `ui/webgpu.run`, the browser `run` and `testui.open` default it to
-`.Invalidate_Root`. The host preserves async causal tracing around `on_wake`. `Application_Context` is a borrowed callback
-capability for explicit invalidation; keep it on the application thread and
-within that callback. `ui.invalidate` accepts either this context or `^ui.UI`.
+host after the delivered `on_wake` callback returns, unless the program sets
+`explicit_wake_updates` (a `Frame_Stats` pair, `application_wake_callbacks` and
+`wake_root_invalidations`, counts callbacks and policy invalidations).
+`host.Application` and `Hosted_Runtime_Config`, for embedders, keep their
+`wake_update_policy` field, whose zero value is `.Explicit`. The host preserves
+async causal tracing around `on_wake`. `ui.invalidate` accepts either an
+`Application_Context` or `^ui.UI`.
 
 The borrowed waker remains valid through `on_stop`, then the host retires its
 backing state; a `ui.wake` on a waker from `on_start` after `on_stop` has
@@ -313,31 +342,64 @@ and refuses keyboard focus; a run with `--smoke-hold-ms` stays an ordinary
 window. A locked or sleeping display, or another application's full-screen
 Space, can still hide it.
 
-`ui.run` and `ui/webgpu.run` also accept the full input and host-capability hook
-surface. These callbacks run on the application thread and default to `nil`:
+The input and host-capability fields are optional too. In this table `window`
+is a `ui.Application_Context`:
 
-| Parameter | Signature | Responsibility |
+| Field | Signature | Responsibility |
 | --- | --- | --- |
-| `on_drag` | `proc(app: ^App, rt: ^Runtime, event: alicorn.Drag_Event)` | Adopt application drag state. Call `invalidate_root` when it changed. |
-| `on_scroll_capture` | `proc(app: ^App, rt: ^Runtime, event: alicorn.Scroll_Event, target: Node_ID) -> bool` | Claim a scroll over a nested scroll region before retained scrolling. Call `invalidate_root` when application state changed. |
-| `on_scroll` | `proc(app: ^App, rt: ^Runtime, event: alicorn.Scroll_Event)` | Receive scrolling that no retained region or capture handler claimed. Call `invalidate_root` when application state changed. |
-| `on_text_input` | `proc(app: ^App, rt: ^Runtime, owner: Node_ID, event: alicorn.Hosted_Text_Input_Event)` | Receive text for an application-owned text-input target. Offsets are UTF-8 bytes. |
-| `on_scheduled_wake` | `proc(app: ^App, rt: ^Runtime)` | Service the one-shot application deadline installed by the hosted runtime. The root is described afterward unless `wake_update_policy=.Explicit`. |
-| `on_menu_command` | `proc(app: ^App, rt: ^Runtime, command: alicorn.Action_ID)` | Adopt a host-normalized native menu or accelerator command. |
-| `on_command` | `proc(app: ^App, rt: ^Runtime, command: alicorn.Action_ID)` | Adopt a command resolved by the opt-in `bindings` table; shares the menu enabled gate. |
-| `on_close_requested` | `proc(app: ^App, rt: ^Runtime) -> alicorn.Hosted_Close_Result` | Return `.Allow` to close immediately or `.Defer` to finish app-owned save/discard work. Only `.Defer` is followed by a description. |
-| `on_dialog` | `proc(app: ^App, rt: ^Runtime, result: ^alicorn.File_Dialog_Result)` | Adopt one asynchronous file-dialog completion. Result strings are borrowed for the callback. The root is described afterward unless `wake_update_policy=.Explicit`. |
+| `on_key` | `proc(app, window, key: alicorn.Application_Key) -> bool` | Handle a key before generic behavior. |
+| `on_text_change` | `proc(app, window, change: ui.Text_Change)` | Adopt a change to retained text. |
+| `on_text_key` | `proc(app, window, owner: Node_ID, event: alicorn.Application_Text_Key_Event) -> bool` | Handle a key in a focused text input. |
+| `on_text_input` | `proc(app, window, owner: Node_ID, event: alicorn.Hosted_Text_Input_Event)` | Receive text for an application-owned text-input target. Offsets are UTF-8 bytes. |
+| `on_pointer` | `proc(app, window, event: ui.Pointer_Event, target: Node_ID)` | Observe pointer input. |
+| `on_drag` | `proc(app, window, event: ui.Drag_Event)` | Adopt application drag state. Call `ui.invalidate` when it changed. |
+| `on_scroll_capture` | `proc(app, window, event: ui.Scroll_Event, target: Node_ID) -> bool` | Claim a scroll before retained scrolling. |
+| `on_scroll` | `proc(app, window, event: ui.Scroll_Event)` | Receive scrolling no region or capture handler claimed. |
+| `on_tick` | `proc(app, window)` | Run after input processing on each active loop turn. |
+| `on_scheduled_wake` | `proc(app, window, class: ui.Scheduled_Wake_Class)` | Service a deadline requested with `ui.schedule_after`. |
+| `on_file_drop` | `proc(app, window, path: string)` | Receive a dropped file. The path is borrowed. |
+| `on_dialog` | `proc(app, window, result: ^alicorn.File_Dialog_Result)` | Adopt one file-dialog completion. Result strings are borrowed. |
+| `on_close_requested` | `proc(app, window) -> alicorn.Hosted_Close_Result` | `.Allow` closes; `.Defer` finishes app-owned save or discard work first. |
+| `on_after_frame` | `proc(app, window)` | Run after a frame is laid out. |
+| `bindings`, `on_command` | `ui.Binding_Table`, `proc(app, window, command: alicorn.Action_ID)` | Opt-in [command bindings](#command-bindings). |
+| `menus`, `menu_presentation`, `on_menu_command` | `[]ui.Menu`, `alicorn.Menu_Presentation`, `proc(app, window, command)` | Native menus. |
+| `window_decorations`, `window_chrome_height`, `window_chrome_metrics`, `window_chrome_layout`, `window_chrome_appearance` | | Integrated title bar. |
 
-Read `UI_Host_Services.dialogs` and `UI_Host_Services.quit` from `on_services`.
-`ui.ui_dialog_show_file(service, request)` submits an asynchronous
-`UI_File_Dialog_Request` and later invokes `on_dialog`. `ui.ui_quit_request`
-completes a deferred close and lets the host tear down. The native SDL3 host
-provides both services; the browser host currently leaves `dialogs` empty and
-does not deliver close requests, so `ui_dialog_show_file` returns false there.
-The callback names and parameter shapes match `native/sdl_gpu`'s `Application`
-so an application can move handlers between the SDL_GPU and hosted WebGPU paths.
 See [03_async_list](../examples/03_async_list/main.odin) for an app-owned Odin
 thread, mutex-protected completion, typed adoption and explicit shutdown join.
+
+### Host services
+
+Each takes a `^ui.UI` inside a description or a `ui.Application_Context` inside a
+callback. An application stores no service record. A host that does not offer a
+service returns `false` or does nothing.
+
+| Procedure | Effect |
+| --- | --- |
+| `ui.quit` | Finish a deferred close and let the host tear down. |
+| `ui.open_window`, `ui.close_window` | Open a secondary window; close this one. |
+| `ui.set_window_title`, `ui.set_window_always_on_top` | Change this window. |
+| `ui.open_file_dialog` | Submit a `ui.UI_File_Dialog_Request`; `on_dialog` receives the result. The browser host has no dialogs. |
+| `ui.clipboard_get`, `ui.clipboard_set` | Synchronous text clipboard, where the host has one. |
+| `ui.clipboard_read`, `ui.clipboard_write` | Asynchronous clipboard; works in a browser. |
+| `ui.start_file_drag` | Start an operating-system file drag. |
+| `ui.schedule_after`, `ui.cancel_scheduled_wake`, `ui.scheduler_stats` | One-shot deadlines delivered to `on_scheduled_wake`. |
+| `ui.rebind_shortcuts` | Re-read `bindings` and menus after the application changed them. |
+| `ui.waker` | The thread-safe waker for this window. |
+| `ui.runtime_of` | The window's `^ui.Runtime`, for lower-level APIs. |
+
+### Dialogs and custom drawing
+
+`ui.dialog(ctx, label, &open)` is a modal panel with a backdrop, the dialog role,
+initial focus, Escape to close and focus restoration. Describe it from
+`render_overlays`, directly as an `if` condition; it describes nothing while
+`open` is false.
+
+`ui.geometry_surface(ctx, key)` declares a bounded custom-painted area.
+`ui.surface_size(window, node)` returns its laid-out size and
+`ui.geometry_update(window, node, segments, circles)` replaces its content
+without describing. `ui.open_context_menu(window, position, node)` opens a
+context menu described for `node`.
 
 ### Ownership and lifetime by target
 
@@ -367,15 +429,15 @@ limits are in the [#305 record](research/issue-305-ui-run-ownership-and-lifetime
 
 ### Secondary windows
 
-`ui.window_open(service, &state, render, ...)` opens a second window described
-the way `ui.run` describes the first: a typed state pointer, `render(^T, ^ui.UI)`
-under the window's own root, and the same optional callbacks. `service` is
-`UI_Host_Services.windows`, from `on_services`.
+`ui.open_window(owner, &state, program)` opens a second window described the way
+`ui.run` describes the first. `owner` is the requesting window: its `^ui.UI` in a
+description, or its `ui.Application_Context` in a callback. A `render` procedure
+may be passed in place of a program.
 
 ```odin
-if !ui.window_open(app.services.windows, note, note_render,
-	title="Note", width=640, height=480, on_stop=note_closed, on_open_failed=note_closed,
-) {
+if !ui.open_window(ctx, note, ui.Program(Note){
+	render = note_render, on_stop = note_closed, on_open_failed = note_closed,
+}, title="Note", width=640, height=480) {
 	free(note) // refused: no callback runs
 }
 ```
@@ -387,14 +449,12 @@ if !ui.window_open(app.services.windows, note, note_render,
 | `true`, but the window never started, including a close before the host created it | `on_open_failed` only. |
 
 `on_stop` or `on_open_failed` is the last call made with `state`, so free it
-there. Callbacks receive the window's state and runtime, never the primary's.
-Window title, size, `always_on_top`, menus, bindings, chrome, close policy and
-both update policies are named arguments with `ui.run`'s defaults (the size
-defaults to 640 by 480). `ui.ui_window_close`, `ui.ui_window_set_title` and
-`ui.ui_window_set_always_on_top` act on the open window. `ui.ui_window_open` with
-a `Hosted_Window_Description` remains for hosted applications that own their
-root and their `rawptr` callbacks. A browser host has no secondary windows, so
-the service is empty and the call returns `false`.
+there. Callbacks receive the window's state, and a context for its own Runtime,
+never the primary's. Window title, size and `always_on_top` are arguments of
+`ui.open_window` (the size defaults to 640 by 480); menus, bindings, chrome,
+close policy and update policies come from its program. `ui.close_window`,
+`ui.set_window_title` and `ui.set_window_always_on_top` act on the open window.
+A browser host has no secondary windows, so the call returns `false`.
 
 ### Application command bindings
 
@@ -417,7 +477,7 @@ bindings := alicorn.Binding_Table{
     },
     chord_timeout_ns = 800_000_000,
 }
-ui.run(&app, render, bindings=bindings, on_command=on_command)
+ui.run(&app, ui.Program(App){render = render, bindings = bindings, on_command = on_command})
 ```
 
 **Resolution order.** A key-down first reaches native menu accelerators (the
@@ -465,7 +525,7 @@ precedence.
 **Runtime remap.** The table, its strokes, and menu item shortcuts are
 borrowed. Mutating the same storage changes dispatch immediately. Then call the
 host's rebind point: `application_request_rebind(services.rebind)` on the
-default SDL_GPU host, or `ui_rebind_request(host_services.rebind)` from
+default SDL_GPU host, or `ui.rebind_shortcuts` from
 `ui.run` on either native renderer. The call has two guarantees:
 
 - **Synchronously**, before the call returns, the host cancels any pending
@@ -926,7 +986,7 @@ results do not reach it. It never throttles. Release builds leave it out;
 
 It can miss a loop whose output differs each time. It can name deliberate
 wakes that show nothing, such as progress for a hidden view; use
-`wake_update_policy=.Explicit` for those.
+`explicit_wake_updates=true` for those.
 
 ## Frame and invalidation
 
@@ -942,8 +1002,8 @@ owns its loop uses them directly, because both policies below default to
 | `invalidate_region` | Mark a revisioned region as changed. |
 | `Presentation_Output_ID` / `presentation_output_*` | Register disjoint retained roots as independently visible native outputs, inspect exact pending revisions, and acknowledge only after each target submits successfully. |
 | `region_begin` / `region_end` | Reuse an unchanged described subtree using an application-owned revision. |
-| `Application.wake_update_policy` | Opt a native app into one root description after `on_wake`, `on_scheduled_wake` or `on_dialog` returns, or after `on_close_requested` defers (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Wakes delivered before the next description share it; an invalidation already pending is not overridden. |
-| `Application.interaction_update_policy` | Opt a native app into a corrective description after a description that consumed a control result: a widget activation, a controlled-value change, a Select choice, a notice action, or a key, pointer event or value action read from an interaction scope. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
+| `Application.wake_update_policy` (`Program.explicit_wake_updates`) | Opt a native app into one root description after `on_wake`, `on_scheduled_wake` or `on_dialog` returns, or after `on_close_requested` defers (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Wakes delivered before the next description share it; an invalidation already pending is not overridden. |
+| `Application.interaction_update_policy` (`Program.explicit_interaction_updates`) | Opt a native app into a corrective description after a description that consumed a control result: a widget activation, a controlled-value change, a Select choice, a notice action, or a key, pointer event or value action read from an interaction scope. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
 
 A description may read which node has focus (`focused_node`, `Node_Info.focused`,
 `Text_Field_Interaction.focused`), and the same frame may then move it: the focus
@@ -2533,8 +2593,18 @@ has the field-coverage audit, the test matrix, and the before/after numbers.
 
 ### Ordinary-host testing (testui)
 
-`testui.open` takes `interaction_update_policy` (default
-`.Correct_After_Interaction`, the same type and default `ui.run` uses). After a
+`testui.open(&app, program)` drives the same `ui.Program` that `ui.run` does:
+every callback, the overlays and both update policies, with `on_initialize` and
+`on_start` run before the first description. `testui.open(&app, render)` is the
+short form. `testui.click(&h, "Save")` clicks the one element with that
+accessible name (`.Element_Not_Found` or `.Ambiguous_Element` otherwise), and
+`testui.press_key(&h, .S, primary=true)` sends a shortcut. Every handle checks
+after each turn that describing again would change nothing; pass
+`check_stale=false` when a test counts description passes, because the check
+adds one.
+
+`testui.open_host` takes the lower-level host callbacks one by one, for
+embedders. By default it corrects after interaction as `ui.run` does: after a
 description that consumed a control result (a widget activation, a
 controlled-value change, a Select choice, a notice action or scoped input) the
 harness describes once more inside the same turn, still bounded by
@@ -2545,12 +2615,11 @@ input that caused it. `.Explicit` keeps the earlier guarantee: a description run
 only when the application or runtime invalidated one, and `refresh(&h)` is the
 public way to request one.
 
-`testui.open` also takes `on_wake` and `wake_update_policy` (default
-`.Invalidate_Root`, matching `ui.run`). `testui.wake(&h)` delivers the callback
+`testui.wake(&h)` delivers the callback
 in an `.Async_Wake` cause on the test thread, then describes the root once
 unless the callback already invalidated; it returns `.Unsupported_Input` when
-`open` was given no `on_wake`. `Input_Kind.Wake` records and replays like any
-other input. `wake_update_policy=.Explicit` is the negative control: data adopted
+the program has no `on_wake`. `Input_Kind.Wake` records and replays like any
+other input. `explicit_wake_updates=true` is the negative control: data adopted
 in the callback is not shown until `refresh(&h)`. A `.Semantic_Action` input that
 queues an application-owned request delivers `on_wake` in the same turn, as the
 hosts do.

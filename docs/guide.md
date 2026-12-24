@@ -317,14 +317,11 @@ name, click once, then look for its new name. Import `core:testing` and
 @(test)
 test_increment :: proc(t: ^testing.T) {
 	app := App{}
-	h, status := testui.open(&app, render, check_stale=true)
+	h, status := testui.open(&app, render)
 	if !testing.expect_value(t, status, testui.Status.Ok) { return }
 	defer testui.close(&h)
 
-	button := testui.find(&h, {role=.Button, name="Count: 0", match_role=true, match_name=true})
-	defer testui.destroy_find_result(&button)
-	if !testing.expect(t, button.match == .Unique) { return }
-	testing.expect_value(t, testui.click(&h, &button.element), testui.Status.Ok)
+	testing.expect_value(t, testui.click(&h, "Count: 0"), testui.Status.Ok)
 	testing.expect_value(t, app.count, 1)
 
 	updated := testui.find(&h, {role=.Button, name="Count: 1", match_role=true, match_name=true})
@@ -340,13 +337,13 @@ user must be able to read, at the smallest window and largest text you support.
 A hard authoring error at `open` or on any later turn fails with
 `Status.Hard_Error`, keeps the diagnostic in `hard_error_text(&h)`, and refuses
 queries and clicks until the app is repaired and `testui.refresh(&h)` returns
-`.Ok`. Pass `check_stale=true` to `open` to fail any turn that leaves old data on
-screen; `stale_text(&h)` names the node and its source line. Pass `interaction_update_policy=.Explicit` to keep the lower-level
-behavior in which a description happens only when something invalidates.
-`testui.wake(&h)` delivers the `on_wake` callback given to `open` and, like
-`ui.run`, describes once afterward by default; `wake_update_policy=.Explicit`
-reproduces an application that must invalidate for itself (the stale output
-before that policy existed). The
+`.Ok`. Any turn that leaves old data on screen also fails, and `stale_text(&h)`
+names the node and its source line; pass `check_stale=false` to a test that
+counts description passes. An application with callbacks or overlays declares a
+`ui.Program(App)` and passes it to `testui.open` as it does to `ui.run`.
+`testui.wake(&h)` delivers its `on_wake` and describes once afterward; a program
+with `explicit_wake_updates` or `explicit_interaction_updates` behaves in the
+test as it does in the window. The
 [testui README](../testui/README.md) lists the full vocabulary.
 
 ## Compose a larger application
@@ -632,7 +629,8 @@ Write the application so that one shape is correct on both:
 ```odin
 app: App // package-level: lives as long as the program, which a browser needs
 
-start :: proc(app: ^App, waker: ui.Application_Waker) {
+start :: proc(app: ^App, window: ui.Application_Context) {
+	waker := ui.waker(window)
 	app.waker = waker
 	// Acquire what the app owns. The host pairs this with on_stop.
 	app.palette_ok = palette.init(&app.palette)
@@ -645,7 +643,12 @@ stop :: proc(app: ^App) {
 
 main :: proc() {
 	app = App{items = SAMPLE_ITEMS}
-	ui.run(&app, render, on_start = start, on_stop = stop, render_overlays = overlays)
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_start=start, on_stop=stop, render_overlays=overlays,
+		},
+	)
 }
 ```
 
@@ -695,22 +698,24 @@ with the same typed `render(app, ctx)` and one `alicorn:ui` import. Add callback
 to the existing runner:
 
 ```odin
-ui.run(&app, render, title="Async List",
-	on_start=start_worker,
-	on_wake=receive_completion,
-	on_stop=stop_worker,
-)
+ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_start=start_worker, on_wake=receive_completion, on_stop=stop_worker,
+		},
+		title="Async List",
+	)
 ```
 
-`start_worker(app: ^App, waker: ui.Application_Waker)` starts the app's ordinary
-Odin thread and gives it a copy of the borrowed waker. Publish completion data
+`start_worker(app: ^App, window: ui.Application_Context)` starts the app's ordinary
+Odin thread and gives it `ui.waker(window)`. Publish completion data
 through app-owned synchronization, then call `ui.wake(waker)`. The wake requests
 an event; the mutex or other synchronization publishes the result bytes.
 
-`receive_completion(app: ^App, ctx: ui.Application_Context)` runs on the
+`receive_completion(app: ^App, window: ui.Application_Context)` runs on the
 application thread. Read and adopt any completed result and return: after an
 ordinary `on_wake` callback the host requests one root description
-(`wake_update_policy = .Invalidate_Root`, the `ui.run` default), so the text the
+(unless the program sets `explicit_wake_updates`), so the text the
 callback changed is on screen without a manual `ui.invalidate`. The rule is
 conservative and bounded:
 
@@ -724,13 +729,13 @@ conservative and bounded:
 - A wake whose callback adopts nothing still costs one root description. For a
   1000-row list that is about 0.4 ms per delivered wake, and for a region-cached
   scene about 20 µs, because unchanged regions replay their cached output. If
-  your producer wakes at a high rate or most wakes have nothing to adopt, pass
-  `wake_update_policy=.Explicit` and call `ui.invalidate(ctx, reason)` (or
+  your producer wakes at a high rate or most wakes have nothing to adopt, set
+  `explicit_wake_updates` and call `ui.invalidate(ctx, reason)` (or
   invalidate the changed region) only when something changed.
 - The same policy covers `on_scheduled_wake` and `on_dialog`, and a close
   request that `on_close_requested` defers. An allowed close is not described.
   A timer is described once per delivery. If your timer only moves a GPU surface
-  or retained motion, pass `wake_update_policy=.Explicit`.
+  or retained motion, set `explicit_wake_updates`.
 - `on_tick`, `on_drag`, `on_scroll` and pointer movement keep the explicit
   contract, and presentation-only deadlines (caret blink, tooltips, motion)
   never call the application or describe it.
@@ -834,7 +839,12 @@ shortcuts := alicorn.Binding_Table{
         },
     },
 }
-ui.run(&app, render, bindings=shortcuts, on_command=dispatch_command)
+ui.run(
+		&app,
+		ui.Program(App){
+			render=render, bindings=shortcuts, on_command=dispatch_command,
+		},
+	)
 ```
 
 `Action_ID` is the only command identity; no new Alicorn enum case is needed.
@@ -1031,8 +1041,8 @@ apply them to application state, and release each event with
 Use `host.Run` for runtime/font initialization and additional native events
 or host services.
 
-Basic key handling can stay in `alicorn:ui`: callbacks use `^ui.Runtime` and
-`ui.Application_Key`, and `ui.key_string` constructs an explicit string
+Basic key handling can stay in `alicorn:ui`: callbacks receive a
+`ui.Application_Context` and `ui.Application_Key`, and `ui.key_string` constructs an explicit string
 identity. A single control at a stable description call site normally needs no
 explicit key; use data keys when a repeated item can move, be inserted, or be
 removed. Import `alicorn:runtime` when the application uses runtime queries
@@ -1057,7 +1067,8 @@ focus_is_inside :: proc(rt: ^alicorn.Runtime, focused, owner: alicorn.Node_ID) -
     return false
 }
 
-move_selection_to_boundary :: proc(app: ^App, rt: ^alicorn.Runtime, key: alicorn.Application_Key) -> bool {
+move_selection_to_boundary :: proc(app: ^App, window: ui.Application_Context, key: alicorn.Application_Key) -> bool {
+    rt := ui.runtime_of(window)
     if key != .Home && key != .End { return false }
     if !focus_is_inside(rt, alicorn.focused_node(rt), app.options_scope) { return false }
     if key == .Home { app.selected = 0 } else { app.selected = len(app.options)-1 }
@@ -1067,7 +1078,7 @@ move_selection_to_boundary :: proc(app: ^App, rt: ^alicorn.Runtime, key: alicorn
 
 Save `options_scope` from the `Scope.node` returned by `ui.column_begin` or
 `ui.panel_begin` while describing the control, and pass the callback to
-`ui.run(..., on_key=move_selection_to_boundary)`. Returning `true` tells the
+`ui.Program(App){on_key=move_selection_to_boundary}`. Returning `true` tells the
 host that the command was handled and requests the normal bounded description;
 do not also call `invalidate_root`. Keep editing keys with the focused text
 field; this example claims only Home/End for its focused control.
@@ -1142,7 +1153,8 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 
 ## Load application fonts and images
 
-Load app-owned fonts in `Application.on_initialize`. It runs after Alicorn
+Load app-owned fonts in `on_initialize`, with `rt := ui.runtime_of(window)`. The
+examples below use the lower-level host signature. It runs after Alicorn
 creates the Runtime and before the native host installs its default faces or
 creates renderer resources. Font loading copies the input, replaces the
 selected face only after validation succeeds, and invalidates shaped text and

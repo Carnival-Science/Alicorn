@@ -31,7 +31,7 @@ WASM application.
 
 The example demonstrates basic control interaction and textarea-backed text
 input, plus the permission-gated `Read clipboard` and `Copy sample text`
-actions through `UI_Host_Services`. `Queue application wake` verifies that a
+actions through `ui.clipboard_read` and `ui.clipboard_write`. `Queue application wake` verifies that a
 posted `Application_Waker` is delivered to `on_wake` on the next demand-scheduled
 owner-thread frame. Its `on_wake` handler also applies queued browser
 accessibility `Set_Value` requests to the application-owned text buffer. Use

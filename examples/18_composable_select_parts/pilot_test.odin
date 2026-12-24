@@ -202,7 +202,7 @@ pilot_run_stock :: proc(metrics: ^Pilot_Metrics, allocation: ^Pilot_Allocation_S
 	options := pilot_options()
 	for option, index in options { app.options[index] = alicorn.Select_Option{key=option.key, label=option.label, disabled=option.disabled} }
 	allocator := mem.Allocator{procedure=pilot_allocator_proc, data=allocation}
-	handle, status := testui.open(&app, width=300, height=260, allocator=allocator, build_application=pilot_stock_build)
+	handle, status := testui.open_host(&app, width=300, height=260, allocator=allocator, build_application=pilot_stock_build)
 	defer if handle.runtime != nil { testui.close(&handle) }
 	if status != .Ok { return false }
 	if pilot_measure_click(metrics, &handle, "Pilot") != .Ok { return false }
@@ -241,7 +241,7 @@ pilot_run_parts :: proc(metrics: ^Pilot_Metrics, allocation: ^Pilot_Allocation_S
 	app := Pilot_Parts_App{selected=2, recipe=parts.recipe_default(.Compact)}
 	app.state.selected_key = 2
 	allocator := mem.Allocator{procedure=pilot_allocator_proc, data=allocation}
-	handle, status := testui.open(&app, width=320, height=260, allocator=allocator,
+	handle, status := testui.open_host(&app, width=320, height=260, allocator=allocator,
 		initialize=pilot_parts_initialize, build_application=pilot_parts_build,
 		on_text_input=pilot_parts_text_input, on_text_key=pilot_parts_text_key)
 	defer if handle.runtime != nil { testui.close(&handle) }

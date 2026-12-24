@@ -52,7 +52,7 @@ custom_segmented_rect_centers_match_x :: proc(a, b: alicorn.Rect) -> bool {
 }
 
 custom_segmented_test_open :: proc(app: ^App) -> (handle: testui.Test_Handle(App), status: testui.Status) {
-	handle, status = testui.open(
+	handle, status = testui.open_host(
 		app,
 		width=1180,
 		height=680,

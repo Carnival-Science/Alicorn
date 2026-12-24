@@ -122,7 +122,7 @@ on_drag :: proc(state: rawptr, _: ^alicorn.Runtime, _: alicorn.Drag_Event) {
 start :: proc(t: ^testing.T, app: ^App, h: ^Test_Handle(App), loc := #caller_location) -> bool {
 	app.query, _ = ui.text_buffer("")
 	status: Status
-	h^, status = open(app, render, width=480, height=480, on_key=on_key, on_text_key=on_text_key,
+	h^, status = open_host(app, render, width=480, height=480, on_key=on_key, on_text_key=on_text_key,
 		on_text_input=on_text_input, on_pointer=on_pointer, on_drag=on_drag)
 	return testing.expect_value(t, status, Status.Ok, loc=loc)
 }

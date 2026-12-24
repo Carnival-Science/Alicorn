@@ -23,8 +23,15 @@ main :: proc() {
 	}
 	width, height := 750, 600
 	if app.text_scale > 0 { width, height = 430, 540 }
-	ui.run(&app, render, title="Review a recording", width=width, height=height,
-		render_overlays=render_overlays, on_pointer=on_pointer)
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render, render_overlays=render_overlays, on_pointer=on_pointer,
+		},
+		title="Review a recording",
+		width=width,
+		height=height,
+	)
 }
 
 render :: proc(app: ^App, ctx: ^ui.UI) {
@@ -67,7 +74,8 @@ open_actions_menu :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 	if alicorn.focus(rt, app.actions) { _ = alicorn.context_menu_open_for_focused(rt) }
 }
 
-on_pointer :: proc(app: ^App, rt: ^alicorn.Runtime, event: alicorn.Pointer_Event, target: alicorn.Node_ID) {
+on_pointer :: proc(app: ^App, window: ui.Application_Context, event: alicorn.Pointer_Event, target: alicorn.Node_ID) {
+	rt := ui.runtime_of(window)
 	if target != 0 && target == app.actions &&
 		event.kind == .Down && event.button == alicorn.POINTER_BUTTON_SECONDARY {
 		_ = alicorn.context_menu_open(rt, {event.x, event.y, 0, 0}, app.actions)

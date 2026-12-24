@@ -95,7 +95,7 @@ roving_list_on_text_key :: proc(
 test_pattern_check_roving_list_conforms :: proc(t: ^testing.T) {
 	app := Roving_List_App{}
 	app.recipe = parts.recipe_default()
-	handle, status := testui.open(
+	handle, status := testui.open_host(
 		&app,
 		width=360,
 		height=260,

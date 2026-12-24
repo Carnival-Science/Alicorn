@@ -8,7 +8,7 @@ covers the fields documented for caller construction or inspection.
 
 | Use | Supported entry points |
 | --- | --- |
-| Write an ordinary application | `ui.run`, typed lifecycle callbacks, application commands and documented input hooks. See [the application guide](guide.md). |
+| Write an ordinary application | `ui.run`, `ui.Program` and its callbacks, application commands and the documented host services. See [the application guide](guide.md). |
 | Compose controls | Documented controls, layout and identity helpers such as `ui.button`, `ui.text_field`, `ui.panel`, `ui.key_scope`, `ui.virtual_list` and their documented options. See [recipes](recipes.md). |
 | Style and customize | Documented typed theme roles and recipes, control parts, semantic operations and `ui.motion`. See [component authoring](component-authoring.md) and [themes](themes.md). |
 | Test an app | Documented `testui` harness inputs, queries and their results. See [TestUI](../testui/README.md). |
@@ -26,6 +26,14 @@ recorded as an internal dependency in upgrade results.
 
 Preserve source compatibility by default, especially for ordinary application
 APIs. Prefer additive changes and explain any change to documented behavior.
+
+v0.3.0 is one deliberate break of the application surface, with no forwarding
+entry points: keeping the old parameter list beside `ui.Program` would have kept
+the concept it removes. A break before 1.0 should remove an application
+responsibility, make a wrong state harder to express, remove a concept, make
+hosts behave alike, measurably improve performance or memory, or make programs
+materially easier to read, test or change. The
+[ideal programs](../tests/ideal) are where that is judged.
 
 For a supported source break, record the reason, precise old and new calls,
 affected users and compiler requirements. Where safe and practical, leave a
@@ -70,6 +78,6 @@ Copy and complete these fields for each deliberate change:
 - Consumer build, test and smoke results with exact revisions
 - Known limits and platforms or consumers still awaiting verification
 
-The [v0.2.7 migration notes](migrations/v0.2.7.md) are the current example. Refresh
+The [v0.3.0 migration notes](migrations/v0.3.0.md) are the current example. Refresh
 the [consumer upgrade matrix](research/issue-307-consumer-upgrade-matrix.md) for
 each release.

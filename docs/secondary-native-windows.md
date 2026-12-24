@@ -4,9 +4,8 @@ The SDL host currently exposes a deliberately small secondary-window service:
 one live secondary window per `Run` call. This proves the ownership and event
 contracts without claiming arbitrary multi-window composition.
 
-Applications started with `ui.run` open the window with `ui.window_open`, which
-takes a typed state pointer and the same callbacks and update behavior as
-`ui.run`. The [secondary-window lesson](../examples/06_secondary_windows/main.odin)
+Applications started with `ui.run` open the window with `ui.open_window`, which
+takes a typed state pointer and the same `ui.Program` as `ui.run`. The [secondary-window lesson](../examples/06_secondary_windows/main.odin)
 is a complete program. The rest of this page describes the host underneath. A
 window that changes state another window shows wakes that window: keep the waker
 its `on_start` received and call `ui.wake`.

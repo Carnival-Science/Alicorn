@@ -32,8 +32,8 @@ DROP_SMOKE_PATH :: "C:\\alicorn\\services-smoke.txt"
 SERVICES_SMOKE_TIMEOUT_TICKS :: 900
 
 Child_App :: struct {
-	windows: ui.UI_Window_Service,
-	dialogs: ui.UI_Dialog_Service,
+	windows: alicorn.Hosted_Window_Service,
+	dialogs: alicorn.Hosted_Dialog_Service,
 	quit: alicorn.Hosted_Quit_Service,
 	dialogs_available: bool,
 	close_requested: bool,
@@ -82,8 +82,8 @@ App :: struct {
 	removal_motion_quit: bool,
 	removal_motion_quit_owners: int,
 	removal_motion_flip_tick: int,
-	windows: ui.UI_Window_Service,
-	dialogs: ui.UI_Dialog_Service,
+	windows: alicorn.Hosted_Window_Service,
+	dialogs: alicorn.Hosted_Dialog_Service,
 	quit: alicorn.Hosted_Quit_Service,
 	dialog_available: bool,
 	dialog_accepted: bool,
@@ -189,7 +189,7 @@ App :: struct {
 	// file_drag mirrors Application_Services.file_drag on both renderers. The
 	// services smoke asserts the capability is published without entering the
 	// modal OLE loop; --file-drag-demo is the interactive call site.
-	file_drag:         ui.UI_File_Drag_Service,
+	file_drag:         alicorn.File_Drag_Service,
 	file_drag_available: bool,
 	file_drag_demo:    bool,
 	file_drag_started: bool,
@@ -225,7 +225,7 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 		ui.text(ctx, fmt.tprintf("Application wake callbacks: %d", app.wake_deliveries))
 		ui.text_field(ctx, "Try native text input", &app.name)
 		if ui.button(ctx, "Open file dialog") {
-			app.dialog_accepted = ui.ui_dialog_show_file(app.dialogs, ui.UI_File_Dialog_Request{
+			app.dialog_accepted = alicorn.hosted_dialog_show_file(app.dialogs, ui.UI_File_Dialog_Request{
 				kind=.Open_File,
 				title="Alicorn hosted file dialog",
 				accept_label="Choose",
@@ -240,7 +240,7 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 		ui.text(ctx, fmt.tprintf("Native menu commands: %d; last: %d", app.menu_count, u32(app.menu_last)))
 		if app.close_deferred {
 			ui.text(ctx, "Close deferred; quitting through the hosted quit service.")
-			if ui.button(ctx, "Close now") { ui.ui_quit_request(app.quit) }
+			if ui.button(ctx, "Close now") { alicorn.hosted_quit_request(app.quit) }
 		}
 		if ui.button(ctx, "Open auxiliary window") {
 			app.child_open_accepted = open_auxiliary_window(app)
@@ -347,7 +347,8 @@ live_resize_report :: proc(app: ^App) -> bool {
 // after one response, so the fixture re-arms the opposite target whenever the
 // runtime reports no active owner. The host must keep presenting during a modal
 // move for this animation to remain visible while the window is dragged.
-live_resize_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
+live_resize_after_frame :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	if app == nil || rt == nil || !app.live_resize_smoke { return }
 	if alicorn.motion_activity(rt).active_owners > 0 { return }
 	app.live_motion_phase = !app.live_motion_phase
@@ -364,7 +365,8 @@ REMOVAL_MOTION_QUIT_TICK :: 200
 // removal_motion_tick logs the retained owner count every host turn. The log
 // order around the host's removal/recovery traces is the evidence that a motion
 // owner was live at the loss and that motion continued after reattachment.
-removal_motion_tick :: proc(app: ^App, rt: ^alicorn.Runtime) {
+removal_motion_tick :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	if app == nil || rt == nil || !app.removal_motion_probe { return }
 	app.removal_motion_ticks += 1
 	activity := alicorn.motion_activity(rt)
@@ -390,11 +392,12 @@ removal_motion_tick :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	   (app.removal_motion_settled_after_stop || app.removal_motion_ticks >= REMOVAL_MOTION_QUIT_TICK+60) {
 		app.removal_motion_quit_owners = activity.active_owners
 		app.removal_motion_quit = true
-		ui.ui_quit_request(app.quit)
+		alicorn.hosted_quit_request(app.quit)
 	}
 }
 
-removal_motion_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
+removal_motion_after_frame :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	if app == nil || rt == nil || !app.removal_motion_probe { return }
 	if app.removal_motion_ticks >= REMOVAL_MOTION_STOP_TICK { return }
 	if alicorn.motion_activity(rt).active_owners > 0 { return }
@@ -621,8 +624,7 @@ titlebar_render :: proc(app: ^App, ctx: ^ui.UI) {
 	app.titlebar_body = body
 }
 
-titlebar_metrics :: proc(data: rawptr, _rt: ^alicorn.Runtime, metrics: alicorn.Window_Chrome_Metrics) {
-	app := cast(^App)data
+titlebar_metrics :: proc(app: ^App, _: ui.Application_Context, metrics: alicorn.Window_Chrome_Metrics) {
 	app.titlebar_metrics_count += 1
 	app.titlebar_metrics_header_h = metrics.header.h
 	app.titlebar_header_height = max(metrics.header.h, 1)
@@ -630,19 +632,19 @@ titlebar_metrics :: proc(data: rawptr, _rt: ^alicorn.Runtime, metrics: alicorn.W
 	app.titlebar_content_end_x = metrics.content_end_x
 }
 
-titlebar_layout :: proc(data: rawptr, _rt: ^alicorn.Runtime) -> alicorn.Window_Chrome_Layout {
-	app := cast(^App)data
+titlebar_layout :: proc(app: ^App, _: ui.Application_Context) -> alicorn.Window_Chrome_Layout {
 	app.titlebar_regions[0] = alicorn.Window_Chrome_Region{node=app.titlebar_tabs_region, kind=.Interactive}
 	app.titlebar_regions[1] = alicorn.Window_Chrome_Region{node=app.titlebar_blank, kind=.Window_Drag}
 	app.titlebar_layout_count += 1
 	return alicorn.Window_Chrome_Layout{header=app.titlebar_header, regions=app.titlebar_regions[:]}
 }
 
-titlebar_pointer :: proc(app: ^App, _rt: ^alicorn.Runtime, _event: alicorn.Pointer_Event, _target: alicorn.Node_ID) {
+titlebar_pointer :: proc(app: ^App, _: ui.Application_Context, _event: alicorn.Pointer_Event, _target: alicorn.Node_ID) {
 	app.titlebar_pointer_count += 1
 }
 
-titlebar_drag :: proc(app: ^App, rt: ^alicorn.Runtime, event: alicorn.Drag_Event) {
+titlebar_drag :: proc(app: ^App, window: ui.Application_Context, event: alicorn.Drag_Event) {
+	rt := ui.runtime_of(window)
 	if event.drag_type != TITLEBAR_SMOKE_TAB_DRAG { return }
 	if event.kind != .Dropped || event.target.value == 0 || event.source.value == event.target.value { return }
 	if event.position == .Before {
@@ -710,7 +712,8 @@ tab_drag_preview_evidence :: proc(app: ^App, rt: ^alicorn.Runtime) -> (ok: bool,
 // tab_drag_drive advances one step of the scripted tab drag per described frame.
 // It runs from on_after_frame, so the hosted and reference hosts both present the
 // preview frames and the same runtime drag path is exercised.
-tab_drag_drive :: proc(app: ^App, rt: ^alicorn.Runtime) {
+tab_drag_drive :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	if app == nil || rt == nil || !app.tab_drag_smoke || app.tab_drag_stage > 3 { return }
 	if app.tab_drag_tab_nodes[0] == 0 || app.tab_drag_tab_nodes[1] == 0 { return }
 	first, first_ok := rt.nodes[app.tab_drag_tab_nodes[0]]
@@ -766,7 +769,7 @@ tab_drag_drive :: proc(app: ^App, rt: ^alicorn.Runtime) {
 			kind=.Up, x=ax+app.tab_drag_dx, y=ay, button=alicorn.POINTER_BUTTON_PRIMARY,
 		})
 		app.tab_drag_stage = 4
-		ui.ui_quit_request(app.quit)
+		alicorn.hosted_quit_request(app.quit)
 	}
 }
 
@@ -781,7 +784,8 @@ tab_drag_report :: proc(app: ^App) -> bool {
 	return app.tab_drag_ok
 }
 
-example_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
+example_initialize :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	if app == nil || rt == nil || !app.workbench_smoke { return }
 	app.workbench_material = alicorn.style_material_register(rt, alicorn.Style_Material{
 		kind=.Analytic_Relief,
@@ -791,7 +795,9 @@ example_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	})
 }
 
-start :: proc(app: ^App, waker: ui.Application_Waker) {
+start :: proc(app: ^App, window: ui.Application_Context) {
+	services(app, window)
+	waker := ui.waker(window)
 	app.waker = waker
 	if app.menu_smoke {
 		// Synthetic native key transitions exercise the real host accelerator
@@ -820,7 +826,7 @@ menu_smoke_push_shortcut :: proc(key: sdl3.Keycode, modifiers: sdl3.Keymod) {
 	_ = sdl3.PushEvent(&event)
 }
 
-menu_command :: proc(app: ^App, rt: ^alicorn.Runtime, command: alicorn.Action_ID) {
+menu_command :: proc(app: ^App, _: ui.Application_Context, command: alicorn.Action_ID) {
 	app.menu_count += 1
 	app.menu_last = command
 	if !app.menu_smoke { return }
@@ -830,7 +836,7 @@ menu_command :: proc(app: ^App, rt: ^alicorn.Runtime, command: alicorn.Action_ID
 		for expected, index in app.menu_expected {
 			if app.menu_seen[index] != expected { app.menu_ok = false }
 		}
-		ui.ui_quit_request(app.quit)
+		alicorn.hosted_quit_request(app.quit)
 	}
 }
 
@@ -881,7 +887,7 @@ child_chrome_render :: proc(child: ^Child_App, ctx: ^ui.UI) {
 	child.drag = drag
 	if child.chrome_smoke && child.close_deferred && !child.quit_sent {
 		child.quit_sent = true
-		ui.ui_quit_request(child.quit)
+		alicorn.hosted_quit_request(child.quit)
 	}
 }
 
@@ -900,7 +906,7 @@ auxiliary_render :: proc(data: rawptr, ctx: ^alicorn.UI, _width, _height: int, _
 		ui.text(ctx, "This window has its own focus, input state, and Runtime on the shared WebGPU device.")
 		if ui.button(ctx, "Close auxiliary window") {
 			child.close_requested = true
-			ui.ui_window_close(child.windows)
+			alicorn.hosted_window_close(child.windows)
 		}
 	}
 	alicorn.container_end(ctx)
@@ -1037,7 +1043,7 @@ open_auxiliary_window :: proc(app: ^App) -> bool {
 			config.window_decorations = .Integrated_Title_Bar
 		}
 	}
-	return ui.ui_window_open(app.windows, ui.UI_Window_Description{
+	return alicorn.hosted_window_open(app.windows, alicorn.Hosted_Window_Description{
 		title=title,
 		width=760,
 		height=460,
@@ -1047,7 +1053,7 @@ open_auxiliary_window :: proc(app: ^App) -> bool {
 	})
 }
 
-dialog_done :: proc(app: ^App, rt: ^alicorn.Runtime, result: ^ui.UI_File_Dialog_Result) {
+dialog_done :: proc(app: ^App, _: ui.Application_Context, result: ^ui.UI_File_Dialog_Result) {
 	switch result.status {
 	case .Accepted:
 		app.dialog_accepted = true
@@ -1061,7 +1067,7 @@ dialog_done :: proc(app: ^App, rt: ^alicorn.Runtime, result: ^ui.UI_File_Dialog_
 	}
 }
 
-close_requested :: proc(app: ^App, rt: ^alicorn.Runtime) -> alicorn.Hosted_Close_Result {
+close_requested :: proc(app: ^App, _: ui.Application_Context) -> alicorn.Hosted_Close_Result {
 	if app.defer_close_once {
 		app.defer_close_once = false
 		app.close_deferred = true
@@ -1075,7 +1081,7 @@ close_requested :: proc(app: ^App, rt: ^alicorn.Runtime) -> alicorn.Hosted_Close
 // fixture uses the same one-call contract so both renderers can be exercised
 // interactively. DoDragDrop is modal: this callback blocks until the user drops
 // or cancels, and both hosts defer live-resize presentation while it runs.
-file_drag_demo_pointer :: proc(app: ^App, _rt: ^alicorn.Runtime, event: alicorn.Pointer_Event, _target: alicorn.Node_ID) {
+file_drag_demo_pointer :: proc(app: ^App, _: ui.Application_Context, event: alicorn.Pointer_Event, _target: alicorn.Node_ID) {
 	if app == nil || !app.file_drag_demo { return }
 	switch event.kind {
 	case .Down: app.file_drag_button_down = true
@@ -1088,11 +1094,12 @@ file_drag_demo_pointer :: proc(app: ^App, _rt: ^alicorn.Runtime, event: alicorn.
 	app.file_drag_started = true
 	path := string(cstring(rawptr(&app.file_drag_path[0])))
 	fmt.println("file_drag_demo begin", path)
-	started := ui.ui_file_drag_start(app.file_drag, path)
+	started := alicorn.application_file_drag_start(app.file_drag, path)
 	app.file_drag_result = fmt.tprintf("Native file drag returned %v for %s", started, path)
 }
 
-services :: proc(app: ^App, value: ui.UI_Host_Services) {
+services :: proc(app: ^App, window: ui.Application_Context) {
+	value := alicorn.application_services(ui.runtime_of(window))
 	app.windows = value.windows
 	app.dialogs = value.dialogs
 	app.quit = value.quit
@@ -1102,30 +1109,30 @@ services :: proc(app: ^App, value: ui.UI_Host_Services) {
 	app.file_drag_available = value.file_drag.start != nil
 	app.dialog_available = value.dialogs.show_file != nil
 	if app.services_smoke {
-		clipboard_set := ui.ui_clipboard_set_text(app.services_clipboard, CLIPBOARD_SMOKE_TEXT)
-		clipboard_text, clipboard_read := ui.ui_clipboard_get_text(app.services_clipboard)
+		clipboard_set := alicorn.ClipboardSetText(app.services_clipboard, CLIPBOARD_SMOKE_TEXT)
+		clipboard_text, clipboard_read := alicorn.ClipboardGetText(app.services_clipboard)
 		app.clipboard_ok = clipboard_set && clipboard_read && clipboard_text == CLIPBOARD_SMOKE_TEXT
 		if len(clipboard_text) > 0 { delete(clipboard_text) }
-		app.scheduler_armed = ui.ui_schedule_after(app.services_scheduler, .Frequent, 0)
+		app.scheduler_armed = alicorn.application_schedule_after(app.services_scheduler, .Frequent, 0)
 	}
 	if app.open_child_on_services {
 		app.child_open_accepted = open_auxiliary_window(app)
 	}
 }
 
-services_scheduled_wake :: proc(app: ^App, rt: ^alicorn.Runtime, class: alicorn.Scheduled_Wake_Class) {
+services_scheduled_wake :: proc(app: ^App, _: ui.Application_Context, class: alicorn.Scheduled_Wake_Class) {
 	switch class {
 	case .Frequent:
 		app.scheduled_frequent += 1
 		app.frequent_class_ok = true
-		_ = ui.ui_schedule_after(app.services_scheduler, .Opportunistic, 5_000_000)
+		_ = alicorn.application_schedule_after(app.services_scheduler, .Opportunistic, 5_000_000)
 	case .Opportunistic:
 		app.scheduled_opportunistic += 1
 		app.opportunistic_class_ok = true
 	}
 }
 
-services_file_drop :: proc(app: ^App, rt: ^alicorn.Runtime, path: string) {
+services_file_drop :: proc(app: ^App, _: ui.Application_Context, path: string) {
 	if !app.services_smoke { return }
 	app.file_drops += 1
 	app.file_drop_ok = path == DROP_SMOKE_PATH
@@ -1144,13 +1151,13 @@ services_push_file_drop :: proc(app: ^App) {
 	app.drop_push_requested = sdl3.PushEvent(&event)
 }
 
-services_tick :: proc(app: ^App, _rt: ^alicorn.Runtime) {
+services_tick :: proc(app: ^App, _: ui.Application_Context) {
 	app.ticks += 1
 	if !app.services_smoke || app.services_done { return }
 	if !app.drop_push_requested && app.ticks >= 5 { services_push_file_drop(app) }
 	if app.scheduled_frequent == 0 && app.ticks%60 == 0 {
 		app.scheduler_armed = app.scheduler_armed ||
-			ui.ui_schedule_after(app.services_scheduler, .Frequent, 0)
+			alicorn.application_schedule_after(app.services_scheduler, .Frequent, 0)
 	}
 	// Native drag-out is a Windows capability. Other platforms publish an empty
 	// service, which is correct rather than a smoke failure.
@@ -1161,7 +1168,7 @@ services_tick :: proc(app: ^App, _rt: ^alicorn.Runtime) {
 		app.file_drops >= 1 && app.file_drop_ok && file_drag_published
 	if complete || app.ticks > SERVICES_SMOKE_TIMEOUT_TICKS {
 		app.services_done = true
-		ui.ui_quit_request(app.quit)
+		alicorn.hosted_quit_request(app.quit)
 	}
 }
 
@@ -1341,8 +1348,8 @@ main :: proc() {
 	}
 	decorations := alicorn.Window_Decoration_Mode.System
 	chrome_h: f32
-	chrome_metrics: alicorn.Window_Chrome_Metrics_Proc
-	chrome_layout: alicorn.Window_Chrome_Layout_Proc
+	chrome_metrics: proc(^App, ui.Application_Context, alicorn.Window_Chrome_Metrics)
+	chrome_layout: proc(^App, ui.Application_Context) -> alicorn.Window_Chrome_Layout
 	if app.titlebar_smoke {
 		decorations = .Integrated_Title_Bar
 		when ODIN_OS == .Darwin { decorations = .Content_Title_Bar }
@@ -1350,8 +1357,8 @@ main :: proc() {
 		chrome_metrics = titlebar_metrics
 		chrome_layout = titlebar_layout
 	}
-	pointer_proc: proc(^App, ^alicorn.Runtime, alicorn.Pointer_Event, alicorn.Node_ID)
-	drag_proc: proc(^App, ^alicorn.Runtime, alicorn.Drag_Event)
+	pointer_proc: proc(^App, ui.Application_Context, alicorn.Pointer_Event, alicorn.Node_ID)
+	drag_proc: proc(^App, ui.Application_Context, alicorn.Drag_Event)
 	if app.titlebar_smoke {
 		pointer_proc = titlebar_pointer
 		drag_proc = titlebar_drag
@@ -1359,10 +1366,10 @@ main :: proc() {
 	if app.file_drag_demo {
 		pointer_proc = file_drag_demo_pointer
 	}
-	scheduled_proc: proc(^App, ^alicorn.Runtime, alicorn.Scheduled_Wake_Class)
-	file_drop_proc: proc(^App, ^alicorn.Runtime, string)
-	tick_proc: proc(^App, ^alicorn.Runtime)
-	after_frame_proc: proc(^App, ^alicorn.Runtime)
+	scheduled_proc: proc(^App, ui.Application_Context, alicorn.Scheduled_Wake_Class)
+	file_drop_proc: proc(^App, ui.Application_Context, string)
+	tick_proc: proc(^App, ui.Application_Context)
+	after_frame_proc: proc(^App, ui.Application_Context)
 	if app.live_resize_smoke {
 		after_frame_proc = live_resize_after_frame
 	}
@@ -1379,27 +1386,23 @@ main :: proc() {
 		tick_proc = services_tick
 	}
 	if sdl_gpu_reference {
-		ui.run(&app, render, title="Alicorn · Native Renderer Probe", on_start=start, on_wake=wake,
-			on_stop=stop, smoke=smoke, on_services=services, on_dialog=dialog_done,
-			on_close_requested=close_requested, menus=menus[:], menu_presentation=presentation,
-			on_menu_command=menu_command, window_decorations=decorations,
-			window_chrome_height=chrome_h, window_chrome_metrics=chrome_metrics,
-			window_chrome_layout=chrome_layout, on_pointer=pointer_proc,
-			on_drag=drag_proc, on_scheduled_wake=scheduled_proc,
-			on_file_drop=file_drop_proc, on_tick=tick_proc,
-			on_after_frame=after_frame_proc,
-			on_initialize=example_initialize)
+		ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_start=start, on_wake=wake, on_stop=stop, on_dialog=dialog_done, on_close_requested=close_requested, menus=menus[:], menu_presentation=presentation, on_menu_command=menu_command, window_decorations=decorations, window_chrome_height=chrome_h, window_chrome_metrics=chrome_metrics, window_chrome_layout=chrome_layout, on_pointer=pointer_proc, on_drag=drag_proc, on_scheduled_wake=scheduled_proc, on_file_drop=file_drop_proc, on_tick=tick_proc, on_after_frame=after_frame_proc, on_initialize=example_initialize,
+		},
+		title="Alicorn · Native Renderer Probe",
+		smoke=smoke,
+	)
 	} else {
-		webgpu.run(&app, render, title="Alicorn · Native Renderer Probe", on_start=start, on_wake=wake,
-			on_stop=stop, smoke=smoke, on_services=services, on_dialog=dialog_done,
-			on_close_requested=close_requested, menus=menus[:], menu_presentation=presentation,
-			on_menu_command=menu_command, window_decorations=decorations,
-			window_chrome_height=chrome_h, window_chrome_metrics=chrome_metrics,
-			window_chrome_layout=chrome_layout, on_pointer=pointer_proc,
-			on_drag=drag_proc, on_scheduled_wake=scheduled_proc,
-			on_file_drop=file_drop_proc, on_tick=tick_proc,
-			on_after_frame=after_frame_proc,
-			on_initialize=example_initialize)
+		webgpu.run(
+		&app,
+		ui.Program(App){
+			render=render, on_start=start, on_wake=wake, on_stop=stop, on_dialog=dialog_done, on_close_requested=close_requested, menus=menus[:], menu_presentation=presentation, on_menu_command=menu_command, window_decorations=decorations, window_chrome_height=chrome_h, window_chrome_metrics=chrome_metrics, window_chrome_layout=chrome_layout, on_pointer=pointer_proc, on_drag=drag_proc, on_scheduled_wake=scheduled_proc, on_file_drop=file_drop_proc, on_tick=tick_proc, on_after_frame=after_frame_proc, on_initialize=example_initialize,
+		},
+		title="Alicorn · Native Renderer Probe",
+		smoke=smoke,
+	)
 	}
 	if app.services_smoke {
 		ok := app.scheduler_armed && app.scheduled_frequent >= 1 &&

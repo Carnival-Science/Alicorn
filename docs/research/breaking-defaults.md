@@ -1,7 +1,9 @@
 # Breaking changes after v0.2.7: defaults and the authoring surface
 
-Status: proposal, 2026-12-24. Nothing here is implemented. It audits a list of
-recommended defaults against `master` at `ef0eda26` (v0.2.7).
+Status: partly implemented, 2026-12-24. The first section audits a list of
+recommended defaults against `master` at `ef0eda26` (v0.2.7). The
+[outcome](#outcome-designing-from-ideal-programs) records what was built after
+changing method, and replaces the proposed breaks where they differ.
 
 ## Summary
 
@@ -113,3 +115,49 @@ some will start failing on real faults. Measure both on Scratchpad first.
    layout alone in v0.3.0. This audit did not measure enough to recommend one.
 4. **Consumers.** Port one real application alongside items 1 to 3 to check the
    result before release.
+
+## Outcome: designing from ideal programs
+
+An inventory of parameters was the wrong starting point. Ten programs were
+written first as they should read, and the library was changed until they
+compiled and their headless tests passed: [tests/ideal](../../tests/ideal). A
+break had to remove a responsibility or a concept, not rename one.
+
+| Program | What it forced | What still costs the reader |
+| --- | --- | --- |
+| counter | Nothing. It already compiled | |
+| settings | Nothing new | The caller creates and destroys the text buffer |
+| search | Nothing new | The same buffer pair |
+| files | `ui.text` and layout options | No tree control: indentation is a spacer box |
+| confirm | `ui.dialog` | It is described from `render_overlays`, not beside the button that opens it |
+| async | `Application_Context`, `ui.waker`, `Program` | A mutex, a join and a waker are the application's, by design |
+| editor | `ui.open_window(ctx, ...)`, `ui.close_window`, `ui.quit` | State shown in two windows still needs a waker to update the other |
+| meter | `ui.geometry_surface`, `ui.schedule_after` | A retained node ID and a deadline the application re-arms |
+| component | Nothing new | |
+| headless | `testui.open(&app, program)`, `press_key` | `bindings={bindings=...}` repeats a word |
+
+The six questions, across all ten:
+
+- **Is every line necessary?** Yes, apart from the costs in the table.
+- **Is ownership obvious?** State is a local struct in `main`. Text buffers and
+  workers are released by whoever created them. A browser build still needs
+  package storage, which no native program here shows.
+- **Can the reader predict when code executes?** `render` may run more than once
+  for an event, and the stale check in tests adds a run. Effects belong in
+  handlers.
+- **Can a component be extracted without changing behavior?** Yes. Identity comes
+  from the caller's key, and omitting it is a reported error.
+- **Are runtime internals needed?** No. None of the ten imports
+  `alicorn:runtime`.
+- **Could an agent change one from the public documentation?** Not measured. No
+  agent trial was run against this surface.
+
+Not done:
+
+- Renderer selection is still an import.
+- Dialogs still live in a separate overlay pass, because a modal root must
+  follow the application root.
+- A tree control, and an owning text value that needs no destroy call.
+- Keys and typed styling were not all moved into `ui`. Larger examples still
+  import `alicorn:runtime`.
+- No application outside this repository has been ported.

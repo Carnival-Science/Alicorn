@@ -7,7 +7,8 @@ import ui "alicorn:ui"
 // from the user's setting. The same code runs on native and in the browser, and a
 // change describes the application again. Text size, contrast and reduced motion
 // need no code here: the host applies them.
-appearance_initialize :: proc(state: ^App, rt: ^alicorn.Runtime) {
+appearance_initialize :: proc(state: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	light := alicorn.DEFAULT_STYLE_THEME
 	light.colors = {
 		ui.rgb(0xECE8DF), // Window_Background

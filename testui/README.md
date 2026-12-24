@@ -75,7 +75,7 @@ For an application whose native build callback owns `begin_frame` and
 `end_frame`, pass that full callback instead of a subtree renderer:
 
 ```odin
-h, status := testui.open(
+h, status := testui.open_host(
     &app,
     width=480,
     height=320,
@@ -109,7 +109,11 @@ as the native host without creating an SDL window or GPU device. Supplying both
   application descriptions while Alicorn's root is invalidated (and up to four
   retained presentation frames); it does not keep describing until arbitrary
   application work stops. A turn that cannot settle returns `.Did_Not_Stabilize`.
-- `open(..., interaction_update_policy=)` defaults to `.Correct_After_Interaction`,
+- `open(&app, program)` drives the `ui.Program` that `ui.run` does; `open(&app,
+  render)` is the short form; `open_host` takes lower-level host callbacks one by
+  one. `click(&h, "Save")` clicks the one element with that accessible name, and
+  `press_key(&h, .S, primary=true)` sends a shortcut.
+- `open_host(..., interaction_update_policy=)` defaults to `.Correct_After_Interaction`,
   the same policy and default as `ui.run`: after a description that consumed a
   widget activation or controlled-value change, the harness describes once more
   in the same turn, so text described before a control shows the new state and
@@ -117,20 +121,19 @@ as the native host without creating an SDL window or GPU device. Supplying both
   `.Explicit` to keep the lower-level guarantee that a description happens only
   when something invalidated one; `refresh(&h)` requests one explicitly (for
   example after state changed outside an input, or after repairing a hard error).
-- `open(..., on_wake=, wake_update_policy=)` and `wake(&h)` cover the worker
+- A program's `on_wake` and `wake(&h)` cover the worker
   pattern: `wake` delivers `on_wake` in an `.Async_Wake` cause, then the harness
   describes the root once (default `.Invalidate_Root`, like `ui.run`) unless the
   callback already invalidated. `wake_update_policy=.Explicit` is the negative
-  control that shows the pre-#304 stale output until `refresh(&h)`. `wake`
+  control, `explicit_wake_updates` in a program. `wake`
   returns `.Unsupported_Input` without an `on_wake`. An application-owned
   semantic action also reaches `on_wake`, in the turn that queued it.
-- `open(..., check_stale=true)` describes the application once more after every
+- Every handle describes the application once more after each
   settled turn and fails the turn with `Status.Stale_Description` if anything
   changed: an update was never requested, or a region kept its revision while its
   content changed. `stale_text(&h)` names each node, its source line and both
-  values. `check_stale(&h)` checks once. Build with
-  `-define:ALICORN_TESTUI_CHECK_STALE=true` to audit a whole suite; tests that
-  count descriptions will fail under it. See the
+  values. A test that counts descriptions opens with `check_stale=false`, or
+  builds with `-define:ALICORN_TESTUI_CHECK_STALE=false`. See the
   [stale description check](../docs/application-mutation-diagnostics.md#stale-description-check).
 - `set_appearance(&h, {color_scheme=.Light, text_scale=1.5, text_scale_known=true})`
   reports the user preferences a host would. Use it to test a light theme and

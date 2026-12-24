@@ -85,7 +85,7 @@ an update, leaves old data on screen. Nothing crashes, so it is easy to miss.
 **Use it when:** Always, in tests. Also in a running development build.
 
 ```odin
-h, status := testui.open(&app, render, check_stale=true)
+h, status := testui.open(&app, program) // the check is on by default
 ```
 
 After each settled event the check describes the application once more and
@@ -111,7 +111,7 @@ See [regions and revisions](reference.md#frame-and-invalidation) and
 
 ### Hosted applications and your own host
 
-`ui.run`, `ui/webgpu.run`, the browser `run`, `ui.window_open` and `testui.open`
+`ui.run`, `ui/webgpu.run`, the browser `run`, `ui.open_window` and `testui.open`
 request descriptions for you. The lower-level `host.Application`,
 `Hosted_Runtime_Config` and a bare `Runtime` do not: their policies default to
 `.Explicit`, and the code that owns the loop calls `invalidate_root` or sets the

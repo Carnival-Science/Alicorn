@@ -64,7 +64,7 @@ test_layout_assertions_check_width_alignment_and_overflow :: proc(t: ^testing.T)
 test_visible_text_assertion_requires_shaped_clipped_paint :: proc(t: ^testing.T) {
 	app := Harness_Test_App{}
 	defer if len(app.name) > 0 { delete(app.name) }
-	h, status := open(&app, harness_test_render, width=240, height=120,
+	h, status := open_host(&app, harness_test_render, width=240, height=120,
 		on_text_change=harness_test_text_changed)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&h)) { return }
 	defer close(&h)

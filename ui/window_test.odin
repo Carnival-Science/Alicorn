@@ -15,15 +15,24 @@ Window_Test_State :: struct {
 Window_Test_Host :: struct {
 	accept: bool,
 	description: alicorn.Hosted_Window_Description,
+	// The primary window a request is made from.
+	primary: alicorn.Runtime,
+	services: alicorn.Application_Host_Services,
 }
 
-window_test_service :: proc(host: ^Window_Test_Host) -> UI_Window_Service {
+window_test_primary :: proc(host: ^Window_Test_Host) -> Application_Context {
+	host.services.windows = window_test_service(host)
+	alicorn.application_services_bind(&host.primary, &host.services)
+	return Application_Context(&host.primary)
+}
+
+window_test_service :: proc(host: ^Window_Test_Host) -> alicorn.Hosted_Window_Service {
 	open :: proc(data: rawptr, description: alicorn.Hosted_Window_Description) -> bool {
 		host := cast(^Window_Test_Host)data
 		host.description = description
 		return host.accept
 	}
-	return UI_Window_Service{data=rawptr(host), open=open}
+	return alicorn.Hosted_Window_Service{data=rawptr(host), open=open}
 }
 
 window_test_render :: proc(state: ^Window_Test_State, ctx: ^UI) {
@@ -32,20 +41,22 @@ window_test_render :: proc(state: ^Window_Test_State, ctx: ^UI) {
 }
 
 window_test_open :: proc(host: ^Window_Test_Host, state: ^Window_Test_State, allocator: mem.Allocator) -> bool {
-	start :: proc(state: ^Window_Test_State, waker: Application_Waker) {
+	start :: proc(state: ^Window_Test_State, window: Application_Context) {
 		state.starts += 1
-		state.waker = waker
+		state.waker = waker(window)
 	}
 	stop :: proc(state: ^Window_Test_State) { state.stops += 1 }
 	failed :: proc(state: ^Window_Test_State) { state.failures += 1 }
-	key :: proc(state: ^Window_Test_State, _rt: ^alicorn.Runtime, _key: alicorn.Application_Key) -> bool {
+	key :: proc(state: ^Window_Test_State, _window: Application_Context, _key: alicorn.Application_Key) -> bool {
 		state.keys += 1
 		return true
 	}
-	return window_open(
-		window_test_service(host), state, window_test_render,
+	program := Program(Window_Test_State){
+		render=window_test_render, on_start=start, on_stop=stop, on_open_failed=failed, on_key=key,
+	}
+	return open_window(
+		window_test_primary(host), state, program,
 		title="Tool", width=320, height=200, always_on_top=true,
-		on_start=start, on_stop=stop, on_open_failed=failed, on_key=key,
 		allocator=allocator,
 	)
 }
@@ -109,7 +120,7 @@ test_window_open_refused_runs_no_callback_and_keeps_nothing :: proc(t: ^testing.
 	host: Window_Test_Host
 	state: Window_Test_State
 	testing.expect(t, !window_test_open(&host, &state, mem.tracking_allocator(&tracking)))
-	testing.expect(t, !window_open(UI_Window_Service{}, &state, window_test_render))
+	testing.expect(t, !open_window(Application_Context(nil), &state, window_test_render))
 	testing.expect_value(t, state.failures, 0)
 	testing.expect_value(t, len(tracking.allocation_map), 0)
 }

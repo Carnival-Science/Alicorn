@@ -102,7 +102,7 @@ run_dogfood :: proc() -> bool {
 		return false
 	}
 	defer scratchpad.scene_destroy(&scratch_app.scene)
-	handle, status := testui.open(
+	handle, status := testui.open_host(
 		&scratch_app,
 		dogfood_scratchpad_render,
 		width=scratchpad.SCRATCHPAD_WIDTH,

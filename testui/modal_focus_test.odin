@@ -52,7 +52,7 @@ test_modal_focus_keyboard_round_trip :: proc(t: ^testing.T) {
 	app: App
 	app.query, _ = ui.text_buffer("")
 	defer ui.text_buffer_destroy(&app.query)
-	h, status := open(&app, render, width=480, height=360, render_overlays=render_overlays, check_stale=true)
+	h, status := open_host(&app, render, width=480, height=360, render_overlays=render_overlays, check_stale=true)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 	opener, opener_found := alicorn.node_by_key(h.runtime, "open", .Button)

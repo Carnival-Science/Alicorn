@@ -209,7 +209,7 @@ App :: struct {
 	child:       Child_App,
 	child_requested: bool,
 	close_child:  int,
-	windows:     ui.UI_Window_Service,
+	windows:     alicorn.Hosted_Window_Service,
 	sdl_windows: sdl_gpu.Application_Window_Service,
 	hosted_waker: alicorn.Hosted_Waker,
 }
@@ -368,7 +368,8 @@ workload_wake :: proc(app: ^App, ctx: ui.Application_Context) {
 	ui.invalidate(ctx, "workload matrix frame")
 }
 
-workload_start :: proc(app: ^App, waker: ui.Application_Waker) {
+workload_start :: proc(app: ^App, window: ui.Application_Context) {
+	waker := ui.waker(window)
 	app.waker = waker
 	if !scenario_has_driver(app.scene.scenario) && app.scene.scenario != .Multiwindow { return }
 	app.driver = thread.create_and_start_with_data(rawptr(app), workload_driver, name="alicorn-workload-driver")
@@ -707,14 +708,16 @@ workload_print_summary :: proc(app: ^App, role: string) {
 
 // workload_after_frame runs after end_frame of each bounded description pass.
 // It records the Scratchpad sample used by the stage summary.
-workload_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
+workload_after_frame :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	if app == nil || rt == nil || app.scene.scenario != .Scratchpad { return }
 	capture_scratchpad_sample(app, rt)
 }
 
 // workload_initialize runs before the first description. It registers the
 // scene's gradient roles and seeds the counter baselines used by sampling.
-workload_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
+workload_initialize :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	if app == nil || rt == nil { return }
 	if app.scene.scenario == .Scratchpad {
 		if !scratchpad.register_theme(&app.scene.scratch, rt) {
@@ -1072,31 +1075,25 @@ main :: proc() {
 
 	if sdl_reference {
 		ui.run(
-			state=&app,
-			render=run_render,
-			title="Alicorn workload matrix",
-			width=window_width,
-			height=window_height,
-			on_start=workload_start,
-			on_wake=workload_wake,
-			on_stop=workload_stop,
-			on_initialize=workload_initialize,
-			on_after_frame=workload_after_frame,
-			smoke=smoke,
-		)
-		return
-	}
-	webgpu.run(
-		state=&app,
-		render=run_render,
+		&app,
+		ui.Program(App){
+			render=run_render, on_start=workload_start, on_wake=workload_wake, on_stop=workload_stop, on_initialize=workload_initialize, on_after_frame=workload_after_frame,
+		},
 		title="Alicorn workload matrix",
 		width=window_width,
 		height=window_height,
-		on_start=workload_start,
-		on_wake=workload_wake,
-		on_stop=workload_stop,
-		on_initialize=workload_initialize,
-		on_after_frame=workload_after_frame,
+		smoke=smoke,
+	)
+		return
+	}
+	webgpu.run(
+		&app,
+		ui.Program(App){
+			render=run_render, on_start=workload_start, on_wake=workload_wake, on_stop=workload_stop, on_initialize=workload_initialize, on_after_frame=workload_after_frame,
+		},
+		title="Alicorn workload matrix",
+		width=window_width,
+		height=window_height,
 		smoke=smoke,
 	)
 }

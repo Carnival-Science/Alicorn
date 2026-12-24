@@ -47,7 +47,7 @@ reads_focus_overlays :: proc(app: ^Reads_App, ctx: ^ui.UI) {
 
 reads_focus_open :: proc(t: ^testing.T, app: ^Reads_App) -> (h: Test_Handle(Reads_App), ok: bool) {
 	status: Status
-	h, status = open(app, reads_focus_render, render_overlays=reads_focus_overlays, check_stale=true)
+	h, status = open_host(app, reads_focus_render, render_overlays=reads_focus_overlays, check_stale=true)
 	ok = testing.expect_value(t, status, Status.Ok) && testing.expect(t, alicorn.focus(h.runtime, app.editor)) &&
 		testing.expect_value(t, refresh(&h), Status.Ok) && testing.expect(t, expect_text(&h, "Editor focused").ok)
 	return
@@ -85,7 +85,7 @@ test_focus_read_follows_a_removed_focus_owner :: proc(t: ^testing.T) {
 @(test)
 test_focus_read_follows_a_context_menu :: proc(t: ^testing.T) {
 	app := Reads_App{watch_focus=true}
-	h, status := open(&app, reads_focus_render, render_overlays=proc(app: ^Reads_App, ctx: ^ui.UI) {
+	h, status := open_host(&app, reads_focus_render, render_overlays=proc(app: ^Reads_App, ctx: ^ui.UI) {
 		if app.hide_menu { return }
 		if alicorn.context_menu_begin(ctx, "menu") {
 			alicorn.context_menu_item(ctx, alicorn.Action_ID(1), "Rename")
@@ -150,7 +150,7 @@ test_focus_read_in_a_region_still_needs_a_revision :: proc(t: ^testing.T) {
 @(test)
 test_unread_focus_costs_no_description :: proc(t: ^testing.T) {
 	app: Reads_App
-	h, status := open(&app, reads_focus_render, render_overlays=reads_focus_overlays)
+	h, status := open_host(&app, reads_focus_render, render_overlays=reads_focus_overlays)
 	defer close(&h)
 	testing.expect_value(t, status, Status.Ok)
 	alicorn.focus(h.runtime, app.editor)
@@ -194,7 +194,7 @@ test_focus_read_that_changes_focus_stops :: proc(t: ^testing.T) {
 test_focus_read_during_menu_navigation :: proc(t: ^testing.T) {
 	for watch in ([2]bool{false, true}) {
 		app := Reads_App{watch_focus=watch}
-		h, status := open(&app, reads_focus_render, render_overlays=proc(app: ^Reads_App, ctx: ^ui.UI) {
+		h, status := open_host(&app, reads_focus_render, render_overlays=proc(app: ^Reads_App, ctx: ^ui.UI) {
 			if alicorn.context_menu_begin(ctx, "menu") {
 				alicorn.context_menu_item(ctx, alicorn.Action_ID(1), "Rename")
 				alicorn.context_menu_item(ctx, alicorn.Action_ID(2), "Remove")

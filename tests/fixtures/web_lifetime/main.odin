@@ -86,7 +86,6 @@ App :: struct {
 	buffer: ui.Text_Buffer,
 	component: Component,
 	waker: ui.Application_Waker,
-	services: ui.UI_Host_Services,
 	clipboard_result: ui.UI_Clipboard_Result,
 	clipboard_pending: bool,
 }
@@ -109,7 +108,7 @@ render :: proc(state: ^App, ctx: ^ui.UI) {
 		// Buttons come first so their pixel positions stay fixed for the driver.
 		if ui.button(ctx, "Click", width=200, height=32) && ok { bump(.Clicks) }
 		if ui.button(ctx, "Read clipboard", width=200, height=32) && ok {
-			if ui.ui_clipboard_read_text(state.services.clipboard, 1, rawptr(state), clipboard_done) {
+			if ui.clipboard_read(ctx, 1, rawptr(state), clipboard_done) {
 				state.clipboard_pending = true
 			}
 		}
@@ -137,13 +136,6 @@ clipboard_done :: proc(data: rawptr, _: ui.UI_Clipboard_Request_ID, result: ui.U
 	state.clipboard_result = result
 	_ = ui.text_buffer_set(&state.buffer, text if result == .Success else "")
 	ui.wake(state.waker)
-}
-
-// on_services runs before on_start, so the start_init variant has not
-// initialized its component yet; it only records the services.
-on_services :: proc(state: ^App, services: ui.UI_Host_Services) {
-	if counters[.Stops] > 0 { bump(.Callbacks_After_Stop) }
-	state.services = services
 }
 
 on_wake :: proc(state: ^App, ctx: ui.Application_Context) {
@@ -199,7 +191,8 @@ lifetime_late_wake :: proc "c" () {
 // late_waker keeps a copy of the waker that on_start received.
 late_waker: ui.Application_Waker
 
-keep_waker :: proc(state: ^App, waker: ui.Application_Waker) {
+keep_waker :: proc(state: ^App, window: ui.Application_Context) {
+	waker := ui.waker(window)
 	late_waker = waker
 	on_start(state, waker)
 }
@@ -212,7 +205,13 @@ when VARIANT == "stack_local" {
 		app := App{canary=MAGIC}
 		if !init_owned(&app) { return }
 		defer destroy_owned(&app)
-		ui.run(&app, render, title="Alicorn lifetime fixture", on_services=on_services, on_wake=on_wake, on_start=keep_waker)
+		ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_wake=on_wake, on_start=keep_waker,
+		},
+		title="Alicorn lifetime fixture",
+	)
 		bump(.Main_Returned)
 	}
 } else {
@@ -224,8 +223,13 @@ when VARIANT == "stack_local" {
 		when VARIANT == "portable" {
 			if !init_owned(&app) { return }
 		}
-		ui.run(&app, render, title="Alicorn lifetime fixture",
-			on_services=on_services, on_wake=on_wake, on_start=keep_waker, on_stop=on_stop)
+		ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_wake=on_wake, on_start=keep_waker, on_stop=on_stop,
+		},
+		title="Alicorn lifetime fixture",
+	)
 		bump(.Main_Returned)
 	}
 }

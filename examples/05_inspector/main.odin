@@ -22,7 +22,8 @@ emit_intentional_duplicate :: proc(ctx: ^ui.UI, value: string) {
 	ui.text(ctx, value, key="intentional-duplicate")
 }
 
-initialize :: proc(_: ^App, rt: ^alicorn.Runtime) {
+initialize :: proc(_: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	alicorn.action_update(rt,
 		alicorn.Action_Descriptor{id=INSPECTOR_DEMO_ACTIVATE, name="example.activate", label="Activate example action"},
 		alicorn.Action_State{enabled=true},
@@ -74,6 +75,14 @@ main :: proc() {
 		if argument == "--identity-error" { app.identity_error = true }
 		if argument == "--smoke" { smoke = true }
 	}
-	ui.run(&app, render, title="Alicorn · Inspector example", width=920, height=700,
-		on_initialize=initialize, smoke=smoke)
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_initialize=initialize,
+		},
+		title="Alicorn · Inspector example",
+		width=920,
+		height=700,
+		smoke=smoke,
+	)
 }

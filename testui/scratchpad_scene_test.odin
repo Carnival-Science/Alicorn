@@ -33,7 +33,7 @@ test_headless_scratchpad_scene_drives_interactions_and_stage_timings :: proc(t: 
 		"the Scratchpad-shaped scene should initialize") { return }
 	defer scratchpad.scene_destroy(&app.scene)
 
-	handle, status := open(
+	handle, status := open_host(
 		&app,
 		scratchpad_scene_test_render,
 		width=scratchpad.SCRATCHPAD_WIDTH,
@@ -141,7 +141,7 @@ test_headless_scratchpad_scene_lists_fill_their_regions :: proc(t: ^testing.T) {
 	app := Scratchpad_Scene_App{}
 	if !testing.expect(t, scratchpad.scene_init(&app.scene, .Idle, context.allocator)) { return }
 	defer scratchpad.scene_destroy(&app.scene)
-	handle, status := open(&app, scratchpad_scene_test_render,
+	handle, status := open_host(&app, scratchpad_scene_test_render,
 		width=scratchpad.SCRATCHPAD_WIDTH, height=scratchpad.SCRATCHPAD_HEIGHT,
 		initialize=scratchpad_scene_test_initialize)
 	defer close(&handle)

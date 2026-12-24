@@ -72,7 +72,7 @@ authoring_focus_expect_text :: proc(t: ^testing.T, h: ^Test_Handle(Authoring_Foc
 @(test)
 test_control_wide_home_end_works_from_any_focused_child :: proc(t: ^testing.T) {
 	app := Authoring_Focus_App{selected=0}
-	h, status := open(&app, authoring_focus_render, on_key=authoring_focus_on_key)
+	h, status := open_host(&app, authoring_focus_render, on_key=authoring_focus_on_key)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 
@@ -92,7 +92,7 @@ test_control_wide_home_end_works_from_any_focused_child :: proc(t: ^testing.T) {
 @(test)
 test_control_wide_home_end_does_not_claim_keys_outside_the_control :: proc(t: ^testing.T) {
 	app := Authoring_Focus_App{selected=0}
-	h, status := open(&app, authoring_focus_render, on_key=authoring_focus_on_key)
+	h, status := open_host(&app, authoring_focus_render, on_key=authoring_focus_on_key)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	defer close(&h)
 

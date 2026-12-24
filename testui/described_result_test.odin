@@ -53,7 +53,7 @@ render_overlays :: proc(app: ^App, ctx: ^ui.UI) {
 open_app :: proc(t: ^testing.T, app: ^App) -> (h: Test_Handle(App), ok: bool) {
 	app.choice = 1
 	status: Status
-	h, status = open(app, render, width=360, height=360, render_overlays=render_overlays, check_stale=true)
+	h, status = open_host(app, render, width=360, height=360, render_overlays=render_overlays, check_stale=true)
 	return h, testing.expect_value(t, status, Status.Ok)
 }
 

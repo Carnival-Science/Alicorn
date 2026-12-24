@@ -30,7 +30,7 @@ third_party_component_test_app :: proc() -> App {
 }
 
 third_party_component_test_open :: proc(app: ^App) -> (handle: testui.Test_Handle(App), status: testui.Status) {
-	handle, status = testui.open(
+	handle, status = testui.open_host(
 		app,
 		width=960,
 		height=1100,

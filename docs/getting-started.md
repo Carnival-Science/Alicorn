@@ -159,7 +159,7 @@ in the full checkout.
 | A result from a worker or a browser Promise | Store it, call `ui.wake`, and adopt it in `on_wake` | [Portable Lifetime](../examples/21_portable_lifetime/README.md) |
 | A browser build | Keep `App` in package storage, acquire in `on_start`, release in `on_stop` | [Portable Lifetime](../examples/21_portable_lifetime/README.md) |
 | Light and dark, or enlarged text | [Choose a theme from `ui.system_color_scheme`](guide.md#follow-the-users-appearance-settings); the host applies text size | [Portable Lifetime](../examples/21_portable_lifetime/README.md) |
-| To know that the screen matches your data | Open tests with `check_stale=true`; a failure names the source line that shows old data | [State and Reuse](../examples/22_state_and_reuse/README.md) |
+| To know that the screen matches your data | Test with `testui`, which checks this after every turn; a failure names the source line that shows old data | [State and Reuse](../examples/22_state_and_reuse/README.md) |
 | Keys for a whole custom control | [Check the focused node and its ancestors](guide.md#handle-keys-for-a-whole-compound-control) with `focused_node` and `node_info` | [Segmented Control](../examples/12_custom_segmented_control/README.md) |
 | Your own look on existing behavior | Compose parts around a built-in owner | [Composable Select](../examples/18_composable_select_parts/README.md) |
 

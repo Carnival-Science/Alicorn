@@ -260,11 +260,13 @@ trace_scroll_capture :: proc(
 	return true
 }
 
-scroll_capture :: proc(app: ^App, rt: ^alicorn.Runtime, event: alicorn.Scroll_Event, target: alicorn.Node_ID) -> bool {
+scroll_capture :: proc(app: ^App, window: ui.Application_Context, event: alicorn.Scroll_Event, target: alicorn.Node_ID) -> bool {
+	rt := ui.runtime_of(window)
 	return trace_scroll_capture(app, rt, event, target)
 }
 
-after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
+after_frame :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	if app == nil || rt == nil { return }
 	frame_ready_ns := trace_now_ns(app)
 	if app.trace_frame_pending {
@@ -633,10 +635,24 @@ main :: proc() {
 	}
 	app.trace_enabled = trace_at_start
 	if use_webgpu {
-		webgpu.run(&app, render_contents, title="Alicorn · Timeline Lab", width=WINDOW_WIDTH, height=WINDOW_HEIGHT,
-			on_scroll_capture=scroll_capture, on_after_frame=after_frame)
+		webgpu.run(
+		&app,
+		ui.Program(App){
+			render=render_contents, on_scroll_capture=scroll_capture, on_after_frame=after_frame,
+		},
+		title="Alicorn · Timeline Lab",
+		width=WINDOW_WIDTH,
+		height=WINDOW_HEIGHT,
+	)
 	} else {
-		ui.run(&app, render_contents, title="Alicorn · Timeline Lab", width=WINDOW_WIDTH, height=WINDOW_HEIGHT,
-			on_scroll_capture=scroll_capture, on_after_frame=after_frame)
+		ui.run(
+		&app,
+		ui.Program(App){
+			render=render_contents, on_scroll_capture=scroll_capture, on_after_frame=after_frame,
+		},
+		title="Alicorn · Timeline Lab",
+		width=WINDOW_WIDTH,
+		height=WINDOW_HEIGHT,
+	)
 	}
 }

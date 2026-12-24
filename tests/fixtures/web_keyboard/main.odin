@@ -159,5 +159,11 @@ main :: proc() {
 	app.name, _ = ui.text_buffer("")
 	app.locked, _ = ui.text_buffer("locked value")
 	app.choice, app.level = 1, 5
-	ui.run(&app, render, title="Alicorn keyboard fixture", render_overlays=render_overlays)
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render, render_overlays=render_overlays,
+		},
+		title="Alicorn keyboard fixture",
+	)
 }

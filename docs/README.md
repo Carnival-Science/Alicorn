@@ -6,7 +6,9 @@ component pages synced from AliKit at a pinned revision.
 
 These pages follow `master`. For the released API, use the
 [v0.2.7 documentation](https://github.com/Carnival-Science/Alicorn/tree/v0.2.7/docs).
-Read the [v0.2.7 upgrade notes](migrations/v0.2.7.md) before moving from v0.2.6.
+Read the [v0.2.7 upgrade notes](migrations/v0.2.7.md) before moving from v0.2.6,
+and the [v0.3.0 upgrade notes](migrations/v0.3.0.md) before moving from v0.2.7 to
+an unreleased revision.
 
 ## Build an application
 

@@ -106,6 +106,11 @@ foreach ($Example in @('02_form', '18_composable_select_parts', '20_responsive_o
     & $Odin test "examples\$Example" "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) "-out:out\alicorn_${Example}_tests.exe"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
+# The ideal consumer programs the application API is designed against.
+foreach ($Program in Get-ChildItem -Directory tests\ideal) {
+    & $Odin test "tests\ideal\$($Program.Name)" "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) "-out:out\alicorn_ideal_$($Program.Name)_tests.exe"
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+}
 & $Odin test examples\08_control_gallery "-collection:alicorn=$RepoRoot" `
 	"-collection:alikit=$AliKit" @($AccessKit.CompilerArguments) -out:out\alicorn_gallery_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -116,7 +121,9 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin build tests\fixtures\web_lifetime "-collection:alicorn=$RepoRoot" `
 	@($AccessKit.CompilerArguments) -out:out\web_lifetime_native.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $Odin test testui "-collection:alicorn=$RepoRoot" "-define:ALICORN_VERIFY_SKIPPED_FRAMES=true" @($AccessKit.CompilerArguments) -out:out\alicorn_testui_tests.exe
+# testui's own tests count description passes exactly, and the stale check adds
+# one; the tests of the check turn it on per handle.
+& $Odin test testui "-collection:alicorn=$RepoRoot" "-define:ALICORN_VERIFY_SKIPPED_FRAMES=true" "-define:ALICORN_TESTUI_CHECK_STALE=false" @($AccessKit.CompilerArguments) -out:out\alicorn_testui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # Issue #303: a reusable component maintained from outside the repository
 # through public packages only.

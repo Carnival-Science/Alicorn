@@ -17,7 +17,8 @@ App :: struct {
 	gain: int,
 }
 
-initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
+initialize :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	app.gain = 62
 	app.roles = Roles{
 		knob=alicorn.style_extension_color_role_id("app.example.shapes", "knob.surface"),
@@ -154,5 +155,13 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 
 main :: proc() {
 	app := App{}
-	ui.run(&app, render, title="Alicorn · Shape Primitives", width=940, height=620, on_initialize=initialize)
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_initialize=initialize,
+		},
+		title="Alicorn · Shape Primitives",
+		width=940,
+		height=620,
+	)
 }

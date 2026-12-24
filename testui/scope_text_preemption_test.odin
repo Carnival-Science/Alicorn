@@ -311,7 +311,7 @@ test_scope_text_field_default_keeps_editor_precedence :: proc(t: ^testing.T) {
 	app := Scope_Text_App{}
 	if !testing.expect(t, scope_text_app_init(&app, "ab"), "the fixture should own a text buffer") { return }
 	defer scope_text_app_destroy(&app)
-	h, status := open(&app, scope_text_render, width=420, height=320,
+	h, status := open_host(&app, scope_text_render, width=420, height=320,
 		render_overlays=scope_text_overlays,
 		on_text_key=scope_text_on_text_key,
 		on_text_input=scope_text_on_text_input)
@@ -357,7 +357,7 @@ test_scope_text_field_configured_yield_navigates_and_activates :: proc(t: ^testi
 	app := Scope_Text_App{preempt=true}
 	if !testing.expect(t, scope_text_app_init(&app, "ab"), "the fixture should own a text buffer") { return }
 	defer scope_text_app_destroy(&app)
-	h, status := open(&app, scope_text_render, width=420, height=320,
+	h, status := open_host(&app, scope_text_render, width=420, height=320,
 		render_overlays=scope_text_overlays,
 		on_text_key=scope_text_on_text_key,
 		on_text_input=scope_text_on_text_input)
@@ -420,7 +420,7 @@ test_scope_text_preemption_preserves_key_modifiers :: proc(t: ^testing.T) {
 	app := Scope_Text_App{preempt=true}
 	if !testing.expect(t, scope_text_app_init(&app, ""), "the fixture should own a text buffer") { return }
 	defer scope_text_app_destroy(&app)
-	h, status := open(&app, scope_text_render, width=420, height=320,
+	h, status := open_host(&app, scope_text_render, width=420, height=320,
 		render_overlays=scope_text_overlays,
 		on_text_key=scope_text_on_text_key,
 		on_text_input=scope_text_on_text_input)
@@ -444,7 +444,7 @@ test_scope_generic_text_target_yield_and_composition :: proc(t: ^testing.T) {
 	app := Scope_Text_App{generic=true, preempt=true}
 	if !testing.expect(t, scope_text_app_init(&app, ""), "the fixture should own a text buffer") { return }
 	defer scope_text_app_destroy(&app)
-	h, status := open(&app, scope_text_render, width=420, height=320,
+	h, status := open_host(&app, scope_text_render, width=420, height=320,
 		render_overlays=scope_text_overlays,
 		on_text_key=scope_text_on_text_key,
 		on_text_input=scope_text_on_text_input)
@@ -498,7 +498,7 @@ test_scope_text_yield_nested_and_modal_interplay :: proc(t: ^testing.T) {
 	app := Scope_Text_App{preempt=true, nested=true}
 	if !testing.expect(t, scope_text_app_init(&app, "ab"), "the fixture should own a text buffer") { return }
 	defer scope_text_app_destroy(&app)
-	h, status := open(&app, scope_text_render, width=520, height=420,
+	h, status := open_host(&app, scope_text_render, width=520, height=420,
 		render_overlays=scope_text_overlays,
 		on_text_key=scope_text_on_text_key,
 		on_text_input=scope_text_on_text_input)
@@ -550,7 +550,7 @@ test_scope_preemption_leaves_editing_chords_with_a_text_field :: proc(t: ^testin
 	app := Scope_Text_App{preempt=true}
 	if !testing.expect(t, scope_text_app_init(&app, "ab"), "the fixture should own a text buffer") { return }
 	defer scope_text_app_destroy(&app)
-	h, status := open(&app, scope_text_render, width=420, height=320,
+	h, status := open_host(&app, scope_text_render, width=420, height=320,
 		render_overlays=scope_text_overlays,
 		on_text_key=scope_text_on_text_key,
 		on_text_input=scope_text_on_text_input)

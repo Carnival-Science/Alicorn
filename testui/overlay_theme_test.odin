@@ -99,7 +99,7 @@ overlay_theme_open :: proc(t: ^testing.T, app: ^Overlay_Theme_App) -> (h: Overla
 	app.text, _ = ui.text_buffer("words")
 	app.select_value = 1
 	status: Status
-	h, status = open(app, overlay_theme_render, width=500, height=420, initialize=overlay_theme_initialize,
+	h, status = open_host(app, overlay_theme_render, width=500, height=420, initialize=overlay_theme_initialize,
 		render_overlays=overlay_theme_overlays)
 	ok = testing.expectf(t, status == .Ok, "%v %s", status, hard_error_text(&h)) &&
 		testing.expect_value(t, set_appearance(&h, {color_scheme=.Dark}), Status.Ok)

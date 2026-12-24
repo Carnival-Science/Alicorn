@@ -201,7 +201,7 @@ radio_fixture_open :: proc(
 ) -> (Test_Handle(Radio_Fixture_App), bool) {
 	radio_fixture_initialize(app)
 	app.fault = fault
-	handle, status := open(app, radio_fixture_render, width=500, height=280, on_key=radio_fixture_on_key)
+	handle, status := open_host(app, radio_fixture_render, width=500, height=280, on_key=radio_fixture_on_key)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&handle)) {
 		if handle.runtime != nil { close(&handle) }
 		return handle, false
@@ -719,7 +719,7 @@ virtual_table_render :: proc(app: ^Virtual_Table_App, ctx: ^ui.UI) {
 virtual_table_open :: proc(app: ^Virtual_Table_App, t: ^testing.T) -> (Test_Handle(Virtual_Table_App), bool) {
 	app.scroll = 0
 	app.next = 0
-	handle, status := open(app, virtual_table_render, width=500, height=220, on_key=virtual_table_on_key)
+	handle, status := open_host(app, virtual_table_render, width=500, height=220, on_key=virtual_table_on_key)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&handle)) {
 		if handle.runtime != nil { close(&handle) }
 		return handle, false
@@ -1091,7 +1091,7 @@ grid_fixture_open :: proc(
 	grid_fixture_initialize(app)
 	app.fault = fault
 	app.selection = selection
-	handle, status := open(app, grid_fixture_render, width=520, height=240, on_key=grid_fixture_on_key)
+	handle, status := open_host(app, grid_fixture_render, width=520, height=240, on_key=grid_fixture_on_key)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&handle)) {
 		if handle.runtime != nil { close(&handle) }
 		return handle, false

@@ -220,7 +220,8 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 	}
 }
 
-start_app :: proc(app: ^App, waker: ui.Application_Waker) {
+start_app :: proc(app: ^App, window: ui.Application_Context) {
+	waker := ui.waker(window)
 	app.waker = waker
 	if app.theme_path == "" { return }
 	app.worker = thread.create_and_start_with_data(rawptr(app), watch_theme_file, name="alicorn-live-theme")
@@ -328,6 +329,13 @@ main :: proc() {
 	status := "Watcher disabled; the preview uses Alicorn's built-in theme."
 	if theme_path != "" { status = "Waiting for the first valid theme compile…" }
 	app := App{theme_path=theme_path, status=status}
-	ui.run(&app, render, title="Alicorn · Live Theme", width=720, height=520,
-		on_start=start_app, on_wake=wake_app, on_stop=stop_app)
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render, on_start=start_app, on_wake=wake_app, on_stop=stop_app,
+		},
+		title="Alicorn · Live Theme",
+		width=720,
+		height=520,
+	)
 }

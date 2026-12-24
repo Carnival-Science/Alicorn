@@ -10,6 +10,6 @@ Window_Clipboard_Backend :: struct {}
 @(private)
 window_bind_clipboard :: proc(
 	_backend: ^Window_Clipboard_Backend,
-	_ui_services: ^UI_Host_Services,
+	_ui_services: ^alicorn.Application_Host_Services,
 	_services: alicorn.Hosted_Host_Services,
 ) {}

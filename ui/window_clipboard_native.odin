@@ -12,7 +12,7 @@ Window_Clipboard_Backend :: sdl3_clipboard.UI_Clipboard_Backend
 @(private)
 window_bind_clipboard :: proc(
 	backend: ^Window_Clipboard_Backend,
-	ui_services: ^UI_Host_Services,
+	ui_services: ^alicorn.Application_Host_Services,
 	services: alicorn.Hosted_Host_Services,
 ) {
 	backend.service = services.clipboard

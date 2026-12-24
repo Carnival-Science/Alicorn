@@ -36,7 +36,7 @@ stale_app_wake :: proc(state: rawptr, rt: ^alicorn.Runtime) {
 @(test)
 test_stale_check_reports_a_wake_that_forgot_to_invalidate :: proc(t: ^testing.T) {
 	app := Stale_App{results=12, pending=19}
-	h, status := open(&app, stale_app_render, on_wake=stale_app_wake, wake_update_policy=.Explicit, check_stale=true)
+	h, status := open_host(&app, stale_app_render, on_wake=stale_app_wake, wake_update_policy=.Explicit, check_stale=true)
 	defer close(&h)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 
@@ -57,7 +57,7 @@ test_stale_check_reports_a_wake_that_forgot_to_invalidate :: proc(t: ^testing.T)
 @(test)
 test_stale_check_passes_an_ordinary_application :: proc(t: ^testing.T) {
 	app := Stale_App{results=12, pending=19}
-	h, status := open(&app, stale_app_render, on_wake=stale_app_wake, check_stale=true)
+	h, status := open_host(&app, stale_app_render, on_wake=stale_app_wake, check_stale=true)
 	defer close(&h)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	testing.expect_value(t, wake(&h), Status.Ok)
@@ -73,7 +73,7 @@ test_stale_check_passes_an_ordinary_application :: proc(t: ^testing.T) {
 @(test)
 test_stale_check_reports_an_uncorrected_click :: proc(t: ^testing.T) {
 	app := Stale_App{results=1}
-	h, status := open(&app, stale_app_render, interaction_update_policy=.Explicit, check_stale=true)
+	h, status := open_host(&app, stale_app_render, interaction_update_policy=.Explicit, check_stale=true)
 	defer close(&h)
 	if !testing.expect_value(t, status, Status.Ok) { return }
 	button := find(&h, Query{role=.Button, name="Search again", match_role=true, match_name=true})

@@ -353,7 +353,7 @@ main :: proc() {
 		row = fmt.aprintf("%03d  state.values[%d] += delta * scale", index, index%17)
 	}
 	if !scratchpad.scene_init(&app.scene, interaction, context.allocator) { fail("scene init") }
-	handle, status := testui.open(&app, render,
+	handle, status := testui.open_host(&app, render,
 		width=scratchpad.SCRATCHPAD_WIDTH, height=scratchpad.SCRATCHPAD_HEIGHT,
 		scale=scale, initialize=initialize,
 		// Measured turns keep the work the scenario asks for (see ordinary_path).

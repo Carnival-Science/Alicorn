@@ -9,21 +9,21 @@ ui_run_chrome_optional_render :: proc(_app: ^int, _ctx: ^UI) {}
 ui_run_chrome_optional_post_wake :: proc(_data: rawptr) -> bool { return true }
 
 ui_run_chrome_optional_appearance :: proc(
-	_app: rawptr,
-	_rt: ^alicorn.Runtime,
+	_app: ^int,
+	_window: Application_Context,
 ) -> alicorn.Window_Chrome_Appearance {
 	return alicorn.Window_Chrome_Appearance{defined=true}
 }
 
 ui_run_chrome_optional_metrics :: proc(
-	_app: rawptr,
-	_rt: ^alicorn.Runtime,
+	_app: ^int,
+	_window: Application_Context,
 	_metrics: alicorn.Window_Chrome_Metrics,
 ) {}
 
 ui_run_chrome_optional_layout :: proc(
-	_app: rawptr,
-	_rt: ^alicorn.Runtime,
+	_app: ^int,
+	_window: Application_Context,
 ) -> alicorn.Window_Chrome_Layout {
 	return {}
 }

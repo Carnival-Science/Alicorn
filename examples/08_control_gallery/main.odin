@@ -839,7 +839,8 @@ gallery_generate_geometry :: proc(app: ^App, rt: ^alicorn.Runtime) -> (width_cha
 // No update policy covers state that changes here, because a host that
 // described after every after-frame hook would never settle. So this hook asks
 // for one more description itself, and only when something it shows changed.
-gallery_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
+gallery_after_frame :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	changed := false
 	defer if changed { alicorn.invalidate_root(rt, "Gallery after-frame state changed") }
 
@@ -927,7 +928,8 @@ gallery_after_frame :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	}
 }
 
-gallery_drag :: proc(app: ^App, rt: ^alicorn.Runtime, event: alicorn.Drag_Event) {
+gallery_drag :: proc(app: ^App, window: ui.Application_Context, event: alicorn.Drag_Event) {
+	rt := ui.runtime_of(window)
 	if app == nil || rt == nil || event.kind != .Dropped { return }
 	source_index := -1
 	target_index := -1
@@ -963,7 +965,7 @@ gallery_drag :: proc(app: ^App, rt: ^alicorn.Runtime, event: alicorn.Drag_Event)
 	alicorn.invalidate_root(rt, "gallery drag reorder adopted")
 }
 
-gallery_menu_command :: proc(app: ^App, _: ^alicorn.Runtime, command: alicorn.Action_ID) {
+gallery_menu_command :: proc(app: ^App, _: ui.Application_Context, command: alicorn.Action_ID) {
 	switch command {
 	case GALLERY_ACTION_OVERVIEW: app.section = .Workbench
 	case GALLERY_ACTION_CONTROLS: app.section = .Controls
@@ -997,8 +999,8 @@ gallery_apply_command :: proc(app: ^App, command: alicorn.Action_ID) {
 
 
 
-gallery_window_appearance :: proc(state: rawptr, rt: ^alicorn.Runtime) -> alicorn.Window_Chrome_Appearance {
-	app := cast(^App)state
+gallery_window_appearance :: proc(app: ^App, window: ui.Application_Context) -> alicorn.Window_Chrome_Appearance {
+	rt := ui.runtime_of(window)
 	environment := alicorn.style_environment_snapshot(rt)
 	if theme_id := gallery_active_theme(app); theme_id != 0 { environment.theme = theme_id }
 	return alicorn.Window_Chrome_Appearance{
@@ -1008,7 +1010,8 @@ gallery_window_appearance :: proc(state: rawptr, rt: ^alicorn.Runtime) -> alicor
 	}
 }
 
-gallery_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
+gallery_initialize :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
 	if app == nil || rt == nil { return }
 	app.allocator = context.allocator
 	app.theme_path = gallery_theme_path_resolve(app.allocator)
@@ -1039,7 +1042,8 @@ gallery_initialize :: proc(app: ^App, rt: ^alicorn.Runtime) {
 	}
 }
 
-gallery_start :: proc(app: ^App, waker: ui.Application_Waker) {
+gallery_start :: proc(app: ^App, window: ui.Application_Context) {
+	waker := ui.waker(window)
 	app.waker = waker
 	gallery_start_compile(app)
 }
@@ -1216,21 +1220,12 @@ main :: proc() {
 
 	ui.run(
 		&app,
-		render,
+		ui.Program(App){
+			render=render, render_overlays=gallery_render_overlays, on_initialize=gallery_initialize, on_start=gallery_start, on_wake=gallery_wake, on_stop=gallery_stop, on_after_frame=gallery_after_frame, on_drag=gallery_drag, on_menu_command=gallery_menu_command, menus=app.menus[:], window_decorations=.Integrated_Title_Bar, window_chrome_appearance=gallery_window_appearance,
+		},
 		title="Alicorn · Control Gallery",
 		width=1180,
 		height=756,
-		render_overlays=gallery_render_overlays,
-		on_initialize=gallery_initialize,
-		on_start=gallery_start,
-		on_wake=gallery_wake,
-		on_stop=gallery_stop,
-		on_after_frame=gallery_after_frame,
-		on_drag=gallery_drag,
-		on_menu_command=gallery_menu_command,
-		menus=app.menus[:],
-		window_decorations=.Integrated_Title_Bar,
-		window_chrome_appearance=gallery_window_appearance,
 	)
 }
 

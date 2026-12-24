@@ -18,7 +18,7 @@ reuse turned off, and names whatever changed. It finds a forgotten update reques
 and a region whose revision did not move, without any annotation in your code.
 
 ```odin
-h, status := testui.open(&app, render, on_wake=receive, check_stale=true)
+h, status := testui.open(&app, ui.Program(App){render = render, on_wake = receive})
 if testui.wake(&h) == .Stale_Description {
     fmt.println(testui.stale_text(&h))
 }
@@ -36,13 +36,13 @@ Alicorn: stale application description (1)
 
 | Where | How |
 | --- | --- |
-| One test | `check_stale=true`, or `testui.check_stale(&h)` at one point |
-| A whole suite | `-define:ALICORN_TESTUI_CHECK_STALE=true` |
+| One test | On by default (`check_stale=false` turns it off), or `testui.check_stale(&h)` at one point |
+| A whole suite | On by default; `-define:ALICORN_TESTUI_CHECK_STALE=false` turns it off |
 | A running native application, SDL_GPU or WebGPU | `-define:ALICORN_CHECK_STALE=true`; reports go to standard error |
 | Your own host | `alicorn.stale_description_check` on a settled Runtime |
 
-The check adds descriptions, so tests that count them fail under the suite-wide
-define. It repairs what it finds, so each fault is reported once. A finding
+The check adds descriptions, so a test that counts them opens its handle with
+`check_stale=false`. It repairs what it finds, so each fault is reported once. A finding
 marked as differing on every description reads a clock or changes state while
 describing; that is a separate problem from a forgotten update.
 

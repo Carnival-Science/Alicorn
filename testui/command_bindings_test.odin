@@ -57,7 +57,7 @@ bindings_test_open :: proc(
 	app: ^Bindings_Test_App,
 	bindings: alicorn.Binding_Table,
 ) -> (handle: Test_Handle(Bindings_Test_App), status: Status) {
-	return open(
+	return open_host(
 		app,
 		bindings_test_render,
 		bindings=bindings,

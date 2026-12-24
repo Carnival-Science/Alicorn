@@ -51,7 +51,7 @@ gallery_compact_viewport_check :: proc(
 	if !testing.expect(t, app_ok, "the gallery fixture should initialize its text buffer") { return false }
 	defer ui.text_buffer_destroy(&app.name)
 
-	handle, status := testui.open(
+	handle, status := testui.open_host(
 		&app,
 		render,
 		width=width,
@@ -193,7 +193,7 @@ gallery_measure_scroll :: proc(
 	if !testing.expect(t, app_ok, "the Gallery scroll fixture should initialize") { return summary, false }
 	defer ui.text_buffer_destroy(&app.name)
 
-	handle, status := testui.open(
+	handle, status := testui.open_host(
 		&app,
 		render,
 		width=width,
