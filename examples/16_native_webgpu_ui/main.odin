@@ -798,11 +798,13 @@ start :: proc(app: ^App, waker: ui.Application_Waker) {
 		// path. Disabled Paste and Save must be ignored; the rest dispatch in
 		// order. They are queued before the window is shown, so the first event
 		// poll after presentation delivers them.
-		menu_smoke_push_shortcut(sdl3.K_X, sdl3.KMOD_CTRL)
-		menu_smoke_push_shortcut(sdl3.K_V, sdl3.KMOD_CTRL)
-		menu_smoke_push_shortcut(sdl3.K_S, sdl3.KMOD_CTRL)
-		menu_smoke_push_shortcut(sdl3.K_P, sdl3.KMOD_CTRL|sdl3.KMOD_SHIFT)
-		menu_smoke_push_shortcut(sdl3.K_Y, sdl3.KMOD_CTRL)
+		// The menu's primary modifier is Command on macOS.
+		primary := sdl3.KMOD_GUI if ODIN_OS == .Darwin else sdl3.KMOD_CTRL
+		menu_smoke_push_shortcut(sdl3.K_X, primary)
+		menu_smoke_push_shortcut(sdl3.K_V, primary)
+		menu_smoke_push_shortcut(sdl3.K_S, primary)
+		menu_smoke_push_shortcut(sdl3.K_P, primary|sdl3.KMOD_SHIFT)
+		menu_smoke_push_shortcut(sdl3.K_Y, primary)
 	}
 }
 
