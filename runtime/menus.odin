@@ -185,8 +185,9 @@ menu_menus_command_enabled :: proc(
 
 // menu_shortcut_label formats a shortcut for a native menu item label. Windows
 // uses this verbatim after a tab; other adapters may present their own labels.
-// The returned string is allocated from allocator and owned by the caller.
-menu_shortcut_label :: proc(shortcut: Menu_Shortcut, allocator: mem.Allocator) -> string {
+// The returned string is allocated from allocator and owned by the caller. The
+// default is the temporary allocator, as in v0.2.6.
+menu_shortcut_label :: proc(shortcut: Menu_Shortcut, allocator := context.temp_allocator) -> string {
 	if shortcut.key == 0 { return "" }
 	modifiers := shortcut.modifiers
 	primary, shift, alt, super := "", "", "", ""
