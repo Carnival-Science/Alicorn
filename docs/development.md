@@ -163,7 +163,8 @@ clicks still go through hit testing; semantic actions test the separately
 advertised accessibility contract. See [`testui/README.md`](../testui/README.md)
 for ownership rules and the native/GPU guarantees it does not claim.
 
-`tools/validate_capture.sh` draws synthetic screens and two samples through
+`tools/validate_capture.sh` draws synthetic screens, a minimal app and the
+Control Gallery through
 [`testui/capture`](../testui/capture/README.md) and leaves the images in
 `out/captures`. It needs a graphics driver and no display, so it is separate from
 `tools/test.sh`; Linux CI runs it on Mesa lavapipe and uploads the images.

@@ -42,7 +42,7 @@ on:
       - 'tools/validate_text_specimen.sh'
       - 'tools/validate_capture.sh'
       - 'testui/**'
-      - 'examples/01_hello/**'
+      - 'tests/fixtures/capture_app/**'
       - 'examples/08_control_gallery/**'
       - 'tests/fixtures/text_specimen/**'
       - 'tests/fixtures/color_reference/**'
@@ -84,7 +84,7 @@ on:
       - 'tools/validate_text_specimen.sh'
       - 'tools/validate_capture.sh'
       - 'testui/**'
-      - 'examples/01_hello/**'
+      - 'tests/fixtures/capture_app/**'
       - 'examples/08_control_gallery/**'
       - 'tests/fixtures/text_specimen/**'
       - 'tests/fixtures/color_reference/**'
@@ -226,6 +226,7 @@ jobs:
           export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -maxdepth 1 -type f -name 'lvp_icd*.json' -print -quit)"
           test -n "$VK_ICD_FILENAMES"
           unset DISPLAY WAYLAND_DISPLAY SDL_VIDEO_DRIVER
+          sh tools/bootstrap_alikit.sh
           sh tools/validate_capture.sh
 
       - name: Upload captures

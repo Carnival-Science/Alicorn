@@ -24,7 +24,9 @@ Pass the same `ui.Program` you give `ui.run` when you have one. Build with
   --click "Open confirmation dialog" --press Tab
 ```
 
-This writes `out/dialog.png` and `out/dialog.json`. Alicorn's samples do the same:
+This writes `out/dialog.png` and `out/dialog.json`. The smallest complete program is
+[`capture_app`](../../tests/fixtures/capture_app/main.odin). The Control Gallery does
+the same:
 
 ```sh
 ./tools/run_example.sh 08_control_gallery --capture out/dialog \
