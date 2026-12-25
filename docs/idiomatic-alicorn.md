@@ -113,8 +113,9 @@ test_hide_completed :: proc(t: ^testing.T) {
 - **Interaction.** Use the control's keyboard behavior. For a confirmation,
   describe the modal in `render_overlays` and mark Cancel with `ui.initial_focus`.
   See [Recording Review](../examples/20_responsive_overlays/main.odin) for Escape and restoration.
-- **Ownership.** Keep borrowed labels and slices alive through the entire
-  description. Stage deletions that would free them until after the frame.
+- **Ownership.** Change and delete data where the control returns. If the rest of
+  the procedure would read what you destroyed,
+  [return](guide.md#delete-what-you-are-describing).
   [Form](../examples/02_form/main.odin) owns an editable buffer.
   [Portable Lifetime](../examples/21_portable_lifetime/main.odin) shows where to
   acquire and release resources when the browser can outlive `main`.

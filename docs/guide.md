@@ -125,6 +125,40 @@ Code that owns its loop through `host.Application`, `Hosted_Runtime_Config` or a
 bare `Runtime` gets none of this by default. See
 [the lower-level policies](reference.md#frame-and-invalidation).
 
+### Delete what you are describing
+
+Change your application state directly when a control returns an action. Alicorn
+will describe the updated interface before presenting it.
+
+If you destroy data that the remainder of your procedure would use, return.
+
+```odin
+// Reports whether the note is gone, so that the caller stops reading it.
+note_row :: proc(app: ^App, ctx: ^ui.UI, note: Note) -> (deleted: bool) {
+	if ui.row(ctx, key=note.id, gap=8) {
+		if ui.button(ctx, fmt.tprintf("Delete %s", note.text)) {
+			delete_note(app, note.id)
+			return true
+		}
+		ui.text(ctx, note.text)
+	}
+	return false
+}
+
+render :: proc(app: ^App, ctx: ^ui.UI) {
+	if ui.column(ctx, grow=1, padding=12, gap=8) {
+		if ui.text_field(ctx, "New note", &app.field).submitted { add_note(app) }
+		for note in app.notes {
+			if note_row(app, ctx, note) { return }
+		}
+	}
+}
+```
+
+The complete program is [tested](../tests/ideal/notes/main.odin). To replace a
+whole model from deep inside helpers, see [Replace a whole
+model](#replace-a-whole-model).
+
 ### Make describing safe to repeat
 
 Alicorn may describe your interface at any time: after a click, a wake, a resize
@@ -1090,16 +1124,12 @@ The `test_control_wide_home_end_works_from_any_focused_child` TestUI conformance
 test keeps focus on one child while moving selection with both keys, then
 verifies the same keys are left alone when focus is outside the control.
 
-### Keep borrowed data alive until the description ends
+### Replace a whole model
 
-A description often holds strings, slices and pointers into your data: the
-document being listed, the title passed to a label. A button handler runs in the
-middle of that description, so it must not free or replace what the rest of the
-description still reads.
-
-Changing a flag, a number or a selection is safe to do at once. Deleting an
-item, reloading a model or replacing a whole state snapshot is not: queue it and
-run it from `ui.after_frame`, once the description is over.
+Returning is enough when one procedure, or its caller, can stop. A command that
+replaces everything, such as opening another project, may be called from deep
+inside helpers that all go on to read the old data. Put it off until the
+description is over with `ui.after_frame`.
 
 Put the decision in the command, not in each caller.
 `alicorn.description_is_open` (import `alicorn:runtime` as `alicorn`) tells it
@@ -1107,53 +1137,45 @@ where it was called from, so a button, a key handler and a menu all make the
 same call.
 
 ```odin
-Document :: struct { id: int, title: string }
-
 App :: struct {
-	documents: [dynamic]Document,
-	pending_close: [dynamic]int, // ids, not pointers into documents
+	project:      Project,
+	pending_open: string, // a copy
 }
 
-close_document :: proc(app: ^App, rt: ^alicorn.Runtime, id: int) {
+open_project :: proc(app: ^App, rt: ^alicorn.Runtime, path: string) {
 	if alicorn.description_is_open(rt) {
-		append(&app.pending_close, id)
+		delete(app.pending_open)
+		app.pending_open = strings.clone(path)
 		return
 	}
-	for document, index in app.documents {
-		if document.id != id { continue }
-		delete(document.title)
-		ordered_remove(&app.documents, index)
-		alicorn.invalidate_root(rt, "document closed")
-		return
-	}
+	project_destroy(&app.project)
+	app.project = project_load(path)
+	alicorn.invalidate_root(rt, "project opened")
 }
 
-close_pending :: proc(state: rawptr, rt: ^alicorn.Runtime) {
+open_pending :: proc(state: rawptr, rt: ^alicorn.Runtime) {
 	app := cast(^App)state
-	pending := app.pending_close
-	app.pending_close = {}
-	defer delete(pending)
-	for id in pending { close_document(app, rt, id) }
+	if app.pending_open == "" { return }
+	path := app.pending_open
+	app.pending_open = ""
+	defer delete(path)
+	open_project(app, rt, path)
 }
 
 render :: proc(app: ^App, ctx: ^ui.UI) {
-	for document in app.documents {
-		if ui.button(ctx, document.title, key=ui.key_pair(1, u64(document.id))) {
-			close_document(app, ctx.runtime, document.id)
-		}
-	}
-	_ = ui.after_frame(ctx, app, close_pending)
+	project_view(app, ctx) // calls open_project somewhere inside
+	_ = ui.after_frame(ctx, app, open_pending)
 }
 ```
 
-- `close_document` asks for a description because `close_pending` runs it after
+- `open_project` asks for a description because `open_pending` runs it after
   the frame, where [nothing asks for you](#when-the-interface-updates).
-- Queue copies or stable ids, never pointers or slices into the data. An earlier
-  queued command may replace what a later one refers to.
-- `after_frame` is one-shot, so register it in every description that may queue.
-- Free any queued copies when the application shuts down.
+- Keep copies or stable ids, never pointers or slices into the data being
+  replaced.
+- `after_frame` is one-shot, so register it in every description.
+- Free a pending copy when the application shuts down.
 - Read anything transient, such as which item a context menu was opened on, when
-  the command is queued. It may be gone by the time it runs.
+  the command is called. It may be gone by the time it runs.
 
 ## Load application fonts and images
 

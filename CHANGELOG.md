@@ -33,7 +33,7 @@ A deliberate source break for applications. Read the
   [TestUI](testui/README.md#menus-dialogs-windows-and-time).
 - `testui.type_text`, and `testui.advance_time` running every timer due on the
   way. The stale description check covers every open window.
-- [Ten ideal programs](tests/ideal), each with a headless test, that the
+- [Eleven ideal programs](tests/ideal), each with a headless test, that the
   application API is designed against.
 
 ### Fixed
@@ -61,6 +61,14 @@ A deliberate source break for applications. Read the
   description without input copies nothing. The [reference](docs/reference.md#how-long-arguments-must-live)
   lists how long each kind of argument must live
   ([#323](https://github.com/Carnival-Science/Alicorn/issues/323)).
+
+### Documentation
+- **[Delete what you are describing](docs/guide.md#delete-what-you-are-describing)**
+  replaces the advice to queue deletions: change your state where the control
+  returns, and return if the rest of the procedure would read what you destroyed.
+  `ui.after_frame` remains the answer for [replacing a whole
+  model](docs/guide.md#replace-a-whole-model)
+  ([#325](https://github.com/Carnival-Science/Alicorn/issues/325)).
 
 ## [0.2.7] - 2026-12-24
 

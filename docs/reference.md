@@ -192,9 +192,16 @@ description**, before or after the control. A handler can free them.
 | Trace, invalidation and diagnostic reasons; notice text | The call returns; Alicorn copies them |
 
 This covers what Alicorn reads. Your own code still must not read what it freed:
-an `item` copied before the delete holds a dangling title after it. Changing the
-list being described has further effects; see [Keep borrowed data alive until the
-description ends](guide.md#keep-borrowed-data-alive-until-the-description-ends).
+an `item` copied before the delete holds a dangling title after it, and a saved
+count, index, pointer or slice of the list is out of date. If the remainder of
+your procedure would use them, [return](guide.md#delete-what-you-are-describing).
+A helper that deleted something tells its caller, for example with a `bool`.
+
+Returning does not undo what the handler did. What it skipped keeps its scroll
+position, focus and caret, because that description [is
+discarded](architecture.md#a-description-that-delivered-input-is-discarded). With
+`explicit_interaction_updates` it is not, so an early return there loses them:
+[put the change off](guide.md#replace-a-whole-model) instead.
 
 `Frame_Stats.described_strings_copied` and `described_string_bytes_copied` count
 the copies. They do not change in a description without input.

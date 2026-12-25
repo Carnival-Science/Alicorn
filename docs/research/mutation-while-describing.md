@@ -326,8 +326,12 @@ events to itself; nobody used a mouse. No assistive technology was tried.
 
 ## The documentation (#325)
 
+This shipped after discard, with one change to the plan below: the guide does not
+warn about flags cleared while describing, because those requests are now kept.
+Discarded descriptions are explained in the architecture page only.
+
 The short program #325 asks for is
-[written and tested](mutation-while-describing/notes/main.odin): a form that
+[written and tested](../../tests/ideal/notes/main.odin): a form that
 clears itself and a list whose row helper reports that it deleted. Without discard
 its test fails, because the list below loses its scroll position (72 to 0). With
 it, the test passes. So the issues must land in this order.
@@ -338,7 +342,7 @@ question.
 
 | Where | Now | Change to |
 | --- | --- | --- |
-| [Guide](../guide.md#keep-borrowed-data-alive-until-the-description-ends) | Never delete in a handler; 35 lines of queue | Delete directly, with the example. Then "Replace a whole model", which keeps the queue |
+| [Guide](../guide.md#delete-what-you-are-describing) | Never delete in a handler; 35 lines of queue | Delete directly, with the example. Then "Replace a whole model", which keeps the queue |
 | Guide, "Make describing safe to repeat" | Do not start work while describing | Add: a description can be thrown away, so do not clear a flag there. Clear it from `ui.after_frame` |
 | [Idiomatic Alicorn](../idiomatic-alicorn.md), Ownership | Stage deletions until after the frame | The rule above |
 | [Reference](../reference.md#how-long-arguments-must-live) | Links to the queue for deletion | Link to the rule |
@@ -409,7 +413,7 @@ still to keep the old state alive until the next description.
 
 ## Proposal
 
-Steps 1 and 2 are done.
+All three are done.
 
 1. **Detach, as a bug fix.** It removes the invalid read under every policy and
    changes no behaviour. Add the form and list cases as `testui` regressions.
