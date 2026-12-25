@@ -1745,7 +1745,8 @@ semantic_keyboard_focus_refresh :: proc(rt: ^Runtime) {
 }
 
 // semantic_action_request routes realized Press/Select/Focus actions through
-// the same activation/focus machinery used by keyboard and pointer input.
+// the same activation/focus machinery used by keyboard and pointer input. Press
+// and Select focus the control they activate, as a click does.
 // Actions on logical-only entities are queued for the next application build;
 // callers decide whether to reveal or realize them.
 semantic_action_request :: proc(
@@ -1778,6 +1779,7 @@ semantic_action_request :: proc(
 			// option, a menu item). The visual node decides, not the role.
 			if visual.kind != .Button && entity.node.role != .Button && entity.node.role != .Checkbox &&
 			   entity.node.role != .Radio_Button { break }
+			_ = focus_from_press(rt, visual)
 			rt.activation_sequence += 1
 			rt.activation_node = visual.id
 			rt.stats.accessibility_action_wakes += 1
@@ -1787,6 +1789,7 @@ semantic_action_request :: proc(
 			return true
 		case .Select:
 			if entity.node.role != .Tab && entity.node.role != .List_Box_Option { break }
+			_ = focus_from_press(rt, visual)
 			rt.activation_sequence += 1
 			rt.activation_node = visual.id
 			rt.stats.accessibility_action_wakes += 1

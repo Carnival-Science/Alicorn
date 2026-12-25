@@ -1271,6 +1271,10 @@ reconcile :: proc(rt: ^Runtime) {
 		}
 	}
 	if structure_match { rt.stats.structure_sequence_matches += 1 }
+	// Neighbours are read before anything is retired. An unchanged structure
+	// keeps them, so that path captures them only if focus is lost.
+	focus_candidates := make([dynamic]Focus_Candidate, 0, allocator=rt.scratch_allocator)
+	if previous_focus != 0 && !structure_match { focus_candidates_capture(rt, previous_focus, &focus_candidates) }
 	semantic_pass_start_generation := rt.semantic_publication_generation
 	rt.semantic_reuse_pass_ready = structure_match && !rt.semantic_reuse_fast_path_disabled &&
 		rt.semantic_reuse_clean_generation != 0 && rt.semantic_reuse_clean_generation == semantic_pass_start_generation
@@ -1535,6 +1539,14 @@ reconcile :: proc(rt: ^Runtime) {
 	perf_add_mark(rt, .Structure_Diff, structure_mark)
 
 	if previous_focus != 0 {
+		if structure_match && !focus_candidate_is_valid(rt, previous_focus) {
+			focus_candidates_capture(rt, previous_focus, &focus_candidates)
+		}
+		// Scrolling retires virtual rows. A neighbour is no better a home for
+		// focus than the row that scrolled away, so only an ancestor keeps it.
+		if _, retained := rt.nodes[previous_focus]; !retained && focus_was_in_virtual_list {
+			focus_candidates_keep_ancestors(&focus_candidates)
+		}
 		if focus_candidate_is_valid(rt, previous_focus) {
 			rt.focused = previous_focus
 		} else {
@@ -1549,7 +1561,7 @@ reconcile :: proc(rt: ^Runtime) {
 				}
 			}
 			if rt.focused == 0 {
-				rt.focused = focus_fallback(rt, focus_lineage[:], !focus_was_in_virtual_list)
+				rt.focused = focus_fallback(rt, focus_candidates[:], !focus_was_in_virtual_list)
 			}
 			if rt.focused != previous_focus {
 				record_trace(rt, .Focus, rt.focused, "focused node disappeared; deterministic fallback")
@@ -1558,10 +1570,10 @@ reconcile :: proc(rt: ^Runtime) {
 	}
 	if rt.focused != 0 {
 		if !focus_candidate_is_valid(rt, rt.focused) {
-			rt.focused = focus_fallback(rt, focus_lineage[:], !focus_was_in_virtual_list)
+			rt.focused = focus_fallback(rt, focus_candidates[:], !focus_was_in_virtual_list)
 		}
 	}
-	modal_focus_reconcile(rt, focus_lineage[:], focus_was_in_virtual_list)
+	modal_focus_reconcile(rt, focus_lineage[:], focus_candidates[:], focus_was_in_virtual_list)
 	if rt.context_menu.open && rt.context_menu.focus_initial_pending {
 		if id := context_menu_focus_edge(rt); id != 0 { _ = context_menu_set_focus(rt, id) }
 		rt.context_menu.focus_initial_pending = false
@@ -1852,24 +1864,6 @@ destroy_runtime :: proc(rt: ^Runtime) {
 		free(rt.allocation_stats, allocator=rt.persistent_backing_allocator)
 	}
 	rt.allocation_stats = nil
-}
-
-focus_fallback :: proc(rt: ^Runtime, lineage: []Node_ID, allow_global := true) -> Node_ID {
-	for i := 1; i < len(lineage); i += 1 {
-		if focus_candidate_is_valid(rt, lineage[i]) {
-			return lineage[i]
-		}
-	}
-	// Virtualized descendants are transient. If one disappears, moving focus
-	// to the first unrelated control in the application is surprising; retain
-	// focus only through a surviving ancestor in that list's lineage.
-	if !allow_global { return 0 }
-	for id in rt.order {
-		if focus_candidate_is_valid(rt, id) {
-			return id
-		}
-	}
-	return 0
 }
 
 end_frame :: proc(ui: ^UI) {

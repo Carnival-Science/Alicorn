@@ -21,6 +21,8 @@ Modal_Focus_Entry :: struct {
 	// return_lineage is the opener followed by its ancestors, nearest first. It
 	// is empty when nothing had focus.
 	return_lineage: [dynamic]Node_ID,
+	// return_candidates is where focus goes if the opener cannot take it back.
+	return_candidates: [dynamic]Focus_Candidate,
 	// return_global allows the first control in the window as a last resort. A
 	// virtual list row that has gone does not send focus somewhere unrelated.
 	return_global: bool,
@@ -46,7 +48,7 @@ modal_initial_focus :: proc(ui: ^UI, node: Node_ID) -> bool {
 
 @(private)
 modal_focus_destroy :: proc(rt: ^Runtime) {
-	for entry in rt.modal_focus { delete(entry.return_lineage) }
+	for entry in rt.modal_focus { delete(entry.return_lineage); delete(entry.return_candidates) }
 	delete(rt.modal_focus)
 	delete(rt.modal_initial_focus_requests)
 }
@@ -75,9 +77,10 @@ modal_focus_first_in :: proc(rt: ^Runtime, ancestor: Node_ID) -> Node_ID {
 
 // modal_focus_reconcile runs once the described tree is committed and ordinary
 // focus recovery has chosen rt.focused. lineage is the previously focused node
-// and its ancestors, captured before anything was retired.
+// and its ancestors, and candidates where its focus goes if it is lost, both
+// captured before anything was retired.
 @(private)
-modal_focus_reconcile :: proc(rt: ^Runtime, lineage: []Node_ID, in_virtual_list: bool) {
+modal_focus_reconcile :: proc(rt: ^Runtime, lineage: []Node_ID, candidates: []Focus_Candidate, in_virtual_list: bool) {
 	// Overlays that appeared remember who had focus.
 	for id in rt.top_level {
 		node, found := rt.nodes[id]
@@ -85,6 +88,7 @@ modal_focus_reconcile :: proc(rt: ^Runtime, lineage: []Node_ID, in_virtual_list:
 		entry := Modal_Focus_Entry{
 			overlay=id,
 			return_lineage=make([dynamic]Node_ID, 0, len(lineage), allocator=rt.persistent_allocator),
+			return_candidates=make([dynamic]Focus_Candidate, 0, len(candidates), allocator=rt.persistent_allocator),
 			return_global=!in_virtual_list,
 			initial_passes=MODAL_FOCUS_INITIAL_PASSES,
 		}
@@ -97,8 +101,10 @@ modal_focus_reconcile :: proc(rt: ^Runtime, lineage: []Node_ID, in_virtual_list:
 				if !owner_found { break }
 				current = owner.parent
 			}
+			focus_candidates_capture(rt, rt.context_menu.restore_focus, &entry.return_candidates)
 		} else {
 			append(&entry.return_lineage, ..lineage)
+			append(&entry.return_candidates, ..candidates)
 		}
 		append(&rt.modal_focus, entry)
 	}
@@ -116,6 +122,8 @@ modal_focus_reconcile :: proc(rt: ^Runtime, lineage: []Node_ID, in_virtual_list:
 			if other_index == closed_index || !modal_focus_contains(other.return_lineage[:], closed.overlay) { continue }
 			clear(&other.return_lineage)
 			append(&other.return_lineage, ..closed.return_lineage[:])
+			clear(&other.return_candidates)
+			append(&other.return_candidates, ..closed.return_candidates[:])
 			other.return_global = closed.return_global
 		}
 		if len(lineage) == 0 || modal_focus_contains(lineage, closed.overlay) { restore = closed_index }
@@ -125,7 +133,7 @@ modal_focus_reconcile :: proc(rt: ^Runtime, lineage: []Node_ID, in_virtual_list:
 		if len(entry.return_lineage) > 0 {
 			target := entry.return_lineage[0]
 			if !focus_candidate_is_valid(rt, target) {
-				target = focus_fallback(rt, entry.return_lineage[:], entry.return_global)
+				target = focus_fallback(rt, entry.return_candidates[:], entry.return_global)
 			}
 			rt.focused = target
 			changed = true
@@ -134,6 +142,7 @@ modal_focus_reconcile :: proc(rt: ^Runtime, lineage: []Node_ID, in_virtual_list:
 	for index := len(rt.modal_focus)-1; index >= 0; index -= 1 {
 		if modal_focus_contains(rt.top_level[:], rt.modal_focus[index].overlay) { continue }
 		delete(rt.modal_focus[index].return_lineage)
+		delete(rt.modal_focus[index].return_candidates)
 		ordered_remove(&rt.modal_focus, index)
 	}
 

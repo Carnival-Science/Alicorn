@@ -408,6 +408,16 @@ focus :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	return true
 }
 
+// focus_from_press gives focus to the control a press landed on: the node
+// itself, or the control it is a visual part of. A click and an assistive press
+// share it, so both leave the same control as the opener of an overlay.
+@(private)
+focus_from_press :: proc(rt: ^Runtime, node: ^Node) -> bool {
+	target := node.id
+	if !node.focusable { target = visual_part_interaction_owner(rt, target) }
+	return focus(rt, target)
+}
+
 focus_indicator_set :: proc(rt: ^Runtime, visible: bool) {
 	if rt == nil || rt.focus_visible == visible { return }
 	rt.focus_visible = visible
@@ -778,9 +788,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 				}
 			}
 			if node, ok := rt.nodes[target]; ok {
-				focus_target := target
-				if !node.focusable { focus_target = visual_part_interaction_owner(rt, target) }
-				if node.kind != .Split_Handle { _ = focus(rt, focus_target) }
+				if node.kind != .Split_Handle { _ = focus_from_press(rt, node) }
 				// Pointer placement is an explicit cancellation boundary for a
 				// platform preedit. The next hit test must use committed text
 				// geometry, not the temporary composition projection.

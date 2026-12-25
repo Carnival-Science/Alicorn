@@ -2268,12 +2268,33 @@ Closing an overlay returns focus to the control that had it, in the same frame:
 | Nested overlays | The control in the overlay beneath, then the original opener |
 | One overlay replaces another | The original opener, once the replacement closes |
 | Opened from a context menu | The control the menu was opened from |
-| The opener is gone or disabled | Its nearest focusable ancestor, then the first control that can take focus |
+| Opened by an assistive press | The control that was pressed, as after a click |
+| The opener is gone or disabled | The control beside it, as [below](#when-a-focused-control-goes-away) |
 | The app wants somewhere else | Call `alicorn.focus` from `ui.after_frame` or `on_after_frame`, once the overlay has left the tree |
 
 Each window keeps its own record. When an overlay takes or returns focus,
 Alicorn requests one more description, as `alicorn.focus` does, because an
 application may describe from the focused node.
+
+### When a focused control goes away
+
+A focused control that is disabled or removed hands focus on in the same frame,
+to the first of these that can take it:
+
+1. the next control beside it, then the previous one;
+2. its container, if that is focusable;
+3. the same again around the container, and so on outwards;
+4. the first control in the window.
+
+Focus therefore stays in the group it was in while anything there can take it.
+A disabled group member may be followed by a control that does something quite
+different, so call `alicorn.focus` if another one suits the task better.
+
+A virtual list row that is removed or scrolls out of the realized range hands
+focus only to a focusable container, never to another row. Use
+[semantic focus](#semantic-focus-in-virtualized-views) to keep it on the item.
+Closing a dialog is different: if the row that opened it was deleted, focus
+returns to the row beside it.
 
 ### Tooltips
 
@@ -2438,6 +2459,10 @@ if mapped {
     }
 }
 ```
+
+Pressing an item, by pointer or assistive technology, focuses it without going
+through the model. Store its index when it is activated, or the next arrow key
+starts from the old one.
 
 The model proposes only indexes. The application still owns the focused index,
 selection policy, whether focus changes selection, reveal through

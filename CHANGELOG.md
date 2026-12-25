@@ -29,6 +29,13 @@ A deliberate source break for applications. Read the
   application API is designed against.
 
 ### Fixed
+- **An assistive press focuses the control it activates**, as a click does.
+  Closing a dialog opened that way now returns focus to its opener, not to
+  whatever had focus before.
+- **Focus stays nearby when its control is disabled or removed.** It moves to the
+  control beside it, where it used to go to a focusable ancestor or the first
+  control in the window. The same applies when a dialog's opener has gone. See
+  [the reference](docs/reference.md#when-a-focused-control-goes-away).
 - **A handler can free text that was already described.** Alicorn kept pointers
   to the labels, text and keys it was given until the description ended, so
   clearing a field on submit, or deleting a labelled row, made it read freed

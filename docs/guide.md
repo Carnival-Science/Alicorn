@@ -596,7 +596,8 @@ every remaining item in that direction is disabled, or when the application's
 focused index no longer fits the current item count. You still own selection,
 whether focus selects, reveal, activation, and focus restoration. After items
 are added or removed, re-clamp with `roving_clamp` and repair with
-`roving_nearest_enabled`.
+`roving_nearest_enabled`. When an item is pressed, set `app.focused` to it as
+well, or the next arrow key starts from the old item.
 
 For accessibility, make exactly one representative the Tab stop: either the
 container (its collection `current_id` names the active item) or the active item

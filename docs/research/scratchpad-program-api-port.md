@@ -291,8 +291,8 @@ follow-up.
 
 | Feature | Friction | Current workaround | Trials | Class |
 | --- | --- | --- | ---: | --- |
-| Any overlay | A press from assistive technology does not move focus, so closing the overlay returns focus to whatever had it before, not to the opener. Reproduced with `ui.dialog` alone. | Focus the button before opening | 1 | Framework defect |
-| Stepper | Disabling the focused control sends focus elsewhere, and arrow keys then scroll the page. The rule is not documented. | Focus a sibling from `ui.after_frame` | 2 of 2 | Framework defect; documentation deficiency |
+| Any overlay | A press from assistive technology does not move focus, so closing the overlay returns focus to whatever had it before, not to the opener. Reproduced with `ui.dialog` alone. | Fixed: a press now focuses the control | 1 | Framework defect |
+| Stepper | Disabling the focused control sends focus elsewhere, and arrow keys then scroll the page. The rule is not documented. | Fixed: focus moves to the control beside it, and the rule is documented | 2 of 2 | Framework defect; documentation deficiency |
 | Quick Open, Go to Symbol, workspace address, font picker | A searchable list needs about 100 lines: scope, selection, reveal, collection semantics. | Copy Quick Open | 2 of 2 | Unnecessary authoring complexity |
 | Commands | `testui` has no menu shortcuts. A `testui` program also does not deliver menu commands, dialogs, timers or close requests, and its waker does nothing. | Match the shortcut by hand and call the callback | 4 of 4 | Missing public capability |
 | Floating editor, themes, zoom | Changing what another window shows needs its runtime and `invalidate_root`, in about nine places. | Store `primary_runtime` and `window.runtime` | – | Missing public capability |
@@ -311,8 +311,9 @@ follow-up.
 
 In this order, none of it an API break:
 
-1. Fix focus after an assistive press, and decide and document what happens to
-   focus when the focused control is disabled.
+1. Done: focus after an assistive press, and
+   [what happens to focus](../reference.md#when-a-focused-control-goes-away) when
+   the focused control is disabled or removed.
 2. Let `testui` deliver what the program registers: menu shortcuts and commands,
    dialogs, timers, close requests and wakes.
 3. Give windows a supported way to ask another window to describe itself again.

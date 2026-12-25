@@ -896,6 +896,7 @@ grid_fixture_on_key :: proc(state: rawptr, rt: ^alicorn.Runtime, key: alicorn.Ap
 
 @(private)
 grid_fixture_select :: proc(app: ^Grid_Fixture_App, index: int) {
+	app.focus_index = index // A click or an assistive press has focused this cell.
 	if app.selection == .Row {
 		app.selected_row = index/GRID_FIXTURE_COLUMNS
 		app.selected = -1
@@ -1130,6 +1131,27 @@ test_pattern_check_data_grid_conforms :: proc(t: ^testing.T) {
 	if !testing.expect(t, report.ok, pattern_failure_diagnostic(&report.failure)) { return }
 	testing.expect(t, app.activations >= 1, "grid activation should have run")
 	testing.expect(t, app.selected >= 0, "grid selection should be published")
+}
+
+// Activating a cell focuses it, so the arrow keys carry on from there.
+@(test)
+test_data_grid_keys_continue_from_an_activated_cell :: proc(t: ^testing.T) {
+	for assistive in ([]bool{false, true}) {
+		app := Grid_Fixture_App{}
+		handle, ok := grid_fixture_open(&app, t)
+		if !ok { return }
+		defer close(&handle)
+		cell := find(&handle, Query{role=.Table_Cell, name="R1C2", match_role=true, match_name=true})
+		defer destroy_find_result(&cell)
+		if assistive {
+			testing.expect(t, alicorn.semantic_action_request(handle.runtime, cell.element.semantic_id, .Press))
+			refresh(&handle)
+		} else {
+			testing.expect_value(t, click(&handle, &cell.element), Status.Ok)
+		}
+		_ = press_key(&handle, .Right)
+		testing.expectf(t, alicorn.focused_node(handle.runtime) == app.cell_nodes[0][2], "assistive=%v should move to R1C3", assistive)
+	}
 }
 
 @(test)
