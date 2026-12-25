@@ -47,7 +47,8 @@ Wake_Update_Policy :: enum {
 application_wake_settle :: proc(rt: ^Runtime, policy: Wake_Update_Policy) -> bool {
 	if rt == nil { return false }
 	rt.stats.application_wake_callbacks += 1
-	if policy != .Invalidate_Root || rt.invalidated { return false }
+	if policy != .Invalidate_Root { return false }
+	if rt.invalidated { application_change_note(rt); return false }
 	rt.stats.wake_root_invalidations += 1
 	invalidate_root(rt, "application wake callback returned")
 	return true
@@ -58,7 +59,8 @@ application_wake_settle :: proc(rt: ^Runtime, policy: Wake_Update_Policy) -> boo
 // returns true when it did. Two timers due in one turn, or a dialog result that
 // meets a worker wake, therefore share a description.
 application_callback_settle :: proc(rt: ^Runtime, policy: Wake_Update_Policy, reason: string) -> bool {
-	if rt == nil || policy != .Invalidate_Root || rt.invalidated { return false }
+	if rt == nil || policy != .Invalidate_Root { return false }
+	if rt.invalidated { application_change_note(rt); return false }
 	invalidate_root(rt, reason)
 	return true
 }

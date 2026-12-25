@@ -231,8 +231,11 @@ What the remaining calls suggest:
 
 - `on_drag` reports transitions, not every movement, so a policy could cover it
   without describing on each pointer event.
-- The SDL3/WebGPU host does not describe the other window after shared state
-  changes. The SDL_GPU host does.
+- Neither host kept two windows current. The SDL3/WebGPU host never described the
+  other window. This page first said that the SDL_GPU host did, but it described
+  the second window before the main window had handled its input, so a click in the
+  main window left the second one behind. Both are fixed: see
+  [#317](issue-317-shared-windows.md).
 - `ui.after_frame` runs its callback once but does not ask for a description, so
   an application that defers a command must ask for itself. Scratchpad does so in
   one place. Wait for a second consumer before adding an API.

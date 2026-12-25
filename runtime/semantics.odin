@@ -821,7 +821,7 @@ semantic_text_selection_request :: proc(
 		text_selection=selection,
 	})
 	rt.stats.accessibility_action_wakes += 1
-	invalidate_root(rt, "semantic text selection requested")
+	invalidate_window(rt, "semantic text selection requested")
 	record_trace(rt, .Action, entity.node.visual_node, "text selection queued for application")
 	return true
 }
@@ -1783,7 +1783,7 @@ semantic_action_request :: proc(
 			rt.activation_sequence += 1
 			rt.activation_node = visual.id
 			rt.stats.accessibility_action_wakes += 1
-			invalidate_root(rt, "semantic action requested")
+			invalidate_window(rt, "semantic action requested")
 			record_trace(rt, .Action, visual.id, "semantic Press/Select routed as control activation")
 			text_menu_activate(rt)
 			return true
@@ -1793,7 +1793,7 @@ semantic_action_request :: proc(
 			rt.activation_sequence += 1
 			rt.activation_node = visual.id
 			rt.stats.accessibility_action_wakes += 1
-			invalidate_root(rt, "semantic action requested")
+			invalidate_window(rt, "semantic action requested")
 			record_trace(rt, .Action, visual.id, "semantic Select routed as selection activation")
 			return true
 		case .Focus:
@@ -1864,7 +1864,7 @@ semantic_action_request :: proc(
 		has_numeric_value=has_numeric_value,
 	})
 	rt.stats.accessibility_action_wakes += 1
-	invalidate_root(rt, "logical semantic action requested")
+	invalidate_window(rt, "logical semantic action requested")
 	record_trace(rt, .Action, entity.node.visual_node, "logical semantic action queued for application")
 	return true
 }
@@ -1883,7 +1883,7 @@ semantic_reveal_request :: proc(rt: ^Runtime, id: Semantic_ID) -> bool {
 	rt.semantic_request_sequence += 1
 	append(&rt.semantic_requests, Semantic_Request_Event{kind=.Reveal, id=id})
 	rt.stats.accessibility_reveal_wakes += 1
-	invalidate_root(rt, "logical semantic reveal requested")
+	invalidate_window(rt, "logical semantic reveal requested")
 	record_trace(rt, .Action, entity.node.visual_node, "logical semantic reveal queued for application")
 	return true
 }

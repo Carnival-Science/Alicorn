@@ -2608,6 +2608,10 @@ Runtime :: struct {
 	activation_node: Node_ID,
 	activation_sequence: u64,
 	interaction_consumption_sequence: u64,
+	// Times application code may have changed state through this window, and how
+	// many of those the application's other windows have been told about.
+	application_changes: u64,
+	application_changes_shared: u64,
 	// The open description has delivered input and owns its strings (#323).
 	description_owns_text: bool,
 	paint_queue: [dynamic]Node_ID,

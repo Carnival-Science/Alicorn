@@ -110,7 +110,7 @@ style_root_accessibility_observation_set :: proc(
 		rt.root_text_scale_known = true
 	}
 	if color_scheme_changed { rt.root_color_scheme = observation.color_scheme }
-	invalidate_root(rt, "root accessibility appearance observation changed")
+	invalidate_window(rt, "root accessibility appearance observation changed")
 	return true
 }
 
@@ -712,7 +712,7 @@ style_theme_replace_commit :: proc(
 		if region_was_described_under_theme && Style_Domain.Metrics not_in domains && !motion_policy_changed {
 			reason = "live style theme replacement may affect a cached region described under this theme"
 		}
-		invalidate_root(rt, reason)
+		invalidate_window(rt, reason)
 	} else {
 		request_presentation(rt, "live style theme paint changed")
 	}

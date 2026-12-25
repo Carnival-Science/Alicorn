@@ -26,8 +26,6 @@ Desk :: struct {
 	menu_items: [3]alicorn.Menu_Item,
 	menus: [1]alicorn.Menu,
 	palette: Desk_Palette,
-	// forget_main leaves out the update the main window needs.
-	forget_main: bool,
 }
 
 @(private="file")
@@ -146,10 +144,8 @@ palette_program :: proc() -> ui.Program(Desk_Palette) {
 	return {
 		render=proc(palette: ^Desk_Palette, ctx: ^ui.UI) {
 			if ui.column(ctx, padding=8, gap=6) {
-				// The main window shows this note too, and must be told.
-				if ui.text_field(ctx, "Note", &palette.note, key="note").changed && !palette.desk.forget_main {
-					palette.desk.main.wake(palette.desk.main.data)
-				}
+				// The main window shows this note too.
+				_ = ui.text_field(ctx, "Note", &palette.note, key="note")
 				if ui.button(ctx, "Dock") { ui.close_window(ctx) }
 			}
 		},
@@ -294,9 +290,7 @@ test_floating_window_opens_and_returns :: proc(t: ^testing.T) {
 	if !testing.expect(t, notes != nil && desk.palette.open) { return }
 	testing.expect_value(t, click(notes, "Note"), Status.Ok)
 	testing.expect_value(t, type_text(notes, "shared"), Status.Ok)
-	testing.expect(t, wake_pending(&h))
-	testing.expect_value(t, wake(&h), Status.Ok)
-	testing.expect(t, !wake_pending(&h) && expect_text(&h, "shared").ok)
+	testing.expect(t, expect_text(&h, "shared").ok, "the main window did not show the note")
 
 	// The application may refuse the close button and still close it itself.
 	desk.palette.keep_open = true
@@ -317,7 +311,7 @@ test_floating_window_opens_and_returns :: proc(t: ^testing.T) {
 
 @(test)
 test_forgotten_update_in_the_other_window_is_reported :: proc(t: ^testing.T) {
-	desk := Desk{forget_main=true}
+	desk: Desk
 	defer desk_destroy(&desk)
 	h, ok := desk_open(t, &desk, check_stale=true)
 	defer close(&h)
@@ -325,10 +319,11 @@ test_forgotten_update_in_the_other_window_is_reported :: proc(t: ^testing.T) {
 	testing.expect_value(t, click(&h, "Float"), Status.Ok)
 	notes := secondary_window(&h)
 	if !testing.expect(t, notes != nil) { return }
-	testing.expect_value(t, click(notes, "Note"), Status.Ok)
-	testing.expect_value(t, type_text(notes, "lost"), Status.Stale_Description)
+	// State changed where Alicorn cannot see it, as in on_scroll or on_drag.
+	_ = ui.text_buffer_set(&desk.palette.note, "lost")
+	testing.expect_value(t, press_key(notes, .Tab), Status.Stale_Description)
 	testing.expect(t, strings.contains(stale_text(notes), "the application's main window"), stale_text(notes))
-	desk.forget_main = false
+	testing.expect_value(t, click(notes, "Note"), Status.Ok)
 	testing.expect_value(t, type_text(notes, "!"), Status.Ok)
 }
 
@@ -370,6 +365,8 @@ test_file_drop_and_wake_reach_the_program :: proc(t: ^testing.T) {
 	if !ok { return }
 	testing.expect_value(t, drop_file(&h, "/notes/in.txt"), Status.Ok)
 	testing.expect_value(t, desk.dropped, "/notes/in.txt")
+	ui.wake(desk.main)
+	testing.expect(t, wake_pending(&h))
 	testing.expect_value(t, wake(&h), Status.Ok)
 	testing.expect_value(t, desk.wakes, 1)
 	testing.expect(t, !wake_pending(&h))

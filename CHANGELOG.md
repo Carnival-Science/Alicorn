@@ -20,6 +20,11 @@ A deliberate source break for applications. Read the
 - `ui.window_open` is now `ui.open_window`.
 - `testui.open` takes a program; the callback-by-callback form is
   `testui.open_host`. The stale description check is on by default.
+- **Windows that share state stay current.** When your code runs in one window, the
+  other is described too, on both native hosts and in `testui.open`. Remove any
+  `ui.wake` or `invalidate_root` whose only purpose was to update another window.
+  The SDL_GPU host no longer describes the main window for every pointer movement
+  in the second one. See [secondary windows](docs/reference.md#secondary-windows).
 
 ### Added
 - `ui.dialog`, `ui.geometry_surface`, `ui.open_context_menu`, and `width`,

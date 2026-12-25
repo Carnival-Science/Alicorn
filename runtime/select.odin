@@ -522,7 +522,7 @@ select_result_set :: proc(rt: ^Runtime, index: int) -> bool {
 	state.changed_key = key
 	state.open = false
 	context_menu_close_internal(rt, false)
-	invalidate_root(rt, "select option selected")
+	invalidate_window(rt, "select option selected")
 	return true
 }
 
@@ -533,7 +533,7 @@ select_overlay_result_set :: proc(rt: ^Runtime, index: int) -> bool {
 		state.changed_pending = true
 		state.changed_trigger = state.trigger_node
 		state.changed_key = state.option_keys[index]
-		invalidate_root(rt, "select option selected")
+		invalidate_window(rt, "select option selected")
 	}
 	state.open = false
 	// context_menu_end owns retirement of the just-described overlay and its
@@ -549,7 +549,7 @@ select_move_active :: proc(rt: ^Runtime, index: int) -> bool {
 	state.active_key = state.option_keys[index]
 	if row := state.option_nodes[index]; row != 0 { _ = context_menu_set_focus(rt, row) }
 	select_ensure_active_visible(rt)
-	invalidate_root(rt, "select active option changed")
+	invalidate_window(rt, "select active option changed")
 	return true
 }
 
@@ -643,7 +643,7 @@ select_typeahead :: proc(rt: ^Runtime, text: string) -> bool {
 		state.active_index = index
 		state.active_key = state.option_keys[index]
 	}
-	invalidate_root(rt, "select type-ahead input")
+	invalidate_window(rt, "select type-ahead input")
 	return true
 }
 
@@ -664,7 +664,7 @@ select_semantic_action :: proc(rt: ^Runtime, id: Semantic_ID, action: Semantic_A
 		if rt.context_menu.open { return false }
 		state.expand_pending = true
 		state.pending_expand_id = id
-		invalidate_root(rt, "select expanded by accessibility action")
+		invalidate_window(rt, "select expanded by accessibility action")
 		return true
 	}
 	if action == .Collapse {

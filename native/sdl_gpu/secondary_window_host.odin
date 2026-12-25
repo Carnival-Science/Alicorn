@@ -75,6 +75,7 @@ Native_Secondary_Window :: struct {
 Native_Secondary_Window_Manager :: struct {
 	device: ^sdl3.GPUDevice,
 	primary_window: ^sdl3.Window,
+	primary_runtime: ^alicorn.Runtime,
 	diagnostics: ^Native_Breadcrumb_Recorder,
 	text_input_coordinator: ^Native_Text_Input_Coordinator,
 	child: ^Native_Secondary_Window,
@@ -164,6 +165,12 @@ native_secondary_window_set_title :: proc(data: rawptr, title: string) -> bool {
 	return true
 }
 
+// native_secondary_windows_update shows each window what the other changed.
+native_secondary_windows_update :: proc(manager: ^Native_Secondary_Window_Manager) {
+	if manager == nil || manager.child == nil || !manager.child.active { return }
+	_ = alicorn.application_windows_update({manager.primary_runtime, manager.child.runtime})
+}
+
 native_secondary_window_has_work :: proc(manager: ^Native_Secondary_Window_Manager) -> bool {
 	if manager == nil { return false }
 	return manager.pending || manager.pending_close || (manager.child != nil && manager.child.active && !manager.child.presentation_suspended &&
@@ -176,6 +183,8 @@ native_secondary_window_create :: proc(manager: ^Native_Secondary_Window_Manager
 	description := manager.pending_description
 	application := description.application
 	manager.pending = false
+	// on_start or on_open_failed may have changed what the primary shows.
+	defer alicorn.application_windows_changed(manager.primary_runtime)
 	created := false
 	callbacks_started := false
 	defer if !created {
@@ -348,7 +357,7 @@ native_secondary_window_create :: proc(manager: ^Native_Secondary_Window_Manager
 	}
 	if application.on_start != nil { application.on_start(application.state, child.application_waker) }
 	child.active = true
-	alicorn.invalidate_root(child.runtime, "secondary native window initial frame")
+	alicorn.invalidate_window(child.runtime, "secondary native window initial frame")
 	_ = native_application_build_until_stable(&child.application, child.runtime, &child.metrics, &child.timing, host_label="native secondary window")
 	when ODIN_OS == .Windows || ODIN_OS == .Darwin {
 		child.accessibility_ready = native_accessibility_host_init(&child.accessibility_host, &child.host_wake_state)
@@ -422,6 +431,7 @@ native_secondary_window_destroy :: proc(manager: ^Native_Secondary_Window_Manage
 		"secondary native window destroyed",
 	)
 	native_secondary_window_stop_application(child)
+	alicorn.application_windows_changed(manager.primary_runtime)
 	native_appearance_monitor_destroy(&child.appearance_monitor)
 	native_accessibility_host_destroy(&child.accessibility_host)
 	native_menu_destroy(&child.native_menu)

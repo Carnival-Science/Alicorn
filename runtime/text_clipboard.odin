@@ -150,6 +150,7 @@ text_field_clipboard_completion :: proc(
 text_field_clipboard_deliver :: proc(rt: ^Runtime, change: Text_Change) {
 	if change.changed && rt.text_clipboard.on_change != nil {
 		rt.text_clipboard.on_change(rt.text_clipboard.change_data, rt, change)
+		application_change_note(rt)
 		return
 	}
 	unused := change

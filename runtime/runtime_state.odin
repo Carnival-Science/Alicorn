@@ -373,7 +373,17 @@ trace_mutation :: proc(rt: ^Runtime, reason: string) {
 	if scope.cause.id != 0 { cause_end(rt, scope) }
 }
 
+// invalidate_root asks for a description because application state changed.
+// Outside a description it also tells the host to describe the application's
+// other windows, which may show the same state. See window_updates.odin.
 invalidate_root :: proc(rt: ^Runtime, reason := "explicit root invalidation") {
+	if !rt.frame_open { application_change_note(rt) }
+	invalidate_window(rt, reason)
+}
+
+// invalidate_window asks for a description of this window alone, for a cause no
+// other window can show: its size, focus, or the runtime's own bookkeeping.
+invalidate_window :: proc(rt: ^Runtime, reason := "explicit window invalidation") {
 	rt.invalidated = true
 	when APP_MUTATION_DIAGNOSTICS_ENABLED {
 		application_mutation_note_request(rt, .Description)
@@ -604,6 +614,7 @@ invalidate_region :: proc(rt: ^Runtime, key: string, revision: u64, reason := "e
 		append_diagnostic(rt, trace_format(rt, "invalidate_region could not find a live region named %q at revision %d.\nSuggestion: call it with the same key used by region_begin, after that region has been described at least once.", key, revision))
 		return
 	}
+	if !rt.frame_open { application_change_note(rt) }
 	// A local region key can intentionally occur under several keyed component
 	// scopes. In that case this API invalidates every matching instance, but the
 	// requested revision must remain monotonic for every one of them.

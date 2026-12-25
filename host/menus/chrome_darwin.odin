@@ -467,7 +467,7 @@ darwin_titlebar_refresh :: proc(adapter: ^Native_Menu_Adapter) -> bool {
 				adapter.chrome.metrics(adapter.chrome.callback_state, rt, metrics)
 				state.titlebar.metrics_delivered = true
 			}
-			alicorn.invalidate_root(rt, "measured macOS titlebar geometry changed")
+			alicorn.invalidate_window(rt, "measured macOS titlebar geometry changed")
 		}
 	}
 	return true

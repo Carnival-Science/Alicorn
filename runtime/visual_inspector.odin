@@ -375,13 +375,13 @@ inspector_overlay_tree :: proc(ui: ^UI, state: ^Inspector_Overlay, inspected: ^R
 			if button(ui, "+" if state.collapsed[row.id] else "-", key=key_string("collapse"),
 				style=layout_style(.Row, width=26, height=INSPECTOR_ROW_HEIGHT), state=Button_State{disabled=!row.has_children}, variant=.Quiet) {
 				_ = inspector_overlay_toggle_collapsed(state, inspected, row.id)
-				invalidate_root(ui.runtime, "inspector hierarchy toggled")
+				invalidate_window(ui.runtime, "inspector hierarchy toggled")
 			}
 			if button(ui, fmt.tprintf("%v  %s  #%d", node.kind, node.label if len(node.label)>0 else node.site.component, row.id), key=key_string("node"),
 				style=layout_style(.Row, height=INSPECTOR_ROW_HEIGHT, grow=1), state=Button_State{selected=state.selected==row.id}, variant=.Quiet,
 				content_style=button_content_style(.Start,.Center,padding_x=6)) {
 				state.selected = row.id
-				invalidate_root(ui.runtime, "inspector selection changed")
+				invalidate_window(ui.runtime, "inspector selection changed")
 			}
 			container_end(ui)
 		}
@@ -778,7 +778,7 @@ inspector_overlay_build :: proc(ui: ^UI, state: ^Inspector_Overlay, inspected: ^
 	container_begin(ui,.Container,label="inspector-panel",style=layout_style(width=width,height=viewport.h,padding=8,gap=4,clip=true),color=Color{0.045,0.06,0.085,0.98})
 	container_begin(ui,.Container,label="inspector-toolbar",style=layout_style(.Row,height=30,gap=6))
 	text(ui,"Alicorn inspector",style=layout_style(.Row,grow=1,height=30),text_style=Text_Style{font_weight=FONT_WEIGHT_SEMIBOLD,overflow=.Ellipsis})
-	if button(ui,"Pick",key=key_string("pick"),style=layout_style(.Row,width=56,height=30),state=Button_State{selected=state.picking}) { state.picking = !state.picking; invalidate_root(ui.runtime,"inspector picking toggled") }
+	if button(ui,"Pick",key=key_string("pick"),style=layout_style(.Row,width=56,height=30),state=Button_State{selected=state.picking}) { state.picking = !state.picking; invalidate_window(ui.runtime,"inspector picking toggled") }
 	if state.focus_initial_pending && len(ui.runtime.pending)>0 {
 		state.initial_focus = ui.runtime.pending[len(ui.runtime.pending)-1].description.id
 		state.focus_initial_pending = false
@@ -789,7 +789,7 @@ inspector_overlay_build :: proc(ui: ^UI, state: ^Inspector_Overlay, inspected: ^
 	for tab in Inspector_Tab {
 		if button(ui,fmt.tprintf("%v",tab),key=key_u64(u64(tab)),style=layout_style(.Row,height=30,grow=1),state=Button_State{selected=state.tab==tab},variant=.Tab) {
 			state.tab = tab
-			invalidate_root(ui.runtime,"inspector tab changed")
+			invalidate_window(ui.runtime,"inspector tab changed")
 		}
 	}
 	container_end(ui)

@@ -658,7 +658,7 @@ win32_chrome_sync_metrics :: proc(state: ^Win32_Chrome_State, rt: ^alicorn.Runti
 	state.metrics_valid = true
 	if !changed { return true }
 	state.adapter.chrome.metrics(state.adapter.chrome.callback_state, rt, next)
-	alicorn.invalidate_root(rt, "measured Windows titlebar geometry changed")
+	alicorn.invalidate_window(rt, "measured Windows titlebar geometry changed")
 	return true
 }
 

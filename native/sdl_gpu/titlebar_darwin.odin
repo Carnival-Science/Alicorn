@@ -529,7 +529,7 @@ native_darwin_titlebar_refresh :: proc(
 		state.titlebar.metrics_delivered = false
 		if menu.runtime != nil {
 			native_darwin_titlebar_deliver_metrics(menu)
-			alicorn.invalidate_root(menu.runtime, "measured macOS titlebar geometry changed")
+			alicorn.invalidate_window(menu.runtime, "measured macOS titlebar geometry changed")
 		}
 		fmt.println("macos_titlebar_geometry", "logical", window_width, window_height,
 			"header", next.header, "measured_controls", measured_controls,

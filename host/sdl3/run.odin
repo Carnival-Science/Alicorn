@@ -1043,6 +1043,8 @@ sdl3_webgpu_run :: proc(
 		if result == .Runtime_Failure { return .Runtime_Failure }
 		return .Presenter_Failure
 	}
+	window_manager.primary = &application
+
 	state.startup_application_init_ns = sdl3_webgpu_startup_elapsed_ns(&state)
 	if !sdl3_diagnostics_init(&diagnostics, &application, backend_name, backend_detail) {
 		_ = sdl3_webgpu_application_destroy(&application)
@@ -1210,6 +1212,7 @@ sdl3_webgpu_run :: proc(
 		steps += 1
 		smoke_results[step.presentation] += 1
 		if step.presentation == .No_Frame { no_frame_steps += 1 }
+		sdl3_webgpu_windows_update(&window_manager)
 		child_step: SDL3_WebGPU_Application_Step
 		child_stepped := window_manager.child != nil && !window_manager.pending_close
 		if child_stepped {
@@ -1244,6 +1247,7 @@ sdl3_webgpu_run :: proc(
 			sdl3_webgpu_application_dispatch_dialogs(&window_manager.child.application)
 			sdl3_webgpu_application_dispatch_menus(&window_manager.child.application)
 		}
+		sdl3_webgpu_windows_update(&window_manager)
 		if quit_requested { return .Ok }
 		if window_manager.child != nil && window_manager.child.quit_requested {
 			window_manager.pending_close = true

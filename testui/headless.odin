@@ -256,6 +256,7 @@ headless_create_pending_window :: proc(app: ^Headless_App) -> Status {
 	pending := app.pending_window
 	app.pending_window, app.has_pending_window = {}, false
 	defer delete(pending.title, app.allocator)
+	defer alicorn.application_windows_changed(app.primary.runtime)
 	window := headless_window_make(app, pending.title)
 	handle := new(Test_Window, app.allocator)
 	if window == nil || handle == nil { return .Allocation_Failed }
@@ -293,6 +294,7 @@ headless_close_child :: proc(app: ^Headless_App) {
 		if handle.window == window { handle.window, handle.runtime = nil, nil }
 	}
 	headless_window_destroy(window)
+	alicorn.application_windows_changed(app.primary.runtime)
 	if was_active && !app.exited { headless_activate(app, app.primary) }
 }
 
@@ -354,6 +356,13 @@ headless_describe_once :: proc(window: ^Headless_Window) {
 	if alicorn.hosted_runtime_describe_once(&window.hosted, window.app.now_ns) == .Ok { window.description_epoch += 1 }
 }
 
+// headless_windows_update shows each window what the other changed.
+@(private="file")
+headless_windows_update :: proc(app: ^Headless_App) {
+	if app.child == nil { return }
+	_ = alicorn.application_windows_update({app.primary.runtime, app.child.runtime})
+}
+
 // headless_settle runs the host loop until every window would sleep. Time does
 // not pass, so only work that is already due runs.
 @(private)
@@ -378,9 +387,12 @@ headless_settle :: proc(app: ^Headless_App) -> Status {
 			window.discarded += int(window.runtime.stats.descriptions_discarded-discarded)
 			window.description_epoch += u64(result.description_passes)
 			window.next_wake_ns = result.next_wake_ns
+			headless_windows_update(app)
 			busy ||= window.runtime.invalidated || alicorn.presentation_needs_frame(window.runtime) ||
 				(result.next_wake_ns != 0 && result.next_wake_ns <= app.now_ns)
 		}
+		// The second window may have just asked for the first.
+		busy ||= app.primary.runtime.invalidated
 		if app.primary.quit_requested {
 			app.exited = true
 			return .Ok

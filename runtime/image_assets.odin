@@ -128,7 +128,7 @@ image_adopt_decoded :: proc(rt: ^Runtime, pixels: ^Image_Decoded) -> (Image_Hand
     rt.image_resource_sequence += 1
     rt.images[rt.image_resource_sequence] = Image_Resource{pixels.width, pixels.height, pixels.rgba8, pixels.allocator}
     pixels^ = {}
-    invalidate_root(rt, "application decoded image adopted")
+    invalidate_window(rt, "application decoded image adopted")
     return Image_Handle(rt.image_resource_sequence), .None
 }
 
@@ -151,7 +151,7 @@ image_release :: proc(rt: ^Runtime, handle: Image_Handle) -> bool {
 	delete(resource.rgba8, resource.allocator)
 	delete_key(&rt.images, u64(handle))
 	rt.presentation_need.image_releases += 1
-	invalidate_root(rt, "application image resource released")
+	invalidate_window(rt, "application image resource released")
 	return true
 }
 
@@ -167,21 +167,21 @@ image_resolve :: proc(rt: ^Runtime, handle: Image_Handle) -> (view: Image_Pixels
 font_load_bytes :: proc(rt: ^Runtime, role: Font_Role, data: []u8) -> bool {
 	if rt == nil || !text_engine_load_font_role(&rt.text_engine, role, data) { return false }
 	rt.text_engine.application_primary_font[role] = true
-	invalidate_root(rt, "application font role changed")
+	invalidate_window(rt, "application font role changed")
 	return true
 }
 
 font_load_italic_bytes :: proc(rt: ^Runtime, role: Font_Role, data: []u8) -> bool {
 	if rt == nil || !text_engine_load_italic_font_role(&rt.text_engine, role, data) { return false }
 	rt.text_engine.application_italic_font[role] = true
-	invalidate_root(rt, "application italic font role changed")
+	invalidate_window(rt, "application italic font role changed")
 	return true
 }
 
 font_load_fallback_bytes :: proc(rt: ^Runtime, role: Font_Role, data: []u8) -> bool {
 	if rt == nil || !text_engine_load_fallback_font_role(&rt.text_engine, role, data) { return false }
 	rt.text_engine.application_fallback_font[role] = true
-	invalidate_root(rt, "application fallback font role changed")
+	invalidate_window(rt, "application fallback font role changed")
 	return true
 }
 
@@ -268,7 +268,7 @@ font_family_register :: proc(rt: ^Runtime, family: Font_Family) -> Font_Family_I
 // font_face_has_fallback to make an opt-in loader idempotent.
 font_face_add_fallback :: proc(rt: ^Runtime, role: Font_Role, face: Font_Face_ID, prepend := false) -> bool {
 	if rt == nil || !text_engine_font_face_add_fallback(&rt.text_engine, role, face, prepend) { return false }
-	invalidate_root(rt, "application font fallback face added")
+	invalidate_window(rt, "application font fallback face added")
 	return true
 }
 

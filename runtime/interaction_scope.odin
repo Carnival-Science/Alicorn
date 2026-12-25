@@ -65,7 +65,7 @@ interaction_event_next :: proc(rt: ^Runtime, owner: Node_ID) -> (event: Interact
 		found = true
 		interaction_consumption_note(rt, owner, "key or pointer event for")
 		if len(rt.interaction_events) > 0 {
-			invalidate_root(rt, "pending scoped interaction input")
+			invalidate_window(rt, "pending scoped interaction input")
 		}
 		return
 	}
@@ -99,7 +99,7 @@ interaction_semantic_action_next :: proc(rt: ^Runtime, owner: Node_ID) -> (reque
 		}
 		interaction_consumption_note(rt, owner, "assistive action on")
 		if len(rt.interaction_semantic_actions) > 0 {
-			invalidate_root(rt, "pending scoped semantic action")
+			invalidate_window(rt, "pending scoped semantic action")
 		}
 		return record.request, true
 	}
@@ -163,7 +163,7 @@ interaction_scope_queue_semantic_action :: proc(
 				has_numeric_value=has_numeric_value,
 			},
 		})
-		invalidate_root(rt, "scoped component semantic action")
+		invalidate_window(rt, "scoped component semantic action")
 		return .Queued
 	}
 	return .Not_Routed
@@ -336,7 +336,7 @@ interaction_scope_cancel_pointer_capture :: proc(rt: ^Runtime) -> bool {
 			deferred_for_pointer_capture=true,
 		})
 		rt.scoped_pointer_capture_candidate_ended = true
-		invalidate_root(rt, "pending scoped pointer capture canceled")
+		invalidate_window(rt, "pending scoped pointer capture canceled")
 		return true
 	}
 	owner := rt.scoped_pointer_capture_owner
@@ -348,7 +348,7 @@ interaction_scope_cancel_pointer_capture :: proc(rt: ^Runtime) -> bool {
 	)
 	rt.scoped_pointer_capture_owner = 0
 	rt.scoped_pointer_capture_button = 0
-	if queued { invalidate_root(rt, "scoped pointer capture canceled") }
+	if queued { invalidate_window(rt, "scoped pointer capture canceled") }
 	return true
 }
 
@@ -479,7 +479,7 @@ interaction_scope_dispatch_key :: proc(
 		owner=owner,
 		event=Interaction_Event{kind=.Key, key=key, modifiers=modifiers},
 	})
-	invalidate_root(rt, "scoped component keyboard input")
+	invalidate_window(rt, "scoped component keyboard input")
 	return true
 }
 
@@ -533,7 +533,7 @@ interaction_scope_dispatch_pointer :: proc(
 				rt.scoped_pointer_capture_owner = 0
 				rt.scoped_pointer_capture_button = 0
 			} else {
-				invalidate_root(rt, "scoped pointer capture moved")
+				invalidate_window(rt, "scoped pointer capture moved")
 			}
 			return true
 		}
@@ -558,7 +558,7 @@ interaction_scope_dispatch_pointer :: proc(
 			if event.kind == .Up || event.kind == .Cancel {
 				rt.scoped_pointer_capture_candidate_ended = true
 			} else {
-				invalidate_root(rt, "pending scoped pointer capture moved")
+				invalidate_window(rt, "pending scoped pointer capture moved")
 			}
 			return true
 		}

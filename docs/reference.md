@@ -462,6 +462,23 @@ never the primary's. Window title, size and `always_on_top` are arguments of
 close policy and update policies come from its program. `ui.close_window`,
 `ui.set_window_title` and `ui.set_window_always_on_top` act on that secondary
 window, whichever window calls them.
+
+Windows may show the same application state. When application code runs in one
+window, the others are described once too, after it:
+
+| In one window | The others |
+| --- | --- |
+| A control used, a handled key, text input, a command, a file drop, a wake, a timer, a dialog result, a deferred close | Described once |
+| `ui.invalidate` or `invalidate_root` from any callback | Described once |
+| A window opens or closes (`on_start`, `on_stop`, `on_open_failed`) | Described once |
+| Resizing, focus, hover, scrolling, motion, a caret | Not described |
+| State changed while describing without using a control | Not described; use `ui.invalidate` with that window's `Application_Context` |
+
+An update for another window is never passed on again, and a window whose
+description did not change is not drawn. State stays ordinary Odin data: nothing
+is registered or observed. Cost and alternatives are in the
+[#317 record](research/issue-317-shared-windows.md).
+
 A browser host has no secondary windows, so the call returns `false`.
 
 ### Application command bindings
@@ -1011,6 +1028,8 @@ owns its loop uses them directly, because both policies below default to
 | `begin_frame` / `end_frame` | Open and complete an application description when invalidated. |
 | `invalidate_root` | Request a new description. Under `ui.run`, needed only after a change made in a high-rate callback, in after-frame work, or while describing without using a control. |
 | `invalidate_region` | Mark a revisioned region as changed. |
+| `invalidate_window` | Request a description of this window only, for something no other window can show, such as its size. `invalidate_root` and `invalidate_region` called outside a description also count as an application change for `application_windows_update`. |
+| `application_windows_update` | For a host with several windows of one application: call it after stepping a window, with every window's Runtime. The others are described once if application code ran in one. `application_windows_changed` notes a change made as a window opened or closed. |
 | `Presentation_Output_ID` / `presentation_output_*` | Register disjoint retained roots as independently visible native outputs, inspect exact pending revisions, and acknowledge only after each target submits successfully. |
 | `region_begin` / `region_end` | Reuse an unchanged described subtree using an application-owned revision. |
 | `Application.wake_update_policy` (`Program.explicit_wake_updates`) | Opt a native app into one root description after `on_wake`, `on_scheduled_wake` or `on_dialog` returns, or after `on_close_requested` defers (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Wakes delivered before the next description share it; an invalidation already pending is not overridden. |

@@ -33,12 +33,29 @@ SDL3_WebGPU_Window_Manager :: struct {
 	device: wgpu.Device,
 	queue: wgpu.Queue,
 	primary_window: ^sdl3.Window,
+	primary: ^SDL3_WebGPU_Application, // set once its callbacks have started
 	child: ^SDL3_WebGPU_Secondary_Window,
 	pending: bool,
 	creating: bool,
 	pending_close: bool,
 	pending_description: alicorn.Hosted_Window_Description,
 	pending_title: string,
+}
+
+@(private)
+sdl3_webgpu_window_runtime :: proc(application: ^SDL3_WebGPU_Application) -> ^alicorn.Runtime {
+	if application == nil { return nil }
+	rt, status := alicorn.hosted_runtime_borrow(&application.hosted)
+	return rt if status == .Ok else nil
+}
+
+// sdl3_webgpu_windows_update shows each window what the other changed.
+@(private)
+sdl3_webgpu_windows_update :: proc(manager: ^SDL3_WebGPU_Window_Manager) {
+	if manager.child == nil || manager.pending_close { return }
+	_ = alicorn.application_windows_update({
+		sdl3_webgpu_window_runtime(manager.primary), sdl3_webgpu_window_runtime(&manager.child.application),
+	})
 }
 
 sdl3_webgpu_window_service :: proc(manager: ^SDL3_WebGPU_Window_Manager) -> alicorn.Hosted_Window_Service {
@@ -207,6 +224,8 @@ sdl3_webgpu_window_create_pending :: proc(
 	clear_color: wgpu.Color,
 ) -> bool {
 	if manager == nil || !manager.pending || manager.device == nil { return true }
+	// on_start or on_open_failed may have changed what the primary shows.
+	defer alicorn.application_windows_changed(sdl3_webgpu_window_runtime(manager.primary))
 	description := manager.pending_description
 	title := manager.pending_title
 	width := description.width if description.width > 0 else 640
@@ -369,6 +388,7 @@ sdl3_webgpu_window_destroy :: proc(manager: ^SDL3_WebGPU_Window_Manager) -> bool
 	if child.window != nil { sdl3.DestroyWindow(child.window) }
 	free(child, context.allocator)
 	manager.child = nil
+	alicorn.application_windows_changed(sdl3_webgpu_window_runtime(manager.primary))
 	manager.pending_close = false
 	manager.creating = false
 	return true

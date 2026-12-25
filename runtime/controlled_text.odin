@@ -192,6 +192,6 @@ text_field_request_submit :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	}
 	state.submit_pending = true
 	rt.controlled_text_fields[id] = state
-	invalidate_root(rt, "controlled text field submitted")
+	invalidate_window(rt, "controlled text field submitted")
 	return true
 }

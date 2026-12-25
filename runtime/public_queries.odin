@@ -168,7 +168,7 @@ runtime_set_viewport :: proc(rt: ^Runtime, viewport: Rect) -> bool {
 	}
 	if rt.viewport == viewport { return false }
 	rt.viewport = viewport
-	invalidate_root(rt, "host logical viewport changed")
+	invalidate_window(rt, "host logical viewport changed")
 	return true
 }
 
@@ -188,7 +188,7 @@ runtime_set_display_scale :: proc(rt: ^Runtime, scale: f32) -> bool {
 	if rt == nil || rt.frame_open || !number_is_finite(scale) || scale <= 0 { return false }
 	if rt.display_scale == scale { return false }
 	rt.display_scale = scale
-	invalidate_root(rt, "host display scale changed")
+	invalidate_window(rt, "host display scale changed")
 	return true
 }
 

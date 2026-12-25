@@ -96,6 +96,11 @@ is described again after each of these, with no call from you:
 | `on_command`, `on_menu_command`, `on_file_drop`, a pointer button in `on_pointer` | yes |
 | `on_wake`, `on_scheduled_wake`, `on_dialog`, `on_close_requested` returning `.Defer` | yes |
 | A resize, a display change, a new theme or a changed system appearance | yes |
+| Your code ran in another window of the application, for any reason above except the last | yes |
+
+So two windows may show the same state. Change it in either one and both are
+current; neither needs to know about the other. A window that ends up looking the
+same is not drawn again.
 
 Ask for the update yourself in these places, and only when something changed:
 
@@ -105,14 +110,14 @@ Ask for the update yourself in these places, and only when something changed:
 | `on_scroll`, `on_scroll_capture`, `on_tick`, pointer movement | These run at a high rate and often change nothing |
 | `on_after_frame` or `ui.after_frame` | The description they follow is already finished |
 | While describing, when no control was used | The host cannot tell that state changed |
-| State that another window shows | Each window has its own Runtime. Give that window an `on_wake` and call `ui.wake` with the waker its `on_start` received |
 
 ```odin
 app.zoom = next_zoom
 alicorn.invalidate_root(rt, "zoom changed") // from on_scroll_capture
 ```
 
-The reason is text for diagnostics. A [region](#grow-only-when-the-app-needs-it)
+A request made from a callback updates every window. One made while describing
+updates only that window. The reason is text for diagnostics. A [region](#grow-only-when-the-app-needs-it)
 also needs its revision advanced, whatever caused the change.
 
 An extra request costs one description. A missing one leaves old data on screen,

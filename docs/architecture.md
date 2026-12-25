@@ -58,7 +58,8 @@ events that can change application state:
 - `on_wake`, `on_scheduled_wake`, `on_dialog` and a deferred close request one
   (unless `explicit_wake_updates` is set);
 - handled keys, text edits, pointer buttons, commands and file drops always
-  request one.
+  request one;
+- any of these in one window also requests one in the application's other window.
 
 Application code does not invalidate for any of these. High-rate callbacks and
 after-frame work do ask, because the host cannot tell cheaply whether they

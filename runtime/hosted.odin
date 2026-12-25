@@ -1127,9 +1127,9 @@ hosted_runtime_resize :: proc(
 		rt.viewport.w = f32(logical_width)
 		rt.viewport.h = f32(next_height)
 		rt.presentation_need.top_inset_changed = true
-		invalidate_root(rt, "hosted surface logical size changed")
+		invalidate_window(rt, "hosted surface logical size changed")
 	} else if dpi_changed {
-		invalidate_root(rt, "hosted surface DPI changed")
+		invalidate_window(rt, "hosted surface DPI changed")
 	}
 	if pixel_width > 0 && pixel_height > 0 && logical_width > 0 && logical_height > 0 {
 		_ = set_presentation_scale(rt, f32(pixel_width)/f32(logical_width), f32(pixel_height)/f32(logical_height))
@@ -1158,7 +1158,7 @@ hosted_runtime_set_content_inset :: proc(
 		state.logical_height = next_height
 		state.runtime.viewport.w = f32(state.logical_width)
 		state.runtime.viewport.h = f32(next_height)
-		invalidate_root(&state.runtime, "hosted surface content inset changed")
+		invalidate_window(&state.runtime, "hosted surface content inset changed")
 	}
 	return .Ok
 }
@@ -1532,7 +1532,7 @@ hosted_runtime_focus_changed :: proc(host: ^Hosted_Runtime, focused: bool, focus
 			_ = cancel_text_composition(rt, owner, "hosted surface lost native focus")
 		} else if info.text_input_target && state.on_text_input != nil {
 			state.on_text_input(state.app_state, rt, owner, Hosted_Text_Input_Event{kind=.Cancel})
-			invalidate_root(rt, "hosted surface lost native focus")
+			invalidate_window(rt, "hosted surface lost native focus")
 		}
 	}
 	focus_indicator_set(rt, false)

@@ -1945,7 +1945,7 @@ end_frame :: proc(ui: ^UI) -> (laid_out: bool) {
 	// again so the waiting notices appear.
 	if ui.runtime.notice_overlay_withheld && !notice_overlay_is_suppressed(ui.runtime) {
 		ui.runtime.notice_overlay_withheld = false
-		invalidate_root(ui.runtime, "overlay closed over waiting notices")
+		invalidate_window(ui.runtime, "overlay closed over waiting notices")
 	}
 
 	// Edits from here on are answered by the next description.

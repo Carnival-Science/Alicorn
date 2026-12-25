@@ -23,7 +23,7 @@ notice_set_presentation :: proc(
 	if rt.notice_presentation == callback && rt.notice_presentation_state == state { return false }
 	rt.notice_presentation = callback
 	rt.notice_presentation_state = state if callback != nil else nil
-	invalidate_root(rt, "notice presentation changed")
+	invalidate_window(rt, "notice presentation changed")
 	return true
 }
 
@@ -92,7 +92,7 @@ notice_post :: proc(rt: ^Runtime, notice: Notice, now_ns: u64) -> bool {
 		record.handle = rt.notices[existing].handle
 		record.sequence = notice_next_sequence(rt)
 		rt.notices[existing] = record
-		invalidate_root(rt, "notice updated")
+		invalidate_window(rt, "notice updated")
 		return true
 	}
 	if rt.notice_count >= NOTICE_QUEUE_CAPACITY {
@@ -112,7 +112,7 @@ notice_post :: proc(rt: ^Runtime, notice: Notice, now_ns: u64) -> bool {
 	record.handle = notice_next_handle(rt)
 	rt.notices[rt.notice_count] = record
 	rt.notice_count += 1
-	invalidate_root(rt, "notice posted")
+	invalidate_window(rt, "notice posted")
 	return true
 }
 
@@ -142,7 +142,7 @@ notice_dismiss :: proc(rt: ^Runtime, id: string) -> bool {
 	index := notice_find(rt, id)
 	if index < 0 { return false }
 	notice_remove_at(rt, index)
-	invalidate_root(rt, "notice dismissed")
+	invalidate_window(rt, "notice dismissed")
 	return true
 }
 
@@ -152,7 +152,7 @@ notice_dismiss_handle :: proc(rt: ^Runtime, handle: Notice_Handle) -> bool {
 	for index in 0..<rt.notice_count {
 		if rt.notices[index].handle != handle { continue }
 		notice_remove_at(rt, index)
-		invalidate_root(rt, "notice occurrence dismissed")
+		invalidate_window(rt, "notice occurrence dismissed")
 		return true
 	}
 	return false
@@ -205,7 +205,7 @@ notice_advance :: proc(rt: ^Runtime, now_ns: u64) -> bool {
 		}
 		index += 1
 	}
-	if changed { invalidate_root(rt, "transient notice expired") }
+	if changed { invalidate_window(rt, "transient notice expired") }
 	return changed
 }
 
@@ -360,7 +360,7 @@ notice_describe_card :: proc(
 	case .Dismiss:
 		if index := notice_find_hash(rt, record.id_hash); index >= 0 {
 			notice_remove_at(rt, index)
-			invalidate_root(rt, "notice dismissed by presentation")
+			invalidate_window(rt, "notice dismissed by presentation")
 		}
 		return true
 	case .Action:

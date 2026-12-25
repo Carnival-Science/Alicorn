@@ -404,7 +404,7 @@ scroll_region_set_offset :: proc(rt: ^Runtime, id: Node_ID, offset_y: f32, reaso
 	node.scroll_offset_y = next
 	node.layout_scroll_offset_y = next
 	mark_layout_ancestors(rt, id, {.Height})
-	invalidate_root(rt, reason)
+	invalidate_window(rt, reason)
 	return true
 }
 
@@ -420,7 +420,7 @@ scroll_region_set_offset_x :: proc(rt: ^Runtime, id: Node_ID, offset_x: f32, rea
 	node.scroll_offset_x = next
 	node.layout_scroll_offset_x = next
 	mark_layout_ancestors(rt, id, {.Width})
-	invalidate_root(rt, reason)
+	invalidate_window(rt, reason)
 	return true
 }
 
@@ -647,6 +647,7 @@ interaction_consumption_note :: proc(rt: ^Runtime, owner: Node_ID, kind: string)
 	if rt == nil { return }
 	if rt.frame_open { description_log_input(rt, owner, kind) }
 	rt.interaction_consumption_sequence += 1
+	application_change_note(rt)
 	description_own_text(rt)
 }
 

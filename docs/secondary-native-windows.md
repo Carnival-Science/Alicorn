@@ -7,8 +7,8 @@ contracts without claiming arbitrary multi-window composition.
 Applications started with `ui.run` open the window with `ui.open_window`, which
 takes a typed state pointer and the same `ui.Program` as `ui.run`. The [secondary-window lesson](../examples/06_secondary_windows/main.odin)
 is a complete program. The rest of this page describes the host underneath. A
-window that changes state another window shows wakes that window: keep the waker
-its `on_start` received and call `ui.wake`.
+window that changes state another window shows needs to do nothing: the host
+[describes both](reference.md#secondary-windows).
 
 ## Ownership
 

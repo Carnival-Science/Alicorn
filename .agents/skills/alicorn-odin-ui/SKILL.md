@@ -43,7 +43,8 @@ host hooks, and tests are part of a working example.
 - In a `ui.run`, `ui/webgpu.run`, browser `run` or `ui.open_window` application,
   change state where the event arrives and stop. Do not add `invalidate_root` or
   `ui.invalidate` after a control, a handled key, a command, a file drop,
-  `on_wake`, a timer or a dialog. The host describes again.
+  `on_wake`, a timer or a dialog. The host describes again, in every window of the
+  application, so never wake or invalidate one window because another changed state.
 - Do ask, only when something changed, from `on_drag`, `on_scroll`,
   `on_scroll_capture`, `on_tick`, pointer movement and after-frame work, and when
   state changes while describing without a control being used.
