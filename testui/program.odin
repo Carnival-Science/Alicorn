@@ -107,3 +107,14 @@ handle_strings_destroy :: proc(handle: ^Test_Handle($T)) {
 	if len(handle.stale_text) > 0 { delete(handle.stale_text, handle.allocator) }
 	handle.hard_error_text, handle.stale_text = "", ""
 }
+
+// presentation is what a host would draw for this window now, in paint order.
+// It is borrowed until the next turn. alicorn:testui/capture turns it into an
+// image. open_host handles have no window and give the runtime's own list.
+presentation :: proc(handle: ^Test_Handle($T)) -> (display: alicorn.Paint_Display_List_View, ok: bool) {
+	if !handle_sync(handle) { return }
+	if handle.window == nil { return alicorn.paint_display_list(handle.runtime) }
+	status: alicorn.Hosted_Runtime_Status
+	display, status = alicorn.hosted_runtime_presentation_list(&handle.window.hosted, handle.allocator)
+	return display, status == .Ok
+}

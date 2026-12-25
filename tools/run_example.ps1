@@ -27,6 +27,8 @@ try {
     $BuildArgs = @('build', (Join-Path 'examples' $Example), "-collection:alicorn=$RepoRoot", "-out:$Executable") + @($AccessKit.CompilerArguments)
     if ($AliKit) { $BuildArgs += "-collection:alikit=$AliKit" }
     if ($UsesSharedWebGPU) { $BuildArgs += '-define:WGPU_SHARED=true' }
+    # --capture draws the example to a file instead of opening a window.
+    if ($AppArgs -contains '--capture') { $BuildArgs += '-define:ALICORN_CAPTURE=true' }
     if ($Speed) { $BuildArgs += '-o:speed' }
     & $Odin @BuildArgs
     if ($LASTEXITCODE -ne 0) { throw "Example build failed: $Example (exit $LASTEXITCODE)" }

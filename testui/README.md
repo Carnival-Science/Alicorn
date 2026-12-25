@@ -429,8 +429,10 @@ layout, and the input-routing order of the SDL3 and web hosts
 exercises hit testing and clipping; it does not model an OS device driver, window
 focus, host chrome, or native menu accelerators.
 
-It does not create SDL, a GPU device, or a platform accessibility bridge. It
-cannot verify rendered pixels, shaders/backdrop effects, native menus/dialogs,
+It does not create SDL, a GPU device, or a platform accessibility bridge. To see
+or test pixels, use [`testui/capture`](capture/README.md), which draws the same
+handle offscreen. `testui` alone cannot verify rendered pixels,
+shaders/backdrop effects, native menus/dialogs,
 window chrome, physical input latency, OS IME candidate windows, or native
 text-input activation. Those remain native-host validation responsibilities.
 Synthetic preedit only tests Alicorn's composition handling.

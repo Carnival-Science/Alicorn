@@ -40,6 +40,10 @@ on:
       - 'tools/build_native_release.sh'
       - 'tools/validate_wgpu_native_device_loss_macos.sh'
       - 'tools/validate_text_specimen.sh'
+      - 'tools/validate_capture.sh'
+      - 'testui/**'
+      - 'examples/01_hello/**'
+      - 'examples/08_control_gallery/**'
       - 'tests/fixtures/text_specimen/**'
       - 'tests/fixtures/color_reference/**'
       - 'third_party/Runa/**'
@@ -78,6 +82,10 @@ on:
       - 'tools/build_native_release.sh'
       - 'tools/validate_wgpu_native_device_loss_macos.sh'
       - 'tools/validate_text_specimen.sh'
+      - 'tools/validate_capture.sh'
+      - 'testui/**'
+      - 'examples/01_hello/**'
+      - 'examples/08_control_gallery/**'
       - 'tests/fixtures/text_specimen/**'
       - 'tests/fixtures/color_reference/**'
       - 'third_party/Runa/**'
@@ -209,6 +217,25 @@ jobs:
           test -n "$VK_ICD_FILENAMES"
           export SDL_VIDEO_DRIVER=x11
           xvfb-run -a sh tools/validate_text_specimen.sh
+
+      # No Xvfb: an agent or CI job draws an app's real frame with no display.
+      - name: Capture sample apps without a display server
+        shell: bash
+        run: |
+          set -euo pipefail
+          export VK_ICD_FILENAMES="$(find /usr/share/vulkan/icd.d -maxdepth 1 -type f -name 'lvp_icd*.json' -print -quit)"
+          test -n "$VK_ICD_FILENAMES"
+          unset DISPLAY WAYLAND_DISPLAY SDL_VIDEO_DRIVER
+          sh tools/validate_capture.sh
+
+      - name: Upload captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-linux-lavapipe
+          path: out/captures
+          if-no-files-found: warn
+          retention-days: 14
 
       # Issue #146 G9 CI tier: the same native SDL_GPU host and motion scheduler
       # as the Windows runs, on the Linux runner's Mesa lavapipe ICD. The log

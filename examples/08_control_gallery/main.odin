@@ -34,6 +34,7 @@ import "core:thread"
 import "core:time"
 import alicorn "alicorn:runtime"
 import theme "alicorn:theme"
+import "alicorn:testui/capture"
 import ui "alicorn:ui"
 import kit_dialog "alikit:dialog"
 import kit_notices "alikit:notices"
@@ -1218,15 +1219,14 @@ main :: proc() {
 	defer ui.text_buffer_destroy(&app.name)
 	gallery_install_menus(&app)
 
-	ui.run(
-		&app,
-		ui.Program(App){
-			render=render, render_overlays=gallery_render_overlays, on_initialize=gallery_initialize, on_start=gallery_start, on_wake=gallery_wake, on_stop=gallery_stop, on_after_frame=gallery_after_frame, on_drag=gallery_drag, on_menu_command=gallery_menu_command, menus=app.menus[:], window_decorations=.Integrated_Title_Bar, window_chrome_appearance=gallery_window_appearance,
-		},
-		title="Alicorn · Control Gallery",
-		width=1180,
-		height=756,
-	)
+	program := ui.Program(App){
+		render=render, render_overlays=gallery_render_overlays, on_initialize=gallery_initialize, on_start=gallery_start,
+		on_wake=gallery_wake, on_stop=gallery_stop, on_after_frame=gallery_after_frame, on_drag=gallery_drag,
+		on_menu_command=gallery_menu_command, menus=app.menus[:], window_decorations=.Integrated_Title_Bar,
+		window_chrome_appearance=gallery_window_appearance,
+	}
+	if capture.command_line(&app, program, width=1180, height=756) { return }
+	ui.run(&app, program, title="Alicorn · Control Gallery", width=1180, height=756)
 }
 
 gallery_notice_presentation :: proc(state: rawptr, ctx: ^ui.UI, notice: alicorn.Notice_Presentation_View) -> alicorn.Notice_Presentation_Event {

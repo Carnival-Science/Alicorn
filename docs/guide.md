@@ -383,6 +383,18 @@ timers and second windows work there too: press the shortcut, then
 `testui.advance_time(&h, ns)`. The
 [testui README](../testui/README.md) lists the full vocabulary.
 
+To look at the application without a window, add one line to `main` and ask for a
+picture after a few steps. The [capture guide](../testui/capture/README.md) covers
+the options, the JSON beside the picture, and testing pixels:
+
+```odin
+if capture.command_line(&app, render) { return }
+```
+
+```sh
+./my-app --capture out/clicked --click "Count: 0"   # out/clicked.png and .json
+```
+
 ## Compose a larger application
 
 Use [recipes](recipes.md) for individual tasks and the [Control Gallery](../examples/08_control_gallery/README.md)

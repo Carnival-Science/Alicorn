@@ -33,6 +33,12 @@ A deliberate source break for applications. Read the
   [TestUI](testui/README.md#menus-dialogs-windows-and-time).
 - `testui.type_text`, and `testui.advance_time` running every timer due on the
   way. The stale description check covers every open window.
+- **See an application without a window.** `testui/capture` draws a frame to a PNG
+  with the renderer `ui.run` uses, and writes its layout, semantics, focus and
+  paint order as JSON. Run it from your executable
+  (`--capture out/dialog --click "Open" --press Tab`) or from a test. Linux needs
+  no display server. See the [capture guide](testui/capture/README.md)
+  ([#314](https://github.com/Carnival-Science/Alicorn/issues/314)).
 - [Eleven ideal programs](tests/ideal), each with a headless test, that the
   application API is designed against.
 

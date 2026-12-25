@@ -1,0 +1,135 @@
+# Capture a frame without a window
+
+`alicorn:testui/capture` draws an application's real frame to a PNG and writes
+what is in it as JSON, without opening a window. Use it to look at a change, or
+to test what is actually drawn.
+
+## From your application
+
+```odin
+import "alicorn:testui/capture"
+
+main :: proc() {
+	app := App{}
+	if capture.command_line(&app, render) { return }
+	ui.run(&app, render, title="My app")
+}
+```
+
+Pass the same `ui.Program` you give `ui.run` when you have one. Build with
+`-define:ALICORN_CAPTURE=true`, then:
+
+```sh
+./my-app --capture out/dialog --size 900x640 --scale 2 \
+  --click "Open confirmation dialog" --press Tab
+```
+
+This writes `out/dialog.png` and `out/dialog.json`. Alicorn's samples do the same:
+
+```sh
+./tools/run_example.sh 08_control_gallery --capture out/dialog \
+  --click Overlays --click "Open confirmation dialog" --press Tab
+```
+
+| Option | Meaning |
+| --- | --- |
+| `--size 1200x800` | Viewport in logical pixels |
+| `--scale 2` | Physical pixels per logical pixel |
+| `--appearance light` | The system's `light` or `dark` setting, for an app that reads `ui.system_color_scheme` while it renders |
+| `--text-scale 1.5` | The system's text size setting |
+| `--redact TARGET` | Leave this element's text and pixels out |
+
+| Step, in the order given | Meaning |
+| --- | --- |
+| `--click TARGET`, `--hover TARGET` | Click, or move the pointer there |
+| `--press shift+Tab` | Press a key; `primary`, `shift` and `alt` combine |
+| `--type TEXT` | Type into the focused field |
+| `--scroll X,Y,DELTA` | Scroll at a position |
+| `--advance MS` | Let time pass on the application's clock |
+| `--wait-for TARGET` | Wait up to 10 seconds for background work to add an element |
+
+`TARGET` is an accessible name, or `key:NAME` for a stable key. Themes your
+application chooses for itself stay its own argument or setting.
+
+Time stands still unless a step moves it. After the last step, running
+transitions get up to two seconds of that clock to finish, so the same steps draw
+the same frame.
+
+A step that fails, such as a name that matches nothing or two things, still
+writes the frame it failed on, puts the reason in `problem`, and exits with
+status 1. So does a machine that cannot draw. Wrong arguments exit with status 2.
+
+### Your data
+
+The application runs for real: `on_start` runs, and it reads and writes the files
+it always does. **Give it fixture data and its own settings directory** before you
+capture, through whatever your application uses for that.
+
+Name fields that hold secrets in code, so no command can forget them:
+
+```odin
+capture.command_line(&app, program, redact={"key:api-token"})
+```
+
+Their text becomes `[redacted]` in the JSON and a gray box in the PNG. A name
+given in code that is not on screen prints a note, because most screens lack the
+field: read it, since a renamed key looks the same. A name given with `--redact`
+must match, or nothing is written.
+
+Without the define, `--capture` is refused and nothing is drawn, so a release
+build cannot be asked for its contents.
+
+## From a test
+
+```odin
+h, _ := testui.open(&app, program, width=320, height=240, scale=2)
+defer testui.close(&h)
+_ = testui.press_key(&h, .Tab)
+
+problem := capture.take(&h, "out/list")      // both files
+img, draw_problem := capture.draw(&h)        // or only the pixels
+defer capture.image_destroy(&img)
+color, ok := capture.image_pixel(img, 21, 50) // logical position
+```
+
+Capturing changes nothing in the window. Advance time first if a transition is
+running.
+
+Structure and pixels answer different questions. In
+[`capture_test.odin`](capture_test.odin) a list has focus, and the tree says so,
+but its rows cover the outline. A focus assertion passes; only the pixel check
+fails.
+
+## The JSON
+
+One element per line, so it can be searched and compared as text.
+
+| Field | Contents |
+| --- | --- |
+| `problem` | Why the run failed, or `null` |
+| `renderer`, `platform`, `fonts`, `viewport`, `scale` | What drew the image |
+| `frame` | Description and paint revision, the application's clock, and whether motion or a wake was still pending |
+| `focus` | The focused `node` and `semantic` element, and whether focus is shown |
+| `nodes` | What layout and paint retain, in tree order: `key`, `bounds`, `clip`, `drawn`, `paint`, state, and the `source` line that described it |
+| `semantics` | What assistive technology sees: `role`, `name`, `value`, `enabled`, `states`, `actions`, and the `node` it belongs to |
+| `paint` | Every drawing command in order, with its colors |
+
+`nodes` and `semantics` are separate trees: a decoration has no semantics, and an
+item scrolled out of a virtual list has no node. Rectangles are
+`[x, y, width, height]` in logical pixels. `drawn` is where an element paints
+after clipping. Something later may still cover it: a `paint` command with a
+higher `index` is on top. Ids are for joining the lists and change between
+versions; use `key` to name an element.
+
+## What it needs, and what it does not cover
+
+The image comes from the SDL_GPU renderer `ui.run` uses, on a target of its own.
+It needs a graphics driver: Metal, Direct3D 12 or Vulkan. Linux needs no display
+server, and Mesa's software Vulkan driver works (`mesa-vulkan-drivers` on
+Ubuntu). Images from different drivers can differ by small amounts, so compare
+against an image from the same machine, or check chosen pixels.
+
+Only the bundled fonts are loaded, so scripts they lack show missing glyphs where
+a window would use a system font. Check these in a real window: the title bar and
+native menus, system fonts, color management, input methods, resizing, frame
+timing, and the native accessibility bridge.

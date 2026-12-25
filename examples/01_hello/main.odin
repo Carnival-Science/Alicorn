@@ -1,6 +1,7 @@
 package main
 
 import "core:fmt"
+import "alicorn:testui/capture"
 import ui "alicorn:ui"
 
 // Application state is ordinary Odin data.
@@ -21,6 +22,9 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 
 main :: proc() {
 	app := App{}
+	// "--capture out/hello" draws the app to a PNG and describes it in JSON,
+	// without a window, when built with -define:ALICORN_CAPTURE=true.
+	if capture.command_line(&app, render) { return }
 	// ui.run supplies the native window and render loop.
 	ui.run(&app, render, title="Alicorn starter", width=720, height=480)
 }

@@ -41,6 +41,9 @@ esac
 ODIN=$(alicorn_resolve_odin "$ODIN_ARG")
 ACCESSKIT_LINK_FLAGS=$(alicorn_accesskit_linker_flags)
 EXECUTABLE=$OUT_DIR/$EXAMPLE
+# --capture draws the example to a file instead of opening a window.
+CAPTURE=no
+for argument in "$@"; do if [ "$argument" = --capture ]; then CAPTURE=yes; fi; done
 
 cd "$REPO_ROOT"
 mkdir -p "$OUT_DIR"
@@ -55,6 +58,7 @@ build_example() {
 			set -- "$@" "-collection:alikit=$ALIKIT_ROOT"
 			;;
 	esac
+	if [ "$CAPTURE" = yes ]; then set -- "$@" -define:ALICORN_CAPTURE=true; fi
 	alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 		build "examples/$EXAMPLE" "-collection:alicorn=$REPO_ROOT" "-out:$EXECUTABLE" "$@"
 }
