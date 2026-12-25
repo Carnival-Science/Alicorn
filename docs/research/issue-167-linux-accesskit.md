@@ -117,7 +117,7 @@ as Windows/macOS.
 | Modal boundaries | PASS (automated) | On `20_responsive_overlays`, AT-SPI click on `Actions` opens a `menu` with `Remove from queue…`; clicking it opens a `dialog` named `Remove recording`. Initial focus is on `Cancel`; an AT-SPI `grabFocus` on the background `Actions` button did not steal focus, and clicking `Cancel` closed the dialog. Physical focus-ring review remains manual. |
 | Virtualized collections | PASS for bounded export; PARTIAL for traversal | The 1,000,000-row fixture exports 48 list items (40 visible + 8 horizon rows) with 49 retained semantic entities. AT-SPI Action exposes `click`, not paging; horizon items have no Component interface. AT-SPI clients cannot request paging directly through this adapter; keyboard/pointer scrolling remains the working-set mover. |
 | Screen-reader announcements | NO-GO as-is | AccessKit Unix emits `Announcement` from a node's changed/changed name only; it does not expose a separate live-region string value, and status-bar roles here have no Text/Value interface. A status whose message changes only in `value` may be silent to an AT-SPI live-region listener. |
-| Lifecycle and teardown | PASS (automated) | Adapter create/sync/focus/shutdown, late callback rejection, slot-ID non-reuse, and 43 `host/sdl3/accessibility` tests passed. |
+| Lifecycle and teardown | PASS (automated) | Adapter create/sync/focus/shutdown, late callback rejection, concurrent teardown waiting for an in-flight callback, fresh-ID slot reuse, and 44 `host/sdl3/accessibility` tests passed. |
 | AccessKit packaging | Static only on Linux | The pinned release has no SONAME, so shared Linux AccessKit linkage is rejected; the static archive links `-ldl -lpthread -lm`. |
 | Control Gallery | Blocked by an unrelated Linux chrome check | `examples/08_control_gallery` requests `window_decorations=.Integrated_Title_Bar`; the Linux SDL_GPU menu adapter accepts only `.System`, so startup fails before accessibility. The contract fixture, overlay fixture, and million-row fixture supplied the Linux evidence instead. |
 
@@ -126,9 +126,9 @@ as Windows/macOS.
 ### Automated checks
 
 - `odin test host/sdl3/accessibility` with the pinned AccessKit archive:
-  **43 tests passed**. New Linux tests cover callback registration/removal and
-  adapter lifecycle; the existing projection-builder tests now also execute on
-  Linux.
+  **44 tests passed**. Linux tests cover callback registration/removal,
+  concurrent teardown, slot reuse, and adapter lifecycle; the existing
+  projection-builder tests now also execute on Linux.
 - `tools/test.sh --odin <Odin dev-2026-12>`: **PASS (exit 0)** after installing
   the pinned wgpu-native library. It ran the AccessKit binding ABI/external
   consumer checks, foundation (779 tests), host/fonts (31), host/sdl3 (21),
