@@ -644,6 +644,15 @@ invalidate_region :: proc(rt: ^Runtime, key: string, revision: u64, reason := "e
 	if scope.cause.id != 0 { cause_end(rt, scope) }
 }
 
+// style_environment_reset restores the environment every description starts from.
+@(private)
+style_environment_reset :: proc(rt: ^Runtime) {
+	rt.style_environment = DEFAULT_STYLE_ENVIRONMENT
+	rt.style_environment.text_scale = rt.root_text_scale
+	rt.style_environment.accessibility = rt.root_accessibility_appearance
+	rt.style_environment.accessibility_set = true
+}
+
 begin_frame :: proc(rt: ^Runtime) -> (ui: UI, should_build: bool) {
 	ui = UI{runtime = rt}
 	if !rt.invalidated {
@@ -667,6 +676,7 @@ begin_frame :: proc(rt: ^Runtime) -> (ui: UI, should_build: bool) {
 	rt.invalidated = false
 	rt.frame_open = true
 	rt.description_owns_text = false
+	carry := description_begin(rt)
 	// A lighting declaration belongs to one application description. A frame
 	// that does not re-declare it keeps the last painted pixels; the marker is
 	// removed by the next paint stage.
@@ -676,12 +686,14 @@ begin_frame :: proc(rt: ^Runtime) -> (ui: UI, should_build: bool) {
 	clear(&rt.pending_scroll_focus_visuals)
 	pending_buffer_begin_description(rt)
 	described_focus_begin(rt)
-	clear(&rt.motion_intent_requests)
-	clear(&rt.motion_intent_request_indices)
-	clear(&rt.scroll_visibility_requests)
+	if !carry {
+		clear(&rt.motion_intent_requests)
+		clear(&rt.motion_intent_request_indices)
+		clear(&rt.scroll_visibility_requests)
+		clear(&rt.modal_initial_focus_requests)
+	}
 	clear(&rt.semantic_collection_touched)
 	clear(&rt.pending_interaction_scopes)
-	clear(&rt.modal_initial_focus_requests)
 	clear(&rt.seen)
 	clear(&rt.identity_scopes)
 	clear(&rt.grid_pending_scopes)
@@ -692,10 +704,7 @@ begin_frame :: proc(rt: ^Runtime) -> (ui: UI, should_build: bool) {
 	clear(&rt.identity_key_numeric)
 	clear(&rt.identity_key_kind)
 	clear(&rt.identity_key_pair)
-	rt.style_environment = DEFAULT_STYLE_ENVIRONMENT
-	rt.style_environment.text_scale = rt.root_text_scale
-	rt.style_environment.accessibility = rt.root_accessibility_appearance
-	rt.style_environment.accessibility_set = true
+	style_environment_reset(rt)
 	clear(&rt.style_scope_stack)
 	rt.pending_root = 0
 	rt.application_style_scope = {}

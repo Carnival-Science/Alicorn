@@ -181,13 +181,15 @@ Application_Drag_Proc :: alicorn.Hosted_Drag_Proc
 Application_Scroll_Capture_Proc :: alicorn.Application_Scroll_Capture_Proc
 Application_Scroll_Proc :: alicorn.Application_Scroll_Proc
 
-MAX_DESCRIPTIONS_PER_TURN :: 4
+MAX_DESCRIPTIONS_PER_TURN :: alicorn.DESCRIPTION_TURN_LIMIT
 
 Turn_Report :: struct {
 	input: Input_Kind,
 	key: Key,
 	key_valid: bool,
-	descriptions: int,
+	// descriptions counts every description this turn; discarded, those dropped
+	// because they delivered input. The rest were laid out.
+	descriptions, discarded: int,
 	stabilized: bool,
 	layout_pending: bool,
 	focus: alicorn.Node_ID,
@@ -664,17 +666,12 @@ set_appearance :: proc(
 
 describe_once :: proc(handle: ^Test_Handle($T)) -> bool {
 	rt := handle.runtime
-	interaction_sequence := rt.interaction_consumption_sequence
 	built := describe_pass(handle)
-	// Mirror the host's corrective description: ui.run (native and hosted) asks
-	// for one more description after a pass that consumed a widget activation or
-	// controlled-value change, so content described before the control is
-	// refreshed. The consumed event is cleared when read, so the extra pass
-	// cannot activate the control a second time.
-	if built && handle.interaction_update_policy == .Correct_After_Interaction &&
-	   rt.interaction_consumption_sequence != interaction_sequence && !rt.invalidated {
+	// A description that delivers input is followed by another, as in ui.run.
+	// Its request belongs to the cause of the input.
+	if built {
 		scope := alicorn.cause_resume(rt, handle.turn_cause)
-		alicorn.invalidate_root(rt, "corrective description after consumed interaction")
+		alicorn.description_turn_described(rt)
 		alicorn.cause_end(rt, scope)
 	}
 	return built
@@ -712,7 +709,7 @@ describe_pass :: proc(handle: ^Test_Handle($T)) -> bool {
 		alicorn.container_end(&ui)
 		if handle.render_overlays != nil { handle.render_overlays(handle.state, &ui) }
 	}
-	alicorn.end_frame(&ui)
+	_ = alicorn.end_frame(&ui)
 	handle.description_epoch += 1
 	return true
 }
@@ -786,9 +783,9 @@ run_description_passes :: proc(
 		status := Status.Ok
 		if input != .Time_Advance || handle.advance_ns == 0 {
 			status = headless_settle(window.app)
-			if handle.window != nil { handle.last_turn.descriptions = window.descriptions }
+			if handle.window != nil { handle.last_turn.descriptions, handle.last_turn.discarded = window.descriptions, window.discarded }
 		} else {
-			status = headless_advance(window.app, handle.advance_ns, &handle.last_turn.descriptions, window)
+			status = headless_advance(window.app, handle.advance_ns, &handle.last_turn, window)
 		}
 		// The application may have closed this window during the turn.
 		if !handle_sync(handle) { return status }
@@ -805,23 +802,31 @@ run_description_passes :: proc(
 			capture_turn_observation(handle, stats_before, trace_sequence_before, semantic_revision_before)
 		case .Did_Not_Stabilize:
 			handle.last_turn.message = "bounded UI turn limit reached before descriptions and retained presentation settled"
+			for unsettled in ([2]^Headless_Window{window.app.primary, window.app.child}) {
+				if unsettled == nil || !unsettled.runtime.invalidated { continue }
+				report := alicorn.description_turn_report(unsettled.runtime, context.temp_allocator)
+				handle.last_turn.message = fmt.tprintf("%s. %s", handle.last_turn.message, report)
+			}
 		case:
 			handle.last_turn.message = fmt.tprintf("the headless host stopped: %v", status)
 		}
 		return status
 	}
 	handle.last_turn.binding_pending = len(alicorn.binding_state_pending(&handle.binding_state)) > 0
-	descriptions, presentations := 0, 0
+	presentations := 0
+	discarded_before := handle.runtime.stats.descriptions_discarded
+	alicorn.description_turn_begin(handle.runtime, handle.interaction_update_policy == .Correct_After_Interaction)
+	defer _ = alicorn.description_turn_end(handle.runtime, report=false)
 	for {
 		if handle.runtime.invalidated {
-			if descriptions >= MAX_DESCRIPTIONS_PER_TURN { break }
+			if !alicorn.description_turn_next(handle.runtime) { break }
 			if alicorn.motion_clock_set_time(handle.runtime, alicorn.Motion_Time(i64(handle.now_ns))) != .Ok {
 				handle.last_turn.message = "virtual motion clock rejected the current harness timestamp"
 				return .Invalid_Time
 			}
 			if !describe_once(handle) { break }
-			descriptions += 1
 			handle.last_turn.descriptions += 1
+			handle.last_turn.discarded = int(handle.runtime.stats.descriptions_discarded-discarded_before)
 			continue
 		}
 		if alicorn.presentation_needs_frame(handle.runtime) {
@@ -842,6 +847,9 @@ run_description_passes :: proc(
 	handle.last_turn.focus = alicorn.focused_node(handle.runtime)
 	if handle.runtime.invalidated || alicorn.presentation_needs_frame(handle.runtime) {
 		handle.last_turn.message = "bounded UI turn limit reached before descriptions and retained presentation settled"
+		if handle.runtime.invalidated {
+			handle.last_turn.message = fmt.tprintf("%s. %s", handle.last_turn.message, alicorn.description_turn_report(handle.runtime, context.temp_allocator))
+		}
 		return .Did_Not_Stabilize
 	}
 	handle.last_turn.stabilized = true
@@ -1810,8 +1818,8 @@ last_turn_diagnostic :: proc(handle: ^Test_Handle($T)) -> string {
 	key_name := "none"
 	if r.key_valid { key_name = fmt.tprintf("%v", r.key) }
 	return fmt.tprintf(
-		"input=%s key=%s descriptions=%d stabilized=%v layout_pending=%v focus=%d/%d pointer_target=%d/%d revision=%d->%d cause=%d work=(reconcile:%d measure:%d/%d layout:%d paint:%d semantic:%d/%d) %s",
-		input_name, key_name, r.descriptions, r.stabilized, r.layout_pending,
+		"input=%s key=%s descriptions=%d discarded=%d stabilized=%v layout_pending=%v focus=%d/%d pointer_target=%d/%d revision=%d->%d cause=%d work=(reconcile:%d measure:%d/%d layout:%d paint:%d semantic:%d/%d) %s",
+		input_name, key_name, r.descriptions, r.discarded, r.stabilized, r.layout_pending,
 		r.focus, r.focus_semantic_id.value, r.pointer_target, r.pointer_target_semantic_id.value,
 		r.semantic_revision_before, r.semantic_revision, r.cause_id, r.work.reconcile_nodes_visited,
 		r.work.measure_nodes_examined, r.work.measure_nodes_executed, r.work.layout_nodes_visited,

@@ -642,9 +642,10 @@ text_field_ex :: proc(ui: ^UI, value: string, source := Source_Site{}, key := ""
 }
 
 // interaction_consumption_note runs whenever a description is about to return
-// input to the application.
-interaction_consumption_note :: proc(rt: ^Runtime) {
+// input to the application. owner and kind name the input in reports.
+interaction_consumption_note :: proc(rt: ^Runtime, owner: Node_ID, kind: string) {
 	if rt == nil { return }
+	if rt.frame_open { description_log_input(rt, owner, kind) }
 	rt.interaction_consumption_sequence += 1
 	description_own_text(rt)
 }
@@ -652,11 +653,12 @@ interaction_consumption_note :: proc(rt: ^Runtime) {
 consume_activation :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	if id == 0 || rt.activation_node != id || rt.activation_sequence == 0 { return false }
 	if node, ok := rt.nodes[id]; ok && node.last_consumed_activation < rt.activation_sequence {
+		if input_waits(rt) { return false }
 		node.last_consumed_activation = rt.activation_sequence
 		// Activation is an event, not retained state. Clear it globally so a
 		// later incarnation of this keyed node cannot replay the same click.
 		rt.activation_node = 0
-		interaction_consumption_note(rt)
+		interaction_consumption_note(rt, id, "activation of")
 		return true
 	}
 	return false
@@ -750,12 +752,12 @@ slider_f32 :: proc(
 	source := resolve_source(Source_Site{}, "slider_f32", loc)
 	id := emit_key(ui, .Slider, source, label=label, key=key, style=style, disabled=disabled, focusable=!disabled, text_style=DEFAULT_BUTTON_TEXT_STYLE)
 	if id == 0 { return result }
-	if node, ok := ui.runtime.nodes[id]; ok && node.control_pending {
+	if node, ok := ui.runtime.nodes[id]; ok && node.control_pending && !input_waits(ui.runtime) {
 		result.value = slider_normalize(node.control_pending_value, minimum, maximum, step)
 		result.changed = result.value != value
 		result.activated = result.changed
 		node.control_pending = false
-		if result.changed { interaction_consumption_note(ui.runtime) }
+		if result.changed { interaction_consumption_note(ui.runtime, id, "new value from") }
 	}
 	// A value outside the range is reported as a change without any input.
 	if result.changed { description_own_text(ui.runtime) }

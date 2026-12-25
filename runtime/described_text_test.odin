@@ -81,12 +81,12 @@ check_lent_text :: proc(t: ^testing.T, input_first: bool, describe: proc(ctx: ^U
 	_ = context_menu_open(&rt, Rect{0, 0, 10, 10})
 	ctx, should_build := begin_frame(&rt)
 	if !testing.expect(t, should_build) { return }
-	if input_first { interaction_consumption_note(&rt) }
+	if input_first { interaction_consumption_note(&rt, 0, "test input") }
 	describe(&ctx, text)
 	testing.expect(t, text.used > 0 && len(rt.diagnostic) == 0, rt.diagnostic)
 	if !input_first {
 		testing.expect_value(t, rt.stats.described_strings_copied, 0)
-		interaction_consumption_note(&rt)
+		interaction_consumption_note(&rt, 0, "test input")
 	}
 	for item in rt.pending {
 		expect_no_lent_strings(t, text, item.description)

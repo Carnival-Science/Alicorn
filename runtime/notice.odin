@@ -162,11 +162,12 @@ notice_dismiss_handle :: proc(rt: ^Runtime, handle: Notice_Handle) -> bool {
 // queue. Alicorn returns the app-owned Action_ID; the app performs the work.
 notice_take_action :: proc(rt: ^Runtime) -> (event: Notice_Action_Event, found: bool) {
 	if rt == nil || rt.notice_action_count <= 0 { return }
+	if rt.frame_open && input_waits(rt) { return }
 	event = rt.notice_actions[rt.notice_action_read]
 	rt.notice_actions[rt.notice_action_read] = {}
 	rt.notice_action_read = (rt.notice_action_read+1)%len(rt.notice_actions)
 	rt.notice_action_count -= 1
-	interaction_consumption_note(rt)
+	interaction_consumption_note(rt, 0, "notice action")
 	return event, true
 }
 

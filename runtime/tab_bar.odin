@@ -394,6 +394,7 @@ tab_bar :: proc(
 		offset_x = maxf(offset_x-maxf(viewport_width*0.75, opts.min_tab_width+opts.gap), 0)
 	}
 	offset_x = clampf(offset_x, 0, maxf(content_width-viewport_width, 0))
+	if left_scroll_clicked { _ = scroll_region_set_offset_x(rt, scroll.id, offset_x, "tab bar scrolled left") }
 	tab_bar_pending_scroll_set(rt, scroll.id, offset_x, content_width)
 
 	content_inset := f32(8)
@@ -660,6 +661,7 @@ tab_bar :: proc(
 		if right_scroll_clicked {
 			selection_visibility_pending = false
 			offset_x = minf(offset_x+maxf(viewport_width*0.75, opts.min_tab_width+opts.gap), maxf(content_width-viewport_width, 0))
+			_ = scroll_region_set_offset_x(rt, scroll.id, offset_x, "tab bar scrolled right")
 			tab_bar_pending_scroll_set(rt, scroll.id, offset_x, content_width)
 		}
 		tab_bar_pending_button_disabled_set(rt, left_scroll_id, offset_x <= 0)
@@ -718,7 +720,10 @@ tab_bar_pending_button_disabled_set :: proc(rt: ^Runtime, id: Node_ID, disabled:
 		pending := &rt.pending[index]
 		if pending.kind == .Description && pending.description.id == id {
 			pending.description.disabled = disabled
+			pending.description.focusable = !disabled
+			pending.description.paint_value &~= 2 // the disabled bit button_begin sets
 			if disabled {
+				pending.description.paint_value |= 2
 				pending.semantic.states = semantic_states_add(pending.semantic.states, .Disabled)
 				pending.semantic.actions -= {.Press}
 			} else {

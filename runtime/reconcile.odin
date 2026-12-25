@@ -1866,9 +1866,19 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	rt.allocation_stats = nil
 }
 
-end_frame :: proc(ui: ^UI) {
+// end_frame completes the open description: it reconciles, lays out, paints, and
+// runs ui.after_frame work. It returns false when nothing was laid out, because
+// no frame was open or because the description delivered input and was
+// discarded (see description_turn.odin). A host skips on_after_frame then.
+end_frame :: proc(ui: ^UI) -> (laid_out: bool) {
 	if !ui.runtime.frame_open {
-		return
+		return false
+	}
+	// Checked before the scope errors below: a handler that returned early left
+	// scopes open in output nobody will see.
+	if description_doomed(ui.runtime) {
+		description_discard(ui.runtime)
+		return false
 	}
 	if len(ui.runtime.style_scope_stack) != 0 {
 		append_diagnostic(ui.runtime, "unbalanced style environment scope at end_frame")
@@ -1879,10 +1889,7 @@ end_frame :: proc(ui: ^UI) {
 		clear(&ui.runtime.adaptive_description_scopes)
 	}
 	font_rejections_trace(ui.runtime)
-	ui.runtime.style_environment = DEFAULT_STYLE_ENVIRONMENT
-	ui.runtime.style_environment.text_scale = ui.runtime.root_text_scale
-	ui.runtime.style_environment.accessibility = ui.runtime.root_accessibility_appearance
-	ui.runtime.style_environment.accessibility_set = true
+	style_environment_reset(ui.runtime)
 	if len(ui.runtime.stack) != 0 || len(ui.runtime.identity_stack) != 0 {
 		append_diagnostic(ui.runtime, "unbalanced container or identity scope at end_frame")
 		clear(&ui.runtime.stack)
@@ -1902,6 +1909,8 @@ end_frame :: proc(ui: ^UI) {
 	if ui.runtime.context_menu.open && !ui.runtime.context_menu.described {
 		context_menu_close_internal(ui.runtime, false)
 	}
+	// Overlays described above can deliver input too.
+	if description_doomed(ui.runtime) { description_discard(ui.runtime); return false }
 	reconcile(ui.runtime)
 	for source_id in ui.runtime.drag_preview_modes {
 		node, found := ui.runtime.nodes[source_id]
@@ -1918,13 +1927,13 @@ end_frame :: proc(ui: ^UI) {
 	// A controlled-field submit belongs to the next application description.
 	// If its node was omitted or reused without being called, expire it here.
 	for id, &state in ui.runtime.controlled_text_fields {
-		if state.submit_pending {
+		if state.submit_pending && !ui.runtime.description_turn.withheld {
 			state.submit_pending = false
 		}
 	}
 	// An unconsumed activation expires with this application description. This
 	// also covers controls that disappeared before their event could be read.
-	ui.runtime.activation_node = 0
+	if !ui.runtime.description_turn.withheld { ui.runtime.activation_node = 0 }
 	if ui.runtime.context_menu.dismissed {
 		if node, ok := ui.runtime.nodes[ui.runtime.context_menu.overlay]; !ok || !node_is_presentation_active(ui.runtime, ui.runtime.context_menu.overlay) {
 			ui.runtime.context_menu.dismissed = false
@@ -1942,9 +1951,11 @@ end_frame :: proc(ui: ^UI) {
 	// Edits from here on are answered by the next description.
 	ui.runtime.text_history.described += 1
 	interaction_scopes_publish(ui.runtime)
-	interaction_after_frame_dispatch(ui.runtime)
+	callbacks_ran := interaction_after_frame_dispatch(ui.runtime)
 	described_focus_settle(ui.runtime)
 	modal_focus_settled(ui.runtime)
 	hard_error_frame_completed(ui.runtime)
 	perf_finish_description(ui.runtime)
+	description_complete(ui.runtime, callbacks_ran)
+	return true
 }

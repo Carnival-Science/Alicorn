@@ -256,6 +256,7 @@ layout_percent_width_resolve :: proc(ui: ^UI, fraction: f32, loc := #caller_loca
 
 @(private)
 report_repeated_identity :: proc(rt: ^Runtime, id: Node_ID, first, duplicate: Identity_Declaration, explicit_key: bool, scope := false, collision := false) {
+	if description_doomed(rt) { return }
 	title := "Repeated widget identity"
 	cause := "Two widgets were created from the same call site under the same identity parent without unique keys."
 	suggestion := "Add key=item.id to the repeated widget, or wrap each repeated component in a unique ui.key_scope(ctx, item.id)."

@@ -1,6 +1,7 @@
 package alicorn_sdl_gpu
 
 import "core:fmt"
+import "core:strings"
 import "core:testing"
 import alicorn "../../runtime"
 
@@ -412,4 +413,36 @@ test_native_host_presents_virtualized_scroll_restore_after_one_correction :: pro
 	testing.expect(t, result.stable && result.passes == 1 && state.first == 5 &&
 		alicorn.scroll_region_state(&rt, state.owner).offset_y == 100,
 		"repeating a completed token must not restore over a later user scroll")
+}
+
+@(test)
+test_native_host_explains_an_interface_that_never_settles_once :: proc(t: ^testing.T) {
+	Sink :: struct { count: int, first_reason: bool }
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&rt)
+	sink: Sink
+	alicorn.hard_error_set_sink(&rt, &sink, proc(data: rawptr, text: string) {
+		sink := cast(^Sink)data
+		sink.count += 1
+		sink.first_reason = strings.contains(text, "did not settle") &&
+			strings.contains(text, "stabilization test persistent invalidation")
+	})
+	state := Description_Stabilization_Test_State{invalidate_always=true}
+	application := Application{state=rawptr(&state), build=description_stabilization_test_build}
+	metrics := Window_Metrics{logical_width=320, logical_height=200, display_scale=1}
+	timing: Native_Host_Timing
+
+	alicorn.invalidate_root(&rt, "never settles")
+	for _ in 0..<5 { _ = native_application_build_until_stable(&application, &rt, &metrics, &timing) }
+	testing.expect_value(t, sink.count, 1)
+	testing.expect(t, sink.first_reason, "the report names what kept asking")
+
+	// Settling ends the episode, so a later one is reported again.
+	state.invalidate_always = false
+	_ = native_application_build_until_stable(&application, &rt, &metrics, &timing)
+	testing.expect_value(t, sink.count, 1)
+	state.invalidate_always = true
+	alicorn.invalidate_root(&rt, "never settles again")
+	_ = native_application_build_until_stable(&application, &rt, &metrics, &timing)
+	testing.expect_value(t, sink.count, 2)
 }

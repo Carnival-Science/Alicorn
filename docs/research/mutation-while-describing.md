@@ -2,9 +2,10 @@
 
 Investigated 2026-12-24 against `ef0eda26`. **Detach** has since shipped
 ([#323](https://github.com/Carnival-Science/Alicorn/issues/323), [result
-below](#detach-as-shipped)). **Discard** is a prototype
-([#324](https://github.com/Carnival-Science/Alicorn/issues/324)), since
-[rebuilt and tested further](#discard-second-prototype). "Today" in this
+below](#detach-as-shipped)). **Discard** has shipped too
+([#324](https://github.com/Carnival-Science/Alicorn/issues/324), [result
+below](#discard-as-shipped)), after a [second
+prototype](#discard-second-prototype). "Today" in this
 record means before either. The
 [prototype patch](mutation-while-describing/prototype.patch) and the
 [hazard program](mutation-while-describing/hazards_test.odin) are kept beside
@@ -149,10 +150,9 @@ Those need discard.
 
 ## Discard, second prototype
 
-Built on `7a6bd12e` and rebased onto `79b185b5`, after the program API. The
-[patch](mutation-while-describing/discard.patch) adds about 100 lines and the
-[hazard tests](mutation-while-describing/discard_hazards_test.odin) ran with it
-on and off. It is not merged.
+Built on `7a6bd12e` and rebased onto `79b185b5`, after the program API. It added
+about 100 lines. The shipped version replaced the patch and its hazard tests; both
+are in the history at `ec37dacd`.
 
 **It fixes #324.** A `return` from nested helpers keeps scroll position, focus
 and typed text. Forgetting `ui.row_end` on that path is no longer an error,
@@ -236,6 +236,93 @@ not run against the program API, with or without this change.
 - The Runtime has to know the policy. The native host, the hosted runtime and
   `testui` each repeat the corrective step today; it could move into `end_frame`.
 - `.Explicit` hosts see no change.
+
+## Discard, as shipped
+
+Built on `87eabe51`. [Architecture](../architecture.md#a-description-that-delivered-input-is-discarded)
+describes the behaviour. This section records what changed from the prototype and
+what was checked.
+
+**One-shot values.** The prototype left `if app.focus_search {
+ui.initial_focus(ctx); app.focus_search = false }` as the author's problem. It is
+ordinary code, so the question became which requests can be lost at all. On
+`master` a description that consumed input was always followed by another before
+anything was presented, so output described once never reached the screen there
+either. Only a request that `end_frame` acts on can be lost: `after_frame`,
+`motion` and `initial_focus`. All three are now carried.
+
+**The limit no longer keeps a partial description.** The prototype gave up after
+eight discards and laid out the ninth, partial or not. Now input waits for that one
+description, so it is complete, and then delivery continues. With 1, 3, 7, 8, 9, 20
+and 70 queued events, every event arrives once and in order, no partial tree is
+laid out, and the scroll position holds. Up to 20 settle in one turn.
+
+**`on_after_frame` follows the same rule as `ui.after_frame`:** one more
+description if it ran after a discard.
+
+**One loop.** The native host, the hosted runtime and `testui` had three copies of
+the turn. They share `runtime/description_turn.odin`, which also writes the report
+for an interface that never settles.
+
+**Another tab bar bug.** A scroll button that was disabled and became enabled in
+the same description stayed unfocusable. The corrective description used to hide
+it.
+
+**Tests.** `testui/discard_test.odin` has seven tests, on the hosted runtime.
+Removing any one of ten parts of the implementation fails at least one of them:
+carrying focus, callbacks or motion; running a carried callback once; confirming
+after either kind of deferred work; keeping an activation that waits; discarding at
+all; delivery order; and withholding input.
+
+**Real windows.** [One program](mutation-while-describing/live_window/main.odin)
+opened a window and fed itself SDL events. It typed, scrolled by wheel, deleted a
+row and returned, opened a dialog with one-shot focus, closed it, scrolled the tab
+strip and switched documents with an early return. Every check passes on the
+SDL_GPU and the SDL3/WebGPU hosts on macOS. On `master` two fail: both early
+returns laid out a partial frame, and switching documents lost the scroll position
+(48 to 0).
+
+**Three versions.** [The same source](mutation-while-describing/version_bench/main.odin)
+built against v0.2.7, `87eabe51` and this change, using only calls that all three
+have. A list of 1,000 rows, `-o:speed`, Apple silicon, 200 inputs, three
+interleaved runs; the range is of the three medians:
+
+| Input | | v0.2.7 | `87eabe51` | #324 |
+| --- | --- | --- | --- | --- |
+| Click in a row | descriptions | 3 | 3 | 3 |
+| | nodes reconciled | 9,006 | 9,006 | 6,004 |
+| | time | 17.9 ms | 17.8 to 18.3 ms | 17.6 to 17.8 ms |
+| Type in a field | descriptions | 2 | 2 | 2 |
+| | nodes reconciled | 6,008 | 6,008 | 3,004 |
+| | time | 2.2 to 2.5 ms | 2.2 ms | 1.8 to 2.1 ms |
+| Move a slider | descriptions | 2 | 2 | 2 |
+| | nodes reconciled | 6,006 | 6,006 | 3,003 |
+| | time | 2.0 ms | 2.0 to 2.1 ms | 1.7 to 1.9 ms |
+| Delete, then return | scroll position | 72 to 0 | 72 to 0 | 72 to 72 |
+| 100 idle ticks | descriptions | 0 | 0 | 0 |
+
+**Scratchpad**, the largest application, calls `ui.after_frame` in every
+description, so it pays for the confirming one. Per interaction, in descriptions,
+of which discarded:
+
+| Interaction | Before | After |
+| --- | --- | --- |
+| Type in the editor; type in Quick Open | 1 | 1 |
+| Open Quick Open; open or close Settings | 2 | 2 |
+| Open a document from Quick Open | 4 | 4 to 5, 1 discarded |
+| Close a document | 3 | 4, 1 discarded |
+| Next tab, by command | 3 | 3 |
+| Click a tab | 2 | 2.5, 0.5 discarded |
+| Change Settings page | 1.5 | 2.25, 0.75 discarded |
+| Open, use and close a second window | 3 | 3 |
+
+It settles to idle afterwards. Opening a document used to run into the limit of
+four every time in one title bar layout (6 of 6); now it never does. Its suite
+passes in both layouts.
+
+**Not covered.** Nothing ran on Windows or Linux before
+the push. The window program feeds SDL
+events to itself; nobody used a mouse. No assistive technology was tried.
 
 ## The documentation (#325)
 
@@ -322,6 +409,8 @@ still to keep the old state alive until the next description.
 
 ## Proposal
 
+Steps 1 and 2 are done.
+
 1. **Detach, as a bug fix.** It removes the invalid read under every policy and
    changes no behaviour. Add the form and list cases as `testui` regressions.
 2. **Discard, under `.Correct_After_Interaction`,** as in the
@@ -338,8 +427,8 @@ description that delivered its input, in a way the rules above do not cover.
 
 ## Limits of this investigation
 
-Everything ran headless on one Mac. No native smoke was run with discard, and it
-was compared with `7a6bd12e`, not v0.2.7. No test covers a horizontal
+These are the limits of the prototypes; [as shipped](#discard-as-shipped) lists
+its own. Everything ran headless on one Mac. No test covers a horizontal
 visibility request made in a handler; only the tab bar makes them, and it asks again.
 AddressSanitizer did not flag Alicorn's own reads; overwriting freed bytes did.
 Detach copies the string fields of a description and its semantics. Other borrowed

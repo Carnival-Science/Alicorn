@@ -47,8 +47,11 @@ run_native_window_build :: proc(
 	if bridge.config.render_overlays != nil {
 		bridge.config.render_overlays(bridge.config.state, &ctx, width, height, dpi)
 	}
-	alicorn.end_frame(&ctx)
-	if bridge.config.on_after_frame != nil { bridge.config.on_after_frame(bridge.config.state, rt) }
+	laid_out := alicorn.end_frame(&ctx)
+	if laid_out && bridge.config.on_after_frame != nil {
+		bridge.config.on_after_frame(bridge.config.state, rt)
+		alicorn.description_hook_end(rt)
+	}
 	return root
 }
 
@@ -438,9 +441,12 @@ run_application :: proc(
 		ctx, should_build := alicorn.begin_frame(rt)
 		if !should_build { return 0 }
 		root := alicorn.run_describe(cast(^Hosted_Run_State(T))data, &ctx)
-		alicorn.end_frame(&ctx)
+		laid_out := alicorn.end_frame(&ctx)
 		state := cast(^Hosted_Run_State(T))data
-		if state.on_after_frame != nil { state.on_after_frame(state.app, Application_Context(rt)) }
+		if laid_out && state.on_after_frame != nil {
+			state.on_after_frame(state.app, Application_Context(rt))
+			alicorn.description_hook_end(rt)
+		}
 		return root
 	}
 	initialize :: proc(data: rawptr, rt: ^alicorn.Runtime) {

@@ -45,8 +45,8 @@ creation and before the first description, so it can install application fonts.
 
 `Hosted_Runtime_Config.on_after_frame` runs after `end_frame` of the same
 description pass and before the host presents that frame:
-`describe -> end_frame -> after_frame -> present`. It runs on every described
-frame, including the last one before an idle period, and does not depend on
+`describe -> end_frame -> after_frame -> present`. It runs on every frame that is
+laid out, including the last one before an idle period, and does not depend on
 another frame being scheduled. Use it for post-layout work such as focus or
 scroll restoration. If it changes retained layout or paint state, it must call
 `invalidate_root`; the bounded stabilization loop then runs another description
@@ -388,8 +388,8 @@ host root, and `render_overlays` is described as a top-level layer after that
 root closes. Only a hosted runtime configured directly, as above, and
 `native/sdl_gpu` own their root. Both `ui.run` entry points default `interaction_update_policy` to
 `.Correct_After_Interaction`; pass `.Explicit` to keep host-driven invalidation
-only. The hosted description loop mirrors the native bounded stabilization pass
-limit (four descriptions). The browser host publishes ticks and scheduled wakes,
+only. Both hosts run the same [bounded description
+turn](architecture.md#a-description-that-delivered-input-is-discarded). The browser host publishes ticks and scheduled wakes,
 records the interaction policy, and has no file-drop or synchronous clipboard
 event; its `UI_Host_Services.clipboard` remains asynchronous.
 
@@ -849,7 +849,7 @@ description (so an application-owned root is re-laid out at the live size), and
 reports pending presentation. It deliberately does **not** dispatch `on_tick` or
 application-scheduled wakes: those are host-loop turns, and running arbitrary
 application work from inside a platform modal loop is not part of the contract.
-`on_after_frame` still runs for each description it completes, because that
+`on_after_frame` still runs for each description it lays out, because that
 callback belongs to the description pass.
 
 Hosts that own a device must also retire submissions while the modal loop holds

@@ -271,6 +271,61 @@ to their Alicorn runtime. The application still owns dispatch and behavior;
 menus, shortcuts, direct controls, and palettes can share the same `Action_ID`
 without introducing a global command registry or reactive state system.
 
+### A description that delivered input is discarded
+
+Controls answer where they are called, so input arrives in the middle of a
+description. What was described before it is already out of date, and the handler
+may have returned early or deleted what the rest would show. Under
+`.Correct_After_Interaction`, `end_frame` therefore drops that description before
+reconciliation, and the host describes again from the updated state. The dropped
+output never reaches retained identity, layout, paint, accessibility or
+`on_after_frame`. Repeated keys and unclosed scopes in it are not errors either,
+because the next description reports real ones.
+
+Input is consumed when it is read, so it is never delivered twice. Changes to
+retained state happen at once and stay: moving focus, setting a scroll offset, the
+clipboard, opening a window. Requests that wait for a finished description are
+carried to the next one, because the application may already have cleared the flag
+that made them:
+
+| Request | Carried |
+| --- | --- |
+| `ui.after_frame` | Runs once, after the description that is laid out. Registering it again does not run it twice |
+| `ui.motion` | Kept, unless its owner is no longer described or has a newer request |
+| `ui.initial_focus` | Kept; a control named by the next description comes first |
+| Scrolling into view, `restore` | Kept in retained state |
+
+Everything else a description says is output, and the next one says it again.
+
+Work after layout may change application state without asking for an update. The
+description that used to show such a change is the one now dropped, so when
+`ui.after_frame` or `on_after_frame` ran after a discard, the host describes once
+more.
+
+**Limits.** `runtime/description_turn.odin` holds one loop that every host shares.
+It lays out at most `DESCRIPTION_TURN_LIMIT` (4) descriptions before the host does
+other work. Discards do not count, since each consumed input and input is finite.
+When `DESCRIPTION_DISCARD_LIMIT` (8) were dropped in a row, input that is ready
+waits for one description, which is then complete, and delivery continues. That
+keeps a window drawing while a long queue empties. A partial description is never
+laid out, and neither number changes what an application sees.
+
+An application that asks for another description every time runs into the first
+limit. Development builds then print one report, until the interface settles
+again:
+
+```text
+[alicorn] interface did not settle (native window)
+The app asked for another description after each of 4 complete ones, so Alicorn stopped. It continues on the next frame.
+Started by: activation of "Start" (app.odin:41)
+  1. discarded, because it delivered input: activation of "Start" (app.odin:41)
+  2. complete; the ui.after_frame callback scheduled at app.odin:52 asked again: measured the panel
+  ...
+```
+
+`.Explicit` hosts, and custom hosts that call `begin_frame` and `end_frame`
+themselves, do not discard. They lay out the description that delivered input.
+
 ## Backend-neutral semantics and bounded collections
 
 Semantic entities are retained independently from visual nodes; they are not a

@@ -157,7 +157,11 @@ modal_focus_reconcile :: proc(rt: ^Runtime, lineage: []Node_ID, candidates: []Fo
 			entry.initial_passes = 0
 		} else {
 			target: Node_ID
-			for request in rt.modal_initial_focus_requests {
+			// Nominations carried over from a discarded description come after
+			// those the current one made.
+			count := len(rt.modal_initial_focus_requests)
+			for index in 0..<count {
+				request := rt.modal_initial_focus_requests[(index+rt.description_turn.carried_focus)%count]
 				if !node_is_in_modal_overlay(rt, request, entry.overlay) { continue }
 				target = modal_focus_first_in(rt, request)
 				if target != 0 { break }

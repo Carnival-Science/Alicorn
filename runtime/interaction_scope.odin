@@ -52,6 +52,7 @@ interaction_event_next :: proc(rt: ^Runtime, owner: Node_ID) -> (event: Interact
 	for index in 0..<len(rt.interaction_events) {
 		record := rt.interaction_events[index]
 		if record.owner != owner || record.deferred_for_pointer_capture { continue }
+		if input_waits(rt) { return }
 		event = record.event
 		rt.interaction_current_event_owner = owner
 		rt.interaction_current_event = event
@@ -62,7 +63,7 @@ interaction_event_next :: proc(rt: ^Runtime, owner: Node_ID) -> (event: Interact
 		}
 		_ = pop(&rt.interaction_events)
 		found = true
-		interaction_consumption_note(rt)
+		interaction_consumption_note(rt, owner, "key or pointer event for")
 		if len(rt.interaction_events) > 0 {
 			invalidate_root(rt, "pending scoped interaction input")
 		}
@@ -90,12 +91,13 @@ interaction_semantic_action_next :: proc(rt: ^Runtime, owner: Node_ID) -> (reque
 			index += 1
 			continue
 		}
+		if input_waits(rt) { return }
 		ordered_remove(&rt.interaction_semantic_actions, index)
 		if record.request.action not_in accepted {
 			record_trace(rt, .Action, owner, "scoped semantic action dropped: the owner no longer accepts it")
 			continue
 		}
-		interaction_consumption_note(rt)
+		interaction_consumption_note(rt, owner, "assistive action on")
 		if len(rt.interaction_semantic_actions) > 0 {
 			invalidate_root(rt, "pending scoped semantic action")
 		}
@@ -358,9 +360,19 @@ interaction_after_frame_register :: proc(
 	rt: ^Runtime,
 	state: rawptr,
 	callback: Interaction_After_Frame_Proc,
+	loc := #caller_location,
 ) -> bool {
 	if rt == nil || callback == nil { return false }
-	append(&rt.interaction_after_frame, Retained_After_Frame_Callback{state, callback})
+	source := Source_Site{loc.file_path, int(loc.line), int(loc.column), "after frame"}
+	// A request carried over from a discarded description is the same request
+	// when the next description makes it again.
+	for &carried in rt.interaction_after_frame[:min(rt.description_turn.carried_callbacks, len(rt.interaction_after_frame))] {
+		if !carried.repeated && carried.state == state && carried.callback == callback {
+			carried.repeated = true
+			return true
+		}
+	}
+	append(&rt.interaction_after_frame, Retained_After_Frame_Callback{state=state, callback=callback, source=source})
 	return true
 }
 
@@ -654,14 +666,20 @@ interaction_scopes_publish :: proc(rt: ^Runtime) {
 }
 
 @(private)
-interaction_after_frame_dispatch :: proc(rt: ^Runtime) {
-	if rt == nil { return }
+interaction_after_frame_dispatch :: proc(rt: ^Runtime) -> (ran: bool) {
+	if rt == nil { return false }
+	rt.description_turn.carried_callbacks = 0
 	callbacks := rt.interaction_after_frame
 	rt.interaction_after_frame = rt.dispatching_after_frame
 	rt.dispatching_after_frame = callbacks
 	clear(&rt.interaction_after_frame)
 	for callback in rt.dispatching_after_frame {
-		if callback.callback != nil { callback.callback(callback.state, rt) }
+		if callback.callback == nil { continue }
+		invalidated := rt.invalidated
+		callback.callback(callback.state, rt)
+		if rt.invalidated && !invalidated { description_log_callback(rt, callback.source) }
+		ran = true
 	}
 	clear(&rt.dispatching_after_frame)
+	return ran
 }

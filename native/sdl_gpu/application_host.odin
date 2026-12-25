@@ -9,7 +9,7 @@ import sdl_host "alicorn:host/sdl3/input"
 import "vendor:sdl3"
 import host_bindings "alicorn:host/bindings"
 
-NATIVE_DESCRIPTION_STABILIZATION_LIMIT :: 4
+NATIVE_DESCRIPTION_STABILIZATION_LIMIT :: alicorn.DESCRIPTION_TURN_LIMIT
 
 // Host presentation can be requested by app content, native chrome, DevTools,
 // or the inspector. Keep this decision explicit so host-only wake paths can
@@ -41,8 +41,8 @@ native_application_build_until_stable :: proc(
 	host_label := "native window",
 ) -> Native_Description_Stabilization {
 	result := Native_Description_Stabilization{}
-	for rt.invalidated && (!stop_on_hard_error || !rt.hard_error) && result.passes < NATIVE_DESCRIPTION_STABILIZATION_LIMIT {
-		interaction_sequence := rt.interaction_consumption_sequence
+	alicorn.description_turn_begin(rt, application.interaction_update_policy == .Correct_After_Interaction)
+	for (!stop_on_hard_error || !rt.hard_error) && alicorn.description_turn_next(rt) {
 		_ = alicorn.runtime_set_display_scale(rt, metrics.display_scale)
 		// Intent-based motion resolves targets from the same monotonic domain as
 		// native presentation sampling. Inject it before every application
@@ -53,13 +53,11 @@ native_application_build_until_stable :: proc(
 		build_ns := u64(time.duration_nanoseconds(time.since(build_start)))
 		native_timing_accumulate(&timing.application_build_ns, &timing.application_build_max_ns, build_ns)
 		native_timing_add_build(timing, build_ns)
-		result.passes += 1
-		if application.interaction_update_policy == .Correct_After_Interaction &&
-		   rt.interaction_consumption_sequence != interaction_sequence && !rt.invalidated {
-			alicorn.invalidate_root(rt, "corrective description after consumed interaction")
-		}
+		alicorn.description_turn_described(rt)
 	}
-	result.stable = !rt.invalidated || (stop_on_hard_error && rt.hard_error)
+	result.passes = rt.description_turn.described
+	settled := alicorn.description_turn_end(rt, host_label)
+	result.stable = settled || (stop_on_hard_error && rt.hard_error)
 	// Hard authoring errors reach ordinary development output here, without the
 	// inspector: once per distinct message per error episode (#301).
 	alicorn.hard_error_flush(rt, host_label)

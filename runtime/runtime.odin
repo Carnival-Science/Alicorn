@@ -2265,6 +2265,10 @@ Frame_Stats :: struct {
 	// described_focus_corrections counts descriptions requested because the
 	// Runtime moved focus after the application read it. limit_hits counts
 	// times it gave up because each description moved focus again.
+	// descriptions_discarded counts descriptions dropped because they delivered
+	// input; description_turn_limit_hits counts turns that did not settle.
+	descriptions_discarded: u64,
+	description_turn_limit_hits: u64,
 	described_focus_corrections: u64,
 	described_focus_limit_hits: u64,
 	accessibility_activation_wakes: u64,
@@ -2350,6 +2354,8 @@ Interaction_Semantic_Action_Record :: struct {
 Retained_After_Frame_Callback :: struct {
 	state: rawptr,
 	callback: Interaction_After_Frame_Proc,
+	repeated: bool, // registered again after its description was discarded
+	source: Source_Site,
 }
 
 Runtime :: struct {
@@ -2421,6 +2427,7 @@ Runtime :: struct {
 	interaction_scope_cancel_handled_by_scope: bool,
 	// The held Escape press already ended an interaction; its repeats go nowhere.
 	escape_press_resolved: bool,
+	description_turn: Description_Turn, // see description_turn.odin
 	interaction_after_frame: [dynamic]Retained_After_Frame_Callback,
 	dispatching_after_frame: [dynamic]Retained_After_Frame_Callback,
 	measure_states: map[Node_ID]Measure_State,

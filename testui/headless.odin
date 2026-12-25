@@ -61,8 +61,10 @@ Headless_Window :: struct {
 	composition_owner: alicorn.Node_ID,
 	next_wake_ns:      u64,
 	description_epoch: u64,
-	// descriptions is this turn's count.
+	// descriptions is this turn's count, and discarded how many of them
+	// delivered input.
 	descriptions: int,
+	discarded:    int,
 	hard_errors:  strings.Builder,
 }
 
@@ -141,6 +143,8 @@ headless_app_destroy :: proc(app: ^Headless_App) {
 @(private="file")
 headless_hard_error :: proc(data: rawptr, text: string) {
 	window := cast(^Headless_Window)data
+	// Not an authoring error. The turn reports it as Did_Not_Stabilize.
+	if strings.has_prefix(text, "[alicorn] interface did not settle") { return }
 	rest := text
 	for line in strings.split_lines_iterator(&rest) {
 		if strings.has_prefix(line, "[alicorn] hard authoring error") { continue }
@@ -354,15 +358,16 @@ headless_describe_once :: proc(window: ^Headless_Window) {
 // not pass, so only work that is already due runs.
 @(private)
 headless_settle :: proc(app: ^Headless_App) -> Status {
-	if app.primary != nil { app.primary.descriptions = 0 }
-	if app.child != nil { app.child.descriptions = 0 }
+	if app.primary != nil { app.primary.descriptions, app.primary.discarded = 0, 0 }
+	if app.child != nil { app.child.descriptions, app.child.discarded = 0, 0 }
 	for _ in 0..<HEADLESS_LOOP_LIMIT {
 		if status := headless_create_pending_window(app); status != .Ok { return status }
 		if app.close_child { headless_close_child(app) }
 		busy := false
 		for window in ([2]^Headless_Window{app.primary, app.child}) {
 			if window == nil { continue }
-			if window.runtime.invalidated && window.descriptions >= MAX_DESCRIPTIONS_PER_TURN { return .Did_Not_Stabilize }
+			if window.runtime.invalidated && window.descriptions-window.discarded >= MAX_DESCRIPTIONS_PER_TURN { return .Did_Not_Stabilize }
+			discarded := window.runtime.stats.descriptions_discarded
 			result := alicorn.hosted_runtime_step(&window.hosted, app.now_ns)
 			#partial switch result.status {
 			case .Ok:
@@ -370,6 +375,7 @@ headless_settle :: proc(app: ^Headless_App) -> Status {
 			case: return .Invalid_Time
 			}
 			window.descriptions += int(result.description_passes)
+			window.discarded += int(window.runtime.stats.descriptions_discarded-discarded)
 			window.description_epoch += u64(result.description_passes)
 			window.next_wake_ns = result.next_wake_ns
 			busy ||= window.runtime.invalidated || alicorn.presentation_needs_frame(window.runtime) ||
@@ -388,7 +394,7 @@ headless_settle :: proc(app: ^Headless_App) -> Status {
 // headless_advance lets time pass as a host does: it wakes at each deadline in
 // turn, so a timer that starts another one runs both at the right times.
 @(private)
-headless_advance :: proc(app: ^Headless_App, delta_ns: u64, descriptions: ^int, window: ^Headless_Window) -> Status {
+headless_advance :: proc(app: ^Headless_App, delta_ns: u64, turn: ^Turn_Report, window: ^Headless_Window) -> Status {
 	target := app.now_ns+delta_ns
 	for !app.exited {
 		next := target
@@ -406,7 +412,10 @@ headless_advance :: proc(app: ^Headless_App, delta_ns: u64, descriptions: ^int, 
 			}
 		}
 		status := headless_settle(app)
-		if app.primary == window || app.child == window { descriptions^ += window.descriptions }
+		if app.primary == window || app.child == window {
+			turn.descriptions += window.descriptions
+			turn.discarded += window.discarded
+		}
 		if status != .Ok { return status }
 		if app.now_ns == target { break }
 	}

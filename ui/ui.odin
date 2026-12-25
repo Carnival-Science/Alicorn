@@ -1207,9 +1207,9 @@ pointer_capture_release :: proc(ctx: ^UI, owner: Node_ID) -> bool {
 // after_frame schedules a one-shot callback after the next description has
 // reconciled and laid out. Use it for interaction state that depends on the
 // finalized tree, such as restoring focus after dismissing a modal.
-after_frame :: proc(ctx: ^UI, state: rawptr, callback: Interaction_After_Frame_Proc) -> bool {
+after_frame :: proc(ctx: ^UI, state: rawptr, callback: Interaction_After_Frame_Proc, loc := #caller_location) -> bool {
 	return ctx != nil && ctx.runtime != nil &&
-		alicorn.interaction_after_frame_register(ctx.runtime, state, callback)
+		alicorn.interaction_after_frame_register(ctx.runtime, state, callback, loc)
 }
 
 // wake is the host's thread-safe event request. It does not publish or

@@ -737,7 +737,10 @@ if event, found := ui.interaction_event_next(ctx, canvas); found && event.kind =
 ```
 
 `ui.after_frame` schedules a one-shot callback after the next completed
-description has reconciled and laid out. Keep its callback state alive until it
+description has reconciled and laid out. It is safe to call from a button handler:
+a description that delivered input is
+[described again before layout](architecture.md#a-description-that-delivered-input-is-discarded),
+and the request is kept until then. Keep its callback state alive until it
 runs. `ui.run` also accepts optional typed `on_key`, `on_text_change`, and
 `on_pointer` callbacks for application-specific input; scoped components do
 not require those callbacks. Use the lower-level `host.Run` loop when custom
@@ -746,7 +749,7 @@ event ordering or native services are needed.
 `ui.run`, `ui/webgpu.run`, and the browser `run` also accept `on_after_frame`,
 a per-frame hook that runs after `end_frame` of the same description and before
 presentation. Unlike `ui.after_frame`, it is not one-shot: it runs on every
-described frame, including the last one before idle, and may invalidate the
+frame that is laid out, including the last one before idle, and may invalidate the
 Runtime to request a same-step corrective description. `ui.run`,
 `ui/webgpu.run`, the browser `run` and `testui.open` share one root contract: the
 host opens a column root, `render` describes content inside it, and
@@ -2252,8 +2255,8 @@ _ = ui.text_field(ctx, "Find a file", &app.query, key="query")
 _ = ui.initial_focus(ctx)
 ```
 
-- Call it on every description. It acts only while the overlay opens, so it
-  never takes focus back later. That includes a control added by a corrective
+- Call it on every description. A flag that you clear after one call works too.
+  It acts only while the overlay opens, so it never takes focus back later. That includes a control added by a corrective
   description in the same turn, but not one that arrives after a load; use
   `alicorn.focus` for that.
 - If the node cannot take focus, its first focusable descendant does. With
@@ -2641,9 +2644,12 @@ replaced. `choose_menu`, `pending_dialog`, `accept_dialog`, `cancel_dialog`,
 embedders. By default it corrects after interaction as `ui.run` does: after a
 description that consumed a control result (a widget activation, a
 controlled-value change, a Select choice, a notice action or scoped input) the
-harness describes once more inside the same turn, still bounded by
-`MAX_DESCRIPTIONS_PER_TURN` (4) for descriptions and the same bound for retained
-presentation frames. The consumed event is cleared when read, so the corrective
+harness discards that description and describes again inside the same turn, still
+bounded by `MAX_DESCRIPTIONS_PER_TURN` (4) for descriptions that are laid out and
+the same bound for retained presentation frames. `last_turn(&h).descriptions`
+counts all of them and `.discarded` the ones thrown away. A turn that does not
+settle returns `Did_Not_Stabilize`, and `last_turn_diagnostic(&h)` lists each
+description, the input that started it and what asked for the next. The consumed event is cleared when read, so the corrective
 pass cannot activate a control twice, and the turn report stays attributed to the
 input that caused it. `.Explicit` keeps the earlier guarantee: a description runs
 only when the application or runtime invalidated one, and `refresh(&h)` is the

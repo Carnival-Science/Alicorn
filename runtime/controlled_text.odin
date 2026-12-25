@@ -133,8 +133,19 @@ text_field_controlled :: proc(
 	state, state_found := rt.controlled_text_fields[result.node]
 	synchronization_incomplete := false
 	if retained, found := rt.nodes[result.node]; found && state_found {
-		if state.edit_revision > state.seen_edit_revision &&
-		   buffer.text == state.model_text && buffer.text != retained.text {
+		edited := state.edit_revision > state.seen_edit_revision &&
+			buffer.text == state.model_text && buffer.text != retained.text
+		if (edited || state.submit_pending) && input_waits(rt) {
+			// Describe the edit without delivering it; the buffer adopts it in the
+			// next description.
+			item := &rt.pending[len(rt.pending)-1]
+			if edited && item.kind == .Description && item.description.id == result.node {
+				item.description.text = described_text(rt, retained.text)
+				item.semantic.value = item.description.text
+			}
+			return result
+		}
+		if edited {
 			// Adopting the edit frees the old text, which this description or an
 			// earlier ui.text(buffer.text) may still show.
 			description_own_text(rt)
@@ -164,7 +175,7 @@ text_field_controlled :: proc(
 	}
 	if !synchronization_incomplete { state.seen_edit_revision = state.edit_revision }
 	rt.controlled_text_fields[result.node] = state
-	if result.changed || result.submitted { interaction_consumption_note(rt) }
+	if result.changed || result.submitted { interaction_consumption_note(rt, result.node, "edit of" if result.changed else "submit of") }
 	return result
 }
 

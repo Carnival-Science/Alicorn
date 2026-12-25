@@ -95,8 +95,11 @@ settle_after_check :: proc(handle: ^Test_Handle($T)) -> Status {
 		handle.last_turn.message = "the application did not settle after the stale description check"
 		return .Did_Not_Stabilize
 	}
+	alicorn.description_turn_begin(handle.runtime, handle.interaction_update_policy == .Correct_After_Interaction)
+	defer _ = alicorn.description_turn_end(handle.runtime, report=false)
 	for _ in 0..<2*MAX_DESCRIPTIONS_PER_TURN {
 		if handle.runtime.invalidated {
+			if !alicorn.description_turn_next(handle.runtime) { break }
 			if !describe_once(handle) { break }
 		} else if alicorn.presentation_needs_frame(handle.runtime) {
 			ui, ready := alicorn.begin_presentation_frame(handle.runtime)

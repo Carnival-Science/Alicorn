@@ -376,7 +376,7 @@ HOSTED_TICK_INTERVAL_NS :: u64(16_666_667)
 HOSTED_DRAG_AUTOSCROLL_INTERVAL_NS :: u64(16_000_000)
 HOSTED_UNCERTIFIED_MOTION_LIMIT_NS :: u64(5_000_000_000)
 HOSTED_MAX_MONOTONIC_NS :: u64(0x7fff_ffff_ffff_ffff)
-HOSTED_DESCRIPTION_STABILIZATION_LIMIT :: 4
+HOSTED_DESCRIPTION_STABILIZATION_LIMIT :: DESCRIPTION_TURN_LIMIT
 
 @(private)
 Hosted_Wake_Control :: struct {
@@ -766,19 +766,15 @@ hosted_description_root :: proc(rt: ^Runtime) -> Node_ID {
 hosted_root_describe :: proc(state: ^Hosted_Runtime_State, passes: ^u32) -> Node_ID {
 	rt := &state.runtime
 	root: Node_ID
-	count := u32(0)
-	for rt.invalidated && count < HOSTED_DESCRIPTION_STABILIZATION_LIMIT {
-		interaction_sequence := rt.interaction_consumption_sequence
+	description_turn_begin(rt, state.interaction_update_policy == .Correct_After_Interaction)
+	for description_turn_next(rt) {
 		described, ok := hosted_describe_pass(state)
 		if !ok { break }
 		root = described
-		count += 1
-		if state.interaction_update_policy == .Correct_After_Interaction &&
-		   rt.interaction_consumption_sequence != interaction_sequence && !rt.invalidated {
-			invalidate_root(rt, "corrective description after consumed interaction")
-		}
+		description_turn_described(rt)
 	}
-	if passes != nil { passes^ = count }
+	if passes != nil { passes^ = u32(rt.description_turn.described) }
+	_ = description_turn_end(rt, "hosted runtime")
 	return root
 }
 
@@ -793,11 +789,14 @@ hosted_describe_pass :: proc(state: ^Hosted_Runtime_State) -> (root: Node_ID, ok
 	if state.render_overlays != nil {
 		state.render_overlays(state.app_state, &ui, state.logical_width, state.logical_height, state.dpi_scale)
 	}
-	end_frame(&ui)
+	laid_out := end_frame(&ui)
 	// Post-layout application work runs after end_frame of this same pass and
 	// before the host presents it, matching native/sdl_gpu. It runs even when
 	// no further frame is scheduled.
-	if state.on_after_frame != nil { state.on_after_frame(state.app_state, rt) }
+	if laid_out && state.on_after_frame != nil {
+		state.on_after_frame(state.app_state, rt)
+		description_hook_end(rt)
+	}
 	return root, true
 }
 

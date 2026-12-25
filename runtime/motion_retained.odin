@@ -762,7 +762,10 @@ motion_intent_queue :: proc(
 
 motion_intent_requests_apply :: proc(rt: ^Runtime) {
 	if rt == nil || len(rt.motion_intent_requests) == 0 { return }
-	for request in rt.motion_intent_requests {
+	for request, index in rt.motion_intent_requests {
+		// The description this came from was discarded, and its owner did not
+		// survive the input.
+		if index < rt.description_turn.carried_motion { if _, described := rt.seen[request.owner]; !described { continue } }
 		status := motion_apply_intent(
 			rt, request.owner, request.target, request.intent, request.reveal_offset,
 			source=request.source, cause=request.cause,
@@ -778,6 +781,7 @@ motion_intent_requests_apply :: proc(rt: ^Runtime) {
 	}
 	clear(&rt.motion_intent_requests)
 	clear(&rt.motion_intent_request_indices)
+	rt.description_turn.carried_motion = 0
 }
 
 motion_owner_begin :: proc(rt: ^Runtime, owner: Node_ID, loc := #caller_location) -> (handle: Motion_Owner_Handle, status: Motion_Runtime_Status) {

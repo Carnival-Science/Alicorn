@@ -498,10 +498,10 @@ select_control_grouped :: proc(
 	if !owned_open { state.typeahead_pending = false }
 
 	result := Select_Result{selected_key=selected_key, open=owned_open, valid=valid}
-	if state.changed_pending && state.changed_trigger == trigger {
+	if state.changed_pending && state.changed_trigger == trigger && !input_waits(rt) {
 		result.selected_key = state.changed_key
 		result.changed = true
-		interaction_consumption_note(rt)
+		interaction_consumption_note(rt, trigger, "new selection from")
 		state.changed_pending = false
 		state.changed_trigger = 0
 	}

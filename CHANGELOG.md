@@ -37,6 +37,16 @@ A deliberate source break for applications. Read the
   application API is designed against.
 
 ### Fixed
+- **A handler may return early.** A description that delivered input is thrown
+  away and described again before layout, so what a `return` skipped keeps its
+  scroll position, focus and caret. Requests made once, such as `ui.after_frame`,
+  `ui.motion` and `ui.initial_focus`, are kept. The discarded
+  description is not reconciled either, which is a third to a half less of that
+  work per input ([#324](https://github.com/Carnival-Science/Alicorn/issues/324)).
+- **An interface that never settles is explained.** Development builds report which
+  input started it and what kept asking, once per occurrence.
+- **Tab bar scroll buttons** can take focus again after a scroll reaches one end and
+  comes back.
 - **An assistive press focuses the control it activates**, as a click does.
   Closing a dialog opened that way now returns focus to its opener, not to
   whatever had focus before.
