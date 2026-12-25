@@ -266,7 +266,9 @@ Extract a shared helper only when all of these hold:
 - both consumers can adopt it without changing their public contract or data
   model;
 - it removes more code than it adds, without a shape/parameter that recreates
-  the duplication it was meant to remove.
+  the duplication it was meant to remove;
+- it names an application responsibility it removes, such as restoring focus or
+  keeping the selected row visible. A shorter signature alone is not a reason.
 
 Otherwise keep the local implementation. Duplication that is visible and
 tested is cheaper than a premature abstraction that every consumer must work

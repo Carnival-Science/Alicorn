@@ -3,7 +3,8 @@
 Investigated 2026-12-24 against `ef0eda26`. **Detach** has since shipped
 ([#323](https://github.com/Carnival-Science/Alicorn/issues/323), [result
 below](#detach-as-shipped)). **Discard** is a prototype
-([#324](https://github.com/Carnival-Science/Alicorn/issues/324)). "Today" in this
+([#324](https://github.com/Carnival-Science/Alicorn/issues/324)), since
+[rebuilt and tested further](#discard-second-prototype). "Today" in this
 record means before either. The
 [prototype patch](mutation-while-describing/prototype.patch) and the
 [hazard program](mutation-while-describing/hazards_test.odin) are kept beside
@@ -146,6 +147,106 @@ Detach does not change what the rest of the description does. A `return` still
 loses the scroll position, and a removal from `app.docs[:]` still repeats a key.
 Those need discard.
 
+## Discard, second prototype
+
+Rebuilt on `7a6bd12e`, after the program API. The
+[patch](mutation-while-describing/discard.patch) is about 100 lines and the
+[hazard tests](mutation-while-describing/discard_hazards_test.odin) ran with it
+on and off. It is not merged.
+
+**It fixes #324.** A `return` from nested helpers keeps scroll position, focus
+and typed text. Forgetting `ui.row_end` on that path is no longer an error,
+because that output is never used. `on_after_frame` runs only for a description
+that was laid out.
+
+**What a discarded description must not lose.** Each kind of request was traced:
+
+| Made in a handler | Without help | What to do |
+| --- | --- | --- |
+| Focus, `scroll_region_set_offset`, `virtual_list_ensure_visible` | kept; they change retained state | nothing |
+| `ui.after_frame` | runs before the layout exists | carry it; registering it again runs it once |
+| `ui.motion` | lost | carry it, unless its node is gone or has a newer request |
+| Input for a control that was not reached | kept for the next description | nothing |
+| `ui.tab_bar` scroll buttons | **stop working** | store the offset in retained state (two lines) |
+| A value the application sets, passes once and clears | lost | the author's job; see below |
+
+The tab bar is a regression no suite found: its button wrote the new offset into
+the output being thrown away. Any component that does this breaks the same way.
+Reading AliKit, Scratchpad and the examples found many flags cleared while
+describing. The one-shot ones we read act on retained state or use `ui.motion`,
+so they survive.
+
+**Errors.** Suppress only repeated-key and unbalanced-scope errors, after the
+input. They describe the discarded output. An error from the handler itself may
+never happen again, so it must still be reported.
+
+**The limit.** Several inputs can wait, and each description may read one and
+return. A turn still has at most four descriptions. The table is for an
+interaction scope with that many events queued.
+
+| Queued | Today | Discard at most 3 in a row | Discard at most 8 in a row |
+| --- | --- | --- | --- |
+| 1 to 3 | scroll position lost | kept | kept |
+| 4 to 6 | lost; partial output on screen for a frame | the same as today | kept; the last complete frame stays for one more |
+
+Eight is better. It lets a turn end without committing anything. The host is
+already told to continue on the next frame, so events are neither lost nor
+repeated. The bound remains, so that an application which reads input in every
+description still reaches the screen.
+
+**Cost.** @@BENCH@@
+
+A queued command that runs from `ui.after_frame` takes one more description than
+today (4, not 3, for the click), because it waits for the one that is laid out.
+
+**Suites.** `ui`, `testui`, the Gallery, the four tested examples, the ten ideal
+programs, the js_wasm32 check and the AliKit packages whose tests build pass.
+`runtime` passes except one wall-clock test, which failed while suites shared the
+machine and passed alone. The tests of AliKit's `command_palette`, `icon_picker`,
+`palette_parts` and `table_core` do not build or run against the program API,
+with or without this change. @@SP@@
+
+**Implementation notes.**
+
+- `end_frame` returns whether it laid out. Hosts use that to skip
+  `on_after_frame`.
+- The Runtime has to know the policy. The native host, the hosted runtime and
+  `testui` each repeat the corrective step today; it could move into `end_frame`.
+- `.Explicit` hosts see no change.
+
+## The documentation (#325)
+
+The short program #325 asks for is
+[written and tested](mutation-while-describing/notes/main.odin): a form that
+clears itself and a list whose row helper reports that it deleted. Without discard
+its test fails, because the list below loses its scroll position (72 to 0). With
+it, the test passes. So the issues must land in this order.
+
+The guide should teach one rule: **after you destroy something, do not read it
+again; if the caller would, return.** The queue becomes the answer to a narrower
+question.
+
+| Where | Now | Change to |
+| --- | --- | --- |
+| [Guide](../guide.md#keep-borrowed-data-alive-until-the-description-ends) | Never delete in a handler; 35 lines of queue | Delete directly, with the example. Then "Replace a whole model", which keeps the queue |
+| Guide, "Make describing safe to repeat" | Do not start work while describing | Add: a description can be thrown away, so do not clear a flag there. Clear it from `ui.after_frame` |
+| [Idiomatic Alicorn](../idiomatic-alicorn.md), Ownership | Stage deletions until after the frame | The rule above |
+| [Reference](../reference.md#how-long-arguments-must-live) | Links to the queue for deletion | Link to the rule |
+| Reference and [hosted runtime](../hosted-runtime.md), `on_after_frame` | Runs on every description | Runs on every description that is laid out |
+| `testui`, description counts | One corrective description | The first of the pair is discarded |
+| [v0.3.0 migration](../migrations/v0.3.0.md) | - | Flags cleared while describing; the count of `on_after_frame` calls |
+
+Three limits to state plainly:
+
+- A `return` does not undo what the handler did.
+- A saved count, index, pointer or slice is stale after the delete. A helper has
+  to tell its caller, for example with a `bool`.
+- With `explicit_interaction_updates`, a `return` still loses scroll position.
+  Those applications keep the queue.
+
+The example should live with the tested programs, not only in the guide, so that
+it cannot stop compiling unnoticed.
+
 ## The other models
 
 | Model | Verdict |
@@ -200,14 +301,10 @@ still to keep the old state alive until the next description.
 
 1. **Detach, as a bug fix.** It removes the invalid read under every policy and
    changes no behaviour. Add the form and list cases as `testui` regressions.
-2. **Discard, under `.Correct_After_Interaction`.** Before it ships:
-   - A host's `on_after_frame` must skip a discarded description. The prototype
-     still calls it.
-   - Decide what happens at the four-description limit. The prototype discards at
-     most two in a row, then keeps one, protected by detach.
-   - Audit one-shot requests made in a handler for a node described in the same
-     pass, such as scroll visibility. The suites found only `after_frame`.
-   - Run native smokes, AliKit and Scratchpad against it.
+2. **Discard, under `.Correct_After_Interaction`,** as in the
+   [second prototype](#discard-second-prototype): discard at most eight in a
+   row, carry `after_frame` and motion requests, fix the tab bar. Before it
+   ships, turn the hazard tests into regressions and run the native smokes.
 3. **Then shorten the guide.** "Keep borrowed data alive until the description ends"
    becomes the rule at the top of this page, with `after_frame` for the whole-model
    case. Until then the current guidance is right and should stay.
