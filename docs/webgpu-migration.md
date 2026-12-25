@@ -92,7 +92,8 @@ diagnostic capture that names the adapter.
 - Use Scratchpad, Punks and AliKit on it for a sustained period.
 - Freeze a final SDL_GPU and WebGPU baseline: pixels, CPU and GPU time, startup,
   memory, binary size and idle work. It is much harder to reproduce once SDL_GPU
-  is gone. [#168](https://github.com/Carnival-Science/Alicorn/issues/168) and
+  is gone. Use the [#168 measurements](research/issue-168-native-presentation.md#metal-follow-up)
+  as a reference. [#211](https://github.com/Carnival-Science/Alicorn/issues/211) and
   [#292](https://github.com/Carnival-Science/Alicorn/issues/292) own the
   performance and footprint parts.
 

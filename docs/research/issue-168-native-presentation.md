@@ -6,7 +6,7 @@ for [#169](https://github.com/Carnival-Science/Alicorn/issues/169) (mesh
 retention), [#170](https://github.com/Carnival-Science/Alicorn/issues/170)
 (damage-region repaint) and
 [#171](https://github.com/Carnival-Science/Alicorn/issues/171) (batching audit).
-All of it concerns the SDL_GPU renderer.
+The original experiments concern SDL_GPU. The follow-up also checks WebGPU.
 
 ## Decisions
 
@@ -21,7 +21,7 @@ All of it concerns the SDL_GPU renderer.
 ## What the evidence covers
 
 **The decisions were made on Metal and then checked on D3D12.** The sections up
-to [Carried into #168](#carried-into-168) come from one Apple M1 running Metal.
+to [Metal follow-up](#metal-follow-up) come from one Apple M1 running Metal.
 The
 [Windows D3D12 baseline](../benchmarks/native-presentation-windows-2026-12-07.md)
 was recorded afterwards on one RTX 2080 SUPER, and none of the decisions changed.
@@ -35,8 +35,7 @@ The two use different GPU timing methods; do not compare their numbers.
 | D3D12 | CI readbacks of source-over blending, dense point markers and retained effects, presenter swapchain-failure recovery, the native fixture smoke and the example smokes. They compare against expected pixels, not against the old renderer, and do not cover the icon, image or rectangle validations |
 | Vulkan | No SDL_GPU rendering runs in CI. The Windows baseline matched D3D12 pixel for pixel on one NVIDIA GPU. Linux is unverified |
 
-[#168](https://github.com/Carnival-Science/Alicorn/issues/168) stays open for the
-missing measurements, listed under [Carried into #168](#carried-into-168).
+See the [follow-up](#metal-follow-up) for newer Linux coverage and windowed limitations.
 
 ## Method
 
@@ -242,16 +241,74 @@ runs:
 
 Change the SDL_GPU upload path only for a measured consumer bottleneck.
 
-## Carried into #168
+## Metal follow-up
 
-The [Windows D3D12 baseline](../benchmarks/native-presentation-windows-2026-12-07.md)
-closed the D3D12, primitive fixture, p99, allocation, memory, fractional scale and
-idle gaps. Still not measured:
+At `791032d4`, changing one of 3,000 primitives saved 2.73 ms of median
+CPU work relative to changing all of them. Both cases still issued 3,001
+solid draws and uploaded 648,216 bytes. The runtime saves work before
+encoding. SDL_GPU still processes the whole grid. This confirms the cost
+without establishing that a persistent mesh cache or damage target would
+improve an application's frame time. Keep the #171 batching changes and
+the #169 and #170 NO-GO decisions.
 
-- Linux Vulkan: rendering correctness and timings.
-- The Punks application itself; `meters` is a stand-in for its scene.
-- Windowed presentation and input-to-visible latency.
-- Occlusion and minimize behaviour.
-- GPU execution from a trace on Windows, and power.
+Apple M1, macOS 27.2.1 (26B131), Metal, Odin `dev-2026-12:709b1cf51`.
+Three fresh processes per row, reversing case order for the second round.
+Each cell is the median of three process statistics after eight warmups
+and 120 measured frames. CPU includes the runtime turn and encoding.
+Submit through fence includes waiting. Neither measures scanout or
+isolated GPU execution. These are single-machine observations without
+load control, unsuitable as regression thresholds.
 
-Further renderer optimization waits for a bottleneck measured in a consumer.
+[Process results](../benchmarks/issue-168-metal-791032d4.csv)
+
+| Case | Scale | CPU p50 / p95 / p99 (µs) | Encode p50 (µs) | Submit through fence p50 (µs) |
+|---|---:|---:|---:|---:|
+| grid_one 100 | 2× | 134 / 191 / 269 | 99 | 527 |
+| grid_all 100 | 2× | 188 / 246 / 286 | 101 | 519 |
+| grid_one 1000 | 2× | 1199 / 1382 / 1434 | 846 | 828 |
+| grid_all 1000 | 2× | 1960 / 2830 / 3069 | 868 | 901 |
+| grid_one 3000 | 2× | 4077 / 4713 / 6694 | 2830 | 1602 |
+| grid_all 3000 | 2× | 6803 / 10924 / 12436 | 2721 | 1653 |
+| mixed  | 1× | 353 / 1040 / 1211 | 267 | 980 |
+| mixed  | 1.25× | 331 / 1107 / 1152 | 244 | 908 |
+| mixed  | 1.5× | 362 / 1111 / 1196 | 272 | 957 |
+| mixed  | 2× | 355 / 1034 / 1081 | 268 | 985 |
+
+The mixed fixture passed all 24 byte comparisons after controlled device
+recreation. This does not simulate a driver failure. Zero Windows memory
+counters in the CSV mean unavailable on macOS.
+
+Run from the repository root with native dependencies prepared. Repeat
+with grid counts 100, 1000 and 3000 for both grid modes, then mixed at
+1, 1.25, 1.5 and 2.
+
+```sh
+./tools/build.sh benchmarks/gpu_frame -o:speed --output /tmp/gpu_frame
+/tmp/gpu_frame --driver=metal --frames=120 --interaction=grid_one --primitives=100 --scale=2
+/tmp/gpu_frame --driver=metal --frames=120 --interaction=grid_all --primitives=100 --scale=2
+/tmp/gpu_frame --driver=metal --frames=120 --interaction=mixed --scale=1.25 --recreate=2
+```
+
+### Windowed negative result and remaining evidence
+
+```sh
+./tools/build.sh benchmarks/workload_matrix --webgpu -o:speed --output /tmp/matrix
+/tmp/matrix --workload=scratchpad --interaction=typing --backend=metal --frames=24 --smoke --smoke-hold-ms=2500 --timings
+```
+
+Repeat with `--backend=sdl-gpu`, scroll (24 frames) and idle (one).
+WebGPU selected Apple M1 but every attempt returned Hidden (81 typing,
+78 scroll, 61 idle). All three failed the 15-second smoke deadline with
+zero presents. SDL_GPU submitted and retired 21, 1 and 1 frames respectively,
+despite 24 descriptions for each active workload. Exclude all six runs
+from latency comparisons. Require a visible surface and matched presented
+work before comparing. The [earlier macOS lifecycle run](../validation/webgpu-macos-occlusion-retest-2026-12-09.md)
+covers recovery separately.
+
+[Linux CI at the same revision](https://github.com/Carnival-Science/Alicorn/actions/runs/51710589507)
+passed Vulkan software readbacks and motion checks. Physical Linux timing,
+visible input latency, Windows GPU traces and sustained consumer workloads
+remain for the [desktop baseline](../webgpu-migration.md) under #211
+before #212 removes SDL_GPU. Include actual Punks alongside the synthetic
+meters. #292 tracks footprint. No power or cross-framework advantage is
+established. #173 remains independent UX work.
