@@ -149,8 +149,8 @@ Those need discard.
 
 ## Discard, second prototype
 
-Rebuilt on `7a6bd12e`, after the program API. The
-[patch](mutation-while-describing/discard.patch) is about 100 lines and the
+Built on `7a6bd12e` and rebased onto `79b185b5`, after the program API. The
+[patch](mutation-while-describing/discard.patch) adds about 100 lines and the
 [hazard tests](mutation-while-describing/discard_hazards_test.odin) ran with it
 on and off. It is not merged.
 
@@ -180,31 +180,54 @@ so they survive.
 input. They describe the discarded output. An error from the handler itself may
 never happen again, so it must still be reported.
 
+**Two rules that only Scratchpad revealed.** Two of its tests pass on
+`master` and failed every time with plain discard. Each rule below fixed one of
+them.
+
+- *A discarded description does not count toward the host's limit of four.*
+  Opening a file from the sidebar already used all four.
+- *If `ui.after_frame` work ran after the description that followed a discard,
+  describe once more.* Scratchpad closes a view there without asking for an
+  update, and the corrective description has always hidden that. The guide says to
+  ask, but without this rule such an application would silently keep old content on
+  screen. `on_after_frame` needs the same rule; the patch covers only
+  `ui.after_frame`.
+
 **The limit.** Several inputs can wait, and each description may read one and
-return. A turn still has at most four descriptions. The table is for an
-interaction scope with that many events queued.
+return. With the first rule, discards need a bound of their own: eight in a row.
+Then one is kept, so that an application which reads input in every description
+still reaches the screen. For an interaction scope with one to six events queued:
 
-| Queued | Today | Discard at most 3 in a row | Discard at most 8 in a row |
-| --- | --- | --- | --- |
-| 1 to 3 | scroll position lost | kept | kept |
-| 4 to 6 | lost; partial output on screen for a frame | the same as today | kept; the last complete frame stays for one more |
+| | Today | Prototype |
+| --- | --- | --- |
+| Scroll position | lost | kept |
+| Settles in one turn | up to 2 events | all 6 |
+| Partial output left on screen after the turn | from 4 events | never |
 
-Eight is better. It lets a turn end without committing anything. The host is
-already told to continue on the next frame, so events are neither lost nor
-repeated. The bound remains, so that an application which reads input in every
-description still reaches the screen.
+Discarding at most two or three in a row was also tried. Both lose the scroll
+position again from the next event on.
 
-**Cost.** @@BENCH@@
+**Cost.** Clicking one of 1,000 rows, with two text nodes each (`-o:speed`, Apple
+silicon, median of 150, four runs):
 
-A queued command that runs from `ui.after_frame` takes one more description than
-today (4, not 3, for the click), because it waits for the one that is laid out.
+| | `7a6bd12e` | Prototype |
+| --- | --- | --- |
+| Descriptions | 3 | 3 |
+| Nodes reconciled | 6,004 | 3,002 |
+| Nodes laid out | 2,007 | 2,007 |
+| Time for the click | 18.8 to 20.9 ms | 18.2 to 18.4 ms |
 
-**Suites.** `ui`, `testui`, the Gallery, the four tested examples, the ten ideal
-programs, the js_wasm32 check and the AliKit packages whose tests build pass.
-`runtime` passes except one wall-clock test, which failed while suites shared the
-machine and passed alone. The tests of AliKit's `command_palette`, `icon_picker`,
-`palette_parts` and `table_core` do not build or run against the program API,
-with or without this change. @@SP@@
+Reconciling is a small part of this click, so expect no visible speedup. A click
+in an application that uses `ui.after_frame` in every description takes one more
+description than today (4, not 3).
+
+**Suites.** All pass with the final prototype: `runtime`, `ui`, `testui`, the
+Gallery, the four tested examples, the ten ideal programs, the js_wasm32 check, and
+Scratchpad's `experiment/program-api` branch (318 tests, in both title bar
+layouts). One timing-dependent Scratchpad test failed once while other suites were
+running, then passed alone and in a full run. The AliKit packages whose tests build pass.
+The tests of `command_palette`, `icon_picker`, `palette_parts` and `table_core` do
+not run against the program API, with or without this change.
 
 **Implementation notes.**
 
@@ -233,7 +256,7 @@ question.
 | [Idiomatic Alicorn](../idiomatic-alicorn.md), Ownership | Stage deletions until after the frame | The rule above |
 | [Reference](../reference.md#how-long-arguments-must-live) | Links to the queue for deletion | Link to the rule |
 | Reference and [hosted runtime](../hosted-runtime.md), `on_after_frame` | Runs on every description | Runs on every description that is laid out |
-| `testui`, description counts | One corrective description | The first of the pair is discarded |
+| Reference, `testui` turn limits | Four descriptions | Four that are laid out, and at most eight discarded in a row |
 | [v0.3.0 migration](../migrations/v0.3.0.md) | - | Flags cleared while describing; the count of `on_after_frame` calls |
 
 Three limits to state plainly:
@@ -303,19 +326,21 @@ still to keep the old state alive until the next description.
    changes no behaviour. Add the form and list cases as `testui` regressions.
 2. **Discard, under `.Correct_After_Interaction`,** as in the
    [second prototype](#discard-second-prototype): discard at most eight in a
-   row, carry `after_frame` and motion requests, fix the tab bar. Before it
-   ships, turn the hazard tests into regressions and run the native smokes.
+   row, outside the host's limit; carry `after_frame` and motion requests;
+   describe once more after `after_frame` work; fix the tab bar. Before it ships,
+   turn the hazard tests into regressions and run the native smokes.
 3. **Then shorten the guide.** "Keep borrowed data alive until the description ends"
    becomes the rule at the top of this page, with `after_frame` for the whole-model
    case. Until then the current guidance is right and should stay.
 
 **What would change this:** an application that depends on output from the
-description that delivered its input, or a consumer whose handlers often run more
-than two deep in one turn.
+description that delivered its input, in a way the rules above do not cover.
 
 ## Limits of this investigation
 
-Everything ran headless on one Mac. No timing was measured, only work counts.
+Everything ran headless on one Mac. No native smoke was run with discard, and it
+was compared with `7a6bd12e`, not v0.2.7. No test covers a horizontal
+visibility request made in a handler; only the tab bar makes them, and it asks again.
 AddressSanitizer did not flag Alicorn's own reads; overwriting freed bytes did.
 Detach copies the string fields of a description and its semantics. Other borrowed
 arguments were not audited one by one.

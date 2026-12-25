@@ -1,5 +1,5 @@
 diff --git a/native/sdl_gpu/application_host.odin b/native/sdl_gpu/application_host.odin
-index b3ef51b1..b5deac3b 100644
+index b3ef51b1..f1747d72 100644
 --- a/native/sdl_gpu/application_host.odin
 +++ b/native/sdl_gpu/application_host.odin
 @@ -43,6 +43,7 @@ native_application_build_until_stable :: proc(
@@ -10,6 +10,15 @@ index b3ef51b1..b5deac3b 100644
  		_ = alicorn.runtime_set_display_scale(rt, metrics.display_scale)
  		// Intent-based motion resolves targets from the same monotonic domain as
  		// native presentation sampling. Inject it before every application
+@@ -53,7 +54,7 @@ native_application_build_until_stable :: proc(
+ 		build_ns := u64(time.duration_nanoseconds(time.since(build_start)))
+ 		native_timing_accumulate(&timing.application_build_ns, &timing.application_build_max_ns, build_ns)
+ 		native_timing_add_build(timing, build_ns)
+-		result.passes += 1
++		if !(alicorn.DISCARD_FREE && alicorn.description_was_discarded(rt)) { result.passes += 1 }
+ 		if application.interaction_update_policy == .Correct_After_Interaction &&
+ 		   rt.interaction_consumption_sequence != interaction_sequence && !rt.invalidated {
+ 			alicorn.invalidate_root(rt, "corrective description after consumed interaction")
 diff --git a/runtime/description.odin b/runtime/description.odin
 index 8ce161e8..d53b8662 100644
 --- a/runtime/description.odin
@@ -24,17 +33,21 @@ index 8ce161e8..d53b8662 100644
  	suggestion := "Add key=item.id to the repeated widget, or wrap each repeated component in a unique ui.key_scope(ctx, item.id)."
 diff --git a/runtime/description_discard.odin b/runtime/description_discard.odin
 new file mode 100644
-index 00000000..39587e3c
+index 00000000..688c5381
 --- /dev/null
 +++ b/runtime/description_discard.odin
-@@ -0,0 +1,41 @@
+@@ -0,0 +1,47 @@
 +package alicorn
 +
 +// PROTOTYPE (#324). CARRY and LIMIT are switches for the experiment only.
 +DISCARD :: #config(DISCARD, true)
 +DISCARD_CARRY :: #config(DISCARD_CARRY, true)
 +DISCARD_LIMIT :: #config(DISCARD_LIMIT, 8)
-+DISCARD_TRACE :: #config(DISCARD_TRACE, false)
++// Hosts do not count a discarded description toward their turn limit.
++DISCARD_FREE :: #config(DISCARD_FREE, true)
++// after_frame work that changed state without asking for an update is still
++// followed by a description, as the corrective one follows it today.
++DISCARD_CONFIRM :: #config(DISCARD_CONFIRM, true)
 +
 +Description_Discard :: struct {
 +	enabled:     bool, // the host corrects after interaction
@@ -69,11 +82,13 @@ index 00000000..39587e3c
 +	rt.frame_cause = {}
 +	perf_finish_description(rt)
 +}
++
++description_was_discarded :: proc(rt: ^Runtime) -> bool { return rt.discard.previous }
 diff --git a/runtime/hosted.odin b/runtime/hosted.odin
-index bbe364ee..e8def9ad 100644
+index bbe364ee..fde46b12 100644
 --- a/runtime/hosted.odin
 +++ b/runtime/hosted.odin
-@@ -767,6 +767,7 @@ hosted_root_describe :: proc(state: ^Hosted_Runtime_State, passes: ^u32) -> Node
+@@ -767,10 +767,11 @@ hosted_root_describe :: proc(state: ^Hosted_Runtime_State, passes: ^u32) -> Node
  	count := u32(0)
  	for rt.invalidated && count < HOSTED_DESCRIPTION_STABILIZATION_LIMIT {
  		interaction_sequence := rt.interaction_consumption_sequence
@@ -81,6 +96,11 @@ index bbe364ee..e8def9ad 100644
  		described, ok := hosted_describe_pass(state)
  		if !ok { break }
  		root = described
+-		count += 1
++		if !(DISCARD_FREE && description_was_discarded(rt)) { count += 1 }
+ 		if state.interaction_update_policy == .Correct_After_Interaction &&
+ 		   rt.interaction_consumption_sequence != interaction_sequence && !rt.invalidated {
+ 			invalidate_root(rt, "corrective description after consumed interaction")
 @@ -791,11 +792,11 @@ hosted_describe_pass :: proc(state: ^Hosted_Runtime_State) -> (root: Node_ID, ok
  	if state.render_overlays != nil {
  		state.render_overlays(state.app_state, &ui, state.logical_width, state.logical_height, state.dpi_scale)
@@ -142,11 +162,11 @@ index 5eb11e64..7fe68ea6 100644
  
  motion_owner_begin :: proc(rt: ^Runtime, owner: Node_ID, loc := #caller_location) -> (handle: Motion_Owner_Handle, status: Motion_Runtime_Status) {
 diff --git a/runtime/reconcile.odin b/runtime/reconcile.odin
-index 5fe6d277..314a3f35 100644
+index 8dfbf41d..978451e5 100644
 --- a/runtime/reconcile.odin
 +++ b/runtime/reconcile.odin
-@@ -1872,9 +1872,18 @@ focus_fallback :: proc(rt: ^Runtime, lineage: []Node_ID, allow_global := true) -
- 	return 0
+@@ -1866,9 +1866,18 @@ destroy_runtime :: proc(rt: ^Runtime) {
+ 	rt.allocation_stats = nil
  }
  
 -end_frame :: proc(ui: ^UI) {
@@ -166,20 +186,28 @@ index 5fe6d277..314a3f35 100644
  	}
  	if len(ui.runtime.style_scope_stack) != 0 {
  		append_diagnostic(ui.runtime, "unbalanced style environment scope at end_frame")
-@@ -1908,6 +1917,9 @@ end_frame :: proc(ui: ^UI) {
+@@ -1902,6 +1911,10 @@ end_frame :: proc(ui: ^UI) {
  	if ui.runtime.context_menu.open && !ui.runtime.context_menu.described {
  		context_menu_close_internal(ui.runtime, false)
  	}
 +	// Overlays described above can deliver input too.
 +	if description_doomed(ui.runtime) { description_discard(ui.runtime); return false }
++	was_repeated := ui.runtime.discard.in_a_row > 0
 +	ui.runtime.discard.in_a_row = 0
  	reconcile(ui.runtime)
  	for source_id in ui.runtime.drag_preview_modes {
  		node, found := ui.runtime.nodes[source_id]
-@@ -1953,4 +1965,5 @@ end_frame :: proc(ui: ^UI) {
+@@ -1942,9 +1955,12 @@ end_frame :: proc(ui: ^UI) {
+ 	// Edits from here on are answered by the next description.
+ 	ui.runtime.text_history.described += 1
+ 	interaction_scopes_publish(ui.runtime)
++	had_after_frame := len(ui.runtime.interaction_after_frame) > 0
+ 	interaction_after_frame_dispatch(ui.runtime)
+ 	described_focus_settle(ui.runtime)
  	modal_focus_settled(ui.runtime)
  	hard_error_frame_completed(ui.runtime)
  	perf_finish_description(ui.runtime)
++	if DISCARD_CONFIRM && was_repeated && had_after_frame && !ui.runtime.invalidated { invalidate_root(ui.runtime, "description after a discarded one") }
 +	return true
  }
 diff --git a/runtime/runtime.odin b/runtime/runtime.odin
@@ -261,7 +289,7 @@ index 072cac99..fcaf6176 100644
  		}
  		tab_bar_pending_button_disabled_set(rt, left_scroll_id, offset_x <= 0)
 diff --git a/testui/testui.odin b/testui/testui.odin
-index 5ef90cd8..1d7a1b83 100644
+index 5ef90cd8..366c61ac 100644
 --- a/testui/testui.odin
 +++ b/testui/testui.odin
 @@ -663,6 +663,7 @@ set_appearance :: proc(
@@ -283,6 +311,15 @@ index 5ef90cd8..1d7a1b83 100644
  	handle.description_epoch += 1
  	return true
  }
+@@ -785,7 +786,7 @@ run_description_passes :: proc(
+ 				return .Invalid_Time
+ 			}
+ 			if !describe_once(handle) { break }
+-			descriptions += 1
++			if !(alicorn.DISCARD_FREE && alicorn.description_was_discarded(handle.runtime)) { descriptions += 1 }
+ 			handle.last_turn.descriptions += 1
+ 			continue
+ 		}
 diff --git a/ui/run_native.odin b/ui/run_native.odin
 index 25cf35a4..56d59045 100644
 --- a/ui/run_native.odin
