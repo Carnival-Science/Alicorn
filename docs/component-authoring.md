@@ -274,7 +274,7 @@ Otherwise keep the local implementation. Duplication that is visible and
 tested is cheaper than a premature abstraction that every consumer must work
 around.
 
-The rule has now returned NO-GO three times at the level that matters:
+The rule has now returned NO-GO four times at the level that matters:
 
 1. **#218 shared behavior extraction.** Three candidates were rejected: prefix
    matching, enabled-option navigation, and type-ahead. The stock Select was out
@@ -292,6 +292,9 @@ The rule has now returned NO-GO three times at the level that matters:
 3. **A generic behavior framework.** Both pilots rejected it. The composites are
    ordinary state and procedures; a framework would add a second abstraction
    without a demonstrated consumer.
+4. **A searchable picker.** Four pickers differ in data, paging, wrapping and
+   activation. The one duty they all repeated, and three got wrong, belongs to the
+   list: it now takes its [current row](research/searchable-lists.md).
 
 The rule is not anti-sharing. Alicorn already shares the primitives that earned
 their place: `context_menu_placement`, `semantic_collection_begin` /

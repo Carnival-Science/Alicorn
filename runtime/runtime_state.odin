@@ -695,6 +695,7 @@ begin_frame :: proc(rt: ^Runtime) -> (ui: UI, should_build: bool) {
 	rt.context_menu.described = false
 	layout_percent_width_pending_clear(rt)
 	clear(&rt.pending_scroll_focus_visuals)
+	clear(&rt.pending_list_currents)
 	pending_buffer_begin_description(rt)
 	described_focus_begin(rt)
 	if !carry {

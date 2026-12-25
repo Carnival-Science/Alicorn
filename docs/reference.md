@@ -1908,7 +1908,17 @@ diagnostics) remain non-hard; this contract does not promote them.
   scopes.
 - `virtual_list_begin` / `virtual_list_end` return the visible row range for a
   fixed-height list. Emit only those rows, and key each row by its data identity.
-- `virtual_list_ensure_visible` scrolls a fixed-row item into view.
+- `current=ui.current_row(row, query)` on `ui.virtual_list` and
+  `virtual_list_begin` names the row the person is on. The list scrolls just far
+  enough to show it when it opens and when `row` or `query` changes; a row that has
+  not arrived yet is shown when it does. A resize keeps the row in view if it was
+  in view. Otherwise the person may scroll away. Pass the search text as `query`, so
+  a new search shows its first result. A negative row names none, and a `restore`
+  position wins when the list opens. It follows an index: in a list that gains rows
+  in the background, use `virtual_list_ensure_visible` when the person moves.
+- `virtual_list_ensure_visible` scrolls a fixed-row item into view once, for
+  example to show something other than the current row. Lists of variable-height
+  rows use `virtual_list_variable_ensure_visible`.
 - **A keyboard-focused control's focus indicator stays visible above its own
   content**, subject to clipping and to higher layers. A focused scroll region or
   virtual list therefore outlines itself after its rows and scrollbars, along its
@@ -2483,8 +2493,7 @@ view := alicorn.Roving_View{
 move, mapped := alicorn.roving_move_for_key(key)
 if mapped {
     if index := alicorn.roving_propose(view, app.focused_index, move); index >= 0 {
-        app.focused_index = index       // caller applies the proposal
-        app.reveal_pending = true       // caller reveals; on_key returns true
+        app.focused_index = index       // caller applies the proposal; on_key returns true
     }
 }
 ```
@@ -2494,8 +2503,8 @@ through the model. Store its index when it is activated, or the next arrow key
 starts from the old one.
 
 The model proposes only indexes. The application still owns the focused index,
-selection policy, whether focus changes selection, reveal through
-`virtual_list_ensure_visible`, activation, and focus restoration.
+selection policy, whether focus changes selection, activation, and focus
+restoration. A virtual list given `current=ui.current_row(...)` reveals the row.
 `roving_propose` returns `-1` when there is no move (a disabled-only direction,
 a boundary without wrap, a page size of zero, or a current index that is outside
 the view). It never returns a disabled index or the current index.

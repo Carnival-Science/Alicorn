@@ -27,6 +27,7 @@ question.
 | [AliKit proposal](alicorn-kit.md) | GO as a separate, optional repository. |
 | [Breaking defaults after v0.2.7](breaking-defaults.md) | Audit, then outcome: ten ideal programs drove `ui.Program`, window contexts for callbacks and host services. Renderer selection, inline dialogs and a tree control are not done. |
 | [Porting Scratchpad to the program API](scratchpad-program-api-port.md) | Port complete on a branch, no measured performance cost. Startup and tests are simpler; features are not. Friction ledger and next steps. A VoiceOver session is outstanding. |
+| [Searchable lists](searchable-lists.md) | NO-GO for a picker. GO for a virtual list that keeps its current row in view. Announcing that row to assistive technology is open. |
 
 ## Invalidation and regions
 

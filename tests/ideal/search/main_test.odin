@@ -1,16 +1,35 @@
 package main
 
+import "core:fmt"
 import "core:testing"
 import "alicorn:testui"
 import ui "alicorn:ui"
 
 @(test)
-selects_a_row :: proc(t: ^testing.T) {
+finds_and_chooses_with_the_keyboard :: proc(t: ^testing.T) {
+	items: [60]string
+	for &item, index in items { item = fmt.tprintf("item %02d", index) }
 	query, _ := ui.text_buffer("")
-	app := App{query=query, items={"apple", "apricot", "banana"}}
+	app := App{query=query, items=items[:]}
 	defer ui.text_buffer_destroy(&app.query)
-	h, _ := testui.open(&app, render)
+	h, _ := testui.open(&app, ui.Program(App){render=render, on_key=on_key})
 	defer testui.close(&h)
-	testing.expect_value(t, testui.click(&h, "banana"), testui.Status.Ok)
-	testing.expect_value(t, app.selected, "banana")
+	testing.expect_value(t, testui.click(&h, "Search"), testui.Status.Ok)
+	for _ in 0..<40 { _ = testui.press_key(&h, .Down) }
+	testing.expect(t, on_screen(&h, "item 40"), "the highlighted row should be on screen")
+	_ = testui.press_key(&h, .Return)
+	testing.expect_value(t, app.chosen, "item 40")
+
+	testing.expect_value(t, testui.type_text(&h, "1"), testui.Status.Ok)
+	testing.expect(t, on_screen(&h, "item 01"), "a new search should show its first match")
+	_ = testui.press_key(&h, .Return)
+	testing.expect_value(t, app.chosen, "item 01")
+	testing.expect_value(t, testui.click(&h, "item 11"), testui.Status.Ok)
+	testing.expect_value(t, app.chosen, "item 11")
+}
+
+on_screen :: proc(h: ^testui.Test_Handle(App), name: string) -> bool {
+	found := testui.find(h, testui.Query{role=.Button, name=name, match_role=true, match_name=true})
+	defer testui.destroy_find_result(&found)
+	return found.match == .Unique
 }

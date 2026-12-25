@@ -124,8 +124,8 @@ policies. See the
 because a description is rebuilt.
 
 **Use it when:** Building forms, split panes, virtualized views, or transient
-modal/context UI. For example, reveal a selected fixed-row item with
-`virtual_list_ensure_visible(rt, list_id, selected_index)`.
+modal/context UI. For example, a virtual list told its current row with
+`current=ui.current_row(selected)` keeps that row in view.
 
 Focusable nodes retain keyboard focus; stable semantic focus can keep a
 logical item focused while its row is temporarily virtualized away. Ordinary

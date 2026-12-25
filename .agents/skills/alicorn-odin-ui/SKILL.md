@@ -91,6 +91,10 @@ host hooks, and tests are part of a working example.
    accessibility contract, tests, and a named negative control. Extract shared
    interaction policy only after two independent consumers need it.
 
+- A list with a highlighted row: pass `current=ui.current_row(row, query)` to
+  `ui.virtual_list`. Do not save its node or scroll it yourself. Start a filtered
+  list from `docs/recipes.md#a-searchable-list`.
+
 ## Verify it
 
 1. Run `odin check`/`odin build` and `odin test` with the app's pinned Odin,

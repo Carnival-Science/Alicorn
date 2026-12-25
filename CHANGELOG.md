@@ -47,6 +47,11 @@ A deliberate source break for applications. Read the
   (`--capture out/dialog --click "Open" --press Tab`) or from a test. Linux needs
   no display server. See the [capture guide](testui/capture/README.md)
   ([#314](https://github.com/Carnival-Science/Alicorn/issues/314)).
+- **A list keeps its current row in view.** Pass
+  `current=ui.current_row(selected, query)` to `ui.virtual_list`: it scrolls when the
+  row or the search text changes and lets the person scroll away in between. Do not
+  save the list's node or call `virtual_list_ensure_visible` for this. See the
+  [searchable list recipe](docs/recipes.md#a-searchable-list).
 - [Eleven ideal programs](tests/ideal), each with a headless test, that the
   application API is designed against.
 

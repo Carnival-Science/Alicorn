@@ -45,6 +45,8 @@ Text_Buffer :: alicorn.Text_Field_Buffer
 Text_Field_Response :: alicorn.Text_Field_Response
 Text_Field_Focus_Visual :: alicorn.Text_Field_Focus_Visual
 Virtual_List :: alicorn.Virtual_List_Handle
+Virtual_List_Current :: alicorn.Virtual_List_Current
+current_row :: alicorn.current_row
 Motion_Time :: alicorn.Motion_Time
 Motion_Config :: alicorn.Motion_Config
 Motion_Mode :: alicorn.Motion_Mode
@@ -1011,7 +1013,7 @@ virtual_list_lexical_end :: proc(
 	ui: ^UI, _item_count: int, _row_height: f32, _key: UI_Key,
 	_width, _height, _grow: f32, _label: string, _loc: odin_runtime.Source_Code_Location,
 	_focusable: bool, _scrollbar_thumb_role: Style_Extension_Color_Role_ID,
-	_style: Layout_Style, _content_width: f32, _restore: alicorn.Scroll_Restore_Request,
+	_style: Layout_Style, _content_width: f32, _restore: alicorn.Scroll_Restore_Request, _current: Virtual_List_Current,
 	list: Virtual_List, opened: bool,
 ) {
 	if opened { alicorn.virtual_list_end(ui, list) }
@@ -1038,6 +1040,8 @@ virtual_list :: proc(
 	style: Layout_Style = alicorn.DEFAULT_STYLE,
 	content_width: f32 = 0,
 	restore: alicorn.Scroll_Restore_Request = {},
+	// The row the person is on, from ui.current_row. The list keeps it in view.
+	current: Virtual_List_Current = {},
 ) -> (list: Virtual_List, opened: bool) {
 	if item_count < 0 || row_height <= 0 || math.is_nan(row_height) || math.is_inf(row_height) ||
 		math.is_inf(f32(item_count)*row_height) { return }
@@ -1053,6 +1057,7 @@ virtual_list :: proc(
 		loc=loc,
 		focusable=focusable,
 		scrollbar_thumb_role=scrollbar_thumb_role,
+		current=current,
 	)
 	opened = list.scroll.id != 0
 	return

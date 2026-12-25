@@ -263,7 +263,8 @@ Virtual_List_Handle :: struct {
 // fixed-height virtualization path. It opens both the scroll region and its
 // clipped virtual-list content container; call virtual_list_end after emitting
 // rows. The range is bounded to visible/frontier work and remains valid for
-// fractional scroll offsets.
+// fractional scroll offsets. current names the row the person is on, which the
+// list then keeps in view; see current_row.
 virtual_list_begin :: proc(
 	ui: ^UI,
 	item_count: int,
@@ -281,6 +282,7 @@ virtual_list_begin :: proc(
 	focusable := false,
 	restore := Scroll_Restore_Request{},
 	scrollbar_thumb_role: Style_Extension_Color_Role_ID = 0,
+	current := Virtual_List_Current{},
 ) -> Virtual_List_Handle {
 	if item_count < 0 || row_height <= 0 { return {} }
 	region_style := style
@@ -306,6 +308,7 @@ virtual_list_begin :: proc(
 		scrollbar_thumb_role=scrollbar_thumb_role,
 	)
 	if scroll.id == 0 { return {} }
+	virtual_list_current_apply(ui.runtime, &scroll, current, item_count, row_height, restore.token != RESTORE_TOKEN_NONE)
 	metrics := virtual_list_metrics(item_count, scroll.offset_y, scroll.viewport_height, row_height)
 	// The content node is clipped to the resolved scroll viewport. Give it
 	// that same height explicitly: an unconstrained Column child otherwise

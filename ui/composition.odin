@@ -324,12 +324,15 @@ virtual_list_begin :: proc(
 	restore: Scroll_Restore_Request = {},
 	scrollbar_thumb_role: Style_Extension_Color_Role_ID = 0,
 	loc := #caller_location,
+	// The row the person is on, from ui.current_row. The list keeps it in view.
+	current: Virtual_List_Current = {},
 ) -> (list: Virtual_List_Scope, ok: bool) {
 	if ctx == nil || ctx.runtime == nil { return }
 	return virtual_list_scope(ctx, alicorn.virtual_list_begin(
 		ctx, item_count, row_height, key=key, style=style, content_width=content_width, line_width=line_width,
 		color=color, label=label, loc=loc, axes=axes, axis_behavior=axis_behavior, scrollbars=scrollbars,
 		focusable=focusable, restore=restore, scrollbar_thumb_role=scrollbar_thumb_role,
+		current=current,
 	))
 }
 

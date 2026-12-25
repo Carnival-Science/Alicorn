@@ -2517,6 +2517,11 @@ Runtime :: struct {
 	scroll_focus_visuals: map[Node_ID]Scroll_Focus_Visual,
 	pending_scroll_focus_visuals: map[Node_ID]Scroll_Focus_Visual,
 	scroll_focus_visuals_initialized: bool,
+	// The row each virtual list with a current row last showed. Allocated by the
+	// first such list; pending belongs to the description being built.
+	list_currents: map[Node_ID]Virtual_List_Current_State,
+	pending_list_currents: map[Node_ID]Virtual_List_Current_State,
+	list_currents_initialized: bool,
 	scroll_visibility_requests: [dynamic]Scroll_Visibility_Request,
 	// seen records each node identity declared in this description pass.
 	seen:        map[Node_ID]Identity_First_Node,

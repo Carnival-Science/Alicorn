@@ -179,6 +179,78 @@ Adapted from `collections.odin`. Reference:
 [collections and panes](reference.md#collections-and-panes),
 [semantic focus in virtualized views](reference.md#semantic-focus-in-virtualized-views).
 
+## A searchable list
+
+Type to filter, arrows to move, Enter or a click to choose. Focus stays in the
+search field, so the application keeps the highlighted row as an index.
+
+```odin
+App :: struct {
+	query:   ui.Text_Buffer,
+	items:   []string,
+	current: int, // the highlighted match
+	chosen:  string,
+}
+
+matches :: proc(app: ^App) -> []string {
+	found := make([dynamic]string, context.temp_allocator)
+	for item in app.items {
+		if strings.contains(item, app.query.text) { append(&found, item) }
+	}
+	return found[:]
+}
+
+on_key :: proc(app: ^App, _: ui.Application_Context, key: alicorn.Application_Key) -> bool {
+	found := matches(app)
+	#partial switch key {
+	case .Up, .Down:
+		move, _ := alicorn.roving_move_for_key(key)
+		if next := alicorn.roving_propose({count=len(found)}, app.current, move); next >= 0 { app.current = next }
+	case .Return:
+		if app.current < len(found) { app.chosen = found[app.current] }
+	case:
+		return false
+	}
+	return true
+}
+
+render :: proc(app: ^App, ctx: ^ui.UI) {
+	if ui.column(ctx, grow=1, padding=20, gap=12) {
+		field := ui.text_field(ctx, "Search", &app.query)
+		_ = ui.initial_focus(ctx, field.node)
+		if field.changed { app.current = 0 } // the best match for the new text
+		found := matches(app)
+		if len(found) == 0 { ui.text(ctx, "No matches") }
+		if list, ok := ui.virtual_list(ctx, len(found), 32, current=ui.current_row(app.current, app.query.text)); ok {
+			for row in list.first..<list.last {
+				if ui.button(ctx, found[row], key=found[row], height=32, state={selected=row == app.current}) {
+					app.current = row
+					app.chosen = found[row]
+				}
+			}
+		}
+	}
+}
+```
+
+Three things to keep:
+
+- Set the highlight to the first match when `field.changed`. Keeping the old one
+  makes Enter act on something the new text did not ask for.
+- Pass `current` with the search text. The list then shows the highlighted row
+  after every arrow and every new search, and you save no node and request no
+  scroll.
+- Let Tab and the editing keys through by returning `false`.
+
+For a dialog, put the same column in `ui.dialog`. Skip unavailable rows with
+`Roving_View.enabled`. Assistive technology is not yet told which row is
+highlighted while focus is in the field; see
+[searchable lists](research/searchable-lists.md#not-solved-hearing-the-highlighted-row).
+
+From [`tests/ideal/search`](../tests/ideal/search/main.odin), which has a headless
+test. Reference: [roving focus](reference.md#roving-focus-model),
+[collections and panes](reference.md#collections-and-panes).
+
 ## Selection without waking every row
 
 When a selection changes, only the row that lost it and the row that gained it

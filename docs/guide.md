@@ -639,7 +639,6 @@ view := alicorn.Roving_View{
 if move, mapped := alicorn.roving_move_for_key(key); mapped {
 	if index := alicorn.roving_propose(view, app.focused, move); index >= 0 {
 		app.focused = index
-		app.reveal = true          // call virtual_list_ensure_visible later
 		return true                // from on_key: handled, so describe again
 	}
 }
@@ -648,7 +647,9 @@ if move, mapped := alicorn.roving_move_for_key(key); mapped {
 The model only proposes an enabled index; it returns `-1` at a boundary, when
 every remaining item in that direction is disabled, or when the application's
 focused index no longer fits the current item count. You still own selection,
-whether focus selects, reveal, activation, and focus restoration. After items
+whether focus selects, activation, and focus restoration. A virtual list scrolls to
+the row when you describe it with `current=ui.current_row(app.focused)`; see the
+[searchable list recipe](recipes.md#a-searchable-list). After items
 are added or removed, re-clamp with `roving_clamp` and repair with
 `roving_nearest_enabled`. When an item is pressed, set `app.focused` to it as
 well, or the next arrow key starts from the old item.
