@@ -10,9 +10,13 @@ import alicorn "alicorn:runtime"
 
 UNIX_TEST_NAMESPACE :: u64(0x554E49585F313637)
 UNIX_TEST_ID :: alicorn.Semantic_ID{namespace=UNIX_TEST_NAMESPACE, value=1}
+unix_callback_registry_test_mutex: sync.Mutex
 
 @(test)
 test_unix_callback_registry_rejects_removed_ids :: proc(t: ^testing.T) {
+	sync.mutex_lock(&unix_callback_registry_test_mutex)
+	defer sync.mutex_unlock(&unix_callback_registry_test_mutex)
+
 	dummy: Native_Accessibility_Host
 	id := unix_callback_register(rawptr(&dummy))
 	if !testing.expect(t, id != 0, "the callback registry should reserve a slot") { return }
@@ -54,6 +58,9 @@ unix_callback_test_unregister_ids :: proc(ids: ^[UNIX_CALLBACK_SLOTS]u64) {
 
 @(test)
 test_unix_callback_unregister_waits_for_in_flight_callback :: proc(t: ^testing.T) {
+	sync.mutex_lock(&unix_callback_registry_test_mutex)
+	defer sync.mutex_unlock(&unix_callback_registry_test_mutex)
+
 	ids: [UNIX_CALLBACK_SLOTS]u64
 	host: Native_Accessibility_Host
 	id := unix_callback_register(rawptr(&host))
@@ -155,6 +162,9 @@ test_unix_callback_unregister_waits_for_in_flight_callback :: proc(t: ^testing.T
 
 @(test)
 test_native_accessibility_unix_adapter_lifecycle :: proc(t: ^testing.T) {
+	sync.mutex_lock(&unix_callback_registry_test_mutex)
+	defer sync.mutex_unlock(&unix_callback_registry_test_mutex)
+
 	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 640, 480})
 	defer alicorn.destroy_runtime(&rt)
 	changed := alicorn.semantic_node_set(&rt, alicorn.Semantic_Node_Description{
