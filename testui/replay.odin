@@ -231,7 +231,7 @@ replay_input_valid :: proc(input: Input) -> bool {
 	switch input.kind {
 	case .Key, .Text_Commit, .Text_Preedit, .Text_Cancel, .Pointer, .Scroll,
 	     .Semantic_Action, .Time_Advance, .Wake:
-	case .Initial_Description:
+	case .Initial_Description, .Menu_Command, .Dialog_Result, .Close_Request, .Window_Activation, .File_Drop:
 		return false
 	}
 	if input.kind == .Time_Advance && input.delta_ns > 0x7fffffffffffffff { return false }

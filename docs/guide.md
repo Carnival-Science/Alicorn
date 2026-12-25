@@ -343,7 +343,10 @@ counts description passes. An application with callbacks or overlays declares a
 `ui.Program(App)` and passes it to `testui.open` as it does to `ui.run`.
 `testui.wake(&h)` delivers its `on_wake` and describes once afterward; a program
 with `explicit_wake_updates` or `explicit_interaction_updates` behaves in the
-test as it does in the window. The
+test as it does in the window. Menu shortcuts, file dialogs, close requests,
+timers and second windows work there too: press the shortcut, then
+`testui.accept_dialog(&h, path)`, `testui.request_close(&h)` or
+`testui.advance_time(&h, ns)`. The
 [testui README](../testui/README.md) lists the full vocabulary.
 
 ## Compose a larger application

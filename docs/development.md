@@ -585,6 +585,10 @@ known quality issue.
   `runtime/input_routing.odin` and is called by the SDL3 host, the web host and
   testui. Change it there, never in one caller, and add the case to
   `testui/dispatch_parity_test.odin`.
+- `testui.open` drives `Hosted_Runtime` as the SDL3 and browser hosts do, through
+  the program adapter in `runtime/program_host.odin`. `testui/headless.odin`
+  replaces the platform only: clock, clipboard, file panel, windows and event
+  queue. Put behavior in the hosted runtime, not in that file.
 - Run the headless checks for runtime/API changes; run a native smoke on the
   target platform for host, input, text, or rendering changes.
 - Work that should be linear needs a scaling test. `runtime/scaling_test.odin`

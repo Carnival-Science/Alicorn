@@ -33,6 +33,12 @@ Status :: enum {
 	// A by-name action found no element, or more than one.
 	Element_Not_Found,
 	Ambiguous_Element,
+	// The window was closed, by the user or by the application.
+	Window_Closed,
+	// No file dialog is open, or it cannot return that many paths.
+	No_Dialog,
+	// The menu command is disabled, so choosing it does nothing.
+	Command_Disabled,
 }
 
 // CHECK_STALE_DEFAULT is on: every handle verifies after each settled turn that
@@ -125,6 +131,12 @@ Input_Kind :: enum {
 	// a host does after a worker's waker posts an event, then applies the same
 	// Wake_Update_Policy the host applies. Use testui.wake.
 	Wake,
+	// The rest come from procedures in events.odin, not from step.
+	Menu_Command,
+	Dialog_Result,
+	Close_Request,
+	Window_Activation,
+	File_Drop,
 }
 
 Input :: struct {
@@ -219,6 +231,10 @@ Turn_Work :: struct {
 
 Test_Handle :: struct($T: typeid) {
 	state: ^T,
+	// window is the headless host's window. It is nil for open_host, which
+	// calls the hooks below itself.
+	window: ^Headless_Window,
+	program_state: rawptr,
 	render: proc(^T, ^alicorn.UI),
 	build_application: Application_Build_Proc,
 	render_overlays: proc(^T, ^alicorn.UI),
@@ -234,12 +250,7 @@ Test_Handle :: struct($T: typeid) {
 	on_wake: Application_Wake_Proc,
 	wake_update_policy: Wake_Update_Policy,
 	on_command: proc(state: rawptr, rt: ^alicorn.Runtime, command: alicorn.Action_ID),
-	// hook_state is what the on_* callbacks receive: the application state for
-	// open_host, or the bridge that holds a Program.
 	hook_state: rawptr,
-	on_after_frame: proc(state: rawptr, rt: ^alicorn.Runtime),
-	on_stop: proc(state: rawptr),
-	bridge: rawptr,
 	bindings: alicorn.Binding_Table,
 	binding_state: alicorn.Binding_State,
 	last_binding_command: alicorn.Action_ID,
@@ -251,6 +262,8 @@ Test_Handle :: struct($T: typeid) {
 	generation: u64,
 	description_epoch: u64,
 	now_ns: u64,
+	// advance_ns is the time the turn in progress lets pass.
+	advance_ns: u64,
 	application_composition_owner: alicorn.Node_ID,
 	interaction_update_policy: Interaction_Update_Policy,
 	// hard_error_mark is the runtime's hard-error sequence at the end of the
@@ -266,22 +279,6 @@ Test_Handle :: struct($T: typeid) {
 	check_stale: bool,
 	stale_text: string,
 	last_turn: Turn_Report,
-}
-
-@(private)
-Bridge_Hooks :: struct {
-	on_stop: proc(state: rawptr),
-	on_wake: Application_Wake_Proc,
-	on_key: Application_Key_Proc,
-	on_text_key: Application_Text_Key_Proc,
-	on_text_change: Application_Text_Change_Proc,
-	on_text_input: Application_Text_Input_Proc,
-	on_pointer: Application_Pointer_Proc,
-	on_drag: Application_Drag_Proc,
-	on_scroll_capture: Application_Scroll_Capture_Proc,
-	on_scroll: Application_Scroll_Proc,
-	on_command: proc(state: rawptr, rt: ^alicorn.Runtime, command: alicorn.Action_ID),
-	on_after_frame: proc(state: rawptr, rt: ^alicorn.Runtime),
 }
 
 // Change_Sink receives the edits a Runtime makes outside key routing, such as a
@@ -361,6 +358,13 @@ Find_Result :: struct {
 
 test_handle_generation: u64
 
+@(private)
+handle_generation_next :: proc() -> u64 {
+	for {
+		if next := sync.atomic_add(&test_handle_generation, 1)+1; next != 0 { return next }
+	}
+}
+
 // open_host is the harness for an application written against the runtime
 // itself: hooks receive rawptr state and the Runtime, or build_application
 // describes the whole frame. Applications written with ui use open.
@@ -403,9 +407,6 @@ open_host :: proc(
 	check_stale := CHECK_STALE_DEFAULT,
 	// on_drag receives drag events as ui.run's callback does.
 	on_drag: Application_Drag_Proc = nil,
-	bridge: rawptr = nil,
-	bridge_initialize: Application_Initialize_Proc = nil,
-	bridge_hooks: Bridge_Hooks = {},
 ) -> (handle: Test_Handle(T), status: Status) {
 	if state == nil || (render == nil) == (build_application == nil) { return {}, .Invalid_Application }
 	if width <= 0 || height <= 0 || scale <= 0 || !alicorn.number_is_finite(scale) {
@@ -432,28 +433,11 @@ open_host :: proc(
 	handle.on_wake = on_wake
 	handle.wake_update_policy = wake_update_policy
 	handle.check_stale = check_stale
-	if bridge != nil {
-		handle.bridge = bridge
-		handle.hook_state = bridge
-		handle.on_stop = bridge_hooks.on_stop
-		handle.on_wake = bridge_hooks.on_wake
-		handle.on_key = bridge_hooks.on_key
-		handle.on_text_key = bridge_hooks.on_text_key
-		handle.on_text_change = bridge_hooks.on_text_change
-		handle.on_text_input = bridge_hooks.on_text_input
-		handle.on_pointer = bridge_hooks.on_pointer
-		handle.on_drag = bridge_hooks.on_drag
-		handle.on_scroll_capture = bridge_hooks.on_scroll_capture
-		handle.on_scroll = bridge_hooks.on_scroll
-		handle.on_command = bridge_hooks.on_command
-		handle.on_after_frame = bridge_hooks.on_after_frame
-	}
 	alicorn.binding_state_init(&handle.binding_state, bindings)
 	handle.viewport_width = width
 	handle.viewport_height = height
 	handle.scale = scale
-	handle.generation = sync.atomic_add(&test_handle_generation, 1)+1
-	if handle.generation == 0 { handle.generation = sync.atomic_add(&test_handle_generation, 1)+1 }
+	handle.generation = handle_generation_next()
 	handle.runtime = new(alicorn.Runtime, allocator=allocator)
 	if handle.runtime == nil {
 		return {}, .Allocation_Failed
@@ -472,7 +456,6 @@ open_host :: proc(
 		alicorn.text_field_change_sink_bind(handle.runtime, rawptr(handle.change_sink), change_sink_deliver)
 	}
 	if initialize != nil { initialize(rawptr(state), handle.runtime) }
-	if bridge_initialize != nil { bridge_initialize(bridge, handle.runtime) }
 	if !alicorn.text_engine_load_default_fonts(handle.runtime) {
 		close(&handle)
 		return {}, .Font_Initialization_Failed
@@ -487,18 +470,26 @@ open_host :: proc(
 	return handle, status
 }
 
+// close ends the test. The primary window's handle closes every window, and each
+// application's on_stop runs. Use request_close to close as a person would.
 close :: proc(handle: ^Test_Handle($T)) {
 	if handle == nil { return }
-	if handle.on_stop != nil { handle.on_stop(handle.hook_state) }
-	if handle.runtime != nil {
-		alicorn.destroy_runtime(handle.runtime)
-		free(handle.runtime, allocator=handle.allocator)
+	when T == Secondary_Window {
+		// The application's handle owns this one's memory.
+		if handle.window != nil { headless_close_child(handle.window.app) }
+		return
+	} else {
+		if handle.window != nil {
+			headless_app_destroy(handle.window.app)
+			free(handle.program_state, handle.allocator)
+		} else if handle.runtime != nil {
+			alicorn.destroy_runtime(handle.runtime)
+			free(handle.runtime, allocator=handle.allocator)
+		}
+		if handle.change_sink != nil { free(handle.change_sink, allocator=handle.allocator) }
+		handle_strings_destroy(handle)
+		handle^ = {}
 	}
-	if handle.change_sink != nil { free(handle.change_sink, allocator=handle.allocator) }
-	if len(handle.hard_error_text) > 0 { delete(handle.hard_error_text, handle.allocator) }
-	if len(handle.stale_text) > 0 { delete(handle.stale_text, handle.allocator) }
-	if handle.bridge != nil { free(handle.bridge, allocator=handle.allocator) }
-	handle^ = {}
 }
 
 // set_bindings swaps the harness binding table at runtime. The next key turn
@@ -507,6 +498,11 @@ close :: proc(handle: ^Test_Handle($T)) {
 set_bindings :: proc(handle: ^Test_Handle($T), table: alicorn.Binding_Table) {
 	if handle == nil { return }
 	handle.bindings = table
+	if handle.window != nil {
+		handle.window.config.bindings = table
+		_ = alicorn.hosted_runtime_bindings_update(&handle.window.hosted, table)
+		return
+	}
 	alicorn.binding_state_update(&handle.binding_state, table)
 }
 
@@ -633,8 +629,14 @@ resize :: proc(handle: ^Test_Handle($T), width, height: int) -> Status {
 	semantic_revision_before := alicorn.semantic_revision(handle.runtime)
 	handle.viewport_width = width
 	handle.viewport_height = height
-	handle.runtime.viewport = alicorn.Rect{0, 0, f32(width), f32(height)}
-	alicorn.invalidate_root(handle.runtime, "testui viewport resize")
+	if window := handle.window; window != nil {
+		scale := handle.scale
+		_ = alicorn.hosted_runtime_resize(&window.hosted, width, height,
+			int(f32(width)*scale+0.5), int(f32(height)*scale+0.5), scale)
+	} else {
+		handle.runtime.viewport = alicorn.Rect{0, 0, f32(width), f32(height)}
+		alicorn.invalidate_root(handle.runtime, "testui viewport resize")
+	}
 	return run_descriptions(handle, .Time_Advance,
 		stats_before=stats_before,
 		trace_sequence_before=trace_sequence_before,
@@ -681,6 +683,10 @@ describe_once :: proc(handle: ^Test_Handle($T)) -> bool {
 @(private)
 describe_pass :: proc(handle: ^Test_Handle($T)) -> bool {
 	rt := handle.runtime
+	if handle.window != nil {
+		headless_describe_once(handle.window)
+		return handle_sync(handle)
+	}
 	if handle.build_application != nil {
 		_ = handle.build_application(
 			rawptr(handle.state),
@@ -707,7 +713,6 @@ describe_pass :: proc(handle: ^Test_Handle($T)) -> bool {
 		if handle.render_overlays != nil { handle.render_overlays(handle.state, &ui) }
 	}
 	alicorn.end_frame(&ui)
-	if handle.on_after_frame != nil { handle.on_after_frame(handle.hook_state, rt) }
 	handle.description_epoch += 1
 	return true
 }
@@ -742,9 +747,11 @@ run_descriptions :: proc(
 	trace_sequence_before: u64 = 0,
 	semantic_revision_before: u64 = 0,
 ) -> Status {
+	if handle.window != nil && handle.window.app.exited { return .Ok }
 	turn_sync_text_input(handle)
 	status := run_description_passes(handle, input, key, pointer_target,
 		stats_before, trace_sequence_before, semantic_revision_before)
+	if handle.runtime == nil || (handle.window != nil && handle.window.app.exited) { return status }
 	// A description can move focus too; its cancellation needs describing.
 	if status == .Ok && turn_sync_text_input(handle) {
 		descriptions := handle.last_turn.descriptions
@@ -774,8 +781,36 @@ run_description_passes :: proc(
 		key_valid=input == .Key,
 		pointer_target=pointer_target,
 		binding_command=handle.last_binding_command,
-		binding_pending=len(alicorn.binding_state_pending(&handle.binding_state)) > 0,
 	}
+	if window := handle.window; window != nil {
+		status := Status.Ok
+		if input != .Time_Advance || handle.advance_ns == 0 {
+			status = headless_settle(window.app)
+			if handle.window != nil { handle.last_turn.descriptions = window.descriptions }
+		} else {
+			status = headless_advance(window.app, handle.advance_ns, &handle.last_turn.descriptions, window)
+		}
+		// The application may have closed this window during the turn.
+		if !handle_sync(handle) { return status }
+		handle.last_turn.layout_pending = alicorn.layout_is_pending(handle.runtime)
+		handle.last_turn.focus = alicorn.focused_node(handle.runtime)
+		if command := alicorn.hosted_runtime_take_binding_command(&window.hosted); command != {} {
+			handle.last_turn.binding_command = command
+		}
+		pending, _ := alicorn.hosted_runtime_binding_pending(&window.hosted)
+		handle.last_turn.binding_pending = len(pending) > 0
+		#partial switch status {
+		case .Ok:
+			handle.last_turn.stabilized = true
+			capture_turn_observation(handle, stats_before, trace_sequence_before, semantic_revision_before)
+		case .Did_Not_Stabilize:
+			handle.last_turn.message = "bounded UI turn limit reached before descriptions and retained presentation settled"
+		case:
+			handle.last_turn.message = fmt.tprintf("the headless host stopped: %v", status)
+		}
+		return status
+	}
+	handle.last_turn.binding_pending = len(alicorn.binding_state_pending(&handle.binding_state)) > 0
 	descriptions, presentations := 0, 0
 	for {
 		if handle.runtime.invalidated {
@@ -828,6 +863,16 @@ turn_record_hard_errors :: proc(handle: ^Test_Handle($T)) -> bool {
 	text, _ := alicorn.hard_error_drain(rt, allocator=handle.allocator)
 	sequence := alicorn.hard_error_sequence(rt)
 	advanced := sequence != handle.hard_error_mark
+	if handle.window != nil {
+		// An event in one window can break another, so a turn reports both.
+		for window in ([2]^Headless_Window{handle.window.app.primary, handle.window.app.child}) {
+			if window == nil || strings.builder_len(window.hard_errors) == 0 { continue }
+			joined := strings.concatenate({text, strings.to_string(window.hard_errors)}, handle.allocator)
+			delete(text, handle.allocator)
+			text, advanced = joined, true
+			strings.builder_reset(&window.hard_errors)
+		}
+	}
 	handle.hard_error_mark = sequence
 	active := rt.hard_error
 	if len(handle.hard_error_text) > 0 { delete(handle.hard_error_text, handle.allocator) }
@@ -920,6 +965,10 @@ capture_turn_observation :: proc(
 		handle.last_turn.cause_id = event.cause_id
 		handle.last_turn.cause_kind = event.cause_kind
 		handle.last_turn.action_id = event.action_id
+		if cause := handle.turn_cause; cause.id != 0 && cause.id != event.cause_id {
+			// A release continues its press's cause and may record nothing new.
+			handle.last_turn.cause_id, handle.last_turn.cause_kind = cause.id, cause.kind
+		}
 	}
 	handle.turn_cause = {}
 }
@@ -949,20 +998,23 @@ application_has_text_focus :: proc(handle: ^Test_Handle($T)) -> (focused, compos
 		interaction, interaction_ok := alicorn.text_field_interaction(rt, id)
 		composing = interaction_ok && interaction.composition_active
 	}
-	composing = composing || (id != 0 && handle.application_composition_owner == id)
+	composing = composing || (id != 0 && composition_owner(handle)^ == id)
 	return
+}
+
+@(private)
+composition_owner :: proc(handle: ^Test_Handle($T)) -> ^alicorn.Node_ID {
+	return &handle.window.composition_owner if handle.window != nil else &handle.application_composition_owner
 }
 
 // turn_sync_text_input cancels an application composition whose owner lost text
 // input, as the SDL3 host does after every input.
 @(private)
 turn_sync_text_input :: proc(handle: ^Test_Handle($T)) -> bool {
-	owner := handle.application_composition_owner
+	owner := composition_owner(handle)^
 	if owner == 0 || owner == alicorn.application_text_input_owner(handle.runtime) { return false }
-	handle.application_composition_owner = 0
-	_, _ = alicorn.application_route_text_input(
-		handle.runtime, handle.hook_state, handle.on_text_change, handle.on_text_input, owner, .Cancel,
-	)
+	composition_owner(handle)^ = 0
+	_, _ = deliver_text(handle, owner, .Cancel)
 	return true
 }
 
@@ -1010,6 +1062,7 @@ map_application_key :: proc(key: Key) -> (mapped: alicorn.Application_Key, ok: b
 @(private)
 Testui_Key_Route :: struct($T: typeid) {
 	handle: ^Test_Handle(T),
+	event: alicorn.Key_Event,
 }
 
 // testui_route_key runs one key press through the hosts' shared routing order.
@@ -1034,12 +1087,16 @@ testui_route_key :: proc(handle: ^Test_Handle($T), input: Input) {
 	} else {
 		text_key, has_text_key = application_text_key_event(input.key, input.modifiers)
 	}
-	route := Testui_Key_Route(T){handle}
+	route := Testui_Key_Route(T){handle, key_event}
 	_ = alicorn.application_route_key_down(rt, {
 		data=&route,
 		offer=proc(data: rawptr, event: alicorn.Key_Event) -> alicorn.Key_Route_Result {
 			handle := (cast(^Testui_Key_Route(T))data).handle
 			rt := handle.runtime
+			if handle.window != nil {
+				handled, _ := alicorn.hosted_runtime_key_event(&handle.window.hosted, event)
+				return .Handled if handled else .Unhandled
+			}
 			if len(handle.binding_state.table.bindings) > 0 {
 				result := alicorn.binding_state_resolve(&handle.binding_state, event, handle.now_ns)
 				if result.dispatched {
@@ -1058,6 +1115,10 @@ testui_route_key :: proc(handle: ^Test_Handle($T), input: Input) {
 		},
 		text_key=proc(data: rawptr, event: alicorn.Application_Text_Key_Event) -> alicorn.Key_Route_Result {
 			handle := (cast(^Testui_Key_Route(T))data).handle
+			if handle.window != nil {
+				result, _ := alicorn.hosted_runtime_text_key(&handle.window.hosted, event)
+				return .Handled if result != .Unhandled else .Unhandled
+			}
 			result := alicorn.application_route_text_key(
 				handle.runtime, handle.hook_state, handle.on_text_key, handle.on_text_change, event,
 			)
@@ -1065,20 +1126,29 @@ testui_route_key :: proc(handle: ^Test_Handle($T), input: Input) {
 		},
 		cancel_composition=proc(data: rawptr) -> alicorn.Key_Route_Result {
 			handle := (cast(^Testui_Key_Route(T))data).handle
-			_ = alicorn.binding_state_cancel(&handle.binding_state)
-			_, _ = alicorn.application_route_text_input(
-				handle.runtime, handle.hook_state, handle.on_text_change, handle.on_text_input,
-				alicorn.focused_node(handle.runtime), .Cancel,
-			)
-			handle.application_composition_owner = 0
+			_, _ = deliver_text(handle, alicorn.focused_node(handle.runtime), .Cancel)
+			composition_owner(handle)^ = 0
 			return .Handled
 		},
 		cancel_drag=proc(data: rawptr) -> alicorn.Key_Route_Result {
 			handle := (cast(^Testui_Key_Route(T))data).handle
+			if handle.window != nil {
+				_ = alicorn.hosted_runtime_pointer_cancel(&handle.window.hosted)
+				return .Handled
+			}
 			_ = alicorn.application_cancel_pointer(
 				handle.runtime, handle.hook_state, handle.on_pointer, handle.on_drag,
 			)
 			return .Handled
+		},
+		shortcuts=proc(data: rawptr) -> alicorn.Key_Route_Result {
+			route := cast(^Testui_Key_Route(T))data
+			window := route.handle.window
+			if window == nil { return .Unhandled }
+			matched, _ := alicorn.hosted_runtime_menu_shortcut(
+				&window.hosted, menu_key_rune(route.event.key), route.event.modifiers, route.event.repeat,
+			)
+			return .Handled if matched else .Unhandled
 		},
 		keeps_control_tab=true,
 	}, {
@@ -1087,6 +1157,55 @@ testui_route_key :: proc(handle: ^Test_Handle($T), input: Input) {
 		text_key=text_key,
 		has_text_key=has_text_key,
 	})
+}
+
+// menu_key_rune is the character a Menu_Shortcut names this key by.
+@(private)
+menu_key_rune :: proc(key: alicorn.Key_Spec) -> rune {
+	#partial switch key {
+	case .A..=.Z: return 'A'+rune(key-.A)
+	case .Zero..=.Nine: return '0'+rune(key-.Zero)
+	case .Space: return ' '
+	case .Return: return '\r'
+	case .Tab: return '\t'
+	case .Escape: return 27
+	case .Backspace: return 8
+	case .Delete: return 127
+	case .Minus: return '-'
+	case .Equal: return '='
+	case .Left_Bracket: return '['
+	case .Right_Bracket: return ']'
+	case .Backslash: return '\\'
+	case .Semicolon: return ';'
+	case .Apostrophe: return '\''
+	case .Comma: return ','
+	case .Period: return '.'
+	case .Slash: return '/'
+	case .Grave: return '`'
+	}
+	return 0
+}
+
+// deliver_text sends text or composition as the host does, which also cancels a
+// pending key chord.
+@(private)
+deliver_text :: proc(
+	handle: ^Test_Handle($T),
+	owner: alicorn.Node_ID,
+	kind: alicorn.Application_Text_Input_Event_Kind,
+	text := "",
+	start := 0,
+	length := 0,
+	bytes: Maybe([2]int) = nil,
+) -> (found, applied: bool) {
+	if handle.window != nil {
+		found = alicorn.hosted_runtime_text_input(&handle.window.hosted, owner, kind, text, start, length, bytes) == .Ok
+		return found, found
+	}
+	_ = alicorn.binding_state_cancel(&handle.binding_state)
+	return alicorn.application_route_text_input(
+		handle.runtime, handle.hook_state, handle.on_text_change, handle.on_text_input, owner, kind, text, start, length, bytes,
+	)
 }
 
 map_context_menu_key :: proc(key: Key) -> alicorn.Context_Menu_Key {
@@ -1145,8 +1264,16 @@ application_text_key_event :: proc(
 }
 
 step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
-	if handle == nil || handle.runtime == nil { return .Invalid_Application }
-	if input.kind == .Initial_Description { return .Unsupported_Input }
+	if handle == nil { return .Invalid_Application }
+	if handle.runtime == nil { return .Window_Closed if handle.generation != 0 else .Invalid_Application }
+	if window := handle.window; window != nil {
+		if window.app.exited { return .Window_Closed }
+		handle_sync(handle)
+		// A person activates a window before typing or clicking in it.
+		#partial switch input.kind {
+		case .Key, .Text_Commit, .Text_Preedit, .Text_Cancel, .Pointer: headless_activate(window.app, window)
+		}
+	}
 	rt := handle.runtime
 	stats_before := alicorn.frame_stats_snapshot(rt)
 	trace_sequence_before := alicorn.trace_sequence(rt)
@@ -1178,7 +1305,8 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 		cause_scope = alicorn.cause_begin(rt, .Async_Wake, "application wake event")
 		cause_active = true
 	case .Time_Advance:
-	case .Initial_Description:
+	case .Initial_Description, .Menu_Command, .Dialog_Result, .Close_Request, .Window_Activation, .File_Drop:
+		return .Unsupported_Input
 	}
 	defer if cause_active { alicorn.cause_end(rt, cause_scope) }
 	pointer_target: alicorn.Node_ID
@@ -1187,16 +1315,12 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 	case .Key:
 		testui_route_key(handle, input)
 	case .Text_Commit:
-		_ = alicorn.binding_state_cancel(&handle.binding_state)
 		id := alicorn.focused_node(rt)
 		if id == 0 { return .No_Focused_Element }
-		found, _ := alicorn.application_route_text_input(
-			rt, handle.hook_state, handle.on_text_change, handle.on_text_input, id, .Commit, input.text,
-		)
+		found, _ := deliver_text(handle, id, .Commit, input.text)
 		if !found { return .Unsupported_Input }
-		handle.application_composition_owner = 0
+		composition_owner(handle)^ = 0
 	case .Text_Preedit:
-		_ = alicorn.binding_state_cancel(&handle.binding_state)
 		id := alicorn.focused_node(rt)
 		info, exists := alicorn.node_info(rt, id)
 		if !exists { return .No_Focused_Element }
@@ -1205,40 +1329,47 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 		if input.selection_start_byte != 0 || input.selection_end_byte != 0 {
 			bytes = [2]int{input.selection_start_byte, input.selection_end_byte}
 		}
-		found, applied := alicorn.application_route_text_input(
-			rt, handle.hook_state, handle.on_text_change, handle.on_text_input, id, .Preedit,
-			input.text, input.composition_start_char, input.composition_length_char, bytes,
-		)
+		found, applied := deliver_text(handle, id, .Preedit,
+			input.text, input.composition_start_char, input.composition_length_char, bytes)
 		if !found || !applied { return .Unsupported_Input }
 		if info.kind != .Text_Field {
-			handle.application_composition_owner = id if len(input.text) > 0 else 0
+			composition_owner(handle)^ = id if len(input.text) > 0 else 0
 		}
 	case .Text_Cancel:
-		_ = alicorn.binding_state_cancel(&handle.binding_state)
 		id := alicorn.focused_node(rt)
 		info, exists := alicorn.node_info(rt, id)
 		if !(exists && info.kind == .Text_Field) {
-			if handle.application_composition_owner != 0 { id = handle.application_composition_owner }
+			if composition_owner(handle)^ != 0 { id = composition_owner(handle)^ }
 			else if !alicorn.text_input_target_is_active(rt, id) { return .Unsupported_Input }
 		}
-		found, _ := alicorn.application_route_text_input(
-			rt, handle.hook_state, handle.on_text_change, handle.on_text_input, id, .Cancel,
-		)
+		found, _ := deliver_text(handle, id, .Cancel)
 		if !found { return .Unsupported_Input }
-		handle.application_composition_owner = 0
+		composition_owner(handle)^ = 0
 	case .Pointer:
-		if input.pointer.kind == .Down {
-			_ = alicorn.binding_state_cancel(&handle.binding_state)
-		}
 		event := input.pointer
 		event.timestamp_ns = handle.now_ns
+		if handle.window != nil {
+			pointer_target, _ = alicorn.hosted_runtime_pointer(&handle.window.hosted, event)
+			break
+		}
+		if event.kind == .Down { _ = alicorn.binding_state_cancel(&handle.binding_state) }
 		pointer_target = alicorn.application_route_pointer(
 			rt, handle.hook_state, handle.on_pointer, handle.on_drag, event,
 		)
 	case .Scroll:
 		event := input.scroll
+		if handle.window != nil {
+			_, _ = alicorn.hosted_runtime_scroll(&handle.window.hosted, event)
+			break
+		}
 		_ = alicorn.application_dispatch_scroll(rt, handle.hook_state, event, handle.on_scroll_capture, handle.on_scroll)
 	case .Semantic_Action:
+		if handle.window != nil {
+			handled, _ := alicorn.hosted_runtime_accessibility_action(&handle.window.hosted, input.semantic_id, input.semantic_action,
+				input.semantic_text, input.semantic_numeric, input.semantic_has_numeric)
+			if !handled { return .Unsupported_Input }
+			break
+		}
 		if !alicorn.semantic_action_request(rt, input.semantic_id, input.semantic_action, text_value=input.semantic_text,
 			numeric_value=input.semantic_numeric, has_numeric_value=input.semantic_has_numeric) {
 			return .Unsupported_Input
@@ -1248,6 +1379,17 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 			_ = alicorn.application_wake_deliver(rt, handle.hook_state, handle.on_wake, handle.wake_update_policy)
 		}
 	case .Wake:
+		if window := handle.window; window != nil {
+			if window.config.on_wake == nil { return .Unsupported_Input }
+			// The test decides when the queued event arrives. A wake no worker
+			// asked for is posted first, as another event source could.
+			if !sync.atomic_exchange(&window.wake_posted, false) {
+				_ = alicorn.hosted_runtime_post_wake(&window.hosted)
+				sync.atomic_store(&window.wake_posted, false)
+			}
+			_ = alicorn.hosted_runtime_deliver_wake(&window.hosted)
+			break
+		}
 		if handle.on_wake == nil { return .Unsupported_Input }
 		_ = alicorn.application_wake_deliver(rt, handle.hook_state, handle.on_wake, handle.wake_update_policy)
 	case .Time_Advance:
@@ -1258,6 +1400,7 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 		alicorn.cause_end(rt, cause_scope)
 		cause_active = false
 	}
+	if input.kind == .Key { primary_menu_shortcut(handle, input) }
 	return run_descriptions(handle, input.kind, input.key, pointer_target,
 		stats_before, trace_sequence_before, semantic_revision_before)
 }
@@ -1268,7 +1411,7 @@ step :: proc(handle: ^Test_Handle($T), input: Input) -> Status {
 // the last turn failed with Status.Hard_Error the query is refused with that
 // status instead of describing a tree that a mistaken description produced.
 find :: proc(handle: ^Test_Handle($T), query: Query) -> (result: Find_Result) {
-	if handle == nil || handle.runtime == nil {
+	if !handle_sync(handle) {
 		result.status = .Invalid_Application
 		return
 	}
@@ -1544,8 +1687,14 @@ press_key :: proc(handle: ^Test_Handle($T), key: Key, primary := false, shift :=
 	return step(handle, Input{kind=.Key, key=key, modifiers=modifiers})
 }
 
+// type_text commits text to the focused control, as a keyboard or input method
+// does after its key presses. It does not press keys, so it runs no shortcut.
+type_text :: proc(handle: ^Test_Handle($T), text: string) -> Status {
+	return step(handle, Input{kind=.Text_Commit, text=text})
+}
+
 click_element :: proc(handle: ^Test_Handle($T), element: ^Element) -> Status {
-	if handle == nil || handle.runtime == nil || element == nil { return .Invalid_Application }
+	if !handle_sync(handle) || element == nil { return .Invalid_Application }
 	if handle.hard_error_active { return .Hard_Error }
 	if element.handle_generation != handle.generation || element.description_epoch != handle.description_epoch {
 		return .Stale_Snapshot
@@ -1583,15 +1732,29 @@ click_at :: proc(handle: ^Test_Handle($T), x, y: f32, button := alicorn.POINTER_
 	return pressed if status == .Ok else status
 }
 
-// advance_time moves an explicit monotonic virtual clock by nanoseconds. It
-// runs due retained motion once, then performs only bounded corrective
-// descriptions; it never sleeps or auto-advances until the app settles.
+// advance_time moves an explicit monotonic virtual clock by nanoseconds. It never
+// sleeps or auto-advances until the app settles. An application opened with open
+// wakes at every deadline on the way, in order, as it would in a window: timers
+// from ui.schedule, tooltips, motion frames, drag autoscroll and key chords. A
+// handle from open_host runs due retained motion once instead.
 advance_time :: proc(handle: ^Test_Handle($T), delta_ns: u64) -> Status {
-	if handle == nil || handle.runtime == nil { return .Invalid_Application }
+	if handle == nil { return .Invalid_Application }
+	if handle.runtime == nil { return .Window_Closed if handle.generation != 0 else .Invalid_Application }
+	if window := handle.window; window != nil {
+		if window.app.exited { return .Window_Closed }
+		handle_sync(handle)
+	}
 	if delta_ns > 0x7fffffffffffffff-u64(handle.now_ns) { return .Invalid_Time }
 	stats_before := alicorn.frame_stats_snapshot(handle.runtime)
 	trace_sequence_before := alicorn.trace_sequence(handle.runtime)
 	semantic_revision_before := alicorn.semantic_revision(handle.runtime)
+	if handle.window != nil {
+		handle.advance_ns = delta_ns
+		defer handle.advance_ns = 0
+		return run_descriptions(handle, .Time_Advance, stats_before=stats_before,
+			trace_sequence_before=trace_sequence_before,
+			semantic_revision_before=semantic_revision_before)
+	}
 	cause_scope := alicorn.cause_begin(handle.runtime, .Scheduled_Wake, "testui virtual time advance")
 	handle.now_ns += delta_ns
 	if alicorn.motion_clock_set_time(handle.runtime, alicorn.Motion_Time(i64(handle.now_ns))) != .Ok {

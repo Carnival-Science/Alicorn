@@ -307,7 +307,7 @@ test_typed_runner_closes_main_root_before_describing_modal_overlay :: proc(t: ^t
 	}
 	ctx, should_build := alicorn.begin_frame(&rt)
 	if !should_build { testing.expect(t, false, "typed runner fixture should describe the initial frame"); return }
-	root := run_describe(&run_state, &ctx)
+	root := alicorn.run_describe(&run_state, &ctx)
 	testing.expect(t, root != 0 && len(rt.stack) == 0 && len(rt.identity_stack) == 0,
 		"the typed runner should close its ordinary root and overlay before ending the description")
 	alicorn.end_frame(&ctx)
@@ -342,7 +342,7 @@ test_typed_runner_keeps_keyed_identity_and_warm_description_allocations_stable :
 	run_state := Hosted_Run_State(Run_Identity_Test_App){app=&app, render=run_identity_test_render}
 	ctx, should_build := alicorn.begin_frame(&rt)
 	if !should_build { testing.expect(t, false, "identity fixture should describe its first frame"); return }
-	root := run_describe(&run_state, &ctx)
+	root := alicorn.run_describe(&run_state, &ctx)
 	alicorn.end_frame(&ctx)
 	first_row := app.row
 	direct_ctx, direct_should_build := alicorn.begin_frame(&direct_rt)
@@ -366,7 +366,7 @@ test_typed_runner_keeps_keyed_identity_and_warm_description_allocations_stable :
 		direct_ctx, direct_should_build = alicorn.begin_frame(&direct_rt)
 	}
 	if should_build {
-		_ = run_describe(&run_state, &ctx)
+		_ = alicorn.run_describe(&run_state, &ctx)
 		alicorn.end_frame(&ctx)
 	}
 	if direct_should_build {

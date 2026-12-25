@@ -64,7 +64,7 @@ Text_Visibility_Report :: struct {
 }
 
 layout_check_element_failure :: proc(handle: ^Test_Handle($T), element: ^Element) -> Layout_Check_Failure {
-	if handle == nil || handle.runtime == nil || element == nil { return .Invalid_Handle }
+	if !handle_sync(handle) || element == nil { return .Invalid_Handle }
 	if element.handle_generation != handle.generation || element.description_epoch != handle.description_epoch {
 		return .Stale_Snapshot
 	}
@@ -220,7 +220,7 @@ layout_check_diagnostic :: proc(report: Layout_Check_Report) -> string {
 }
 
 visible_text_element_failure :: proc(handle: ^Test_Handle($T), element: ^Element) -> Text_Visibility_Failure {
-	if handle == nil || handle.runtime == nil || element == nil { return .Invalid_Handle }
+	if !handle_sync(handle) || element == nil { return .Invalid_Handle }
 	if element.handle_generation != handle.generation || element.description_epoch != handle.description_epoch {
 		return .Stale_Snapshot
 	}

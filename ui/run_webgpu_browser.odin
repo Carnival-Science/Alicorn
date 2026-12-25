@@ -85,7 +85,7 @@ run_program :: proc(
 		height,
 		1,
 		rawptr(run_state),
-		run_hosted_unused_post_wake,
+		alicorn.run_hosted_unused_post_wake,
 	)
 	initialize :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 		app := cast(^Hosted_Run_State(T))data

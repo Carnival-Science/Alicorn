@@ -98,12 +98,12 @@ menu_service_try_shortcut :: proc(
 	queued: ^Native_Menu_Adapter = nil,
 ) -> bool {
 	if service == nil || service.command == nil { return false }
-	command, found := menu_service_match_shortcut(service, key, modifiers)
-	if !found { return false }
+	command, runs := alicorn.menu_shortcut_press(service.menus, key, modifiers, repeat)
+	if command == alicorn.Action_ID(0) { return false }
 	if queued != nil && queued.has_pending && queued.pending_command == command {
 		_, _ = native_menu_adapter_take_pending(queued)
 	}
-	if !repeat { _ = menu_service_dispatch_command(service, rt, command) }
+	if runs { _ = menu_service_dispatch_command(service, rt, command) }
 	return true
 }
 

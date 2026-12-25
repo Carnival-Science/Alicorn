@@ -123,6 +123,20 @@ menu_match_shortcut :: proc(
 	return {}, false
 }
 
+// menu_shortcut_press is what every host does with a key press that could be a
+// menu shortcut. command is zero when none matches. runs is false for a held
+// key: the press is consumed, but the command does not run again.
+menu_shortcut_press :: proc(
+	menus: []Menu,
+	key: rune,
+	modifiers: Menu_Modifiers,
+	repeat: bool,
+) -> (command: Action_ID, runs: bool) {
+	found: bool
+	command, found = menu_match_shortcut(menus, key, modifiers)
+	return command, found && !repeat
+}
+
 @(private)
 menu_items_command_enabled :: proc(
 	items: []Menu_Item,

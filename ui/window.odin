@@ -98,7 +98,7 @@ open_window_program :: proc(
 
 	// The shared adapter reads its state through the same pointer, so run is
 	// the first field of Window_State.
-	config := run_hosted_callbacks(&window.run)
+	config := alicorn.run_hosted_callbacks(&window.run)
 	window.adapter_services = config.on_host_services
 	window.adapter_stop = config.on_stop
 	config.on_host_services = services

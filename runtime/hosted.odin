@@ -400,6 +400,8 @@ Hosted_Runtime_State :: struct {
 	// binding_state owns pending chord strokes and its scheduled deadline. It is
 	// inactive while bindings is empty.
 	binding_state: Binding_State,
+	// last_binding_command is what the resolver dispatched last, for a harness.
+	last_binding_command: Action_ID,
 	on_command: Hosted_Command_Proc,
 	wake_control: ^Hosted_Wake_Control,
 	render: Hosted_Render_Proc,
@@ -1251,7 +1253,9 @@ hosted_runtime_key_event :: proc(
 
 @(private)
 hosted_dispatch_binding_command :: proc(state: ^Hosted_Runtime_State, command: Action_ID) -> bool {
-	if state == nil || state.on_command == nil { return false }
+	if state == nil { return false }
+	state.last_binding_command = command
+	if state.on_command == nil { return false }
 	if !menu_command_enabled(state.menus, &state.runtime, command) { return false }
 	cause := cause_begin(&state.runtime, .Native_Command, "hosted command binding", command)
 	state.on_command(state.app_state, &state.runtime, command)
@@ -1357,6 +1361,16 @@ hosted_runtime_binding_cancel :: proc(host: ^Hosted_Runtime) -> Hosted_Runtime_S
 	return .Ok
 }
 
+// hosted_runtime_take_binding_command returns the command the binding resolver
+// dispatched since the last call, or zero. Test hosts report it.
+hosted_runtime_take_binding_command :: proc(host: ^Hosted_Runtime) -> Action_ID {
+	state, status := hosted_runtime_get_state(host)
+	if status != .Ok { return {} }
+	command := state.last_binding_command
+	state.last_binding_command = {}
+	return command
+}
+
 // hosted_runtime_binding_pending exposes the borrowed pending stroke list for
 // host diagnostics and conformance tests.
 hosted_runtime_binding_pending :: proc(
@@ -1421,6 +1435,25 @@ hosted_runtime_menu_command :: proc(
 	return .Ok
 }
 
+// hosted_runtime_menu_shortcut offers one key press to this surface's menus,
+// before application key routing. matched consumes the press; a held shortcut is
+// consumed without running its command again. A host whose platform also
+// performs menu shortcuts uses alicorn:host/menus, which shares this match.
+hosted_runtime_menu_shortcut :: proc(
+	host: ^Hosted_Runtime,
+	key: rune,
+	modifiers: Menu_Modifiers,
+	repeat := false,
+) -> (matched: bool, status: Hosted_Runtime_Status) {
+	state, access_status := hosted_runtime_get_state(host)
+	if access_status != .Ok { return false, access_status }
+	if state.on_menu_command == nil { return false, .Ok }
+	command, runs := menu_shortcut_press(state.menus, key, modifiers, repeat)
+	if command == {} { return false, .Ok }
+	if runs { return true, hosted_runtime_menu_command(host, command) }
+	return true, .Ok
+}
+
 // hosted_runtime_dialog delivers one host-owned asynchronous dialog completion.
 // The host calls it on the Runtime owner thread after copying the completion out
 // of its event source. Result strings remain borrowed for the callback.
@@ -1441,6 +1474,8 @@ hosted_runtime_text_input :: proc(
 	text: string = "",
 	selection_start_character := 0,
 	selection_length_characters := 0,
+	// Byte offsets win over the character selection when a host has them.
+	selection_bytes: Maybe([2]int) = nil,
 ) -> Hosted_Runtime_Status {
 	state, status := hosted_runtime_get_state(host)
 	if status != .Ok { return status }
@@ -1452,7 +1487,7 @@ hosted_runtime_text_input :: proc(
 	text_cause := cause_begin(rt, .Text_Input, "hosted native text input")
 	found, _ := application_route_text_input(
 		rt, state.app_state, state.on_text_change, state.on_text_input, target_owner,
-		kind, text, selection_start_character, selection_length_characters,
+		kind, text, selection_start_character, selection_length_characters, selection_bytes,
 	)
 	cause_end(rt, text_cause)
 	return .Ok if found else .Invalid_Target
@@ -1826,6 +1861,12 @@ hosted_waker_release :: proc(waker: ^Hosted_Waker) {
 	allocator := control.allocator
 	sync.mutex_unlock(&control.mutex)
 	if free_control { free(control, allocator=allocator) }
+}
+
+// hosted_runtime_post_wake asks for one on_wake as a worker's waker would.
+hosted_runtime_post_wake :: proc(host: ^Hosted_Runtime) -> bool {
+	state, status := hosted_runtime_get_state(host)
+	return status == .Ok && hosted_waker_notify(Hosted_Waker{control=state.wake_control})
 }
 
 // hosted_runtime_deliver_wake runs on the UI thread after the host consumes its

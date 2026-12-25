@@ -79,7 +79,7 @@ test_window_open_runs_the_typed_description_and_releases_after_on_stop :: proc(t
 	config.logical_width, config.logical_height = 320, 200
 	config.pixel_width, config.pixel_height = 320, 200
 	config.dpi_scale = 1
-	config.post_wake = run_hosted_unused_post_wake
+	config.post_wake = alicorn.run_hosted_unused_post_wake
 	hosted: alicorn.Hosted_Runtime
 	testing.expect_value(t, alicorn.hosted_runtime_init(&hosted, config), alicorn.Hosted_Runtime_Status.Ok)
 	testing.expect_value(t, state.starts, 1)

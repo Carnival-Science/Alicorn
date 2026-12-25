@@ -25,6 +25,14 @@ A deliberate source break for applications. Read the
 - `ui.dialog`, `ui.geometry_surface`, `ui.open_context_menu`, and `width`,
   `height` and `grow` on `ui.text`.
 - `testui.click` by accessible name and `testui.press_key`.
+- **Test menus, dialogs, closing, timers and windows without a window.**
+  `testui.open` now runs a program on the host code `ui.run` uses, so menu
+  shortcuts, `on_dialog`, `on_close_requested`, `ui.schedule_after`,
+  `ui.open_window`, window activation, file drops and drag autoscroll behave as
+  they do in the application. See
+  [TestUI](testui/README.md#menus-dialogs-windows-and-time).
+- `testui.type_text`, and `testui.advance_time` running every timer due on the
+  way. The stale description check covers every open window.
 - [Ten ideal programs](tests/ideal), each with a headless test, that the
   application API is designed against.
 

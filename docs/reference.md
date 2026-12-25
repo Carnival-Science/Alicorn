@@ -2629,6 +2629,14 @@ after each turn that describing again would change nothing; pass
 `check_stale=false` when a test counts description passes, because the check
 adds one.
 
+`testui.open` runs the program on the hosted runtime that the SDL3 and browser
+hosts drive, with the clock, clipboard, file panel, window system and event queue
+replaced. `choose_menu`, `pending_dialog`, `accept_dialog`, `cancel_dialog`,
+`fail_dialog`, `request_close`, `closed`, `secondary_window`, `activate`,
+`deactivate`, `drop_file`, `wake_pending`, `clipboard_text` and
+`set_clipboard_text` stand for the platform. See
+[TestUI](../testui/README.md#menus-dialogs-windows-and-time).
+
 `testui.open_host` takes the lower-level host callbacks one by one, for
 embedders. By default it corrects after interaction as `ui.run` does: after a
 description that consumed a control result (a widget activation, a

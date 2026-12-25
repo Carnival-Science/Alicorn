@@ -437,7 +437,7 @@ run_application :: proc(
 	) -> alicorn.Node_ID {
 		ctx, should_build := alicorn.begin_frame(rt)
 		if !should_build { return 0 }
-		root := run_describe(cast(^Hosted_Run_State(T))data, &ctx)
+		root := alicorn.run_describe(cast(^Hosted_Run_State(T))data, &ctx)
 		alicorn.end_frame(&ctx)
 		state := cast(^Hosted_Run_State(T))data
 		if state.on_after_frame != nil { state.on_after_frame(state.app, Application_Context(rt)) }
@@ -485,7 +485,7 @@ run_application :: proc(
 	}
 	on_key :: proc(data: rawptr, rt: ^alicorn.Runtime, key: alicorn.Application_Key) -> bool {
 		state := cast(^Hosted_Run_State(T))data
-		return run_application_key(state, rt, key)
+		return alicorn.run_application_key(state, rt, key)
 	}
 	on_text_change :: proc(data: rawptr, rt: ^alicorn.Runtime, change: alicorn.Text_Change) {
 		state := cast(^Hosted_Run_State(T))data

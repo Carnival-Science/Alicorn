@@ -90,6 +90,50 @@ same application composition, focus setup, semantic descriptions, and callbacks
 as the native host without creating an SDL window or GPU device. Supplying both
 `render` and `build_application`, or neither, returns `.Invalid_Application`.
 
+## Menus, dialogs, windows and time
+
+`open` runs the program on the same host code as `ui.run`, `runtime/hosted.odin`.
+Which callback an event reaches, and in what order, is decided there and not by
+testui. Only the platform is replaced: the clock, the clipboard, the file panel,
+the window system and the event queue. A test never waits.
+
+| Event | In a test | Then |
+| --- | --- | --- |
+| Menu shortcut | `press_key(&h, .S, primary=true)` | `on_menu_command` runs once; a held key does not repeat it |
+| Menu item | `choose_menu(&h, COMMAND)` | `.Command_Disabled` when its item is disabled |
+| File dialog | `accept_dialog(&h, "/notes/plan.txt")`, `cancel_dialog`, `fail_dialog` | `on_dialog` runs; `pending_dialog(&h)` is the request |
+| Close button | `request_close(&h)` | `closed(&h)` tells whether the application allowed it |
+| Timer | `advance_time(&h, 150_000_000)` | everything due on the way runs, in order, at its own time |
+| Second window | `secondary_window(&h)` | a handle that `click`, `press_key` and the rest accept |
+| Switching windows | `activate(&h)`, `deactivate(&h)` | focus stays; an unfinished composition ends |
+| Held drag | a `.Move` near the edge, then `advance_time` | the list scrolls while the pointer rests |
+| Worker result | `wake_pending(&h)`, then `wake(&h)` | `on_wake` runs |
+| File drop, clipboard | `drop_file`, `set_clipboard_text`, `clipboard_text` | the clipboard belongs to the test |
+
+An unsaved document, from typing to the end of the application:
+
+```odin
+testing.expect_value(t, testui.click(&h, "Document"), testui.Status.Ok)
+testing.expect_value(t, testui.type_text(&h, "draft"), testui.Status.Ok)
+testing.expect_value(t, testui.request_close(&h), testui.Status.Ok)
+testing.expect(t, !testui.closed(&h))
+testing.expect_value(t, testui.click(&h, "Save"), testui.Status.Ok)
+testing.expect_value(t, testui.accept_dialog(&h, path), testui.Status.Ok)
+testing.expect(t, testui.closed(&h))
+```
+
+After `closed`, input returns `.Window_Closed`; `on_stop` runs from `close(&h)`,
+so a test can still read the application's state. A save panel asks about
+replacing a file itself, so `accept_dialog` with an existing path means the
+person agreed. A wake is delivered only when the test calls `wake`, so it can look
+at the screen before and after. The stale description check covers every open
+window, which finds an application that updated one window and forgot the other.
+
+What this does not prove: that AppKit or Windows shows the menu, that the real
+panel returns the path, or that the window system sends the event. Keep a native
+check for those. `open_host` has none of these events; its input kinds in a
+replay log are limited to those `step` accepts.
+
 ## Input and queries
 
 - `Key` is Alicorn's logical application-key vocabulary after platform
@@ -102,7 +146,7 @@ as the native host without creating an SDL window or GPU device. Supplying both
   application `Binding_Table` and `on_command` (see the command-binding tests),
   or a semantic action, so the test does not depend on testui knowing the
   application's commands. It tests shared routing and callbacks; it does not simulate OS
-  scancodes, native menu shortcut matching, or platform modifier conventions.
+  scancodes or a platform's own menu tracking.
   Text-editing keys such as `Word_Left` and `Delete_Word_Backward` directly
   express the normalized intent delivered to a generic editor callback.
 - `step` delivers one typed input turn. A turn includes up to four normal
@@ -193,9 +237,10 @@ as the native host without creating an SDL window or GPU device. Supplying both
   host translates it: the primary modifier with `.A` is Select All, and `.F2` is
   `.Workspace_Rename`. `Key` values such as `.Word_Left` or `.Paste` name an
   intent directly. Pass `on_drag` to `open` to receive drag events.
-- `advance_time` advances the harness's monotonic virtual clock explicitly
-  and ticks retained motion once. No real sleep or automatic time advancement
-  occurs. `last_turn` and `last_turn_diagnostic` explain bounded-turn failures.
+- `advance_time` advances the harness's monotonic virtual clock explicitly.
+  After `open` it wakes at each deadline on the way, as a window's host does, and
+  draws one motion frame exactly at the end; after `open_host` it ticks retained
+  motion once. No real sleep or automatic time advancement occurs. `last_turn` and `last_turn_diagnostic` explain bounded-turn failures.
   `Turn_Report.key_valid` distinguishes an actual key input from other turns,
   and `pointer_target` retains the physical hit-test result after corrective
   descriptions finish.

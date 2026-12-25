@@ -12,6 +12,7 @@ package testui
 
 import "core:fmt"
 import "core:strings"
+import "core:sync"
 import alicorn "alicorn:runtime"
 
 // check_stale checks the settled handle now and returns .Stale_Description when
@@ -33,19 +34,54 @@ stale_text :: proc(handle: ^Test_Handle($T)) -> string {
 
 @(private)
 turn_check_stale :: proc(handle: ^Test_Handle($T), input: Input_Kind) -> Status {
-	rt := handle.runtime
-	epoch := handle.description_epoch
-	report := alicorn.stale_description_check(rt, proc(data: rawptr, rt: ^alicorn.Runtime) {
-		_ = describe_pass(cast(^Test_Handle(T))data)
-	}, rawptr(handle), handle.allocator)
-	defer alicorn.stale_description_report_destroy(&report)
-	if report.status != .Ok { return .Did_Not_Stabilize }
-	// Nothing changed, so elements found before the check are still current.
-	if len(report.findings) == 0 { handle.description_epoch = epoch }
-	if status := settle_after_check(handle); status != .Ok { return status }
-	if alicorn.stale_description_count(&report) == 0 { return .Ok }
+	if handle.window == nil {
+		epoch := handle.description_epoch
+		report := alicorn.stale_description_check(handle.runtime, proc(data: rawptr, rt: ^alicorn.Runtime) {
+			_ = describe_pass(cast(^Test_Handle(T))data)
+		}, rawptr(handle), handle.allocator)
+		defer alicorn.stale_description_report_destroy(&report)
+		if report.status != .Ok { return .Did_Not_Stabilize }
+		// Nothing changed, so elements found before the check are still current.
+		if len(report.findings) == 0 { handle.description_epoch = epoch }
+		if status := settle_after_check(handle); status != .Ok { return status }
+		return stale_report_record(handle, &report, input, "")
+	}
+	// Every open window is checked: updating one and forgetting another that
+	// shows the same state is the usual mistake.
+	app := handle.window.app
+	result := Status.Ok
+	for window in ([2]^Headless_Window{handle.window, app.child if handle.window == app.primary else app.primary}) {
+		// Settling after the first check may have closed the other window.
+		if window == nil || (window != app.primary && window != app.child) { continue }
+		// A window whose waker has been called is about to be described anyway.
+		if window != handle.window && sync.atomic_load(&window.wake_posted) { continue }
+		epoch := window.description_epoch
+		report := alicorn.stale_description_check(window.runtime, proc(data: rawptr, rt: ^alicorn.Runtime) {
+			headless_describe_once(cast(^Headless_Window)data)
+		}, rawptr(window), handle.allocator)
+		defer alicorn.stale_description_report_destroy(&report)
+		if report.status != .Ok { return .Did_Not_Stabilize }
+		if len(report.findings) == 0 { window.description_epoch = epoch }
+		place := ""
+		if window != handle.window { place = "the application's main window" if window == app.primary else fmt.tprintf("the window %q", window.title) }
+		status := stale_report_record(handle, &report, input, place)
+		if settled := settle_after_check(handle); settled != .Ok { return settled }
+		if status != .Ok { result = status }
+		if handle.window == nil { break }
+	}
+	_ = handle_sync(handle)
+	return result
+}
+
+// stale_report_record keeps a failed check's text. place names a window other
+// than the one that received the event.
+@(private="file")
+stale_report_record :: proc(handle: ^Test_Handle($T), report: ^alicorn.Stale_Description_Report, input: Input_Kind, place: string) -> Status {
+	if alicorn.stale_description_count(report) == 0 { return .Ok }
+	event := stale_event_name(handle, input)
+	if place != "" { event = fmt.tprintf("%s, in %s", event, place) }
 	if len(handle.stale_text) > 0 { delete(handle.stale_text, handle.allocator) }
-	handle.stale_text = alicorn.stale_description_format(&report, stale_event_name(handle, input), handle.allocator)
+	handle.stale_text = alicorn.stale_description_format(report, event, handle.allocator)
 	handle.last_turn.message = strings.trim_space(fmt.tprintf("%s %s", handle.stale_text, handle.last_turn.message))
 	return .Stale_Description
 }
@@ -54,6 +90,11 @@ turn_check_stale :: proc(handle: ^Test_Handle($T), input: Input_Kind) -> Status 
 // application asked for, that describing again can leave behind.
 @(private="file")
 settle_after_check :: proc(handle: ^Test_Handle($T)) -> Status {
+	if handle.window != nil {
+		if headless_settle(handle.window.app) == .Ok { return .Ok }
+		handle.last_turn.message = "the application did not settle after the stale description check"
+		return .Did_Not_Stabilize
+	}
 	for _ in 0..<2*MAX_DESCRIPTIONS_PER_TURN {
 		if handle.runtime.invalidated {
 			if !describe_once(handle) { break }
@@ -80,6 +121,11 @@ stale_event_name :: proc(handle: ^Test_Handle($T), input: Input_Kind) -> string 
 	case .Semantic_Action:     return "accessibility action"
 	case .Time_Advance:        return "time advance or refresh"
 	case .Wake:                return "application wake"
+	case .Menu_Command:        return "menu command"
+	case .Dialog_Result:       return "file dialog result"
+	case .Close_Request:       return "close request"
+	case .Window_Activation:   return "window activation"
+	case .File_Drop:           return "file drop"
 	}
 	return ""
 }
