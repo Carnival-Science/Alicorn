@@ -110,6 +110,9 @@ unix_callback_unregister :: proc(id: u64) {
 		if entry.id != id { continue }
 		entry.removing = true
 		entry.host = nil
+		// Publish the closed-admission state before waiting for active callbacks
+		// so observers can synchronize with the start of teardown.
+		sync.cond_broadcast(&unix_callback_condition)
 		for entry.in_flight > 0 {
 			sync.cond_wait(&unix_callback_condition, &unix_callback_mutex)
 		}
