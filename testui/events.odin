@@ -163,3 +163,30 @@ primary_menu_shortcut :: proc(handle: ^Test_Handle($T), input: Input) {
 			menu_key_rune(event.key), event.modifiers, event.repeat)
 	}
 }
+
+// Scheduled_Work is what a settled window waits for: work that runs only when
+// time passes. Work that is ready now has already run when an input returns.
+Scheduled_Work :: struct {
+	kinds:   bit_set[alicorn.Hosted_Work],
+	// next is the first to run, after next_ns more nanoseconds. Read them only
+	// when kinds is not empty.
+	next:    alicorn.Hosted_Work,
+	next_ns: u64,
+}
+
+// scheduled_work reports what a window waits for, from the table its host sleeps
+// by. Nothing runs. An idle window has no kinds; one with a focused text field
+// has {.Caret_Blink}. A handle from open_host has no host, so it reports none.
+scheduled_work :: proc(handle: ^Test_Handle($T)) -> (work: Scheduled_Work) {
+	if handle == nil || handle.window == nil { return }
+	now := handle.window.app.now_ns
+	due, status := alicorn.hosted_runtime_deadlines(&handle.window.hosted, now)
+	if status != .Ok { return }
+	for deadline, kind in due {
+		if deadline == 0 { continue }
+		wait := deadline-now if deadline > now else 0
+		if work.kinds == {} || wait < work.next_ns { work.next, work.next_ns = kind, wait }
+		work.kinds += {kind}
+	}
+	return
+}

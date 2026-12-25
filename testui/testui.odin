@@ -1,5 +1,6 @@
 package testui
 
+import "base:intrinsics"
 import "core:fmt"
 import "core:mem"
 import "core:strings"
@@ -1745,7 +1746,16 @@ click_at :: proc(handle: ^Test_Handle($T), x, y: f32, button := alicorn.POINTER_
 // wakes at every deadline on the way, in order, as it would in a window: timers
 // from ui.schedule, tooltips, motion frames, drag autoscroll and key chords. A
 // handle from open_host runs due retained motion once instead.
-advance_time :: proc(handle: ^Test_Handle($T), delta_ns: u64) -> Status {
+//
+// delta is a time.Duration, such as 530*time.Millisecond, or nanoseconds.
+// scheduled_work tells what time would run next.
+advance_time :: proc(handle: ^Test_Handle($T), delta: $D) -> Status where intrinsics.type_is_integer(D) {
+	if delta < 0 { return .Invalid_Time }
+	return advance_time_ns(handle, u64(delta))
+}
+
+@(private)
+advance_time_ns :: proc(handle: ^Test_Handle($T), delta_ns: u64) -> Status {
 	if handle == nil { return .Invalid_Application }
 	if handle.runtime == nil { return .Window_Closed if handle.generation != 0 else .Invalid_Application }
 	if window := handle.window; window != nil {

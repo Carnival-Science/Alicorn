@@ -2644,7 +2644,9 @@ hosts drive, with the clock, clipboard, file panel, window system and event queu
 replaced. `choose_menu`, `pending_dialog`, `accept_dialog`, `cancel_dialog`,
 `fail_dialog`, `request_close`, `closed`, `secondary_window`, `activate`,
 `deactivate`, `drop_file`, `wake_pending`, `clipboard_text` and
-`set_clipboard_text` stand for the platform. See
+`set_clipboard_text` stand for the platform. Time moves only through
+`advance_time(&h, 530*time.Millisecond)`, and `scheduled_work(&h)` names what is
+waiting for it. See
 [TestUI](../testui/README.md#menus-dialogs-windows-and-time).
 
 `testui.open_host` takes the lower-level host callbacks one by one, for

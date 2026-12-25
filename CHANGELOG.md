@@ -33,6 +33,9 @@ A deliberate source break for applications. Read the
   [TestUI](testui/README.md#menus-dialogs-windows-and-time).
 - `testui.type_text`, and `testui.advance_time` running every timer due on the
   way. The stale description check covers every open window.
+- `testui.scheduled_work` names what a window waits for (a timer, motion, a tooltip,
+  the caret), so a test can tell future work from an idle window.
+  `testui.advance_time` also takes a `time.Duration`.
 - **See an application without a window.** `testui/capture` draws a frame to a PNG
   with the renderer `ui.run` uses, and writes its layout, semantics, focus and
   paint order as JSON. Run it from your executable

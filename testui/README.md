@@ -103,7 +103,7 @@ the window system and the event queue. A test never waits.
 | Menu item | `choose_menu(&h, COMMAND)` | `.Command_Disabled` when its item is disabled |
 | File dialog | `accept_dialog(&h, "/notes/plan.txt")`, `cancel_dialog`, `fail_dialog` | `on_dialog` runs; `pending_dialog(&h)` is the request |
 | Close button | `request_close(&h)` | `closed(&h)` tells whether the application allowed it |
-| Timer | `advance_time(&h, 150_000_000)` | everything due on the way runs, in order, at its own time |
+| Timer | `advance_time(&h, 150*time.Millisecond)` | everything due on the way runs, in order, at its own time |
 | Second window | `secondary_window(&h)` | a handle that `click`, `press_key` and the rest accept |
 | Switching windows | `activate(&h)`, `deactivate(&h)` | focus stays; an unfinished composition ends |
 | Held drag | a `.Move` near the edge, then `advance_time` | the list scrolls while the pointer rests |
@@ -128,6 +128,23 @@ replacing a file itself, so `accept_dialog` with an existing path means the
 person agreed. A wake is delivered only when the test calls `wake`, so it can look
 at the screen before and after. The stale description check covers every open
 window, which finds an application that updated one window and forgot the other.
+
+**Time stands still until a test moves it.** Timers, animations, tooltips, key
+chords and the caret share one clock, and only `advance_time` moves it. When an
+input returns, everything that was ready has run. `scheduled_work(&h)` tells what
+is left: work that runs only when time passes.
+
+```odin
+work := testui.scheduled_work(&h)
+testing.expect(t, .Scheduled_Wake in work.kinds)          // the debounce is waiting
+testing.expect(t, work.kinds <= {.Caret_Blink})           // idle, apart from the caret
+```
+
+`work.next` and `work.next_ns` are the first of them and how long until it runs.
+A focused text field always waits for `.Caret_Blink`, every 530 ms, as in a
+window. So a test that advances time to show that nothing happens should check
+`scheduled_work` instead, or expect the caret's repaint. To hold the caret solid,
+call `alicorn.text_caret_blink_configure(h.runtime, 0, false)`.
 
 What this does not prove: that AppKit or Windows shows the menu, that the real
 panel returns the path, or that the window system sends the event. Keep a native

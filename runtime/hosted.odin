@@ -855,26 +855,50 @@ hosted_motion_deadline :: proc(state: ^Hosted_Runtime_State, now_ns: u64) -> u64
 	return state.motion_deadline_ns
 }
 
-hosted_runtime_next_deadline :: proc(state: ^Hosted_Runtime_State, now_ns: u64) -> u64 {
-	if state == nil { return 0 }
-	deadline: u64
-	if scheduled_deadline, found := scheduled_wake_state_next_deadline(&state.scheduled); found {
-		deadline = scheduled_deadline
-	}
+// Hosted_Work names what a host waits for while its window is settled.
+Hosted_Work :: enum {
+	Scheduled_Wake, // ui.schedule_after
+	Key_Chord,      // the rest of a multi-key shortcut
+	Tick,           // on_tick
+	Tooltip,
+	Notice,
+	Caret_Blink,
+	Drag_Autoscroll,
+	Motion,
+}
+
+// Hosted_Deadlines holds when each kind of work is due, or zero for none.
+Hosted_Deadlines :: [Hosted_Work]u64
+
+@(private)
+hosted_deadlines :: proc(state: ^Hosted_Runtime_State, now_ns: u64) -> (due: Hosted_Deadlines) {
+	if state == nil { return }
+	due[.Scheduled_Wake], _ = scheduled_wake_state_next_deadline(&state.scheduled)
 	// A pending binding chord is a Frequent-class deadline. Reporting it here
 	// lets the host sleep until the timeout instead of polling.
-	if binding_deadline, found := binding_state_deadline(&state.binding_state); found {
-		deadline = hosted_deadline_min(deadline, binding_deadline)
-	}
+	due[.Key_Chord], _ = binding_state_deadline(&state.binding_state)
 	// Ticks run while hidden as well, matching the reference host's event loop.
-	deadline = hosted_deadline_min(deadline, hosted_tick_deadline(state, now_ns))
-	if !state.renderable { return deadline }
-	deadline = hosted_deadline_min(deadline, tooltip_next_deadline(&state.runtime))
-	deadline = hosted_deadline_min(deadline, notice_next_deadline(&state.runtime))
-	deadline = hosted_deadline_min(deadline, caret_blink_next_deadline(&state.runtime, now_ns))
-	deadline = hosted_deadline_min(deadline, state.drag_deadline_ns)
-	deadline = hosted_deadline_min(deadline, hosted_motion_deadline(state, now_ns))
+	due[.Tick] = hosted_tick_deadline(state, now_ns)
+	if !state.renderable { return }
+	due[.Tooltip] = tooltip_next_deadline(&state.runtime)
+	due[.Notice] = notice_next_deadline(&state.runtime)
+	due[.Caret_Blink] = caret_blink_next_deadline(&state.runtime, now_ns)
+	due[.Drag_Autoscroll] = state.drag_deadline_ns
+	due[.Motion] = hosted_motion_deadline(state, now_ns)
+	return
+}
+
+hosted_runtime_next_deadline :: proc(state: ^Hosted_Runtime_State, now_ns: u64) -> u64 {
+	deadline: u64
+	for due in hosted_deadlines(state, now_ns) { deadline = hosted_deadline_min(deadline, due) }
 	return deadline
+}
+
+// hosted_runtime_deadlines reports what the host is waiting for. It is the same
+// table that decides Hosted_Step_Result.next_wake_ns.
+hosted_runtime_deadlines :: proc(host: ^Hosted_Runtime, now_ns: u64) -> (due: Hosted_Deadlines, status: Hosted_Runtime_Status) {
+	state := hosted_runtime_get_state(host) or_return
+	return hosted_deadlines(state, now_ns), .Ok
 }
 
 hosted_runtime_advance_presentation :: proc(state: ^Hosted_Runtime_State, now_ns: u64) -> Hosted_Runtime_Status {
