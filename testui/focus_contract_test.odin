@@ -188,3 +188,23 @@ test_focus_returns_beside_an_opener_that_was_removed :: proc(t: ^testing.T) {
 		expect_focus(t, &h, "Three")
 	}
 }
+
+// Focus can land on a neighbour that does something quite different, while the
+// key that pressed the old control is still down.
+@(test)
+test_a_held_key_does_not_press_the_control_that_receives_focus :: proc(t: ^testing.T) {
+	for key in ([]Key{.Return, .Space}) {
+		app: App
+		h, ok := open_app(t, &app)
+		defer close(&h)
+		if !ok { return }
+		focus_on(t, &h, "Two")
+		app.disabled[1] = true
+		alicorn.invalidate_root(h.runtime, "test disables a row")
+		expect_focus(t, &h, "Three")
+		for _ in 0..<3 { testing.expect_value(t, step(&h, {kind=.Key, key=key, repeat=true}), Status.Ok) }
+		testing.expectf(t, !app.first, "a held %v pressed the neighbour", key)
+		testing.expect_value(t, step(&h, {kind=.Key, key=key}), Status.Ok)
+		testing.expectf(t, app.first, "a new %v should press the focused control", key)
+	}
+}
