@@ -1,0 +1,147 @@
+{
+  "application": "accessibility_contract",
+  "caretOffset": 3,
+  "elements": [
+    {
+      "bounds": {
+        "height": 40,
+        "width": 220,
+        "x": 24,
+        "y": 100
+      },
+      "interfaces": [
+        "Accessible",
+        "Action",
+        "Component"
+      ],
+      "kind": "button",
+      "name": "Increment value",
+      "role": "button",
+      "states": [
+        "enabled",
+        "focusable",
+        "sensitive",
+        "showing",
+        "visible"
+      ]
+    },
+    {
+      "bounds": {
+        "height": 40,
+        "width": 1960,
+        "x": 24,
+        "y": 289
+      },
+      "interfaces": [
+        "Accessible",
+        "Component",
+        "EditableText",
+        "Text"
+      ],
+      "kind": "field",
+      "name": "Contract text field",
+      "role": "entry",
+      "states": [
+        "editable",
+        "enabled",
+        "focusable",
+        "selectable text",
+        "sensitive",
+        "showing",
+        "single line",
+        "visible"
+      ]
+    },
+    {
+      "bounds": {
+        "height": 21,
+        "width": 1960,
+        "x": 24,
+        "y": 256
+      },
+      "interfaces": [
+        "Accessible",
+        "Component"
+      ],
+      "kind": "status",
+      "name": "Action count",
+      "role": "status bar",
+      "states": [
+        "enabled",
+        "sensitive",
+        "showing",
+        "visible"
+      ]
+    },
+    {
+      "bounds": {
+        "height": 40,
+        "width": 220,
+        "x": 24,
+        "y": 152
+      },
+      "interfaces": [
+        "Accessible",
+        "Action",
+        "Component"
+      ],
+      "kind": "toggle",
+      "name": "Toggle action disabled",
+      "role": "button",
+      "states": [
+        "enabled",
+        "focusable",
+        "sensitive",
+        "showing",
+        "visible"
+      ]
+    },
+    {
+      "bounds": {
+        "height": 40,
+        "width": 220,
+        "x": 24,
+        "y": 204
+      },
+      "interfaces": [
+        "Accessible",
+        "Action",
+        "Component"
+      ],
+      "kind": "guarded",
+      "name": "Guarded action",
+      "role": "button",
+      "states": [
+        "enabled",
+        "sensitive",
+        "showing",
+        "visible"
+      ]
+    }
+  ],
+  "fieldFocused": true,
+  "fieldValueAfter": "AT-SPI value",
+  "fieldValueBefore": "Editable value",
+  "guardedAction": {
+    "action": "AT-SPI Action.click",
+    "enabledStates": [
+      true,
+      false,
+      true
+    ],
+    "name": "Guarded action",
+    "toggleControl": "Toggle action disabled"
+  },
+  "result": "PASS",
+  "selectedText": "T-SP",
+  "selection": [
+    1,
+    5
+  ],
+  "status": {
+    "name": "Action count",
+    "note": "AccessKit Unix does not expose string values on a status bar",
+    "role": "status bar"
+  },
+  "transport": "AT-SPI over D-Bus"
+}

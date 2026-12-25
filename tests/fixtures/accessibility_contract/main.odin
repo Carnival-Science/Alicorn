@@ -97,8 +97,11 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 			"Contract text field",
 			value=app.text.text,
 			actions=alicorn.semantic_actions_add(
-				alicorn.semantic_actions_add({}, .Focus),
-				.Set_Value,
+				alicorn.semantic_actions_add(
+					alicorn.semantic_actions_add({}, .Focus),
+					.Set_Value,
+				),
+				.Set_Text_Selection,
 			),
 		)
 	}

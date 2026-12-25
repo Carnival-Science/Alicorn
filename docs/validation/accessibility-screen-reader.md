@@ -10,5 +10,7 @@ The matrix preserves details not supplied with the confirmation, including
 exact reader versions and some per-session traces. Automated Windows UI
 Automation and native projection tests provide additional contract evidence.
 This is representative physical validation, not comprehensive accessibility
-conformance; Linux has no platform adapter and some custom widget patterns may
-remain incomplete.
+conformance; some custom widget patterns may remain incomplete. Linux has an
+experimental AccessKit AT-SPI adapter with automated client contract evidence
+but no physical Orca session yet; see the
+[Linux #167 research](../research/issue-167-linux-accesskit.md).

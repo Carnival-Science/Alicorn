@@ -121,7 +121,7 @@ run_application_loop :: proc(
 	}
 	accessibility_host: Native_Accessibility_Host
 	accessibility_host_ready := false
-	when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+	when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 		accessibility_host_ready = native_accessibility_host_init(&accessibility_host, host_wake_state)
 		if !accessibility_host_ready { fmt.println("accessibility", "host queue initialization failed; native accessibility is unavailable") }
 	}
@@ -209,7 +209,7 @@ run_application_loop :: proc(
 	native_inspector_update(inspector, rt, rt.viewport, &initial_summary)
 	devtools_cursor := native_devtools_cursor_init(rt, &timing, &text_events)
 	sync_text_input_focus(window, rt, &text_input_state, &application_instance, &text_input_coordinator)
-	when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+	when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 		if accessibility_host_ready {
 			if native_accessibility_adapter_init(&accessibility_host, window) {
 				content_inset := f32(0)
@@ -773,7 +773,7 @@ run_application_loop :: proc(
 			)
 			// After this turn's description, so an accessibility-only change is sent
 			// even when there is nothing to draw.
-			when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+			when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 				if child.accessibility_ready {
 					scale_x := f32(child.metrics.pixel_width)/f32(max(child.metrics.logical_width, 1))
 					scale_y := f32(child.metrics.pixel_height)/f32(max(child.metrics.window_logical_height, 1))
@@ -921,7 +921,7 @@ run_application_loop :: proc(
 				}
 			}
 		}
-		when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+		when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 		if accessibility_host_ready {
 			content_inset := f32(0)
 			if native_menu != nil { content_inset = native_menu.content_inset_top }
