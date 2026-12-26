@@ -269,6 +269,8 @@ if ! run_required feasibility-resize "$FEASIBILITY_RESIZE" --backend=vulkan; the
 	exit 1
 fi
 RESIZE_LOG="$LOG_DIR/feasibility-resize.log"
+check_log resize-adapter "$RESIZE_LOG" "adapter info backend=Vulkan type=(DiscreteGPU|IntegratedGPU)" || true
+reject_log resize-software-adapter "$RESIZE_LOG" "adapter info .*(llvmpipe|lavapipe|swiftshader)" || true
 check_log resize-during-animation "$RESIZE_LOG" 'during-animation SurfacePresent submitted at 800x450' || true
 check_log resize-after-animation "$RESIZE_LOG" 'post-animation SurfacePresent submitted at 720x405' || true
 
