@@ -62,6 +62,26 @@ and the guarded-button enabled sequence through AT-SPI. It does not claim
 window-resize control, because the AccessKit Unix adapter has no Wayland
 window-position API.
 
+The million-row fixture has a separate Linux traversal probe. Start it in one
+terminal:
+
+```sh
+./out/alicorn_sdl_gpu --accessibility-virtualization
+```
+
+Then run this in another terminal:
+
+```sh
+python3 tests/fixtures/accessibility_contract/query_linux_virtualization.py
+```
+
+The probe finds the collection through AT-SPI, checks that its exported items
+are ordered and bounded, focuses it, sends Page Down and Page Up through the
+AT-SPI device-event API, and checks that each new working set remains bounded.
+AT-SPI keyboard event synthesis must be available in the desktop session. The
+probe does not speak the rows or replace a physical Orca pass; it records the
+limits of the adapter's current exported tree.
+
 The probes check the window and control names/roles, field value and focus,
 native value setting, and activation that changes the status value. The fixture
 adopts AccessKit `SetValue` requests into its application-owned controlled text
@@ -102,8 +122,8 @@ session traces were not recorded. See the [final acceptance matrix](../../../doc
 and the [validation record](../../../docs/validation/accessibility-screen-reader.md).
 The UIA/AX probes remain useful for repeatable checks of roles, names, values,
 actions, focus, status, and bounds; they complement physical screen-reader
-testing. The Linux AT-SPI probe adds automated contract coverage; physical Orca
-navigation and speech are recorded in the
+testing. The Linux AT-SPI probes add automated contract and bounded traversal
+coverage; physical Orca navigation and speech are recorded in the
 [#167 research record](../../../docs/research/issue-167-linux-accesskit.md).
 
 The bounded-memory tests alone do not prove navigation across gaps in the

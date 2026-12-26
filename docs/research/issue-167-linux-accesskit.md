@@ -115,7 +115,7 @@ as Windows/macOS.
 | Text input/selection | PARTIAL | `EditableText.setTextContents` updates the app-owned field; `Text.setSelection(0,1,5)` publishes selection `(1,5)`; `Text.setCaretOffset(3)` publishes caret 3 and no selection; focus is retained. AccessKit Unix 0.24.0 returns `editing operation is not supported` for `insertText`/`deleteText`, and it does not emit `ReplaceSelectedText`. |
 | IME composition | PENDING | Runtime/input contracts exist, but no physical IME client was exercised. AccessKit intentionally publishes committed text and selection, not transient preedit. |
 | Modal boundaries | PASS (automated) | On `20_responsive_overlays`, AT-SPI click on `Actions` opens a `menu` with `Remove from queue…`; clicking it opens a `dialog` named `Remove recording`. Initial focus is on `Cancel`; an AT-SPI `grabFocus` on the background `Actions` button did not steal focus, and clicking `Cancel` closed the dialog. Physical focus-ring review remains manual. |
-| Virtualized collections | PASS for bounded export; PARTIAL for traversal | The 1,000,000-row fixture exports 48 list items (40 visible + 8 horizon rows) with 49 retained semantic entities. AT-SPI Action exposes `click`, not paging; horizon items have no Component interface. AT-SPI clients cannot request paging directly through this adapter; keyboard/pointer scrolling remains the working-set mover. |
+| Virtualized collections | PASS for bounded export; PARTIAL for traversal | The 1,000,000-row fixture exports 48 list items (40 visible + 8 horizon rows) with 49 retained semantic entities. AT-SPI Action exposes `click`, not paging; horizon items have no Component interface. The pinned adapter does not offer direct offscreen-item lookup or a collection paging action. Keyboard/pointer scrolling remains the working-set mover. |
 | Screen-reader announcements | NO-GO as-is | AccessKit Unix emits `Announcement` from a node's changed/changed name only; it does not expose a separate live-region string value, and status-bar roles here have no Text/Value interface. A status whose message changes only in `value` may be silent to an AT-SPI live-region listener. |
 | Lifecycle and teardown | PASS (automated) | Adapter create/sync/focus/shutdown, late callback rejection, concurrent teardown waiting for an in-flight callback, fresh-ID slot reuse, and 44 `host/sdl3/accessibility` tests passed. |
 | AccessKit packaging | Static only on Linux | The pinned release has no SONAME, so shared Linux AccessKit linkage is rejected; the static archive links `-ldl -lpthread -lm`. |
@@ -142,6 +142,31 @@ as Windows/macOS.
   showed one `list` with 48 `list item` children (Record 1 … Record 48), not one
   million, while the fixture reported 1,000,000 logical rows and 49 retained
   semantic entities.
+- `tests/fixtures/accessibility_contract/query_linux_virtualization.py` now
+  checks the bounded AT-SPI list and pages forward/back with synthetic keyboard
+  events. It was added after the recorded session and has not yet been run;
+  its output is not part of the validation evidence above. Even when it passes,
+  it proves that ordinary key input refreshes the bounded working set, not that
+  Orca can enumerate an arbitrary offscreen row by stable ID or announce it.
+
+## Bounded AT-SPI traversal and #253
+
+The host projection keeps the full logical collection count separate from its
+currently exported child records. Linux therefore does not materialize one
+AT-SPI child per logical row. The existing probe observed a bounded child list;
+the new client probe exercises ordinary Page Down/Page Up input and checks that
+the child list moves while staying under 64 items.
+
+This gives Linux a usable bounded-tree path for keyboard-driven traversal, but
+does not satisfy #253's stronger on-demand-addressing question. The pinned
+AccessKit Unix adapter does not expose paging through `AT-SPI Action`, and its
+unrealized horizon items have no `Component` interface. A client cannot request
+an arbitrary offscreen item by stable identity through the current AT-SPI tree.
+The remaining phase needs an AT-SPI collection/table provider contract or an
+upstream adapter feature that can resolve an item and request realization; it
+must preserve the existing bounded projection and should not add a million
+retained nodes. The keyboard probe is automated contract coverage, not evidence
+for direct lookup or physical Orca speech.
 
 ### Idle and update cost
 
@@ -176,10 +201,10 @@ as Windows/macOS.
 3. **AccessKit Unix limits.** `insertText`/`deleteText`/`ReplaceSelectedText`
    are not available through the current AT-SPI bridge; live announcements do
    not carry `value` or description; status string values are not exposed by a
-   Text/Value interface; paging actions are not exposed through AT-SPI Action;
-   Wayland has no global window bounds. Treat these as upstream/platform
-   limitations, not as Linux support. See also the separate
-   [AccessKit scroll-position research](accesskit-scroll-upstream.md).
+   Text/Value interface; collection paging actions and direct offscreen-item
+   lookup are not exposed through AT-SPI; Wayland has no global window bounds.
+   Treat these as upstream/platform limitations, not as Linux support. See also
+   the separate [AccessKit scroll-position research](accesskit-scroll-upstream.md).
 4. **Modal and IME validation.** Physical Orca modal and physical IME
    composition/commit checks remain pending; the automated modal contract
    passed on `20_responsive_overlays`. Keep the existing dirty-driven wake
