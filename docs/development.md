@@ -117,6 +117,21 @@ The default checks never compile wgpu-native. WebGPU-specific work adds:
 .\tools\validate_wgpu_native_backend_removal.ps1
 ```
 
+On a physical Linux machine, run the bounded native WebGPU acceptance checks
+once from Wayland and once from a native X11 login. Each invocation writes its
+own adapter/environment record, build and smoke logs, and summary:
+
+```sh
+sh tools/validate_native_webgpu_linux.sh --session wayland --odin /path/to/odin
+sh tools/validate_native_webgpu_linux.sh --session x11 --odin /path/to/odin
+```
+
+The script refuses to count XWayland as the X11 session and rejects a software
+Vulkan adapter. It does not automate fractional-scale monitor movement,
+consumer dogfooding, or physical accessibility review; use the
+[Linux hardware runbook](validation/hardware-validation-linux.md) for those
+steps.
+
 Browser host code is exercised with `odin check ... -target:js_wasm32` and the
 Node tests `tools/test_web_scheduler.js` and `tools/test_webgpu_ui_host.js`.
 Examples 17 and 19 have `build.ps1`/`build.sh` scripts that stage localhost
