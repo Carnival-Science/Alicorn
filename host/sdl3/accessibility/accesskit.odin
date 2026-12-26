@@ -21,8 +21,9 @@ native_host_event_wake :: proc(state: ^Native_Host_Event_Waker) -> bool {
 	return sdl3.PushEvent(&event)
 }
 
-// Alicorn keeps semantic projection and action routing; C ABI declarations,
-// AccessKit identifiers, and native adapters live in the standalone package.
+// Alicorn keeps semantic projection and action routing. The standalone
+// odin-accesskit package supplies identifiers and the Windows/macOS adapters;
+// Linux links AccessKit C's Unix adapter through the same pinned archive.
 ACCESSKIT_ACTION_CLICK :: ak.ACTION_CLICK
 ACCESSKIT_ACTION_FOCUS :: ak.ACTION_FOCUS
 ACCESSKIT_ACTION_COLLAPSE :: ak.ACTION_COLLAPSE
@@ -141,6 +142,7 @@ Native_Accessibility_Counters :: struct {
 
 Native_Accessibility_Host :: struct {
 	adapter: rawptr,
+	unix_callback_id: u64,
 	mutex: ^sdl3.Mutex,
 	callback_condition: ^sdl3.Condition,
 	callbacks_in_flight: int,
@@ -216,6 +218,8 @@ native_accessibility_host_shutdown :: proc(host: ^Native_Accessibility_Host) {
 		} else when ODIN_OS == .Darwin {
 			adapter := ak.MacOS_Subclassing_Adapter{raw=host.adapter}
 			ak.macos_subclassing_adapter_destroy(&adapter)
+		} else when ODIN_OS == .Linux {
+			native_accessibility_unix_adapter_destroy(host)
 		}
 		host.adapter = nil
 	}
@@ -305,18 +309,8 @@ native_accessibility_selection_from_accesskit :: proc(
 	)
 }
 
-when ODIN_OS == .Windows || ODIN_OS == .Darwin {
-native_accessibility_action_callback :: proc "c" (request_pointer, userdata: rawptr) {
-	context = runtime.default_context()
-	if request_pointer == nil { return }
-	request_owner := ak.action_request_take(request_pointer)
-	defer ak.action_request_destroy(&request_owner)
-	request, request_ok := ak.action_request_borrow(&request_owner)
-	if !request_ok { return }
-	host := cast(^Native_Accessibility_Host)userdata
-	if !native_accessibility_callback_enter(host) { return }
-	defer native_accessibility_callback_leave(host)
-
+when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
+native_accessibility_action_callback_body :: proc(host: ^Native_Accessibility_Host, request: ak.Borrowed_Action_Request) {
 	// The current semantic projection owns this mapping. It is bounded by the
 	// exported working set and is read only under the same mutex as publication.
 	sdl3.LockMutex(host.mutex)
@@ -406,6 +400,38 @@ native_accessibility_action_callback :: proc "c" (request_pointer, userdata: raw
 }
 }
 
+when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+native_accessibility_action_callback :: proc "c" (request_pointer, userdata: rawptr) {
+	context = runtime.default_context()
+	if request_pointer == nil { return }
+	request_owner := ak.action_request_take(request_pointer)
+	defer ak.action_request_destroy(&request_owner)
+	request, request_ok := ak.action_request_borrow(&request_owner)
+	if !request_ok { return }
+	host := cast(^Native_Accessibility_Host)userdata
+	if !native_accessibility_callback_enter(host) { return }
+	defer native_accessibility_callback_leave(host)
+	native_accessibility_action_callback_body(host, request)
+}
+}
+
+when ODIN_OS == .Linux {
+native_accessibility_action_callback :: proc "c" (request_pointer, userdata: rawptr) {
+	context = runtime.default_context()
+	if request_pointer == nil { return }
+	request_owner := ak.action_request_take(request_pointer)
+	defer ak.action_request_destroy(&request_owner)
+	request, request_ok := ak.action_request_borrow(&request_owner)
+	if !request_ok { return }
+	host, id, acquired := native_accessibility_unix_callback_host(userdata)
+	if !acquired { return }
+	defer unix_callback_release(id)
+	if !native_accessibility_callback_enter(host) { return }
+	defer native_accessibility_callback_leave(host)
+	native_accessibility_action_callback_body(host, request)
+}
+}
+
 native_accessibility_cstring_length :: proc(value: cstring, limit: int) -> int {
 	if value == nil { return 0 }
 	bytes := cast([^]u8)value
@@ -463,6 +489,8 @@ native_accessibility_focus_changed :: proc(host: ^Native_Accessibility_Host, foc
 		adapter := ak.MacOS_Subclassing_Adapter{raw=host.adapter}
 		events := ak.macos_subclassing_adapter_update_focus_state(&adapter, focused)
 		ak.macos_queued_events_raise(&events)
+	} else when ODIN_OS == .Linux {
+		accesskit_unix_adapter_update_window_focus_state(host.adapter, focused)
 	}
 }
 
@@ -497,27 +525,43 @@ native_accessibility_adapter_init_hwnd :: proc(host: ^Native_Accessibility_Host,
 	}
 }
 
-native_accessibility_adapter_init :: proc(host: ^Native_Accessibility_Host, window: ^sdl3.Window) -> bool {
-	if host == nil || window == nil { return false }
-	props := sdl3.GetWindowProperties(window)
-	when ODIN_OS == .Windows {
-		hwnd := sdl3.GetPointerProperty(props, "SDL.window.win32.hwnd", nil)
-		if hwnd == nil { return false }
-		return native_accessibility_adapter_init_hwnd(host, hwnd)
-	} else when ODIN_OS == .Darwin {
-		native_window := sdl3.GetPointerProperty(props, "SDL.window.cocoa.window", nil)
-		if native_window == nil { return false }
-		adapter, ok := ak.macos_subclassing_adapter_create_for_window(
-			native_window,
-			native_accessibility_activation_callback, rawptr(host),
-			native_accessibility_action_callback, rawptr(host),
-		)
-		if !ok { return false }
-		host.adapter = adapter.raw
+native_accessibility_adapter_init_unix :: proc(host: ^Native_Accessibility_Host) -> bool {
+	when ODIN_OS == .Linux {
+		return native_accessibility_unix_adapter_create(host)
 	} else {
 		return false
 	}
-	return host.adapter != nil
+}
+
+native_accessibility_adapter_init :: proc(host: ^Native_Accessibility_Host, window: ^sdl3.Window) -> bool {
+	if host == nil { return false }
+	when ODIN_OS == .Linux {
+		// The AT-SPI adapter is application-wide and does not need an SDL
+		// window handle. Wayland also exposes no global window position.
+		_ = window
+		return native_accessibility_adapter_init_unix(host)
+	} else {
+		if window == nil { return false }
+		props := sdl3.GetWindowProperties(window)
+		when ODIN_OS == .Windows {
+			hwnd := sdl3.GetPointerProperty(props, "SDL.window.win32.hwnd", nil)
+			if hwnd == nil { return false }
+			return native_accessibility_adapter_init_hwnd(host, hwnd)
+		} else when ODIN_OS == .Darwin {
+			native_window := sdl3.GetPointerProperty(props, "SDL.window.cocoa.window", nil)
+			if native_window == nil { return false }
+			adapter, ok := ak.macos_subclassing_adapter_create_for_window(
+				native_window,
+				native_accessibility_activation_callback, rawptr(host),
+				native_accessibility_action_callback, rawptr(host),
+			)
+			if !ok { return false }
+			host.adapter = adapter.raw
+		} else {
+			return false
+		}
+		return host.adapter != nil
+	}
 }
 
 when ODIN_OS == .Windows || ODIN_OS == .Darwin {
@@ -529,6 +573,34 @@ native_accessibility_activation_callback :: proc "c" (userdata: rawptr) -> rawpt
 	update := native_accessibility_build_snapshot_update(host)
 	if update != nil { native_host_event_wake(host.host_waker) }
 	return update
+}
+}
+
+when ODIN_OS == .Linux {
+native_accessibility_activation_callback :: proc "c" (userdata: rawptr) -> rawptr {
+	context = runtime.default_context()
+	host, id, acquired := native_accessibility_unix_callback_host(userdata)
+	if !acquired { return nil }
+	defer unix_callback_release(id)
+	if !native_accessibility_callback_enter(host) { return nil }
+	defer native_accessibility_callback_leave(host)
+	update := native_accessibility_build_snapshot_update(host)
+	if update != nil { native_host_event_wake(host.host_waker) }
+	return update
+}
+
+native_accessibility_deactivation_callback :: proc "c" (userdata: rawptr) {
+	context = runtime.default_context()
+	host, id, acquired := native_accessibility_unix_callback_host(userdata)
+	if !acquired { return }
+	defer unix_callback_release(id)
+	if !native_accessibility_callback_enter(host) { return }
+	defer native_accessibility_callback_leave(host)
+	// A future activation returns a complete tree; clear the adapter revision
+	// so a pending incremental update cannot assume the old AccessKit state.
+	sdl3.LockMutex(host.mutex)
+	host.adapter_revision = 0
+	sdl3.UnlockMutex(host.mutex)
 }
 }
 
@@ -693,13 +765,17 @@ native_accessibility_sync :: proc(
 				&adapter, native_accessibility_update_factory, rawptr(&update_context),
 			)
 			ak.macos_queued_events_raise(&events)
+		} else when ODIN_OS == .Linux {
+			accesskit_unix_adapter_update_if_active(
+				host.adapter, native_accessibility_update_factory, rawptr(&update_context),
+			)
 		}
 	}
 	accessibility_projection_delta_destroy(&delta)
 	return host_revision == revision
 }
 
-when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 native_accessibility_update_factory :: proc "c" (userdata: rawptr) -> rawptr {
 	context = runtime.default_context()
 	update_context := cast(^Native_Accessibility_Update_Context)userdata
@@ -736,7 +812,7 @@ native_accessibility_update_factory :: proc "c" (userdata: rawptr) -> rawptr {
 }
 }
 
-when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 native_accessibility_build_snapshot_update :: proc(host: ^Native_Accessibility_Host) -> rawptr {
 	if host == nil || host.mutex == nil { return nil }
 	sdl3.LockMutex(host.mutex)
@@ -759,7 +835,7 @@ native_accessibility_build_snapshot_update :: proc(host: ^Native_Accessibility_H
 }
 }
 
-when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 native_accessibility_build_tree_update :: proc(
 	nodes: []Accessibility_Projection_Node,
 	focus, root_id: u64,
@@ -790,7 +866,7 @@ native_accessibility_build_tree_update :: proc(
 }
 }
 
-when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 native_accessibility_build_node :: proc(
 	source: Accessibility_Projection_Node,
 	content_inset_top: f32,
@@ -892,7 +968,7 @@ native_accessibility_bounds :: proc(
 }
 }
 
-when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 native_accessibility_add_node_actions :: proc(node: ^ak.Node, source: Accessibility_Projection_Node) {
 	actions := source.actions
 	if accessibility_projection_action_has(actions, .Press) || accessibility_projection_action_has(actions, .Select) {

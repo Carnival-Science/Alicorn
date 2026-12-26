@@ -349,7 +349,8 @@ The internal runtime API can return an owned `semantic_snapshot` or the single
 newest `semantic_update_since` transition. Deltas carry `from_revision` and
 `to_revision`; a caller already at the current revision gets an empty update,
 while any other base must match the retained transition or request a snapshot.
-The backend-neutral snapshot/delta API feeds a Windows/macOS AccessKit adapter;
+The backend-neutral snapshot/delta API feeds native AccessKit adapters on
+Windows, macOS, and Linux (through AccessKit's AT-SPI Unix adapter);
 platform nodes are derived and never become Alicorn's semantic source of
 truth. `semantic_action_request` routes
 supported realized Press/Select/Focus actions through Alicorn's existing
@@ -367,9 +368,14 @@ remains an explicit validation gate.
 
 The pinned AccessKit C ABI, typed node/tree-update ownership helpers, and
 Windows/macOS subclassing adapter bindings live in the standalone repository
-[odin-accesskit](https://github.com/samanshaiza004/odin-accesskit). It has no
-Alicorn semantic or SDL dependency. Alicorn imports `accesskit:accesskit` from
-the exact commit in [`dependencies/odin-accesskit.json`](../dependencies/odin-accesskit.json).
+[odin-accesskit](https://github.com/samanshaiza004/odin-accesskit). On Linux
+the same pinned AccessKit C archive supplies the Unix AT-SPI adapter; Alicorn
+declares that small ABI locally because the pinned binding wrapper does not
+expose it. Both paths are covered by the
+[issue #167 research record](research/issue-167-linux-accesskit.md). The
+binding has no Alicorn semantic or SDL dependency. Alicorn imports
+`accesskit:accesskit` from the exact commit in
+[`dependencies/odin-accesskit.json`](../dependencies/odin-accesskit.json).
 The SDL host maps Alicorn's semantic projection into that package's tree
 updates, discovers and owns native window integration, and routes resulting
 actions back through Alicorn's existing semantic request path. The standalone
@@ -475,11 +481,14 @@ cadences, not animations or general-purpose task queues.
 
 The current surface API supports typed retained presentation data; it is not
 an application shader API. The runtime's keyboard focus, semantic focus, and
-action IDs are exported through an experimental Windows/macOS AccessKit bridge;
-representative real screen-reader behavior has been physically validated on
-Windows and macOS. This is not comprehensive accessibility conformance; Linux
-has no platform adapter. See the
-[final acceptance matrix](validation/issue-103-final.md) and the guide's
+action IDs are exported through an experimental AccessKit bridge on Windows
+and macOS and an experimental AT-SPI adapter on Linux; representative real
+screen-reader behavior has been physically validated on Windows and macOS.
+Linux has automated AT-SPI client contract evidence, with documented AccessKit
+Unix adapter limits and physical Orca validation still pending. This is not
+comprehensive accessibility conformance. See the
+[final acceptance matrix](validation/issue-103-final.md), the
+[Linux #167 research](research/issue-167-linux-accesskit.md), and the guide's
 [accessibility status](guide.md#accessibility-status).
 Broader platform validation and additional advanced text behavior remain
 future work. The project is experimental, and its API may change.

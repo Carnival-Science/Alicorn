@@ -939,13 +939,18 @@ nodes, publish a full `semantic_snapshot`, or expose the newest
 asks from a different base revision, it must obtain a new snapshot rather than
 apply a discontinuous delta. A caller already at the current revision gets an
 empty update; any other base must match the single retained transition or
-requires a snapshot. The native Windows/macOS host projects these snapshots
-and deltas through AccessKit; the semantic runtime remains the source of truth.
+requires a snapshot. The native host projects these snapshots and deltas through
+AccessKit on Windows and macOS and AccessKit's AT-SPI (Unix) adapter on Linux;
+the semantic runtime remains the source of truth.
 Select controls expose Combo_Box, List_Box, and List_Box_Option semantics.
 Notices expose polite Status or assertive Alert live regions and never steal
 keyboard focus. Representative controls have been manually exercised with
 VoiceOver on macOS and a screen reader on Windows; see the
 [screen-reader validation record](validation/accessibility-screen-reader.md).
+Linux has automated AT-SPI client coverage for common controls, focus, text
+setting/selection, and bounded tree export; physical Orca speech and traversal
+remain unverified, and the [Linux #167 research](research/issue-167-linux-accesskit.md)
+records the adapter's platform limits.
 
 The low-level runtime `text()` call remains visual-only unless followed by
 `semantic_static_text`. The beginner-facing `ui.text()` marks standalone
@@ -1020,20 +1025,28 @@ This is an implementation and bounded-memory proof, not evidence that an
 assistive-technology client can navigate gaps in a platform accessibility
 tree.
 
-The native host currently links AccessKit 0.23.1 on Windows and macOS and
-projects common controls, text fields, text areas/runs, tabs, and the bounded
-semantic collection working set. AccessKit activation requests a full bounded
-snapshot; later updates are applied only from the adapter's exact revision,
-otherwise a full snapshot is sent. Native actions route through Alicorn's
-semantic action/reveal APIs on the UI thread, not synthetic pointer events.
-Text-run action payloads are validated against the current semantic projection
-before they enter the application queue. The bridge has no Linux platform
-adapter. The final #103 acceptance matrix records maintainer-confirmed physical
+The native host currently links AccessKit 0.23.1 on Windows, macOS, and Linux
+and projects common controls, text fields, text areas/runs, tabs, and the
+bounded semantic collection working set. On Linux the pinned AccessKit C
+archive provides its Unix AT-SPI adapter; the pinned `odin-accesskit` binding
+still wraps only the Windows and macOS adapters, so Alicorn declares that small
+Unix C boundary itself. AccessKit activation requests a full bounded snapshot;
+later updates are applied only from the adapter's exact revision, otherwise a
+full snapshot is sent. Native actions route through Alicorn's semantic
+action/reveal APIs on the UI thread, not synthetic pointer events. Text-run
+action payloads are validated against the current semantic projection before
+they enter the application queue. The Linux adapter follows AccessKit Unix
+0.24.0's limits: AT-SPI `EditableText` supports `SetTextContents` and
+selection/caret movement but not `insertText`/`deleteText`; AT-SPI `Action`
+exposes `click` rather than paging actions; live announcements carry the node
+name rather than a separate string value; and Wayland provides no global window
+bounds. The final #103 acceptance matrix records maintainer-confirmed physical
 screen-reader checks on Windows and macOS, including editable controls, modal
 boundaries, and bounded virtualized content traversal. The matrix also records
 the missing per-session details and the limits of the automated blend probe;
 this is not comprehensive accessibility conformance. See the
-[final acceptance matrix](validation/issue-103-final.md).
+[final acceptance matrix](validation/issue-103-final.md) and the
+[Linux #167 research](research/issue-167-linux-accesskit.md).
 
 `Style_Environment` can separately carry normalized accessibility appearance
 preferences such as increased contrast, reduced transparency, reduced motion,
@@ -1047,14 +1060,16 @@ This remains an **experimental integration**, not a certification of
 comprehensive screen-reader support. The final physical matrix confirms
 representative Windows and macOS screen-reader behavior, including traversal
 of bounded virtualized content. Exact versions, display scales, and some traces
-were not recorded; Linux has no platform adapter. The Alicorn runtime and
-native bridge support a Text_Area/Text_Run projection and queued text
+were not recorded; Linux has an experimental AT-SPI adapter with automated
+client contract coverage but no physical Orca session yet. The Alicorn runtime
+and native bridge support a Text_Area/Text_Run projection and queued text
 selection/replacement actions; applications still need to supply a complete
 text model and handle those requests. Alicorn-rendered context menus publish
 menu and menu-item roles, but have not been checked with a physical screen
 reader. Some custom controls may have incomplete platform semantics. Native menus and
 dialogs continue to use OS facilities. See the
-[final acceptance matrix](validation/issue-103-final.md) and the
+[final acceptance matrix](validation/issue-103-final.md),
+[Linux #167 research](research/issue-167-linux-accesskit.md), and the
 [screen-reader validation record](validation/accessibility-screen-reader.md).
 
 Semantic updates are dirty-driven and do not start an idle polling loop.

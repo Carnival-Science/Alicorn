@@ -359,7 +359,7 @@ native_secondary_window_create :: proc(manager: ^Native_Secondary_Window_Manager
 	child.active = true
 	alicorn.invalidate_window(child.runtime, "secondary native window initial frame")
 	_ = native_application_build_until_stable(&child.application, child.runtime, &child.metrics, &child.timing, host_label="native secondary window")
-	when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+	when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 		child.accessibility_ready = native_accessibility_host_init(&child.accessibility_host, &child.host_wake_state)
 		if child.accessibility_ready {
 			if !native_accessibility_adapter_init(&child.accessibility_host, window) {

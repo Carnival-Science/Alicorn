@@ -188,23 +188,42 @@ MSG
 
 # AccessKit and static wgpu-native each ship a Rust runtime that defines
 # rust_eh_personality. macOS ld64 rejects the duplicate symbol, so native
-# consumers default to Odin's shared wgpu-native dylib. The package helper can
-# opt into static wgpu-native with a build-only shared-AccessKit binding. The
-# absolute rpath keeps shared wgpu-native resolvable without DYLD_LIBRARY_PATH.
-alicorn_macos_shared_wgpu_flags() {
-	[ "$(uname -s)" = Darwin ] || return 0
-	case "$(uname -m)" in
-		arm64|aarch64) alicorn_wgpu_arch=aarch64 ;;
-		x86_64) alicorn_wgpu_arch=x86_64 ;;
-		*) echo "Unsupported macOS architecture: $(uname -m)" >&2; return 1 ;;
+# consumers default to Odin's shared wgpu-native dylib. Linux's bfd linker
+# rejects the same duplicate, so Linux defaults to Odin's shared wgpu-native
+# library too. The absolute rpath keeps the shared wgpu-native resolvable
+# without LD_LIBRARY_PATH.
+alicorn_shared_wgpu_flags() {
+	case "$(uname -s)" in
+		Darwin)
+			case "$(uname -m)" in
+				arm64|aarch64) alicorn_wgpu_arch=aarch64 ;;
+				x86_64) alicorn_wgpu_arch=x86_64 ;;
+				*) echo "Unsupported macOS architecture: $(uname -m)" >&2; return 1 ;;
+			esac
+			alicorn_wgpu_relative="vendor/wgpu/lib/wgpu-macos-$alicorn_wgpu_arch-release/lib"
+			;;
+		Linux)
+			case "$(uname -m)" in
+				x86_64|amd64) alicorn_wgpu_arch=x86_64 ;;
+				aarch64|arm64) alicorn_wgpu_arch=aarch64 ;;
+				*) echo "Unsupported Linux architecture: $(uname -m)" >&2; return 1 ;;
+			esac
+			alicorn_wgpu_relative="vendor/wgpu/lib/wgpu-linux-$alicorn_wgpu_arch-release/lib"
+			;;
+		*) return 0 ;;
 	esac
-	# The compiler executable may be a Homebrew symlink under bin/ while the
-	# Odin distribution root (and its vendored dylib) lives in Cellar/libexec/.
+	# The compiler executable may be a Homebrew or Nix wrapper under bin/ while
+	# the Odin distribution root (and its vendored library) lives elsewhere.
 	# Ask Odin for its own root instead of deriving it from the executable path.
 	alicorn_odin_root=$("$1" root) || return $?
 	alicorn_odin_root=${alicorn_odin_root%/}
-	alicorn_wgpu_lib_directory=$alicorn_odin_root/vendor/wgpu/lib/wgpu-macos-$alicorn_wgpu_arch-release/lib
+	alicorn_wgpu_lib_directory=$alicorn_odin_root/$alicorn_wgpu_relative
 	printf '%s\n' "-Wl,-rpath,$alicorn_wgpu_lib_directory"
+}
+
+alicorn_macos_shared_wgpu_flags() {
+	[ "$(uname -s)" = Darwin ] || return 0
+	alicorn_shared_wgpu_flags "$1"
 }
 
 # Native callers need the standalone binding collection even when no native
@@ -213,7 +232,8 @@ alicorn_odin_with_linker_flags() {
 	alicorn_odin_executable=$1
 	alicorn_linker_flags=$2
 	shift 2
-	if [ "$(uname -s)" = Darwin ] && [ -z "${ALICORN_DARWIN_STATIC_WGPU:-}" ]; then
+	alicorn_os=$(uname -s)
+	if [ "$alicorn_os" = Linux ] || { [ "$alicorn_os" = Darwin ] && [ -z "${ALICORN_DARWIN_STATIC_WGPU:-}" ]; }; then
 		alicorn_has_wgpu_shared=0
 		for alicorn_argument in "$@"; do
 			case "$alicorn_argument" in
@@ -223,7 +243,7 @@ alicorn_odin_with_linker_flags() {
 		if [ "$alicorn_has_wgpu_shared" -eq 0 ]; then
 			set -- "$@" -define:WGPU_SHARED=true
 		fi
-		alicorn_wgpu_shared_flags=$(alicorn_macos_shared_wgpu_flags "$alicorn_odin_executable") || return $?
+		alicorn_wgpu_shared_flags=$(alicorn_shared_wgpu_flags "$alicorn_odin_executable") || return $?
 		if [ -n "$alicorn_wgpu_shared_flags" ]; then
 			if [ -n "$alicorn_linker_flags" ]; then
 				alicorn_linker_flags="$alicorn_linker_flags $alicorn_wgpu_shared_flags"

@@ -7,7 +7,7 @@ import "core:c/libc"
 import alicorn "alicorn:runtime"
 import ak "accesskit:accesskit"
 
-when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 @(test)
 test_native_accessibility_node_builder_returns_live_owned_node :: proc(t: ^testing.T) {
 	node, ok := native_accessibility_build_node(
@@ -76,7 +76,7 @@ test_native_accessibility_paging_follows_the_scrolling_axis :: proc(t: ^testing.
 	}
 }
 }
-when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 @(test)
 test_native_accessibility_exported_bounds_include_host_inset :: proc(t: ^testing.T) {
 	source := alicorn.Rect{4, 10, 80, 20}

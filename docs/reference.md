@@ -1793,9 +1793,10 @@ commands.
 
 The retained node kinds distinguish tabs and their close actions internally.
 The experimental AccessKit bridge projects a TabList, tabs, and close actions
-to Windows/macOS platform accessibility APIs. The final physical acceptance
-matrix records representative screen-reader checks; see it for scope and
-remaining conformance limitations.
+to Windows/macOS platform accessibility APIs and to Linux AT-SPI. The final
+physical acceptance matrix records representative screen-reader checks; see it
+for scope and remaining conformance limitations; Linux is covered by automated
+AT-SPI contract checks plus the [issue #167 research](research/issue-167-linux-accesskit.md).
 
 ## Identity and repeated UI
 
@@ -2122,9 +2123,9 @@ only when its base equals `from_revision`. A caller already at the current
 revision gets an empty update; any other base must match the single retained
 transition or requires a full snapshot. Delta ID slices are runtime-owned and
 valid only until the next semantic commit or runtime destruction. These APIs
-belong to the internal runtime package; the Windows/macOS AccessKit adapter
-consumes their snapshots and deltas without becoming the semantic source of
-truth.
+belong to the internal runtime package; the native host AccessKit adapters on
+Windows, macOS, and Linux consume their snapshots and deltas without becoming
+the semantic source of truth.
 The snapshot's keyboard-focus ID is distinct from application selection and
 logical semantic focus; Alicorn does not currently define a separate
 screen-reader review-focus state.
@@ -2201,8 +2202,11 @@ visible-plus-horizon, and current/selected/focused-pinned policies. The
 AccessKit adapter exports that bounded working set. Those tests alone do not
 prove real screen-reader navigation across gaps. The final Windows/macOS
 physical acceptance separately confirms representative bounded virtualized
-traversal; see the [acceptance matrix](validation/issue-103-final.md) for the
-tested scope and record limitations.
+traversal; the Linux #167 research confirms bounded AT-SPI tree export but not
+AT-SPI paging/action traversal across gaps. See the
+[acceptance matrix](validation/issue-103-final.md) and
+[Linux #167 research](research/issue-167-linux-accesskit.md) for the tested
+scope and record limitations.
 
 #### Compound roles: menus, grids, radios, progress, and tables
 
@@ -2246,7 +2250,8 @@ human-readable value stays in the description's `value`.
 ### Accessibility boundary
 
 The semantic store and snapshot/delta API are backend-neutral runtime data;
-the native Windows/macOS adapter projects them through AccessKit 0.23.1.
+the native host projects them through AccessKit 0.23.1 on Windows and macOS
+and through AccessKit's AT-SPI (Unix) adapter on Linux.
 Activation produces a bounded full snapshot, while later updates require an
 exact base revision and fall back to a snapshot on mismatch. Actions route by
 stable `Semantic_ID` through semantic action/reveal requests, never fake
@@ -2254,16 +2259,22 @@ pointer input. The adapter covers common controls, text fields/areas/runs,
 SetTextSelection and ReplaceSelectedText actions, Tab/TabList, list boxes and
 options, combo boxes, radio groups and radios, progress indicators, tables with
 row/cell/header roles, status and alert live regions, and the bounded-collection
-slice. Linux platform integration is not included.
+slice. On Linux the AccessKit Unix 0.24.0 transport currently limits AT-SPI
+`EditableText` to `SetTextContents` and selection/caret changes, exposes
+`click` rather than paging through the Action interface, announces the node
+name rather than a separate string value, and has no Wayland window position;
+see the [Linux #167 research](research/issue-167-linux-accesskit.md).
 
 The final physical acceptance matrix confirms representative Windows and macOS
 screen-reader behavior, including bounded virtualized traversal. Exact reader
 versions and some per-session traces were not recorded. This remains
 experimental rather than comprehensive accessibility conformance; Linux has
-no platform adapter, and custom context-menu semantics may be incomplete.
+automated AT-SPI client contract coverage but no physical Orca session yet,
+and custom context-menu semantics may be incomplete.
 Semantic updates remain dirty-driven; activation can cause a bounded one-shot
 wake but never starts idle polling. Native host menus and dialogs are OS-owned
 services. See the [final acceptance matrix](validation/issue-103-final.md),
+[Linux #167 research](research/issue-167-linux-accesskit.md),
 [screen-reader validation record](validation/accessibility-screen-reader.md),
 and the [guide's accessibility status](guide.md#accessibility-status).
 

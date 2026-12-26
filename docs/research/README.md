@@ -95,6 +95,7 @@ question.
 | [#196 host loop integration](issue-196-host-loop-integration.md) | GO. Became the [hosted runtime](../hosted-runtime.md). |
 | [#205 multiple surfaces](issue-205-multisurface-presentation.md) | GO. |
 | [AccessKit scroll position and paging](accesskit-scroll-upstream.md) | Propose the Windows Scroll pattern upstream. No Alicorn workaround. |
+| [#167 Linux AccessKit/AT-SPI bridge](issue-167-linux-accesskit.md) | GO for an experimental Linux AT-SPI adapter with automated contract evidence; NO-GO for physical Orca acceptance until the session and upstream Unix limits are addressed. |
 | [#201 point markers](issue-201-dense-retained-markers.md) | GO on D3D12, Vulkan and Metal. |
 | [#292 wgpu memory hints](issue-292-wgpu-memory-hints.md) | Adopt with conditions. Saves about 180 MiB; nothing shipped yet. |
 

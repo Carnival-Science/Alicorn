@@ -327,7 +327,7 @@ test_native_accessibility_projection_owns_copied_data_after_snapshot_and_runtime
 		projected.value == value_copy,
 		"the persistent projection must own label, description and value after the runtime is destroyed")
 	if found {
-		when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+		when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 			node, node_ok := native_accessibility_build_node(projected, 0)
 			testing.expect(t, node_ok, "an AccessKit node should build from the persistent projection")
 			if node_ok {
