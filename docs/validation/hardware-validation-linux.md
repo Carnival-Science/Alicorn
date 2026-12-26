@@ -21,8 +21,8 @@ Baseline:
   required explicitly; X11 is the fallback comparison.
 - Toolchain:
   - Odin: `sh tools/setup_linux_odin.sh /absolute/fresh/odin` installs the
-    pinned Linux x64 nightly (`dev-2026-11-nightly:9a69916`, SHA-256
-    `65c9f6e97d6f8a30930e151f270ce5aeaa98fe8b2ba49fe067394e2af04f7618`).
+    pinned Linux x64 compiler (`dev-2026-12-nightly:709b1cf`, SHA-256
+    `ba6a84b22abf05827792352b859a573ddca5c25c7fd1743ca9194609b11fec01`).
     Export `ALICORN_ODIN=/absolute/fresh/odin/odin`.
   - wgpu-native: `sh tools/setup_linux_wgpu_native.sh "$("$ALICORN_ODIN" root)"`
     hash-verifies `wgpu-linux-x86_64-release.zip` (`95a4d90c…ec5a`).
@@ -35,23 +35,23 @@ Baseline:
 
 ## Build
 
+The acceptance runner builds the native readback and resize fixtures plus
+Example 16, then runs the bounded real-window checks for the selected session.
+Run it once after logging into Wayland and once after logging into a native X11
+session:
+
 ```sh
 export ALICORN_ODIN=/absolute/fresh/odin/odin
-export ALICORN_ODIN
-. tools/common.sh
-
-sh examples/15_webgpu_feasibility/build.sh --odin "$ALICORN_ODIN"
-
-mkdir -p out/linux-validation
-alicorn_odin_with_linker_flags "$ALICORN_ODIN" \
-  "$(alicorn_accesskit_linker_flags)" \
-  build examples/16_native_webgpu_ui -collection:alicorn="$PWD" \
-  -define:WGPU_SHARED=true -out:out/linux-validation/native_webgpu_ui
+sh tools/validate_native_webgpu_linux.sh --session wayland --odin "$ALICORN_ODIN"
+sh tools/validate_native_webgpu_linux.sh --session x11 --odin "$ALICORN_ODIN"
 ```
 
-The native UI path needs the shared wgpu-native library; `tools/common.sh` adds
-`-define:WGPU_SHARED=true` automatically on macOS (Darwin) when it is not
-already set. On Linux pass it explicitly, as above.
+The report is written to `out/linux-webgpu-acceptance/<session>/` and contains
+`environment.txt`, `commands.txt`, `summary.tsv`, and one log per build or
+smoke. The runner requires `XDG_SESSION_TYPE` to match `--session`; an X11
+connection through XWayland while logged into Wayland is not accepted as the
+X11 pass. Its adapter check rejects CPU, llvmpipe, lavapipe and SwiftShader.
+The runner explicitly selects shared wgpu-native and sets the SDK library search path for the native UI fixture.
 
 ## Wayland session (required)
 
@@ -62,8 +62,8 @@ echo "$XDG_SESSION_TYPE $WAYLAND_DISPLAY $XDG_RUNTIME_DIR"
 vulkaninfo --summary
 export SDL_VIDEO_DRIVER=wayland
 
-./examples/15_webgpu_feasibility/out/webgpu_feasibility_smoke
-./examples/15_webgpu_feasibility/out/webgpu_feasibility_resize_smoke
+./examples/15_webgpu_feasibility/out/webgpu_feasibility_smoke --backend=vulkan
+./examples/15_webgpu_feasibility/out/webgpu_feasibility_resize_smoke --backend=vulkan
 ./out/linux-validation/native_webgpu_ui --smoke --backend=vulkan
 ./out/linux-validation/native_webgpu_ui --child-smoke --backend=vulkan
 ./out/linux-validation/native_webgpu_ui --smoke \
@@ -124,6 +124,8 @@ Copy into a dated `docs/validation/` document:
 - Fractional-scale and mixed-monitor transitions with before/after counters and
   timings.
 - Synthetic loss result per backend/session, plus any validation errors.
+- The runner's `environment.txt`, `summary.tsv`, and full logs from each
+  session. Keep the unedited output with the dated acceptance report.
 - Explicit limits: rung 3 (`ID3D12Device5::RemoveDevice`) is D3D12-specific and
   n/a on Linux; the Vulkan analogue is a driver-reported
   `VK_ERROR_DEVICE_LOST`, which is not induced by this runbook.
@@ -143,3 +145,20 @@ Copy into a dated `docs/validation/` document:
 
 A validation error, a lost surface without recovery, or an adapter fallback to a
 software device is a fail; record the full log.
+
+## Related numeric-control work (#173)
+
+[#173](https://github.com/Carnival-Science/Alicorn/issues/173) remains an
+independent product experiment. This checkout has ordinary sliders and the
+Control Gallery's rotary interaction, but it does not provide the proposed
+precision-scrub numeric field or safe arithmetic-expression entry. The WebGPU
+runner proves native rendering, readback, resize, secondary-window startup, and
+synthetic recovery; none of those checks pass #173.
+
+If a Linux consumer prototype is available during a desktop session, record
+its exact Alicorn and consumer revisions, control/parameter, compositor, scale,
+and whether each of these behaviors works: click versus drag separation,
+pointer capture and cancel, precision modifier, snapping modifier, keyboard
+editing, invalid/overflow input, screen-reader name/value/actions, and reduced
+motion/high-contrast appearance. Mark #173 pending until its Punks plus distinct
+second-workflow dogfood and cross-platform checks in the issue are present.

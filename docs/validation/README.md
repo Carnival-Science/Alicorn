@@ -96,6 +96,8 @@ The [status page](../webgpu-migration.md) says what these add up to.
 - [Stock WebGPU backend/descriptor limits (#292 P1)](issue-292-wgpu-limits-2026-12-08.md)
 - [PR #282 integration, Windows](webgpu-integration-pr282-2026-12-08.md)
 - [Physical macOS occlusion retest](webgpu-macos-occlusion-retest-2026-12-09.md)
+- [Physical Linux WebGPU acceptance](hardware-validation-linux.md) and its
+  `tools/validate_native_webgpu_linux.sh` evidence runner
 - [Windows live interaction and packages](webgpu-windows-phase4-live-and-clean-2026-12-08.md)
 - [Native multiwindow](webgpu-multiwindow-windows-2026-12-03.md) and the
   [secondary-window clock fix](webgpu-secondary-window-clock-windows-2026-12-02.md)
