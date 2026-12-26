@@ -12,5 +12,6 @@ Automation and native projection tests provide additional contract evidence.
 This is representative physical validation, not comprehensive accessibility
 conformance; some custom widget patterns may remain incomplete. Linux has an
 experimental AccessKit AT-SPI adapter with automated client contract evidence
-but no physical Orca session yet; see the
+and a bounded-list keyboard traversal probe, but no physical Orca session yet.
+The traversal probe has not yet been run in the recorded Linux session; see the
 [Linux #167 research](../research/issue-167-linux-accesskit.md).
