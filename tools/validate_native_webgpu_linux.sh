@@ -287,7 +287,7 @@ if ! run_required secondary-window-smoke "$NATIVE_UI" --child-smoke --timings --
 fi
 CHILD_LOG="$LOG_DIR/secondary-window-smoke.log"
 check_physical_vulkan_adapter secondary-window-adapter "$CHILD_LOG" || true
-check_log secondary-window-presented-frame "$CHILD_LOG" 'frames_presented=[1-9][0-9]*' || true
+check_log secondary-window-presented-frame "$CHILD_LOG" 'secondary window presented' || true
 reject_log secondary-window-diagnostics "$CHILD_LOG" 'uncaptured (device|WebGPU) error|Validation Error|presentation failed' || true
 
 if ! run_required synthetic-loss-recovery "$NATIVE_UI" --smoke --test-simulate-unexpected-device-loss --timings --backend=vulkan; then
