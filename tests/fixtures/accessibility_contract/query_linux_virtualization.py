@@ -168,6 +168,17 @@ def wait_for_range_change(previous_first, direction, timeout=DEFAULT_TIMEOUT):
     )
 
 
+def page_when_focused(key):
+    deadline = time.monotonic() + DEFAULT_TIMEOUT
+    while time.monotonic() < deadline:
+        _, collection = find_collection()
+        if collection is not None and collection.getState().contains(pyatspi.STATE_FOCUSED):
+            synthesize_key(key)
+            return
+        time.sleep(0.05)
+    fail("Collection did not report focus before %s; no key sent" % key)
+
+
 def main():
     initial, collection = collection_snapshot()
     if "Component" not in initial["interfaces"]:
@@ -179,12 +190,12 @@ def main():
     if focused is False:
         fail("AT-SPI Component.grabFocus returned false for the collection")
 
-    synthesize_key("Page_Down")
+    page_when_focused("Page_Down")
     after_forward = wait_for_range_change(initial["first_record"], "forward")
     if after_forward["child_count"] > MAX_EXPORTED_ITEMS:
         fail("forward paging exceeded the bounded export limit")
 
-    synthesize_key("Page_Up")
+    page_when_focused("Page_Up")
     after_backward = wait_for_range_change(after_forward["first_record"], "backward")
     if after_backward["child_count"] > MAX_EXPORTED_ITEMS:
         fail("backward paging exceeded the bounded export limit")
