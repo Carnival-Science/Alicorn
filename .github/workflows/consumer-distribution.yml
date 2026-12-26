@@ -432,7 +432,7 @@ jobs:
               if [ -n "$window" ]; then
                 echo "visible_window_id=$window"
                 python3 "$RUNNER_TEMP/measurement/linux_footprint.py" "$app" \
-                  --revision "$6" --profile "Hello SDL_GPU Xvfb X11 lavapipe Odin dev-2026-12 consumer smoke" \
+                  --revision "$6" --profile "Hello SDL_GPU Xvfb X11 lavapipe $(odin version) -define:ALICORN_CONSUMER_SMOKE=true" \
                   > "$RUNNER_TEMP/linux-footprint.json" || {
                     kill "$app" 2>/dev/null || true
                     wait "$app" 2>/dev/null || true

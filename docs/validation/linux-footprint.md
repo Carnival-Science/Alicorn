@@ -19,3 +19,14 @@ ticks cannot establish zero wakes. Executable size excludes dependencies.
 These observations include software rendering in CI and cannot isolate
 allocator use, GPU residency or physical desktop costs. Startup, interaction,
 WebGPU comparison and package totals remain separate measurements.
+
+## First CI observation
+
+[Run 51899980221](https://github.com/Carnival-Science/Alicorn/actions/runs/51899980221/job/160461060737)
+produced [these samples](raw/linux-hello-51899980221.json) with the initial
+sampler at 8df0f0e6. The 9,875,728-byte executable matched the recorded
+SHA-256. All six observations had 130,805,760 bytes RSS, 104,752,128 bytes
+PSS and 83,480,576 private bytes across 13 threads. No CPU tick accrued
+over 5.012 seconds (one tick represents about 0.20% of a core). This
+first version timestamped after reading memory. Later samples timestamp
+at the CPU read and include the resolution directly.

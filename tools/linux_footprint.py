@@ -11,6 +11,7 @@ import time
 def sample(root):
     # The comm field may contain spaces and closing parentheses.
     fields = (root / "stat").read_text().rsplit(")", 1)[1].split()
+    timestamp = time.monotonic_ns()
     if fields[0] == "Z":
         raise RuntimeError("process exited")
     memory = {}
@@ -18,7 +19,7 @@ def sample(root):
         key, _, value = line.partition(":")
         if key in ("Rss", "Pss", "Private_Clean", "Private_Dirty", "Swap"):
             memory[key] = int(value.split()[0]) * 1024
-    return dict(monotonic_ns=time.monotonic_ns(), start_ticks=int(fields[19]),
+    return dict(monotonic_ns=timestamp, start_ticks=int(fields[19]),
                 user_ticks=int(fields[11]), system_ticks=int(fields[12]),
                 rss_bytes=memory["Rss"], pss_bytes=memory["Pss"],
                 threads=int(fields[17]), private_clean_bytes=memory["Private_Clean"],
@@ -53,6 +54,7 @@ def main():
                           kernel=platform.release(), arch=platform.machine(),
                           executable_bytes=exe.stat().st_size, sha256=digest,
                           ticks_per_second=hz, elapsed_seconds=elapsed,
+                          cpu_percent_per_tick=100 / hz / elapsed,
                           cpu_percent_one_core=100 * ticks / hz / elapsed,
                           samples=samples), indent=2))
 
