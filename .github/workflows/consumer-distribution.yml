@@ -46,6 +46,12 @@ jobs:
           echo "revision=$revision" >> "$GITHUB_OUTPUT"
           echo "archive=$archive" >> "$GITHUB_OUTPUT"
 
+      - name: Upload Linux measurement tool separately from the consumer source
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-footprint-tool
+          path: tools/linux_footprint.py
+
       - name: Upload consumer archive
         uses: actions/upload-artifact@v4
         with:
@@ -323,6 +329,11 @@ jobs:
           name: alicorn-consumer-source-${{ needs.source-archive.outputs.revision }}
           path: ${{ runner.temp }}/consumer-download
 
+      - uses: actions/download-artifact@v4
+        with:
+          name: linux-footprint-tool
+          path: ${{ runner.temp }}/measurement
+
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -420,6 +431,13 @@ jobs:
               window=$(xdotool search --onlyvisible --name "^Alicorn starter$" 2>/dev/null | head -n 1 || true)
               if [ -n "$window" ]; then
                 echo "visible_window_id=$window"
+                python3 "$RUNNER_TEMP/measurement/linux_footprint.py" "$app" \
+                  --revision "$6" --profile "Hello SDL_GPU Xvfb X11 lavapipe Odin dev-2026-12 consumer smoke" \
+                  > "$RUNNER_TEMP/linux-footprint.json" || {
+                    kill "$app" 2>/dev/null || true
+                    wait "$app" 2>/dev/null || true
+                    exit 1
+                  }
                 kill "$app" 2>/dev/null || true
                 wait "$app" 2>/dev/null || true
                 exit 0
@@ -439,7 +457,7 @@ jobs:
             wait "$app" 2>/dev/null || true
             echo "Hello window did not become visible." >&2
             exit 1
-          ' sh "$ALICORN_ROOT/tools/run.sh" "$EXTERNAL_APP/main.odin" "$(command -v odin)" "$executable" "$log"
+          ' sh "$ALICORN_ROOT/tools/run.sh" "$EXTERNAL_APP/main.odin" "$(command -v odin)" "$executable" "$log" "${{ needs.source-archive.outputs.revision }}"
 
       - name: Upload Linux consumer launch log and binary
         uses: actions/upload-artifact@v4
@@ -448,6 +466,7 @@ jobs:
           path: |
             ${{ runner.temp }}/external hello/build/run executable with spaces
             ${{ runner.temp }}/external-hello-linux.log
+            ${{ runner.temp }}/linux-footprint.json
           if-no-files-found: error
           retention-days: 14
 
