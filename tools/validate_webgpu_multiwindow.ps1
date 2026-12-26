@@ -76,7 +76,9 @@ if ($Log -notmatch "\[alicorn-webgpu\] adapter backend=$ExpectedBackend\b") {
 if ($Log -notmatch '\[alicorn-workload\] role=auxiliary scenario=multiwindow describe_calls=1 wake_deliveries=0 frames_planned=1') {
     throw "The auxiliary Hosted_Runtime did not describe exactly once; see $LogPath."
 }
-if ($Log -notmatch '\[alicorn-workload\] role=primary scenario=multiwindow describe_calls=1 wake_deliveries=1 frames_planned=1') {
+# The scheduled close wake may cause another primary description. Require a
+# maximum of two descriptions and the single delivered wake that closes the child.
+if ($Log -notmatch '\[alicorn-workload\] role=primary scenario=multiwindow describe_calls=[12] wake_deliveries=1 frames_planned=1\b') {
     throw "The primary Hosted_Runtime did not complete its scheduled close wake; see $LogPath."
 }
 $PresentationMatch = [regex]::Match($Log, '\[alicorn-webgpu-workload\] frames_presented=(\d+)')
