@@ -193,7 +193,7 @@ modal_focus_reconcile :: proc(rt: ^Runtime, lineage: []Node_ID, candidates: []Fo
 	visual_part_invalidate_dependents(rt, rt.focused, "focus gained")
 	record_trace(rt, .Focus, rt.focused, "modal overlay moved focus")
 	// An application may describe from the focused node, as after focus().
-	invalidate_root(rt, "modal overlay moved focus")
+	invalidate_window(rt, "modal overlay moved focus")
 }
 
 // modal_focus_settled ends initial placement once an opening overlay needs no

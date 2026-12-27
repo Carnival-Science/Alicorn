@@ -301,7 +301,7 @@ restore_resolve_after_layout :: proc(rt: ^Runtime) {
 		if needs_correction && !state.awaiting_description {
 			state.awaiting_description = true
 			restore_set_outcome(rt, id, state, .Deferred, .Awaiting_Corrective_Description)
-			invalidate_root(rt, "scroll restoration requires one virtual range correction")
+			invalidate_window(rt, "scroll restoration requires one virtual range correction")
 			continue
 		}
 		if !virtualized && layout_offset_changed {

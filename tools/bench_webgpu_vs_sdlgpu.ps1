@@ -349,8 +349,8 @@ if ($runMatrix) {
                 Expect $scenario.Name $renderer "retained motion delivers no application wakes" `
                     ($null -ne $wake -and $wake -eq 0) "wake_deliveries=$wake"
             } elseif ($scenario.Workload -eq 'multiwindow') {
-                Expect $scenario.Name $renderer "motion descriptions are confined to host startup" `
-                    ($null -ne $describe -and $describe -le 2 -and $null -ne $span -and $span -le 1000000000) `
+                Expect $scenario.Name $renderer "motion is not described; startup and the auxiliary closing are" `
+                    ($null -ne $describe -and $describe -le 2) `
                     "describe_calls=$describe description_span_ns=$span"
                 Expect $scenario.Name $renderer "only the scheduled auxiliary-close wake is delivered" `
                     ($null -ne $wake -and $wake -eq 1) "wake_deliveries=$wake"
@@ -527,7 +527,7 @@ if ($runMatrix) {
                         ($null -ne $auxDescribe -and $auxDescribe -eq 1) "aux_describe_calls=$auxDescribe"
                     Expect $scenario.Name $renderer "auxiliary window receives no application wakes" `
                         ($null -ne $auxWake -and $auxWake -eq 0) "aux_wake_deliveries=$auxWake"
-                    Expect $scenario.Name $renderer "primary window descriptions stay confined to startup" `
+                    Expect $scenario.Name $renderer "primary window describes only at startup and when the auxiliary closes" `
                         ($null -ne $primaryDescribe -and $primaryDescribe -le 2) "describe_calls=$primaryDescribe"
                 }
             }

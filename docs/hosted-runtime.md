@@ -276,6 +276,13 @@ This page is for code that owns the loop. A host built on `Hosted_Runtime_Config
 starts with both update policies at `.Explicit`; `ui.run` and the other hosted
 entry points [set them for the application](guide.md#when-the-interface-updates).
 
+A host with several windows of one application gives each its own
+`Hosted_Runtime`. Call `alicorn.application_windows_update` with all their
+Runtimes after stepping each one, and before waiting, so that a change made in one
+is described in the others. Call `application_windows_changed` with a remaining
+Runtime after a window starts or stops. Never pass Runtimes of different
+applications together.
+
 The Runtime cannot observe arbitrary application memory. If `on_tick`,
 `on_drag`, `on_scroll` or `on_scroll_capture` changes data used by the next
 description, that callback must call `invalidate_root` on its supplied Runtime,

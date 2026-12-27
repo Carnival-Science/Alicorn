@@ -117,9 +117,11 @@ start_file_drag_window :: proc(window: Application_Context, path: string) -> boo
 // schedule_after arms this window's one replaceable deadline of a class. The
 // Program's on_scheduled_wake receives it.
 schedule_after :: proc{schedule_after_ui, schedule_after_window}
-schedule_after_ui :: proc(ctx: ^UI, class: Scheduled_Wake_Class, delay_ns: u64) -> bool { return schedule_after_window(window_of(ctx), class, delay_ns) }
-schedule_after_window :: proc(window: Application_Context, class: Scheduled_Wake_Class, delay_ns: u64) -> bool {
-	return alicorn.application_schedule_after(services_of(window).scheduler, class, delay_ns)
+schedule_after_ui :: proc(ctx: ^UI, class: Scheduled_Wake_Class, delay_ns: u64, loc := #caller_location) -> bool {
+	return schedule_after_window(window_of(ctx), class, delay_ns, loc)
+}
+schedule_after_window :: proc(window: Application_Context, class: Scheduled_Wake_Class, delay_ns: u64, loc := #caller_location) -> bool {
+	return alicorn.application_schedule_after(services_of(window).scheduler, class, delay_ns, loc)
 }
 
 cancel_scheduled_wake :: proc(window: Application_Context, class: Scheduled_Wake_Class) -> bool {

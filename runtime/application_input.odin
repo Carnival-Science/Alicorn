@@ -473,6 +473,7 @@ application_deliver_text_change :: proc(
 	if rt == nil { return }
 	if !interaction_scope_dispatch_text_change(rt, change) && callback != nil {
 		callback(state, rt, change)
+		if change.changed { application_change_note(rt) }
 	}
 }
 

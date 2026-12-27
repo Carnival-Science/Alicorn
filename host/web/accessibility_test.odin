@@ -340,3 +340,19 @@ test_browser_input_types_map_to_runtime_editing :: proc(t: ^testing.T) {
 	testing.expect_value(t, web_input_edit("insertReplacementText").kind, Web_Input_Edit_Kind.Native)
 	testing.expect_value(t, web_input_edit("insertCompositionText").kind, Web_Input_Edit_Kind.Native)
 }
+
+@(test)
+test_browser_text_field_names_the_row_it_points_at :: proc(t: ^testing.T) {
+	field_id := alicorn.Semantic_ID{namespace=0x42524F5753455402, value=1}
+	row_id := alicorn.Semantic_ID{namespace=0x42524F5753455402, value=2}
+	snapshot := alicorn.Semantic_Snapshot{revision=1, keyboard_focus=field_id}
+	append(&snapshot.nodes,
+		alicorn.Semantic_Node{id=field_id, role=.Text_Field, label="Search", current_id=row_id},
+		alicorn.Semantic_Node{id=row_id, role=.Button, label="First"})
+	defer delete(snapshot.nodes)
+	payload, status := browser_accessibility_payload_build(snapshot, "a11y-root")
+	defer delete(payload.nodes)
+	if !testing.expect_value(t, status, Browser_Accessibility_Projection_Status.Success) { return }
+	testing.expect_value(t, payload.focus, payload.nodes[0].id)
+	testing.expect_value(t, payload.nodes[0].current_id, payload.nodes[1].id)
+}

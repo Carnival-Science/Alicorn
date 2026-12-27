@@ -38,7 +38,7 @@ excluding GPU presentation.
 | --- | ---: | ---: |
 | Text shaping requests | 50 | 2 |
 | Layout node visits | 153 | 0 |
-| Paint node visits | 77 | 3 |
+| Paint node visits | 77 | 2 |
 
 `render` still runs from top to bottom after a click. Its results are compared
 with what Alicorn kept, and only the differences go further. When nothing

@@ -87,6 +87,10 @@ Select_State :: struct {
 	changed_pending: bool,
 	changed_trigger: Node_ID,
 	changed_key: u64,
+	// The trigger whose popup opened, until a description shows it closed again.
+	// Unlike trigger_node, no other Select can claim it.
+	popup_trigger: Node_ID,
+	popup_was_open: bool,
 	typeahead: Popup_Typeahead_State,
 	// A successful type-ahead proposal is already reflected in active_key and
 	// active_index. This flag asks the next popup description to reveal it.
@@ -430,6 +434,7 @@ select_control_grouped :: proc(
 		if !disabled && !rt.context_menu.open &&
 			context_menu_open(rt, anchor, trigger, maxf(style.width, SELECT_DEFAULT_WIDTH), SELECT_OPTION_HEIGHT) {
 			state.open = true
+			state.popup_trigger = trigger
 			state.scroll_node = 0
 			state.active_index = selected_index if selected_index >= 0 && selected_index < state.option_count &&
 				!state.option_disabled[selected_index] else select_first_enabled(state)
@@ -451,6 +456,7 @@ select_control_grouped :: proc(
 		} else if !rt.context_menu.open {
 			if context_menu_open(rt, anchor, trigger, maxf(style.width, SELECT_DEFAULT_WIDTH), SELECT_OPTION_HEIGHT) {
 				state.open = true
+				state.popup_trigger = trigger
 				state.scroll_node = 0
 				state.list_semantic_id = select_list_semantic_id(trigger)
 				state.active_index = selected_index if selected_index >= 0 && selected_index < state.option_count &&
@@ -522,7 +528,7 @@ select_result_set :: proc(rt: ^Runtime, index: int) -> bool {
 	state.changed_key = key
 	state.open = false
 	context_menu_close_internal(rt, false)
-	invalidate_root(rt, "select option selected")
+	invalidate_window(rt, "select option selected")
 	return true
 }
 
@@ -533,7 +539,7 @@ select_overlay_result_set :: proc(rt: ^Runtime, index: int) -> bool {
 		state.changed_pending = true
 		state.changed_trigger = state.trigger_node
 		state.changed_key = state.option_keys[index]
-		invalidate_root(rt, "select option selected")
+		invalidate_window(rt, "select option selected")
 	}
 	state.open = false
 	// context_menu_end owns retirement of the just-described overlay and its
@@ -549,7 +555,7 @@ select_move_active :: proc(rt: ^Runtime, index: int) -> bool {
 	state.active_key = state.option_keys[index]
 	if row := state.option_nodes[index]; row != 0 { _ = context_menu_set_focus(rt, row) }
 	select_ensure_active_visible(rt)
-	invalidate_root(rt, "select active option changed")
+	invalidate_window(rt, "select active option changed")
 	return true
 }
 
@@ -643,7 +649,7 @@ select_typeahead :: proc(rt: ^Runtime, text: string) -> bool {
 		state.active_index = index
 		state.active_key = state.option_keys[index]
 	}
-	invalidate_root(rt, "select type-ahead input")
+	invalidate_window(rt, "select type-ahead input")
 	return true
 }
 
@@ -664,7 +670,7 @@ select_semantic_action :: proc(rt: ^Runtime, id: Semantic_ID, action: Semantic_A
 		if rt.context_menu.open { return false }
 		state.expand_pending = true
 		state.pending_expand_id = id
-		invalidate_root(rt, "select expanded by accessibility action")
+		invalidate_window(rt, "select expanded by accessibility action")
 		return true
 	}
 	if action == .Collapse {

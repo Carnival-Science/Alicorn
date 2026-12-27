@@ -96,6 +96,11 @@ is described again after each of these, with no call from you:
 | `on_command`, `on_menu_command`, `on_file_drop`, a pointer button in `on_pointer` | yes |
 | `on_wake`, `on_scheduled_wake`, `on_dialog`, `on_close_requested` returning `.Defer` | yes |
 | A resize, a display change, a new theme or a changed system appearance | yes |
+| Your code ran in another window of the application, for any reason above except the last | yes |
+
+So two windows may show the same state. Change it in either one and both are
+current; neither needs to know about the other. A window that ends up looking the
+same is not drawn again.
 
 Ask for the update yourself in these places, and only when something changed:
 
@@ -105,14 +110,14 @@ Ask for the update yourself in these places, and only when something changed:
 | `on_scroll`, `on_scroll_capture`, `on_tick`, pointer movement | These run at a high rate and often change nothing |
 | `on_after_frame` or `ui.after_frame` | The description they follow is already finished |
 | While describing, when no control was used | The host cannot tell that state changed |
-| State that another window shows | Each window has its own Runtime. Give that window an `on_wake` and call `ui.wake` with the waker its `on_start` received |
 
 ```odin
 app.zoom = next_zoom
 alicorn.invalidate_root(rt, "zoom changed") // from on_scroll_capture
 ```
 
-The reason is text for diagnostics. A [region](#grow-only-when-the-app-needs-it)
+A request made from a callback updates every window. One made while describing
+updates only that window. The reason is text for diagnostics. A [region](#grow-only-when-the-app-needs-it)
 also needs its revision advanced, whatever caused the change.
 
 An extra request costs one description. A missing one leaves old data on screen,
@@ -634,7 +639,6 @@ view := alicorn.Roving_View{
 if move, mapped := alicorn.roving_move_for_key(key); mapped {
 	if index := alicorn.roving_propose(view, app.focused, move); index >= 0 {
 		app.focused = index
-		app.reveal = true          // call virtual_list_ensure_visible later
 		return true                // from on_key: handled, so describe again
 	}
 }
@@ -643,7 +647,9 @@ if move, mapped := alicorn.roving_move_for_key(key); mapped {
 The model only proposes an enabled index; it returns `-1` at a boundary, when
 every remaining item in that direction is disabled, or when the application's
 focused index no longer fits the current item count. You still own selection,
-whether focus selects, reveal, activation, and focus restoration. After items
+whether focus selects, activation, and focus restoration. A virtual list scrolls to
+the row when you describe it with `current=ui.current_row(app.focused)`; see the
+[searchable list recipe](recipes.md#a-searchable-list). After items
 are added or removed, re-clamp with `roving_clamp` and repair with
 `roving_nearest_enabled`. When an item is pressed, set `app.focused` to it as
 well, or the next arrow key starts from the old item.

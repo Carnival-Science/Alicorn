@@ -404,7 +404,7 @@ scroll_region_set_offset :: proc(rt: ^Runtime, id: Node_ID, offset_y: f32, reaso
 	node.scroll_offset_y = next
 	node.layout_scroll_offset_y = next
 	mark_layout_ancestors(rt, id, {.Height})
-	invalidate_root(rt, reason)
+	invalidate_window(rt, reason)
 	return true
 }
 
@@ -420,7 +420,7 @@ scroll_region_set_offset_x :: proc(rt: ^Runtime, id: Node_ID, offset_x: f32, rea
 	node.scroll_offset_x = next
 	node.layout_scroll_offset_x = next
 	mark_layout_ancestors(rt, id, {.Width})
-	invalidate_root(rt, reason)
+	invalidate_window(rt, reason)
 	return true
 }
 
@@ -442,6 +442,8 @@ scroll_region_request_visible_range_x :: proc(rt: ^Runtime, id: Node_ID, start_x
 // virtual_list_ensure_visible is the intent-level companion to
 // virtual_list_begin. The retained region already knows its fixed row height
 // and viewport, so selection/navigation code need not duplicate scroll math.
+// A list that is told its current row does this itself; use this to show a row
+// that is not the current one.
 virtual_list_ensure_visible :: proc(rt: ^Runtime, id: Node_ID, index: int, reason := "virtual list selection visibility changed") -> bool {
 	node, ok := rt.nodes[id]
 	if !ok || !node.active || node.kind != .Scroll_Region || index < 0 { return false }
@@ -450,14 +452,7 @@ virtual_list_ensure_visible :: proc(rt: ^Runtime, id: Node_ID, index: int, reaso
 	viewport := node.scroll_viewport_height
 	if viewport <= 0 && !node.scroll_geometry_resolved { viewport = node.bounds.h }
 	if viewport <= 0 { return false }
-	top := f32(index) * row_height
-	bottom := top + row_height
-	next := node.scroll_offset_y
-	if top < next {
-		next = top
-	} else if bottom > next+viewport {
-		next = bottom-viewport
-	}
+	next := virtual_list_offset_showing(node.scroll_offset_y, viewport, row_height, index)
 	return scroll_region_set_offset(rt, id, next, reason)
 }
 
@@ -647,6 +642,7 @@ interaction_consumption_note :: proc(rt: ^Runtime, owner: Node_ID, kind: string)
 	if rt == nil { return }
 	if rt.frame_open { description_log_input(rt, owner, kind) }
 	rt.interaction_consumption_sequence += 1
+	application_change_note(rt)
 	description_own_text(rt)
 }
 
@@ -908,7 +904,8 @@ region_begin :: proc(ui: ^UI, key: string, revision: u64, source := Source_Site{
 		appearance_matches = retained_appearance == appearance_revision
 	}
 	if old, ok := rt.nodes[id]; ok && old.region && old.region_cached &&
-		old.region_revision == effective_revision && appearance_matches && !stale_probe_expand_region(rt, id) {
+		old.region_revision == effective_revision && appearance_matches && !stale_probe_expand_region(rt, id) &&
+		!region_input_waits(rt, id) {
 		rt.stats.regions_skipped += 1
 		rt.stats.retained_subtrees_reused += 1
 		// The cached retained hierarchy is already authoritative. A marker is

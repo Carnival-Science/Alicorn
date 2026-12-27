@@ -136,7 +136,7 @@ stale_description_check :: proc(
 		clear(&probe.added)
 		frame := rt.stats.frame
 		rt.stale_probe = &probe
-		invalidate_root(rt, "stale description check")
+		invalidate_window(rt, "stale description check")
 		describe(data, rt)
 		rt.stale_probe = nil
 		if rt.stats.frame == frame { report.status = .Not_Described; break }

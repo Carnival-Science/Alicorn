@@ -43,7 +43,8 @@ host hooks, and tests are part of a working example.
 - In a `ui.run`, `ui/webgpu.run`, browser `run` or `ui.open_window` application,
   change state where the event arrives and stop. Do not add `invalidate_root` or
   `ui.invalidate` after a control, a handled key, a command, a file drop,
-  `on_wake`, a timer or a dialog. The host describes again.
+  `on_wake`, a timer or a dialog. The host describes again, in every window of the
+  application, so never wake or invalidate one window because another changed state.
 - Do ask, only when something changed, from `on_drag`, `on_scroll`,
   `on_scroll_capture`, `on_tick`, pointer movement and after-frame work, and when
   state changes while describing without a control being used.
@@ -90,6 +91,11 @@ host hooks, and tests are part of a working example.
    accessibility contract, tests, and a named negative control. Extract shared
    interaction policy only after two independent consumers need it.
 
+- A list with a highlighted row: pass `current=ui.current_row(row, query)` to
+  `ui.virtual_list`. Do not save its node or scroll it yourself. If a text field keeps
+  the keyboard, add `field=field.node` so assistive technology hears the row. Start a filtered
+  list from `docs/recipes.md#a-searchable-list`.
+
 ## Verify it
 
 1. Run `odin check`/`odin build` and `odin test` with the app's pinned Odin,
@@ -99,6 +105,8 @@ host hooks, and tests are part of a working example.
    The stale check is on by default; `.Stale_Description` means old data stayed on
    screen, and `testui.stale_text(&h)` names the source line. Fix the missing
    request or revision; do not silence it with a blanket invalidation.
+   `.Repeating_Wake` means describing calls `ui.schedule_after`; arm it from a
+   handler or callback instead.
    `expect_text` proves a string was published, not that it can be read: use
    `expect_visible_text` and `element.bounds` at the smallest window and enlarged
    text the app supports. Cover pointer and keyboard paths, disabled behavior, focus, reorder/removal,

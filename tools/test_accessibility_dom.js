@@ -222,7 +222,38 @@ function testSliderProxyUsesEffectiveStepForContinuousRanges() {
 	window.alicornAccessibilityDestroy("a11y-root");
 }
 
+function testFocusedFieldNamesTheRowItPointsAt() {
+	const document = new FakeDocument();
+	const root = document.createElement("div");
+	const canvas = document.createElement("canvas");
+	document.register("a11y-root", root);
+	document.register("alicorn-canvas", canvas);
+	document.body.appendChild(root);
+	document.body.appendChild(canvas);
+	const window = { addEventListener() {}, removeEventListener() {} };
+	vm.runInNewContext(fs.readFileSync("host/web/accessibility_dom.js", "utf8"), { window, document });
+	window.alicornAccessibilityInit("a11y-root", "alicorn-canvas");
+	const node = overrides => ({ ...makePayload().nodes[0], ...overrides });
+	const apply = (revision, currentId, rows) => window.alicornAccessibilityApply(makePayload({
+		revision, focus: "field",
+		nodes: [node({ id: "field", role: "textbox", label: "Search", value: "", currentId }),
+			...rows.map((id, index) => node({ id, order: index + 1 }))],
+	}));
+	apply(1, "row-1", ["row-1", "row-2"]);
+	const field = root.children[0];
+	field.focus();
+	assert.equal(field.getAttribute("aria-activedescendant"), "row-1");
+	apply(2, "row-2", ["row-1", "row-2"]);
+	assert.equal(field.getAttribute("aria-activedescendant"), "row-2");
+	assert.equal(document.activeElement, field, "DOM focus stays in the field");
+	apply(3, "", []);
+	assert.equal(field.hasAttribute("aria-activedescendant"), false, "a row that is gone is not named");
+	window.alicornAccessibilityDestroy("a11y-root");
+}
+
 try {
+	testFocusedFieldNamesTheRowItPointsAt();
+	console.log("PASS testFocusedFieldNamesTheRowItPointsAt");
 	testKeyboardFocusMarkerTracksCanvasGeometryAndModality();
 	console.log("PASS testKeyboardFocusMarkerTracksCanvasGeometryAndModality");
 	testSliderProxyUsesEffectiveStepForContinuousRanges();

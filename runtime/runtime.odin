@@ -2517,6 +2517,13 @@ Runtime :: struct {
 	scroll_focus_visuals: map[Node_ID]Scroll_Focus_Visual,
 	pending_scroll_focus_visuals: map[Node_ID]Scroll_Focus_Visual,
 	scroll_focus_visuals_initialized: bool,
+	// The row each virtual list with a current row last showed. Allocated by the
+	// first such list; pending belongs to the description being built.
+	list_currents: map[Node_ID]Virtual_List_Current_State,
+	pending_list_currents: map[Node_ID]Virtual_List_Current_State,
+	// The row each field was last published as pointing at.
+	field_rows: map[Semantic_ID]Semantic_ID,
+	list_currents_initialized: bool,
 	scroll_visibility_requests: [dynamic]Scroll_Visibility_Request,
 	// seen records each node identity declared in this description pass.
 	seen:        map[Node_ID]Identity_First_Node,
@@ -2607,7 +2614,15 @@ Runtime :: struct {
 	scrollbar_drag_offset_origin: f32,
 	activation_node: Node_ID,
 	activation_sequence: u64,
+	// Sliders with a value the application has not read, and the regions this
+	// description must not reuse because of waiting input (region_input.odin).
+	staged_controls: [dynamic]Node_ID,
+	regions_awaiting_input: map[Node_ID]bool,
 	interaction_consumption_sequence: u64,
+	// Times application code may have changed state through this window, and how
+	// many of those the application's other windows have been told about.
+	application_changes: u64,
+	application_changes_shared: u64,
 	// The open description has delivered input and owns its strings (#323).
 	description_owns_text: bool,
 	paint_queue: [dynamic]Node_ID,

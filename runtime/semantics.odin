@@ -519,6 +519,8 @@ semantic_node_set :: proc(rt: ^Runtime, description: Semantic_Node_Description) 
 	}
 	next := semantic_node_from_description(description)
 	if visual, visual_found := rt.nodes[description.visual_node]; visual_found { next.scroll = semantic_scroll_from_node(visual) }
+	// The row a field points at comes from the list, not from the field.
+	if semantic_text_owner_role_is_valid(next.role) && !semantic_id_is_valid(next.current_id) { next.current_id = rt.field_rows[next.id] }
 	collection_generation: u64 = 0
 	if description.collection_id.namespace != 0 {
 		collection_generation = rt.semantic_collection_touched[description.collection_id]
@@ -821,7 +823,7 @@ semantic_text_selection_request :: proc(
 		text_selection=selection,
 	})
 	rt.stats.accessibility_action_wakes += 1
-	invalidate_root(rt, "semantic text selection requested")
+	invalidate_window(rt, "semantic text selection requested")
 	record_trace(rt, .Action, entity.node.visual_node, "text selection queued for application")
 	return true
 }
@@ -857,6 +859,7 @@ semantic_node_lookup :: proc(rt: ^Runtime, id: Semantic_ID) -> (node: Semantic_N
 // reconciliation as a single revision. Only the newest delta is retained; a
 // consumer that missed its base revision must request a full snapshot.
 semantic_commit :: proc(rt: ^Runtime) -> bool {
+	if rt != nil { virtual_list_field_rows_resolve(rt) }
 	if rt == nil || (len(rt.semantic_pending_changed) == 0 && len(rt.semantic_pending_removed) == 0 && !rt.semantic_keyboard_focus_pending) { return false }
 	delete(rt.semantic_last_changed)
 	delete(rt.semantic_last_removed)
@@ -1634,6 +1637,9 @@ semantic_retire_node_id :: proc(rt: ^Runtime, node: ^Node, id: Semantic_ID) {
 			preserve = preserve || collection.node.selected_id == id || collection.node.current_id == id
 		}
 	}
+	// A Select describes every option while it is open, so one that goes away was
+	// removed or the popup closed. Neither leaves a logical row to come back to.
+	if id.namespace == select_semantic_namespace { preserve = false }
 	if preserve {
 		description := Semantic_Node_Description{
 			id=entity.node.id,
@@ -1783,7 +1789,7 @@ semantic_action_request :: proc(
 			rt.activation_sequence += 1
 			rt.activation_node = visual.id
 			rt.stats.accessibility_action_wakes += 1
-			invalidate_root(rt, "semantic action requested")
+			invalidate_window(rt, "semantic action requested")
 			record_trace(rt, .Action, visual.id, "semantic Press/Select routed as control activation")
 			text_menu_activate(rt)
 			return true
@@ -1793,7 +1799,7 @@ semantic_action_request :: proc(
 			rt.activation_sequence += 1
 			rt.activation_node = visual.id
 			rt.stats.accessibility_action_wakes += 1
-			invalidate_root(rt, "semantic action requested")
+			invalidate_window(rt, "semantic action requested")
 			record_trace(rt, .Action, visual.id, "semantic Select routed as selection activation")
 			return true
 		case .Focus:
@@ -1864,7 +1870,7 @@ semantic_action_request :: proc(
 		has_numeric_value=has_numeric_value,
 	})
 	rt.stats.accessibility_action_wakes += 1
-	invalidate_root(rt, "logical semantic action requested")
+	invalidate_window(rt, "logical semantic action requested")
 	record_trace(rt, .Action, entity.node.visual_node, "logical semantic action queued for application")
 	return true
 }
@@ -1883,7 +1889,7 @@ semantic_reveal_request :: proc(rt: ^Runtime, id: Semantic_ID) -> bool {
 	rt.semantic_request_sequence += 1
 	append(&rt.semantic_requests, Semantic_Request_Event{kind=.Reveal, id=id})
 	rt.stats.accessibility_reveal_wakes += 1
-	invalidate_root(rt, "logical semantic reveal requested")
+	invalidate_window(rt, "logical semantic reveal requested")
 	record_trace(rt, .Action, entity.node.visual_node, "logical semantic reveal queued for application")
 	return true
 }

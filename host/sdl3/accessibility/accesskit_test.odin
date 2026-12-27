@@ -2,6 +2,7 @@
 
 package sdl3_accessibility
 
+import "core:strings"
 import "core:testing"
 import "core:c/libc"
 import alicorn "alicorn:runtime"
@@ -164,4 +165,31 @@ test_native_accessibility_sync_refreshes_after_backing_scale_change :: proc(t: ^
 		"a stable backing scale must return to the idle path")
 	testing.expect(t, changed_y_only.required && changed_y_only.force_snapshot,
 		"per-axis backing-scale changes must be detected independently")
+}
+
+when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+@(private="file")
+accesskit_debug :: proc(nodes: []Accessibility_Projection_Node, focus: u64) -> string {
+	raw := native_accessibility_build_tree_update(nodes, focus, 1, 0, 1, 1, include_tree_info=true)
+	defer ak.accesskit_tree_update_free(raw)
+	text := ak.accesskit_tree_update_debug(raw)
+	defer ak.accesskit_string_free(text)
+	return strings.clone_from_cstring(text, context.temp_allocator)
+}
+
+@(test)
+test_native_accessibility_text_field_exports_its_active_descendant :: proc(t: ^testing.T) {
+	nodes := [3]Accessibility_Projection_Node{
+		{id=1, role=.Window},
+		{id=2, role=.Text_Input, label="Search", current_item_id=3},
+		{id=3, role=.Button, label="First"},
+	}
+	append(&nodes[0].children, 2, 3)
+	defer delete(nodes[0].children)
+	exported := accesskit_debug(nodes[:], 2)
+	testing.expectf(t, strings.contains(exported, "active_descendant: #3"), "missing from %s", exported)
+	nodes[1].current_item_id = 0
+	exported = accesskit_debug(nodes[:], 2)
+	testing.expectf(t, !strings.contains(exported, "active_descendant"), "unexpected in %s", exported)
+}
 }

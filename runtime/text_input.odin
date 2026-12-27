@@ -92,7 +92,7 @@ cancel_text_composition :: proc(rt: ^Runtime, id: Node_ID, reason := "text compo
 	if !ok || !node.active || node.kind != .Text_Field { return false }
 	if !clear_text_composition(node, rt.persistent_allocator) { return false }
 	invalidate_interaction_paint(rt, id, reason)
-	invalidate_root(rt, reason)
+	invalidate_window(rt, reason)
 	return true
 }
 
@@ -184,7 +184,7 @@ process_text_editing :: proc(rt: ^Runtime, id: Node_ID, text: string, start_char
 	}
 	text_composition_run_destroy(node)
 	invalidate_interaction_paint(rt, id, "text composition updated")
-	invalidate_root(rt, "text composition updated")
+	invalidate_window(rt, "text composition updated")
 	record_trace(rt, .Focus, id, "SDL text composition updated")
 	return true
 }
@@ -212,7 +212,7 @@ process_text_input :: proc(rt: ^Runtime, id: Node_ID, text: string) -> Text_Chan
 		rt.text_history.break_group = true
 		if clear_text_composition(node, rt.persistent_allocator) {
 			invalidate_interaction_paint(rt, id, "text composition committed")
-			invalidate_root(rt, "text composition committed")
+			invalidate_window(rt, "text composition committed")
 		}
 		return change
 	}

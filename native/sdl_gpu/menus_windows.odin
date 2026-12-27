@@ -621,7 +621,7 @@ win32_menu_sync_window_chrome_metrics :: proc(
 	state.chrome_metrics_valid = true
 	if !changed { return true }
 	state.menu.application.window_chrome_metrics(state.menu.application.state, rt, next)
-	if request_invalidation { alicorn.invalidate_root(rt, "measured Windows titlebar geometry changed") }
+	if request_invalidation { alicorn.invalidate_window(rt, "measured Windows titlebar geometry changed") }
 	return true
 }
 

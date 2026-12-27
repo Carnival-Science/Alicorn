@@ -46,6 +46,8 @@ new_runtime :: proc(viewport: Rect, config := Runtime_Config{}) -> Runtime {
 	rt.scratch_allocator = runtime_allocator(rt.scratch_allocator_state)
 	rt.nodes = make(map[Node_ID]^Node, allocator=rt.persistent_allocator)
 	rt.region_nodes = make(map[string]Region_Index_Entry, allocator=rt.persistent_allocator)
+	rt.staged_controls = make([dynamic]Node_ID, 0, allocator=rt.persistent_allocator)
+	rt.regions_awaiting_input = make(map[Node_ID]bool, allocator=rt.persistent_allocator)
 	rt.region_appearance_revisions = make(map[Node_ID]Style_Appearance_Revision, allocator=rt.persistent_allocator)
 	rt.drag_preview_modes = make(map[Node_ID]Drag_Preview_Mode, allocator=rt.persistent_allocator)
 	rt.drag_tracking_options = make(map[Node_ID]Drag_Tracking_Options, allocator=rt.persistent_allocator)

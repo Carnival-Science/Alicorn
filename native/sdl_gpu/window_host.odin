@@ -99,11 +99,11 @@ native_window_metrics_apply :: proc(
 		if logical_changed {
 			rt.viewport.w = f32(current.logical_width)
 			rt.viewport.h = f32(current.logical_height)
-			alicorn.invalidate_root(rt, reason)
+			alicorn.invalidate_window(rt, reason)
 		} else if metadata_scale_changed {
 			// Application descriptions receive display_scale and may size GPU
 			// surfaces from it, so a monitor/DPI transition needs a fresh build.
-			alicorn.invalidate_root(rt, "SDL display scale changed")
+			alicorn.invalidate_window(rt, "SDL display scale changed")
 		}
 		if new_scale_x > 0 && new_scale_y > 0 {
 			_ = alicorn.set_presentation_scale(rt, new_scale_x, new_scale_y)
@@ -156,13 +156,13 @@ native_live_resize_redraw_once :: proc(state: ^Native_Live_Resize_State) {
 	if logical_changed {
 		state.rt.viewport.w = f32(current_metrics.logical_width)
 		state.rt.viewport.h = f32(current_metrics.logical_height)
-		alicorn.invalidate_root(state.rt, "SDL live-resize logical size changed")
+		alicorn.invalidate_window(state.rt, "SDL live-resize logical size changed")
 	} else if metadata_scale_changed {
 		// A window can cross a monitor boundary mid-drag without changing its
 		// logical size. Application descriptions receive display_scale and may
 		// size GPU surfaces from it, so they need the same rebuild that the
 		// ordinary event path performs.
-		alicorn.invalidate_root(state.rt, "SDL display scale changed")
+		alicorn.invalidate_window(state.rt, "SDL display scale changed")
 	}
 	inspector_enabled := state.inspector != nil && state.inspector.enabled
 	if state.rt.invalidated && (!inspector_enabled || !state.rt.hard_error) {

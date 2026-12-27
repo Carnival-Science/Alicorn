@@ -4,6 +4,7 @@ import text_selection "../text_interaction"
 
 import "core:math"
 import "core:mem"
+import "core:slice"
 import "core:strings"
 
 Focus_Direction :: enum {
@@ -404,7 +405,7 @@ focus :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	record_trace(rt, .Focus, id, "focus owner assigned")
 	visual_part_invalidate_dependents(rt, previous, "focus lost")
 	visual_part_invalidate_dependents(rt, id, "focus gained")
-	invalidate_root(rt, "focus owner changed")
+	invalidate_window(rt, "focus owner changed")
 	return true
 }
 
@@ -513,7 +514,7 @@ activate_focused :: proc(rt: ^Runtime, key: Activation_Key) -> bool {
 	reason := "focused control activated by Enter" if key == .Enter else "focused control activated by Space"
 	record_trace(rt, .Focus, id, reason)
 	invalidate_interaction_paint(rt, id, reason)
-	invalidate_root(rt, reason)
+	invalidate_window(rt, reason)
 	text_menu_activate(rt)
 	return true
 }
@@ -523,10 +524,11 @@ slider_stage_value :: proc(rt: ^Runtime, node: ^Node, requested: f32, reason: st
 	if node.control_pending { current = node.control_pending_value }
 	next := slider_normalize(requested, node.control_minimum, node.control_maximum, node.control_step)
 	if current == next { return false }
+	if !slice.contains(rt.staged_controls[:], node.id) { append(&rt.staged_controls, node.id) }
 	node.control_pending = true
 	node.control_pending_value = next
 	record_trace(rt, .Mutation, node.id, reason)
-	invalidate_root(rt, reason)
+	invalidate_window(rt, reason)
 	return true
 }
 
@@ -627,7 +629,7 @@ select :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 	invalidate_interaction_paint(rt, id, "selection gained")
 	visual_part_invalidate_dependents(rt, id, "visual part owner selection changed")
 	record_trace(rt, .Focus, id, "selection owner assigned")
-	invalidate_root(rt, "selection changed")
+	invalidate_window(rt, "selection changed")
 	return true
 }
 
@@ -843,7 +845,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 		record_trace(rt, .Pointer, target, "pointer down hit retained node")
 		if target != 0 {
 			if node, ok := rt.nodes[target]; ok && node.kind != .Split_Handle {
-				invalidate_root(rt, "pointer down")
+				invalidate_window(rt, "pointer down")
 			}
 		}
 	} else if event.kind == .Up {
@@ -901,7 +903,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 		}
 		record_trace(rt, .Pointer, target, "pointer up hit retained node")
 		if !captured_is_split && (captured != 0 || target != 0) {
-			invalidate_root(rt, "pointer up")
+			invalidate_window(rt, "pointer up")
 		}
 	}
 	if event.kind == .Up { tooltip_pointer_update(rt, target, event.timestamp_ns) }
@@ -985,7 +987,7 @@ process_text_edit :: proc(rt: ^Runtime, id: Node_ID, edit: Text_Edit) -> Text_Ch
 	change.text = owned(node.text, rt.persistent_allocator)
 	if change.changed {
 		invalidate_interaction_paint(rt, node.id, "text edit caret changed")
-		invalidate_root(rt, "text edit")
+		invalidate_window(rt, "text edit")
 	}
 	_ = semantic_text_field_accessibility_sync(rt, node)
 	return change
@@ -1009,7 +1011,7 @@ text_field_replace_bytes :: proc(rt: ^Runtime, node: ^Node, start, end: int, ins
 	change.text = owned(node.text, rt.persistent_allocator)
 	if change.changed {
 		invalidate_interaction_paint(rt, node.id, "text edit caret changed")
-		invalidate_root(rt, "text edit")
+		invalidate_window(rt, "text edit")
 	}
 	_ = semantic_text_field_accessibility_sync(rt, node)
 	return change

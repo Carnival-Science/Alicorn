@@ -111,7 +111,7 @@ description_turn_described :: proc(rt: ^Runtime) {
 	if turn.carrying { return }
 	turn.laid_out += 1
 	if turn.corrects && rt.interaction_consumption_sequence != turn.described_input && !rt.invalidated {
-		invalidate_root(rt, "corrective description after consumed interaction")
+		invalidate_window(rt, "corrective description after consumed interaction")
 	}
 }
 
@@ -259,7 +259,7 @@ description_discard :: proc(rt: ^Runtime) {
 	// Virtual rows were written to retained semantics while describing.
 	rt.semantic_collection_prune_pending = true
 	rt.frame_open = false
-	invalidate_root(rt, "description repeated after consumed interaction")
+	invalidate_window(rt, "description repeated after consumed interaction")
 	note_pending_work_cause(rt, rt.frame_cause)
 	rt.frame_cause = {}
 	record_trace(rt, .Reconcile, 0, "description discarded after it delivered input")
@@ -274,7 +274,7 @@ description_discard :: proc(rt: ^Runtime) {
 description_complete :: proc(rt: ^Runtime, callbacks_ran: bool) {
 	turn := &rt.description_turn
 	turn.discards_in_a_row = 0
-	if turn.withheld && !rt.invalidated { invalidate_root(rt, "input waited for a complete description") }
+	if turn.withheld && !rt.invalidated { invalidate_window(rt, "input waited for a complete description") }
 	if callbacks_ran && turn.confirm { description_confirm(rt) }
 	turn.invalidated_at_end = rt.invalidated
 }
@@ -282,7 +282,7 @@ description_complete :: proc(rt: ^Runtime, callbacks_ran: bool) {
 @(private="file")
 description_confirm :: proc(rt: ^Runtime) {
 	rt.description_turn.confirm = false
-	if !rt.invalidated { invalidate_root(rt, "description after deferred work that followed input") }
+	if !rt.invalidated { invalidate_window(rt, "description after deferred work that followed input") }
 }
 
 @(private)

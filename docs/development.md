@@ -143,6 +143,14 @@ secondary native window and prints the same per-window counts. The
 [#304 record](research/issue-304-wake-invalidation.md#8-follow-up-acceptance-real-browser-and-real-secondary-window)
 has the results.
 
+`tests/fixtures/shared_windows` opens two windows that show one counter and changes
+it from each while the other sleeps (#317). It exits nonzero if either is left
+behind. It is manual, because it opens windows. Build it with
+`-collection:alicorn="$PWD"` and the AccessKit linker flags from `tools/common.sh`;
+`-define:SHARED_WINDOWS_WEBGPU=true` selects the SDL3/WebGPU host.
+`tests/fixtures/window_updates_benchmark` measures one to eight windows without
+opening any, in about a minute.
+
 The JS/WASM target excludes runtime test files that import `core:testing` with
 `#+build !js`. `core:testing` currently reaches native-only `core:os` code when
 included in a `js_wasm32` package. The Web UI package script also needs

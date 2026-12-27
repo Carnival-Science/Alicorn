@@ -749,3 +749,33 @@ test_accessibility_projection_preserves_progress_values_and_radio_checked_state 
 		radio.has_position_in_set && radio.position_in_set == 1,
 		"a radio should preserve checked state and its position in the group")
 }
+
+@(test)
+test_accessibility_projection_carries_the_row_a_text_field_points_at :: proc(t: ^testing.T) {
+	field_id := alicorn.Semantic_ID{namespace=31, value=1}
+	row_id := alicorn.Semantic_ID{namespace=31, value=2}
+	nodes := [2]alicorn.Semantic_Node{
+		{id=field_id, role=.Text_Field, label="Search", current_id=row_id, tree_order=1},
+		{id=row_id, role=.Button, label="First", tree_order=2},
+	}
+	snapshot := accessibility_projection_test_snapshot(1, nodes[:])
+	projection, status := accessibility_projection_from_snapshot(snapshot, context.temp_allocator)
+	defer accessibility_projection_destroy(&projection)
+	testing.expect_value(t, status, Accessibility_Projection_Status.Success)
+	field, _ := accessibility_projection_node_by_semantic_id(projection, field_id)
+	row, _ := accessibility_projection_node_by_semantic_id(projection, row_id)
+	testing.expect(t, field.current_item_id == row.id && row.id != 0, "the field should name the row's platform ID")
+	testing.expect(t, .Current not_in row.states, "pointing at a row does not change the row")
+
+	// The row disappears: the field changes with it and names nothing.
+	nodes[0].current_id = {}
+	changed := [1]alicorn.Semantic_ID{field_id}
+	removed := [1]alicorn.Semantic_ID{row_id}
+	delta, result := accessibility_projection_apply_update(&projection, {
+		from_revision=1, to_revision=2, changed_ids=changed[:], removed_ids=removed[:],
+	}, accessibility_projection_test_snapshot(2, nodes[:1]), context.temp_allocator)
+	defer accessibility_projection_delta_destroy(&delta)
+	testing.expect_value(t, result, Accessibility_Projection_Apply_Result.Applied)
+	field, _ = accessibility_projection_node_by_semantic_id(projection, field_id)
+	testing.expect_value(t, field.current_item_id, u64(0))
+}

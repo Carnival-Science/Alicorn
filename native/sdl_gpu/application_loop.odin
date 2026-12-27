@@ -149,7 +149,7 @@ run_application_loop :: proc(
 	}
 	text_input_coordinator: Native_Text_Input_Coordinator
 	secondary_windows := Native_Secondary_Window_Manager{
-		device=device, primary_window=window,
+		device=device, primary_window=window, primary_runtime=rt,
 		text_input_coordinator=&text_input_coordinator,
 		diagnostics=breadcrumbs,
 	}
@@ -194,7 +194,7 @@ run_application_loop :: proc(
 	pointer_cursor_state: sdl3_cursor.State
 	defer sdl3_cursor.destroy(&pointer_cursor_state)
 	timing.startup.host_loop_setup_ns = u64(time.duration_nanoseconds(time.tick_since(host_setup_start)))
-	alicorn.invalidate_root(rt, "SDL application initial frame")
+	alicorn.invalidate_window(rt, "SDL application initial frame")
 	initial_build_start := time.tick_now()
 	_ = native_application_build_until_stable(&application_instance, rt, metrics, &timing, stop_on_hard_error=inspector.enabled)
 	timing.startup.build_initial_ns = u64(time.duration_nanoseconds(time.tick_since(initial_build_start)))
@@ -638,9 +638,7 @@ run_application_loop :: proc(
 			}
 		}
 		native_dialog_dispatch(dialog_bridge, &application_instance, rt)
-		if secondary_windows.child != nil && rt.invalidated {
-			alicorn.invalidate_root(secondary_windows.child.runtime, "primary window changed shared application state")
-		}
+		native_secondary_windows_update(&secondary_windows)
 		if secondary_windows.pending_close && secondary_windows.child != nil {
 			secondary_windows.pending_close = false
 			native_secondary_window_destroy(&secondary_windows)
@@ -764,9 +762,7 @@ run_application_loop :: proc(
 				!child.presentation_suspended && native_motion_window_renderable_for_window(child.window, child_flags_after_paint),
 				u64(sdl3.GetTicksNS()),
 			)
-			if queued_events > 0 && rt != nil {
-				alicorn.invalidate_root(rt, "secondary window input may have changed shared application state")
-			}
+			native_secondary_windows_update(&secondary_windows)
 			sync_text_input_focus(
 				child.window, child.runtime, &child.text_input_state, &child.application,
 				&text_input_coordinator,
@@ -1194,6 +1190,7 @@ run_application_loop :: proc(
 				native_inspector_update(inspector, rt, inspector.runtime.viewport, &post_submit_summary)
 			}
 		}
+		native_secondary_windows_update(&secondary_windows)
 		child_pending := secondary_windows.child != nil && native_secondary_window_has_work(&secondary_windows)
 		child_ticks := secondary_windows.child != nil && secondary_windows.child.application.on_tick != nil
 		if !child_pending && !native_application_has_pending_work(rt, suspend_hard_error=inspector.enabled) && !native_inspector_submission_pending(inspector) && !devtools_hud_redraw_pending &&

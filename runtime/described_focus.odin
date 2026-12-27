@@ -57,5 +57,5 @@ described_focus_settle :: proc(rt: ^Runtime) {
 	}
 	state.corrections += 1
 	rt.stats.described_focus_corrections += 1
-	invalidate_root(rt, "focus moved after it was described")
+	invalidate_window(rt, "focus moved after it was described")
 }

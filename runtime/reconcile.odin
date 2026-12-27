@@ -1157,6 +1157,7 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 	text_history_release(rt, id)
 	delete_key(&rt.computed_styles, id)
 	delete_key(&rt.scroll_focus_visuals, id)
+	delete_key(&rt.list_currents, id)
 	if rt.percent_width_sidecar_initialized { delete_key(&rt.percent_width_dependencies, id) }
 	if rt.layout_sparse_sidecar_initialized { layout_sparse_forget(rt, id) }
 	gpu_surface_image_layers_destroy(rt, id)
@@ -1448,6 +1449,7 @@ reconcile :: proc(rt: ^Runtime) {
 			if focus_visual == .Outline { delete_key(&rt.scroll_focus_visuals, d.id) }
 			else { rt.scroll_focus_visuals[d.id] = focus_visual }
 		}
+		if d.kind == .Scroll_Region { virtual_list_current_commit(rt, d.id) }
 		node.active = true
 		node.present = adaptive_default_presentation(rt, node.id)
 		if d.region {
@@ -1462,6 +1464,7 @@ reconcile :: proc(rt: ^Runtime) {
 	layout_percent_width_update_retained(rt)
 	layout_percent_width_pending_clear(rt)
 	clear(&rt.pending_scroll_focus_visuals)
+	clear(&rt.pending_list_currents)
 	structure_mark := perf_mark_begin()
 
 	structure_changed := false
@@ -1718,6 +1721,8 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	}
 	delete(rt.nodes)
 	delete(rt.region_appearance_revisions)
+	delete(rt.staged_controls)
+	delete(rt.regions_awaiting_input)
 	issue248_surface_effects_destroy(rt)
 	issue248_gradients_destroy(rt)
 	for _, entry in rt.region_nodes {
@@ -1784,6 +1789,9 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	delete(rt.applied_structure)
 	delete(rt.scroll_focus_visuals)
 	delete(rt.pending_scroll_focus_visuals)
+	delete(rt.list_currents)
+	delete(rt.pending_list_currents)
+	delete(rt.field_rows)
 	delete(rt.motion_intent_requests)
 	delete(rt.motion_intent_request_indices)
 	motion_continuity_destroy(rt)
@@ -1945,11 +1953,12 @@ end_frame :: proc(ui: ^UI) -> (laid_out: bool) {
 	// again so the waiting notices appear.
 	if ui.runtime.notice_overlay_withheld && !notice_overlay_is_suppressed(ui.runtime) {
 		ui.runtime.notice_overlay_withheld = false
-		invalidate_root(ui.runtime, "overlay closed over waiting notices")
+		invalidate_window(ui.runtime, "overlay closed over waiting notices")
 	}
 
 	// Edits from here on are answered by the next description.
 	ui.runtime.text_history.described += 1
+	region_input_end(ui.runtime)
 	interaction_scopes_publish(ui.runtime)
 	callbacks_ran := interaction_after_frame_dispatch(ui.runtime)
 	described_focus_settle(ui.runtime)

@@ -111,7 +111,7 @@ One element per line, so it can be searched and compared as text.
 | `problem` | Why the run failed, or `null` |
 | `renderer`, `platform`, `fonts`, `viewport`, `scale` | What drew the image |
 | `frame` | Description and paint revision, the application's clock, and whether motion or a wake was still pending |
-| `focus` | The focused `node` and `semantic` element, and whether focus is shown |
+| `focus` | The focused `node` and `semantic` element. `visible` is true when the keyboard put focus there. Some controls draw their outline either way, so look at the image to see what is shown |
 | `nodes` | What layout and paint retain, in tree order: `key`, `bounds`, `clip`, `drawn`, `paint`, state, and the `source` line that described it |
 | `semantics` | What assistive technology sees: `role`, `name`, `value`, `enabled`, `states`, `actions`, and the `node` it belongs to |
 | `paint` | Every drawing command in order, with its colors |

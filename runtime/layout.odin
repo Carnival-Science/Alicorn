@@ -402,6 +402,24 @@ layout_effective_writing_direction :: proc(rt: ^Runtime, node: ^Node) -> Writing
 	return .Left_To_Right
 }
 
+// layout_row_text_uses_natural_height reports a Text whose box in a Row is its
+// own line box. Text draws from the top of its box, so a box as tall as the Row
+// would leave .Center, .End and .Baseline nothing to align. An authored height,
+// and a Stretch Row, still decide the box.
+layout_row_text_uses_natural_height :: proc(parent, child: ^Node) -> bool {
+	return parent.style.direction == .Row && parent.style.align != .Stretch &&
+		child.kind == .Text && child.style.height < 0
+}
+
+// layout_column_text_uses_natural_width is the same rule across a Column: text
+// draws from the left of its box, so a box as wide as the Column cannot be
+// centered. The Column's width stays the limit it wraps and truncates at.
+// .Start and .Baseline draw at the left either way and keep the full width.
+layout_column_text_uses_natural_width :: proc(parent, child: ^Node) -> bool {
+	return parent.style.direction == .Column && (parent.style.align == .Center || parent.style.align == .End) &&
+		child.kind == .Text && child.style.width < 0
+}
+
 layout_child_cross_size :: proc(rt: ^Runtime, parent, child: ^Node, cross_size: f32) -> f32 {
 	if parent.style.direction == .Row {
 		if child.kind == .Image {
@@ -415,7 +433,7 @@ layout_child_cross_size :: proc(rt: ^Runtime, parent, child: ^Node, cross_size: 
 		// stretched child is at least as tall as its own content. An explicit
 		// LAYOUT_SIZE_FIT_CONTENT child still hugs its content.
 		stretch := parent.style.align == .Stretch && child.style.height == -1 && layout_node_is_flow_box(child)
-		if layout_node_uses_content_height(rt, child) && !stretch {
+		if layout_node_uses_content_height(rt, child) && !stretch || layout_row_text_uses_natural_height(parent, child) {
 			if state, ok := rt.measure_states[child.id]; ok && state.cache_key.valid {
 				cross = layout_unit_to_f32(state.result.size.height)
 			}
@@ -431,7 +449,8 @@ layout_child_cross_size :: proc(rt: ^Runtime, parent, child: ^Node, cross_size: 
 	// Column), except that an auto-width (-1) child stretches in a Stretch
 	// Column, like the height rule for Rows.
 	if child.style.width < 0 && layout_node_uses_content_width(rt, child) &&
-		!(parent.style.align == .Stretch && child.style.width == -1) {
+		!(parent.style.align == .Stretch && child.style.width == -1) ||
+		layout_column_text_uses_natural_width(parent, child) {
 		if state, ok := rt.measure_states[child.id]; ok && state.cache_key.valid {
 			cross = minf(layout_unit_to_f32(state.result.size.width), cross_size)
 		}
