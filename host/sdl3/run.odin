@@ -1226,6 +1226,9 @@ sdl3_webgpu_run :: proc(
 			}
 			#partial switch child_step.presentation {
 			case .Ok:
+				if smoke && timing_enabled && !child_did_present {
+					fmt.println("[alicorn-webgpu] secondary window presented")
+				}
 				child_did_present = true
 			case .Invalid_Input, .Resource_Failure, .Render_Failure,
 			     .Surface_Acquire_Failure, .Present_Failure:
