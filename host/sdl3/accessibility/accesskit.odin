@@ -21,6 +21,14 @@ native_host_event_wake :: proc(state: ^Native_Host_Event_Waker) -> bool {
 	return sdl3.PushEvent(&event)
 }
 
+when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+	// The pinned binding package does not declare this function; the AccessKit
+	// library that package links provides it.
+	foreign {
+		accesskit_node_set_active_descendant :: proc "c" (node: rawptr, id: u64) ---
+	}
+}
+
 // Alicorn keeps semantic projection and action routing; C ABI declarations,
 // AccessKit identifiers, and native adapters live in the standalone package.
 ACCESSKIT_ACTION_CLICK :: ak.ACTION_CLICK
@@ -871,6 +879,11 @@ native_accessibility_build_node :: proc(
 			anchor={node=source.text_selection.anchor.node_id, character_index=uint(source.text_selection.anchor.character_index)},
 			focus={node=source.text_selection.focus.node_id, character_index=uint(source.text_selection.focus.character_index)},
 		})
+	}
+	// AccessKit reports this node as focused instead of the field while the field
+	// has the keyboard.
+	if source.current_item_id != 0 && (source.role == .Text_Input || source.role == .Text_Area) {
+		accesskit_node_set_active_descendant(node.raw, source.current_item_id)
 	}
 	native_accessibility_add_node_actions(&node, source)
 	ok = true

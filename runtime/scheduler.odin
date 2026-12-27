@@ -1,5 +1,7 @@
 package alicorn
 
+import odin_runtime "base:runtime"
+
 // Scheduled_Wake_Class distinguishes work that should run at a useful cadence
 // from lower-fidelity work that can wait until the user has been quiet. The
 // reference SDL_GPU host and hosted runtimes share this vocabulary so an
@@ -14,6 +16,7 @@ SCHEDULED_WAKE_MAX_U64 :: u64(0xffff_ffff_ffff_ffff)
 APPLICATION_OPPORTUNISTIC_QUIET_NS :: u64(150_000_000)
 
 Application_Schedule_After_Proc :: proc(data: rawptr, class: Scheduled_Wake_Class, delay_ns: u64) -> bool
+Application_Schedule_Caller_Proc :: proc(data: rawptr, class: Scheduled_Wake_Class, loc: odin_runtime.Source_Code_Location)
 Application_Cancel_Scheduled_Proc :: proc(data: rawptr, class: Scheduled_Wake_Class) -> bool
 Application_Scheduler_Stats_Proc :: proc(data: rawptr) -> Application_Scheduler_Stats
 
@@ -35,10 +38,15 @@ Application_Scheduler :: struct {
 	schedule:   Application_Schedule_After_Proc,
 	cancel:     Application_Cancel_Scheduled_Proc,
 	read_stats: Application_Scheduler_Stats_Proc,
+	// note_caller is optional. It receives the source line of each accepted
+	// request, for diagnostics.
+	note_caller: Application_Schedule_Caller_Proc,
 }
 
-application_schedule_after :: proc(scheduler: Application_Scheduler, class: Scheduled_Wake_Class, delay_ns: u64) -> bool {
-	return scheduler.schedule != nil && scheduler.schedule(scheduler.data, class, delay_ns)
+application_schedule_after :: proc(scheduler: Application_Scheduler, class: Scheduled_Wake_Class, delay_ns: u64, loc := #caller_location) -> bool {
+	if scheduler.schedule == nil || !scheduler.schedule(scheduler.data, class, delay_ns) { return false }
+	if scheduler.note_caller != nil { scheduler.note_caller(scheduler.data, class, loc) }
+	return true
 }
 
 application_cancel_scheduled_wake :: proc(scheduler: Application_Scheduler, class: Scheduled_Wake_Class) -> bool {

@@ -12,6 +12,7 @@ Virtual_List_Current :: struct {
 	row:   int,
 	query: u64,
 	set:   bool,
+	field: Node_ID,
 }
 
 // current_row is the value to pass as a virtual list's `current`. The list
@@ -21,16 +22,22 @@ Virtual_List_Current :: struct {
 // query is the text the rows were filtered by, if any: a new search shows its
 // current row even when that is the same index as before. A negative row names
 // no row.
-current_row :: proc(row: int, query := "") -> Virtual_List_Current {
-	return {row=row, query=hash_string(query), set=true}
+//
+// field is the text field that keeps the keyboard while the person moves through
+// the rows. Assistive technology is then told which row the field is pointing at.
+current_row :: proc(row: int, query := "", field: Node_ID = 0) -> Virtual_List_Current {
+	return {row=row, query=hash_string(query), set=true, field=field}
 }
 
 // What a list last showed. viewport is the height that was used, so a row in
-// view stays in view when the list changes size.
+// view stays in view when the list changes size. content and first locate the
+// described rows.
 @(private)
 Virtual_List_Current_State :: struct {
 	current:  Virtual_List_Current,
 	viewport: f32,
+	content:  Node_ID,
+	first:    int,
 }
 
 @(private)
@@ -54,6 +61,7 @@ virtual_list_current_apply :: proc(
 	if !rt.list_currents_initialized {
 		rt.list_currents = make(map[Node_ID]Virtual_List_Current_State, allocator=rt.persistent_allocator)
 		rt.pending_list_currents = make(map[Node_ID]Virtual_List_Current_State, allocator=rt.persistent_allocator)
+		rt.field_rows = make(map[Semantic_ID]Semantic_ID, allocator=rt.persistent_allocator)
 		rt.list_currents_initialized = true
 	}
 	next := current
@@ -65,7 +73,7 @@ virtual_list_current_apply :: proc(
 
 	// A saved scroll position wins over the row a list opens with.
 	if !known && restoring { return }
-	if known && last.current == next {
+	if known && last.current.row == next.row && last.current.query == next.query {
 		if last.viewport == scroll.viewport_height { return }
 		// Resized. Follow the row only if the person had not scrolled away from it.
 		if virtual_list_offset_showing(scroll.offset_y, last.viewport, row_height, next.row) != scroll.offset_y { return }
@@ -93,4 +101,79 @@ virtual_list_current_commit :: proc(rt: ^Runtime, id: Node_ID) {
 	} else {
 		delete_key(&rt.list_currents, id)
 	}
+}
+
+// virtual_list_current_rows_described records where the current row will be found
+// once this description is reconciled.
+@(private)
+virtual_list_current_rows_described :: proc(rt: ^Runtime, scroll, content: Node_ID, first: int) {
+	if state, described := &rt.pending_list_currents[scroll]; described {
+		state.content = content
+		state.first = first
+	}
+}
+
+// virtual_list_current_row_semantic names the current row as assistive technology
+// knows it: the row itself, or the first control inside a row that is only layout.
+// A row scrolled out of view is not described, so it has no name.
+@(private)
+virtual_list_current_row_semantic :: proc(rt: ^Runtime, state: Virtual_List_Current_State) -> Semantic_ID {
+	content, found := rt.nodes[state.content]
+	if !found || state.current.row < state.first { return {} }
+	index := state.first
+	for child_id in content.children {
+		child, child_found := rt.nodes[child_id]
+		// A menu or badge described beside a row is not a row.
+		if !child_found || child.kind == .Context_Menu_Overlay || positioned_placement_is_valid(child.placement) { continue }
+		if index == state.current.row { return semantic_first_in_subtree(rt, child) }
+		index += 1
+	}
+	return {}
+}
+
+@(private)
+semantic_first_in_subtree :: proc(rt: ^Runtime, node: ^Node) -> Semantic_ID {
+	if entity, found := &rt.semantic_entities[node.semantic_id]; found && entity.node.visual_node == node.id { return node.semantic_id }
+	for child_id in node.children {
+		child, found := rt.nodes[child_id]
+		if !found { continue }
+		if id := semantic_first_in_subtree(rt, child); semantic_id_is_valid(id) { return id }
+	}
+	return {}
+}
+
+// virtual_list_field_rows_resolve publishes which row each field points at, as the
+// field's current_id. It runs before every semantic commit, because the field, the
+// list and the row can each change or disappear without the others.
+@(private)
+virtual_list_field_rows_resolve :: proc(rt: ^Runtime) {
+	if !rt.list_currents_initialized { return }
+	next := make(map[Semantic_ID]Semantic_ID, allocator=rt.scratch_allocator)
+	defer delete(next)
+	for _, state in rt.list_currents {
+		if state.current.field == 0 || state.current.row < 0 { continue }
+		field, found := rt.nodes[state.current.field]
+		if !found { continue }
+		entity, published := &rt.semantic_entities[field.semantic_id]
+		if !published || entity.node.visual_node != field.id || !semantic_text_owner_role_is_valid(entity.node.role) { continue }
+		row := virtual_list_current_row_semantic(rt, state)
+		if !semantic_id_is_valid(row) { continue }
+		// Two lists claiming one field is a mistake; the earlier row wins every time.
+		if other, claimed := next[field.semantic_id]; claimed &&
+		   rt.semantic_entities[other].node.tree_order <= rt.semantic_entities[row].node.tree_order { continue }
+		next[field.semantic_id] = row
+	}
+	for field in rt.field_rows { if field not_in next { virtual_list_field_row_set(rt, field, {}) } }
+	for field, row in next { virtual_list_field_row_set(rt, field, row) }
+	clear(&rt.field_rows)
+	for field, row in next { rt.field_rows[field] = row }
+}
+
+@(private)
+virtual_list_field_row_set :: proc(rt: ^Runtime, field, row: Semantic_ID) {
+	entity, found := &rt.semantic_entities[field]
+	if !found || entity.node.current_id == row { return }
+	entity.node.current_id = row
+	rt.semantic_pending_changed[field] = true
+	rt.stats.semantic_entities_resolved += 1
 }

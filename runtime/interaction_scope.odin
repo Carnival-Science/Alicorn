@@ -613,6 +613,7 @@ interaction_scope_owner_active :: proc(rt: ^Runtime, owner: Node_ID) -> bool {
 
 @(private)
 interaction_scopes_publish :: proc(rt: ^Runtime) {
+	region_input_keep_scopes(rt)
 	old := rt.interaction_scopes
 	rt.interaction_scopes = rt.pending_interaction_scopes
 	rt.pending_interaction_scopes = old

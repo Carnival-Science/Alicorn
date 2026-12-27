@@ -8,7 +8,8 @@ package testui
 //
 // A finding is a real screen the user would have seen: the turn's own
 // descriptions had finished, no work was pending, and the host would have gone
-// to sleep.
+// to sleep. The same description also finds a wake that repeats for ever; see
+// wake_checks.odin.
 
 import "core:fmt"
 import "core:strings"
@@ -16,16 +17,16 @@ import "core:sync"
 import alicorn "alicorn:runtime"
 
 // check_stale checks the settled handle now and returns .Stale_Description when
-// describing again changed something. Open the handle with check_stale=true to
-// run it after every turn instead. The check repairs what it finds, so a second
+// describing again changed something, or .Repeating_Wake when it armed a wake.
+// Handles do this after every turn unless opened with check_stale=false. The check repairs what it finds, so a second
 // call returns .Ok. last_turn keeps the work counters of the turn it follows.
 check_stale :: proc(handle: ^Test_Handle($T)) -> Status {
 	if handle == nil || handle.runtime == nil { return .Invalid_Application }
 	return turn_check_stale(handle, handle.last_turn.input)
 }
 
-// stale_text is the report of the most recent check that failed, or "" if none
-// has. It is borrowed from the handle and valid until another check fails or the
+// stale_text is the report of the most recent check that failed, for old data or
+// for a repeating wake, or "" if none has. It is borrowed from the handle and valid until another check fails or the
 // handle closes.
 stale_text :: proc(handle: ^Test_Handle($T)) -> string {
 	if handle == nil { return "" }
@@ -56,15 +57,20 @@ turn_check_stale :: proc(handle: ^Test_Handle($T), input: Input_Kind) -> Status 
 		// A window whose waker has been called is about to be described anyway.
 		if window != handle.window && sync.atomic_load(&window.wake_posted) { continue }
 		epoch := window.description_epoch
+		watch := wake_watch_begin(window)
 		report := alicorn.stale_description_check(window.runtime, proc(data: rawptr, rt: ^alicorn.Runtime) {
 			headless_describe_once(cast(^Headless_Window)data)
 		}, rawptr(window), handle.allocator)
+		armed := wake_watch_end(window, watch)
 		defer alicorn.stale_description_report_destroy(&report)
 		if report.status != .Ok { return .Did_Not_Stabilize }
 		if len(report.findings) == 0 { window.description_epoch = epoch }
 		place := ""
 		if window != handle.window { place = "the application's main window" if window == app.primary else fmt.tprintf("the window %q", window.title) }
 		status := stale_report_record(handle, &report, input, place)
+		// Old data comes first: one report at a time, and the wake is still there
+		// after the next turn.
+		if status == .Ok && result == .Ok { status = wake_report_record(handle, window, armed, input, place) }
 		if settled := settle_after_check(handle); settled != .Ok { return settled }
 		if status != .Ok { result = status }
 		if handle.window == nil { break }
@@ -112,7 +118,7 @@ settle_after_check :: proc(handle: ^Test_Handle($T)) -> Status {
 	return .Did_Not_Stabilize
 }
 
-@(private="file")
+@(private)
 stale_event_name :: proc(handle: ^Test_Handle($T), input: Input_Kind) -> string {
 	switch input {
 	case .Initial_Description: return "the first description"

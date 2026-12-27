@@ -405,10 +405,10 @@ render_track_row :: proc(app: ^App, ctx: ^ui.UI, index: int) {
 		if ui.panel(ctx, key=ui.key_string("track-row"), height=TRACK_ROW_HEIGHT-4, padding=5, fill=fill,
 			label=fmt.tprintf("Track %05d", index+1)) {
 			if ui.row(ctx, gap=8, align=.Center) {
-				ui.text(ctx, fmt.tprintf("%05d", index+1), style=ui.layout_style(width=50, height=28),
+				ui.text(ctx, fmt.tprintf("%05d", index+1), width=50,
 					size=11, color=MUTED, decorative=true)
 				ui.text(ctx, track_names[index%8],
-					style=ui.layout_style(width=54, height=28), size=12, color=INK, decorative=true)
+					width=54, size=12, color=INK, decorative=true)
 				render_track_parameters(app, ctx, index)
 			}
 		}

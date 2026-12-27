@@ -1,5 +1,6 @@
 package alicorn
 
+import odin_runtime "base:runtime"
 import clipboard "../host/clipboard"
 import "core:math"
 import "core:mem"
@@ -447,6 +448,8 @@ Hosted_Runtime_State :: struct {
 	// and interaction timestamps use the host's monotonic clock.
 	scheduled: Scheduled_Wake_State,
 	scheduler_stats: Application_Scheduler_Stats,
+	// scheduled_from is the source line of each class's latest request.
+	scheduled_from: [SCHEDULED_WAKE_CLASS_COUNT]odin_runtime.Source_Code_Location,
 	last_interaction_ns: u64,
 	last_tick_ns: u64,
 	has_tick: bool,
@@ -665,6 +668,10 @@ hosted_runtime_scheduler_service :: proc(state: ^Hosted_Runtime_State) -> Applic
 		schedule=hosted_scheduler_schedule,
 		cancel=hosted_scheduler_cancel,
 		read_stats=hosted_scheduler_read_stats,
+		note_caller=proc(data: rawptr, class: Scheduled_Wake_Class, loc: odin_runtime.Source_Code_Location) {
+			state := cast(^Hosted_Runtime_State)data
+			if index := scheduled_wake_class_index(class); state != nil && index >= 0 { state.scheduled_from[index] = loc }
+		},
 	}
 }
 

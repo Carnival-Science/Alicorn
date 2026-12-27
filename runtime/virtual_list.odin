@@ -327,6 +327,7 @@ virtual_list_begin :: proc(
 		scroll_offset_x=scroll.offset_x,
 		layout_scroll_offset_x=scroll.offset_x,
 	)
+	virtual_list_current_rows_described(ui.runtime, scroll.id, content, metrics.first)
 	return Virtual_List_Handle{scroll=scroll, first=metrics.first, last=metrics.last, content=content}
 }
 

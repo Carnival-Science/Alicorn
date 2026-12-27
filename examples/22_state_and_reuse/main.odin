@@ -28,7 +28,7 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 		// The summary is described before the buttons that change it. It is
 		// still current after a click, because ui.run describes again.
 		if app.broken_cache { summary_with_broken_cache(app, ctx) } else { summary(app, ctx) }
-		if ui.column(ctx, key="tracks", height=-1, grow=1, gap=4, overflow=.Scroll_Y, label="Tracks") {
+		if ui.column(ctx, key="tracks", height=-1, grow=1, gap=8, overflow=.Scroll_Y, label="Tracks") {
 			for &muted, index in app.muted { track_row(ctx, index, &muted) }
 		}
 	}
@@ -43,7 +43,7 @@ summary :: proc(app: ^App, ctx: ^ui.UI) {
 track_row :: proc(ctx: ^ui.UI, index: int, muted: ^bool) {
 	// Tracks never move here. For sortable rows, use the track ID instead.
 	if ui.key_scope(ctx, u64(index+1)) {
-		if ui.row(ctx, height=30, gap=10, align=.Center) {
+		if ui.row(ctx, height=26, gap=10, align=.Baseline) {
 			ui.text(ctx, fmt.tprintf("Track %02d", index+1), style=ui.layout_style(.Row, grow=1))
 			label := fmt.tprintf("%s %02d", "Unmute" if muted^ else "Mute", index+1)
 			if ui.button(ctx, label, width=100, height=26) {

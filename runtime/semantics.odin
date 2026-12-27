@@ -519,6 +519,8 @@ semantic_node_set :: proc(rt: ^Runtime, description: Semantic_Node_Description) 
 	}
 	next := semantic_node_from_description(description)
 	if visual, visual_found := rt.nodes[description.visual_node]; visual_found { next.scroll = semantic_scroll_from_node(visual) }
+	// The row a field points at comes from the list, not from the field.
+	if semantic_text_owner_role_is_valid(next.role) && !semantic_id_is_valid(next.current_id) { next.current_id = rt.field_rows[next.id] }
 	collection_generation: u64 = 0
 	if description.collection_id.namespace != 0 {
 		collection_generation = rt.semantic_collection_touched[description.collection_id]
@@ -857,6 +859,7 @@ semantic_node_lookup :: proc(rt: ^Runtime, id: Semantic_ID) -> (node: Semantic_N
 // reconciliation as a single revision. Only the newest delta is retained; a
 // consumer that missed its base revision must request a full snapshot.
 semantic_commit :: proc(rt: ^Runtime) -> bool {
+	if rt != nil { virtual_list_field_rows_resolve(rt) }
 	if rt == nil || (len(rt.semantic_pending_changed) == 0 && len(rt.semantic_pending_removed) == 0 && !rt.semantic_keyboard_focus_pending) { return false }
 	delete(rt.semantic_last_changed)
 	delete(rt.semantic_last_removed)
@@ -1634,6 +1637,9 @@ semantic_retire_node_id :: proc(rt: ^Runtime, node: ^Node, id: Semantic_ID) {
 			preserve = preserve || collection.node.selected_id == id || collection.node.current_id == id
 		}
 	}
+	// A Select describes every option while it is open, so one that goes away was
+	// removed or the popup closed. Neither leaves a logical row to come back to.
+	if id.namespace == select_semantic_namespace { preserve = false }
 	if preserve {
 		description := Semantic_Node_Description{
 			id=entity.node.id,

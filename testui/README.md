@@ -146,6 +146,34 @@ window. So a test that advances time to show that nothing happens should check
 `scheduled_work` instead, or expect the caret's repaint. To hold the caret solid,
 call `alicorn.text_caret_blink_configure(h.runtime, 0, false)`.
 
+### A wake that repeats
+
+```odin
+render :: proc(app: ^App, ctx: ^ui.UI) {
+    _ = ui.schedule_after(ctx, .Frequent, 1_000_000_000) // .Repeating_Wake
+```
+
+A turn that returns `.Repeating_Wake` delivered its input; `stale_text(&h)` names the
+class, the delay and the line that called `ui.schedule_after`. If a helper makes the
+call, that is the helper's line unless it passes its own `loc := #caller_location`
+on. It is reported once, and again if it stops and comes back. No
+time passes and no callback runs, so timers in the test are not disturbed.
+
+Arm the wake where the need begins: in the handler, in `on_start`, or again from
+`on_scheduled_wake`. A clock, a poll or an animation written that way passes. 
+The check proves that describing armed a wake, not what follows. Two things can:
+
+- **The window never sleeps**, if nothing stops the next wake from being armed.
+- **The wake never runs**, if updates keep coming. Each class holds one deadline, and
+  every description moves it.
+
+So a wake armed only while something is pending, such as
+`if app.dirty { ui.schedule_after(...) }`, is reported although it may end by itself.
+
+The check does not see a callback that arms its own next wake for ever, or work that
+is not a scheduled wake. For those, check `scheduled_work(&h)` in each state a
+person can leave the window in. `check_stale=false` turns both checks off.
+
 What this does not prove: that AppKit or Windows shows the menu, that the real
 panel returns the path, or that the window system sends the event. Keep a native
 check for those. `open_host` has none of these events; its input kinds in a
@@ -196,6 +224,10 @@ replay log are limited to those `step` accepts.
   values. A test that counts descriptions opens with `check_stale=false`, or
   builds with `-define:ALICORN_TESTUI_CHECK_STALE=false`. See the
   [stale description check](../docs/application-mutation-diagnostics.md#stale-description-check).
+- The same extra description finds a window that may never sleep. If it calls
+  `ui.schedule_after`, with no input, the turn fails with `Status.Repeating_Wake`:
+  a wake describes, and describing can arm the next. See
+  [a wake that repeats](#a-wake-that-repeats).
 - `set_appearance(&h, {color_scheme=.Light, text_scale=1.5, text_scale_known=true})`
   reports the user preferences a host would. Use it to test a light theme and
   enlarged text. The harness starts with `.Unknown` and a text scale of 1.
@@ -344,7 +376,8 @@ the roving configuration, and the negative-control recipe.
 `position_in_set`, `size_of_set`, `logical_count`, `realized_first`,
 `realized_last`, `tree_order`, `is_collection`, `is_virtual_item`,
 `collection_selected`, `collection_current`, `collection_selected_id`, and
-`collection_current_id`.
+`collection_current_id`. On a text field, `active_descendant_id` is the row it tells
+assistive technology it points at.
 
 The checks remain subject to the guarantee boundary below: no platform
 accessibility bridge, native IME candidate window, or pixel verification.

@@ -25,6 +25,12 @@ A deliberate source break for applications. Read the
   `ui.wake` or `invalidate_root` whose only purpose was to update another window.
   The SDL_GPU host no longer describes the main window for every pointer movement
   in the second one. See [secondary windows](docs/reference.md#secondary-windows).
+- **`align=.Center` and `.End` align text in Rows and Columns.** A text with no
+  height took the whole height of its Row and drew at the top, so its label sat above
+  the button beside it; a text with no width filled its Column and drew at the left.
+  Both now place the text's own box. Labels in existing windows move; `.Stretch` and
+  authored sizes do not change, and long text wraps where it did. See
+  [what to check](docs/migrations/v0.3.0.md#text-in-rows-and-columns).
 
 ### Added
 - `ui.dialog`, `ui.geometry_surface`, `ui.open_context_menu`, and `width`,
@@ -41,6 +47,11 @@ A deliberate source break for applications. Read the
 - `testui.scheduled_work` names what a window waits for (a timer, motion, a tooltip,
   the caret), so a test can tell future work from an idle window.
   `testui.advance_time` also takes a `time.Duration`.
+- **A test fails when a window may never sleep.** `testui` returns the new
+  `Status.Repeating_Wake` when describing the application calls `ui.schedule_after`
+  with no input, and names the line. It uses the description the stale check already makes, so it adds
+  none and moves no time. Arm the wake from a handler or callback instead. See
+  [a wake that repeats](testui/README.md#a-wake-that-repeats).
 - **See an application without a window.** `testui/capture` draws a frame to a PNG
   with the renderer `ui.run` uses, and writes its layout, semantics, focus and
   paint order as JSON. Run it from your executable
@@ -52,10 +63,28 @@ A deliberate source break for applications. Read the
   row or the search text changes and lets the person scroll away in between. Do not
   save the list's node or call `virtual_list_ensure_visible` for this. See the
   [searchable list recipe](docs/recipes.md#a-searchable-list).
+- **A search field tells assistive technology which row is highlighted.** Add
+  `field=field.node` to `ui.current_row`. The keyboard stays in the field, and the
+  native and browser hosts publish the row as its active descendant. A row that is
+  filtered out or scrolled away is no longer named. `testui` reads it as
+  `Element.active_descendant_id`. Not yet heard with a screen reader; see
+  [what is outstanding](docs/research/searchable-lists.md#hearing-the-highlighted-row).
 - [Eleven ideal programs](tests/ideal), each with a headless test, that the
   application API is designed against.
 
 ### Fixed
+- **Controls inside a reused region work.** A region whose revision had not moved was
+  skipped even when a control inside it had just been clicked, so the handler never
+  ran and nothing reported it. A region, and each region around it, is now described
+  when a control inside it has input waiting: a press from any device, a checkbox,
+  slider, text field or Select value, or input for an interaction scope. Other regions
+  are still skipped, and the handler still advances the revision. A reused region also
+  keeps its interaction scopes, and a Select inside one can open. See
+  [the reference](docs/reference.md#input-inside-a-region).
+- **A closed Select leaves nothing for a screen reader.** Its list and its selected
+  option stayed in the accessibility tree after the popup closed, with no place on
+  screen and still offering Select. `testui.find` by the Select's label is no longer
+  ambiguous after it has been opened once.
 - **A handler may return early.** A description that delivered input is thrown
   away and described again before layout, so what a `return` skipped keeps its
   scroll position, focus and caret. Requests made once, such as `ui.after_frame`,

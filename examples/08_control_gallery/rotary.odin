@@ -149,16 +149,10 @@ gallery_knob :: proc(
 			gallery_knob_paint(app, ctx, owner, size, (value^-minimum)/max(maximum-minimum, 0.0001))
 			alicorn.button_end(ctx)
 		}
-		// Ordinary centred text: each caption is a Row that centres its text
-		// within the column, and the value re-measures as its string changes.
-		if ui.row(ctx, key="label-row", justify=.Center) {
-			ui.text(ctx, gallery_label_text(spec, label), key="label", size=spec.label_size, font=spec.label_font,
-				decorative=true, text_style=alicorn.Text_Style{font_weight=spec.label_weight})
-		}
-		if ui.row(ctx, key="value-row", justify=.Center) {
-			ui.text(ctx, format(value^), key="value", size=spec.label_size, font=spec.numeric_font, decorative=true,
-				color=alicorn.style_color(ctx, .Muted_Text))
-		}
+		ui.text(ctx, gallery_label_text(spec, label), key="label", size=spec.label_size, font=spec.label_font,
+			decorative=true, text_style=alicorn.Text_Style{font_weight=spec.label_weight})
+		ui.text(ctx, format(value^), key="value", size=spec.label_size, font=spec.numeric_font, decorative=true,
+			color=alicorn.style_color(ctx, .Muted_Text))
 	}
 	return value^ != before
 }

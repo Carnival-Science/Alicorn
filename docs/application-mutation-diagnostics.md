@@ -8,6 +8,7 @@ work ran that you did not expect.
 | Question | Tool |
 | --- | --- |
 | Does the screen show old data, and which line shows it? | [Stale description check](#stale-description-check) |
+| Could the window wake for ever while nothing happens? | [`.Repeating_Wake`](../testui/README.md#a-wake-that-repeats) in a test |
 | Did a change I bracketed request the work it needs? | [Mutation scopes](#mutation-scopes) |
 | Why did this update touch that node? | [Invalidation frontier](#invalidation-frontier-issue-193) |
 
