@@ -25,11 +25,12 @@ A deliberate source break for applications. Read the
   `ui.wake` or `invalidate_root` whose only purpose was to update another window.
   The SDL_GPU host no longer describes the main window for every pointer movement
   in the second one. See [secondary windows](docs/reference.md#secondary-windows).
-- **`align=.Center` and `.End` align text in Rows.** A text with no height took the
-  whole height of its Row and drew at the top, so its label sat above the button
-  beside it. A Row now places the text's own line box. Labels in existing windows
-  move; `.Stretch` and authored heights do not change. See
-  [what to check](docs/migrations/v0.3.0.md#text-in-rows).
+- **`align=.Center` and `.End` align text in Rows and Columns.** A text with no
+  height took the whole height of its Row and drew at the top, so its label sat above
+  the button beside it; a text with no width filled its Column and drew at the left.
+  Both now place the text's own box. Labels in existing windows move; `.Stretch` and
+  authored sizes do not change, and long text wraps where it did. See
+  [what to check](docs/migrations/v0.3.0.md#text-in-rows-and-columns).
 
 ### Added
 - `ui.dialog`, `ui.geometry_surface`, `ui.open_context_menu`, and `width`,

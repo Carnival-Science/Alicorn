@@ -401,7 +401,9 @@ layout_content_child_constraints :: proc(
 	content_width = clampf(content_width, child.style.min_width, child.style.max_width)
 	width := layout_axis_constraint_normalize(content_width, content_width)
 	// A content-width child takes its natural width up to the available width.
-	if assigned_width < 0 && child.style.width < 0 && layout_node_uses_content_width(rt, child) {
+	// So does text a Column aligns, as layout_text_measure_constraints asks.
+	if assigned_width < 0 && child.style.width < 0 &&
+		(layout_node_uses_content_width(rt, child) || layout_column_text_uses_natural_width(parent, child)) {
 		width = layout_axis_constraint_normalize(maxf(child.style.min_width, 0), content_width)
 	}
 
@@ -1152,6 +1154,9 @@ layout_text_measure_constraints :: proc(rt: ^Runtime, parent: ^Node, child: ^Nod
 	if child.style.width < 0 && parent.style.direction == .Column {
 		assigned_width := clampf(cross_size, child.style.min_width, child.style.max_width)
 		width = layout_axis_constraint_normalize(assigned_width, assigned_width)
+		if layout_column_text_uses_natural_width(parent, child) {
+			width = layout_axis_constraint_normalize(child.style.min_width, assigned_width)
+		}
 	}
 	if child.style.height < 0 && parent.style.direction == .Row {
 		if layout_node_uses_content_height(rt, parent) || layout_row_text_uses_natural_height(parent, child) {

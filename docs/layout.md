@@ -77,6 +77,10 @@ height: a text with its own `height` is placed as that whole box and draws from
 its top. Use `.Baseline` instead when texts of different sizes should share a
 line.
 
+A Column works the same way across its width. `align=.Center` centers a caption
+under a control, and `.End` moves it to the trailing edge. Text too long for the
+Column still wraps or is cut at the Column's width.
+
 ### Choose what happens when content overflows
 
 Choose the layout direction first, then the axes that can scroll.

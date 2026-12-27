@@ -436,11 +436,9 @@ gallery_knob_views :: proc(handle: ^testui.Test_Handle(App), name: string, views
 			semantic_value=fmt.tprint(semantic.value), numeric_value=semantic.numeric_value,
 			indicator_fraction=-1,
 		}
-		if row := gallery_child_keyed(rt, info.parent, "value-row"); row != 0 {
-			if text := gallery_child_keyed(rt, row, "value"); text != 0 {
-				view.caption = fmt.tprint(rt.nodes[text].text)
-				view.caption_lines = alicorn.text_node_line_count(rt, text)
-			}
+		if text := gallery_child_keyed(rt, info.parent, "value"); text != 0 {
+			view.caption = fmt.tprint(rt.nodes[text].text)
+			view.caption_lines = alicorn.text_node_line_count(rt, text)
 		}
 		// Only the dot is a small child; the other pointers span the knob.
 		if mark := gallery_child_keyed(rt, semantic.visual_node, "pointer"); mark != 0 {

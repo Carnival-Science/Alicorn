@@ -1167,6 +1167,11 @@ letters. That box is also the text's hit, selection and accessibility bounds.
 Text taller than the Row keeps its height and overflows as the alignment says, so
 `.Center` overflows both edges. `.Stretch` gives the text the Row's height, and
 an authored height is always kept; text draws from the top of either.
+A Column with `.Center` or `.End` does the same for a text without a width: its box
+is as wide as its widest line. The Column's width still limits it, so long text
+wraps or is cut where it was. Lines in one text always share a left edge; to center
+each line, use one text per line. `.Stretch`, `.Start` and `.Baseline` Columns give
+the text their full width, and an authored width is always kept.
 `writing_direction` inherits by default and can be set to `.Left_To_Right` or
 `.Right_To_Left`; horizontal Rows resolve logical order accordingly, and
 cross-axis Start/End in Columns follows that direction. Layout is in logical
@@ -1251,7 +1256,7 @@ narrower as well as wider.
 // A knob column as wide as the wider of the knob and its centred captions.
 if ui.column(ctx, key="gain", width=alicorn.LAYOUT_SIZE_FIT_CONTENT, align=.Center, gap=6) {
     ui.box(ctx, key="knob", width=64, height=64)
-    if ui.row(ctx, key="value-row", justify=.Center) { ui.text(ctx, value_text, key="value") }
+    ui.text(ctx, value_text, key="value")
 }
 ```
 
