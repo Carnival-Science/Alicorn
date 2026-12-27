@@ -9,6 +9,11 @@ import "vendor:sdl3"
 @(private="file")
 offscreen_mutex: sync.Mutex
 
+@(private="file")
+offscreen_driver_hint :: "Windows needs a Direct3D 12 or Vulkan driver" when ODIN_OS == .Windows else
+	"macOS needs Metal" when ODIN_OS == .Darwin else
+	"on Linux install a Vulkan driver such as Mesa lavapipe"
+
 // Offscreen_Video_Start starts SDL video without putting anything on screen.
 // macOS allows it on the main thread only, so a program that calls
 // Render_Offscreen from another thread calls this first, on the main one.
@@ -33,7 +38,7 @@ Render_Offscreen :: proc(
 	defer sdl3.QuitSubSystem(sdl3.INIT_VIDEO)
 	device := sdl3.CreateGPUDevice({.DXIL, .MSL, .SPIRV}, false, nil)
 	if device == nil {
-		return nil, "", fmt.tprintf("no GPU device is available, so nothing can be drawn; on Linux install a Vulkan driver such as Mesa lavapipe (%s)", sdl3.GetError())
+		return nil, "", fmt.tprintf("no GPU device is available, so nothing can be drawn; %s (%s)", offscreen_driver_hint, sdl3.GetError())
 	}
 	defer sdl3.DestroyGPUDevice(device)
 	FORMAT :: sdl3.GPUTextureFormat.R8G8B8A8_UNORM

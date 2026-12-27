@@ -102,6 +102,25 @@ Structure and pixels answer different questions. In
 but its rows cover the outline. A focus assertion passes; only the pixel check
 fails.
 
+## Applications on WebGPU
+
+Capture draws with SDL_GPU unless the program selects WebGPU. An application that
+runs on `ui/webgpu` should, so that what it captures is drawn by the renderer its
+window uses:
+
+```odin
+import capture_webgpu "alicorn:testui/capture/webgpu"
+
+capture_webgpu.use() // before command_line, take or draw
+```
+
+Everything else is the same: options, steps, redaction and the JSON, whose
+`renderer` field says what drew the image. It asks for the graphics API a window
+tries first (Direct3D 12, Metal or Vulkan) and needs wgpu-native, which only
+programs that import this package link. A test draws one frame both ways and
+compares the pixels, so switching an application over does not change or lose
+what it can inspect.
+
 ## The JSON
 
 One element per line, so it can be searched and compared as text.
@@ -125,8 +144,9 @@ versions; use `key` to name an element.
 
 ## What it needs, and what it does not cover
 
-The image comes from the SDL_GPU renderer `ui.run` uses, on a target of its own.
-It needs a graphics driver: Metal, Direct3D 12 or Vulkan. Linux needs no display
+The image comes from the SDL_GPU renderer `ui.run` uses, or the WebGPU one if
+selected, on a target of its own. It needs a graphics driver: Metal, Direct3D 12
+or Vulkan. Linux needs no display
 server, and Mesa's software Vulkan driver works (`mesa-vulkan-drivers` on
 Ubuntu). Images from different drivers can differ by small amounts, so compare
 against an image from the same machine, or check chosen pixels.

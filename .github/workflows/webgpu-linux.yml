@@ -241,7 +241,7 @@ jobs:
           test -n "$VK_ICD_FILENAMES"
           unset DISPLAY WAYLAND_DISPLAY SDL_VIDEO_DRIVER
           sh tools/bootstrap_alikit.sh
-          sh tools/validate_capture.sh
+          ALICORN_CAPTURE_WEBGPU=1 sh tools/validate_capture.sh
 
       - name: Upload captures
         if: always()

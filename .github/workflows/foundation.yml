@@ -28,6 +28,17 @@ jobs:
       - name: Prove SDL_GPU consumers build without wgpu-native
         shell: pwsh
         run: ./tools/test_sdl_gpu_without_wgpu_native.ps1 -Odin odin
+      - name: Capture sample apps without a window
+        shell: pwsh
+        run: ./tools/validate_capture.ps1 -Odin odin
+      - name: Upload captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-windows
+          path: out/captures
+          if-no-files-found: warn
+          retention-days: 14
       - name: Validate source-over blending through Direct3D 12 readback
         shell: pwsh
         run: ./tools/validate_blending.ps1 -Odin odin

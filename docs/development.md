@@ -191,6 +191,9 @@ Control Gallery through
 [`testui/capture`](../testui/capture/README.md) and leaves the images in
 `out/captures`. It needs a graphics driver and no display, so it is separate from
 `tools/test.sh`; Linux CI runs it on Mesa lavapipe and uploads the images.
+`tools/validate_capture.ps1` is the Windows form, which also checks that no
+window appears and runs in the Windows CI job. Both compare the SDL_GPU and
+WebGPU drawings of one frame (`ALICORN_CAPTURE_WEBGPU=1` for the shell script).
 
 The public regression includes a virtualized History-style commit list. Page
 Down must update selection and bring the selected row inside the actual scroll

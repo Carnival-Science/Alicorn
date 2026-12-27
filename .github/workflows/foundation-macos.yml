@@ -59,6 +59,19 @@ jobs:
         shell: sh
         run: ./tools/test.sh
 
+      - name: Capture sample apps without a window, on both renderers
+        shell: sh
+        run: ALICORN_CAPTURE_WEBGPU=1 sh tools/validate_capture.sh
+
+      - name: Upload captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: captures-macos
+          path: out/captures
+          if-no-files-found: warn
+          retention-days: 14
+
       - name: Validate source-over blending through Metal readback
         shell: sh
         run: sh tools/validate_blending.sh

@@ -3,14 +3,15 @@
 // in it: a PNG and a JSON element tree of the same settled frame.
 //
 // take writes both from a test. command_line does it from an application's own
-// executable. The drawing is the SDL_GPU renderer ui.run uses, on an offscreen
-// target, so it needs a graphics driver, which may be a software one, and no
-// window.
+// executable. The drawing is the SDL_GPU renderer ui.run uses, or the WebGPU one
+// after alicorn:testui/capture/webgpu selects it, on an offscreen target, so it
+// needs a graphics driver, which may be a software one, and no window.
 package capture
 
 import "core:fmt"
 import "core:image"
 import "core:image/png"
+import "core:mem"
 import "core:os"
 import "core:path/filepath"
 import "core:strings"
@@ -59,6 +60,20 @@ image_pixel :: proc(img: Image, x, y: f32) -> (color: [4]u8, ok: bool) {
 	return {img.pixels[at], img.pixels[at+1], img.pixels[at+2], img.pixels[at+3]}, true
 }
 
+// Renderer draws one display list offscreen and returns RGBA8 pixels with packed
+// rows, a name for what drew them, and in problem what is missing when nothing
+// can be drawn. width and height are physical pixels.
+Renderer :: #type proc(
+	rt: ^alicorn.Runtime, display: alicorn.Paint_Display_List_View, width, height: u32, scale: f32, allocator: mem.Allocator,
+) -> (pixels: []u8, renderer, problem: string)
+
+@(private)
+selected_renderer: Renderer
+
+// set_renderer replaces what draws captures, for the whole program. nil restores
+// SDL_GPU. Call it before capturing; alicorn:testui/capture/webgpu does this.
+set_renderer :: proc(renderer: Renderer) { selected_renderer = renderer }
+
 // draw renders the handle's current frame. problem is empty on success and says
 // what is missing otherwise, such as a graphics driver.
 draw :: proc(handle: ^testui.Test_Handle($T), allocator := context.allocator) -> (img: Image, problem: string) {
@@ -72,7 +87,11 @@ draw_display :: proc(
 	rt: ^alicorn.Runtime, display: alicorn.Paint_Display_List_View, width, height: int, scale: f32, allocator := context.allocator,
 ) -> (img: Image, problem: string) {
 	img = {width=int(f32(width)*scale+0.5), height=int(f32(height)*scale+0.5), scale=scale}
-	img.pixels, img.renderer, problem = renderer.Render_Offscreen(rt, display.commands, u32(img.width), u32(img.height), scale, allocator)
+	if selected_renderer != nil {
+		img.pixels, img.renderer, problem = selected_renderer(rt, display, u32(img.width), u32(img.height), scale, allocator)
+	} else {
+		img.pixels, img.renderer, problem = renderer.Render_Offscreen(rt, display.commands, u32(img.width), u32(img.height), scale, allocator)
+	}
 	if problem != "" { return {}, problem }
 	return img, ""
 }

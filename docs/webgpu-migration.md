@@ -84,6 +84,9 @@ diagnostic capture that names the adapter.
 
 - Report the same appearance and accessibility preferences as SDL_GPU, from
   shared host code.
+- Keep [headless capture](../testui/capture/README.md) working: losing the ability
+  to inspect an application without a window would be a regression. Its
+  WebGPU drawing must match the SDL_GPU one on Windows, macOS and Linux.
 - Run the physical sessions for [macOS](validation/hardware-validation-macos.md),
   [Linux](validation/hardware-validation-linux.md) and
   [Windows mixed DPI](validation/hardware-validation-windows-highdpi.md).
@@ -104,6 +107,8 @@ diagnostic capture that names the adapter.
 - Examples and consumers have moved, and useful SDL_GPU tests have WebGPU
   equivalents.
 - Shared host code no longer lives under `native/sdl_gpu`.
+- `testui/capture` draws with WebGPU by default and no longer imports the SDL_GPU
+  renderer, with its images checked against the last SDL_GPU baseline.
 
 ## Phases
 
