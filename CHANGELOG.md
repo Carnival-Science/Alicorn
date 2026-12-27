@@ -52,6 +52,12 @@ A deliberate source break for applications. Read the
   row or the search text changes and lets the person scroll away in between. Do not
   save the list's node or call `virtual_list_ensure_visible` for this. See the
   [searchable list recipe](docs/recipes.md#a-searchable-list).
+- **A search field tells assistive technology which row is highlighted.** Add
+  `field=field.node` to `ui.current_row`. The keyboard stays in the field, and the
+  native and browser hosts publish the row as its active descendant. A row that is
+  filtered out or scrolled away is no longer named. `testui` reads it as
+  `Element.active_descendant_id`. Not yet heard with a screen reader; see
+  [what is outstanding](docs/research/searchable-lists.md#hearing-the-highlighted-row).
 - [Eleven ideal programs](tests/ideal), each with a headless test, that the
   application API is designed against.
 

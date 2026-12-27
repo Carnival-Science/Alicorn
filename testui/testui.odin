@@ -350,6 +350,9 @@ Element :: struct {
 	collection_current: bool,
 	collection_selected_id: alicorn.Semantic_ID,
 	collection_current_id: alicorn.Semantic_ID,
+	// active_descendant_id is the row a text field tells assistive technology it
+	// is pointing at; see ui.current_row.
+	active_descendant_id: alicorn.Semantic_ID,
 	allocator: mem.Allocator,
 }
 
@@ -1511,6 +1514,7 @@ element_from_semantic :: proc(
 		is_virtual_item=semantic.is_virtual_item,
 		collection_selected_id=semantic.selected_id if semantic.is_collection else {},
 		collection_current_id=semantic.current_id if semantic.is_collection else {},
+		active_descendant_id=semantic.current_id if semantic.role == .Text_Field || semantic.role == .Text_Area else {},
 		allocator=handle.allocator,
 	}
 	if alicorn.semantic_id_is_valid(semantic.collection_id) {

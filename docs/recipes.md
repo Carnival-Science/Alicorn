@@ -221,7 +221,7 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 		if field.changed { app.current = 0 } // the best match for the new text
 		found := matches(app)
 		if len(found) == 0 { ui.text(ctx, "No matches") }
-		if list, ok := ui.virtual_list(ctx, len(found), 32, current=ui.current_row(app.current, app.query.text)); ok {
+		if list, ok := ui.virtual_list(ctx, len(found), 32, current=ui.current_row(app.current, app.query.text, field=field.node)); ok {
 			for row in list.first..<list.last {
 				if ui.button(ctx, found[row], key=found[row], height=32, state={selected=row == app.current}) {
 					app.current = row
@@ -233,19 +233,20 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 }
 ```
 
-Three things to keep:
+Four things to keep:
 
 - Set the highlight to the first match when `field.changed`. Keeping the old one
   makes Enter act on something the new text did not ask for.
 - Pass `current` with the search text. The list then shows the highlighted row
   after every arrow and every new search, and you save no node and request no
   scroll.
+- Pass `field` too. The keyboard never leaves the search field, so this is how
+  assistive technology learns which row Enter will choose.
 - Let Tab and the editing keys through by returning `false`.
 
 For a dialog, put the same column in `ui.dialog`. Skip unavailable rows with
-`Roving_View.enabled`. Assistive technology is not yet told which row is
-highlighted while focus is in the field; see
-[searchable lists](research/searchable-lists.md#not-solved-hearing-the-highlighted-row).
+`Roving_View.enabled`. No screen reader has been heard reading this yet; see
+[searchable lists](research/searchable-lists.md#hearing-the-highlighted-row).
 
 From [`tests/ideal/search`](../tests/ideal/search/main.odin), which has a headless
 test. Reference: [roving focus](reference.md#roving-focus-model),

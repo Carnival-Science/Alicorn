@@ -43,7 +43,7 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 		if field.changed { app.current = 0 } // the best match for the new text
 		found := matches(app)
 		if len(found) == 0 { ui.text(ctx, "No matches") }
-		if list, ok := ui.virtual_list(ctx, len(found), 32, current=ui.current_row(app.current, app.query.text)); ok {
+		if list, ok := ui.virtual_list(ctx, len(found), 32, current=ui.current_row(app.current, app.query.text, field=field.node)); ok {
 			for row in list.first..<list.last {
 				if ui.button(ctx, found[row], key=found[row], height=32, state={selected=row == app.current}) {
 					app.current = row

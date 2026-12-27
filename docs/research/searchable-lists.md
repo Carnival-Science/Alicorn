@@ -75,10 +75,76 @@ Four lists keep `virtual_list_ensure_visible`:
   with the wheel it no longer brings the highlight back.
 - Lists of variable-height rows do not take a current row.
 
-## Not solved: hearing the highlighted row
+## Hearing the highlighted row
+
+**GO for one argument. VoiceOver has not been heard; acceptance is outstanding.**
+Added 2026-12-26.
 
 Focus stays in the search field while the arrows move the highlight, and Alicorn
-publishes only the focused control. In all four pickers, assistive technology is
-not told which row Enter will act on, even where the list is published as one.
-The usual answer is an *active descendant*: the field names the row. AccessKit
-supports it and Alicorn does not expose it. No recipe can work around this.
+published only the focused control. In all four pickers, assistive technology was
+not told which row Enter would act on. The usual answer is an *active descendant*:
+the field names the row.
+
+```odin
+current=ui.current_row(app.current, app.query.text, field=field.node)
+```
+
+The list already knows the row, whether it is described, and when it stops being
+so. The application no longer finds the row's accessibility identity, or clears it
+when the row is filtered out, scrolled away or the list closes. A separate call per
+row would have left the clearing to the application.
+
+### What each platform does with it
+
+Read from the sources AccessKit C 0.23.1 is built from (`accesskit_consumer`
+0.39.1, `accesskit_macos` 0.27.1, `accesskit_windows` 0.35.1,
+`accesskit_atspi_common` 0.21.0).
+
+The shared consumer handles the property, not the adapters. While the field has
+focus, `focus()` returns the named row, the row's `is_focused()` is true and **the
+field's is false**. An ID that is not in the tree is ignored and the field is focused
+again. The row need not be inside the field.
+
+| Host | When the row changes | Checked |
+| --- | --- | --- |
+| macOS | Posts `AXFocusedUIElementChanged` for the row; the view's focused element is the row | Source, and the real adapter (below) |
+| Windows | Raises the UI Automation focus event for the row; `GetFocus` returns it | Source only |
+| Linux | AT-SPI would move the `focused` state to the row, but Alicorn has no Linux adapter | Source only |
+| Browser | `aria-activedescendant` on the mirrored field; DOM focus stays there | Chrome 159's accessibility tree has the field focused with the row as its active descendant |
+
+`tests/ideal/search` was driven through `testui` with Alicorn's macOS host attached to
+a hidden window, asking the view for `accessibilityFocusedUIElement` after each step:
+
+| Step | macOS is told the focus is on |
+| --- | --- |
+| Click the field | Button "item 00" |
+| Down | Button "item 01" |
+| Down, 39 times | Button "item 40" |
+| Type "1" | Button "item 01" |
+| Type "zz", nothing matches | Text field "Search" |
+| Clear the field | Button "item 00" |
+| Scroll the row out of view | Text field "Search" |
+
+### Listen for these
+
+The table shows a cost. A picker always has a highlighted row, so on macOS and
+Windows the field is reported as focused only when nothing matches. With VoiceOver,
+and then with NVDA or Narrator, check:
+
+1. Entering the field: is "Search, edit text" ever spoken, or only the first row?
+2. Typing: are characters still echoed? Does dictation still reach the field?
+3. Arrows: is each row spoken once, and does Alicorn's focus stay in the field?
+4. Typing when the first match stays the same: is anything spoken?
+
+If 1 or 2 fails, the next step is to name the row only after an arrow key, inside the
+list, with no change to the application.
+
+### Limits
+
+- Lists of variable-height rows and lists that are not virtual take no current row,
+  so they cannot name one.
+- ARIA expects the row to be in a list box, tree or grid the field controls. Alicorn
+  does not publish `aria-controls`, and the recipe's rows are buttons. Chrome accepts
+  this; other browsers were not checked.
+- A focused *collection* with a current item is published as an active descendant in
+  the browser but not natively. That was so before this change.

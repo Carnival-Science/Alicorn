@@ -1916,6 +1916,14 @@ diagnostics) remain non-hard; this contract does not promote them.
   a new search shows its first result. A negative row names none, and a `restore`
   position wins when the list opens. It follows an index: in a list that gains rows
   in the background, use `virtual_list_ensure_visible` when the person moves.
+- `field=` on `ui.current_row` is the node of the text field that keeps the keyboard
+  while the person moves through the rows, usually `field.node`. The field then tells
+  assistive technology which row it points at: the row's own semantics, or the first
+  control inside a row that is only layout. Describe each row as one direct child of
+  the list, keyed by its data. A row that does not exist, or is scrolled out of view,
+  is not named. While a row is named, macOS and Windows report that row as focused
+  instead of the field; keyboard focus does not move. Tests read
+  `testui.Element.active_descendant_id` on the field.
 - `virtual_list_ensure_visible` scrolls a fixed-row item into view once, for
   example to show something other than the current row. Lists of variable-height
   rows use `virtual_list_variable_ensure_visible`.
@@ -2968,6 +2976,7 @@ semantic entity: `parent_semantic_id`, `collection_id`, `position_in_set`,
 `size_of_set`, `logical_count`, `realized_first`, `realized_last`, `tree_order`,
 `is_collection`, `is_virtual_item`, `collection_selected`, `collection_current`,
 and the owning collection's `collection_selected_id`/`collection_current_id`.
+`active_descendant_id` is the row a text field points at.
 These are value snapshots like every other `Element` field.
 
 The checks consume only published semantics and logical input. They do not

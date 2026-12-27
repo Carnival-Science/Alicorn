@@ -344,7 +344,8 @@ the roving configuration, and the negative-control recipe.
 `position_in_set`, `size_of_set`, `logical_count`, `realized_first`,
 `realized_last`, `tree_order`, `is_collection`, `is_virtual_item`,
 `collection_selected`, `collection_current`, `collection_selected_id`, and
-`collection_current_id`.
+`collection_current_id`. On a text field, `active_descendant_id` is the row it tells
+assistive technology it points at.
 
 The checks remain subject to the guarantee boundary below: no platform
 accessibility bridge, native IME candidate window, or pixel verification.

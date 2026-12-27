@@ -1789,6 +1789,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	delete(rt.pending_scroll_focus_visuals)
 	delete(rt.list_currents)
 	delete(rt.pending_list_currents)
+	delete(rt.field_rows)
 	delete(rt.motion_intent_requests)
 	delete(rt.motion_intent_request_indices)
 	motion_continuity_destroy(rt)

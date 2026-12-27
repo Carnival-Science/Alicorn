@@ -2521,6 +2521,8 @@ Runtime :: struct {
 	// first such list; pending belongs to the description being built.
 	list_currents: map[Node_ID]Virtual_List_Current_State,
 	pending_list_currents: map[Node_ID]Virtual_List_Current_State,
+	// The row each field was last published as pointing at.
+	field_rows: map[Semantic_ID]Semantic_ID,
 	list_currents_initialized: bool,
 	scroll_visibility_requests: [dynamic]Scroll_Visibility_Request,
 	// seen records each node identity declared in this description pass.
