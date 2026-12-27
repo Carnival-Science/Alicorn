@@ -62,6 +62,21 @@ the main axis. A Row's main axis is horizontal; a Column's is vertical. The
 default `align=.Stretch` fills an available cross axis for children whose
 dimension is unspecified.
 
+To line up a label with the controls beside it, center the Row:
+
+```odin
+if ui.row(ctx, height=44, gap=8, align=.Center) {
+	ui.text(ctx, "Volume")
+	ui.button(ctx, "Mute")
+}
+```
+
+A Row places text by its line box, which comes from the font and not from the
+letters, so `ABC`, `gyp` and `123` sit at the same height. Give the text no
+height: a text with its own `height` is placed as that whole box and draws from
+its top. Use `.Baseline` instead when texts of different sizes should share a
+line.
+
 ### Choose what happens when content overflows
 
 Choose the layout direction first, then the axes that can scroll.
@@ -453,6 +468,7 @@ the diagnostics when investigating a concrete layout issue.
 | Text overflows a Row | Main-axis children are rigid unless they opt into growth or compression. | Give the flexible child `compress_weight` and a useful `min_width`, or use a grow policy. |
 | A panel does not fit its contents | Unspecified (`-1`) sizing follows allocation; it does not mean fit-content. | Set `FIT_CONTENT` on a supported Row or Column Container. |
 | Two 50% panels overflow their Row | Percentages request preferred widths; they do not subtract sibling gaps or normalize to the remaining width. | Account for the gaps, or use `grow` to divide surplus. |
+| A label sits above the control beside it | The Row uses the default `.Stretch`, or the text has its own `height`. Text draws from the top of its box. | Set `align=.Center` on the Row and remove the text's height. |
 | A dialog is wider than expected | Natural width, maximum width, parent constraints and cross-axis alignment all participate. | Bound the width with `max_width`; inspect the assigned parent width and child minima. |
 | A Grid will not size itself around its contents | Content-sized outer Grids are not supported. | Give the Grid explicit or parent-assigned bounds; size its tracks within them. |
 | An adaptive region does not switch | The threshold uses assigned inner width, not the window's outer width. | Check parent padding, constraints and the region's actual assigned width in the inspector. |

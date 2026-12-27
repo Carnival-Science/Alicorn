@@ -1161,6 +1161,12 @@ maximum, unallocated space remains available to the selected `justify` policy.
 `justify` supports `.Start`, `.Center`, `.End`, `.Space_Between`, and
 `.Space_Around`, distributing only positive leftover space. `align=.Baseline`
 aligns first text baselines in Rows; non-text children use their bottom edge.
+A Row with `.Start`, `.Center`, `.End` or `.Baseline` gives a text without a
+height its own line box: every line at the font's line height, whatever the
+letters. That box is also the text's hit, selection and accessibility bounds.
+Text taller than the Row keeps its height and overflows as the alignment says, so
+`.Center` overflows both edges. `.Stretch` gives the text the Row's height, and
+an authored height is always kept; text draws from the top of either.
 `writing_direction` inherits by default and can be set to `.Left_To_Right` or
 `.Right_To_Left`; horizontal Rows resolve logical order accordingly, and
 cross-axis Start/End in Columns follows that direction. Layout is in logical
@@ -1202,7 +1208,8 @@ is placed at the Row's resolved height. The Row measured that height from its
 children, so the child is never shorter than its own content, and any `grow`
 children inside it share the extra space. Panels side by side therefore match
 the tallest one. A child with an explicit `LAYOUT_SIZE_FIT_CONTENT` height, or
-any child of a Row with another alignment, keeps its natural height. Outside that subtree, ordinary `-1`
+any child of a Row with another alignment, keeps its natural height. Outside that
+subtree, a Row's text still does unless the Row stretches, and other ordinary `-1`
 externally allocated dimensions keep their existing policy. `min_height` and
 `max_height` clamp measured results deterministically; parent constraints can
 also cap them. This bounded tree measurement does not size unrealized virtual

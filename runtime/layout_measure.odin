@@ -1154,10 +1154,11 @@ layout_text_measure_constraints :: proc(rt: ^Runtime, parent: ^Node, child: ^Nod
 		width = layout_axis_constraint_normalize(assigned_width, assigned_width)
 	}
 	if child.style.height < 0 && parent.style.direction == .Row {
-		if layout_node_uses_content_height(rt, parent) {
+		if layout_node_uses_content_height(rt, parent) || layout_row_text_uses_natural_height(parent, child) {
 			// A content-height Row needs the text's natural wrapped height as an
 			// input. Its final cross-axis placement can still stretch the child
-			// after the Row has resolved its own height.
+			// after the Row has resolved its own height. A Row that aligns text
+			// places that same natural height.
 			height = layout_axis_constraint_normalize(layout_node_min_height(rt, child), child.style.max_height)
 		} else {
 			assigned_height := clampf(cross_size, layout_node_min_height(rt, child), child.style.max_height)

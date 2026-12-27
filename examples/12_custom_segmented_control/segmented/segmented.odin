@@ -291,7 +291,6 @@ render_option :: proc(
 					}
 					label_id := ui.text(ctx, label, key=ui.key_u64(5),
 						size=style.label_size, color=label_color,
-						style=ui.layout_style(.Row, height=label_line_height),
 						text_style=text_style, decorative=true)
 					if label_id != 0 {
 						_ = alicorn.visual_part_attach(ctx, label_id, owner, alicorn.visual_part_core(.Label))
