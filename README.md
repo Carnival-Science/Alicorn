@@ -106,7 +106,7 @@ Working on Alicorn itself? See the [development guide](docs/development.md).
 | **Composable layout** | Rows, Columns, grids, splits, intrinsic (fit-content) sizing, and virtualized collections. |
 | **Custom controls** | Scoped pointer capture, keyboard behavior, semantic actions, and named visual parts. |
 | **Styling** | Typed themes with live replacement, materials with analytic relief, static two-stop gradients, and retained button state transitions. |
-| **Native integration** | SDL3 hosting, multiple windows, menus and accelerators, file dialogs, clipboard, and an experimental AccessKit accessibility bridge. |
+| **Native integration** | SDL3 hosting, multiple windows, menus and accelerators, file dialogs, clipboard, and an experimental AccessKit accessibility bridge on Windows/macOS with an experimental Linux AT-SPI adapter. |
 
 **[AliKit](https://github.com/samanshaiza004/alicorn-kit)** provides reusable,
 source-level Odin components built on Alicorn. Bring the components that fit
@@ -195,19 +195,26 @@ production-ready.
   packages are ad-hoc signed; distribution signing and notarization remain
   application responsibilities.
 - **Linux (Wayland):** conditional native evidence from one NixOS/Mango machine,
-  not broad support; there is no AccessKit adapter. WebGPU has lavapipe CI smoke
-  only. See the
-  [NixOS/Mango validation report](docs/validation/linux-nixos-mangowc-2026-10-23.md).
+  not broad support. An experimental AccessKit AT-SPI adapter has automated
+  client contract coverage; physical Orca speech and traversal remain
+  unverified. WebGPU has lavapipe CI smoke only. See the
+  [NixOS/Mango validation report](docs/validation/linux-nixos-mangowc-2026-10-23.md)
+  and the [Linux accessibility research](docs/research/issue-167-linux-accesskit.md).
 - **Browser:** the same `alicorn:ui` sources run on `js_wasm32` with WebGPU in
   Chromium-family browsers over HTTPS or localhost, with keyboard input and the
   user's appearance settings. Firefox/Safari, native menus, dialogs, close policy,
   and synchronous clipboard are not covered.
 - **Accessibility:** an experimental AccessKit bridge serves Windows UI
-  Automation and macOS accessibility. The maintainer physically checked
+  Automation and macOS accessibility, and an experimental AT-SPI adapter serves
+  Linux through AccessKit's Unix adapter. The maintainer physically checked
   Narrator/NVDA and VoiceOver interaction, editable controls, modal boundaries,
-  and bounded virtualized content. This is not comprehensive accessibility
-  conformance. See the [final acceptance matrix](docs/validation/issue-103-final.md)
-  and the guide's [accessibility status](docs/guide.md#accessibility-status).
+  and bounded virtualized content. Linux has automated AT-SPI contract evidence
+  but no physical Orca session yet; AccessKit's Unix adapter also has
+  documented text-edit, paging, and announcement limits. This is not
+  comprehensive accessibility conformance. See the
+  [final acceptance matrix](docs/validation/issue-103-final.md),
+  the [Linux #167 research](docs/research/issue-167-linux-accesskit.md), and the
+  guide's [accessibility status](docs/guide.md#accessibility-status).
   The reusable binding is [odin-accesskit](https://github.com/samanshaiza004/odin-accesskit),
   pinned in [`dependencies/odin-accesskit.json`](dependencies/odin-accesskit.json).
 

@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "revision": "017f6dd961415fd3961791892b5211246aa69199",
+  "profile": "Hello SDL_GPU Xvfb X11 lavapipe Odin dev-2026-12 consumer smoke",
+  "kernel": "7.0.0-1024-azure",
+  "arch": "x86_64",
+  "executable_bytes": 9875728,
+  "sha256": "7a2e532ff6fe041d4765c130d3892a08c626897abb7754c641967bc90e3d85a2",
+  "ticks_per_second": 100,
+  "elapsed_seconds": 5.012185239,
+  "cpu_percent_one_core": 0.0,
+  "samples": [
+    {
+      "monotonic_ns": 109896478437,
+      "start_ticks": 10035,
+      "user_ticks": 13,
+      "system_ticks": 4,
+      "rss_bytes": 130805760,
+      "pss_bytes": 104752128,
+      "threads": 13,
+      "private_clean_bytes": 28749824,
+      "private_dirty_bytes": 54730752,
+      "private_bytes": 83480576,
+      "swap_bytes": 0
+    },
+    {
+      "monotonic_ns": 110898818644,
+      "start_ticks": 10035,
+      "user_ticks": 13,
+      "system_ticks": 4,
+      "rss_bytes": 130805760,
+      "pss_bytes": 104752128,
+      "threads": 13,
+      "private_clean_bytes": 28749824,
+      "private_dirty_bytes": 54730752,
+      "private_bytes": 83480576,
+      "swap_bytes": 0
+    },
+    {
+      "monotonic_ns": 111901402744,
+      "start_ticks": 10035,
+      "user_ticks": 13,
+      "system_ticks": 4,
+      "rss_bytes": 130805760,
+      "pss_bytes": 104752128,
+      "threads": 13,
+      "private_clean_bytes": 28749824,
+      "private_dirty_bytes": 54730752,
+      "private_bytes": 83480576,
+      "swap_bytes": 0
+    },
+    {
+      "monotonic_ns": 112903614566,
+      "start_ticks": 10035,
+      "user_ticks": 13,
+      "system_ticks": 4,
+      "rss_bytes": 130805760,
+      "pss_bytes": 104752128,
+      "threads": 13,
+      "private_clean_bytes": 28749824,
+      "private_dirty_bytes": 54730752,
+      "private_bytes": 83480576,
+      "swap_bytes": 0
+    },
+    {
+      "monotonic_ns": 113906170817,
+      "start_ticks": 10035,
+      "user_ticks": 13,
+      "system_ticks": 4,
+      "rss_bytes": 130805760,
+      "pss_bytes": 104752128,
+      "threads": 13,
+      "private_clean_bytes": 28749824,
+      "private_dirty_bytes": 54730752,
+      "private_bytes": 83480576,
+      "swap_bytes": 0
+    },
+    {
+      "monotonic_ns": 114908663676,
+      "start_ticks": 10035,
+      "user_ticks": 13,
+      "system_ticks": 4,
+      "rss_bytes": 130805760,
+      "pss_bytes": 104752128,
+      "threads": 13,
+      "private_clean_bytes": 28749824,
+      "private_dirty_bytes": 54730752,
+      "private_bytes": 83480576,
+      "swap_bytes": 0
+    }
+  ]
+}

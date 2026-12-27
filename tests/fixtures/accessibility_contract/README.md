@@ -2,11 +2,11 @@
 
 This small app exposes a named button, an editable text field, a stateful
 button that can become disabled, and a named status value that changes when
-the button is activated. It exercises the native UIA/AX tree produced by the
-Alicorn integration.
+the button is activated. It exercises the native UIA, AX, and AT-SPI trees
+produced by the Alicorn integration.
 
-The Windows and macOS probes use their operating-system accessibility APIs.
-They do not import Alicorn semantic IDs or inspect Alicorn runtime data.
+The Windows, macOS, and Linux probes use their operating-system accessibility
+APIs. They do not import Alicorn semantic IDs or inspect Alicorn runtime data.
 
 ## Build and launch
 
@@ -46,12 +46,28 @@ The Windows AccessKit fragment root currently exposes the generic name
 `Alicorn`; the probe uses that root name to find the fixture window. The
 macOS probe finds the native window by its application title.
 
+On Linux, the probe requires Python 3 with `pyatspi` and a running AT-SPI
+accessibility bus on the session bus. With an AT-SPI-enabled desktop session:
+
+```sh
+python3 tests/fixtures/accessibility_contract/query_linux.py
+```
+
+If the desktop session has not started the AT-SPI bus, start
+`at-spi-bus-launcher --launch-immediately` and expose
+`org.a11y.Bus /org/a11y/bus org.a11y.Status IsEnabled` as `true` before
+launching the fixture. The Linux probe verifies roles, names, focus, editable
+text `SetTextContents`, text selection, caret placement, button activation,
+and the guarded-button enabled sequence through AT-SPI. It does not claim
+window-resize control, because the AccessKit Unix adapter has no Wayland
+window-position API.
+
 The probes check the window and control names/roles, field value and focus,
 native value setting, and activation that changes the status value. The fixture
 adopts AccessKit `SetValue` requests into its application-owned controlled text
 buffer on the next wake; this is the application-side action handling required
-by Alicorn's explicit ownership model. Each probe
-resizes the window through the platform accessibility API and verifies that
+by Alicorn's explicit ownership model. The Windows and macOS probes
+resize the window through the platform accessibility API and verify that
 the editable field's native bounds grow with it. The probes also invoke the
 state toggle through that API and require the guarded button to report enabled,
 disabled, then enabled. Successful probes emit JSON evidence, including
@@ -86,7 +102,9 @@ session traces were not recorded. See the [final acceptance matrix](../../../doc
 and the [validation record](../../../docs/validation/accessibility-screen-reader.md).
 The UIA/AX probes remain useful for repeatable checks of roles, names, values,
 actions, focus, status, and bounds; they complement physical screen-reader
-testing.
+testing. The Linux AT-SPI probe adds automated contract coverage; physical Orca
+navigation and speech are recorded in the
+[#167 research record](../../../docs/research/issue-167-linux-accesskit.md).
 
 The bounded-memory tests alone do not prove navigation across gaps in the
 exported platform tree. The physical traversal check confirmed the tested

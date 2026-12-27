@@ -46,6 +46,11 @@ sh tools/validate_native_webgpu_linux.sh --session wayland --odin "$ALICORN_ODIN
 sh tools/validate_native_webgpu_linux.sh --session x11 --odin "$ALICORN_ODIN"
 ```
 
+The native UI path needs the shared wgpu-native library. `tools/common.sh`
+adds `-define:WGPU_SHARED=true` and the SDK library rpath automatically on
+Linux and macOS when the define is not already present; pass it explicitly for
+raw Odin invocations outside those helpers.
+
 The report is written to `out/linux-webgpu-acceptance/<session>/` and contains
 `environment.txt`, `commands.txt`, `summary.tsv`, and one log per build or
 smoke. The runner requires `XDG_SESSION_TYPE` to match `--session`; an X11
