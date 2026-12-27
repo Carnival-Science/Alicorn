@@ -32,9 +32,9 @@ Status :: enum {
 	// it. last_turn_diagnostic names what was stale.
 	Stale_Description,
 	// Repeating_Wake means describing the settled application, with no input,
-	// armed a wake with ui.schedule_after. The wake describes again, so the
-	// window never sleeps. stale_text explains it. The same check finds it, so
-	// check_stale=false turns it off.
+	// armed a wake with ui.schedule_after. The wake describes again, so this can
+	// keep the window awake for ever. stale_text names the call. The same check
+	// finds it, so check_stale=false turns it off.
 	Repeating_Wake,
 	// A by-name action found no element, or more than one.
 	Element_Not_Found,

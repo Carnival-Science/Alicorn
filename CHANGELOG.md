@@ -46,9 +46,9 @@ A deliberate source break for applications. Read the
 - `testui.scheduled_work` names what a window waits for (a timer, motion, a tooltip,
   the caret), so a test can tell future work from an idle window.
   `testui.advance_time` also takes a `time.Duration`.
-- **A test fails when a window would never sleep.** `testui` returns the new
+- **A test fails when a window may never sleep.** `testui` returns the new
   `Status.Repeating_Wake` when describing the application calls `ui.schedule_after`
-  with no input. It uses the description the stale check already makes, so it adds
+  with no input, and names the line. It uses the description the stale check already makes, so it adds
   none and moves no time. Arm the wake from a handler or callback instead. See
   [a wake that repeats](testui/README.md#a-wake-that-repeats).
 - **See an application without a window.** `testui/capture` draws a frame to a PNG

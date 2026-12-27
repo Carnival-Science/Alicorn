@@ -13,7 +13,8 @@ unasked?
 
 **GO**, without letting time pass. The stale description check already describes a
 settled application once more, with no input. If that description arms a wake, the
-one after the wake will too. The turn now fails with `Status.Repeating_Wake`.
+turn now fails with `Status.Repeating_Wake`. That proves the wake was armed, not that it
+repeats for ever: the callback may still end it.
 
 **NO-GO** for advancing time unasked, when a handle closes or when a turn settles.
 
@@ -67,12 +68,29 @@ from `on_scheduled_wake`. The fix is to move one line.
 
 Every use of `schedule_after` in Alicorn's examples and fixtures, Scratchpad, Punks and
 Acetate was read. All but one arm from a handler, a callback, or once behind a flag. The
-exception is a prototype in Acetate, which arms a wake with no delay at the end of every
-description to redraw its surfaces after layout. Its SDL_GPU host does not describe after
-a wake, so there it ends. Under `ui.run`'s defaults the same code would repeat for ever,
-which is what the check is for; `ui.after_frame` does that job. This was read, not run.
+exception is a prototype in Acetate, described next.
 
 So the measured false alarm rate is zero, but few programs use timers at all.
+
+## The defect in a real application
+
+Acetate's `host-spike` (`3336833c`) arms a wake with no delay at the end of every
+description, to redraw its surfaces after layout. Its description and callbacks were
+run on the hosted runtime with no window, no input and a stub audio backend, stepped
+once a millisecond for ten seconds of virtual time.
+
+| Alicorn | After a scheduled wake | Descriptions |
+| --- | --- | --- |
+| `4beb3cc5`, the version it pins | the host does not describe | 1, then idle |
+| v0.2.7 and `master`, default | the host describes | 10,000: one at every step |
+| v0.2.7 and `master`, `explicit_wake_updates` | the host does not describe | 2, then idle |
+
+So it is idle today and would never sleep after an upgrade. Its WebGPU entry point takes
+the default. Its SDL_GPU one builds a `host.Application`, which does not describe by
+default. `testui.open` reports it on the first description and names
+`app/main.odin:1404`. The app was unmodified for the first two versions; on `master` four
+removed names were replaced in a copy. The windowed application was not run.
+`ui.after_frame` does this job without a wake.
 
 ## Decisions
 
@@ -90,8 +108,8 @@ So the measured false alarm rate is zero, but few programs use timers at all.
   check for that, so the guides still ask for it.
 - Repeating work of other kinds, such as a worker that keeps waking the window, is
   not covered.
-- The report names the class and the delay, not the source line, because
-  `schedule_after` does not record its caller.
+- The report names the line that called `schedule_after`. In Acetate that is a helper,
+  not the description that called the helper.
 - A test that builds its own `Runtime`, or uses `open_host`, is not checked. Several
   of Scratchpad's palette tests are like that.
 - `ALICORN_CHECK_STALE`, the same check in a running application, does not report

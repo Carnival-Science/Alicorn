@@ -1,5 +1,6 @@
 package testui
 
+import "base:runtime"
 import "core:fmt"
 import "core:strings"
 import "core:testing"
@@ -27,11 +28,15 @@ App :: struct {
 	ticks: int,
 }
 
+// armed_at is the line of the call the report must name.
+@(private="file", thread_local)
+armed_at: runtime.Source_Code_Location
+
 @(private="file")
 render :: proc(app: ^App, ctx: ^ui.UI) {
 	#partial switch app.timer {
 	case .Every_Description, .No_Callback, .Explicit_Updates:
-		if app.open { _ = ui.schedule_after(ctx, .Opportunistic, SECOND) }
+		if app.open { armed_at = #location(); _ = ui.schedule_after(ctx, .Opportunistic, SECOND) }
 	case .Every_After_Frame:
 		if app.open {
 			ui.after_frame(ctx, app, proc(_: rawptr, rt: ^alicorn.Runtime) { _ = ui.schedule_after(ui.Application_Context(rt), .Frequent, SECOND) })
@@ -99,10 +104,11 @@ test_a_repeating_wake_is_explained_and_reported_once :: proc(t: ^testing.T) {
 	h := app_open(t, &app)
 	defer close(&h)
 	testing.expect_value(t, click(&h, "Toggle"), Status.Repeating_Wake)
-	for part in ([]string{"after: pointer input", "ui.schedule_after(.Opportunistic, 1000 ms)", "on_scheduled_wake"}) {
+	for part in ([]string{"after: pointer input", "ui.schedule_after(.Opportunistic, 1000 ms)", "on_scheduled_wake",
+	                      "can keep the window awake", fmt.tprintf("called at %s:%d", armed_at.file_path, armed_at.line)}) {
 		testing.expectf(t, strings.contains(stale_text(&h), part), "the report must contain %q:\n%s", part, stale_text(&h))
 	}
-	testing.expect(t, strings.contains(last_turn_diagnostic(&h), "arms a wake"))
+	testing.expect(t, strings.contains(last_turn_diagnostic(&h), "armed a wake again"))
 	testing.expect_value(t, click(&h, "Other"), Status.Ok)
 	testing.expect_value(t, check_stale(&h), Status.Ok)
 	// It ends and comes back, so it is news again.

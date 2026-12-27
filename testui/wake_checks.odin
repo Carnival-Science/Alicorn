@@ -1,10 +1,11 @@
 package testui
 
 // Repeating wake checks. A description that calls ui.schedule_after every time
-// arms the wake, the wake describes, and the window never sleeps. The stale
+// can wake for ever: the wake describes, and that arms the next. The stale
 // description check already describes a settled application once more with no
-// input. If that description arms a wake, so will the one after the wake. No
-// time passes and no callback runs, so the check cannot disturb a test.
+// input, and this check asks whether that description armed a wake. No time
+// passes and no callback runs, so it cannot disturb a test. It cannot tell
+// whether the callback would have ended the repetition either.
 //
 // It does not see a callback that arms its own next wake. That is how a clock or
 // a poll is meant to be written, and only the author knows when it should stop.
@@ -69,15 +70,19 @@ wake_report_record :: proc(
 	event := stale_event_name(handle, input)
 	if place != "" { event = fmt.tprintf("%s, in %s", event, place) }
 	text := strings.builder_make(handle.allocator)
-	fmt.sbprintf(&text, "Alicorn: describing the application arms a wake every time\n  after: %s\n\n", event)
+	fmt.sbprintf(&text, "Alicorn: describing the application armed a wake again\n  after: %s\n\n", event)
 	for class in fresh {
-		deadline := window.hosted.state.scheduled.deadlines_ns[alicorn.scheduled_wake_class_index(class)]
+		index := alicorn.scheduled_wake_class_index(class)
+		deadline := window.hosted.state.scheduled.deadlines_ns[index]
+		loc := window.hosted.state.scheduled_from[index]
 		wait := deadline-window.app.now_ns if deadline > window.app.now_ns else 0
-		fmt.sbprintf(&text, "  ui.schedule_after(.%v, %v ms) ran while describing, with no input\n", class, f64(wait)/1e6)
+		fmt.sbprintf(&text, "  ui.schedule_after(.%v, %v ms) ran while describing, with no input\n    called at %s:%d\n", class, f64(wait)/1e6, loc.file_path, loc.line)
 	}
 	strings.write_string(&text, `
-  The wake describes again, which arms the next one, so the window does not sleep.
-  Every other description puts the wake off, so it may also never run.
+  This can keep the window awake for ever, because the wake describes again and
+  that can arm the next one. It can also keep the wake from running, because every
+  description moves its deadline. The check does not know if on_scheduled_wake
+  would end it.
   Arm it where the need begins: in the handler, in on_start, or again from
   on_scheduled_wake.
 `)
