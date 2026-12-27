@@ -81,6 +81,10 @@ A deliberate source break for applications. Read the
   are still skipped, and the handler still advances the revision. A reused region also
   keeps its interaction scopes, and a Select inside one can open. See
   [the reference](docs/reference.md#input-inside-a-region).
+- **A closed Select leaves nothing for a screen reader.** Its list and its selected
+  option stayed in the accessibility tree after the popup closed, with no place on
+  screen and still offering Select. `testui.find` by the Select's label is no longer
+  ambiguous after it has been opened once.
 - **A handler may return early.** A description that delivered input is thrown
   away and described again before layout, so what a `return` skipped keeps its
   scroll position, focus and caret. Requests made once, such as `ui.after_frame`,

@@ -202,24 +202,13 @@ test_region_delivers_controlled_values :: proc(t: ^testing.T) {
 	}
 }
 
-// The listbox shares the trigger's name, so the trigger is found by role too.
-@(private="file")
-SELECT :: Query{role=.Combo_Box, name="Act", match_role=true, match_name=true}
-
-@(private="file")
-click_select :: proc(h: ^Test_Handle(App)) -> Status {
-	found := find(h, SELECT)
-	defer destroy_find_result(&found)
-	return click(h, &found.element)
-}
-
 @(test)
 test_region_opens_and_closes_a_select :: proc(t: ^testing.T) {
 	app := App{kind=.Select}
 	h, ok := opened(t, &app)
 	defer closed_with(&h, &app)
 	if !ok { return }
-	testing.expect_value(t, click_select(&h), Status.Ok)
+	testing.expect_value(t, click(&h, "Act"), Status.Ok)
 	if !testing.expect(t, alicorn.context_menu_is_open(h.runtime), "a click opens the listbox") { return }
 	testing.expect_value(t, refresh(&h), Status.Ok)
 	testing.expect(t, alicorn.context_menu_is_open(h.runtime), "an unrelated update keeps it open")
@@ -229,16 +218,16 @@ test_region_opens_and_closes_a_select :: proc(t: ^testing.T) {
 
 	// Closing without a choice changes no revision, but the trigger is no longer
 	// expanded. The stale check compares that too.
-	testing.expect_value(t, click_select(&h), Status.Ok)
+	testing.expect_value(t, click(&h, "Act"), Status.Ok)
 	testing.expect_value(t, press_key(&h, .Escape), Status.Ok)
 	testing.expect(t, !alicorn.context_menu_is_open(h.runtime), "Escape closes the listbox")
 	testing.expect_value(t, app.choice, 2)
 
-	testing.expect_value(t, click_select(&h), Status.Ok)
+	testing.expect_value(t, click(&h, "Act"), Status.Ok)
 	testing.expect_value(t, click(&h, "Three"), Status.Ok)
 	testing.expect_value(t, app.choice, 3)
 
-	found := find(&h, SELECT)
+	found := find(&h, Query{name="Act", match_name=true})
 	defer destroy_find_result(&found)
 	semantic := found.element.semantic_id
 	testing.expect_value(t, assist(&h, semantic, .Expand), Status.Ok)
@@ -254,9 +243,9 @@ test_region_select_closes_after_a_declined_choice :: proc(t: ^testing.T) {
 	h, ok := opened(t, &app, check_stale=false)
 	defer closed_with(&h, &app)
 	if !ok { return }
-	testing.expect_value(t, click_select(&h), Status.Ok)
+	testing.expect_value(t, click(&h, "Act"), Status.Ok)
 	testing.expect_value(t, click(&h, "Two"), Status.Ok)
-	found := find(&h, SELECT)
+	found := find(&h, Query{name="Act", match_name=true})
 	defer destroy_find_result(&found)
 	testing.expect(t, .Expanded not_in found.element.states, "the trigger must not stay expanded")
 }

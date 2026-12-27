@@ -1637,6 +1637,9 @@ semantic_retire_node_id :: proc(rt: ^Runtime, node: ^Node, id: Semantic_ID) {
 			preserve = preserve || collection.node.selected_id == id || collection.node.current_id == id
 		}
 	}
+	// A Select describes every option while it is open, so one that goes away was
+	// removed or the popup closed. Neither leaves a logical row to come back to.
+	if id.namespace == select_semantic_namespace { preserve = false }
 	if preserve {
 		description := Semantic_Node_Description{
 			id=entity.node.id,
