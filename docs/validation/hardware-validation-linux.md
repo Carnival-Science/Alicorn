@@ -49,9 +49,10 @@ alicorn_odin_with_linker_flags "$ALICORN_ODIN" \
   -define:WGPU_SHARED=true -out:out/linux-validation/native_webgpu_ui
 ```
 
-The native UI path needs the shared wgpu-native library; `tools/common.sh` adds
-`-define:WGPU_SHARED=true` automatically on macOS (Darwin) when it is not
-already set. On Linux pass it explicitly, as above.
+The native UI path needs the shared wgpu-native library. `tools/common.sh`
+adds `-define:WGPU_SHARED=true` and the SDK library rpath automatically on
+Linux and macOS when the define is not already present; pass it explicitly for
+raw Odin invocations outside those helpers, as above.
 
 ## Wayland session (required)
 

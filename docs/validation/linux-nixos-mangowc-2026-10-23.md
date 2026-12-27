@@ -195,7 +195,7 @@ with `diagnostics.json`, `inspector.txt`, `timeline.json`, `windows.json`, and
 | IME composition and candidate-window behavior | Automated contract only; no physical IME client tested |
 | Clipboard and file/folder dialogs | Not manually exercised; portal behavior unknown |
 | Native Linux application menus | Not implemented by Alicorn; semantic keyboard accelerators are automated, physical shortcut use remains pending |
-| Linux AccessKit/screen readers | Unsupported by the current native adapter |
+| Linux AccessKit/screen readers | Automated AT-SPI client contract coverage added for #167; physical Orca validation remains pending (`NO_AT_BRIDGE=1` in the recorded session) |
 | DPI change and monitor movement | Not manually exercised; current outputs are scale 1 |
 | Mango tiled/floating decoration review | Not manually reviewed |
 | Visual pixel comparison | No human visual review completed |

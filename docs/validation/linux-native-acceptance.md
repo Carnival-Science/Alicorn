@@ -61,6 +61,7 @@ human review; telemetry does not prove visual correctness or interaction.
 | Odin and repository build | `check.sh` builds the foundation, benchmark, and examples | Build success is not desktop acceptance |
 | Runtime and native contracts | `test.sh`, native text-input/navigation contracts, and surface geometry contracts | Synthetic SDL text events are not a real IME session |
 | Font fallback | Native Linux Fontconfig tests plus the `fc-match` probe | The selected face does not prove every glyph or desktop font setup |
+| Accessibility transport | `host/sdl3/accessibility` tests plus AT-SPI client probe (`tests/fixtures/accessibility_contract/query_linux.py`) | Automated AT-SPI contract only; physical Orca, announcement wording, and paging remain manual/upstream-limited. See [Linux #167 research](../research/issue-167-linux-accesskit.md) |
 | Wayland/Vulkan host | Bounded custom-surface smoke and injected surface stress | It proves host startup/submission/retirement, not physical input or Mango layout |
 | Native diagnostics | A repeatable retained-tree/timing/window capture | It does not prove visual parity without review |
 | Semantic accelerators | Native matcher tests cover nested commands, exact modifiers, disabled commands, repeats, and IME-composition suppression | Physical shortcut use and compositor/window-manager conflicts remain manual |
@@ -79,7 +80,7 @@ active outputs and scales, and the evidence path before checking an item.
 | Clipboard | Copy, cut, paste, empty clipboard, and try unavailable clipboard access if applicable | UTF-8 text and empty-state behavior match the application contract | `PENDING` |
 | Dialogs and portals | Open file and folder dialogs, cancel and accept, and test the configured portal/backend | Dialog result, cancellation, focus return, and portal errors are handled | `PENDING` |
 | Real IME | With an installed Linux IME, compose text, inspect the candidate window, commit, cancel, and change focus mid-composition | Preedit/candidate placement, commit, cancellation, and caret state are correct | `PENDING` |
-| Accessibility client | Attempt an actual supported Linux screen-reader/AT session and record the adapter result | Do not claim a pass if the current Linux AccessKit adapter is absent | `UNSUPPORTED` on this revision |
+| Accessibility client | Attempt an actual supported Linux screen-reader/AT session and record the adapter result | Automated AT-SPI client contract checks have passed for common controls, focus, text setting/selection, and bounded tree export; physical Orca speech/traversal remains pending. See [Linux #167 research](../research/issue-167-linux-accesskit.md) | `PARTIAL (automated only)` |
 | Mixed DPI and monitors | Move primary and secondary windows across outputs with different scales; inspect caret, selection, hit targets, popups, and window bounds | Logical/physical conversion remains aligned at each output and transition | `PENDING` |
 | Mango tiled/floating | Review tiled and floating placement, focus, maximize/fullscreen, decoration, and close behavior | Window state and decoration remain usable in both Mango modes | `PENDING` |
 | Visual output | Review the captured frame and live UI at normal, tiled, floating, and output-transition states | No clipping, missing glyphs, incorrect scale, or unexpected decoration | `PENDING` |

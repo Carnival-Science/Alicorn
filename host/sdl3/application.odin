@@ -521,7 +521,7 @@ sdl3_webgpu_application_init :: proc(
 		application^ = {callbacks_started=true}
 		return .Runtime_Failure
 	}
-	when ODIN_OS == .Windows || ODIN_OS == .Darwin {
+	when ODIN_OS == .Windows || ODIN_OS == .Darwin || ODIN_OS == .Linux {
 		application.host_waker = sdl_accessibility.Native_Host_Event_Waker{
 			event_type=wake_event,
 			active=true,

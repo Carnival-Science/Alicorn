@@ -48,6 +48,8 @@ Steps for a person at a real machine, each with an evidence template.
   [collection parents](issue-223-collection-parent-2026-11-21.md)
 - [Command bindings](issue-197-command-bindings-2026-11-21.md)
 - [#313 accessibility sync arena and host temporary-allocator audit](issue-313-accesskit-arena-2026-12-08.md)
+- [#167 Linux AccessKit/AT-SPI research](../research/issue-167-linux-accesskit.md) and
+  [automated AT-SPI evidence](raw/issue-167-query-linux.json)
 - [Headless replay and capture](issue-165-2026-11-08.md)
 - [Live theme editing](issue-166-windows-2026-11-08.md)
 
