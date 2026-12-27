@@ -4,6 +4,7 @@ import text_selection "../text_interaction"
 
 import "core:math"
 import "core:mem"
+import "core:slice"
 import "core:strings"
 
 Focus_Direction :: enum {
@@ -523,6 +524,7 @@ slider_stage_value :: proc(rt: ^Runtime, node: ^Node, requested: f32, reason: st
 	if node.control_pending { current = node.control_pending_value }
 	next := slider_normalize(requested, node.control_minimum, node.control_maximum, node.control_step)
 	if current == next { return false }
+	if !slice.contains(rt.staged_controls[:], node.id) { append(&rt.staged_controls, node.id) }
 	node.control_pending = true
 	node.control_pending_value = next
 	record_trace(rt, .Mutation, node.id, reason)

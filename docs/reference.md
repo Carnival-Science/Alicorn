@@ -390,7 +390,7 @@ service returns `false` or does nothing.
 | `ui.clipboard_get`, `ui.clipboard_set` | Synchronous text clipboard, where the host has one. |
 | `ui.clipboard_read`, `ui.clipboard_write` | Asynchronous clipboard; works in a browser. |
 | `ui.start_file_drag` | Start an operating-system file drag. |
-| `ui.schedule_after`, `ui.cancel_scheduled_wake`, `ui.scheduler_stats` | One-shot deadlines delivered to `on_scheduled_wake`. |
+| `ui.schedule_after`, `ui.cancel_scheduled_wake`, `ui.scheduler_stats` | One-shot deadlines delivered to `on_scheduled_wake`. Each class holds one, and a new call replaces it. Call it from a handler or a callback, not on every description: the wake describes again, so the window may never sleep. |
 | `ui.rebind_shortcuts` | Re-read `bindings` and menus after the application changed them. |
 | `ui.waker` | The thread-safe waker for this window. |
 | `ui.runtime_of` | The window's `^ui.Runtime`, for lower-level APIs. |
@@ -1033,7 +1033,7 @@ owns its loop uses them directly, because both policies below default to
 | `Presentation_Output_ID` / `presentation_output_*` | Register disjoint retained roots as independently visible native outputs, inspect exact pending revisions, and acknowledge only after each target submits successfully. |
 | `region_begin` / `region_end` | Reuse an unchanged described subtree using an application-owned revision. |
 | `Application.wake_update_policy` (`Program.explicit_wake_updates`) | Opt a native app into one root description after `on_wake`, `on_scheduled_wake` or `on_dialog` returns, or after `on_close_requested` defers (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Wakes delivered before the next description share it; an invalidation already pending is not overridden. |
-| `Application.interaction_update_policy` (`Program.explicit_interaction_updates`) | Opt a native app into a corrective description after a description that consumed a control result: a widget activation, a controlled-value change, a Select choice, a notice action, or a key, pointer event or value action read from an interaction scope. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
+| `Application.interaction_update_policy` (`Program.explicit_interaction_updates`) | Opt a native app into a corrective description after a description that consumed a control result: a widget activation, a controlled-value change, a Select choice, a notice action, or a key, pointer event or value action read from an interaction scope. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions: a region is described to [deliver input](#input-inside-a-region), and the corrective description reuses it unless the handler advanced its revision. |
 
 A description may read which node has focus (`focused_node`, `Node_Info.focused`,
 `Text_Field_Interaction.focused`), and the same frame may then move it: the focus
@@ -1081,6 +1081,32 @@ To find a request or revision you forgot, use the
 [stale description check](application-mutation-diagnostics.md#stale-description-check).
 It compares the screen with a fresh description. Mutation scopes, on the same
 page, check only the changes you bracket.
+
+### Input inside a region
+
+A control receives its input when it is described. While a control inside a region
+has input waiting, `region_begin` returns `reused=false` for that region and for
+every region around it, even though no revision moved. This covers:
+
+- presses of buttons, checkboxes and Select triggers by pointer, keyboard or
+  assistive technology;
+- new slider values, text field edits and submits, and Select choices;
+- keys, pointer events and value actions for an interaction scope;
+- a Select whose list is open, and the description after it closes.
+
+Regions without waiting input are still skipped. Delivering input does not advance
+a revision: when the handler changes what the region shows, it must advance the
+revision of that region and invalidate each enclosing one, as for any other change.
+`region_begin` may therefore describe a region at a revision it has already
+described; do not treat that as a change.
+
+An interaction scope registered inside a region stays registered while the region
+is reused. Its `state` pointer must stay valid until the region is described without
+the scope, or is removed.
+
+Input that belongs to no control does not cause a region to be described. Call
+`notice_take_action` outside regions, or the action waits until the region is next
+described.
 
 ## Content and layout
 
@@ -1161,6 +1187,17 @@ maximum, unallocated space remains available to the selected `justify` policy.
 `justify` supports `.Start`, `.Center`, `.End`, `.Space_Between`, and
 `.Space_Around`, distributing only positive leftover space. `align=.Baseline`
 aligns first text baselines in Rows; non-text children use their bottom edge.
+A Row with `.Start`, `.Center`, `.End` or `.Baseline` gives a text without a
+height its own line box: every line at the font's line height, whatever the
+letters. That box is also the text's hit, selection and accessibility bounds.
+Text taller than the Row keeps its height and overflows as the alignment says, so
+`.Center` overflows both edges. `.Stretch` gives the text the Row's height, and
+an authored height is always kept; text draws from the top of either.
+A Column with `.Center` or `.End` does the same for a text without a width: its box
+is as wide as its widest line. The Column's width still limits it, so long text
+wraps or is cut where it was. Lines in one text always share a left edge; to center
+each line, use one text per line. `.Stretch`, `.Start` and `.Baseline` Columns give
+the text their full width, and an authored width is always kept.
 `writing_direction` inherits by default and can be set to `.Left_To_Right` or
 `.Right_To_Left`; horizontal Rows resolve logical order accordingly, and
 cross-axis Start/End in Columns follows that direction. Layout is in logical
@@ -1202,7 +1239,8 @@ is placed at the Row's resolved height. The Row measured that height from its
 children, so the child is never shorter than its own content, and any `grow`
 children inside it share the extra space. Panels side by side therefore match
 the tallest one. A child with an explicit `LAYOUT_SIZE_FIT_CONTENT` height, or
-any child of a Row with another alignment, keeps its natural height. Outside that subtree, ordinary `-1`
+any child of a Row with another alignment, keeps its natural height. Outside that
+subtree, a Row's text still does unless the Row stretches, and other ordinary `-1`
 externally allocated dimensions keep their existing policy. `min_height` and
 `max_height` clamp measured results deterministically; parent constraints can
 also cap them. This bounded tree measurement does not size unrealized virtual
@@ -1244,7 +1282,7 @@ narrower as well as wider.
 // A knob column as wide as the wider of the knob and its centred captions.
 if ui.column(ctx, key="gain", width=alicorn.LAYOUT_SIZE_FIT_CONTENT, align=.Center, gap=6) {
     ui.box(ctx, key="knob", width=64, height=64)
-    if ui.row(ctx, key="value-row", justify=.Center) { ui.text(ctx, value_text, key="value") }
+    ui.text(ctx, value_text, key="value")
 }
 ```
 
@@ -1916,6 +1954,14 @@ diagnostics) remain non-hard; this contract does not promote them.
   a new search shows its first result. A negative row names none, and a `restore`
   position wins when the list opens. It follows an index: in a list that gains rows
   in the background, use `virtual_list_ensure_visible` when the person moves.
+- `field=` on `ui.current_row` is the node of the text field that keeps the keyboard
+  while the person moves through the rows, usually `field.node`. The field then tells
+  assistive technology which row it points at: the row's own semantics, or the first
+  control inside a row that is only layout. Describe each row as one direct child of
+  the list, keyed by its data. A row that does not exist, or is scrolled out of view,
+  is not named. While a row is named, macOS and Windows report that row as focused
+  instead of the field; keyboard focus does not move. Tests read
+  `testui.Element.active_descendant_id` on the field.
 - `virtual_list_ensure_visible` scrolls a fixed-row item into view once, for
   example to show something other than the current row. Lists of variable-height
   rows use `virtual_list_variable_ensure_visible`.
@@ -2665,7 +2711,8 @@ accessible name (`.Element_Not_Found` or `.Ambiguous_Element` otherwise), and
 `testui.press_key(&h, .S, primary=true)` sends a shortcut. Every handle checks
 after each turn that describing again would change nothing; pass
 `check_stale=false` when a test counts description passes, because the check
-adds one.
+adds one. A description that calls `ui.schedule_after` again with no input fails the turn
+with [`.Repeating_Wake`](../testui/README.md#a-wake-that-repeats).
 
 `testui.open` runs the program on the hosted runtime that the SDL3 and browser
 hosts drive, with the clock, clipboard, file panel, window system and event queue
@@ -2968,6 +3015,7 @@ semantic entity: `parent_semantic_id`, `collection_id`, `position_in_set`,
 `size_of_set`, `logical_count`, `realized_first`, `realized_last`, `tree_order`,
 `is_collection`, `is_virtual_item`, `collection_selected`, `collection_current`,
 and the owning collection's `collection_selected_id`/`collection_current_id`.
+`active_descendant_id` is the row a text field points at.
 These are value snapshots like every other `Element` field.
 
 The checks consume only published semantics and logical input. They do not

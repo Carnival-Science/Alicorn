@@ -409,7 +409,7 @@ notice_describe_default_card_body :: proc(ui: ^UI, record: ^Notice_Record) -> No
 	severity_icon, severity_color := notice_severity_icon(record.severity)
 	icon(ui, severity_icon, key=key_pair(record.id_hash, u64(0x53455645)), size=16, color_role=severity_color)
 	if record.title_length > 0 {
-		text(ui, notice_record_title(record), key=key_pair(record.id_hash, u64(0x5449544C)), style=layout_style(.Row, grow=1, height=24))
+		text(ui, notice_record_title(record), key=key_pair(record.id_hash, u64(0x5449544C)), style=layout_style(.Row, grow=1))
 	}
 	_, close_clicked := icon_button(
 		ui,

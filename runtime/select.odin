@@ -87,6 +87,10 @@ Select_State :: struct {
 	changed_pending: bool,
 	changed_trigger: Node_ID,
 	changed_key: u64,
+	// The trigger whose popup opened, until a description shows it closed again.
+	// Unlike trigger_node, no other Select can claim it.
+	popup_trigger: Node_ID,
+	popup_was_open: bool,
 	typeahead: Popup_Typeahead_State,
 	// A successful type-ahead proposal is already reflected in active_key and
 	// active_index. This flag asks the next popup description to reveal it.
@@ -430,6 +434,7 @@ select_control_grouped :: proc(
 		if !disabled && !rt.context_menu.open &&
 			context_menu_open(rt, anchor, trigger, maxf(style.width, SELECT_DEFAULT_WIDTH), SELECT_OPTION_HEIGHT) {
 			state.open = true
+			state.popup_trigger = trigger
 			state.scroll_node = 0
 			state.active_index = selected_index if selected_index >= 0 && selected_index < state.option_count &&
 				!state.option_disabled[selected_index] else select_first_enabled(state)
@@ -451,6 +456,7 @@ select_control_grouped :: proc(
 		} else if !rt.context_menu.open {
 			if context_menu_open(rt, anchor, trigger, maxf(style.width, SELECT_DEFAULT_WIDTH), SELECT_OPTION_HEIGHT) {
 				state.open = true
+				state.popup_trigger = trigger
 				state.scroll_node = 0
 				state.list_semantic_id = select_list_semantic_id(trigger)
 				state.active_index = selected_index if selected_index >= 0 && selected_index < state.option_count &&

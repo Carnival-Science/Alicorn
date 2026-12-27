@@ -502,6 +502,13 @@ accessibility_projection_apply_collection_selection :: proc(
 		node.current_item_id = 0
 	}
 	for collection in snapshot.nodes {
+		// A text field names the row it points at without owning it.
+		if collection.role == .Text_Field || collection.role == .Text_Area {
+			field_index, field_found := semantic_indices[collection.id]
+			row_index, row_found := semantic_indices[collection.current_id]
+			if field_found && row_found { projection.nodes[field_index].current_item_id = projection.nodes[row_index].id }
+			continue
+		}
 		if !collection.is_collection { continue }
 		collection_index, collection_found := semantic_indices[collection.id]
 		if !collection_found { continue }

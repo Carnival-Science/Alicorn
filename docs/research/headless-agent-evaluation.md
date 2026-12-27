@@ -112,7 +112,8 @@ says which are confirmed.
 - **Next, one experiment:** make the idle check run by default. `testui` already
   describes twice after every turn to catch stale screens, and nobody has to remember
   it. Work that re-arms itself without input is as mechanical to detect. A check that
-  runs unasked would have caught one of the two misses.
+  runs unasked would have caught one of the two misses. **Done:**
+  [repeating wakes](repeating-wakes.md).
 
 ## Limits
 

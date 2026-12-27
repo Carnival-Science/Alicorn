@@ -66,6 +66,8 @@ Headless_Window :: struct {
 	descriptions: int,
 	discarded:    int,
 	hard_errors:  strings.Builder,
+	// repeating_wakes were reported and are still armed by every description.
+	repeating_wakes: bit_set[alicorn.Scheduled_Wake_Class],
 }
 
 @(private)

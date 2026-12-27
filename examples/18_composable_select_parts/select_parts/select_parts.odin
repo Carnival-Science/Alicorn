@@ -694,7 +694,6 @@ select_parts_trigger_visual :: proc(
 	}
 	label_style := alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_MEDIUM, font_size=14 if recipe.appearance == .Compact else 16}
 	label_id := ui.text(ctx, display_label, key=ui.key_u64(5),
-		style=ui.layout_style(.Row, width=-1, height=recipe.trigger_height-4),
 		text_style=label_style, decorative=true)
 	if label_id != 0 { _ = alicorn.visual_part_attach(ctx, label_id, owner, alicorn.visual_part_core(.Label)) }
 	if recipe.appearance == .Rich && len(badge) > 0 && recipe.badge_role != 0 {
@@ -783,7 +782,6 @@ select_parts_row_visual :: proc(
 	if disabled { text_color = alicorn.style_color(ctx, .Muted_Text) }
 	text_style := alicorn.Text_Style{font_weight=alicorn.FONT_WEIGHT_MEDIUM, font_size=13 if recipe.appearance == .Compact else 14}
 	_ = ui.text(ctx, option.label, key=ui.key_u64(6),
-		style=ui.layout_style(.Row, width=-1, height=row_height-4),
 		color=text_color, text_style=text_style, decorative=true)
 	if recipe.appearance == .Rich && len(option.badge) > 0 && recipe.badge_role != 0 {
 		if badge_surface := alicorn.surface_begin(
