@@ -143,21 +143,22 @@ API. The legacy `hover_fill_transition` remains supported for existing recipes.
 Material dependency used by the affected control and snaps its active
 transitions; it does not flatten static relief. Applications can also pass
 normalized values through `Style_Environment` for a manual scoped override.
-The native SDL host imports the normalized appearance preferences exposed by
-Windows and macOS and listens for platform change notifications. Windows
-provides increased contrast, reduced motion, reduced transparency, and the
-system text scale from `UISettings`; macOS provides all four boolean
-accessibility preferences but no corresponding general text-scale value in
-this adapter. The Windows text scale is normalized to Alicorn's `text_scale`
-input (the native setting ranges from 1 to 2.25). Notifications are coalesced
-into a host-only wake; the host rereads the snapshot on its event loop and
-updates the persistent root appearance only when a supported value changes.
-The runtime applies the reported factor uniformly to its text products; Windows
-documents more nuanced scaling behavior across different text sizes, so this
-does not exactly reproduce how Windows UI frameworks scale each text style.
-Failed or unsupported native queries preserve the last known value rather than
-turning it into `false` or resetting the scale. Linux currently uses the
-default appearance and text scale and has no native preference monitor.
+Both SDL3 hosts (the SDL_GPU reference host and the hosted SDL3/WebGPU path)
+consume the shared detection in `alicorn:host/sdl3/appearance` and listen for
+platform change notifications. Windows provides increased contrast, reduced
+motion, reduced transparency, and the system text scale from `UISettings`;
+macOS provides all four boolean accessibility preferences but no corresponding
+general text-scale value in this adapter. The Windows text scale is normalized
+to Alicorn's `text_scale` input (the native setting ranges from 1 to 2.25).
+Notifications are coalesced into a host-only wake; the host rereads the
+snapshot on its event loop and updates the persistent root appearance only when
+a supported value changes. The runtime applies the reported factor uniformly to
+its text products; Windows documents more nuanced scaling behavior across
+different text sizes, so this does not exactly reproduce how Windows UI
+frameworks scale each text style. Failed or unsupported native queries
+preserve the last known value rather than turning it into `false` or resetting
+the scale. Linux currently uses the default appearance and text scale and has
+no native preference monitor; light/dark still comes from SDL's system theme.
 
 The browser host reports contrast (including forced colors), reduced motion,
 reduced transparency and the browser's default text size, live and without page

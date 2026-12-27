@@ -24,8 +24,14 @@ requests one description for a changed one.
 | Native SDL_GPU, Windows | Yes | Yes | Yes | Yes | No | Yes |
 | Native SDL_GPU, macOS | Yes | Yes | Yes | Yes | Yes | No |
 | Native SDL_GPU, Linux | If the desktop reports it | No | No | No | No | No |
-| SDL3 WebGPU | Yes | No | No | No | No | No |
+| SDL3 WebGPU | Yes | Same as SDL_GPU (shared host detection) | Same | Same | Same | Same |
 | Plugin | No | No | No | No | No | No |
+
+Follow-up 2026-12-27: the SDL3 WebGPU host now consumes the same
+`host/sdl3/appearance` platform detection as SDL_GPU. Windows reports the full
+four booleans plus text scale, macOS the four booleans, and Linux light/dark
+when the desktop reports it. See [the migration doc's parity
+section](../webgpu-migration.md#accessibility-preferences-are-at-parity).
 
 A field a browser does not support stays out of `known`; it is not reported as
 false. Alicorn never chooses a theme. Only the application knows which of its
@@ -72,5 +78,6 @@ light gave none.
 - Native Windows and Linux theme changes rely on SDL and were not observed live.
 - Text-only zoom in Firefox and Safari, and Dynamic Type in iOS Safari, do not
   change `medium` and are not followed.
-- The SDL3 WebGPU host still reports no preference other than light or dark. That
-  belongs with desktop acceptance in #211.
+- The SDL3 WebGPU host's preference parity with SDL_GPU is restored through
+  shared `host/sdl3/appearance` detection (follow-up above). Linux still has no
+  native contrast/motion/transparency/non-color/text-size monitor.

@@ -1426,9 +1426,12 @@ otherwise it inherits. Density must be in `[0.5, 3]`; text scale must be
 positive and below 100; theme colors use normalized RGBA channels with nonzero
 alpha. Accent overrides are opaque and quantized to 8-bit RGB.
 
-The native SDL host imports supported Windows/macOS accessibility-appearance
-preferences into a persistent runtime base. Windows also maps its system
-`UISettings.TextScaleFactor` to Alicorn's normalized text scale. The browser host
+Both SDL3 hosts — the SDL_GPU reference host and the hosted SDL3/WebGPU path —
+consume the same platform detection in `alicorn:host/sdl3/appearance` and import
+supported Windows/macOS accessibility-appearance preferences into a persistent
+runtime base. Windows also maps its system `UISettings.TextScaleFactor` to
+Alicorn's normalized text scale; macOS reports non-color cues (no general text
+scale); Linux reports light/dark when SDL's desktop theme does. The browser host
 imports the matching media preferences and the browser's default text size, and
 every windowed host reports the color scheme. Applications
 that host their own preference source can update appearance preferences

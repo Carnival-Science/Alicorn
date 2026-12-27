@@ -69,21 +69,39 @@ diagnostic capture that names the adapter.
 
 ## What native WebGPU still lacks
 
-- **Accessibility preferences.** It reports light or dark only. SDL_GPU also
-  reports contrast, reduced motion and reduced transparency on Windows and macOS,
-  text size on Windows, and non-color cues on macOS. Removing SDL_GPU before this
-  is fixed would take those away from users. The
-  [#310 record](research/issue-310-host-appearance.md) has the full table.
 - **Accepted hardware coverage.** See the gates below.
 - **Two unexplained results.** D3D12 resize has a p95 tail, and one fixture twice
   reported `in-flight presentation retirement timed out`. Neither is understood.
+
+## Accessibility preferences are at parity
+
+Both renderers consume the same native detection in `host/sdl3/appearance`.
+The SDL_GPU host keeps its established `native_appearance_*` names as thin
+aliases over that package; the hosted SDL3/WebGPU host initializes the same
+monitor, merges its initial snapshot into `Hosted_Runtime_Config.appearance`,
+drains pending notifications on its wake/event safe points, and reports changes
+through `hosted_runtime_set_appearance`. Light/dark still comes from SDL's
+system theme.
+
+- **Windows:** increased contrast, reduced motion, reduced transparency and the
+  `UISettings` text scale, with the same WinRT and message notifications.
+- **macOS:** increased contrast, reduced motion, reduced transparency and
+  non-color cues from `NSWorkspace`; no general text scale (recorded honestly).
+- **Linux:** light/dark only when SDL's desktop theme reports it; no native
+  contrast/motion/transparency/non-color/text-size monitor yet.
+
+The [#310 record](research/issue-310-host-appearance.md) has the preference
+table and its follow-up parity note. `tools/validate_appearance_parity.ps1`
+toggled Windows high contrast while example 16 ran on both real-GPU paths: both
+reported the same preference states, changed their analytic material bevel from
+0.75 to 1.5, and recomputed the increased-contrast theme text colour.
 
 ## Gates
 
 **Before WebGPU becomes the default** ([#211](https://github.com/Carnival-Science/Alicorn/issues/211)):
 
-- Report the same appearance and accessibility preferences as SDL_GPU, from
-  shared host code.
+- ~~Report the same appearance and accessibility preferences as SDL_GPU, from
+  shared host code.~~ Done: both hosts consume `host/sdl3/appearance`.
 - Run the physical sessions for [macOS](validation/hardware-validation-macos.md),
   [Linux](validation/hardware-validation-linux.md) and
   [Windows mixed DPI](validation/hardware-validation-windows-highdpi.md).

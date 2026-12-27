@@ -157,6 +157,21 @@ App :: struct {
 	// it as a reservation, not an exact vertex contract.
 	workbench_smoke: bool,
 	workbench_material: alicorn.Material_ID,
+	// --appearance-smoke watches the shared host appearance flow on either
+	// renderer: it logs the initial preference/material/text-colour state and
+	// exits after the first observed platform preference change (or timeout).
+	appearance_smoke: bool,
+	appearance_material: alicorn.Material_ID,
+	appearance_ticks: int,
+	appearance_started_ns: u64,
+	appearance_have_initial: bool,
+	appearance_initial: alicorn.Accessibility_Appearance_Observation,
+	appearance_last: alicorn.Accessibility_Appearance_Observation,
+	appearance_final: alicorn.Accessibility_Appearance_Observation,
+	appearance_changed: bool,
+	appearance_change_ticks: int,
+	appearance_done: bool,
+	appearance_timed_out: bool,
 	// --interactive keeps a fixture open for scripted physical window input.
 	interactive: bool,
 	// --live-resize-smoke keeps a continuously animated probe on the titlebar
@@ -420,6 +435,84 @@ removal_motion_report :: proc(app: ^App) -> bool {
 		"active_ticks", app.removal_motion_active_ticks,
 		"settled_after_stop", app.removal_motion_settled_after_stop,
 		"quit_owners", app.removal_motion_quit_owners,
+	)
+	return ok
+}
+
+APPEARANCE_SMOKE_TIMEOUT_NS :: u64(20_000_000_000)
+APPEARANCE_SMOKE_SETTLE_TICKS :: 12
+
+appearance_smoke_log :: proc(rt: ^alicorn.Runtime, observation: alicorn.Accessibility_Appearance_Observation, material: alicorn.Material_ID) {
+	environment := alicorn.DEFAULT_STYLE_ENVIRONMENT
+	environment.accessibility = observation.preferences
+	environment.text_scale = observation.text_scale
+	variant := alicorn.style_material_accessibility_variant(rt, environment, material)
+	resolved, _ := alicorn.style_material_resolve(rt, variant)
+	text_color := alicorn.style_environment_color(rt, environment, .Text)
+	fmt.println(
+		"appearance_smoke_state",
+		"contrast", observation.preferences.increased_contrast,
+		"motion", observation.preferences.reduce_motion,
+		"transparency", observation.preferences.reduce_transparency,
+		"non_color", observation.preferences.differentiate_without_color,
+		"text_scale", observation.text_scale,
+		"scale_known", observation.text_scale_known,
+		"scheme", alicorn.system_color_scheme(rt),
+		"material_variant", variant != material,
+		"bevel_width", resolved.bevel_width,
+		"outer_shadow", resolved.outer_shadow_strength,
+		"text_color", fmt.tprintf("%.3f,%.3f,%.3f,%.3f", text_color.r, text_color.g, text_color.b, text_color.a),
+	)
+}
+
+appearance_smoke_tick :: proc(app: ^App, window: ui.Application_Context) {
+	rt := ui.runtime_of(window)
+	if app == nil || rt == nil || !app.appearance_smoke || app.appearance_done { return }
+	now_ns := u64(sdl3.GetTicksNS())
+	if app.appearance_started_ns == 0 { app.appearance_started_ns = now_ns }
+	observation := alicorn.style_root_accessibility_observation_get(rt)
+	if !app.appearance_have_initial {
+		app.appearance_have_initial = true
+		app.appearance_initial = observation
+		app.appearance_last = observation
+		appearance_smoke_log(rt, observation, app.appearance_material)
+	}
+	if observation != app.appearance_last {
+		app.appearance_last = observation
+		app.appearance_final = observation
+		appearance_smoke_log(rt, observation, app.appearance_material)
+	}
+	if !app.appearance_changed && observation != app.appearance_initial {
+		app.appearance_changed = true
+	}
+	if app.appearance_changed {
+		app.appearance_change_ticks += 1
+		if app.appearance_change_ticks >= APPEARANCE_SMOKE_SETTLE_TICKS {
+			app.appearance_done = true
+			alicorn.hosted_quit_request(app.quit)
+			return
+		}
+	}
+	if now_ns-app.appearance_started_ns >= APPEARANCE_SMOKE_TIMEOUT_NS {
+		app.appearance_timed_out = true
+		app.appearance_done = true
+		alicorn.hosted_quit_request(app.quit)
+	}
+}
+
+appearance_smoke_report :: proc(app: ^App) -> bool {
+	if app == nil || !app.appearance_smoke { return true }
+	ok := app.appearance_changed && !app.appearance_timed_out && app.appearance_final != app.appearance_initial
+	fmt.println(
+		"appearance_smoke", "PASS" if ok else "FAIL",
+		"changed", app.appearance_changed,
+		"timed_out", app.appearance_timed_out,
+		"initial_contrast", app.appearance_initial.preferences.increased_contrast,
+		"final_contrast", app.appearance_final.preferences.increased_contrast,
+		"initial_motion", app.appearance_initial.preferences.reduce_motion,
+		"final_motion", app.appearance_final.preferences.reduce_motion,
+		"initial_transparency", app.appearance_initial.preferences.reduce_transparency,
+		"final_transparency", app.appearance_final.preferences.reduce_transparency,
 	)
 	return ok
 }
@@ -786,13 +879,25 @@ tab_drag_report :: proc(app: ^App) -> bool {
 
 example_initialize :: proc(app: ^App, window: ui.Application_Context) {
 	rt := ui.runtime_of(window)
-	if app == nil || rt == nil || !app.workbench_smoke { return }
-	app.workbench_material = alicorn.style_material_register(rt, alicorn.Style_Material{
-		kind=.Analytic_Relief,
-		bevel_width=1,
-		bevel_strength=0.36,
-		inner_shadow_strength=0.18,
-	})
+	if app == nil || rt == nil { return }
+	if app.workbench_smoke {
+		app.workbench_material = alicorn.style_material_register(rt, alicorn.Style_Material{
+			kind=.Analytic_Relief,
+			bevel_width=1,
+			bevel_strength=0.36,
+			inner_shadow_strength=0.18,
+		})
+	}
+	if app.appearance_smoke {
+		app.appearance_material = alicorn.style_material_register(rt, alicorn.Style_Material{
+			kind=.Analytic_Relief,
+			bevel_width=0.75,
+			bevel_strength=0.12,
+			inner_shadow_strength=0.05,
+			outer_shadow_strength=0.2,
+			outer_shadow_radius=3,
+		})
+	}
 }
 
 start :: proc(app: ^App, window: ui.Application_Context) {
@@ -1249,6 +1354,10 @@ main :: proc() {
 			app.workbench_smoke = true
 			smoke = true
 		}
+		if argument == "--appearance-smoke" {
+			app.appearance_smoke = true
+			smoke = false
+		}
 		if argument == "--live-resize-smoke" {
 			app.live_resize_smoke = true
 			app.titlebar_smoke = true
@@ -1385,6 +1494,9 @@ main :: proc() {
 		file_drop_proc = services_file_drop
 		tick_proc = services_tick
 	}
+	if app.appearance_smoke {
+		tick_proc = appearance_smoke_tick
+	}
 	if sdl_gpu_reference {
 		ui.run(
 		&app,
@@ -1473,5 +1585,8 @@ main :: proc() {
 	}
 	if app.removal_motion_probe {
 		if !removal_motion_report(&app) { os.exit(1) }
+	}
+	if app.appearance_smoke {
+		if !appearance_smoke_report(&app) { os.exit(1) }
 	}
 }
