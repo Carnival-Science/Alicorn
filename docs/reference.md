@@ -390,7 +390,7 @@ service returns `false` or does nothing.
 | `ui.clipboard_get`, `ui.clipboard_set` | Synchronous text clipboard, where the host has one. |
 | `ui.clipboard_read`, `ui.clipboard_write` | Asynchronous clipboard; works in a browser. |
 | `ui.start_file_drag` | Start an operating-system file drag. |
-| `ui.schedule_after`, `ui.cancel_scheduled_wake`, `ui.scheduler_stats` | One-shot deadlines delivered to `on_scheduled_wake`. |
+| `ui.schedule_after`, `ui.cancel_scheduled_wake`, `ui.scheduler_stats` | One-shot deadlines delivered to `on_scheduled_wake`. Each class holds one, and a new call replaces it. Call it from a handler or a callback, not on every description: the wake describes again, so the window would never sleep. |
 | `ui.rebind_shortcuts` | Re-read `bindings` and menus after the application changed them. |
 | `ui.waker` | The thread-safe waker for this window. |
 | `ui.runtime_of` | The window's `^ui.Runtime`, for lower-level APIs. |
@@ -2673,7 +2673,8 @@ accessible name (`.Element_Not_Found` or `.Ambiguous_Element` otherwise), and
 `testui.press_key(&h, .S, primary=true)` sends a shortcut. Every handle checks
 after each turn that describing again would change nothing; pass
 `check_stale=false` when a test counts description passes, because the check
-adds one.
+adds one. A description that arms `ui.schedule_after` every time fails the turn
+with [`.Repeating_Wake`](../testui/README.md#a-wake-that-repeats).
 
 `testui.open` runs the program on the hosted runtime that the SDL3 and browser
 hosts drive, with the clock, clipboard, file panel, window system and event queue

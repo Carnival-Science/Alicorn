@@ -31,6 +31,11 @@ Status :: enum {
 	// matched application state. Only a handle opened with check_stale returns
 	// it. last_turn_diagnostic names what was stale.
 	Stale_Description,
+	// Repeating_Wake means describing the settled application, with no input,
+	// armed a wake with ui.schedule_after. The wake describes again, so the
+	// window never sleeps. stale_text explains it. The same check finds it, so
+	// check_stale=false turns it off.
+	Repeating_Wake,
 	// A by-name action found no element, or more than one.
 	Element_Not_Found,
 	Ambiguous_Element,
@@ -1719,27 +1724,34 @@ click_element :: proc(handle: ^Test_Handle($T), element: ^Element) -> Status {
 	status := step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Down, x=x, y=y, button=alicorn.POINTER_BUTTON_PRIMARY, click_count=1}})
 	// A stale press still settled, so the gesture continues to its release.
 	pressed := status
-	if status != .Ok && status != .Stale_Description {
+	if !turn_settled(status) {
 		_ = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Cancel}})
 		return status
 	}
 	status = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Up, x=x, y=y, button=alicorn.POINTER_BUTTON_PRIMARY, click_count=1}})
-	if status != .Ok && status != .Stale_Description {
+	if !turn_settled(status) {
 		_ = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Cancel}})
 	}
 	return pressed if status == .Ok else status
+}
+
+// turn_settled reports whether the input was delivered and the turn finished,
+// even if a check then failed it.
+@(private)
+turn_settled :: proc(status: Status) -> bool {
+	return status == .Ok || status == .Stale_Description || status == .Repeating_Wake
 }
 
 click_at :: proc(handle: ^Test_Handle($T), x, y: f32, button := alicorn.POINTER_BUTTON_PRIMARY) -> Status {
 	if handle == nil || handle.runtime == nil { return .Invalid_Application }
 	status := step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Down, x=x, y=y, button=button, click_count=1}})
 	pressed := status
-	if status != .Ok && status != .Stale_Description {
+	if !turn_settled(status) {
 		_ = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Cancel}})
 		return status
 	}
 	status = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Up, x=x, y=y, button=button, click_count=1}})
-	if status != .Ok && status != .Stale_Description {
+	if !turn_settled(status) {
 		_ = step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Cancel}})
 	}
 	return pressed if status == .Ok else status

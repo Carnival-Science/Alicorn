@@ -105,6 +105,8 @@ host hooks, and tests are part of a working example.
    The stale check is on by default; `.Stale_Description` means old data stayed on
    screen, and `testui.stale_text(&h)` names the source line. Fix the missing
    request or revision; do not silence it with a blanket invalidation.
+   `.Repeating_Wake` means describing calls `ui.schedule_after`; arm it from a
+   handler or callback instead.
    `expect_text` proves a string was published, not that it can be read: use
    `expect_visible_text` and `element.bounds` at the smallest window and enlarged
    text the app supports. Cover pointer and keyboard paths, disabled behavior, focus, reorder/removal,
