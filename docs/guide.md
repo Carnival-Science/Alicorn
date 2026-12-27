@@ -1051,9 +1051,10 @@ this is not comprehensive accessibility conformance. See the
 `Style_Environment` can separately carry normalized accessibility appearance
 preferences such as increased contrast, reduced transparency, reduced motion,
 and non-color state cues. These inputs affect visual recipes/materials only;
-they do not create, rename, or modify semantic entities. The Windows/macOS
-native host and the browser host import supported appearance preferences as a
-persistent base and refresh them on change notifications, without polling. Application
+they do not create, rename, or modify semantic entities. Both native SDL3 hosts
+(SDL_GPU and WebGPU) share the Windows/macOS platform detection, and the browser
+host imports its matching media preferences, as a persistent base refreshed by
+change notifications without polling. Application
 scopes may explicitly override that base.
 
 This remains an **experimental integration**, not a certification of

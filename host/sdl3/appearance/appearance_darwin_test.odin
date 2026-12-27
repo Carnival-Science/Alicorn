@@ -1,18 +1,18 @@
 #+build darwin
 
-package alicorn_sdl_gpu
+package sdl3_appearance
 
 import "core:sync"
 import "core:testing"
 
 @(test)
 test_darwin_appearance_notification_refreshes_every_window_monitor :: proc(t: ^testing.T) {
-	first, second: Native_Appearance_Monitor
+	first, second: Monitor
 	sync.atomic_store(&first.active, 1)
 	sync.atomic_store(&second.active, 1)
 
 	service := Darwin_Appearance_Service{
-		monitors=make([dynamic]^Native_Appearance_Monitor, 0, allocator=context.temp_allocator),
+		monitors=make([dynamic]^Monitor, 0, allocator=context.temp_allocator),
 	}
 	defer delete(service.monitors)
 	_, first_error := append(&service.monitors, &first)

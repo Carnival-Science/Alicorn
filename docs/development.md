@@ -19,6 +19,7 @@ host/sdl3/dialogs/    shared native file-dialog bridge
 host/sdl3/file_drag/  shared native drag-out source (Windows OLE)
 host/sdl3/live_resize/  shared modal resize/move dispatch and window-frame geometry
 host/sdl3/window_frame/ shared integrated-frame window predicates
+host/sdl3/appearance/  shared native accessibility-appearance detection and monitor
 host/web/         browser (`js_wasm32`) host: input, composition, scheduling, DOM/ARIA
 host/presentation shared hosted-surface presenter (WebGPU)
 host/plugin/      embeddable child-HWND editor adapter for external plugin hosts
@@ -104,6 +105,9 @@ The default checks never compile wgpu-native. WebGPU-specific work adds:
 .\tools\build_examples.ps1
 # Proves an SDL_GPU consumer builds and smokes when wgpu-native is unavailable.
 .\tools\test_sdl_gpu_without_wgpu_native.ps1
+# Real-GPU appearance preference parity: toggles Windows high contrast and
+# compares example 16 on the hosted WebGPU and SDL_GPU reference paths.
+.\tools\validate_appearance_parity.ps1 -Preference contrast
 # Scripted real-window runners for example 16.
 .\tools\validate_native_webgpu_ui.ps1 -Executable out\examples\16_native_webgpu_ui.exe -Backend d3d12
 .\tools\validate_native_webgpu_resize.ps1 -Executable out\examples\16_native_webgpu_ui.exe -Backend d3d12

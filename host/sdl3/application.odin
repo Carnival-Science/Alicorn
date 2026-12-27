@@ -10,6 +10,7 @@ import sdl3_cursor "alicorn:host/sdl3/cursor"
 import sdl3_dialogs "alicorn:host/sdl3/dialogs"
 import sdl3_file_drag "alicorn:host/sdl3/file_drag"
 import host_menus "alicorn:host/menus"
+import sdl_appearance "alicorn:host/sdl3/appearance"
 import "core:c"
 import "core:fmt"
 import "core:math"
@@ -77,6 +78,10 @@ SDL3_WebGPU_Application :: struct {
 	menu_adapter: host_menus.Native_Menu_Adapter,
 	accessibility_host: sdl_accessibility.Native_Accessibility_Host,
 	host_waker: sdl_accessibility.Native_Host_Event_Waker,
+	// appearance_monitor shares alicorn:host/sdl3/appearance with the
+	// reference SDL_GPU host. Its notifications post this application's wake
+	// event; the event loop rereads the snapshot and updates Hosted_Runtime.
+	appearance_monitor: sdl_appearance.Monitor,
 	window: ^sdl3.Window,
 	window_id: sdl3.WindowID,
 	wake_event_type: sdl3.EventType,
@@ -142,6 +147,11 @@ sdl3_webgpu_application_wake :: proc(data: rawptr) {
 @(private)
 sdl3_webgpu_application_dialog_wake :: proc(data: rawptr) {
 	_ = sdl3_webgpu_application_post_wake(data)
+}
+
+@(private)
+sdl3_webgpu_application_appearance_wake :: proc(data: rawptr) -> bool {
+	return sdl3_webgpu_application_post_wake(data)
 }
 
 @(private)
@@ -372,6 +382,9 @@ sdl3_webgpu_application_accessibility_drain_actions :: proc(
 // application-owned semantic request that arrive in the same turn.
 @(private)
 sdl3_webgpu_application_handle_wake :: proc(application: ^SDL3_WebGPU_Application) -> alicorn.Hosted_Runtime_Status {
+	// Apply a pending native appearance notification before application wake
+	// callbacks run beside the reference SDL_GPU host's event-loop ordering.
+	_ = sdl3_webgpu_application_refresh_appearance(application)
 	rt, status := alicorn.hosted_runtime_borrow(&application.hosted)
 	if status != .Ok { return status }
 	sdl3_webgpu_application_accessibility_drain_actions(application, rt)
@@ -502,10 +515,24 @@ sdl3_webgpu_application_init :: proc(
 	if config.monotonic_now == nil {
 		config.monotonic_now = sdl3_webgpu_application_now
 	}
-	if scheme := sdl3_webgpu_color_scheme(sdl3.GetSystemTheme()); scheme != .Unknown {
+	// Read the shared platform snapshot before the runtime starts so
+	// on_initialize and the first description see every supported preference.
+	_ = sdl_appearance.monitor_init(
+		&application.appearance_monitor,
+		window,
+		sdl3_webgpu_application_appearance_wake,
+		rawptr(application),
+		nil,
+	)
+	config.appearance = sdl_appearance.observation_merge_snapshot(
+		hosted_config.appearance,
+		application.appearance_monitor.snapshot,
+	)
+	if scheme := sdl_appearance.color_scheme_from_sdl(sdl3.GetSystemTheme()); scheme != .Unknown {
 		config.appearance.color_scheme = scheme
 	}
 	if alicorn.hosted_runtime_init(&application.hosted, config) != .Ok {
+		sdl_appearance.monitor_destroy(&application.appearance_monitor)
 		sdl3_dialogs.native_dialog_bridge_release(application.dialog_bridge)
 		application^ = {}
 		return .Runtime_Failure
@@ -515,6 +542,7 @@ sdl3_webgpu_application_init :: proc(
 	}
 	application.menu_adapter.hosted = &application.hosted
 	if !host_menus.native_menu_adapter_activate_chrome(&application.menu_adapter) {
+		sdl_appearance.monitor_destroy(&application.appearance_monitor)
 		_ = alicorn.hosted_runtime_destroy(&application.hosted)
 		host_menus.native_menu_adapter_destroy(&application.menu_adapter)
 		sdl3_dialogs.native_dialog_bridge_release(application.dialog_bridge)
@@ -548,6 +576,7 @@ sdl3_webgpu_application_init :: proc(
 	if result := sdl3_webgpu_application_attach_presenter(
 		application, surface, device, queue, configuration,
 	); result != .Ok {
+		sdl_appearance.monitor_destroy(&application.appearance_monitor)
 		if application.accessibility_ready {
 			sdl_accessibility.native_accessibility_host_destroy(&application.accessibility_host)
 			application.accessibility_ready = false
@@ -963,18 +992,42 @@ sdl3_webgpu_application_request_close :: proc(
 	return .Close_Deferred if result == .Defer else .Close_Requested
 }
 
-@(private)
-sdl3_webgpu_color_scheme :: proc(theme: sdl3.SystemTheme) -> alicorn.Color_Scheme {
-	switch theme {
-	case .LIGHT: return .Light
-	case .DARK: return .Dark
-	case .UNKNOWN: return .Unknown
+// sdl3_webgpu_application_apply_appearance_snapshot merges one platform
+// snapshot into the shared monitor state and delivers the resulting normalized
+// observation through hosted_runtime_set_appearance. Both renderers therefore
+// end in the same Runtime preference surface.
+sdl3_webgpu_application_apply_appearance_snapshot :: proc(
+	application: ^SDL3_WebGPU_Application,
+	snapshot: sdl_appearance.Snapshot,
+) -> (changed: bool, status: alicorn.Hosted_Runtime_Status) {
+	if application == nil || !application.initialized { return false, .Invalid_Argument }
+	_ = sdl_appearance.monitor_merge_snapshot(&application.appearance_monitor, snapshot)
+	rt, borrow_status := alicorn.hosted_runtime_borrow(&application.hosted)
+	if borrow_status != .Ok { return false, borrow_status }
+	previous := alicorn.style_root_accessibility_observation_get(rt)
+	observation := sdl_appearance.observation_merge_snapshot(previous, snapshot)
+	return alicorn.hosted_runtime_set_appearance(&application.hosted, observation)
+}
+
+// sdl3_webgpu_application_refresh_appearance consumes one pending platform
+// notification reread on the owner thread. It mirrors native/sdl_gpu's
+// appearance monitor refresh at the hosted runtime boundary.
+sdl3_webgpu_application_refresh_appearance :: proc(
+	application: ^SDL3_WebGPU_Application,
+) -> bool {
+	if application == nil || !application.initialized ||
+	   !sdl_appearance.monitor_pending(&application.appearance_monitor) {
+		return false
 	}
-	return .Unknown
+	observed, ready := sdl_appearance.monitor_take_pending_snapshot(&application.appearance_monitor)
+	if !ready { return false }
+	changed, status := sdl3_webgpu_application_apply_appearance_snapshot(application, observed)
+	return status == .Ok && changed
 }
 
 // sdl3_webgpu_application_set_color_scheme replaces only the light/dark part of
-// the runtime's preferences; this host observes no other ones yet.
+// the runtime's preferences. Other platform preferences arrive through the
+// shared appearance monitor.
 @(private)
 sdl3_webgpu_application_set_color_scheme :: proc(
 	application: ^SDL3_WebGPU_Application,
@@ -983,7 +1036,7 @@ sdl3_webgpu_application_set_color_scheme :: proc(
 	rt, status := alicorn.hosted_runtime_borrow(&application.hosted)
 	if status != .Ok { return status }
 	observation := alicorn.style_root_accessibility_observation_get(rt)
-	observation.color_scheme = sdl3_webgpu_color_scheme(theme)
+	observation.color_scheme = sdl_appearance.color_scheme_from_sdl(theme)
 	_, status = alicorn.hosted_runtime_set_appearance(&application.hosted, observation)
 	return status
 }
@@ -994,6 +1047,12 @@ sdl3_webgpu_application_handle_event :: proc(
 	event: sdl3.Event,
 ) -> SDL3_WebGPU_Application_Event_Result {
 	if application == nil || !application.initialized { return .Failure }
+	// Any event is a safe point to consume a pending appearance notification,
+	// mirroring the reference host's post-pump check when a coalesced wake was
+	// not delivered.
+	if sdl_appearance.monitor_pending(&application.appearance_monitor) {
+		_ = sdl3_webgpu_application_refresh_appearance(application)
+	}
 	if event.type == application.wake_event_type {
 		if sdl3_webgpu_application_handle_wake(application) != .Ok { return .Failure }
 		return .Wake
@@ -1135,6 +1194,7 @@ sdl3_webgpu_application_destroy :: proc(application: ^SDL3_WebGPU_Application) -
 		!sdl3_webgpu_application_sync_text_input(application) {
 		return false
 	}
+	sdl_appearance.monitor_destroy(&application.appearance_monitor)
 	if application.accessibility_ready {
 		sdl_accessibility.native_accessibility_focus_changed(&application.accessibility_host, false)
 		sdl_accessibility.native_accessibility_host_destroy(&application.accessibility_host)
