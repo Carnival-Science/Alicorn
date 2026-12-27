@@ -73,6 +73,14 @@ A deliberate source break for applications. Read the
   application API is designed against.
 
 ### Fixed
+- **Controls inside a reused region work.** A region whose revision had not moved was
+  skipped even when a control inside it had just been clicked, so the handler never
+  ran and nothing reported it. A region, and each region around it, is now described
+  when a control inside it has input waiting: a press from any device, a checkbox,
+  slider, text field or Select value, or input for an interaction scope. Other regions
+  are still skipped, and the handler still advances the revision. A reused region also
+  keeps its interaction scopes, and a Select inside one can open. See
+  [the reference](docs/reference.md#input-inside-a-region).
 - **A handler may return early.** A description that delivered input is thrown
   away and described again before layout, so what a `return` skipped keeps its
   scroll position, focus and caret. Requests made once, such as `ui.after_frame`,

@@ -309,6 +309,9 @@ What this does and does not buy, measured in the
 - Do **not** make every row read one shared "selected id" value and invalidate
   all of them when it changes. That wakes N regions for a two-row change and was
   measured slower than invalidating the root.
+- A button inside a row works without help: a row is described when one of its
+  controls has input waiting. Its handler advances `row.revision` when it changes
+  the row.
 - A row region nested inside another region needs its parent invalidated too.
   See [Frame and invalidation](reference.md#frame-and-invalidation).
 

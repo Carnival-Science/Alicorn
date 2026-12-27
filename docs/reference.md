@@ -1033,7 +1033,7 @@ owns its loop uses them directly, because both policies below default to
 | `Presentation_Output_ID` / `presentation_output_*` | Register disjoint retained roots as independently visible native outputs, inspect exact pending revisions, and acknowledge only after each target submits successfully. |
 | `region_begin` / `region_end` | Reuse an unchanged described subtree using an application-owned revision. |
 | `Application.wake_update_policy` (`Program.explicit_wake_updates`) | Opt a native app into one root description after `on_wake`, `on_scheduled_wake` or `on_dialog` returns, or after `on_close_requested` defers (`.Invalidate_Root`). `.Explicit` is the default on the lower-level `Application` struct; `ui.run` and the other `ui.run` entry points default to `.Invalidate_Root`. Wakes delivered before the next description share it; an invalidation already pending is not overridden. |
-| `Application.interaction_update_policy` (`Program.explicit_interaction_updates`) | Opt a native app into a corrective description after a description that consumed a control result: a widget activation, a controlled-value change, a Select choice, a notice action, or a key, pointer event or value action read from an interaction scope. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions. |
+| `Application.interaction_update_policy` (`Program.explicit_interaction_updates`) | Opt a native app into a corrective description after a description that consumed a control result: a widget activation, a controlled-value change, a Select choice, a notice action, or a key, pointer event or value action read from an interaction scope. On the lower-level `Application` struct `.Explicit` is the default, while `ui.run`, the hosted runtimes and `testui.open` default to `.Correct_After_Interaction`; `.Correct_After_Interaction` uses the existing bounded stabilization loop and does not bypass region revisions: a region is described to [deliver input](#input-inside-a-region), and the corrective description reuses it unless the handler advanced its revision. |
 
 A description may read which node has focus (`focused_node`, `Node_Info.focused`,
 `Text_Field_Interaction.focused`), and the same frame may then move it: the focus
@@ -1081,6 +1081,32 @@ To find a request or revision you forgot, use the
 [stale description check](application-mutation-diagnostics.md#stale-description-check).
 It compares the screen with a fresh description. Mutation scopes, on the same
 page, check only the changes you bracket.
+
+### Input inside a region
+
+A control receives its input when it is described. While a control inside a region
+has input waiting, `region_begin` returns `reused=false` for that region and for
+every region around it, even though no revision moved. This covers:
+
+- presses of buttons, checkboxes and Select triggers by pointer, keyboard or
+  assistive technology;
+- new slider values, text field edits and submits, and Select choices;
+- keys, pointer events and value actions for an interaction scope;
+- a Select whose list is open, and the description after it closes.
+
+Regions without waiting input are still skipped. Delivering input does not advance
+a revision: when the handler changes what the region shows, it must advance the
+revision of that region and invalidate each enclosing one, as for any other change.
+`region_begin` may therefore describe a region at a revision it has already
+described; do not treat that as a change.
+
+An interaction scope registered inside a region stays registered while the region
+is reused. Its `state` pointer must stay valid until the region is described without
+the scope, or is removed.
+
+Input that belongs to no control does not cause a region to be described. Call
+`notice_take_action` outside regions, or the action waits until the region is next
+described.
 
 ## Content and layout
 

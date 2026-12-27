@@ -2614,6 +2614,10 @@ Runtime :: struct {
 	scrollbar_drag_offset_origin: f32,
 	activation_node: Node_ID,
 	activation_sequence: u64,
+	// Sliders with a value the application has not read, and the regions this
+	// description must not reuse because of waiting input (region_input.odin).
+	staged_controls: [dynamic]Node_ID,
+	regions_awaiting_input: map[Node_ID]bool,
 	interaction_consumption_sequence: u64,
 	// Times application code may have changed state through this window, and how
 	// many of those the application's other windows have been told about.

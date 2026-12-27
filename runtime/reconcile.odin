@@ -1721,6 +1721,8 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	}
 	delete(rt.nodes)
 	delete(rt.region_appearance_revisions)
+	delete(rt.staged_controls)
+	delete(rt.regions_awaiting_input)
 	issue248_surface_effects_destroy(rt)
 	issue248_gradients_destroy(rt)
 	for _, entry in rt.region_nodes {
@@ -1956,6 +1958,7 @@ end_frame :: proc(ui: ^UI) -> (laid_out: bool) {
 
 	// Edits from here on are answered by the next description.
 	ui.runtime.text_history.described += 1
+	region_input_end(ui.runtime)
 	interaction_scopes_publish(ui.runtime)
 	callbacks_ran := interaction_after_frame_dispatch(ui.runtime)
 	described_focus_settle(ui.runtime)
