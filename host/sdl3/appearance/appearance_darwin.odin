@@ -1,6 +1,6 @@
 #+build darwin
 
-package alicorn_sdl_gpu
+package sdl3_appearance
 
 import "base:intrinsics"
 import Foundation "core:sys/darwin/Foundation"
@@ -10,7 +10,15 @@ import "base:runtime"
 import "core:strings"
 import "core:sync"
 import sdl3 "vendor:sdl3"
-import alicorn "../../runtime"
+import alicorn "alicorn:runtime"
+
+// Odin's current Darwin bindings expose NSObject's release operation through
+// its ObjectProtocol method rather than the former Foundation helper.
+darwin_appearance_release :: proc(value: ^NS.Object) {
+	if value != nil {
+		Foundation.ObjectProtocol_release(cast(^Foundation.ObjectProtocol)value)
+	}
+}
 
 // NSWorkspace notifications are process-wide; the shared observer fans each
 // change out to the per-window monitors and their host event queues.
@@ -22,7 +30,7 @@ Darwin_Appearance_Service :: struct {
 	name:      ^NS.String,
 	selector:  NS.SEL,
 	registered: bool,
-	monitors: [dynamic]^Native_Appearance_Monitor,
+	monitors:  [dynamic]^Monitor,
 }
 
 darwin_appearance_service_mutex: sync.Mutex
@@ -45,7 +53,7 @@ darwin_appearance_notification_callback :: proc "c" (
 darwin_appearance_service_request_refresh :: proc(service: ^Darwin_Appearance_Service) {
 	if service == nil { return }
 	for monitor in service.monitors {
-		native_appearance_monitor_request_refresh(monitor)
+		monitor_request_refresh(monitor)
 	}
 }
 
@@ -57,13 +65,13 @@ darwin_appearance_selector :: proc(value: string) -> NS.SEL {
 		NS.alloc(NS.String), utf8, Foundation.StringEncoding(Foundation.UTF8StringEncoding),
 	)
 	if name == nil { return nil }
-	defer darwin_objc_release(cast(^NS.Object)name)
+	defer darwin_appearance_release(cast(^NS.Object)name)
 	return NS.SelectorFromString(name)
 }
 
-darwin_appearance_snapshot_read :: proc(workspace: ^NS.Object) -> Native_Appearance_Snapshot {
+darwin_appearance_snapshot_read :: proc(workspace: ^NS.Object) -> Snapshot {
 	if workspace == nil { return {} }
-	snapshot: Native_Appearance_Snapshot
+	snapshot: Snapshot
 	selector := darwin_appearance_selector("accessibilityDisplayShouldIncreaseContrast")
 	if selector != nil && intrinsics.objc_send(NS.BOOL, workspace, "respondsToSelector:", selector) {
 		snapshot.known += {.Increased_Contrast}
@@ -87,21 +95,20 @@ darwin_appearance_snapshot_read :: proc(workspace: ^NS.Object) -> Native_Appeara
 	return snapshot
 }
 
-// native_caret_blink_apply gives the runtime the platform's text insertion
-// point blink: macOS blinks on a 500 ms half period. (Its optional
-// NSTextInsertionPointBlinkPeriod defaults are unset on a stock system.)
-native_caret_blink_apply :: proc(rt: ^alicorn.Runtime) {
-	alicorn.text_caret_blink_configure(rt, 500_000_000, true)
+platform_snapshot_read :: proc(monitor: ^Monitor) -> Snapshot {
+	if monitor == nil || monitor.platform_data == nil { return {} }
+	service := cast(^Darwin_Appearance_Service)monitor.platform_data
+	return darwin_appearance_snapshot_read(service.workspace)
 }
 
-native_appearance_monitor_init :: proc(
-	monitor: ^Native_Appearance_Monitor,
+monitor_init :: proc(
+	monitor: ^Monitor,
 	window: ^sdl3.Window,
-	host_waker: ^Native_Host_Event_Waker,
+	wake: Wake_Proc,
+	wake_data: rawptr,
 	rt: ^alicorn.Runtime,
 ) -> bool {
 	_ = window // NSWorkspace settings are process-wide; window is required by the common host contract.
-	native_caret_blink_apply(rt)
 	if monitor == nil { return false }
 	sync.mutex_lock(&darwin_appearance_service_mutex)
 	if monitor.platform_data != nil {
@@ -124,12 +131,13 @@ native_appearance_monitor_init :: proc(
 		return false
 	}
 	if new_service { darwin_appearance_service = service }
-	monitor.host_waker = host_waker
+	monitor.wake = wake
+	monitor.wake_data = wake_data
 	monitor.platform_data = rawptr(service)
 	sync.atomic_store(&monitor.active, 1)
 	workspace := service.workspace
 	sync.mutex_unlock(&darwin_appearance_service_mutex)
-	_ = native_appearance_monitor_apply_snapshot(monitor, rt, darwin_appearance_snapshot_read(workspace))
+	_ = monitor_apply_snapshot(monitor, rt, darwin_appearance_snapshot_read(workspace))
 	return true
 }
 
@@ -148,19 +156,19 @@ darwin_appearance_service_make :: proc() -> ^Darwin_Appearance_Service {
 	if name == nil { return nil }
 	observer := NS.new(NS.Object)
 	if observer == nil {
-		darwin_objc_release(cast(^NS.Object)name)
+		darwin_appearance_release(cast(^NS.Object)name)
 		return nil
 	}
 	selector := NS.MenuItem_registerActionCallback("alicornAppearanceDisplayOptionsDidChange", darwin_appearance_notification_callback)
 	if selector == nil {
-		darwin_objc_release(cast(^NS.Object)observer)
-		darwin_objc_release(cast(^NS.Object)name)
+		darwin_appearance_release(cast(^NS.Object)observer)
+		darwin_appearance_release(cast(^NS.Object)name)
 		return nil
 	}
 	service := new(Darwin_Appearance_Service, allocator=context.allocator)
 	if service == nil {
-		darwin_objc_release(cast(^NS.Object)observer)
-		darwin_objc_release(cast(^NS.Object)name)
+		darwin_appearance_release(cast(^NS.Object)observer)
+		darwin_appearance_release(cast(^NS.Object)name)
 		return nil
 	}
 	service.allocator = context.allocator
@@ -169,7 +177,7 @@ darwin_appearance_service_make :: proc() -> ^Darwin_Appearance_Service {
 	service.observer = observer
 	service.name = name
 	service.selector = selector
-	service.monitors = make([dynamic]^Native_Appearance_Monitor, 0, allocator=service.allocator)
+	service.monitors = make([dynamic]^Monitor, 0, allocator=service.allocator)
 	Foundation.NotificationCenter_addObserver(center, observer, selector, name, workspace)
 	service.registered = true
 	return service
@@ -180,25 +188,19 @@ darwin_appearance_service_destroy :: proc(service: ^Darwin_Appearance_Service) {
 	if service.registered { Foundation.NotificationCenter_removeObserver(service.center, service.observer) }
 	if darwin_appearance_service == service { darwin_appearance_service = nil }
 	delete(service.monitors)
-	if service.observer != nil { darwin_objc_release(service.observer) }
-	if service.name != nil { darwin_objc_release(cast(^NS.Object)service.name) }
+	if service.observer != nil { darwin_appearance_release(service.observer) }
+	if service.name != nil { darwin_appearance_release(cast(^NS.Object)service.name) }
 	free(service, allocator=service.allocator)
 }
 
-native_appearance_monitor_refresh :: proc(monitor: ^Native_Appearance_Monitor, rt: ^alicorn.Runtime) -> bool {
-	if monitor == nil || sync.atomic_load(&monitor.active) == 0 || monitor.platform_data == nil ||
-		!native_appearance_monitor_take_pending(monitor) { return false }
-	service := cast(^Darwin_Appearance_Service)monitor.platform_data
-	return native_appearance_monitor_apply_snapshot(monitor, rt, darwin_appearance_snapshot_read(service.workspace))
-}
-
-native_appearance_monitor_destroy :: proc(monitor: ^Native_Appearance_Monitor) {
+monitor_destroy :: proc(monitor: ^Monitor) {
 	if monitor == nil { return }
 	sync.mutex_lock(&darwin_appearance_service_mutex)
 	sync.atomic_store(&monitor.active, 0)
 	service := cast(^Darwin_Appearance_Service)monitor.platform_data
 	monitor.platform_data = nil
-	monitor.host_waker = nil
+	monitor.wake = nil
+	monitor.wake_data = nil
 	if service != nil {
 		for registered_monitor, index in service.monitors {
 			if registered_monitor == monitor {

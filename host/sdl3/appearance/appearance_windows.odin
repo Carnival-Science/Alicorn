@@ -1,14 +1,13 @@
 #+build windows
 
-package alicorn_sdl_gpu
+package sdl3_appearance
 
 import "base:runtime"
 import "core:mem"
 import "core:sync"
 import win "core:sys/windows"
 import sdl3 "vendor:sdl3"
-import alicorn "../../runtime"
-import caret_blink_host "alicorn:host/caret_blink"
+import alicorn "alicorn:runtime"
 
 foreign import runtimeobject "system:RuntimeObject.lib"
 foreign runtimeobject {
@@ -19,12 +18,9 @@ foreign runtimeobject {
 	WindowsDeleteString  :: proc "system" (value: rawptr) -> win.HRESULT ---
 }
 
-// native_caret_blink_apply gives the runtime the user's caret blink time
-// (Settings > Accessibility > Text cursor on newer Windows, or the Control
-// Panel keyboard setting). GetCaretBlinkTime is the time between phase flips, which
-// is the runtime's half period; INFINITE means the user turned blinking off.
-native_caret_blink_apply :: proc(rt: ^alicorn.Runtime) {
-	caret_blink_host.apply(rt)
+foreign import comctl32 "system:Comctl32.lib"
+foreign comctl32 {
+	RemoveWindowSubclass :: proc "system" (hwnd: win.HWND, callback: win.SUBCLASSPROC, subclass_id: win.UINT_PTR) -> win.BOOL ---
 }
 
 WIN32_APPEARANCE_SUBCLASS_ID :: win.UINT_PTR(0x414C49434F524E01)
@@ -39,11 +35,11 @@ Win32_High_Contrast :: struct {
 
 Win32_Appearance_State :: struct {
 	allocator:                 mem.Allocator,
-	monitor:                   ^Native_Appearance_Monitor,
+	monitor:                   ^Monitor,
 	hwnd:                      win.HWND,
-	ui_settings4:               rawptr,
-	ui_settings2:               rawptr,
-	settings_event_handler:     ^WinRT_Appearance_Event_Handler,
+	ui_settings4:              rawptr,
+	ui_settings2:              rawptr,
+	settings_event_handler:    ^WinRT_Appearance_Event_Handler,
 	advanced_effects_token:    WinRT_Event_Token,
 	text_scale_token:          WinRT_Event_Token,
 	ro_initialized:            bool,
@@ -53,12 +49,12 @@ Win32_Appearance_State :: struct {
 }
 
 WinRT_Inspectable_VTable :: struct {
-	query_interface:      proc "system" (this: rawptr, iid: ^win.GUID, result: ^rawptr) -> win.HRESULT,
-	add_ref:              proc "system" (this: rawptr) -> win.ULONG,
-	release:              proc "system" (this: rawptr) -> win.ULONG,
-	get_iids:             rawptr,
+	query_interface:       proc "system" (this: rawptr, iid: ^win.GUID, result: ^rawptr) -> win.HRESULT,
+	add_ref:               proc "system" (this: rawptr) -> win.ULONG,
+	release:               proc "system" (this: rawptr) -> win.ULONG,
+	get_iids:              rawptr,
 	get_runtime_class_name: rawptr,
-	get_trust_level:      rawptr,
+	get_trust_level:       rawptr,
 }
 
 WinRT_Inspectable :: struct {
@@ -256,8 +252,8 @@ winrt_ui_settings_text_scale_factor :: proc(state: ^Win32_Appearance_State) -> (
 	return
 }
 
-win32_appearance_snapshot_read :: proc(state: ^Win32_Appearance_State) -> Native_Appearance_Snapshot {
-	snapshot := Native_Appearance_Snapshot{}
+win32_appearance_snapshot_read :: proc(state: ^Win32_Appearance_State) -> Snapshot {
+	snapshot := Snapshot{}
 	high_contrast := Win32_High_Contrast{cb_size=win.UINT(size_of(Win32_High_Contrast))}
 	if win.SystemParametersInfoW(win.UINT(win.SPI_GETHIGHCONTRAST), high_contrast.cb_size, rawptr(&high_contrast), 0) {
 		snapshot.known += {.Increased_Contrast}
@@ -298,23 +294,29 @@ win32_appearance_subclass :: proc "system" (
 	context = runtime.default_context()
 	state := cast(^Win32_Appearance_State)uintptr(ref_data)
 	if state != nil && message == WIN32_APPEARANCE_REFRESH_MESSAGE {
-		native_appearance_monitor_request_refresh(state.monitor)
+		monitor_request_refresh(state.monitor)
 	} else if state != nil && (message == win.WM_SETTINGCHANGE || message == win.WM_SYSCOLORCHANGE || message == win.WM_THEMECHANGED) {
-		native_appearance_monitor_request_refresh(state.monitor)
+		monitor_request_refresh(state.monitor)
 	}
 	return win.DefSubclassProc(hwnd, message, wparam, lparam)
 }
 
-native_appearance_monitor_init :: proc(
-	monitor: ^Native_Appearance_Monitor,
+platform_snapshot_read :: proc(monitor: ^Monitor) -> Snapshot {
+	if monitor == nil { return {} }
+	return win32_appearance_snapshot_read(cast(^Win32_Appearance_State)monitor.platform_data)
+}
+
+monitor_init :: proc(
+	monitor: ^Monitor,
 	window: ^sdl3.Window,
-	host_waker: ^Native_Host_Event_Waker,
+	wake: Wake_Proc,
+	wake_data: rawptr,
 	rt: ^alicorn.Runtime,
 ) -> bool {
-	native_caret_blink_apply(rt)
 	if monitor == nil || window == nil { return false }
+	monitor.wake = wake
+	monitor.wake_data = wake_data
 	sync.atomic_store(&monitor.active, 1)
-	monitor.host_waker = host_waker
 	props := sdl3.GetWindowProperties(window)
 	hwnd := cast(win.HWND)sdl3.GetPointerProperty(props, "SDL.window.win32.hwnd", nil)
 	if hwnd == nil {
@@ -329,16 +331,11 @@ native_appearance_monitor_init :: proc(
 	state.installed = true
 	monitor.platform_data = rawptr(state)
 	_ = winrt_appearance_monitor_init(state)
-	_ = native_appearance_monitor_apply_snapshot(monitor, rt, win32_appearance_snapshot_read(state))
+	_ = monitor_apply_snapshot(monitor, rt, win32_appearance_snapshot_read(state))
 	return state.installed
 }
 
-native_appearance_monitor_refresh :: proc(monitor: ^Native_Appearance_Monitor, rt: ^alicorn.Runtime) -> bool {
-	if monitor == nil || sync.atomic_load(&monitor.active) == 0 || !native_appearance_monitor_take_pending(monitor) { return false }
-	return native_appearance_monitor_apply_snapshot(monitor, rt, win32_appearance_snapshot_read(cast(^Win32_Appearance_State)monitor.platform_data))
-}
-
-native_appearance_monitor_destroy :: proc(monitor: ^Native_Appearance_Monitor) {
+monitor_destroy :: proc(monitor: ^Monitor) {
 	if monitor == nil { return }
 	sync.atomic_store(&monitor.active, 0)
 	if monitor.platform_data != nil {
@@ -369,5 +366,6 @@ native_appearance_monitor_destroy :: proc(monitor: ^Native_Appearance_Monitor) {
 		free(state, allocator=state.allocator)
 		monitor.platform_data = nil
 	}
-	monitor.host_waker = nil
+	monitor.wake = nil
+	monitor.wake_data = nil
 }
