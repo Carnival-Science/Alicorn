@@ -227,6 +227,24 @@ try {
             throw 'The package auditor treated VCRUNTIME140.dll as OS-owned because it existed in synthetic System32.'
         }
 
+        # Nothing links a library that the application loads while it runs.
+        $LoadedLibrary = Join-Path $TestRoot 'loaded-at-run-time.dll'
+        New-TestPeWithImports $LoadedLibrary @('VCRUNTIME140.dll')
+        $LoadingExecutable = Join-Path $TestRoot 'loads-a-library.exe'
+        New-TestPeWithImports $LoadingExecutable @('kernel32.dll')
+        $LoadedArguments = $RuntimeArguments.Clone()
+        $LoadedArguments.Executable = $LoadingExecutable
+        $LoadedArguments.OutputDirectory = Join-Path $TestRoot 'loaded-library-package'
+        $LoadedArguments.PrivateLibraryPaths = @($LoadedLibrary)
+        $Rejected = $false
+        try { & (Join-Path $PSScriptRoot 'package_app.ps1') @LoadedArguments } catch {
+            if ($_.Exception.Message -notmatch "Unresolved non-system import 'VCRUNTIME140\.dll' required by 'loaded-at-run-time\.dll'") { throw }
+            $Rejected = $true
+        }
+        if (-not $Rejected) {
+            throw 'The package auditor did not read the imports of a private DLL that the executable does not link.'
+        }
+
         $UIAutomationExecutable = Join-Path $TestRoot 'imports-uiautomationcore.exe'
         New-TestPeWithImports $UIAutomationExecutable @('uiautomationcore.dll')
         $UIAutomationMetadata = Get-Content -LiteralPath (Join-Path $RepoRoot 'examples\01_hello\package.json') -Raw | ConvertFrom-Json

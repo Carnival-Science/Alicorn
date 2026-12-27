@@ -342,6 +342,11 @@ $Pending = [Collections.Generic.Queue[string]]::new()
 $ExecutablePath = Join-Path $PackageRoot ($App.executableName + '.exe')
 $PackageArchitecture = Get-PeArchitecture $ExecutablePath
 $Pending.Enqueue($ExecutablePath)
+# An application may load a private library while it runs, so nothing it links
+# leads here. Its own imports still have to resolve on the target machine.
+foreach ($LibraryPath in $PrivateLibrarySources) {
+    $Pending.Enqueue((Join-Path $PackageRoot (Split-Path -Leaf $LibraryPath)))
+}
 while ($Pending.Count -gt 0) {
     $Image = $Pending.Dequeue()
     if (-not $SeenImages.Add($Image)) { continue }

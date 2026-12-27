@@ -79,6 +79,9 @@ A deliberate source break for applications. Read the
   application API is designed against.
 
 ### Fixed
+- **The Windows packager checks every bundled DLL.** It followed imports from the
+  executable only, so a private library loaded at run time could need a DLL that the
+  target machine does not have, such as `VCRUNTIME140.dll`, and still pass.
 - **Controls inside a reused region work.** A region whose revision had not moved was
   skipped even when a control inside it had just been clicked, so the handler never
   ran and nothing reported it. A region, and each region around it, is now described

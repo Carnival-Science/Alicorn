@@ -150,7 +150,8 @@ existing two-entry `licenses` array remains Apache/MIT.
 ## What verification checks
 
 The Windows packager reads PE import tables for the executable and recursively
-for every bundled DLL. Windows 10+ inbox DLLs and API-set imports are listed
+for every bundled DLL, including a private library that the application loads
+while it runs and nothing links. Windows 10+ inbox DLLs and API-set imports are listed
 separately; the packager uses an explicit inbox DLL list rather than treating
 any DLL installed on the build machine as an OS dependency. Other imports must
 be bundled or declared as an installer-provided runtime prerequisite. For
