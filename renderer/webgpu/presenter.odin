@@ -295,6 +295,42 @@ WebGPU_Presenter_In_Flight :: proc(presenter: ^WebGPU_Presenter) -> u64 {
 	return state.last_submitted - state.completed
 }
 
+// WebGPU_Presenter_Diagnostics snapshots the submission/retirement seam. A host
+// that reports an in-flight retirement failure includes these fields so the
+// failing operation is identifiable: the submitted serial, the completed serial
+// that gates backpressure and destroy, and whether the presenter or compositor
+// already failed. It performs no GPU work.
+WebGPU_Presenter_Diagnostics :: struct {
+	generation:            u64,
+	last_submitted:        u64,
+	completed:             u64,
+	in_flight:             u64,
+	max_frames_in_flight:  u64,
+	acked_revision:        u64,
+	frame_pending:         bool,
+	failed:                bool,
+	prepared_valid:        bool,
+	encode_pending:        bool,
+}
+
+WebGPU_Presenter_Diagnostics_Get :: proc(presenter: ^WebGPU_Presenter) -> (diagnostics: WebGPU_Presenter_Diagnostics, ok: bool) {
+	state := webgpu_presenter_state(presenter)
+	if state == nil { return }
+	diagnostics = WebGPU_Presenter_Diagnostics{
+		generation=state.generation,
+		last_submitted=state.last_submitted,
+		completed=state.completed,
+		in_flight=state.last_submitted-state.completed if state.last_submitted >= state.completed else 0,
+		max_frames_in_flight=state.max_frames_in_flight,
+		acked_revision=state.acked_revision,
+		frame_pending=state.frame_pending,
+		failed=state.failed,
+		prepared_valid=state.compositor.prepared_valid,
+		encode_pending=state.compositor.encode_pending,
+	}
+	return diagnostics, true
+}
+
 WebGPU_Presenter_Can_Encode :: proc(presenter: ^WebGPU_Presenter) -> bool {
 	state := webgpu_presenter_state(presenter)
 	return state != nil && !state.failed && !state.frame_pending &&

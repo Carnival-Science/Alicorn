@@ -360,6 +360,11 @@ function Measure-LiveGesture([string]$name, $samples, [string]$backend) {
             FrameNs = Get-TraceValue $line 'frame_ns'
             ReconfigureNs = Get-TraceValue $line 'reconfigure_ns'
             AdoptNs = Get-TraceValue $line 'adopt_ns'
+            ResizeMetricsNs = Get-TraceValue $line 'resize_metrics_ns'
+            ResizeVisibilityNs = Get-TraceValue $line 'resize_visibility_ns'
+            ResizePresenterNs = Get-TraceValue $line 'resize_presenter_ns'
+            ResizeConfigureNs = Get-TraceValue $line 'resize_configure_ns'
+            ResizeSyncChromeNs = Get-TraceValue $line 'resize_sync_chrome_ns'
             DescriptionNs = $description
             DescriptionPasses = Get-TraceValue $line 'description_passes'
             ReconcileNodes = Get-TraceValue $line 'reconcile_nodes'
@@ -640,7 +645,13 @@ try {
     $exitCode = if ($exited) { $process.ExitCode } else { -1 }
     $lines = [NativeWebGpuResizeValidation]::AllLinesSnapshot()
     $captureOverflow = [NativeWebGpuResizeValidation]::CaptureOverflow
-    Record 'bounded trace capture' ($(if ($captureOverflow) { 'FAIL' } else { 'PASS' })) "capacity=32768 overflow=$captureOverflow"
+    $tracePath = Join-Path $OutputDir "$Backend-live-resize-frames-$stamp.log"
+    $traceLines = @($lines | Where-Object {
+        $_ -like 'live_resize_frame*' -or $_ -like 'reference_live_resize_frame*' -or
+        $_.StartsWith('[alicorn-webgpu]') -or $_ -like 'webgpu_live_resize*'
+    })
+    Set-Content -LiteralPath $tracePath -Value $traceLines -Encoding UTF8
+    Record 'bounded trace capture' ($(if ($captureOverflow) { 'FAIL' } else { 'PASS' })) "capacity=32768 overflow=$captureOverflow raw=$tracePath"
 
     $fixtureLine = $lines | Where-Object { $_ -like 'live_resize_smoke*' } | Select-Object -Last 1
     if ($Mode -eq 'fixture') {

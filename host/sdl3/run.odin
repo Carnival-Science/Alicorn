@@ -33,6 +33,12 @@ SDL3_WebGPU_Run_Result :: enum {
 
 SDL3_WEBGPU_DEVICE_LOSS_POLL_INTERVAL_NS :: u64(250_000_000)
 SDL3_WEBGPU_DEVICE_REQUEST_DIAGNOSTIC_NS :: u64(5_000_000_000)
+// A slow adapter request is the first visible sign of the Windows D3D12
+// startup stall: wgpu-hal probes every DXGI adapter with D3D12CreateDevice
+// (including an unused integrated GPU) before choosing one, and under disk
+// pressure the driver DLL loads for the unused adapter can take seconds. Name
+// the pending operation early so a launch log identifies what blocked.
+SDL3_WEBGPU_ADAPTER_REQUEST_DIAGNOSTIC_NS :: u64(2_000_000_000)
 
 SDL3_WebGPU_Run_State :: struct {
 	instance: wgpu.Instance,
@@ -54,6 +60,8 @@ SDL3_WebGPU_Run_State :: struct {
 	adapter_pending: bool,
 	device_pending: bool,
 	device_request_future: wgpu.Future,
+	adapter_request_started_ns: u64,
+	adapter_request_slow_reported: bool,
 	device_request_started_ns: u64,
 	device_request_slow_reported: bool,
 	device_lost_callback_pending: bool,
@@ -224,6 +232,8 @@ sdl3_webgpu_run_request_adapter_attempt :: proc(state: ^SDL3_WebGPU_Run_State) {
 	state.adapter_complete = false
 	state.device_complete = false
 	state.adapter_pending = true
+	state.adapter_request_started_ns = u64(sdl3.GetTicksNS())
+	state.adapter_request_slow_reported = false
 	if state.startup_adapter_request_ns == 0 {
 		state.startup_adapter_request_ns = sdl3_webgpu_startup_elapsed_ns(state)
 	}
@@ -894,7 +904,7 @@ sdl3_webgpu_run :: proc(
 	defer {
 		if timing_report {
 			fmt.printf(
-				"[alicorn-webgpu-startup] startup_origin_unix_ns=%d sdl_init_ns=%d window_create_ns=%d instance_create_ns=%d surface_create_ns=%d adapter_request_ns=%d adapter_ready_ns=%d device_request_ns=%d device_ready_ns=%d adapter_details_ns=%d application_init_ns=%d window_shown_ns=%d first_present_ns=%d first_input_ready_ns=%d first_interactive_ns=%d\n",
+				"[alicorn-webgpu-startup] startup_origin_unix_ns=%d sdl_init_ns=%d window_create_ns=%d instance_create_ns=%d surface_create_ns=%d adapter_request_ns=%d adapter_ready_ns=%d adapter_enumeration_ns=%d device_request_ns=%d device_ready_ns=%d device_creation_ns=%d adapter_details_ns=%d application_init_ns=%d window_shown_ns=%d first_present_ns=%d first_input_ready_ns=%d first_interactive_ns=%d\n",
 				state.startup_origin_unix_ns,
 				state.startup_sdl_init_ns,
 				state.startup_window_create_ns,
@@ -902,8 +912,10 @@ sdl3_webgpu_run :: proc(
 				state.startup_surface_create_ns,
 				state.startup_adapter_request_ns,
 				state.startup_adapter_ready_ns,
+				state.startup_adapter_ready_ns-state.startup_adapter_request_ns if state.startup_adapter_ready_ns >= state.startup_adapter_request_ns else 0,
 				state.startup_device_request_ns,
 				state.startup_device_ready_ns,
+				state.startup_device_ready_ns-state.startup_device_request_ns if state.startup_device_ready_ns >= state.startup_device_request_ns else 0,
 				state.startup_adapter_details_ns,
 				state.startup_application_init_ns,
 				state.startup_window_shown_ns,
@@ -965,6 +977,15 @@ sdl3_webgpu_run :: proc(
 			continue
 		}
 		if state.device != nil { _ = wgpu.DevicePoll(state.device, false) }
+		if state.adapter_pending && !state.adapter_request_slow_reported {
+			elapsed_ns := u64(sdl3.GetTicksNS()) - state.adapter_request_started_ns
+			if elapsed_ns >= SDL3_WEBGPU_ADAPTER_REQUEST_DIAGNOSTIC_NS {
+				fmt.printf("[alicorn-webgpu] adapter request still pending elapsed_ms=%d backend=%v; D3D12 probes every DXGI adapter with D3D12CreateDevice before selecting one\n",
+					elapsed_ns / 1_000_000,
+					state.backend_candidates[state.backend_candidate_index] if state.backend_candidate_count > 0 else wgpu.BackendType.Undefined)
+				state.adapter_request_slow_reported = true
+			}
+		}
 		if state.device_pending && !state.device_request_slow_reported {
 			elapsed_ns := u64(sdl3.GetTicksNS()) - state.device_request_started_ns
 			if elapsed_ns >= SDL3_WEBGPU_DEVICE_REQUEST_DIAGNOSTIC_NS {

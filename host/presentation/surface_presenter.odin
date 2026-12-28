@@ -648,6 +648,46 @@ hosted_surface_presenter_has_in_flight :: proc(presenter: ^Hosted_Surface_Presen
 	return state != nil && webgpu_renderer.WebGPU_Presenter_In_Flight(&state.renderer) > 0
 }
 
+// Hosted_Surface_Presenter_Diagnostics snapshots the complete submission ->
+// completion -> retirement chain for failure reports. in_flight counts
+// submissions the renderer has not retired; pending_completions counts
+// QueueOnSubmittedWorkDone callbacks that have not arrived yet. A timeout is
+// therefore attributable: pending callbacks still queued (poll/event loop not
+// delivering), a failed completion (renderer/compositor rejected retirement) or
+// device loss (fence retirement abandoned). It performs no GPU work.
+Hosted_Surface_Presenter_Diagnostics :: struct {
+	presenter:           webgpu_renderer.WebGPU_Presenter_Diagnostics,
+	pending_completions: u64,
+	completion_failed:   bool,
+	presentation_failed: bool,
+	device_lost:         bool,
+	visible:             bool,
+	drawable:            bool,
+	configure_count:     u64,
+	configure_last_ns:   u64,
+}
+
+hosted_surface_presenter_diagnostics :: proc(
+	presenter: ^Hosted_Surface_Presenter,
+) -> (diagnostics: Hosted_Surface_Presenter_Diagnostics, ok: bool) {
+	state := hosted_surface_state(presenter)
+	if state == nil { return }
+	presenter_diagnostics, presenter_ok := webgpu_renderer.WebGPU_Presenter_Diagnostics_Get(&state.renderer)
+	if !presenter_ok { return }
+	diagnostics = Hosted_Surface_Presenter_Diagnostics{
+		presenter=presenter_diagnostics,
+		pending_completions=state.pending_completions,
+		completion_failed=state.completion_failed,
+		presentation_failed=state.presentation_failed,
+		device_lost=state.device_lost,
+		visible=state.visible,
+		drawable=state.drawable,
+		configure_count=state.configure_count,
+		configure_last_ns=state.configure_last_ns,
+	}
+	return diagnostics, true
+}
+
 // hosted_surface_presenter_poll is platform-defined in surface_present_native.odin
 // and surface_present_web.odin: wgpu-native exposes DevicePoll, while browser
 // WebGPU delivers completion through the event loop instead.

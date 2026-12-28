@@ -124,11 +124,29 @@ SDL3_WebGPU_Application :: struct {
 	bindings: alicorn.Binding_Table,
 	rebind_pending: bool,
 	diagnostics: ^SDL3_Diagnostics,
+	// Last resize adoption attribution. resize_total_ns is the whole
+	// sdl3_webgpu_application_resize call; the parts split window measurement,
+	// visibility reconciliation, presenter resize/configure and chrome sync so a
+	// live-resize outlier can be assigned to a stage instead of the aggregate
+	// adopt_ns. Read-only instrumentation for the per-frame trace seam.
+	resize_total_ns:          u64,
+	resize_metrics_ns:        u64,
+	resize_visibility_ns:     u64,
+	resize_presenter_ns:      u64,
+	resize_configure_ns:      u64,
+	resize_sync_chrome_ns:    u64,
 }
 
 @(private)
 sdl3_webgpu_application_now :: proc(_data: rawptr) -> u64 {
 	return u64(sdl3.GetTicksNS())
+}
+
+@(private)
+sdl3_webgpu_application_elapsed_since :: proc(start: time.Tick) -> u64 {
+	ns := time.duration_nanoseconds(time.tick_diff(start, time.tick_now()))
+	if ns <= 0 { return 0 }
+	return u64(ns)
 }
 
 @(private)
@@ -736,6 +754,9 @@ sdl3_webgpu_application_apply_metrics :: proc(
 		application.last_logical_width, application.last_logical_height = logical_width, logical_height
 		application.last_pixel_width, application.last_pixel_height = pixel_width, pixel_height
 	}
+	application.resize_presenter_ns = 0
+	application.resize_configure_ns = 0
+	application.resize_sync_chrome_ns = 0
 	if application.presenter.state == nil || application.presenter_device_lost {
 		if alicorn.hosted_runtime_resize(
 			&application.hosted, logical_width, logical_height, pixel_width, pixel_height, scale,
@@ -747,34 +768,56 @@ sdl3_webgpu_application_apply_metrics :: proc(
 		if alicorn.hosted_runtime_set_renderable(&application.hosted, renderable) != .Ok {
 			return .Invalid_Input
 		}
-		if sync_chrome { sdl3_webgpu_application_sync_chrome(application) }
+		if sync_chrome {
+			sync_start := time.tick_now()
+			sdl3_webgpu_application_sync_chrome(application)
+			application.resize_sync_chrome_ns = sdl3_webgpu_application_elapsed_since(sync_start)
+		}
 		if renderable { return .Ok }
 		return .Suspended
 	}
+	configure_before: u64
+	if stats, stats_ok := presentation_host.hosted_surface_presenter_configuration_stats(&application.presenter); stats_ok {
+		configure_before = stats.total_ns
+	}
+	presenter_start := time.tick_now()
 	result := presentation_host.hosted_surface_presenter_resize(
 		&application.presenter, logical_width, logical_height, pixel_width, pixel_height, scale,
 	)
+	application.resize_presenter_ns = sdl3_webgpu_application_elapsed_since(presenter_start)
+	if stats, stats_ok := presentation_host.hosted_surface_presenter_configuration_stats(&application.presenter); stats_ok {
+		application.resize_configure_ns = stats.total_ns-configure_before
+	}
 	if sync_chrome && (result == .Ok || result == .Suspended) {
+		sync_start := time.tick_now()
 		sdl3_webgpu_application_sync_chrome(application)
+		application.resize_sync_chrome_ns = sdl3_webgpu_application_elapsed_since(sync_start)
 	}
 	return result
 }
 
 sdl3_webgpu_application_resize :: proc(application: ^SDL3_WebGPU_Application) -> presentation_host.Hosted_Surface_Result {
 	if application == nil || !application.initialized { return .Invalid_Input }
+	total_start := time.tick_now()
+	metrics_start := time.tick_now()
 	lw, lh, pw, ph, ok := sdl3_webgpu_application_window_metrics(application.window)
 	if !ok { return .Invalid_Input }
 	pixel_density, display_scale := sdl3_webgpu_application_window_scales(application.window, lw, pw)
+	application.resize_metrics_ns = sdl3_webgpu_application_elapsed_since(metrics_start)
 	// Adopt the window's current availability before the presenter re-applies it.
 	// A resize is itself proof that the window is interactive again: macOS
 	// reports exposure rather than restore for a window that re-enters the
 	// visible set, so without this a latched "hidden" would keep every drag
 	// black even though the window is being resized.
+	visibility_start := time.tick_now()
 	_, visibility_ok := sdl3_webgpu_application_reconcile_visibility(application)
+	application.resize_visibility_ns = sdl3_webgpu_application_elapsed_since(visibility_start)
 	if !visibility_ok { return .Invalid_Input }
-	return sdl3_webgpu_application_apply_metrics(
+	result := sdl3_webgpu_application_apply_metrics(
 		application, lw, lh, pw, ph, pixel_density, display_scale,
 	)
+	application.resize_total_ns = sdl3_webgpu_application_elapsed_since(total_start)
+	return result
 }
 
 sdl3_webgpu_application_set_visible :: proc(

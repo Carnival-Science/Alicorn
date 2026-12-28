@@ -28,6 +28,14 @@ import "vendor:sdl3"
 // desktop compositor had to hold; the scripted harness reports both this and the
 // two-frame class separately.
 LIVE_RESIZE_FRAME_BUDGET_NS :: u64(16_666_667)
+// Duplicate live-frame coalescing window. A modal resize produces several
+// triggers for the same geometry (the SDL geometry event, the compositor
+// exposure it causes, and the 17 ms move timer). Presenting each one pushes
+// back-to-back frames into the D3D12 present queue; the next swapchain
+// reconfigure then blocks in DXGI/DWM waiting for those presents to retire
+// (observed as a 33-49 ms geometry-to-present tail). Skip a same-geometry
+// follow-up inside this window; a geometry change always presents.
+LIVE_RESIZE_COALESCE_WINDOW_NS :: u64(12_000_000)
 
 SDL3_WebGPU_Live_Resize :: struct {
 	core: live_resize.Core,
@@ -235,13 +243,20 @@ sdl3_webgpu_live_resize_render :: proc(
 		return
 	}
 	frame_start_ns := u64(sdl3.GetTicksNS())
+	geometry_changed := sdl3_webgpu_live_resize_geometry_changed(live, application)
+	if !geometry_changed && live.last_present_ns != 0 &&
+	   frame_start_ns >= live.last_present_ns &&
+	   frame_start_ns-live.last_present_ns < LIVE_RESIZE_COALESCE_WINDOW_NS &&
+	   live_resize.live_resize_slot_move_active(&live.core, slot) {
+		live.idle_ticks += 1
+		return
+	}
 	// A live frame may be the only wgpu API traffic while the modal loop owns the
 	// thread, so poll explicitly: submission completions retire here instead of
 	// waiting for the next ordinary host turn.
 	poll_start_ns := u64(sdl3.GetTicksNS())
 	presentation_host.hosted_surface_presenter_poll(&application.presenter)
 	poll_ns := u64(sdl3.GetTicksNS()) - poll_start_ns
-	geometry_changed := sdl3_webgpu_live_resize_geometry_changed(live, application)
 	reconfigured := false
 	adopt_ns: u64
 	if geometry_changed {
@@ -296,11 +311,14 @@ sdl3_webgpu_live_resize_render :: proc(
 		renderer_stats, _ := presentation_host.hosted_surface_presenter_renderer_stats(&application.presenter)
 		timing := step.timing
 		fmt.printf(
-			"live_resize_frame slot=%v cause=%v t_ns=%d presented_ns=%d interval_ns=%d geometry_to_present_ns=%d logical=%dx%d pixels=%dx%d geometry=%v reconfigured=%v reconfigure_ns=%d adopt_ns=%d configure_total=%d description_ns=%d description_passes=%d reconcile_nodes=%d layout_nodes=%d paint_nodes=%d pre_present_ns=%d runtime_step_ns=%d acquire_ns=%d encode_ns=%d submit_ns=%d present_ns=%d step_to_present_ns=%d post_present_ns=%d poll_ns=%d frame_ns=%d solid_mesh_rebuilds=%d text_mesh_rebuilds=%d surface_mesh_rebuilds=%d\n",
+			"live_resize_frame slot=%v cause=%v t_ns=%d presented_ns=%d interval_ns=%d geometry_to_present_ns=%d logical=%dx%d pixels=%dx%d geometry=%v reconfigured=%v reconfigure_ns=%d adopt_ns=%d resize_metrics_ns=%d resize_visibility_ns=%d resize_presenter_ns=%d resize_configure_ns=%d resize_sync_chrome_ns=%d configure_total=%d description_ns=%d description_passes=%d reconcile_nodes=%d layout_nodes=%d paint_nodes=%d pre_present_ns=%d runtime_step_ns=%d acquire_ns=%d encode_ns=%d submit_ns=%d present_ns=%d step_to_present_ns=%d post_present_ns=%d poll_ns=%d frame_ns=%d solid_mesh_rebuilds=%d text_mesh_rebuilds=%d surface_mesh_rebuilds=%d\n",
 			slot, cause, now_ns, presented_ns, interval_ns, geometry_to_present_ns,
 			application.last_logical_width, application.last_logical_height,
 			application.last_pixel_width, application.last_pixel_height,
-			geometry_changed, reconfigured, timing.surface_reconfigure_ns, adopt_ns, configures,
+			geometry_changed, reconfigured, timing.surface_reconfigure_ns, adopt_ns,
+			application.resize_metrics_ns, application.resize_visibility_ns,
+			application.resize_presenter_ns, application.resize_configure_ns,
+			application.resize_sync_chrome_ns, configures.configures,
 			timing.description_ns, timing.description_passes,
 			timing.reconcile_nodes_visited, timing.layout_nodes_visited, timing.paint_nodes_visited,
 			timing.pre_present_ns, timing.runtime_step_ns, timing.surface_acquire_ns,

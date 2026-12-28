@@ -24,6 +24,38 @@ test_webgpu_presenter_submission_tokens_are_generation_and_serial_scoped :: proc
 }
 
 @(test)
+test_webgpu_presenter_diagnostics_expose_the_retirement_seam :: proc(t: ^testing.T) {
+	_, missing_ok := WebGPU_Presenter_Diagnostics_Get(nil)
+	testing.expect(t, !missing_ok, "an absent presenter has no diagnostics")
+
+	state := webgpu_presenter_internal_state{
+		generation=9,
+		last_submitted=5,
+		completed=3,
+		max_frames_in_flight=3,
+		acked_revision=4,
+		frame_pending=true,
+		failed=false,
+	}
+	state.compositor.prepared_valid = true
+	presenter := WebGPU_Presenter{state=rawptr(&state)}
+	diagnostics, ok := WebGPU_Presenter_Diagnostics_Get(&presenter)
+	testing.expect(t, ok, "an initialized presenter reports diagnostics")
+	testing.expect_value(t, diagnostics.generation, u64(9))
+	testing.expect_value(t, diagnostics.last_submitted, u64(5))
+	testing.expect_value(t, diagnostics.completed, u64(3))
+	testing.expect_value(t, diagnostics.in_flight, u64(2))
+	testing.expect_value(t, diagnostics.max_frames_in_flight, u64(3))
+	testing.expect_value(t, diagnostics.acked_revision, u64(4))
+	testing.expect(t, diagnostics.frame_pending, "a pending frame is reported")
+	testing.expect(t, diagnostics.prepared_valid, "compositor preparation state is reported")
+	testing.expect(t, !diagnostics.failed, "a healthy presenter is not failed")
+	state.completed = 5
+	diagnostics, ok = WebGPU_Presenter_Diagnostics_Get(&presenter)
+	testing.expect(t, ok && diagnostics.in_flight == 0, "completed submissions clear the in-flight count")
+}
+
+@(test)
 test_webgpu_presenter_output_id_accepts_legacy_or_complete_runtime_identity :: proc(t: ^testing.T) {
 	testing.expect(t,
 		webgpu_presenter_output_id_is_well_formed({}),
