@@ -79,6 +79,14 @@ A deliberate source break for applications. Read the
   application API is designed against.
 
 ### Fixed
+- **`--capture-after` captures an idle window.** The SDL_GPU host did not wait for
+  the deadline, so an untouched window captured only when something else woke it,
+  if at all. It now wakes once for the deadline, without drawing a frame or
+  polling. The WebGPU host, which caught the deadline only on its periodic
+  device-loss check and could be up to 250 ms late, waits for it too. This
+  includes the default 2 s capture of `--diagnostics`, and adds
+  `wait_deadline_capture_after` to the SDL_GPU exit summary.
+  `tools/validate_capture_after.ps1` checks both hosts on real windows.
 - **A tab on a draggable title bar can be dragged on macOS.** On the WebGPU host a
   region declared `.Interactive` inside a `.Window_Drag` one moved the whole window:
   AppKit decides from the last hover, and the hover looked only at the drag region.

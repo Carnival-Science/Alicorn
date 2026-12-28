@@ -523,8 +523,15 @@ actual AT traversal; the runtime test alone does not establish that behavior.
 ```
 
 Use `--capture-after=0` for a static startup capture, or press `F12` during an
-interactive run. A settled event-driven app sleeps rather than waking solely
-for the automatic capture timer.
+interactive run. With diagnostics enabled the host writes one automatic capture
+`--capture-after` seconds after launch (2 by default). An idle window wakes once
+for that deadline and then sleeps again; no frame is drawn for it. If nothing has
+been presented by then, the first frame presented is captured. Closing the window
+earlier writes no automatic capture. No other wake, such as
+`--idle-validation-seconds`, is needed.
+
+`tools/validate_capture_after.ps1` checks this on real windows on both native
+hosts, for idle, drawing and early-closed runs, and runs in the Windows CI job.
 
 The native window supports `F10` to toggle the host-owned runtime HUD, `F11` to
 toggle retained bounds, and `F12` for a diagnostic capture (including repeated

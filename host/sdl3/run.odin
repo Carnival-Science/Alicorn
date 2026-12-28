@@ -11,6 +11,7 @@ import "core:strings"
 import "core:time"
 import "base:runtime"
 import alicorn "alicorn:runtime"
+import diag "alicorn:host/diagnostics"
 import presentation_host "alicorn:host/presentation"
 import host_menus "alicorn:host/menus"
 import host_stale_check "alicorn:host/stale_check"
@@ -1482,6 +1483,12 @@ sdl3_webgpu_run :: proc(
 			remaining := u64(0) if deadline <= now_ns else deadline-now_ns
 			slow_timeout := int(min(u64(1000), (remaining+999_999)/1_000_000))
 			if timeout_ms < 0 || slow_timeout < timeout_ms { timeout_ms = slow_timeout }
+		}
+		// --capture-after: not left to the device-loss poll below, which wakes
+		// an idle host for another reason.
+		if remaining_ns, pending := diag.capture_automatic_wake(&diagnostics.options, diagnostics.started); pending {
+			capture_timeout := int(min(u64(0x7fff_ffff), (remaining_ns+999_999)/1_000_000))
+			if timeout_ms < 0 || capture_timeout < timeout_ms { timeout_ms = capture_timeout }
 		}
 		if smoke && smoke_hold_ns > 0 && last_present_ns != 0 && now_ns >= last_present_ns {
 			remaining := smoke_hold_ns-(now_ns-last_present_ns)

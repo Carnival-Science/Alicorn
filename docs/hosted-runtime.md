@@ -937,7 +937,9 @@ visible HUD does not allocate per frame.
 Capture flags mirror the reference host: `--diagnostics` enables captures and
 breadcrumbs, `--capture-after=SECONDS` enables an automatic capture,
 `--capture-dir=PATH` selects the output root (and enables breadcrumbs), and
-`--debug-bounds` starts with bounds inspection visible. Without
+`--debug-bounds` starts with bounds inspection visible. Both hosts include the
+automatic capture deadline in their event wait, so an idle window captures on
+time without being redrawn. Without
 `--capture-dir`, captures use SDL's preference path for `Alicorn / Alicorn
 Diagnostics`. A bundle contains `diagnostics.json`, `inspector.txt`,
 `timeline.json`, `screenshot.ppm`, and `windows.json`.

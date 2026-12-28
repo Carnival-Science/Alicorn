@@ -456,12 +456,13 @@ Native_Event_Wait_Deadline_Source :: enum {
 	Smoke_Exit,
 	Validation_Exit,
 	// Appended so the earlier values keep their numbers; the loop's telemetry
-	// summary does not report these two.
+	// summary does not report the two caret sources.
 	Caret_Blink,
 	Child_Caret_Blink,
+	Capture_After,
 }
 
-NATIVE_EVENT_WAIT_DEADLINE_SOURCE_COUNT :: 20
+NATIVE_EVENT_WAIT_DEADLINE_SOURCE_COUNT :: len(Native_Event_Wait_Deadline_Source)
 
 // SDL event waits use a negative timeout for an indefinite wait. Merge a new
 // nonnegative deadline without accidentally replacing an earlier retry/tick.

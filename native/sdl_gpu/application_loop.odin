@@ -429,6 +429,14 @@ run_application_loop :: proc(
 					wait_timeout_ms, hud_timeout_ms, wait_timeout_source_output, .Devtools_Hud,
 				))
 			}
+			// Before the smoke and validation deadlines, which quit when the wait
+			// they shortened times out.
+			if remaining_ns, pending := diag.capture_automatic_wake(&diagnostics, start); pending {
+				capture_timeout_ms := sdl3.Sint32(scheduled_wake_timeout_ms(current_ns+remaining_ns, current_ns))
+				wait_timeout_ms = sdl3.Sint32(native_event_wait_timeout_min(
+					wait_timeout_ms, capture_timeout_ms, wait_timeout_source_output, .Capture_After,
+				))
+			}
 			if child := secondary_windows.child; child != nil && child.active {
 				if !child.presentation_suspended && native_motion_window_renderable_for_window(child.window, sdl3.GetWindowFlags(child.window)) {
 					if motion_deadline, found := native_motion_scheduler_next_deadline(&child.motion_scheduler); found {
@@ -1461,6 +1469,7 @@ run_application_loop :: proc(
 		"wait_deadline_child_notice", event_wait_deadline_sources[int(Native_Event_Wait_Deadline_Source.Child_Notice)],
 		"wait_deadline_smoke_exit", event_wait_deadline_sources[int(Native_Event_Wait_Deadline_Source.Smoke_Exit)],
 		"wait_deadline_validation_exit", event_wait_deadline_sources[int(Native_Event_Wait_Deadline_Source.Validation_Exit)],
+		"wait_deadline_capture_after", event_wait_deadline_sources[int(Native_Event_Wait_Deadline_Source.Capture_After)],
 		"application_wake_events", wake_events,
 		"native_host_wake_events", timing.native_host_wake_events,
 		"native_chrome_encode_ns", timing.native_chrome_encode_ns,

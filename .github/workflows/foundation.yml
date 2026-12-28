@@ -39,6 +39,20 @@ jobs:
           path: out/captures
           if-no-files-found: warn
           retention-days: 14
+      - name: Check --capture-after on idle and drawing windows
+        shell: pwsh
+        run: ./tools/validate_capture_after.ps1 -Odin odin
+      - name: Upload --capture-after logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: capture-after-windows
+          path: |
+            out/capture-after/**/*.log
+            out/capture-after/**/diagnostics.json
+            out/capture-after/**/events.jsonl
+          if-no-files-found: warn
+          retention-days: 14
       - name: Validate source-over blending through Direct3D 12 readback
         shell: pwsh
         run: ./tools/validate_blending.ps1 -Odin odin

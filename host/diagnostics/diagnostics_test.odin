@@ -156,6 +156,30 @@ test_capture_failure_consumes_request_and_latches_automatic :: proc(t: ^testing.
 }
 
 @(test)
+test_capture_automatic_wake_reports_the_deadline_once :: proc(t: ^testing.T) {
+	started := time.now()
+	off := Options{capture_after_ns=1}
+	_, pending := capture_automatic_wake(&off, started)
+	testing.expect(t, !pending, "disabled diagnostics owe no wake")
+
+	later := Options{enabled=true, capture_after_ns=60_000_000_000}
+	remaining, waiting := capture_automatic_wake(&later, started)
+	testing.expect(t, waiting && remaining > 0 && remaining <= 60_000_000_000, "the host waits out what is left")
+	_, waiting = capture_automatic_wake(&later, started)
+	testing.expect(t, waiting, "a wake before the deadline keeps the deadline")
+	later.automatic_capture_done = true
+	_, waiting = capture_automatic_wake(&later, started)
+	testing.expect(t, !waiting, "a written capture owes no wake")
+
+	due := Options{enabled=true}
+	remaining, pending = capture_automatic_wake(&due, started)
+	testing.expect(t, pending && remaining == 0, "a due capture asks for one zero wait")
+	_, pending = capture_automatic_wake(&due, started)
+	testing.expect(t, !pending, "asking again would spin a host that cannot capture yet")
+	testing.expect(t, capture_is_due(&due, started, false), "the capture stays due until a turn writes it")
+}
+
+@(test)
 test_parse_options_matches_reference_flags :: proc(t: ^testing.T) {
 	args := [4]string{
 		"alicorn", "--diagnostics", "--capture-after=3", "--capture-dir=C:\\tmp\\captures",

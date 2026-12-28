@@ -21,6 +21,8 @@ Options :: struct {
 	capture_after_ns:    u64,
 	capture_dir:         string,
 	automatic_capture_done: bool,
+	// Set once capture_automatic_wake has told the host the capture is due.
+	automatic_wake_reported: bool,
 	capture_sequence:    u64,
 	last_capture_dir:    string,
 	// default_capture_root resolves the platform's preferred writable
@@ -254,6 +256,23 @@ capture_dir_override :: proc(args: []string, default_dir: string) -> (directory:
 capture_automatic_due :: proc(options: ^Options, started: time.Time) -> bool {
 	return options != nil && options.enabled && !options.automatic_capture_done &&
 		time.duration_nanoseconds(time.since(started)) >= i64(options.capture_after_ns)
+}
+
+// capture_automatic_wake is how long a host may wait for events before the
+// automatic capture is due. A host merges it into its event wait, because an idle
+// window has nothing else to wake it. pending is false when no wake is owed:
+// diagnostics are off, the capture was written or failed, or a zero wait was
+// already reported. Reporting that once keeps a host from spinning while the
+// capture cannot be written yet because nothing has been presented; the host
+// tries the capture on every later turn, so the turn that presents writes it.
+capture_automatic_wake :: proc(options: ^Options, started: time.Time) -> (remaining_ns: u64, pending: bool) {
+	if options == nil || !options.enabled || options.automatic_capture_done || options.automatic_wake_reported {
+		return 0, false
+	}
+	remaining := i64(options.capture_after_ns)-time.duration_nanoseconds(time.since(started))
+	if remaining > 0 { return u64(remaining), true }
+	options.automatic_wake_reported = true
+	return 0, true
 }
 
 capture_is_due :: proc(options: ^Options, started: time.Time, failure: bool) -> bool {
