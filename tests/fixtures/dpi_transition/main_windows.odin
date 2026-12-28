@@ -84,6 +84,19 @@ Transition_Host :: struct {
 
 state: Transition_Host
 
+// Poll-retirement accounting for the fixture's diagnostic line. The old
+// timeout counted poll iterations as if each took one millisecond; on D3D12 a
+// cold first submission under GPU contention can outlast that much shorter
+// wall-clock window. Report the real elapsed time and iteration count.
+Poll_Stats :: struct {
+	calls:         u64,
+	iterations:    u64,
+	max_iterations: u64,
+	max_elapsed_ns: u64,
+	timeouts:      u64,
+}
+poll_stats: Poll_Stats
+
 Transition_Graphics :: struct {
 	description_built: bool,
 	render_required:   bool,
@@ -324,18 +337,71 @@ transition_window_open :: proc(
 	return true
 }
 
+transition_print_diagnostics :: proc(entry: ^Transition_Window, operation: string) {
+	diagnostics, ok := presentation_host.hosted_surface_presenter_diagnostics(&entry.application.presenter)
+	if !ok {
+		fmt.eprintf("dpi_transition: %s presenter diagnostics unavailable\n", operation)
+		return
+	}
+	p := diagnostics.presenter
+	fmt.eprintf(
+		"dpi_transition: %s presenter generation=%d in_flight=%d last_submitted=%d completed=%d pending_completions=%d max_frames_in_flight=%d frame_pending=%v failed=%v prepared_valid=%v encode_pending=%v completion_failed=%v presentation_failed=%v device_lost=%v visible=%v drawable=%v configure_count=%d configure_last_ns=%d\n",
+		operation, p.generation, p.in_flight, p.last_submitted, p.completed,
+		diagnostics.pending_completions, p.max_frames_in_flight,
+		p.frame_pending, p.failed, p.prepared_valid, p.encode_pending,
+		diagnostics.completion_failed, diagnostics.presentation_failed,
+		diagnostics.device_lost, diagnostics.visible, diagnostics.drawable,
+		diagnostics.configure_count, diagnostics.configure_last_ns,
+	)
+}
+
+// transition_poll_completions retires submitted frames with a wall-clock
+// deadline. The loop polls without blocking so a lost device or rejected
+// completion cannot hang the fixture, and sleeps 1 ms per pass so the timeout
+// is real time rather than a poll-iteration count. Callback delivery requires
+// both DevicePoll and InstanceProcessEvents on wgpu-native.
 transition_poll_completions :: proc(entry: ^Transition_Window, deadline_ns: u64 = 2_000_000_000) -> bool {
-	nodes := u64(0)
+	start := time.tick_now()
+	iterations := u64(0)
+	poll_stats.calls += 1
 	for {
-		if !host.sdl3_webgpu_application_has_in_flight(&entry.application) { return true }
+		if !host.sdl3_webgpu_application_has_in_flight(&entry.application) {
+			elapsed := u64(time.duration_nanoseconds(time.tick_diff(start, time.tick_now())))
+			poll_stats.iterations += iterations
+			if iterations > poll_stats.max_iterations { poll_stats.max_iterations = iterations }
+			if elapsed > poll_stats.max_elapsed_ns { poll_stats.max_elapsed_ns = elapsed }
+			return true
+		}
+		if diagnostics, ok := presentation_host.hosted_surface_presenter_diagnostics(&entry.application.presenter); ok {
+			if diagnostics.presenter.failed || diagnostics.completion_failed ||
+			   diagnostics.presentation_failed || diagnostics.device_lost {
+				fmt.eprintf(
+					"dpi_transition: in-flight presentation retirement failed before completion (operation=poll_completions iterations=%d)\n",
+					iterations,
+				)
+				transition_print_diagnostics(entry, "poll_completions")
+				poll_stats.timeouts += 1
+				return false
+			}
+		}
 		presentation_host.hosted_surface_presenter_poll(&entry.application.presenter)
 		_ = wgpu.DevicePoll(state.device, false)
 		wgpu.InstanceProcessEvents(state.instance)
-		nodes += 1
-		if nodes*1_000_000 > deadline_ns {
-			fmt.eprintln("dpi_transition: in-flight presentation retirement timed out")
+		iterations += 1
+		elapsed := u64(time.duration_nanoseconds(time.tick_diff(start, time.tick_now())))
+		if elapsed >= deadline_ns {
+			poll_stats.iterations += iterations
+			if iterations > poll_stats.max_iterations { poll_stats.max_iterations = iterations }
+			if elapsed > poll_stats.max_elapsed_ns { poll_stats.max_elapsed_ns = elapsed }
+			poll_stats.timeouts += 1
+			fmt.eprintf(
+				"dpi_transition: in-flight presentation retirement timed out (operation=poll_completions elapsed_ns=%d deadline_ns=%d iterations=%d)\n",
+				elapsed, deadline_ns, iterations,
+			)
+			transition_print_diagnostics(entry, "poll_completions")
 			return false
 		}
+		time.sleep(time.Millisecond)
 	}
 }
 
@@ -360,9 +426,14 @@ transition_step :: proc(entry: ^Transition_Window, now_ns: u64) -> Transition_Gr
 			return {presentation=step.presentation}
 		}
 		if time.duration_nanoseconds(time.tick_diff(deadline, time.tick_now())) > 2_000_000_000 {
-			fmt.eprintln("dpi_transition: presentation retry timed out")
+			fmt.eprintf(
+				"dpi_transition: presentation retry timed out (operation=step presentation=%v)\n",
+				step.presentation,
+			)
+			transition_print_diagnostics(entry, "step")
 			return {presentation=.Retry_Later}
 		}
+		time.sleep(time.Millisecond)
 	}
 }
 
@@ -715,15 +786,25 @@ main :: proc() {
 		os.exit(1)
 	}
 	defer {
+		secondary_destroyed := false
 		for _ in 0..<200 {
-			if host.sdl3_webgpu_application_destroy(&secondary.application) { break }
+			if host.sdl3_webgpu_application_destroy(&secondary.application) { secondary_destroyed = true; break }
 			presentation_host.hosted_surface_presenter_poll(&secondary.application.presenter)
 			_ = wgpu.DevicePoll(state.device, true)
 		}
+		primary_destroyed := false
 		for _ in 0..<200 {
-			if host.sdl3_webgpu_application_destroy(&primary.application) { break }
+			if host.sdl3_webgpu_application_destroy(&primary.application) { primary_destroyed = true; break }
 			presentation_host.hosted_surface_presenter_poll(&primary.application.presenter)
 			_ = wgpu.DevicePoll(state.device, true)
+		}
+		if !primary_destroyed {
+			fmt.eprintln("dpi_transition: primary presenter teardown did not retire (operation=destroy)")
+			transition_print_diagnostics(&primary, "destroy")
+		}
+		if !secondary_destroyed {
+			fmt.eprintln("dpi_transition: secondary presenter teardown did not retire (operation=destroy)")
+			transition_print_diagnostics(&secondary, "destroy")
 		}
 		wgpu.SurfaceRelease(secondary.surface)
 		wgpu.SurfaceRelease(primary.surface)
@@ -920,5 +1001,10 @@ main :: proc() {
 		fmt.println("dpi_transition FAIL")
 		os.exit(1)
 	}
+	fmt.printf(
+		"dpi_transition poll_retire calls=%d iterations=%d max_iterations=%d max_elapsed_ns=%d timeouts=%d\n",
+		poll_stats.calls, poll_stats.iterations, poll_stats.max_iterations,
+		poll_stats.max_elapsed_ns, poll_stats.timeouts,
+	)
 	fmt.println("dpi_transition PASS")
 }

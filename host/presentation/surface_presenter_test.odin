@@ -49,6 +49,8 @@ test_hosted_surface_presenter_rejects_uninitialized_operations :: proc(t: ^testi
 	testing.expect(t, hosted_surface_presenter_request_repaint(&presenter) == .Invalid_Input)
 	_, _, _, visibility_ok := hosted_surface_presenter_visibility(&presenter)
 	testing.expect(t, !visibility_ok)
+	_, diagnostics_ok := hosted_surface_presenter_diagnostics(&presenter)
+	testing.expect(t, !diagnostics_ok, "an uninitialized presenter has no retirement diagnostics")
 	testing.expect(t, hosted_surface_presenter_destroy(&presenter))
 }
 
