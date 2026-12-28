@@ -1,36 +1,39 @@
 # wgpu-native memory hints (issue #292)
 
-Measured 2026-12-23. The question: how much memory does Scratchpad save if
+Measured 2026-12-23 in Scratchpad and 2026-12-28 under stress. The question: how much memory does Scratchpad save if
 wgpu-native creates its device with `MemoryHints::MemoryUsage`, and what does it
 cost in speed?
 
 ## Decision
 
-**Adopt with conditions.** Private memory falls by about 180 MiB, 34% of
-Scratchpad's total after typing in a 1.4 MB file, and dedicated GPU memory by
-120 MiB on D3D12 and about 180 MiB on Vulkan. No meaningful speed cost showed in
-startup, typing, scrolling or resizing.
+**Adopt `MemoryUsage` as the native default, from an official wgpu-native
+release that contains it, and not before.** The stress runs found no crash,
+error or failed recovery that the default hint does not also have. In every
+short scene except rapid turnover of large images, peak private memory is about
+100 to 180 MiB lower, and frame times stay within the spread between runs.
 
-Nothing has been adopted yet, and the library Alicorn ships is unchanged.
-Before it is:
+The exception is a real cost. A scene that replaces five images of up to
+3000×3000 every four frames has a P95 frame interval of about 104 ms instead of
+20 on Vulkan with the RTX 2080 SUPER, and 29 ms instead of 17 on D3D12. Its peak
+private memory is also higher. Holding 112 MiB of images, or
+releasing them once, leaves frame times unchanged. An application that streams large images should ask
+for `.Performance`, which is why the choice stays in `WebGPU_Memory_Config`.
 
-1. **Decide where the library comes from.** The option is in wgpu-native
-   [#619](https://github.com/gfx-rs/wgpu-native/pull/619), merged on 2026-08-14
-   and in no release as of this record (the latest is `v29.0.1.1`). Waiting for
-   a release, with matching Odin bindings, costs nothing to maintain. Taking it
-   sooner means Alicorn builds, hashes, licenses and packages its own library
-   for every platform and linkage it ships. Only the Windows x64 DLL was built
-   here.
-2. **Stress the allocator first.** `MemoryUsage` makes wgpu allocate in smaller
-   blocks, and Scratchpad draws almost only text. Run
-   `tools/validate_webgpu_descriptor_stress.ps1` (images, churn, large glyphs,
-   secondary windows) with the hint, compare frame times for an image-heavy
-   scene, and repeat on an integrated GPU.
-3. **Expose it as a choice.** `WebGPU_Memory_Preference` already exists as the
-   hook. Add a low-memory value and let the application ask for it.
-4. **Pass the extended struct.** A library with #619 reads three fields after
-   `tracePath`. Odin's `wgpu.DeviceExtras` ends at `tracePath`, so chaining it to
-   such a library reads past the struct. Alicorn chains no `DeviceExtras` today.
+`master` and the shipped library are unchanged. The branch
+`experimental/issue-292-memory-usage-default` holds the binding and the default.
+The shipped library ignores the request, so merging the branch early would change
+no behavior. Before the default is adopted:
+
+1. **An official release must contain
+   [#619](https://github.com/gfx-rs/wgpu-native/pull/619)**, merged on
+   2026-08-14. On 2026-12-28 the latest release was still `v29.0.1.1`. The
+   project is [short of maintainers](https://github.com/gfx-rs/wgpu-native/issues/657),
+   so this may take a while.
+2. **Repeat `stress_hint.py` on that release.** These numbers are for wgpu 29.0.3's
+   allocator. A release may well bring wgpu 30 or 31.
+3. **Run it on the hardware [listed below](#needs-other-hardware)**, Linux with
+   Vulkan first.
+4. **Document the image-streaming cost** next to `memory_preference`.
 
 ## Results
 
@@ -104,6 +107,89 @@ source build's.
 | `SetWindowPos` P99 | 9.8 | 10.5 | 9.6 |
 | CPU per size change | 12.9 | 12.4 | 13.0 |
 | Frames drawn | 657 | 658 | 656 |
+
+## Stress results
+
+2026-12-28, on this machine's two GPUs: the RTX 2080 SUPER and the Ryzen 7600X's
+integrated Radeon. Both columns use the same hint library; "default" asks for
+`Performance`, which is what wgpu does when it is not asked. Each cell is the
+median of three runs, and memory is in MiB. All 72 runs of these scenes finished
+without an error.
+
+### Peak private memory
+
+| Scene | RTX D3D12 | RTX Vulkan | Radeon D3D12 | Radeon Vulkan |
+| --- | --- | --- | --- | --- |
+| 22 glyph atlas pages | 330 → 176 | 374 → 211 | 394 → 241 | 391 → 230 |
+| Second window opened and closed 8 times | 880 → 707 | 424 → 247 | 966 → 866 | 463 → 285 |
+| 112 MiB of images, held | 545 → 383 | 588 → 429 | 609 → 446 | 607 → 462 |
+| The same images released (median) | 433 → 191 | 416 → 255 | 456 → 262 | 429 → 298 |
+| **Large images replaced every 4 frames** | **490 → 619** | **473 → 633** | **513 → 706** | **487 → 682** |
+
+Each cell is default → `MemoryUsage`. Dedicated GPU memory falls as well: with
+the glyph atlas from 155 to 51 (RTX D3D12), 232 to 68 (RTX Vulkan), 152 to 47
+(Radeon D3D12) and 217 to 52 (Radeon Vulkan). Windows on D3D12 vary: the three
+RTX runs with the hint peaked at 580, 707 and 835.
+
+### Frame intervals
+
+P95 in ms, default → `MemoryUsage`. The interval is from one frame's description
+to the next.
+
+| Scene | RTX D3D12 | RTX Vulkan | Radeon D3D12 | Radeon Vulkan |
+| --- | --- | --- | --- | --- |
+| Glyph atlas growing | 7.7 → 7.7 | 7.5 → 7.5 | 7.5 → 7.6 | 8.0 → 7.7 |
+| Second window opening and closing | 13.4 → 11.4 | 10.9 → 13.6 | 13.0 → 12.1 | 12.6 → 12.6 |
+| Images held | 7.5 → 7.6 | 7.5 → 7.5 | 7.5 → 7.4 | 7.9 → 7.7 |
+| **Large images replaced every 4 frames** | **16.9 → 29.3** | **19.7 → 103.6** | **17.9 → 29.5** | **18.4 → 39.8** |
+
+In that last scene 27 to 65 of 240 frames took over 25 ms with the hint, against
+0 to 4 without. All twelve pairs agree. The window
+scene differs in both directions, and its runs overlap. The scene is far heavier than ordinary UI:
+each step releases and creates five square images of about 256, 512, 1024, 2048 and
+3000 pixels, about 55 MiB in all. The likely reason is that small blocks are
+created and freed with the images where large ones are kept, but no profile was
+taken. `Manual` with a block size in between might avoid it and was not tried.
+
+### Five minutes of animation and resizing
+
+1,024 moving images and one 256×256 upload per frame, while the window is resized
+about 5,800 times. One run for each hint and backend, on the RTX.
+
+| | D3D12 | Vulkan |
+| --- | --- | --- |
+| Interval P95, ms | 17.9 → 17.7 | 25.3 → 26.4 |
+| Interval P99, ms | 25.6 → 25.4 | 32.8 → 44.5 |
+| Private, first and last full 30 s | 468, 508 → 426, 467 | 378, 415 → 197, 234 |
+| GPU dedicated, first and last full 30 s | 156, 156 → 149, 147 | 284, 2361 → 101, 2500 |
+
+Two kinds of growth appear with either hint, so neither counts against this one:
+
+- **Resizing on Vulkan** adds about 7 to 8 MiB of dedicated GPU memory per second.
+  The same scene run for 90 s without resizing stays flat (234 and 52 MiB). The
+  cause was not looked for.
+- **Private memory** rises about 8 MiB a minute, with or without resizing.
+
+### Device loss
+
+On the RTX, with a library that also has the
+[device-loss patches](../../dependencies/webgpu-toolchain.md#patch-pins).
+
+| Case | Runs per hint | Default | `MemoryUsage` |
+| --- | ---: | --- | --- |
+| D3D12 device removed once | 10 | all recover | all recover |
+| D3D12 device removed twice in one process | 3 | all abort at the second | all abort at the second |
+| 10 simulated losses, D3D12 | 3 | all recover, peak 4,012 private | all recover, peak 3,541 |
+| 10 simulated losses, Vulkan | 3 | all recover, peak 2,604 private | all recover, peak 636 |
+
+The abort is wgpu-native's: `wgpuTextureRelease` on a surface texture that was not
+presented treats "Parent device is lost" as fatal. The checked-in routing patch
+does not cover it; the open
+[#650](https://github.com/gfx-rs/wgpu-native/pull/650) says it does.
+
+Memory climbs with each simulated loss with either hint. Alicorn does not destroy
+or poll a device it considers lost, and a simulated loss leaves it alive, so this
+may not happen with a real loss. It was not investigated.
 
 ## Is the source build the shipped library?
 
@@ -189,18 +275,68 @@ Runs that take the keyboard or pointer started after three idle minutes and were
 repeated if someone used the machine. Other work may have run in the background.
 `memory_matrix.py`'s own cells, which instrument the Go heap, were not run.
 
+### Stress runs
+
+[`tests/fixtures/webgpu_memory_hint_stress`](../../tests/fixtures/webgpu_memory_hint_stress/main.odin)
+is the program, built with `-o:speed`, and
+[`stress_hint.py`](issue-292-wgpu-memory-hints/stress_hint.py) runs it. The hints
+alternate which goes first. Every run waited for four idle minutes and was
+repeated if someone used the machine.
+[`stress-results.json`](issue-292-wgpu-memory-hints/stress-results.json) holds every
+run; memory there is `[private, GPU dedicated, GPU shared]`.
+
+```powershell
+python stress_hint.py --hint <folder> --loss <folder> --out stress-results.json
+```
+
+| `wgpu_native.dll` | Contents | SHA-256 |
+| --- | --- | --- |
+| `--hint` | the hint build above | `305FC9A77747BCC63456EECE0590B5EAD0D5DB9F0036C1530136B1840C636E5F` |
+| `--loss` | `v29.0.1.1`, the three device-loss patches, then the hint patch | `FF5983861FF90441C46935EF7A8A74D8625E9C7E7FAB097F9806D27B77E460BC` |
+
+The binding is `host/presentation/wgpu_device_extras.odin`. It asserts its size and
+field offsets when compiled. `tools/check_wgpu_device_extras.ps1 -WgpuNative
+<checkout>` asserts the same numbers against the real C header. It passes on the
+patched `v29.0.1.1` and on `trunk`, and fails on the unpatched header, as it should.
+
+## Needs other hardware
+
+| Where | Why |
+| --- | --- |
+| Linux, Vulkan on a physical GPU (Mesa AMD, Intel, NVIDIA) | The hint applies there, and other drivers may make small allocations cost more or less. The most important gap |
+| AMD laptop or APU, and Intel integrated | Only a desktop Ryzen's small Radeon was tested, with a discrete card present |
+| Discrete AMD and Intel | Only NVIDIA was tested |
+| macOS | wgpu 29's Metal backend ignores the hint. Confirm that nothing changes |
+| A GPU short of memory | Small blocks may help or hurt under pressure |
+
+wgpu 29's GLES backend ignores the hint too, so a Linux fallback to GL gains
+nothing.
+
 ## Not measured
 
-Image-heavy or glyph-heavy scenes, secondary windows, an integrated GPU, a GPU
-short of memory, sessions longer than a few minutes, macOS, Linux, static
-linkage and device loss.
+More than one secondary window at a time (the host allows one), sessions over five
+minutes, static linkage, a loss caused by a driver or the system, and the plugin
+host, which does not send the hint yet. The long run was not repeated and ran on
+the RTX only, so its higher Vulkan P99 with the hint is unconfirmed.
 
 ## Upstream
 
-Nothing needs contributing: #619 already provides the option. Nothing was sent.
-If a release is worth asking for, this is a draft:
+Nothing needs contributing: #619 already provides the option. **Nothing was
+sent.** This draft asks for the release and needs the maintainer's approval before
+it is posted, either as a new issue or as a comment on
+[#657](https://github.com/gfx-rs/wgpu-native/issues/657):
 
-> **A release containing #619?** `WGPUDeviceExtras::memoryHints` cuts a native
-> text editor's private memory by about 180 MiB on Windows (D3D12 and Vulkan)
-> with no frame-time change we could measure. It is on `trunk` but not in
-> `v29.0.1.1`. Is a release planned that includes it?
+> **Could there be a release containing #619 (`memoryHints` in `WGPUDeviceExtras`)?**
+>
+> #619 was merged in August, after `v29.0.1.1`, so no release has it yet. We would
+> like to use it from an official build instead of shipping our own.
+>
+> We build a native GUI runtime on wgpu-native. With `v29.0.1.1` plus #619, asking
+> for `WGPUMemoryHints_MemoryUsage` instead of the default lowers a text editor's
+> private memory by about 180 MiB on Windows, on both D3D12 and Vulkan, with no
+> change in frame time that we could measure. A growing glyph atlas takes about
+> 155 MiB less on an RTX 2080 SUPER and on a Radeon integrated GPU. The one case
+> that got slower was replacing several large textures every few frames.
+>
+> A `v29.0.1.2` from `trunk`, or a release based on a newer wgpu, would both work
+> for us. We can test a release candidate on Windows and report back.

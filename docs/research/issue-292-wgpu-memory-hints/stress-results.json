@@ -1,0 +1,9490 @@
+{
+ "discrete d3d12 textures performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 7.66,
+    "p99": 10.49,
+    "max": 12.52,
+    "over25": 0.0,
+    "memory": [
+     304.2,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     304.2,
+     155.2,
+     93.8
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.02,
+    "p95": 11.47,
+    "p99": 21.18,
+    "max": 21.18,
+    "over25": 0.0
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.52,
+    "p99": 8.0,
+    "max": 8.28,
+    "over25": 0.0,
+    "memory": [
+     417.1,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     545.2,
+     155.2,
+     93.8
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.52,
+    "p99": 8.0,
+    "max": 15.94,
+    "over25": 0.0,
+    "memory": [
+     305.2,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     305.2,
+     155.2,
+     93.8
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 8.26,
+    "p95": 15.43,
+    "p99": 19.28,
+    "max": 23.38,
+    "over25": 0.0,
+    "memory": [
+     489.3,
+     155.4,
+     221.8
+    ],
+    "peak": [
+     491.2,
+     155.4,
+     221.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.52,
+    "p99": 7.98,
+    "max": 8.02,
+    "over25": 0.0,
+    "memory": [
+     306.0,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     434.2,
+     155.4,
+     221.8
+    ]
+   }
+  },
+  "peak": [
+   545.2,
+   155.4,
+   221.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.43,
+   6.08,
+   6.15
+  ]
+ },
+ "discrete d3d12 textures memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.01,
+    "p95": 7.84,
+    "p99": 11.01,
+    "max": 12.99,
+    "over25": 0.0,
+    "memory": [
+     125.4,
+     34.8,
+     33.8
+    ],
+    "peak": [
+     125.4,
+     34.8,
+     33.8
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.0,
+    "p95": 12.17,
+    "p99": 20.15,
+    "max": 20.15,
+    "over25": 0.0,
+    "memory": [
+     318.4,
+     99.1,
+     97.8
+    ],
+    "peak": [
+     318.4,
+     99.1,
+     97.8
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.55,
+    "p99": 7.98,
+    "max": 8.07,
+    "over25": 0.0,
+    "memory": [
+     382.6,
+     147.1,
+     33.8
+    ],
+    "peak": [
+     382.8,
+     147.1,
+     33.8
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.74,
+    "p99": 8.05,
+    "max": 8.43,
+    "over25": 0.0,
+    "memory": [
+     190.6,
+     34.8,
+     33.8
+    ],
+    "peak": [
+     270.8,
+     34.8,
+     33.8
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 8.64,
+    "p95": 29.29,
+    "p99": 38.75,
+    "max": 113.47,
+    "over25": 27.0,
+    "memory": [
+     404.5,
+     131.0,
+     41.8
+    ],
+    "peak": [
+     619.4,
+     227.3,
+     92.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.73,
+    "p99": 8.02,
+    "max": 20.72,
+    "over25": 0.0,
+    "memory": [
+     167.9,
+     34.8,
+     33.8
+    ],
+    "peak": [
+     168.3,
+     34.8,
+     33.8
+    ]
+   }
+  },
+  "peak": [
+   619.4,
+   227.3,
+   97.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.44,
+   6.11,
+   6.14
+  ]
+ },
+ "discrete d3d12 glyphs performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.06,
+    "p95": 2.01,
+    "p99": 2.28,
+    "max": 8.18,
+    "over25": 0.0,
+    "memory": [
+     297.3,
+     155.2,
+     89.6
+    ],
+    "peak": [
+     297.3,
+     155.2,
+     89.6
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.01,
+    "p95": 7.71,
+    "p99": 8.05,
+    "max": 12.62,
+    "over25": 0.0,
+    "memory": [
+     318.7,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     327.9,
+     155.2,
+     93.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.04,
+    "p95": 2.01,
+    "p99": 2.07,
+    "max": 2.41,
+    "over25": 0.0,
+    "memory": [
+     330.0,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     330.0,
+     155.2,
+     93.8
+    ]
+   }
+  },
+  "peak": [
+   330.0,
+   155.2,
+   93.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.44,
+   6.15,
+   6.36
+  ]
+ },
+ "discrete d3d12 glyphs memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.04,
+    "p95": 2.01,
+    "p99": 2.26,
+    "max": 7.2,
+    "over25": 0.0,
+    "memory": [
+     118.9,
+     34.8,
+     29.6
+    ],
+    "peak": [
+     118.9,
+     34.8,
+     29.6
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.01,
+    "p95": 7.73,
+    "p99": 8.51,
+    "max": 12.12,
+    "over25": 0.0,
+    "memory": [
+     158.8,
+     50.9,
+     33.8
+    ],
+    "peak": [
+     166.0,
+     50.9,
+     33.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.02,
+    "p95": 2.01,
+    "p99": 2.1,
+    "max": 2.47,
+    "over25": 0.0,
+    "memory": [
+     177.0,
+     50.9,
+     33.8
+    ],
+    "peak": [
+     177.0,
+     50.9,
+     33.8
+    ]
+   }
+  },
+  "peak": [
+   177.0,
+   50.9,
+   33.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.08,
+   6.16,
+   6.34
+  ]
+ },
+ "discrete d3d12 windows performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 5.99,
+    "p95": 9.37,
+    "p99": 23.92,
+    "max": 48.82,
+    "over25": 2.0,
+    "memory": [
+     464.3,
+     155.4,
+     221.8
+    ],
+    "peak": [
+     465.4,
+     155.4,
+     221.8
+    ]
+   },
+   "cycle": {
+    "frames": 738.0,
+    "p50": 7.44,
+    "p95": 11.11,
+    "p99": 48.25,
+    "max": 482.02,
+    "over25": 10.0,
+    "memory": [
+     879.6,
+     421.2,
+     352.6
+    ],
+    "peak": [
+     881.1,
+     421.2,
+     352.6
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.03,
+    "p95": 7.81,
+    "p99": 8.99,
+    "max": 10.2,
+    "over25": 0.0,
+    "memory": [
+     611.4,
+     155.7,
+     352.6
+    ],
+    "peak": [
+     611.4,
+     155.7,
+     352.6
+    ]
+   }
+  },
+  "peak": [
+   881.1,
+   421.2,
+   352.6
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.99,
+   6.65,
+   6.98
+  ]
+ },
+ "discrete d3d12 windows memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.01,
+    "p95": 8.45,
+    "p99": 10.37,
+    "max": 57.47,
+    "over25": 1.0,
+    "memory": [
+     422.0,
+     147.3,
+     185.8
+    ],
+    "peak": [
+     423.3,
+     147.3,
+     185.8
+    ]
+   },
+   "cycle": {
+    "frames": 739.0,
+    "p50": 7.22,
+    "p95": 11.16,
+    "p99": 45.79,
+    "max": 138.38,
+    "over25": 11.0,
+    "memory": [
+     770.7,
+     220.6,
+     250.8
+    ],
+    "peak": [
+     835.0,
+     220.6,
+     251.2
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 8.83,
+    "p99": 10.13,
+    "max": 11.21,
+    "over25": 0.0,
+    "memory": [
+     631.3,
+     147.4,
+     219.2
+    ],
+    "peak": [
+     694.6,
+     147.4,
+     219.2
+    ]
+   }
+  },
+  "peak": [
+   835.0,
+   220.6,
+   251.2
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.73,
+   7.13,
+   8.86
+  ]
+ },
+ "discrete vulkan textures performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 8.01,
+    "p99": 18.02,
+    "max": 82.97,
+    "over25": 1.0,
+    "memory": [
+     347.2,
+     231.8,
+     39.3
+    ],
+    "peak": [
+     347.3,
+     231.8,
+     39.3
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.0,
+    "p95": 12.62,
+    "p99": 32.69,
+    "max": 32.69,
+    "over25": 1.0,
+    "memory": [
+     507.6,
+     231.9,
+     103.3
+    ],
+    "peak": [
+     507.6,
+     231.9,
+     103.3
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.43,
+    "p99": 7.91,
+    "max": 8.01,
+    "over25": 0.0,
+    "memory": [
+     524.1,
+     231.9,
+     103.3
+    ],
+    "peak": [
+     524.3,
+     231.9,
+     103.3
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.48,
+    "p99": 8.0,
+    "max": 8.06,
+    "over25": 0.0,
+    "memory": [
+     412.3,
+     231.9,
+     103.3
+    ],
+    "peak": [
+     412.3,
+     231.9,
+     103.3
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 6.98,
+    "p95": 18.98,
+    "p99": 22.08,
+    "max": 22.34,
+    "over25": 0.0,
+    "memory": [
+     472.6,
+     233.9,
+     103.3
+    ],
+    "peak": [
+     472.9,
+     233.9,
+     103.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.56,
+    "p99": 8.0,
+    "max": 8.86,
+    "over25": 0.0,
+    "memory": [
+     417.5,
+     233.9,
+     103.3
+    ],
+    "peak": [
+     417.5,
+     233.9,
+     103.3
+    ]
+   }
+  },
+  "peak": [
+   524.3,
+   233.9,
+   103.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.11,
+   5.96,
+   6.16
+  ]
+ },
+ "discrete vulkan textures memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 8.99,
+    "p99": 13.32,
+    "max": 19.04,
+    "over25": 0.0,
+    "memory": [
+     169.5,
+     51.8,
+     39.3
+    ],
+    "peak": [
+     169.6,
+     51.8,
+     39.3
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 5.19,
+    "p95": 24.07,
+    "p99": 35.49,
+    "max": 35.49,
+    "over25": 1.0,
+    "memory": [
+     361.9,
+     115.8,
+     39.3
+    ],
+    "peak": [
+     361.9,
+     115.8,
+     39.3
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.5,
+    "p99": 7.97,
+    "max": 61.95,
+    "over25": 1.0,
+    "memory": [
+     428.8,
+     165.8,
+     39.3
+    ],
+    "peak": [
+     428.9,
+     165.8,
+     39.3
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.54,
+    "p99": 8.01,
+    "max": 48.02,
+    "over25": 1.0,
+    "memory": [
+     287.4,
+     53.8,
+     39.3
+    ],
+    "peak": [
+     287.4,
+     53.8,
+     39.3
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 9.46,
+    "p95": 119.72,
+    "p99": 148.86,
+    "max": 183.08,
+    "over25": 61.0,
+    "memory": [
+     559.3,
+     193.8,
+     39.3
+    ],
+    "peak": [
+     632.9,
+     276.2,
+     39.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.52,
+    "p99": 8.01,
+    "max": 10.15,
+    "over25": 0.0,
+    "memory": [
+     249.7,
+     65.8,
+     39.3
+    ],
+    "peak": [
+     249.8,
+     65.8,
+     39.3
+    ]
+   }
+  },
+  "peak": [
+   632.9,
+   276.2,
+   39.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.12,
+   5.96,
+   6.06
+  ]
+ },
+ "discrete vulkan glyphs performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.51,
+    "p95": 2.01,
+    "p99": 2.08,
+    "max": 14.2,
+    "over25": 0.0,
+    "memory": [
+     344.1,
+     231.8,
+     38.9
+    ],
+    "peak": [
+     344.1,
+     231.8,
+     38.9
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.0,
+    "p95": 7.53,
+    "p99": 9.01,
+    "max": 19.41,
+    "over25": 0.0,
+    "memory": [
+     362.6,
+     231.8,
+     39.3
+    ],
+    "peak": [
+     372.6,
+     231.8,
+     39.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.04,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 2.07,
+    "over25": 0.0,
+    "memory": [
+     373.6,
+     231.8,
+     39.3
+    ],
+    "peak": [
+     373.6,
+     231.8,
+     39.3
+    ]
+   }
+  },
+  "peak": [
+   373.6,
+   231.8,
+   39.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   4.95,
+   6.14,
+   6.36
+  ]
+ },
+ "discrete vulkan glyphs memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.12,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 14.91,
+    "over25": 0.0,
+    "memory": [
+     166.0,
+     58.9,
+     39.3
+    ],
+    "peak": [
+     166.0,
+     58.9,
+     39.3
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.0,
+    "p95": 7.52,
+    "p99": 9.04,
+    "max": 19.56,
+    "over25": 0.0,
+    "memory": [
+     198.8,
+     75.0,
+     39.3
+    ],
+    "peak": [
+     206.0,
+     75.0,
+     39.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.01,
+    "p95": 2.01,
+    "p99": 2.03,
+    "max": 2.29,
+    "over25": 0.0,
+    "memory": [
+     211.1,
+     75.0,
+     39.3
+    ],
+    "peak": [
+     211.1,
+     75.0,
+     39.3
+    ]
+   }
+  },
+  "peak": [
+   211.1,
+   75.0,
+   39.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.05,
+   5.99,
+   6.19
+  ]
+ },
+ "discrete vulkan windows performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 9.27,
+    "p99": 18.83,
+    "max": 50.83,
+    "over25": 2.0,
+    "memory": [
+     370.4,
+     231.8,
+     39.8
+    ],
+    "peak": [
+     372.1,
+     231.8,
+     39.8
+    ]
+   },
+   "cycle": {
+    "frames": 739.0,
+    "p50": 7.58,
+    "p95": 10.92,
+    "p99": 37.22,
+    "max": 94.62,
+    "over25": 18.0,
+    "memory": [
+     423.7,
+     257.2,
+     58.7
+    ],
+    "peak": [
+     427.7,
+     257.2,
+     58.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.05,
+    "p95": 8.71,
+    "p99": 9.45,
+    "max": 17.52,
+    "over25": 0.0,
+    "memory": [
+     420.1,
+     237.0,
+     43.3
+    ],
+    "peak": [
+     420.2,
+     237.0,
+     43.3
+    ]
+   }
+  },
+  "peak": [
+   427.7,
+   257.2,
+   58.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.8,
+   6.5,
+   6.72
+  ]
+ },
+ "discrete vulkan windows memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.03,
+    "p95": 9.17,
+    "p99": 18.16,
+    "max": 28.79,
+    "over25": 1.0,
+    "memory": [
+     192.0,
+     51.8,
+     39.8
+    ],
+    "peak": [
+     193.5,
+     51.8,
+     39.8
+    ]
+   },
+   "cycle": {
+    "frames": 740.0,
+    "p50": 7.35,
+    "p95": 16.12,
+    "p99": 34.53,
+    "max": 105.63,
+    "over25": 26.0,
+    "memory": [
+     248.9,
+     77.2,
+     58.7
+    ],
+    "peak": [
+     252.5,
+     77.2,
+     58.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 8.79,
+    "p99": 10.6,
+    "max": 12.43,
+    "over25": 0.0,
+    "memory": [
+     239.6,
+     57.1,
+     43.3
+    ],
+    "peak": [
+     244.7,
+     57.1,
+     43.3
+    ]
+   }
+  },
+  "peak": [
+   252.5,
+   77.2,
+   58.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.9,
+   6.5,
+   6.65
+  ]
+ },
+ "integrated d3d12 textures performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 7.53,
+    "p99": 10.96,
+    "max": 314.34,
+    "over25": 1.0,
+    "memory": [
+     365.5,
+     152.0,
+     110.6
+    ],
+    "peak": [
+     365.6,
+     152.0,
+     110.6
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.0,
+    "p95": 24.79,
+    "p99": 144.72,
+    "max": 144.72,
+    "over25": 1.0,
+    "memory": [
+     558.2,
+     152.5,
+     238.6
+    ],
+    "peak": [
+     558.2,
+     152.5,
+     238.6
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.5,
+    "p99": 8.0,
+    "max": 8.33,
+    "over25": 0.0,
+    "memory": [
+     572.8,
+     152.5,
+     240.9
+    ],
+    "peak": [
+     609.3,
+     152.5,
+     240.9
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.45,
+    "p99": 7.66,
+    "max": 8.1,
+    "over25": 0.0,
+    "memory": [
+     456.0,
+     152.5,
+     240.9
+    ],
+    "peak": [
+     460.8,
+     152.5,
+     240.9
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 10.72,
+    "p95": 18.34,
+    "p99": 20.16,
+    "max": 21.32,
+    "over25": 0.0,
+    "memory": [
+     512.2,
+     152.5,
+     240.9
+    ],
+    "peak": [
+     513.0,
+     152.5,
+     240.9
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.48,
+    "p99": 7.99,
+    "max": 8.03,
+    "over25": 0.0,
+    "memory": [
+     456.9,
+     152.5,
+     240.9
+    ],
+    "peak": [
+     457.3,
+     152.5,
+     240.9
+    ]
+   }
+  },
+  "peak": [
+   609.3,
+   152.5,
+   240.9
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   5.39,
+   5.95,
+   6.05
+  ]
+ },
+ "integrated d3d12 textures memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.03,
+    "p95": 7.18,
+    "p99": 12.08,
+    "max": 32.71,
+    "over25": 1.0,
+    "memory": [
+     185.4,
+     31.3,
+     50.6
+    ],
+    "peak": [
+     185.5,
+     31.3,
+     50.6
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 5.99,
+    "p95": 25.74,
+    "p99": 38.44,
+    "max": 38.44,
+    "over25": 2.0,
+    "memory": [
+     353.1,
+     95.5,
+     52.8
+    ],
+    "peak": [
+     353.1,
+     95.5,
+     52.8
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.48,
+    "p99": 8.0,
+    "max": 8.6,
+    "over25": 0.0,
+    "memory": [
+     374.0,
+     143.7,
+     52.9
+    ],
+    "peak": [
+     401.7,
+     143.7,
+     52.9
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.31,
+    "p99": 7.57,
+    "max": 8.19,
+    "over25": 0.0,
+    "memory": [
+     262.0,
+     31.3,
+     52.9
+    ],
+    "peak": [
+     262.0,
+     31.3,
+     52.9
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 10.26,
+    "p95": 29.64,
+    "p99": 38.68,
+    "max": 38.73,
+    "over25": 27.0,
+    "memory": [
+     630.2,
+     159.9,
+     86.1
+    ],
+    "peak": [
+     649.1,
+     224.3,
+     111.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.51,
+    "p99": 8.01,
+    "max": 10.97,
+    "over25": 0.0,
+    "memory": [
+     223.5,
+     31.3,
+     52.9
+    ],
+    "peak": [
+     358.2,
+     31.3,
+     52.9
+    ]
+   }
+  },
+  "peak": [
+   649.1,
+   224.3,
+   111.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   5.26,
+   5.99,
+   6.1
+  ]
+ },
+ "integrated d3d12 glyphs performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.28,
+    "p95": 2.01,
+    "p99": 2.19,
+    "max": 33.51,
+    "over25": 1.0,
+    "memory": [
+     355.2,
+     144.8,
+     99.4
+    ],
+    "peak": [
+     355.2,
+     144.8,
+     99.4
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.06,
+    "p95": 6.41,
+    "p99": 6.66,
+    "max": 12.15,
+    "over25": 0.0,
+    "memory": [
+     376.2,
+     152.0,
+     110.6
+    ],
+    "peak": [
+     384.0,
+     152.0,
+     110.6
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.01,
+    "p95": 2.01,
+    "p99": 2.03,
+    "max": 2.33,
+    "over25": 0.0,
+    "memory": [
+     389.0,
+     152.0,
+     110.6
+    ],
+    "peak": [
+     389.1,
+     152.0,
+     110.6
+    ]
+   }
+  },
+  "peak": [
+   389.1,
+   152.0,
+   110.6
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   6.05,
+   6.41,
+   6.56
+  ]
+ },
+ "integrated d3d12 glyphs memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.5,
+    "p95": 2.01,
+    "p99": 2.1,
+    "max": 34.79,
+    "over25": 1.0,
+    "memory": [
+     180.6,
+     24.1,
+     40.5
+    ],
+    "peak": [
+     180.6,
+     24.1,
+     40.5
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.0,
+    "p95": 7.52,
+    "p99": 8.92,
+    "max": 12.65,
+    "over25": 0.0,
+    "memory": [
+     223.8,
+     47.3,
+     54.0
+    ],
+    "peak": [
+     241.9,
+     47.4,
+     62.0
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.29,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 2.24,
+    "over25": 0.0,
+    "memory": [
+     224.6,
+     47.4,
+     62.0
+    ],
+    "peak": [
+     243.0,
+     47.4,
+     62.0
+    ]
+   }
+  },
+  "peak": [
+   243.0,
+   47.4,
+   62.0
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   5.12,
+   6.07,
+   6.35
+  ]
+ },
+ "integrated d3d12 windows performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.47,
+    "p95": 8.68,
+    "p99": 11.07,
+    "max": 80.56,
+    "over25": 1.0,
+    "memory": [
+     522.0,
+     152.5,
+     238.7
+    ],
+    "peak": [
+     523.9,
+     152.5,
+     238.7
+    ]
+   },
+   "cycle": {
+    "frames": 744.0,
+    "p50": 8.1,
+    "p95": 11.84,
+    "p99": 114.64,
+    "max": 697.61,
+    "over25": 22.0,
+    "memory": [
+     961.5,
+     172.0,
+     660.8
+    ],
+    "peak": [
+     965.4,
+     172.1,
+     661.0
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.17,
+    "p95": 7.7,
+    "p99": 8.89,
+    "max": 26.95,
+    "over25": 1.0,
+    "memory": [
+     634.2,
+     153.0,
+     369.6
+    ],
+    "peak": [
+     634.4,
+     153.0,
+     369.6
+    ]
+   }
+  },
+  "peak": [
+   965.4,
+   172.1,
+   661.0
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   4.21,
+   5.09,
+   5.65
+  ]
+ },
+ "integrated d3d12 windows memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.4,
+    "p95": 8.17,
+    "p99": 11.06,
+    "max": 86.56,
+    "over25": 1.0,
+    "memory": [
+     478.0,
+     144.3,
+     202.7
+    ],
+    "peak": [
+     479.5,
+     144.3,
+     202.7
+    ]
+   },
+   "cycle": {
+    "frames": 744.0,
+    "p50": 7.84,
+    "p95": 11.4,
+    "p99": 79.57,
+    "max": 1045.35,
+    "over25": 20.0,
+    "memory": [
+     692.5,
+     226.9,
+     304.8
+    ],
+    "peak": [
+     827.1,
+     226.9,
+     305.1
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.28,
+    "p95": 7.94,
+    "p99": 9.04,
+    "max": 11.8,
+    "over25": 0.0,
+    "memory": [
+     494.9,
+     144.4,
+     237.6
+    ],
+    "peak": [
+     676.0,
+     144.4,
+     237.6
+    ]
+   }
+  },
+  "peak": [
+   827.1,
+   226.9,
+   305.1
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   4.16,
+   5.17,
+   5.43
+  ]
+ },
+ "integrated vulkan textures performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.01,
+    "p95": 7.52,
+    "p99": 12.12,
+    "max": 5226.35,
+    "over25": 1.0,
+    "memory": [
+     344.7,
+     206.2,
+     59.9
+    ],
+    "peak": [
+     370.1,
+     217.0,
+     156.8
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.0,
+    "p95": 14.86,
+    "p99": 59.24,
+    "max": 59.24,
+    "over25": 1.0,
+    "memory": [
+     594.6,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     594.6,
+     281.3,
+     156.7
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.02,
+    "p95": 7.82,
+    "p99": 8.5,
+    "max": 10.95,
+    "over25": 0.0,
+    "memory": [
+     609.8,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     610.7,
+     281.3,
+     156.7
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.21,
+    "p99": 7.75,
+    "max": 8.55,
+    "over25": 0.0,
+    "memory": [
+     433.6,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     433.6,
+     281.3,
+     156.7
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 9.29,
+    "p95": 17.99,
+    "p99": 19.52,
+    "max": 20.44,
+    "over25": 0.0,
+    "memory": [
+     489.7,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     490.4,
+     281.3,
+     156.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.07,
+    "p99": 7.53,
+    "max": 8.0,
+    "over25": 0.0,
+    "memory": [
+     435.5,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     435.5,
+     281.3,
+     156.7
+    ]
+   }
+  },
+  "peak": [
+   610.7,
+   281.3,
+   156.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   5.06,
+   5.89,
+   5.99
+  ]
+ },
+ "integrated vulkan textures memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.01,
+    "p95": 7.33,
+    "p99": 12.29,
+    "max": 1632.34,
+    "over25": 1.0,
+    "memory": [
+     188.8,
+     36.3,
+     156.7
+    ],
+    "peak": [
+     188.9,
+     36.3,
+     156.7
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.14,
+    "p95": 12.86,
+    "p99": 27.6,
+    "max": 27.6,
+    "over25": 1.0,
+    "memory": [
+     381.3,
+     100.6,
+     156.7
+    ],
+    "peak": [
+     381.3,
+     100.6,
+     156.7
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.02,
+    "p95": 7.57,
+    "p99": 8.23,
+    "max": 9.22,
+    "over25": 0.0,
+    "memory": [
+     456.9,
+     148.8,
+     156.7
+    ],
+    "peak": [
+     461.5,
+     148.8,
+     156.7
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.16,
+    "p99": 7.59,
+    "max": 7.87,
+    "over25": 0.0,
+    "memory": [
+     298.0,
+     36.3,
+     156.7
+    ],
+    "peak": [
+     298.0,
+     36.3,
+     156.7
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 9.77,
+    "p95": 39.53,
+    "p99": 42.27,
+    "max": 46.56,
+    "over25": 60.0,
+    "memory": [
+     646.4,
+     227.3,
+     156.7
+    ],
+    "peak": [
+     681.9,
+     227.4,
+     156.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.01,
+    "p99": 7.74,
+    "max": 8.0,
+    "over25": 0.0,
+    "memory": [
+     395.1,
+     48.4,
+     156.7
+    ],
+    "peak": [
+     395.1,
+     48.4,
+     156.7
+    ]
+   }
+  },
+  "peak": [
+   681.9,
+   227.4,
+   156.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   4.78,
+   5.79,
+   5.91
+  ]
+ },
+ "integrated vulkan glyphs performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.22,
+    "p95": 2.01,
+    "p99": 2.05,
+    "max": 2453.13,
+    "over25": 1.0,
+    "memory": [
+     316.4,
+     195.6,
+     81.4
+    ],
+    "peak": [
+     351.4,
+     209.8,
+     139.8
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.0,
+    "p95": 7.96,
+    "p99": 8.62,
+    "max": 12.01,
+    "over25": 0.0,
+    "memory": [
+     380.5,
+     217.0,
+     156.7
+    ],
+    "peak": [
+     387.6,
+     217.0,
+     156.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.04,
+    "p95": 2.01,
+    "p99": 2.06,
+    "max": 2.21,
+    "over25": 0.0,
+    "memory": [
+     390.1,
+     217.0,
+     156.7
+    ],
+    "peak": [
+     390.6,
+     217.0,
+     156.7
+    ]
+   }
+  },
+  "peak": [
+   390.6,
+   217.0,
+   156.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   5.17,
+   6.57,
+   6.68
+  ]
+ },
+ "integrated vulkan glyphs memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.04,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 2538.71,
+    "over25": 1.0,
+    "memory": [
+     142.4,
+     14.9,
+     81.4
+    ],
+    "peak": [
+     176.9,
+     29.1,
+     139.8
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.02,
+    "p95": 7.82,
+    "p99": 8.19,
+    "max": 13.07,
+    "over25": 0.0,
+    "memory": [
+     219.0,
+     52.4,
+     156.7
+    ],
+    "peak": [
+     229.1,
+     52.4,
+     156.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.02,
+    "p95": 2.01,
+    "p99": 2.03,
+    "max": 2.12,
+    "over25": 0.0,
+    "memory": [
+     226.6,
+     52.4,
+     156.7
+    ],
+    "peak": [
+     230.1,
+     52.4,
+     156.7
+    ]
+   }
+  },
+  "peak": [
+   230.1,
+   52.4,
+   156.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   5.35,
+   6.41,
+   6.8
+  ]
+ },
+ "integrated vulkan windows performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.61,
+    "p95": 9.55,
+    "p99": 11.61,
+    "max": 2339.6,
+    "over25": 1.0,
+    "memory": [
+     386.8,
+     217.0,
+     156.5
+    ],
+    "peak": [
+     390.6,
+     217.0,
+     156.5
+    ]
+   },
+   "cycle": {
+    "frames": 744.0,
+    "p50": 9.03,
+    "p95": 12.79,
+    "p99": 133.23,
+    "max": 907.78,
+    "over25": 19.0,
+    "memory": [
+     452.7,
+     236.7,
+     772.2
+    ],
+    "peak": [
+     463.4,
+     236.8,
+     964.2
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.47,
+    "p95": 8.84,
+    "p99": 9.82,
+    "max": 10.61,
+    "over25": 0.0,
+    "memory": [
+     434.8,
+     217.0,
+     926.8
+    ],
+    "peak": [
+     436.0,
+     217.0,
+     926.8
+    ]
+   }
+  },
+  "peak": [
+   463.4,
+   236.8,
+   964.2
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   4.37,
+   6.07,
+   6.6
+  ]
+ },
+ "integrated vulkan windows memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.3,
+    "p95": 8.63,
+    "p99": 9.69,
+    "max": 1928.31,
+    "over25": 1.0,
+    "memory": [
+     211.9,
+     36.3,
+     156.5
+    ],
+    "peak": [
+     215.2,
+     36.3,
+     156.7
+    ]
+   },
+   "cycle": {
+    "frames": 744.0,
+    "p50": 8.43,
+    "p95": 12.56,
+    "p99": 152.49,
+    "max": 392.32,
+    "over25": 22.0,
+    "memory": [
+     284.5,
+     56.0,
+     777.6
+    ],
+    "peak": [
+     285.6,
+     56.1,
+     964.2
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.51,
+    "p95": 9.17,
+    "p99": 10.32,
+    "max": 11.07,
+    "over25": 0.0,
+    "memory": [
+     242.7,
+     36.3,
+     926.8
+    ],
+    "peak": [
+     268.1,
+     36.3,
+     926.8
+    ]
+   }
+  },
+  "peak": [
+   285.6,
+   56.1,
+   964.2
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   4.43,
+   6.08,
+   6.75
+  ]
+ },
+ "discrete d3d12 textures memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.01,
+    "p95": 7.79,
+    "p99": 11.31,
+    "max": 12.2,
+    "over25": 0.0,
+    "memory": [
+     124.1,
+     34.8,
+     33.8
+    ],
+    "peak": [
+     124.2,
+     34.8,
+     33.8
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.14,
+    "p95": 12.36,
+    "p99": 19.54,
+    "max": 19.54,
+    "over25": 0.0,
+    "memory": [
+     316.6,
+     99.0,
+     33.8
+    ],
+    "peak": [
+     316.6,
+     99.0,
+     33.8
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.55,
+    "p99": 8.01,
+    "max": 8.19,
+    "over25": 0.0,
+    "memory": [
+     381.4,
+     147.1,
+     33.8
+    ],
+    "peak": [
+     381.6,
+     147.1,
+     33.8
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.52,
+    "p99": 7.99,
+    "max": 8.36,
+    "over25": 0.0,
+    "memory": [
+     174.7,
+     34.8,
+     33.8
+    ],
+    "peak": [
+     174.7,
+     34.8,
+     33.8
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 11.15,
+    "p95": 29.29,
+    "p99": 36.1,
+    "max": 44.39,
+    "over25": 32.0,
+    "memory": [
+     489.8,
+     182.4,
+     41.8
+    ],
+    "peak": [
+     554.7,
+     227.3,
+     92.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.56,
+    "p99": 8.03,
+    "max": 8.35,
+    "over25": 0.0,
+    "memory": [
+     203.2,
+     34.8,
+     33.8
+    ],
+    "peak": [
+     434.9,
+     34.8,
+     33.8
+    ]
+   }
+  },
+  "peak": [
+   554.7,
+   227.3,
+   92.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.37,
+   6.08,
+   6.19
+  ]
+ },
+ "discrete d3d12 textures performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 7.77,
+    "p99": 11.51,
+    "max": 13.0,
+    "over25": 0.0,
+    "memory": [
+     304.6,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     304.7,
+     155.2,
+     93.8
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.13,
+    "p95": 11.1,
+    "p99": 20.95,
+    "max": 20.95,
+    "over25": 0.0,
+    "memory": [
+     497.5,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     497.5,
+     155.2,
+     93.8
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.53,
+    "p99": 8.01,
+    "max": 12.34,
+    "over25": 0.0,
+    "memory": [
+     545.8,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     546.0,
+     155.2,
+     93.8
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.55,
+    "p99": 7.99,
+    "max": 8.08,
+    "over25": 0.0,
+    "memory": [
+     434.0,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     434.0,
+     155.2,
+     93.8
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 7.89,
+    "p95": 16.93,
+    "p99": 20.04,
+    "max": 22.85,
+    "over25": 0.0,
+    "memory": [
+     489.7,
+     155.4,
+     221.8
+    ],
+    "peak": [
+     489.8,
+     155.4,
+     221.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.62,
+    "p99": 8.01,
+    "max": 8.18,
+    "over25": 0.0,
+    "memory": [
+     434.7,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     434.7,
+     155.2,
+     93.8
+    ]
+   }
+  },
+  "peak": [
+   546.0,
+   155.4,
+   221.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.42,
+   6.07,
+   6.11
+  ]
+ },
+ "discrete d3d12 glyphs memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.03,
+    "p95": 2.01,
+    "p99": 2.12,
+    "max": 7.86,
+    "over25": 0.0,
+    "memory": [
+     118.1,
+     34.8,
+     29.6
+    ],
+    "peak": [
+     118.1,
+     34.8,
+     29.6
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.0,
+    "p95": 7.66,
+    "p99": 8.03,
+    "max": 12.01,
+    "over25": 0.0,
+    "memory": [
+     163.7,
+     50.9,
+     41.8
+    ],
+    "peak": [
+     171.0,
+     50.9,
+     41.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.51,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 2.49,
+    "over25": 0.0,
+    "memory": [
+     176.1,
+     50.9,
+     41.8
+    ],
+    "peak": [
+     176.1,
+     50.9,
+     41.8
+    ]
+   }
+  },
+  "peak": [
+   176.1,
+   50.9,
+   41.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.27,
+   6.18,
+   6.37
+  ]
+ },
+ "discrete d3d12 glyphs performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.25,
+    "p95": 2.02,
+    "p99": 2.07,
+    "max": 7.33,
+    "over25": 0.0,
+    "memory": [
+     297.3,
+     155.2,
+     89.6
+    ],
+    "peak": [
+     297.3,
+     155.2,
+     89.6
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.0,
+    "p95": 7.84,
+    "p99": 8.38,
+    "max": 12.49,
+    "over25": 0.0,
+    "memory": [
+     319.8,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     327.0,
+     155.2,
+     93.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.49,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 2.5,
+    "over25": 0.0,
+    "memory": [
+     330.0,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     330.0,
+     155.2,
+     93.8
+    ]
+   }
+  },
+  "peak": [
+   330.0,
+   155.2,
+   93.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.31,
+   6.12,
+   6.28
+  ]
+ },
+ "discrete d3d12 windows memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.04,
+    "p95": 7.89,
+    "p99": 24.73,
+    "max": 57.74,
+    "over25": 2.0,
+    "memory": [
+     422.3,
+     147.3,
+     185.8
+    ],
+    "peak": [
+     423.4,
+     147.3,
+     185.8
+    ]
+   },
+   "cycle": {
+    "frames": 736.0,
+    "p50": 8.05,
+    "p95": 13.64,
+    "p99": 42.79,
+    "max": 64.04,
+    "over25": 10.0,
+    "memory": [
+     578.4,
+     220.6,
+     250.8
+    ],
+    "peak": [
+     579.8,
+     220.6,
+     251.2
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.05,
+    "p95": 7.62,
+    "p99": 9.08,
+    "max": 11.34,
+    "over25": 0.0,
+    "memory": [
+     469.8,
+     147.4,
+     219.2
+    ],
+    "peak": [
+     565.8,
+     147.4,
+     219.2
+    ]
+   }
+  },
+  "peak": [
+   579.8,
+   220.6,
+   251.2
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   6.01,
+   6.73,
+   7.14
+  ]
+ },
+ "discrete d3d12 windows performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.04,
+    "p95": 7.9,
+    "p99": 9.8,
+    "max": 47.05,
+    "over25": 1.0,
+    "memory": [
+     463.6,
+     155.4,
+     221.8
+    ],
+    "peak": [
+     465.2,
+     155.4,
+     221.8
+    ]
+   },
+   "cycle": {
+    "frames": 737.0,
+    "p50": 7.68,
+    "p95": 13.37,
+    "p99": 67.28,
+    "max": 254.85,
+    "over25": 16.0,
+    "memory": [
+     878.3,
+     421.2,
+     352.6
+    ],
+    "peak": [
+     880.2,
+     421.2,
+     352.6
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.03,
+    "p95": 7.62,
+    "p99": 8.71,
+    "max": 12.06,
+    "over25": 0.0,
+    "memory": [
+     609.4,
+     155.7,
+     352.6
+    ],
+    "peak": [
+     609.4,
+     155.7,
+     352.6
+    ]
+   }
+  },
+  "peak": [
+   880.2,
+   421.2,
+   352.6
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   6.01,
+   6.74,
+   7.11
+  ]
+ },
+ "discrete vulkan textures memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 8.04,
+    "p99": 18.61,
+    "max": 24.49,
+    "over25": 0.0,
+    "memory": [
+     169.9,
+     51.8,
+     39.3
+    ],
+    "peak": [
+     170.0,
+     51.8,
+     39.3
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.0,
+    "p95": 14.25,
+    "p99": 40.43,
+    "max": 40.43,
+    "over25": 1.0,
+    "memory": [
+     170.0,
+     51.8,
+     39.3
+    ],
+    "peak": [
+     170.0,
+     51.8,
+     39.3
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.5,
+    "p99": 8.02,
+    "max": 44.81,
+    "over25": 1.0,
+    "memory": [
+     428.2,
+     165.8,
+     39.3
+    ],
+    "peak": [
+     428.5,
+     165.8,
+     39.3
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.5,
+    "p99": 8.01,
+    "max": 16.0,
+    "over25": 0.0,
+    "memory": [
+     254.7,
+     53.8,
+     39.3
+    ],
+    "peak": [
+     254.7,
+     53.8,
+     39.3
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 10.52,
+    "p95": 102.38,
+    "p99": 132.78,
+    "max": 139.41,
+    "over25": 63.0,
+    "memory": [
+     502.9,
+     193.8,
+     39.3
+    ],
+    "peak": [
+     628.8,
+     273.9,
+     39.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.26,
+    "p99": 8.02,
+    "max": 15.03,
+    "over25": 0.0,
+    "memory": [
+     420.4,
+     65.8,
+     39.3
+    ],
+    "peak": [
+     420.4,
+     65.8,
+     39.3
+    ]
+   }
+  },
+  "peak": [
+   628.8,
+   273.9,
+   39.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.09,
+   5.93,
+   6.09
+  ]
+ },
+ "discrete vulkan textures performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.01,
+    "p95": 8.03,
+    "p99": 18.02,
+    "max": 19.02,
+    "over25": 0.0,
+    "memory": [
+     346.4,
+     231.8,
+     39.3
+    ],
+    "peak": [
+     346.5,
+     231.8,
+     39.3
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 5.0,
+    "p95": 16.98,
+    "p99": 30.21,
+    "max": 30.21,
+    "over25": 1.0,
+    "memory": [
+     555.6,
+     297.8,
+     39.3
+    ],
+    "peak": [
+     555.6,
+     297.8,
+     39.3
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.52,
+    "p99": 8.03,
+    "max": 8.07,
+    "over25": 0.0,
+    "memory": [
+     588.1,
+     297.8,
+     39.3
+    ],
+    "peak": [
+     588.4,
+     297.8,
+     39.3
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.51,
+    "p99": 8.0,
+    "max": 8.04,
+    "over25": 0.0,
+    "memory": [
+     415.9,
+     297.8,
+     39.3
+    ],
+    "peak": [
+     415.9,
+     297.8,
+     39.3
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 8.53,
+    "p95": 22.2,
+    "p99": 22.92,
+    "max": 27.93,
+    "over25": 1.0,
+    "memory": [
+     472.0,
+     297.8,
+     39.3
+    ],
+    "peak": [
+     472.7,
+     297.8,
+     39.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.52,
+    "p99": 8.02,
+    "max": 8.07,
+    "over25": 0.0,
+    "memory": [
+     418.2,
+     297.8,
+     39.3
+    ],
+    "peak": [
+     418.2,
+     297.8,
+     39.3
+    ]
+   }
+  },
+  "peak": [
+   588.4,
+   297.8,
+   39.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.16,
+   6.01,
+   6.14
+  ]
+ },
+ "discrete vulkan glyphs memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.51,
+    "p95": 2.01,
+    "p99": 2.02,
+    "max": 14.48,
+    "over25": 0.0,
+    "memory": [
+     166.3,
+     51.8,
+     39.3
+    ],
+    "peak": [
+     166.3,
+     51.8,
+     39.3
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.0,
+    "p95": 7.65,
+    "p99": 8.04,
+    "max": 20.01,
+    "over25": 0.0,
+    "memory": [
+     202.2,
+     67.9,
+     39.3
+    ],
+    "peak": [
+     212.3,
+     67.9,
+     39.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.52,
+    "p95": 2.01,
+    "p99": 2.02,
+    "max": 2.11,
+    "over25": 0.0,
+    "memory": [
+     213.3,
+     67.9,
+     39.3
+    ],
+    "peak": [
+     213.3,
+     67.9,
+     39.3
+    ]
+   }
+  },
+  "peak": [
+   213.3,
+   67.9,
+   39.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.03,
+   6.06,
+   6.33
+  ]
+ },
+ "discrete vulkan glyphs performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.56,
+    "p95": 2.01,
+    "p99": 2.25,
+    "max": 19.53,
+    "over25": 0.0,
+    "memory": [
+     344.0,
+     235.3,
+     38.9
+    ],
+    "peak": [
+     344.0,
+     235.3,
+     38.9
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.01,
+    "p95": 7.52,
+    "p99": 8.04,
+    "max": 19.04,
+    "over25": 0.0,
+    "memory": [
+     361.1,
+     235.3,
+     39.3
+    ],
+    "peak": [
+     368.4,
+     235.3,
+     39.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.5,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 2.22,
+    "over25": 0.0,
+    "memory": [
+     373.4,
+     235.3,
+     39.3
+    ],
+    "peak": [
+     373.4,
+     235.3,
+     39.3
+    ]
+   }
+  },
+  "peak": [
+   373.4,
+   235.3,
+   39.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.16,
+   5.99,
+   6.18
+  ]
+ },
+ "discrete vulkan windows memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.29,
+    "p95": 8.89,
+    "p99": 18.03,
+    "max": 37.76,
+    "over25": 1.0,
+    "memory": [
+     192.7,
+     51.8,
+     39.8
+    ],
+    "peak": [
+     194.7,
+     51.8,
+     39.8
+    ]
+   },
+   "cycle": {
+    "frames": 738.0,
+    "p50": 8.67,
+    "p95": 13.64,
+    "p99": 37.14,
+    "max": 65.49,
+    "over25": 20.0,
+    "memory": [
+     246.0,
+     72.2,
+     58.2
+    ],
+    "peak": [
+     246.9,
+     72.2,
+     58.2
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.02,
+    "p95": 8.81,
+    "p99": 9.48,
+    "max": 18.18,
+    "over25": 0.0,
+    "memory": [
+     211.0,
+     52.1,
+     42.8
+    ],
+    "peak": [
+     235.9,
+     52.1,
+     42.8
+    ]
+   }
+  },
+  "peak": [
+   246.9,
+   72.2,
+   58.2
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.8,
+   6.65,
+   7.05
+  ]
+ },
+ "discrete vulkan windows performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.01,
+    "p95": 8.88,
+    "p99": 18.37,
+    "max": 29.01,
+    "over25": 1.0,
+    "memory": [
+     371.5,
+     235.4,
+     39.8
+    ],
+    "peak": [
+     373.3,
+     235.4,
+     39.8
+    ]
+   },
+   "cycle": {
+    "frames": 736.0,
+    "p50": 9.65,
+    "p95": 14.37,
+    "p99": 41.63,
+    "max": 54.46,
+    "over25": 19.0,
+    "memory": [
+     421.2,
+     255.8,
+     57.2
+    ],
+    "peak": [
+     423.7,
+     258.8,
+     57.2
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.62,
+    "p95": 8.81,
+    "p99": 12.07,
+    "max": 14.07,
+    "over25": 0.0,
+    "memory": [
+     407.2,
+     238.6,
+     41.8
+    ],
+    "peak": [
+     411.4,
+     238.6,
+     41.8
+    ]
+   }
+  },
+  "peak": [
+   423.7,
+   258.8,
+   57.2
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   6.37,
+   8.81,
+   9.45
+  ]
+ },
+ "integrated d3d12 textures memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.01,
+    "p95": 7.52,
+    "p99": 12.55,
+    "max": 43.22,
+    "over25": 1.0,
+    "memory": [
+     186.3,
+     31.3,
+     50.6
+    ],
+    "peak": [
+     186.3,
+     31.3,
+     50.6
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.06,
+    "p95": 14.85,
+    "p99": 26.15,
+    "max": 26.15,
+    "over25": 1.0
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.11,
+    "p99": 8.04,
+    "max": 8.66,
+    "over25": 0.0,
+    "memory": [
+     411.0,
+     143.7,
+     52.9
+    ],
+    "peak": [
+     445.8,
+     143.7,
+     52.9
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.05,
+    "p99": 8.03,
+    "max": 9.19,
+    "over25": 0.0,
+    "memory": [
+     294.2,
+     31.3,
+     52.9
+    ],
+    "peak": [
+     299.0,
+     31.3,
+     52.9
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 12.69,
+    "p95": 29.47,
+    "p99": 32.17,
+    "max": 37.44,
+    "over25": 46.0,
+    "memory": [
+     459.6,
+     159.9,
+     86.1
+    ],
+    "peak": [
+     716.7,
+     224.3,
+     111.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.06,
+    "p99": 7.59,
+    "max": 8.12,
+    "over25": 0.0,
+    "memory": [
+     225.1,
+     31.3,
+     52.9
+    ],
+    "peak": [
+     225.7,
+     31.3,
+     52.9
+    ]
+   }
+  },
+  "peak": [
+   716.7,
+   224.3,
+   111.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   5.25,
+   5.93,
+   6.03
+  ]
+ },
+ "integrated d3d12 textures performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 7.52,
+    "p99": 13.03,
+    "max": 33.16,
+    "over25": 1.0,
+    "memory": [
+     365.5,
+     152.0,
+     110.6
+    ],
+    "peak": [
+     365.6,
+     152.0,
+     110.6
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.02,
+    "p95": 12.68,
+    "p99": 27.03,
+    "max": 27.03,
+    "over25": 1.0,
+    "memory": [
+     577.1,
+     152.5,
+     240.8
+    ],
+    "peak": [
+     577.1,
+     152.5,
+     240.8
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.49,
+    "p99": 8.01,
+    "max": 8.09,
+    "over25": 0.0,
+    "memory": [
+     571.5,
+     152.5,
+     240.9
+    ],
+    "peak": [
+     609.2,
+     152.5,
+     240.9
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.46,
+    "p99": 7.96,
+    "max": 8.0,
+    "over25": 0.0,
+    "memory": [
+     454.7,
+     152.5,
+     240.9
+    ],
+    "peak": [
+     459.7,
+     152.5,
+     240.9
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 11.42,
+    "p95": 17.92,
+    "p99": 18.69,
+    "max": 20.32,
+    "over25": 0.0,
+    "memory": [
+     510.7,
+     152.5,
+     240.9
+    ],
+    "peak": [
+     511.6,
+     152.5,
+     240.9
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.23,
+    "p99": 7.99,
+    "max": 8.02,
+    "over25": 0.0,
+    "memory": [
+     455.3,
+     152.5,
+     240.9
+    ],
+    "peak": [
+     455.9,
+     152.5,
+     240.9
+    ]
+   }
+  },
+  "peak": [
+   609.2,
+   152.5,
+   240.9
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   5.34,
+   5.99,
+   6.12
+  ]
+ },
+ "integrated d3d12 glyphs memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.5,
+    "p95": 2.01,
+    "p99": 2.02,
+    "max": 33.3,
+    "over25": 1.0,
+    "memory": [
+     178.4,
+     24.1,
+     40.5
+    ],
+    "peak": [
+     178.4,
+     24.1,
+     40.5
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.01,
+    "p95": 7.59,
+    "p99": 9.01,
+    "max": 13.56,
+    "over25": 0.0,
+    "memory": [
+     221.3,
+     47.3,
+     54.0
+    ],
+    "peak": [
+     228.6,
+     47.3,
+     54.0
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.05,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 2.41,
+    "over25": 0.0,
+    "memory": [
+     240.7,
+     47.4,
+     62.0
+    ],
+    "peak": [
+     240.7,
+     47.4,
+     62.0
+    ]
+   }
+  },
+  "peak": [
+   240.7,
+   47.4,
+   62.0
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   5.17,
+   6.06,
+   6.29
+  ]
+ },
+ "integrated d3d12 glyphs performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.52,
+    "p95": 2.01,
+    "p99": 2.41,
+    "max": 31.12,
+    "over25": 1.0,
+    "memory": [
+     360.1,
+     144.8,
+     100.5
+    ],
+    "peak": [
+     360.1,
+     144.8,
+     100.5
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.0,
+    "p95": 7.54,
+    "p99": 8.03,
+    "max": 12.53,
+    "over25": 0.0,
+    "memory": [
+     383.4,
+     152.0,
+     111.8
+    ],
+    "peak": [
+     390.4,
+     152.0,
+     111.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.54,
+    "p95": 2.01,
+    "p99": 2.03,
+    "max": 2.48,
+    "over25": 0.0,
+    "memory": [
+     393.5,
+     152.0,
+     111.8
+    ],
+    "peak": [
+     393.5,
+     152.0,
+     111.8
+    ]
+   }
+  },
+  "peak": [
+   393.5,
+   152.0,
+   111.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   5.23,
+   6.01,
+   6.17
+  ]
+ },
+ "integrated d3d12 windows memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.13,
+    "p95": 8.19,
+    "p99": 9.56,
+    "max": 87.8,
+    "over25": 1.0,
+    "memory": [
+     482.8,
+     144.3,
+     202.7
+    ],
+    "peak": [
+     483.9,
+     144.3,
+     202.7
+    ]
+   },
+   "cycle": {
+    "frames": 744.0,
+    "p50": 7.84,
+    "p95": 13.03,
+    "p99": 64.46,
+    "max": 89.3,
+    "over25": 23.0,
+    "memory": [
+     803.9,
+     226.9,
+     304.9
+    ],
+    "peak": [
+     865.6,
+     226.9,
+     305.1
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.37,
+    "p95": 8.84,
+    "p99": 10.81,
+    "max": 13.78,
+    "over25": 0.0,
+    "memory": [
+     725.8,
+     144.4,
+     237.6
+    ],
+    "peak": [
+     725.8,
+     144.4,
+     237.6
+    ]
+   }
+  },
+  "peak": [
+   865.6,
+   226.9,
+   305.1
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   4.17,
+   5.74,
+   6.67
+  ]
+ },
+ "integrated d3d12 windows performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.51,
+    "p95": 9.4,
+    "p99": 12.41,
+    "max": 80.86,
+    "over25": 1.0,
+    "memory": [
+     520.1,
+     152.5,
+     238.7
+    ],
+    "peak": [
+     521.2,
+     152.5,
+     238.7
+    ]
+   },
+   "cycle": {
+    "frames": 744.0,
+    "p50": 8.3,
+    "p95": 12.99,
+    "p99": 85.27,
+    "max": 133.12,
+    "over25": 21.0,
+    "memory": [
+     964.3,
+     172.1,
+     664.2
+    ],
+    "peak": [
+     966.4,
+     172.1,
+     664.4
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.16,
+    "p95": 7.99,
+    "p99": 8.97,
+    "max": 23.05,
+    "over25": 0.0,
+    "memory": [
+     632.3,
+     153.0,
+     372.9
+    ],
+    "peak": [
+     632.3,
+     153.0,
+     372.9
+    ]
+   }
+  },
+  "peak": [
+   966.4,
+   172.1,
+   664.4
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   4.06,
+   5.05,
+   5.42
+  ]
+ },
+ "integrated vulkan textures memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 7.41,
+    "p99": 12.05,
+    "max": 3799.35,
+    "over25": 1.0,
+    "memory": [
+     186.6,
+     36.3,
+     156.7
+    ],
+    "peak": [
+     187.6,
+     36.3,
+     156.7
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.51,
+    "p95": 13.75,
+    "p99": 33.36,
+    "max": 33.36,
+    "over25": 1.0,
+    "memory": [
+     250.7,
+     36.3,
+     156.7
+    ],
+    "peak": [
+     250.7,
+     36.3,
+     156.7
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.73,
+    "p99": 8.26,
+    "max": 11.86,
+    "over25": 0.0,
+    "memory": [
+     457.7,
+     148.8,
+     156.7
+    ],
+    "peak": [
+     459.2,
+     148.8,
+     156.7
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.11,
+    "p99": 7.69,
+    "max": 8.01,
+    "over25": 0.0,
+    "memory": [
+     298.5,
+     36.3,
+     156.7
+    ],
+    "peak": [
+     298.6,
+     36.3,
+     156.7
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 8.92,
+    "p95": 41.24,
+    "p99": 48.79,
+    "max": 66.44,
+    "over25": 65.0,
+    "memory": [
+     613.8,
+     176.9,
+     156.7
+    ],
+    "peak": [
+     682.5,
+     291.6,
+     156.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.26,
+    "p99": 7.78,
+    "max": 8.28,
+    "over25": 0.0,
+    "memory": [
+     263.8,
+     48.4,
+     156.7
+    ],
+    "peak": [
+     396.7,
+     48.4,
+     156.7
+    ]
+   }
+  },
+  "peak": [
+   682.5,
+   291.6,
+   156.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   5.1,
+   5.83,
+   6.01
+  ]
+ },
+ "integrated vulkan textures performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 7.12,
+    "p99": 12.0,
+    "max": 5305.69,
+    "over25": 1.0,
+    "memory": [
+     354.1,
+     208.0,
+     120.2
+    ],
+    "peak": [
+     362.9,
+     217.0,
+     156.7
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.09,
+    "p95": 11.68,
+    "p99": 37.51,
+    "max": 37.51,
+    "over25": 1.0,
+    "memory": [
+     571.4,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     571.4,
+     281.3,
+     156.7
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.97,
+    "p99": 8.39,
+    "max": 8.72,
+    "over25": 0.0,
+    "memory": [
+     602.5,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     603.5,
+     281.3,
+     156.7
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.25,
+    "p99": 7.85,
+    "max": 8.0,
+    "over25": 0.0,
+    "memory": [
+     426.4,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     426.4,
+     281.3,
+     156.7
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 9.14,
+    "p95": 18.37,
+    "p99": 20.96,
+    "max": 21.74,
+    "over25": 0.0,
+    "memory": [
+     483.1,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     483.2,
+     281.3,
+     156.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.12,
+    "p99": 7.68,
+    "max": 8.51,
+    "over25": 0.0,
+    "memory": [
+     428.7,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     428.7,
+     281.3,
+     156.7
+    ]
+   }
+  },
+  "peak": [
+   603.5,
+   281.3,
+   156.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   4.9,
+   5.96,
+   6.09
+  ]
+ },
+ "integrated vulkan glyphs memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.04,
+    "p95": 2.01,
+    "p99": 2.26,
+    "max": 2393.53,
+    "over25": 1.0,
+    "memory": [
+     141.6,
+     14.9,
+     81.4
+    ],
+    "peak": [
+     175.0,
+     29.1,
+     139.8
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.01,
+    "p95": 7.6,
+    "p99": 8.09,
+    "max": 12.55,
+    "over25": 0.0,
+    "memory": [
+     219.0,
+     52.4,
+     156.7
+    ],
+    "peak": [
+     227.6,
+     52.4,
+     156.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.03,
+    "p95": 2.01,
+    "p99": 2.02,
+    "max": 2.18,
+    "over25": 0.0,
+    "memory": [
+     226.0,
+     52.4,
+     156.7
+    ],
+    "peak": [
+     228.5,
+     52.4,
+     156.7
+    ]
+   }
+  },
+  "peak": [
+   228.5,
+   52.4,
+   156.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   5.13,
+   6.33,
+   6.64
+  ]
+ },
+ "integrated vulkan glyphs performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.52,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 3323.52,
+    "over25": 1.0,
+    "memory": [
+     320.1,
+     195.6,
+     81.4
+    ],
+    "peak": [
+     352.9,
+     209.8,
+     139.8
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.01,
+    "p95": 8.03,
+    "p99": 8.52,
+    "max": 13.02,
+    "over25": 0.0,
+    "memory": [
+     380.6,
+     217.0,
+     156.7
+    ],
+    "peak": [
+     388.6,
+     217.0,
+     156.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.5,
+    "p95": 2.01,
+    "p99": 2.11,
+    "max": 2.37,
+    "over25": 0.0,
+    "memory": [
+     390.7,
+     217.0,
+     156.7
+    ],
+    "peak": [
+     391.6,
+     217.0,
+     156.7
+    ]
+   }
+  },
+  "peak": [
+   391.6,
+   217.0,
+   156.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   5.14,
+   6.66,
+   6.92
+  ]
+ },
+ "integrated vulkan windows memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.52,
+    "p95": 8.79,
+    "p99": 9.39,
+    "max": 4067.46,
+    "over25": 1.0,
+    "memory": [
+     206.9,
+     36.3,
+     156.5
+    ],
+    "peak": [
+     212.7,
+     36.3,
+     156.5
+    ]
+   },
+   "cycle": {
+    "frames": 744.0,
+    "p50": 8.82,
+    "p95": 12.83,
+    "p99": 131.96,
+    "max": 481.09,
+    "over25": 21.0,
+    "memory": [
+     284.1,
+     56.0,
+     772.4
+    ],
+    "peak": [
+     285.4,
+     56.1,
+     964.4
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 7.37,
+    "p95": 10.93,
+    "p99": 12.41,
+    "max": 31.23,
+    "over25": 1.0,
+    "memory": [
+     263.0,
+     36.3,
+     926.8
+    ],
+    "peak": [
+     265.1,
+     36.3,
+     926.8
+    ]
+   }
+  },
+  "peak": [
+   285.4,
+   56.1,
+   964.4
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   4.65,
+   6.38,
+   6.85
+  ]
+ },
+ "integrated vulkan windows performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.28,
+    "p95": 8.79,
+    "p99": 10.43,
+    "max": 4281.44,
+    "over25": 1.0,
+    "memory": [
+     384.6,
+     217.0,
+     156.5
+    ],
+    "peak": [
+     389.9,
+     217.0,
+     156.5
+    ]
+   },
+   "cycle": {
+    "frames": 744.0,
+    "p50": 8.36,
+    "p95": 12.08,
+    "p99": 126.13,
+    "max": 214.65,
+    "over25": 23.0,
+    "memory": [
+     465.9,
+     236.8,
+     778.0
+    ],
+    "peak": [
+     466.8,
+     236.8,
+     964.2
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.57,
+    "p95": 9.32,
+    "p99": 11.5,
+    "max": 14.38,
+    "over25": 0.0,
+    "memory": [
+     444.5,
+     217.0,
+     926.7
+    ],
+    "peak": [
+     448.2,
+     217.0,
+     926.7
+    ]
+   }
+  },
+  "peak": [
+   466.8,
+   236.8,
+   964.2
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   4.11,
+   6.37,
+   7.75
+  ]
+ },
+ "discrete d3d12 textures performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.01,
+    "p95": 7.63,
+    "p99": 10.1,
+    "max": 12.01,
+    "over25": 0.0,
+    "memory": [
+     303.5,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     303.5,
+     155.2,
+     93.8
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 5.99,
+    "p95": 13.92,
+    "p99": 26.63,
+    "max": 26.63,
+    "over25": 1.0
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.82,
+    "p99": 8.0,
+    "max": 8.25,
+    "over25": 0.0,
+    "memory": [
+     544.7,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     544.8,
+     155.2,
+     93.8
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.69,
+    "p99": 8.13,
+    "max": 16.74,
+    "over25": 0.0,
+    "memory": [
+     432.8,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     432.8,
+     155.2,
+     93.8
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 9.48,
+    "p95": 18.84,
+    "p99": 25.02,
+    "max": 40.96,
+    "over25": 3.0,
+    "memory": [
+     488.9,
+     155.4,
+     221.8
+    ],
+    "peak": [
+     489.6,
+     155.4,
+     221.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.82,
+    "p99": 8.08,
+    "max": 15.12,
+    "over25": 0.0,
+    "memory": [
+     305.0,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     305.9,
+     155.2,
+     93.8
+    ]
+   }
+  },
+  "peak": [
+   544.8,
+   155.4,
+   221.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.5,
+   6.09,
+   6.32
+  ]
+ },
+ "discrete d3d12 textures memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 7.97,
+    "p99": 10.01,
+    "max": 12.2,
+    "over25": 0.0,
+    "memory": [
+     126.2,
+     34.8,
+     33.8
+    ],
+    "peak": [
+     126.2,
+     34.8,
+     33.8
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.01,
+    "p95": 11.22,
+    "p99": 20.13,
+    "max": 20.13,
+    "over25": 0.0,
+    "memory": [
+     367.2,
+     147.1,
+     33.8
+    ],
+    "peak": [
+     367.2,
+     147.1,
+     33.8
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.63,
+    "p99": 8.02,
+    "max": 8.45,
+    "over25": 0.0,
+    "memory": [
+     383.4,
+     147.1,
+     33.8
+    ],
+    "peak": [
+     383.6,
+     147.1,
+     33.8
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.54,
+    "p99": 8.02,
+    "max": 8.07,
+    "over25": 0.0,
+    "memory": [
+     271.5,
+     34.8,
+     33.8
+    ],
+    "peak": [
+     271.5,
+     34.8,
+     33.8
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 8.72,
+    "p95": 31.34,
+    "p99": 34.14,
+    "max": 34.84,
+    "over25": 44.0,
+    "memory": [
+     505.2,
+     182.5,
+     57.8
+    ],
+    "peak": [
+     661.1,
+     227.3,
+     92.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.53,
+    "p99": 8.0,
+    "max": 8.09,
+    "over25": 0.0,
+    "memory": [
+     363.1,
+     34.8,
+     33.8
+    ],
+    "peak": [
+     363.1,
+     34.8,
+     33.8
+    ]
+   }
+  },
+  "peak": [
+   661.1,
+   227.3,
+   92.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.49,
+   6.05,
+   6.17
+  ]
+ },
+ "discrete d3d12 glyphs performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.51,
+    "p95": 2.02,
+    "p99": 2.25,
+    "max": 7.73,
+    "over25": 0.0,
+    "memory": [
+     297.1,
+     155.2,
+     89.6
+    ],
+    "peak": [
+     297.1,
+     155.2,
+     89.6
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.01,
+    "p95": 7.67,
+    "p99": 8.4,
+    "max": 12.01,
+    "over25": 0.0,
+    "memory": [
+     318.6,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     328.8,
+     155.2,
+     93.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.01,
+    "p95": 2.01,
+    "p99": 2.07,
+    "max": 2.37,
+    "over25": 0.0,
+    "memory": [
+     329.8,
+     155.2,
+     93.8
+    ],
+    "peak": [
+     329.8,
+     155.2,
+     93.8
+    ]
+   }
+  },
+  "peak": [
+   329.8,
+   155.2,
+   93.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.26,
+   6.21,
+   6.47
+  ]
+ },
+ "discrete d3d12 glyphs memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.51,
+    "p95": 2.01,
+    "p99": 2.31,
+    "max": 7.39,
+    "over25": 0.0,
+    "memory": [
+     118.1,
+     34.8,
+     29.6
+    ],
+    "peak": [
+     118.1,
+     34.8,
+     29.6
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.02,
+    "p95": 7.84,
+    "p99": 9.0,
+    "max": 13.07,
+    "over25": 0.0,
+    "memory": [
+     156.2,
+     50.9,
+     33.8
+    ],
+    "peak": [
+     164.1,
+     50.9,
+     33.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.51,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 2.34,
+    "over25": 0.0,
+    "memory": [
+     176.1,
+     50.9,
+     33.8
+    ],
+    "peak": [
+     176.1,
+     50.9,
+     33.8
+    ]
+   }
+  },
+  "peak": [
+   176.1,
+   50.9,
+   33.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.23,
+   6.09,
+   6.53
+  ]
+ },
+ "discrete d3d12 windows performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.06,
+    "p95": 8.31,
+    "p99": 10.26,
+    "max": 51.7,
+    "over25": 1.0,
+    "memory": [
+     465.0,
+     155.4,
+     221.8
+    ],
+    "peak": [
+     466.2,
+     155.4,
+     221.8
+    ]
+   },
+   "cycle": {
+    "frames": 736.0,
+    "p50": 7.82,
+    "p95": 13.7,
+    "p99": 53.89,
+    "max": 70.25,
+    "over25": 9.0,
+    "memory": [
+     878.1,
+     421.2,
+     350.8
+    ],
+    "peak": [
+     879.6,
+     421.2,
+     350.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 8.6,
+    "p99": 9.56,
+    "max": 10.99,
+    "over25": 0.0,
+    "memory": [
+     608.3,
+     155.7,
+     350.8
+    ],
+    "peak": [
+     608.3,
+     155.7,
+     350.8
+    ]
+   }
+  },
+  "peak": [
+   879.6,
+   421.2,
+   350.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.66,
+   6.78,
+   7.27
+  ]
+ },
+ "discrete d3d12 windows memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.04,
+    "p95": 8.12,
+    "p99": 9.62,
+    "max": 60.95,
+    "over25": 1.0,
+    "memory": [
+     422.3,
+     147.3,
+     185.8
+    ],
+    "peak": [
+     423.7,
+     147.3,
+     185.8
+    ]
+   },
+   "cycle": {
+    "frames": 738.0,
+    "p50": 7.49,
+    "p95": 11.35,
+    "p99": 41.77,
+    "max": 50.01,
+    "over25": 8.0,
+    "memory": [
+     642.6,
+     220.6,
+     250.8
+    ],
+    "peak": [
+     707.4,
+     220.6,
+     250.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 5.95,
+    "p95": 9.02,
+    "p99": 11.51,
+    "max": 17.74,
+    "over25": 0.0,
+    "memory": [
+     566.4,
+     147.4,
+     218.8
+    ],
+    "peak": [
+     693.5,
+     147.4,
+     218.8
+    ]
+   }
+  },
+  "peak": [
+   707.4,
+   220.6,
+   250.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.37,
+   6.53,
+   7.04
+  ]
+ },
+ "discrete vulkan textures performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 9.0,
+    "p99": 13.01,
+    "max": 19.52,
+    "over25": 0.0,
+    "memory": [
+     347.3,
+     231.8,
+     39.3
+    ],
+    "peak": [
+     347.4,
+     231.8,
+     39.3
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 5.57,
+    "p95": 12.47,
+    "p99": 47.62,
+    "max": 47.62,
+    "over25": 1.0,
+    "memory": [
+     556.5,
+     297.8,
+     39.3
+    ],
+    "peak": [
+     556.5,
+     297.8,
+     39.3
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.51,
+    "p99": 8.0,
+    "max": 8.06,
+    "over25": 0.0,
+    "memory": [
+     589.0,
+     297.8,
+     39.3
+    ],
+    "peak": [
+     589.2,
+     297.8,
+     39.3
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.48,
+    "p99": 8.01,
+    "max": 8.27,
+    "over25": 0.0,
+    "memory": [
+     415.5,
+     297.8,
+     39.3
+    ],
+    "peak": [
+     415.5,
+     297.8,
+     39.3
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 8.08,
+    "p95": 19.69,
+    "p99": 22.32,
+    "max": 22.52,
+    "over25": 0.0,
+    "memory": [
+     471.2,
+     297.8,
+     39.3
+    ],
+    "peak": [
+     472.2,
+     297.8,
+     39.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.25,
+    "p99": 8.0,
+    "max": 13.37,
+    "over25": 0.0,
+    "memory": [
+     416.8,
+     297.8,
+     39.3
+    ],
+    "peak": [
+     416.8,
+     297.8,
+     39.3
+    ]
+   }
+  },
+  "peak": [
+   589.2,
+   297.8,
+   39.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.1,
+   5.96,
+   6.1
+  ]
+ },
+ "discrete vulkan textures memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 9.01,
+    "p99": 15.04,
+    "max": 19.04,
+    "over25": 0.0,
+    "memory": [
+     169.2,
+     51.8,
+     39.3
+    ],
+    "peak": [
+     169.2,
+     51.8,
+     39.3
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 5.35,
+    "p95": 18.04,
+    "p99": 34.33,
+    "max": 34.33,
+    "over25": 1.0,
+    "memory": [
+     347.0,
+     131.8,
+     39.3
+    ],
+    "peak": [
+     347.0,
+     131.8,
+     39.3
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.51,
+    "p99": 8.01,
+    "max": 16.11,
+    "over25": 0.0,
+    "memory": [
+     427.6,
+     163.9,
+     39.3
+    ],
+    "peak": [
+     427.8,
+     163.9,
+     39.3
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.54,
+    "p99": 8.02,
+    "max": 14.66,
+    "over25": 0.0,
+    "memory": [
+     170.1,
+     51.8,
+     39.3
+    ],
+    "peak": [
+     170.1,
+     51.8,
+     39.3
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 11.7,
+    "p95": 103.58,
+    "p99": 115.61,
+    "max": 129.68,
+    "over25": 61.0,
+    "memory": [
+     574.1,
+     193.8,
+     39.3
+    ],
+    "peak": [
+     649.1,
+     273.9,
+     39.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.51,
+    "p99": 8.02,
+    "max": 11.04,
+    "over25": 0.0,
+    "memory": [
+     186.6,
+     65.8,
+     39.3
+    ],
+    "peak": [
+     421.6,
+     65.8,
+     39.3
+    ]
+   }
+  },
+  "peak": [
+   649.1,
+   273.9,
+   39.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.19,
+   5.99,
+   6.16
+  ]
+ },
+ "discrete vulkan glyphs performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.05,
+    "p95": 2.01,
+    "p99": 2.02,
+    "max": 16.38,
+    "over25": 0.0,
+    "memory": [
+     345.0,
+     231.8,
+     38.9
+    ],
+    "peak": [
+     345.0,
+     231.8,
+     38.9
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.01,
+    "p95": 7.5,
+    "p99": 8.04,
+    "max": 19.52,
+    "over25": 0.0,
+    "memory": [
+     362.3,
+     231.8,
+     39.3
+    ],
+    "peak": [
+     372.4,
+     231.8,
+     39.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.22,
+    "p95": 2.01,
+    "p99": 2.07,
+    "max": 2.2,
+    "over25": 0.0,
+    "memory": [
+     374.4,
+     231.8,
+     39.3
+    ],
+    "peak": [
+     374.4,
+     231.8,
+     39.3
+    ]
+   }
+  },
+  "peak": [
+   374.4,
+   231.8,
+   39.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.03,
+   5.97,
+   6.29
+  ]
+ },
+ "discrete vulkan glyphs memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.35,
+    "p95": 2.01,
+    "p99": 2.37,
+    "max": 13.89,
+    "over25": 0.0,
+    "memory": [
+     164.3,
+     51.8,
+     38.9
+    ],
+    "peak": [
+     164.3,
+     51.8,
+     38.9
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.0,
+    "p95": 7.52,
+    "p99": 16.54,
+    "max": 25.02,
+    "over25": 1.0,
+    "memory": [
+     198.0,
+     67.9,
+     39.3
+    ],
+    "peak": [
+     207.1,
+     67.9,
+     39.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.02,
+    "p95": 2.01,
+    "p99": 2.06,
+    "max": 2.49,
+    "over25": 0.0,
+    "memory": [
+     210.1,
+     67.9,
+     39.3
+    ],
+    "peak": [
+     210.1,
+     67.9,
+     39.3
+    ]
+   }
+  },
+  "peak": [
+   210.1,
+   67.9,
+   39.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   4.97,
+   6.02,
+   6.26
+  ]
+ },
+ "discrete vulkan windows performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.02,
+    "p95": 8.64,
+    "p99": 17.79,
+    "max": 31.18,
+    "over25": 1.0,
+    "memory": [
+     371.4,
+     231.8,
+     39.8
+    ],
+    "peak": [
+     372.9,
+     231.8,
+     39.8
+    ]
+   },
+   "cycle": {
+    "frames": 741.0,
+    "p50": 7.15,
+    "p95": 10.73,
+    "p99": 35.37,
+    "max": 60.9,
+    "over25": 16.0,
+    "memory": [
+     423.0,
+     252.2,
+     58.2
+    ],
+    "peak": [
+     423.6,
+     252.2,
+     58.2
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 8.57,
+    "p99": 9.49,
+    "max": 19.29,
+    "over25": 0.0,
+    "memory": [
+     400.8,
+     232.0,
+     42.8
+    ],
+    "peak": [
+     414.5,
+     232.0,
+     42.8
+    ]
+   }
+  },
+  "peak": [
+   423.6,
+   252.2,
+   58.2
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.95,
+   6.38,
+   7.18
+  ]
+ },
+ "discrete vulkan windows memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.01,
+    "p95": 8.94,
+    "p99": 16.86,
+    "max": 33.17,
+    "over25": 1.0,
+    "memory": [
+     193.3,
+     51.8,
+     39.8
+    ],
+    "peak": [
+     195.0,
+     51.8,
+     39.8
+    ]
+   },
+   "cycle": {
+    "frames": 739.0,
+    "p50": 6.84,
+    "p95": 11.88,
+    "p99": 34.79,
+    "max": 65.02,
+    "over25": 17.0,
+    "memory": [
+     245.7,
+     72.2,
+     58.2
+    ],
+    "peak": [
+     246.4,
+     72.3,
+     58.2
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 8.61,
+    "p99": 10.0,
+    "max": 20.78,
+    "over25": 0.0,
+    "memory": [
+     232.8,
+     52.1,
+     42.8
+    ],
+    "peak": [
+     237.8,
+     52.1,
+     42.8
+    ]
+   }
+  },
+  "peak": [
+   246.4,
+   72.3,
+   58.2
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.77,
+   6.64,
+   7.63
+  ]
+ },
+ "integrated d3d12 textures performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.02,
+    "p95": 7.52,
+    "p99": 12.03,
+    "max": 33.43,
+    "over25": 1.0,
+    "memory": [
+     366.0,
+     152.0,
+     110.6
+    ],
+    "peak": [
+     366.1,
+     152.0,
+     110.6
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.06,
+    "p95": 11.88,
+    "p99": 24.45,
+    "max": 24.45,
+    "over25": 0.0,
+    "memory": [
+     593.6,
+     152.5,
+     240.8
+    ],
+    "peak": [
+     593.6,
+     152.5,
+     240.8
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.4,
+    "p99": 7.99,
+    "max": 8.16,
+    "over25": 0.0,
+    "memory": [
+     573.0,
+     152.5,
+     240.9
+    ],
+    "peak": [
+     609.8,
+     152.5,
+     240.9
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.23,
+    "p99": 8.0,
+    "max": 8.02,
+    "over25": 0.0,
+    "memory": [
+     456.2,
+     152.5,
+     240.9
+    ],
+    "peak": [
+     460.9,
+     152.5,
+     240.9
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 10.91,
+    "p95": 17.91,
+    "p99": 18.71,
+    "max": 19.38,
+    "over25": 0.0,
+    "memory": [
+     513.0,
+     152.5,
+     240.9
+    ],
+    "peak": [
+     513.3,
+     152.5,
+     240.9
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.25,
+    "p99": 8.0,
+    "max": 8.02,
+    "over25": 0.0,
+    "memory": [
+     456.6,
+     152.5,
+     240.9
+    ],
+    "peak": [
+     457.2,
+     152.5,
+     240.9
+    ]
+   }
+  },
+  "peak": [
+   609.8,
+   152.5,
+   240.9
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   5.32,
+   5.97,
+   6.04
+  ]
+ },
+ "integrated d3d12 textures memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.01,
+    "p95": 7.13,
+    "p99": 12.04,
+    "max": 34.49,
+    "over25": 1.0,
+    "memory": [
+     184.5,
+     31.3,
+     50.6
+    ],
+    "peak": [
+     184.5,
+     31.3,
+     50.6
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.0,
+    "p95": 12.92,
+    "p99": 21.53,
+    "max": 21.53,
+    "over25": 0.0,
+    "memory": [
+     395.1,
+     111.6,
+     52.8
+    ],
+    "peak": [
+     395.1,
+     111.6,
+     52.8
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.43,
+    "p99": 8.0,
+    "max": 9.24,
+    "over25": 0.0,
+    "memory": [
+     374.0,
+     143.7,
+     52.9
+    ],
+    "peak": [
+     446.8,
+     143.7,
+     52.9
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.49,
+    "p99": 8.0,
+    "max": 13.06,
+    "over25": 0.0,
+    "memory": [
+     198.1,
+     31.3,
+     52.9
+    ],
+    "peak": [
+     262.2,
+     31.3,
+     52.9
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 11.46,
+    "p95": 29.22,
+    "p99": 38.79,
+    "max": 46.03,
+    "over25": 37.0,
+    "memory": [
+     606.0,
+     160.0,
+     111.3
+    ],
+    "peak": [
+     706.2,
+     224.3,
+     111.3
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.5,
+    "p99": 7.94,
+    "max": 8.32,
+    "over25": 0.0,
+    "memory": [
+     148.7,
+     31.3,
+     52.9
+    ],
+    "peak": [
+     404.6,
+     31.3,
+     52.9
+    ]
+   }
+  },
+  "peak": [
+   706.2,
+   224.3,
+   111.3
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   5.45,
+   5.95,
+   6.05
+  ]
+ },
+ "integrated d3d12 glyphs performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.06,
+    "p95": 2.01,
+    "p99": 2.06,
+    "max": 31.46,
+    "over25": 1.0,
+    "memory": [
+     360.2,
+     144.8,
+     100.5
+    ],
+    "peak": [
+     360.2,
+     144.8,
+     100.5
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.0,
+    "p95": 7.51,
+    "p99": 8.07,
+    "max": 12.02,
+    "over25": 0.0,
+    "memory": [
+     380.8,
+     152.0,
+     111.8
+    ],
+    "peak": [
+     387.5,
+     152.0,
+     111.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.5,
+    "p95": 2.01,
+    "p99": 2.03,
+    "max": 2.34,
+    "over25": 0.0,
+    "memory": [
+     393.7,
+     152.0,
+     111.8
+    ],
+    "peak": [
+     393.7,
+     152.0,
+     111.8
+    ]
+   }
+  },
+  "peak": [
+   393.7,
+   152.0,
+   111.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   5.2,
+   6.06,
+   6.3
+  ]
+ },
+ "integrated d3d12 glyphs memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.48,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 31.66,
+    "over25": 1.0,
+    "memory": [
+     176.3,
+     24.1,
+     40.5
+    ],
+    "peak": [
+     176.3,
+     24.1,
+     40.5
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.0,
+    "p95": 7.55,
+    "p99": 10.45,
+    "max": 12.04,
+    "over25": 0.0,
+    "memory": [
+     215.5,
+     47.3,
+     51.8
+    ],
+    "peak": [
+     233.7,
+     47.4,
+     59.8
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.06,
+    "p95": 2.01,
+    "p99": 2.03,
+    "max": 2.19,
+    "over25": 0.0,
+    "memory": [
+     234.6,
+     47.4,
+     59.8
+    ],
+    "peak": [
+     234.6,
+     47.4,
+     59.8
+    ]
+   }
+  },
+  "peak": [
+   234.6,
+   47.4,
+   59.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   5.34,
+   6.03,
+   6.38
+  ]
+ },
+ "integrated d3d12 windows performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.69,
+    "p95": 9.98,
+    "p99": 12.57,
+    "max": 74.45,
+    "over25": 1.0,
+    "memory": [
+     521.7,
+     152.5,
+     238.7
+    ],
+    "peak": [
+     523.0,
+     152.5,
+     238.7
+    ]
+   },
+   "cycle": {
+    "frames": 744.0,
+    "p50": 8.24,
+    "p95": 13.02,
+    "p99": 100.82,
+    "max": 130.25,
+    "over25": 20.0,
+    "memory": [
+     965.8,
+     172.1,
+     664.2
+    ],
+    "peak": [
+     967.6,
+     172.1,
+     664.2
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.15,
+    "p95": 7.74,
+    "p99": 8.78,
+    "max": 37.54,
+    "over25": 1.0,
+    "memory": [
+     634.9,
+     153.0,
+     372.9
+    ],
+    "peak": [
+     634.9,
+     153.0,
+     372.9
+    ]
+   }
+  },
+  "peak": [
+   967.6,
+   172.1,
+   664.2
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   4.08,
+   5.08,
+   5.65
+  ]
+ },
+ "integrated d3d12 windows memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.22,
+    "p95": 8.28,
+    "p99": 12.77,
+    "max": 93.05,
+    "over25": 1.0,
+    "memory": [
+     483.4,
+     144.3,
+     202.7
+    ],
+    "peak": [
+     484.7,
+     144.3,
+     202.7
+    ]
+   },
+   "cycle": {
+    "frames": 744.0,
+    "p50": 7.79,
+    "p95": 12.08,
+    "p99": 68.3,
+    "max": 87.12,
+    "over25": 16.0,
+    "memory": [
+     858.2,
+     226.9,
+     304.9
+    ],
+    "peak": [
+     867.4,
+     226.9,
+     304.9
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.11,
+    "p95": 7.93,
+    "p99": 10.02,
+    "max": 13.82,
+    "over25": 0.0,
+    "memory": [
+     736.8,
+     144.4,
+     237.6
+    ],
+    "peak": [
+     737.2,
+     144.4,
+     237.6
+    ]
+   }
+  },
+  "peak": [
+   867.4,
+   226.9,
+   304.9
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=D3D12 type=IntegratedGPU vendor=31.0.24002.92 architecture= device=AMD Radeon(TM) Graphics description=",
+  "last 256 frames, step to present ms": [
+   4.15,
+   5.3,
+   6.05
+  ]
+ },
+ "integrated vulkan textures performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 7.22,
+    "p99": 11.58,
+    "max": 2797.67,
+    "over25": 1.0,
+    "memory": [
+     366.6,
+     217.0,
+     156.7
+    ],
+    "peak": [
+     366.7,
+     217.0,
+     156.7
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 6.01,
+    "p95": 11.13,
+    "p99": 39.02,
+    "max": 39.02,
+    "over25": 1.0,
+    "memory": [
+     575.1,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     575.1,
+     281.3,
+     156.7
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.91,
+    "p99": 8.25,
+    "max": 8.55,
+    "over25": 0.0,
+    "memory": [
+     605.4,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     606.5,
+     281.3,
+     156.7
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.18,
+    "p99": 7.57,
+    "max": 7.74,
+    "over25": 0.0,
+    "memory": [
+     429.3,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     429.3,
+     281.3,
+     156.7
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 11.39,
+    "p95": 19.76,
+    "p99": 25.76,
+    "max": 41.4,
+    "over25": 4.0,
+    "memory": [
+     486.1,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     487.0,
+     281.3,
+     156.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.02,
+    "p99": 7.55,
+    "max": 16.86,
+    "over25": 0.0,
+    "memory": [
+     431.6,
+     281.3,
+     156.7
+    ],
+    "peak": [
+     431.6,
+     281.3,
+     156.7
+    ]
+   }
+  },
+  "peak": [
+   606.5,
+   281.3,
+   156.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   4.87,
+   5.8,
+   6.03
+  ]
+ },
+ "integrated vulkan textures memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.0,
+    "p95": 7.33,
+    "p99": 12.7,
+    "max": 2387.45,
+    "over25": 1.0,
+    "memory": [
+     190.3,
+     36.3,
+     156.7
+    ],
+    "peak": [
+     190.4,
+     36.3,
+     156.7
+    ]
+   },
+   "retain": {
+    "frames": 31.0,
+    "p50": 5.97,
+    "p95": 14.89,
+    "p99": 114.16,
+    "max": 114.16,
+    "over25": 1.0,
+    "memory": [
+     318.6,
+     100.5,
+     156.7
+    ],
+    "peak": [
+     318.6,
+     100.5,
+     156.7
+    ]
+   },
+   "retained": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.99,
+    "p99": 8.52,
+    "max": 13.1,
+    "over25": 0.0,
+    "memory": [
+     409.5,
+     148.8,
+     156.7
+    ],
+    "peak": [
+     461.8,
+     148.8,
+     156.7
+    ]
+   },
+   "released": {
+    "frames": 500.0,
+    "p50": 6.0,
+    "p95": 7.22,
+    "p99": 7.75,
+    "max": 8.63,
+    "over25": 0.0,
+    "memory": [
+     185.3,
+     36.3,
+     156.7
+    ],
+    "peak": [
+     297.4,
+     36.3,
+     156.7
+    ]
+   },
+   "churn": {
+    "frames": 240.0,
+    "p50": 9.55,
+    "p95": 39.82,
+    "p99": 42.23,
+    "max": 42.44,
+    "over25": 64.0,
+    "memory": [
+     564.3,
+     192.9,
+     156.7
+    ],
+    "peak": [
+     682.2,
+     291.6,
+     156.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.01,
+    "p95": 7.15,
+    "p99": 7.64,
+    "max": 7.99,
+    "over25": 0.0,
+    "memory": [
+     262.8,
+     48.4,
+     156.7
+    ],
+    "peak": [
+     262.8,
+     48.4,
+     156.7
+    ]
+   }
+  },
+  "peak": [
+   682.2,
+   291.6,
+   156.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   5.04,
+   5.86,
+   6.07
+  ]
+ },
+ "integrated vulkan glyphs performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.51,
+    "p95": 2.01,
+    "p99": 2.05,
+    "max": 2123.72,
+    "over25": 1.0,
+    "memory": [
+     348.7,
+     206.1,
+     83.0
+    ],
+    "peak": [
+     353.4,
+     209.8,
+     139.8
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.01,
+    "p95": 7.58,
+    "p99": 10.97,
+    "max": 23.57,
+    "over25": 0.0,
+    "memory": [
+     380.6,
+     217.0,
+     156.7
+    ],
+    "peak": [
+     388.8,
+     217.0,
+     156.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.04,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 2.48,
+    "over25": 0.0,
+    "memory": [
+     389.3,
+     217.0,
+     156.7
+    ],
+    "peak": [
+     390.8,
+     217.0,
+     156.7
+    ]
+   }
+  },
+  "peak": [
+   390.8,
+   217.0,
+   156.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   5.2,
+   6.49,
+   6.71
+  ]
+ },
+ "integrated vulkan glyphs memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 1.03,
+    "p95": 2.01,
+    "p99": 2.19,
+    "max": 4374.26,
+    "over25": 1.0,
+    "memory": [
+     142.7,
+     14.9,
+     81.4
+    ],
+    "peak": [
+     175.9,
+     29.1,
+     139.8
+    ]
+   },
+   "grow": {
+    "frames": 365.0,
+    "p50": 6.0,
+    "p95": 7.73,
+    "p99": 8.39,
+    "max": 12.99,
+    "over25": 0.0,
+    "memory": [
+     217.5,
+     52.4,
+     156.7
+    ],
+    "peak": [
+     224.3,
+     52.4,
+     156.7
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 1.04,
+    "p95": 2.01,
+    "p99": 2.04,
+    "max": 2.48,
+    "over25": 0.0,
+    "memory": [
+     229.1,
+     52.4,
+     156.7
+    ],
+    "peak": [
+     230.3,
+     52.4,
+     156.7
+    ]
+   }
+  },
+  "peak": [
+   230.3,
+   52.4,
+   156.7
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=22 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   5.17,
+   6.43,
+   6.61
+  ]
+ },
+ "integrated vulkan windows performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.79,
+    "p95": 9.01,
+    "p99": 9.66,
+    "max": 3188.05,
+    "over25": 1.0,
+    "memory": [
+     387.2,
+     217.0,
+     156.5
+    ],
+    "peak": [
+     389.3,
+     217.0,
+     156.7
+    ]
+   },
+   "cycle": {
+    "frames": 744.0,
+    "p50": 8.8,
+    "p95": 12.64,
+    "p99": 127.95,
+    "max": 530.12,
+    "over25": 22.0,
+    "memory": [
+     459.1,
+     236.7,
+     772.2
+    ],
+    "peak": [
+     462.4,
+     236.8,
+     964.2
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.82,
+    "p95": 8.93,
+    "p99": 9.83,
+    "max": 10.59,
+    "over25": 0.0,
+    "memory": [
+     441.8,
+     217.0,
+     926.7
+    ],
+    "peak": [
+     445.0,
+     217.0,
+     926.7
+    ]
+   }
+  },
+  "peak": [
+   462.4,
+   236.8,
+   964.2
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   4.65,
+   6.15,
+   6.48
+  ]
+ },
+ "integrated vulkan windows memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.28,
+    "p95": 8.19,
+    "p99": 8.99,
+    "max": 2316.06,
+    "over25": 1.0,
+    "memory": [
+     209.5,
+     36.3,
+     156.5
+    ],
+    "peak": [
+     212.8,
+     36.3,
+     156.5
+    ]
+   },
+   "cycle": {
+    "frames": 744.0,
+    "p50": 8.19,
+    "p95": 11.97,
+    "p99": 131.37,
+    "max": 435.51,
+    "over25": 22.0,
+    "memory": [
+     275.0,
+     56.0,
+     772.2
+    ],
+    "peak": [
+     281.9,
+     56.1,
+     964.4
+    ]
+   },
+   "after": {
+    "frames": 500.0,
+    "p50": 6.64,
+    "p95": 8.42,
+    "p99": 9.33,
+    "max": 10.98,
+    "over25": 0.0,
+    "memory": [
+     257.2,
+     36.3,
+     926.8
+    ],
+    "peak": [
+     257.9,
+     36.3,
+     926.8
+    ]
+   }
+  },
+  "peak": [
+   281.9,
+   56.1,
+   964.4
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=8",
+  "adapter": "adapter backend=Vulkan type=IntegratedGPU vendor=AMD proprietary driver architecture= device=AMD Radeon(TM) Graphics description=23.40.02 (AMD proprietary shader compiler)",
+  "last 256 frames, step to present ms": [
+   4.47,
+   6.02,
+   6.28
+  ]
+ },
+ "discrete d3d12 removal performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.04,
+    "p95": 7.46,
+    "p99": 12.5,
+    "max": 196.32,
+    "over25": 2.0,
+    "memory": [
+     844.0,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     844.0,
+     297.0,
+     391.3
+    ]
+   },
+   "animate": {
+    "frames": 341.0,
+    "p50": 6.35,
+    "p95": 8.43,
+    "p99": 9.55,
+    "max": 20.89,
+    "over25": 0.0,
+    "memory": [
+     806.0,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     845.7,
+     297.0,
+     391.3
+    ]
+   }
+  },
+  "peak": [
+   845.7,
+   297.0,
+   391.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.32,
+    "p95": 8.18,
+    "p99": 9.85,
+    "max": 200.27,
+    "over25": 2.0,
+    "memory": [
+     671.8,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     673.7,
+     168.5,
+     259.3
+    ]
+   },
+   "animate": {
+    "frames": 372.0,
+    "p50": 6.95,
+    "p95": 9.89,
+    "p99": 19.21,
+    "max": 28.8,
+    "over25": 1.0,
+    "memory": [
+     596.3,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     675.4,
+     168.5,
+     259.3
+    ]
+   }
+  },
+  "peak": [
+   675.4,
+   168.5,
+   259.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.23,
+    "p95": 8.32,
+    "p99": 13.07,
+    "max": 190.26,
+    "over25": 2.0,
+    "memory": [
+     671.6,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     673.4,
+     168.5,
+     259.3
+    ]
+   },
+   "animate": {
+    "frames": 424.0,
+    "p50": 6.17,
+    "p95": 9.22,
+    "p99": 14.3,
+    "max": 18.28,
+    "over25": 0.0,
+    "memory": [
+     596.3,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     675.1,
+     168.5,
+     259.3
+    ]
+   }
+  },
+  "peak": [
+   675.1,
+   168.5,
+   259.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.8,
+    "p95": 12.75,
+    "p99": 27.32,
+    "max": 187.49,
+    "over25": 3.0,
+    "memory": [
+     842.9,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     844.6,
+     297.0,
+     391.3
+    ]
+   },
+   "animate": {
+    "frames": 377.0,
+    "p50": 6.57,
+    "p95": 8.88,
+    "p99": 10.43,
+    "max": 10.63,
+    "over25": 0.0,
+    "memory": [
+     807.3,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     846.8,
+     297.0,
+     391.3
+    ]
+   }
+  },
+  "peak": [
+   846.8,
+   297.0,
+   391.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.27,
+    "p95": 8.17,
+    "p99": 11.97,
+    "max": 234.54,
+    "over25": 2.0,
+    "memory": [
+     842.8,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     844.0,
+     297.0,
+     391.3
+    ]
+   },
+   "animate": {
+    "frames": 422.0,
+    "p50": 6.44,
+    "p95": 8.36,
+    "p99": 10.68,
+    "max": 12.29,
+    "over25": 0.0,
+    "memory": [
+     846.1,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     846.1,
+     297.0,
+     391.3
+    ]
+   }
+  },
+  "peak": [
+   846.1,
+   297.0,
+   391.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.75,
+    "p95": 9.4,
+    "p99": 11.64,
+    "max": 202.18,
+    "over25": 2.0,
+    "memory": [
+     669.8,
+     168.5,
+     259.4
+    ],
+    "peak": [
+     671.1,
+     168.5,
+     259.7
+    ]
+   },
+   "animate": {
+    "frames": 413.0,
+    "p50": 6.19,
+    "p95": 8.05,
+    "p99": 8.9,
+    "max": 10.05,
+    "over25": 0.0,
+    "memory": [
+     593.6,
+     168.5,
+     259.4
+    ],
+    "peak": [
+     673.5,
+     168.5,
+     259.4
+    ]
+   }
+  },
+  "peak": [
+   673.5,
+   168.5,
+   259.7
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal memory 3": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.22,
+    "p95": 9.06,
+    "p99": 34.9,
+    "max": 168.31,
+    "over25": 3.0,
+    "memory": [
+     639.3,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     640.6,
+     168.5,
+     259.3
+    ]
+   },
+   "animate": {
+    "frames": 396.0,
+    "p50": 6.67,
+    "p95": 9.0,
+    "p99": 22.17,
+    "max": 36.83,
+    "over25": 3.0,
+    "memory": [
+     594.9,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     642.9,
+     168.5,
+     259.3
+    ]
+   }
+  },
+  "peak": [
+   642.9,
+   168.5,
+   259.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal performance 3": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.18,
+    "p95": 8.39,
+    "p99": 13.22,
+    "max": 207.62,
+    "over25": 2.0,
+    "memory": [
+     842.3,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     843.7,
+     297.0,
+     391.3
+    ]
+   },
+   "animate": {
+    "frames": 441.0,
+    "p50": 6.18,
+    "p95": 8.26,
+    "p99": 9.05,
+    "max": 9.55,
+    "over25": 0.0,
+    "memory": [
+     846.1,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     846.1,
+     297.0,
+     391.3
+    ]
+   }
+  },
+  "peak": [
+   846.1,
+   297.0,
+   391.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal performance 4": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.06,
+    "p95": 7.3,
+    "p99": 12.97,
+    "max": 185.12,
+    "over25": 2.0,
+    "memory": [
+     840.8,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     842.5,
+     297.0,
+     391.3
+    ]
+   },
+   "animate": {
+    "frames": 475.0,
+    "p50": 6.03,
+    "p95": 7.35,
+    "p99": 8.21,
+    "max": 9.15,
+    "over25": 0.0,
+    "memory": [
+     844.8,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     844.8,
+     297.0,
+     391.3
+    ]
+   }
+  },
+  "peak": [
+   844.8,
+   297.0,
+   391.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal memory 4": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.1,
+    "p95": 7.73,
+    "p99": 12.52,
+    "max": 169.26,
+    "over25": 2.0,
+    "memory": [
+     672.0,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     673.8,
+     168.5,
+     259.3
+    ]
+   },
+   "animate": {
+    "frames": 465.0,
+    "p50": 6.08,
+    "p95": 7.62,
+    "p99": 8.62,
+    "max": 9.87,
+    "over25": 0.0,
+    "memory": [
+     597.6,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     675.5,
+     168.5,
+     259.3
+    ]
+   }
+  },
+  "peak": [
+   675.5,
+   168.5,
+   259.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal memory 5": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.09,
+    "p95": 7.67,
+    "p99": 13.87,
+    "max": 178.49,
+    "over25": 2.0,
+    "memory": [
+     671.5,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     673.3,
+     168.5,
+     259.5
+    ]
+   },
+   "animate": {
+    "frames": 468.0,
+    "p50": 6.05,
+    "p95": 7.37,
+    "p99": 8.05,
+    "max": 9.75,
+    "over25": 0.0,
+    "memory": [
+     597.6,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     675.0,
+     168.5,
+     259.3
+    ]
+   }
+  },
+  "peak": [
+   675.0,
+   168.5,
+   259.5
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal performance 5": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.22,
+    "p95": 8.11,
+    "p99": 13.88,
+    "max": 178.82,
+    "over25": 2.0,
+    "memory": [
+     843.5,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     844.8,
+     297.0,
+     391.3
+    ]
+   },
+   "animate": {
+    "frames": 438.0,
+    "p50": 6.37,
+    "p95": 8.34,
+    "p99": 9.07,
+    "max": 10.02,
+    "over25": 0.0,
+    "memory": [
+     847.4,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     847.4,
+     297.0,
+     391.3
+    ]
+   }
+  },
+  "peak": [
+   847.4,
+   297.0,
+   391.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal performance 6": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.25,
+    "p95": 8.21,
+    "p99": 13.13,
+    "max": 238.47,
+    "over25": 2.0,
+    "memory": [
+     843.3,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     845.1,
+     297.0,
+     391.3
+    ]
+   },
+   "animate": {
+    "frames": 454.0,
+    "p50": 6.03,
+    "p95": 7.43,
+    "p99": 8.2,
+    "max": 8.85,
+    "over25": 0.0,
+    "memory": [
+     846.8,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     846.8,
+     297.0,
+     391.3
+    ]
+   }
+  },
+  "peak": [
+   846.8,
+   297.0,
+   391.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal memory 6": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.13,
+    "p95": 8.05,
+    "p99": 14.26,
+    "max": 162.35,
+    "over25": 2.0,
+    "memory": [
+     670.5,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     672.3,
+     168.5,
+     259.3
+    ]
+   },
+   "animate": {
+    "frames": 462.0,
+    "p50": 6.11,
+    "p95": 7.55,
+    "p99": 8.19,
+    "max": 9.77,
+    "over25": 0.0,
+    "memory": [
+     596.8,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     674.0,
+     168.5,
+     259.3
+    ]
+   }
+  },
+  "peak": [
+   674.0,
+   168.5,
+   259.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal memory 7": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.08,
+    "p95": 7.93,
+    "p99": 13.17,
+    "max": 176.71,
+    "over25": 2.0,
+    "memory": [
+     670.9,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     672.5,
+     168.5,
+     259.3
+    ]
+   },
+   "animate": {
+    "frames": 440.0,
+    "p50": 6.4,
+    "p95": 8.38,
+    "p99": 9.44,
+    "max": 10.86,
+    "over25": 0.0,
+    "memory": [
+     560.6,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     674.1,
+     168.5,
+     259.3
+    ]
+   }
+  },
+  "peak": [
+   674.1,
+   168.5,
+   259.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal performance 7": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.64,
+    "p95": 8.65,
+    "p99": 11.94,
+    "max": 210.66,
+    "over25": 2.0,
+    "memory": [
+     842.9,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     844.4,
+     297.0,
+     391.3
+    ]
+   },
+   "animate": {
+    "frames": 434.0,
+    "p50": 6.12,
+    "p95": 7.41,
+    "p99": 8.47,
+    "max": 9.24,
+    "over25": 0.0,
+    "memory": [
+     846.2,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     846.2,
+     297.0,
+     391.3
+    ]
+   }
+  },
+  "peak": [
+   846.2,
+   297.0,
+   391.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal performance 8": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.2,
+    "p95": 8.84,
+    "p99": 10.55,
+    "max": 241.32,
+    "over25": 2.0,
+    "memory": [
+     842.4,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     843.9,
+     297.1,
+     391.5
+    ]
+   },
+   "animate": {
+    "frames": 415.0,
+    "p50": 6.29,
+    "p95": 8.69,
+    "p99": 10.21,
+    "max": 21.99,
+    "over25": 0.0,
+    "memory": [
+     845.8,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     845.9,
+     297.0,
+     391.3
+    ]
+   }
+  },
+  "peak": [
+   845.9,
+   297.1,
+   391.5
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal memory 8": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.18,
+    "p95": 8.5,
+    "p99": 12.31,
+    "max": 171.66,
+    "over25": 2.0,
+    "memory": [
+     672.7,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     674.2,
+     168.5,
+     259.3
+    ]
+   },
+   "animate": {
+    "frames": 443.0,
+    "p50": 6.23,
+    "p95": 7.93,
+    "p99": 9.19,
+    "max": 10.76,
+    "over25": 0.0,
+    "memory": [
+     597.2,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     676.1,
+     168.5,
+     259.3
+    ]
+   }
+  },
+  "peak": [
+   676.1,
+   168.5,
+   259.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal memory 9": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.37,
+    "p95": 8.5,
+    "p99": 14.71,
+    "max": 171.46,
+    "over25": 2.0,
+    "memory": [
+     671.6,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     673.5,
+     168.5,
+     259.3
+    ]
+   },
+   "animate": {
+    "frames": 434.0,
+    "p50": 6.32,
+    "p95": 8.02,
+    "p99": 8.92,
+    "max": 11.85,
+    "over25": 0.0,
+    "memory": [
+     563.9,
+     168.5,
+     259.3
+    ],
+    "peak": [
+     563.9,
+     168.5,
+     259.3
+    ]
+   }
+  },
+  "peak": [
+   673.5,
+   168.5,
+   259.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 removal performance 9": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.41,
+    "p95": 9.09,
+    "p99": 12.12,
+    "max": 176.96,
+    "over25": 2.0,
+    "memory": [
+     842.2,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     843.3,
+     297.0,
+     391.3
+    ]
+   },
+   "animate": {
+    "frames": 430.0,
+    "p50": 6.33,
+    "p95": 7.65,
+    "p99": 8.78,
+    "max": 9.02,
+    "over25": 0.0,
+    "memory": [
+     845.5,
+     297.0,
+     391.3
+    ],
+    "peak": [
+     845.5,
+     297.0,
+     391.3
+    ]
+   }
+  },
+  "peak": [
+   845.5,
+   297.0,
+   391.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 second removal performance 0": {
+  "exit": 3221226505,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {},
+  "peak": [
+   838.8,
+   297.1,
+   391.5
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description="
+ },
+ "discrete d3d12 second removal memory 0": {
+  "exit": 3221226505,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {},
+  "peak": [
+   667.7,
+   168.5,
+   259.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description="
+ },
+ "discrete d3d12 second removal memory 1": {
+  "exit": 3221226505,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {},
+  "peak": [
+   570.7,
+   168.5,
+   259.3
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description="
+ },
+ "discrete d3d12 second removal performance 1": {
+  "exit": 3221226505,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {},
+  "peak": [
+   841.3,
+   286.3,
+   371.2
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description="
+ },
+ "discrete d3d12 second removal performance 2": {
+  "exit": 3221226505,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {},
+  "peak": [
+   841.7,
+   286.3,
+   374.4
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description="
+ },
+ "discrete d3d12 second removal memory 2": {
+  "exit": 3221226505,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {},
+  "peak": [
+   666.4,
+   168.5,
+   259.7
+  ],
+  "errors": [
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error",
+   "[alicorn-webgpu] uncaptured device error type=Validation message=Validation Error"
+  ],
+  "recovered": 1,
+  "result": "",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description="
+ },
+ "discrete d3d12 simulated loss performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.44,
+    "p95": 66.51,
+    "p99": 1437.29,
+    "max": 3812.99,
+    "over25": 22.0,
+    "memory": [
+     3292.7,
+     1222.3,
+     1882.2
+    ],
+    "peak": [
+     4008.8,
+     1502.2,
+     2298.1
+    ]
+   },
+   "animate": {
+    "frames": 944.0,
+    "p50": 6.02,
+    "p95": 8.89,
+    "p99": 9.54,
+    "max": 12.09,
+    "over25": 0.0,
+    "memory": [
+     4012.1,
+     1502.2,
+     2299.9
+    ],
+    "peak": [
+     4012.2,
+     1502.2,
+     2299.9
+    ]
+   }
+  },
+  "peak": [
+   4012.2,
+   1502.2,
+   2299.9
+  ],
+  "errors": [],
+  "recovered": 10,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 simulated loss memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.21,
+    "p95": 59.74,
+    "p99": 658.29,
+    "max": 960.63,
+    "over25": 20.0,
+    "memory": [
+     2634.6,
+     1022.9,
+     1390.0
+    ],
+    "peak": [
+     3540.5,
+     1413.2,
+     1905.3
+    ]
+   },
+   "animate": {
+    "frames": 1799.0,
+    "p50": 6.03,
+    "p95": 8.13,
+    "p99": 9.18,
+    "max": 27.02,
+    "over25": 1.0,
+    "memory": [
+     3542.7,
+     1413.2,
+     1905.3
+    ],
+    "peak": [
+     3542.7,
+     1413.2,
+     1905.3
+    ]
+   }
+  },
+  "peak": [
+   3542.7,
+   1413.2,
+   1905.3
+  ],
+  "errors": [],
+  "recovered": 10,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 simulated loss memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.15,
+    "p95": 62.12,
+    "p99": 774.1,
+    "max": 1251.22,
+    "over25": 21.0,
+    "memory": [
+     2617.7,
+     1028.2,
+     1388.8
+    ],
+    "peak": [
+     3538.4,
+     1413.2,
+     1904.1
+    ]
+   },
+   "animate": {
+    "frames": 1774.0,
+    "p50": 6.03,
+    "p95": 7.81,
+    "p99": 8.71,
+    "max": 9.54,
+    "over25": 0.0,
+    "memory": [
+     3540.6,
+     1413.2,
+     1904.5
+    ],
+    "peak": [
+     3540.6,
+     1413.2,
+     1904.5
+    ]
+   }
+  },
+  "peak": [
+   3540.6,
+   1413.2,
+   1904.5
+  ],
+  "errors": [],
+  "recovered": 10,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 simulated loss performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.2,
+    "p95": 55.66,
+    "p99": 585.28,
+    "max": 724.35,
+    "over25": 20.0,
+    "memory": [
+     2986.6,
+     1098.1,
+     1676.4
+    ],
+    "peak": [
+     4008.8,
+     1502.2,
+     2299.1
+    ]
+   },
+   "animate": {
+    "frames": 2021.0,
+    "p50": 6.01,
+    "p95": 8.17,
+    "p99": 10.8,
+    "max": 66.65,
+    "over25": 6.0,
+    "memory": [
+     4012.0,
+     1502.2,
+     2299.9
+    ],
+    "peak": [
+     4012.1,
+     1502.2,
+     2299.9
+    ]
+   }
+  },
+  "peak": [
+   4012.1,
+   1502.2,
+   2299.9
+  ],
+  "errors": [],
+  "recovered": 10,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 simulated loss performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.17,
+    "p95": 54.38,
+    "p99": 424.56,
+    "max": 734.28,
+    "over25": 20.0,
+    "memory": [
+     3342.3,
+     1222.3,
+     1884.9
+    ],
+    "peak": [
+     4012.8,
+     1502.2,
+     2301.5
+    ]
+   },
+   "animate": {
+    "frames": 2238.0,
+    "p50": 6.03,
+    "p95": 8.82,
+    "p99": 9.45,
+    "max": 10.53,
+    "over25": 0.0,
+    "memory": [
+     4015.1,
+     1502.2,
+     2301.5
+    ],
+    "peak": [
+     4015.1,
+     1502.2,
+     2301.5
+    ]
+   }
+  },
+  "peak": [
+   4015.1,
+   1502.2,
+   2301.5
+  ],
+  "errors": [],
+  "recovered": 10,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 simulated loss memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.12,
+    "p95": 60.11,
+    "p99": 678.02,
+    "max": 755.01,
+    "over25": 20.0,
+    "memory": [
+     2773.5,
+     1091.5,
+     1480.8
+    ],
+    "peak": [
+     3534.5,
+     1413.2,
+     1904.7
+    ]
+   },
+   "animate": {
+    "frames": 1986.0,
+    "p50": 6.05,
+    "p95": 8.04,
+    "p99": 9.29,
+    "max": 10.54,
+    "over25": 0.0,
+    "memory": [
+     3536.3,
+     1413.2,
+     1904.7
+    ],
+    "peak": [
+     3536.3,
+     1413.2,
+     1904.7
+    ]
+   }
+  },
+  "peak": [
+   3536.3,
+   1413.2,
+   1904.7
+  ],
+  "errors": [],
+  "recovered": 10,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete vulkan simulated loss performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 5.95,
+    "p95": 28.97,
+    "p99": 87.39,
+    "max": 1105.09,
+    "over25": 20.0,
+    "memory": [
+     1706.2,
+     1174.4,
+     358.0
+    ],
+    "peak": [
+     2591.1,
+     1712.8,
+     652.3
+    ]
+   },
+   "animate": {
+    "frames": 2498.0,
+    "p50": 6.01,
+    "p95": 7.79,
+    "p99": 8.79,
+    "max": 11.0,
+    "over25": 0.0,
+    "memory": [
+     2598.6,
+     1712.8,
+     657.1
+    ],
+    "peak": [
+     2603.8,
+     1712.8,
+     657.1
+    ]
+   }
+  },
+  "peak": [
+   2603.8,
+   1712.8,
+   657.1
+  ],
+  "errors": [],
+  "recovered": 10,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete vulkan simulated loss memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 5.9,
+    "p95": 29.02,
+    "p99": 83.63,
+    "max": 89.1,
+    "over25": 21.0,
+    "memory": [
+     531.4,
+     201.9,
+     119.5
+    ],
+    "peak": [
+     622.9,
+     240.5,
+     143.1
+    ]
+   },
+   "animate": {
+    "frames": 2780.0,
+    "p50": 6.01,
+    "p95": 7.61,
+    "p99": 8.57,
+    "max": 11.82,
+    "over25": 0.0,
+    "memory": [
+     622.8,
+     240.5,
+     145.1
+    ],
+    "peak": [
+     626.7,
+     240.5,
+     145.1
+    ]
+   }
+  },
+  "peak": [
+   626.7,
+   240.5,
+   145.1
+  ],
+  "errors": [],
+  "recovered": 10,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete vulkan simulated loss memory 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 5.99,
+    "p95": 28.09,
+    "p99": 86.79,
+    "max": 168.84,
+    "over25": 20.0,
+    "memory": [
+     530.6,
+     185.9,
+     112.3
+    ],
+    "peak": [
+     632.0,
+     240.4,
+     143.1
+    ]
+   },
+   "animate": {
+    "frames": 2770.0,
+    "p50": 6.03,
+    "p95": 7.51,
+    "p99": 8.47,
+    "max": 10.03,
+    "over25": 0.0,
+    "memory": [
+     632.4,
+     240.4,
+     145.1
+    ],
+    "peak": [
+     635.9,
+     240.4,
+     145.1
+    ]
+   }
+  },
+  "peak": [
+   635.9,
+   240.4,
+   145.1
+  ],
+  "errors": [],
+  "recovered": 10,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete vulkan simulated loss performance 1": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.01,
+    "p95": 28.33,
+    "p99": 89.74,
+    "max": 106.09,
+    "over25": 20.0,
+    "memory": [
+     2041.5,
+     1373.3,
+     469.4
+    ],
+    "peak": [
+     2587.6,
+     1691.4,
+     654.1
+    ]
+   },
+   "animate": {
+    "frames": 2779.0,
+    "p50": 6.02,
+    "p95": 7.54,
+    "p99": 8.49,
+    "max": 10.4,
+    "over25": 0.0,
+    "memory": [
+     2598.8,
+     1709.3,
+     657.1
+    ],
+    "peak": [
+     2605.1,
+     1709.3,
+     657.1
+    ]
+   }
+  },
+  "peak": [
+   2605.1,
+   1709.3,
+   657.1
+  ],
+  "errors": [],
+  "recovered": 10,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete vulkan simulated loss performance 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 5.97,
+    "p95": 29.08,
+    "p99": 91.7,
+    "max": 100.49,
+    "over25": 20.0,
+    "memory": [
+     2041.0,
+     1373.3,
+     470.4
+    ],
+    "peak": [
+     2587.8,
+     1691.4,
+     652.0
+    ]
+   },
+   "animate": {
+    "frames": 2785.0,
+    "p50": 6.03,
+    "p95": 7.54,
+    "p99": 8.33,
+    "max": 22.62,
+    "over25": 0.0,
+    "memory": [
+     2598.5,
+     1709.3,
+     657.1
+    ],
+    "peak": [
+     2602.6,
+     1709.3,
+     657.1
+    ]
+   }
+  },
+  "peak": [
+   2602.6,
+   1709.3,
+   657.1
+  ],
+  "errors": [],
+  "recovered": 10,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete vulkan simulated loss memory 2": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 5.95,
+    "p95": 27.71,
+    "p99": 85.82,
+    "max": 90.88,
+    "over25": 20.0,
+    "memory": [
+     520.7,
+     192.9,
+     118.4
+    ],
+    "peak": [
+     629.6,
+     240.4,
+     143.1
+    ]
+   },
+   "animate": {
+    "frames": 2654.0,
+    "p50": 6.05,
+    "p95": 8.51,
+    "p99": 16.37,
+    "max": 34.31,
+    "over25": 6.0,
+    "memory": [
+     630.8,
+     240.4,
+     145.1
+    ],
+    "peak": [
+     636.0,
+     240.4,
+     145.1
+    ]
+   }
+  },
+  "peak": [
+   636.0,
+   240.4,
+   145.1
+  ],
+  "errors": [],
+  "recovered": 10,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "discrete d3d12 long performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 5832,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.05,
+    "p95": 8.17,
+    "p99": 9.57,
+    "max": 49.65,
+    "over25": 1.0,
+    "memory": [
+     464.7,
+     155.4,
+     221.8
+    ],
+    "peak": [
+     466.0,
+     155.4,
+     221.8
+    ]
+   },
+   "animate": {
+    "frames": 42311.0,
+    "p50": 5.84,
+    "p95": 17.86,
+    "p99": 25.59,
+    "max": 346.76,
+    "over25": 542.0,
+    "memory": [
+     500.3,
+     155.4,
+     221.8
+    ],
+    "peak": [
+     512.4,
+     166.9,
+     221.8
+    ]
+   }
+  },
+  "peak": [
+   512.4,
+   166.9,
+   221.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   4.13,
+   6.24,
+   10.22
+  ],
+  "series": [
+   [
+    467.7,
+    156.0,
+    221.8
+   ],
+   [
+    471.6,
+    156.2,
+    221.8
+   ],
+   [
+    476.4,
+    155.6,
+    221.8
+   ],
+   [
+    480.4,
+    156.6,
+    221.8
+   ],
+   [
+    488.3,
+    156.2,
+    221.8
+   ],
+   [
+    492.3,
+    156.5,
+    221.8
+   ],
+   [
+    496.3,
+    155.2,
+    221.8
+   ],
+   [
+    500.3,
+    155.8,
+    221.8
+   ],
+   [
+    504.4,
+    155.1,
+    221.8
+   ],
+   [
+    508.4,
+    155.6,
+    221.8
+   ],
+   [
+    512.4,
+    153.7,
+    221.8
+   ]
+  ]
+ },
+ "discrete d3d12 long memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 5803,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.71,
+    "p95": 10.07,
+    "p99": 23.33,
+    "max": 51.05,
+    "over25": 2.0,
+    "memory": [
+     419.3,
+     147.3,
+     183.0
+    ],
+    "peak": [
+     420.7,
+     147.3,
+     183.0
+    ]
+   },
+   "animate": {
+    "frames": 42332.0,
+    "p50": 5.87,
+    "p95": 17.71,
+    "p99": 25.44,
+    "max": 185.2,
+    "over25": 527.0,
+    "memory": [
+     459.1,
+     147.5,
+     185.8
+    ],
+    "peak": [
+     471.3,
+     158.8,
+     185.8
+    ]
+   }
+  },
+  "peak": [
+   471.3,
+   158.8,
+   185.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   4.67,
+   6.78,
+   9.44
+  ],
+  "series": [
+   [
+    426.0,
+    148.5,
+    185.8
+   ],
+   [
+    430.0,
+    148.0,
+    185.8
+   ],
+   [
+    435.2,
+    148.3,
+    185.8
+   ],
+   [
+    439.2,
+    147.2,
+    185.8
+   ],
+   [
+    447.1,
+    148.2,
+    185.8
+   ],
+   [
+    451.1,
+    147.5,
+    185.8
+   ],
+   [
+    455.1,
+    148.3,
+    185.8
+   ],
+   [
+    459.1,
+    147.7,
+    185.8
+   ],
+   [
+    463.2,
+    147.0,
+    185.8
+   ],
+   [
+    467.2,
+    147.0,
+    185.8
+   ],
+   [
+    471.2,
+    150.5,
+    185.8
+   ]
+  ]
+ },
+ "discrete vulkan long performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 5969,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 5.03,
+    "p95": 24.32,
+    "p99": 37.47,
+    "max": 361.25,
+    "over25": 13.0,
+    "memory": [
+     374.3,
+     247.3,
+     39.8
+    ],
+    "peak": [
+     376.0,
+     260.0,
+     39.8
+    ]
+   },
+   "animate": {
+    "frames": 33556.0,
+    "p50": 6.02,
+    "p95": 25.26,
+    "p99": 32.82,
+    "max": 193.46,
+    "over25": 1781.0,
+    "memory": [
+     406.6,
+     1897.5,
+     40.8
+    ],
+    "peak": [
+     415.7,
+     2516.9,
+     41.8
+    ]
+   }
+  },
+  "peak": [
+   415.7,
+   2516.9,
+   41.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   4.15,
+   5.49,
+   14.68
+  ],
+  "series": [
+   [
+    378.0,
+    283.7,
+    39.8
+   ],
+   [
+    382.4,
+    522.2,
+    39.8
+   ],
+   [
+    382.4,
+    742.1,
+    39.8
+   ],
+   [
+    389.2,
+    952.7,
+    39.8
+   ],
+   [
+    393.2,
+    1159.0,
+    39.8
+   ],
+   [
+    397.1,
+    1421.2,
+    39.8
+   ],
+   [
+    402.1,
+    1605.2,
+    40.8
+   ],
+   [
+    406.6,
+    1815.8,
+    40.8
+   ],
+   [
+    410.8,
+    2070.5,
+    40.8
+   ],
+   [
+    415.2,
+    2361.0,
+    40.8
+   ],
+   [
+    392.0,
+    2470.6,
+    40.8
+   ]
+  ]
+ },
+ "discrete vulkan long memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 5838,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 4.58,
+    "p95": 26.63,
+    "p99": 94.22,
+    "max": 285.07,
+    "over25": 16.0,
+    "memory": [
+     194.4,
+     72.2,
+     39.8
+    ],
+    "peak": [
+     195.4,
+     87.8,
+     39.8
+    ]
+   },
+   "animate": {
+    "frames": 30071.0,
+    "p50": 5.96,
+    "p95": 26.43,
+    "p99": 44.52,
+    "max": 906.69,
+    "over25": 1883.0,
+    "memory": [
+     225.5,
+     2145.1,
+     40.8
+    ],
+    "peak": [
+     234.4,
+     2699.3,
+     41.8
+    ]
+   }
+  },
+  "peak": [
+   234.4,
+   2699.3,
+   41.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   3.99,
+   5.21,
+   12.43
+  ],
+  "series": [
+   [
+    197.3,
+    100.8,
+    39.8
+   ],
+   [
+    197.8,
+    442.3,
+    39.8
+   ],
+   [
+    204.7,
+    752.8,
+    39.8
+   ],
+   [
+    209.2,
+    1013.5,
+    39.8
+   ],
+   [
+    216.3,
+    1262.1,
+    39.8
+   ],
+   [
+    220.5,
+    1478.0,
+    39.8
+   ],
+   [
+    220.5,
+    1703.9,
+    39.8
+   ],
+   [
+    225.5,
+    2027.9,
+    40.8
+   ],
+   [
+    229.9,
+    2327.8,
+    40.8
+   ],
+   [
+    234.4,
+    2500.4,
+    40.8
+   ],
+   [
+    209.3,
+    2657.4,
+    25.5
+   ],
+   [
+    70.4,
+    2641.6,
+    9.8
+   ]
+  ]
+ },
+ "discrete d3d12 unresized performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.59,
+    "p95": 10.76,
+    "p99": 24.21,
+    "max": 371.95,
+    "over25": 2.0,
+    "memory": [
+     462.5,
+     155.4,
+     219.0
+    ],
+    "peak": [
+     462.5,
+     155.4,
+     219.0
+    ]
+   },
+   "animate": {
+    "frames": 13718.0,
+    "p50": 6.08,
+    "p95": 8.89,
+    "p99": 10.63,
+    "max": 443.15,
+    "over25": 25.0,
+    "memory": [
+     476.0,
+     155.4,
+     221.8
+    ],
+    "peak": [
+     480.0,
+     155.4,
+     221.8
+    ]
+   }
+  },
+  "peak": [
+   480.0,
+   155.4,
+   221.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   5.95,
+   6.91,
+   7.2
+  ],
+  "series": [
+   [
+    467.0,
+    155.4,
+    221.8
+   ],
+   [
+    471.0,
+    155.4,
+    221.8
+   ],
+   [
+    476.0,
+    155.4,
+    221.8
+   ],
+   [
+    448.2,
+    147.3,
+    85.8
+   ]
+  ]
+ },
+ "discrete d3d12 unresized memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.02,
+    "p95": 8.41,
+    "p99": 9.3,
+    "max": 54.91,
+    "over25": 1.0,
+    "memory": [
+     422.0,
+     147.3,
+     185.8
+    ],
+    "peak": [
+     423.0,
+     147.3,
+     185.8
+    ]
+   },
+   "animate": {
+    "frames": 14087.0,
+    "p50": 6.06,
+    "p95": 8.57,
+    "p99": 9.98,
+    "max": 666.07,
+    "over25": 19.0,
+    "memory": [
+     435.2,
+     147.3,
+     185.8
+    ],
+    "peak": [
+     439.2,
+     147.3,
+     185.8
+    ]
+   }
+  },
+  "peak": [
+   439.2,
+   147.3,
+   185.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=D3D12 type=DiscreteGPU vendor=32.0.15.9597 architecture= device=NVIDIA GeForce RTX 2080 SUPER description=",
+  "last 256 frames, step to present ms": [
+   6.01,
+   6.48,
+   6.95
+  ],
+  "series": [
+   [
+    425.2,
+    147.3,
+    185.8
+   ],
+   [
+    429.2,
+    147.3,
+    185.8
+   ],
+   [
+    439.2,
+    147.3,
+    185.8
+   ],
+   [
+    439.2,
+    147.3,
+    185.8
+   ]
+  ]
+ },
+ "discrete vulkan unresized performance 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.06,
+    "p95": 8.99,
+    "p99": 19.88,
+    "max": 312.22,
+    "over25": 2.0,
+    "memory": [
+     370.8,
+     231.8,
+     39.8
+    ],
+    "peak": [
+     373.9,
+     231.8,
+     39.8
+    ]
+   },
+   "animate": {
+    "frames": 13895.0,
+    "p50": 5.99,
+    "p95": 8.84,
+    "p99": 10.5,
+    "max": 84.74,
+    "over25": 43.0,
+    "memory": [
+     389.5,
+     233.8,
+     39.8
+    ],
+    "peak": [
+     393.5,
+     233.8,
+     39.8
+    ]
+   }
+  },
+  "peak": [
+   393.5,
+   233.8,
+   39.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   5.69,
+   6.51,
+   6.76
+  ],
+  "series": [
+   [
+    31.9,
+    0.1,
+    1.0
+   ],
+   [
+    376.2,
+    231.8,
+    39.8
+   ],
+   [
+    383.4,
+    233.8,
+    39.8
+   ],
+   [
+    393.5,
+    233.8,
+    39.8
+   ],
+   [
+    393.5,
+    233.8,
+    39.8
+   ]
+  ]
+ },
+ "discrete vulkan unresized memory 0": {
+  "exit": 0,
+  "timed_out": false,
+  "resizes": 0,
+  "phases": {
+   "settle": {
+    "frames": 300.0,
+    "p50": 6.04,
+    "p95": 8.83,
+    "p99": 25.32,
+    "max": 177.89,
+    "over25": 3.0,
+    "memory": [
+     192.5,
+     51.8,
+     39.8
+    ],
+    "peak": [
+     194.3,
+     51.8,
+     39.8
+    ]
+   },
+   "animate": {
+    "frames": 14440.0,
+    "p50": 6.0,
+    "p95": 8.35,
+    "p99": 9.01,
+    "max": 36.52,
+    "over25": 4.0,
+    "memory": [
+     205.2,
+     51.8,
+     39.8
+    ],
+    "peak": [
+     209.2,
+     51.8,
+     39.8
+    ]
+   }
+  },
+  "peak": [
+   209.2,
+   51.8,
+   39.8
+  ],
+  "errors": [],
+  "recovered": 0,
+  "result": "[hint-stress] result=PASS atlas_pages=1 child_cycles=0",
+  "adapter": "adapter backend=Vulkan type=DiscreteGPU vendor=NVIDIA architecture= device=NVIDIA GeForce RTX 2080 SUPER description=595.97",
+  "last 256 frames, step to present ms": [
+   4.44,
+   6.0,
+   6.23
+  ],
+  "series": [
+   [
+    196.2,
+    51.8,
+    39.8
+   ],
+   [
+    200.2,
+    51.8,
+    39.8
+   ],
+   [
+    209.2,
+    51.8,
+    39.8
+   ],
+   [
+    209.2,
+    51.8,
+    39.8
+   ]
+  ]
+ }
+}

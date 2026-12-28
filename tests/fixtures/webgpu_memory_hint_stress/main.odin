@@ -6,7 +6,8 @@ package webgpu_memory_hint_stress
 // --wgpu-memory-preference=performance with =memory through the ordinary host.
 // It redraws every frame and prints frame intervals for each phase.
 //
-//   --mode=textures  retain 512 MiB of 4096x4096 images, release them, then
+//   --mode=textures  retain one 4096x4096 and three 2048x2048 images (112 MiB;
+//                    the renderer caps images at 128), release them, then
 //                    create and release mixed sizes for --cycles
 //   --mode=glyphs    new glyphs every frame at sizes that keep adding atlas pages
 //   --mode=animate   1,024 moving images, moving text and one image upload per
@@ -29,8 +30,7 @@ import webgpu "alicorn:ui/webgpu"
 
 Mode :: enum { Textures, Glyphs, Animate, Windows }
 
-LARGE_COUNT :: 8
-LARGE_SIZE :: 4096
+LARGE_SIZES := [?]int{4096, 2048, 2048, 2048}
 MOVING_IMAGES :: 1024
 CHILD_FRAMES :: 90
 CHURN_SIZES := [?]int{256, 512, 1024, 2048, 3000}
@@ -177,13 +177,20 @@ moving_scene_step :: proc(app: ^App, rt: ^alicorn.Runtime, scene: ^Scene) {
 
 after_frame :: proc(app: ^App, window: ui.Application_Context) {
 	if app.finished { return }
-	rt := ui.runtime_of(window)
 	now := time.tick_now()
 	if app.phase_frame > 0 {
 		append(&app.intervals, f32(time.duration_milliseconds(time.tick_diff(app.last_frame, now))))
 	}
 	app.last_frame = now
 	app.phase_frame += 1
+	next_frame(app, window)
+}
+
+// The scene changes here, between frames. Adopting an image in after_frame
+// would describe several times before one present.
+scheduled_wake :: proc(app: ^App, window: ui.Application_Context, _: ui.Scheduled_Wake_Class) {
+	if app.finished { return }
+	rt := ui.runtime_of(window)
 	switch app.mode {
 	case .Textures: step_textures(app, window, rt)
 	case .Glyphs: step_glyphs(app, window)
@@ -197,6 +204,10 @@ after_frame :: proc(app: ^App, window: ui.Application_Context) {
 	alicorn.invalidate_root(rt, "hint stress frame")
 }
 
+next_frame :: proc(app: ^App, window: ui.Application_Context) {
+	if !ui.schedule_after(window, .Frequent, 1) { app.failed = true }
+}
+
 step_textures :: proc(app: ^App, window: ui.Application_Context, rt: ^alicorn.Runtime) {
 	scene := &app.scene
 	scene.frame += 1
@@ -204,10 +215,11 @@ step_textures :: proc(app: ^App, window: ui.Application_Context, rt: ^alicorn.Ru
 	case "settle":
 		if app.phase_frame > 300 { phase_begin(app, "retain") }
 	case "retain":
-		if app.phase_frame%8 == 0 && len(scene.images) < LARGE_COUNT {
-			append(&scene.images, make_image(app, rt, LARGE_SIZE, LARGE_SIZE, app.phase_frame))
+		if app.phase_frame%8 == 0 && len(scene.images) < len(LARGE_SIZES) {
+			size := LARGE_SIZES[len(scene.images)]
+			append(&scene.images, make_image(app, rt, size, size, app.phase_frame))
 		}
-		if len(scene.images) == LARGE_COUNT { phase_begin(app, "retained") }
+		if len(scene.images) == len(LARGE_SIZES) { phase_begin(app, "retained") }
 	case "retained":
 		if app.phase_frame > 500 {
 			release_images(app, rt, &scene.images)
@@ -268,7 +280,8 @@ step_windows :: proc(app: ^App, window: ui.Application_Context, rt: ^alicorn.Run
 			app.child_scene.frame = 0
 			moving_scene_fill(app, ui.runtime_of(window), &app.child_scene)
 		},
-		on_after_frame=proc(app: ^App, window: ui.Application_Context) {
+		on_after_frame=next_frame,
+		on_scheduled_wake=proc(app: ^App, window: ui.Application_Context, _: ui.Scheduled_Wake_Class) {
 			rt := ui.runtime_of(window)
 			moving_scene_step(app, rt, &app.child_scene)
 			if app.child_scene.frame == CHILD_FRAMES { ui.quit(window) }
@@ -310,7 +323,7 @@ main :: proc() {
 	for value in rune(161)..=rune(383) { append(&app.runes, value) }
 	for value in rune(0x391)..=rune(0x3c9) { if value != 0x3a2 { append(&app.runes, value) } }
 	for value in rune(0x410)..=rune(0x44f) { append(&app.runes, value) }
-	webgpu.run(app, ui.Program(App){render=render, on_initialize=initialize, on_after_frame=after_frame},
+	webgpu.run(app, ui.Program(App){render=render, on_initialize=initialize, on_after_frame=after_frame, on_scheduled_wake=scheduled_wake},
 		title="Alicorn hint stress", width=1200, height=760)
 	if !app.finished { fmt.println("[hint-stress] result=FAIL host stopped early") }
 	os.exit(1 if app.failed || app.child_failed || !app.finished else 0)

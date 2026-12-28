@@ -159,7 +159,7 @@ def summarize(lines, samples, code, timed_out, resizes):
             phase["memory"] = [round(statistics.median(s[i] for s in settled), 1) for i in (1, 2, 3)]
             phase["peak"] = [round(max(s[i] for s in inside), 1) for i in (1, 2, 3)]
         result["phases"][name] = phase
-    if resizes:  # one row per 30 s shows whether memory creeps up
+    if samples and samples[-1][0] - samples[0][0] > 60:  # one row per 30 s shows whether memory creeps up
         start = samples[0][0]
         result["series"] = [[round(statistics.median(s[i] for s in group), 1) for i in (1, 2, 3)]
                             for step in range(int(samples[-1][0] - start) // 30 + 1)
@@ -173,13 +173,23 @@ def cases(options):
             for backend in ("d3d12", "vulkan"):
                 for mode, extra in (("textures", ["--cycles=60"]), ("glyphs", []), ("windows", ["--cycles=8"])):
                     yield f"{gpu} {backend} {mode}", round_, options.hint, [f"--mode={mode}", *extra], gpu, backend, False, 180
-    for backend, flag in (("d3d12", "--test-remove-d3d12-device"), ("vulkan", "--test-simulate-unexpected-device-loss")):
-        for round_ in range(options.rounds):
-            yield (f"discrete {backend} loss", round_, options.loss,
-                   ["--mode=animate", "--seconds=30", flag, "--test-device-loss-count=20"], "discrete", backend, False, 120)
+    # The second removal hits a device in full use, which aborts in wgpuTextureRelease.
+    removal, simulated = "--test-remove-d3d12-device", "--test-simulate-unexpected-device-loss"
+    for name, backend, flag, losses, seconds, rounds in (
+            ("removal", "d3d12", removal, 1, 5, 10), ("second removal", "d3d12", removal, 2, 5, 3),
+            ("simulated loss", "d3d12", simulated, 10, 20, options.rounds),
+            ("simulated loss", "vulkan", simulated, 10, 20, options.rounds)):
+        for round_ in range(rounds):
+            yield (f"discrete {backend} {name}", round_, options.loss,
+                   ["--mode=animate", f"--seconds={seconds}", flag, f"--test-device-loss-count={losses}"],
+                   "discrete", backend, False, 120)
     for backend in ("d3d12", "vulkan"):
         yield (f"discrete {backend} long", 0, options.hint, ["--mode=animate", f"--seconds={options.long}"],
                "discrete", backend, True, options.long + 60)
+    # The long scene without resizing, to tell growth caused by resizing apart.
+    for backend in ("d3d12", "vulkan"):
+        yield (f"discrete {backend} unresized", 0, options.hint, ["--mode=animate", "--seconds=90"],
+               "discrete", backend, False, 150)
 
 
 def main():
@@ -194,6 +204,7 @@ def main():
     options = parser.parse_args()
     out = pathlib.Path(options.out)
     results = json.loads(out.read_text()) if out.exists() else {}
+    GpuMemory(0).read()  # the first read of a process takes seconds
     for name, round_, folder, arguments, gpu, backend, resize, limit in cases(options):
         if not re.search(options.only, name):
             continue
