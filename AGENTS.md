@@ -34,6 +34,16 @@ container uses `ui.row_begin`/`ui.column_begin`/`ui.panel_begin` and the matchin
 [#206 research record](docs/research/issue-206-fit-content-panel.md) has the
 full evidence.
 
+## Native renderer
+
+Native `ui.run` and `testui/capture` use the shared SDL3/WebGPU host by
+default. SDL_GPU remains an explicit development override
+(`-define:ALICORN_RENDERER=sdl_gpu`, `--renderer=sdl-gpu` / `--sdl-gpu`, or
+`-Renderer SDL_GPU` in PowerShell). Keep both paths building and document any
+renderer-specific behavior. Native builds need the pinned wgpu-native library
+in the Odin SDK (`tools/setup_macos_wgpu_native.sh` /
+`tools/setup_linux_wgpu_native.sh`; Windows includes it).
+
 ## Checks
 
 Run `.\tools\test.ps1` on Windows or `./tools/test.sh` on Unix-like systems

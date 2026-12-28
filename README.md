@@ -115,15 +115,17 @@ your own code. See its [component catalog](https://github.com/samanshaiza004/ali
 
 Also available, each documented separately:
 
-- An opt-in **WebGPU renderer** for native SDL3 hosts, and the renderer for
-  Chromium-family browsers. SDL_GPU is the default native renderer. v0.3.0 is
-  planned to use only WebGPU, so please
-  [try it in your application](docs/webgpu-migration.md#try-webgpu).
+- A **WebGPU renderer** that is the default for native SDL3 hosts on the
+  experimental default branch and for Chromium-family browsers. SDL_GPU remains
+  available as an explicit development override for comparison and rollback;
+  v0.3.0 is planned to use only WebGPU. See
+  [WebGPU status and testing](docs/webgpu-migration.md#try-webgpu).
 - Optional **color emoji** through `alicorn:emoji`; applications that don't
   import it don't include the font
   ([guide](docs/unicode-font-fallback.md#optional-deterministic-color-emoji)).
-- The **hosted API** (`Hosted_Runtime`, `alicorn:ui/webgpu`) for applications
-  that own their window and event loop.
+- The **hosted API** (`Hosted_Runtime`; `alicorn:ui/webgpu.run` is now a
+  compatibility alias for the default `ui.run`) for applications that own their
+  window and event loop.
 - A Windows **embeddable editor** proof of concept (`alicorn:host/plugin`) for
   plugin-style hosts ([guide](docs/plugin-host.md)).
 - Experimental **renderer effects**: multi-stop and radial gradients and
@@ -238,7 +240,8 @@ work from other GUI projects:
   Odin and as the project where the work that became Runa began.
 
 The runtime is built with [Odin](https://odin-lang.org/), and its native host
-uses [SDL3](https://www.libsdl.org/) with SDL_GPU by default or an opt-in WebGPU
+uses [SDL3](https://www.libsdl.org/) with WebGPU by default (SDL_GPU as an
+explicit development override) or the shared WebGPU host
 renderer. A browser target (`js_wasm32`) runs the same UI and retained Runtime
 on WebGPU in Chromium-family browsers. Text shaping and rasterization are
 provided by [Runa](https://github.com/BuLEEto/Runa), vendored in

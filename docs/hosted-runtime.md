@@ -4,7 +4,9 @@
 owns a native window and event loop. The host creates one `Hosted_Runtime` per
 surface, delivers native input on its UI thread, calls a nonblocking step, and
 submits the resulting paint commands through its renderer. The SDL `ui.run`
-and `host.Run` entry points remain available and unchanged.
+and `host.Run` entry points remain available; native `ui.run` now drives the
+hosted SDL3/WebGPU host by default, `ui/webgpu.run` is a compatibility alias,
+and `ui.run_sdl_gpu` selects the reference SDL_GPU host.
 
 This is a Runtime lifecycle boundary, not a ready-made wxWidgets adapter. The
 host still owns its window, event translation, renderer/device, clipboard,

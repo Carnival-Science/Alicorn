@@ -17,18 +17,19 @@ The deterministic session contains three distinct scrolling surfaces:
 
 ## Run
 
-Build both renderer choices into one executable, then select the renderer at
-launch:
+Build both renderer choices into one executable; WebGPU is the default and
+`--renderer=sdl_gpu` (or `--renderer=sdl-gpu`) selects the explicit SDL_GPU
+override:
 
 ```sh
+./tools/run_example.sh 19_timeline_lab
 ./tools/run_example.sh 19_timeline_lab --renderer=sdl_gpu
-./tools/run_example.sh 19_timeline_lab --renderer=webgpu
 ./tools/run_example.sh 19_timeline_lab --trace
 ```
 
 On Windows, use `tools/run_example.ps1 -Example 19_timeline_lab`; pass
-`-AppArgs @('--renderer=webgpu')` or `-AppArgs @('--trace')` to select a
-renderer or start with trace capture enabled. WebGPU requires the same bundled
+`-AppArgs @('--renderer=sdl_gpu')` or `-AppArgs @('--trace')` to select the
+override or start with trace capture enabled. WebGPU requires the same
 wgpu-native runtime as Example 16.
 
 The timeline zoom buttons keep the center position stable. Control-scroll on

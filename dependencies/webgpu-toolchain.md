@@ -1,9 +1,13 @@
 # WebGPU toolchain
 
 This document began as the narrow Phase 0 feasibility pairing. Its compiler
-pin now follows Alicorn's project-wide baseline; the WebGPU fixture and
-renderer/platform combination remain outside the complete supported-platform
-matrix.
+pin now follows Alicorn's project-wide baseline. On the experimental
+`experimental/webgpu-default` branch, native `ui.run` and `testui/capture` use
+this WebGPU toolchain by default, so wgpu-native is a standard native build
+dependency. SDL_GPU remains an explicit development override
+(`-define:ALICORN_RENDERER=sdl_gpu` / `--renderer=sdl-gpu`), though Odin's
+`vendor:wgpu` package files still need to be present in the SDK because
+`alicorn:ui` imports the default WebGPU host.
 
 ## Pinned pair
 
@@ -74,15 +78,21 @@ records binding/package coverage rather than a project support commitment.
 
 The macOS arm64 foundation workflow downloads the exact release archive and
 checks its SHA-256 with `tools/setup_macos_wgpu_native.sh` before installing it
-under Odin's `vendor/wgpu/lib` tree; the native packaging workflow now uses the
-same bootstrap because native `ui` consumers compile the opt-in WebGPU host
-package even while `ui.run` still selects SDL_GPU. The hosted native build,
-Metal readback, resize, and patched explicit-destroy callback probes have
-passed. This is hosted macOS arm64 evidence; it does not replace a
+under Odin's `vendor/wgpu/lib` tree. Getting Started and the consumer guide now
+require that step for default native builds; the native packaging workflow uses
+the same bootstrap and bundles the runtime in the standard package. The hosted
+native build, Metal readback, resize, and patched explicit-destroy callback
+probes have passed. This is hosted macOS arm64 evidence; it does not replace a
 maintainer-run Metal session.
 The Linux x64 WebGPU workflow similarly verifies the official wgpu-native
 archive and exercises the native X11 surface through Xvfb with Mesa lavapipe.
 That is software Vulkan evidence, not physical-GPU or Wayland validation.
+The experimental default branch keeps the capability check
+`tools/test_sdl_gpu_without_wgpu_native.ps1` for the explicit SDL_GPU override
+(hiding the shared runtime and import library while leaving the static
+`vendor:wgpu` package files in place). Building `alicorn:ui` still requires the
+Odin SDK's `vendor:wgpu` package files; a renderer collection/file-path split is
+recorded as a migration backlog item.
 
 | Desktop target | Odin binding selection | Official release asset | SHA-256 | Observed validation |
 | --- | --- | --- | --- | --- |

@@ -21,19 +21,22 @@ study how controls work together and exercise the public API.
 ## Launch a specific example
 
 Run from the full checkout. The scripts start the app in its package directory.
-For PowerShell use `./tools/run.ps1`, replace `--webgpu` with `-WebGPU` and
-`--alikit-root` with `-AliKitRoot`. Pass application arguments with `-AppArgs`.
+For PowerShell use `./tools/run.ps1`, replace `--alikit-root` with `-AliKitRoot`,
+use `-Renderer SDL_GPU` for the explicit SDL_GPU override, and pass application
+arguments with `-AppArgs`.
 
 ```powershell
-./tools/run.ps1 examples/05_inspector -AppArgs @('--inspector')
+./tools/run.ps1 examples/05_inspector
 ./tools/run.ps1 examples/10_live_theme -AppArgs @('--live-theme', 'theme.json')
-./tools/run.ps1 examples/16_native_webgpu_ui -WebGPU
+./tools/run.ps1 examples/16_native_webgpu_ui
 ```
 
 Prepare [AliKit](08_control_gallery/README.md) for the Gallery and AliKit
-Showcase. Native WebGPU examples, including Timeline Lab with either renderer,
-need the [WebGPU toolchain](../dependencies/webgpu-toolchain.md).
-The browser versions have their own build and serve instructions.
+Showcase. Native `ui.run` examples use the WebGPU renderer by default and need
+the [WebGPU toolchain](../dependencies/webgpu-toolchain.md); pass
+`--renderer=sdl-gpu` / `-Renderer SDL_GPU` (or `--backend=sdl-gpu` on example
+16 and `--renderer=sdl_gpu` on Timeline Lab) for the explicit SDL_GPU
+comparison. The browser versions have their own build and serve instructions.
 
 | ID | Example | What it teaches | From the checkout root (shell) |
 |---|---|---|---|
@@ -53,11 +56,11 @@ The browser versions have their own build and serve instructions.
 | 14 | [Shape Primitives](14_shape_primitives/main.odin) | Bounded circle, arc, and cubic Bezier surfaces plus opt-in circular Button hit geometry | `./tools/run.sh examples/14_shape_primitives` |
 | 15 | [Host-Owned SDL_GPU](15_host_owned_sdl_gpu/main.odin) | A host owning the SDL window, device, command buffer, target, and event loop while Alicorn supplies retained UI and the SDL_GPU presenter | `./tools/run.sh examples/15_host_owned_sdl_gpu` |
 | 15* | [WebGPU Feasibility](15_webgpu_feasibility/main.odin) | The opt-in shared WebGPU fixture: offscreen readback, compositor slices, effects, and device-loss probes | `./tools/run.sh examples/15_webgpu_feasibility` |
-| 16 | [Native WebGPU UI](16_native_webgpu_ui/main.odin) | Opt-in `webgpu.run` (`alicorn:ui/webgpu`) using SDL3 input and the shared Hosted_Runtime/WebGPU surface presenter, with an app-owned wake callback probe | `./tools/run.sh examples/16_native_webgpu_ui --webgpu` |
+| 16 | [Native WebGPU UI](16_native_webgpu_ui/main.odin) | Default `ui.run` using SDL3 input and the shared Hosted_Runtime/WebGPU surface presenter, with an app-owned wake callback probe; `--backend=sdl-gpu` selects the explicit SDL_GPU comparison | `./tools/run.sh examples/16_native_webgpu_ui` |
 | 17 | [Browser WebGPU UI](17_browser_webgpu_ui/main.odin) | `ui.run` on `js_wasm32` with async WebGPU bootstrap, browser input, and demand-driven frames | [Build and serve](17_browser_webgpu_ui/README.md) |
 | 18 | [Composable Select Parts](18_composable_select_parts/main.odin) | A copyable userland Select: custom trigger/row parts, semantic List_Box groups, virtual reveal, modal keyboard/type-ahead input, focus restoration, and an application-owned pinned Recent group | `./tools/run.sh examples/18_composable_select_parts` |
-| 19 | [Timeline Lab](19_timeline_lab/main.odin) | Native scroll feel across a 100,000-row virtual list, horizontal waveform, nested controls, and pannable 2D session map; optional buffered trace; SDL_GPU and WebGPU | `./tools/run.sh examples/19_timeline_lab --webgpu` |
-| 19 | [Browser AliKit Showcase](19_browser_alikit_showcase/README.md) | Real AliKit selection, progress, notice, and dialog packages on the shared native/browser WebGPU renderer | `./tools/run.sh examples/19_browser_alikit_showcase --webgpu --alikit-root .deps/alicorn-kit` |
+| 19 | [Timeline Lab](19_timeline_lab/main.odin) | Native scroll feel across a 100,000-row virtual list, horizontal waveform, nested controls, and pannable 2D session map; optional buffered trace; default WebGPU with `--renderer=sdl_gpu` override | `./tools/run.sh examples/19_timeline_lab` |
+| 19 | [Browser AliKit Showcase](19_browser_alikit_showcase/README.md) | Real AliKit selection, progress, notice, and dialog packages on the shared native/browser WebGPU renderer | `./tools/run.sh examples/19_browser_alikit_showcase --alikit-root .deps/alicorn-kit` |
 | 20 | [Recording Review](20_responsive_overlays/README.md) | Responsive fit-content panels, clipped scrolling, accessible application menus and confirmation dialogs | `./tools/run.sh examples/20_responsive_overlays` |
 | 21 | [Portable Lifetime](21_portable_lifetime/README.md) | Application-owned resources and asynchronous completion across native and browser hosts | `./tools/run.sh examples/21_portable_lifetime` |
 | 22 | [State and Reuse](22_state_and_reuse/README.md) | How the screen follows state, what a click costs, and a deliberate stale value that is reported with its source line | `./tools/run.sh examples/22_state_and_reuse` |
@@ -173,16 +176,20 @@ in 09). The guide has the
     wrong count reported with its source line. See the
     [example notes](22_state_and_reuse/README.md).
 
-## Opt-in WebGPU examples
+## Native WebGPU default and the SDL_GPU override
 
-`15_webgpu_feasibility`, `16_native_webgpu_ui`, `17_browser_webgpu_ui`, and
-`19_browser_alikit_showcase` use the WebGPU renderer. (`15_host_owned_sdl_gpu`
-is the SDL_GPU host-owned presentation lesson.) The native WebGPU builds
-need the pinned wgpu-native `v29.0.1.1` runtime described
-in [`webgpu-toolchain.md`](../dependencies/webgpu-toolchain.md).
-Build them with `tools/build_examples.ps1` or `tools/build_examples.sh`, which
-pass `-define:WGPU_SHARED=true` for example 16; on Windows the script also
-stages `SDL3.dll` and `wgpu_native.dll` beside the executable:
+Native `ui.run` examples now use the WebGPU renderer by default:
+`15_webgpu_feasibility`, `16_native_webgpu_ui`, `17_browser_webgpu_ui`,
+`19_browser_alikit_showcase`, `19_timeline_lab` and every ordinary numbered
+lesson. (`15_host_owned_sdl_gpu` is the SDL_GPU host-owned presentation lesson;
+`09_retained_motion --motion-validation` uses the reference host directly.)
+Native builds need the pinned wgpu-native `v29.0.1.1` runtime described in
+[`webgpu-toolchain.md`](../dependencies/webgpu-toolchain.md); on Windows the
+Odin SDK already includes it, and macOS/Linux require the setup script once.
+Build every example with `tools/build_examples.ps1` or
+`tools/build_examples.sh`, which link the shared wgpu-native runtime; on
+Windows the script also stages `SDL3.dll` and `wgpu_native.dll` beside the
+executables:
 
 ```powershell
 .\tools\build_examples.ps1
@@ -194,27 +201,35 @@ stages `SDL3.dll` and `wgpu_native.dll` beside the executable:
 ./out/examples/16_native_webgpu_ui
 ```
 
-On macOS, the release packager can bundle the SDK-matched shared wgpu-native
-library into an app bundle and smoke-check a first presented frame:
+The explicit SDL_GPU development override remains available with
+`-Renderer SDL_GPU` on the Windows scripts,
+`--renderer=sdl-gpu` / `--sdl-gpu` on the shell helpers, or
+`-define:ALICORN_RENDERER=sdl_gpu`. Timeline Lab accepts `--renderer=sdl_gpu`
+at launch, example 16 accepts `--backend=sdl-gpu`, and a program can call
+`ui.run_sdl_gpu` explicitly.
+
+On macOS, the standard release packager bundles the SDK-matched shared
+wgpu-native library into the app bundle and smoke-checks a first presented
+frame:
 
 ```sh
 bash tools/build_native_release.sh \
   --metadata examples/16_native_webgpu_ui/package.json \
   --sdl-linkage static \
-  --webgpu \
   --output out/native-package/macos-webgpu
 ```
 
 The command needs the Odin `dev-2026-12` SDK with the hash-verified macOS
 arm64 wgpu-native v29.0.1.1 library installed as described in
-[`webgpu-toolchain.md`](../dependencies/webgpu-toolchain.md). Hosted CI builds and
-launches a WebGPU package on macOS; that is not physical-GPU acceptance evidence.
+[`webgpu-toolchain.md`](../dependencies/webgpu-toolchain.md). Pass `--sdl-gpu`
+for the explicit SDL_GPU package. Hosted CI builds and launches a WebGPU package
+on macOS; that is not physical-GPU acceptance evidence.
 
 Examples 17 and 19 have browser build scripts and must be served over localhost
 because WebGPU requires a secure context. Example 19 also builds as a native
-WebGPU lesson through `tools/build_examples`; its native entry uses
-`ui/webgpu.run`, and its browser entry compiles the same Odin/AliKit composition
-for `js_wasm32`. See the
+WebGPU lesson through `tools/build_examples`; its native entry uses `ui.run`
+(`ui/webgpu.run` remains a compatibility alias), and its browser entry compiles
+the same Odin/AliKit composition for `js_wasm32`. See the
 [`17_browser_webgpu_ui/README.md`](17_browser_webgpu_ui/README.md) and
 [`19_browser_alikit_showcase/README.md`](19_browser_alikit_showcase/README.md).
 

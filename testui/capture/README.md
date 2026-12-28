@@ -104,22 +104,32 @@ fails.
 
 ## Applications on WebGPU
 
-Capture draws with SDL_GPU unless the program selects WebGPU. An application that
-runs on `ui/webgpu` should, so that what it captures is drawn by the renderer its
-window uses:
+Capture draws with the shared WebGPU compositor by default, so what it captures
+is drawn by the renderer a default native `ui.run` window uses. No opt-in call
+is needed. The former `alicorn:testui/capture/webgpu` package and its `use()`
+remain as a compatibility no-op shim for existing code.
 
 ```odin
-import capture_webgpu "alicorn:testui/capture/webgpu"
+import "alicorn:testui/capture"
 
-capture_webgpu.use() // before command_line, take or draw
+// WebGPU is already selected.
+```
+
+To compare against the reference SDL_GPU renderer explicitly, import its
+opt-out package and call `use()` before capturing:
+
+```odin
+import capture_sdl_gpu "alicorn:testui/capture/sdl_gpu"
+
+capture_sdl_gpu.use()
 ```
 
 Everything else is the same: options, steps, redaction and the JSON, whose
-`renderer` field says what drew the image. It asks for the graphics API a window
-tries first (Direct3D 12, Metal or Vulkan) and needs wgpu-native, which only
-programs that import this package link. A test draws one frame both ways and
-compares the pixels, so switching an application over does not change or lose
-what it can inspect.
+`renderer` field says what drew the image. WebGPU capture asks for the graphics
+API a window tries first (Direct3D 12, Metal or Vulkan) and needs the pinned
+wgpu-native library; the SDL_GPU opt-out needs SDL_GPU instead. A parity test
+draws one frame both ways and compares the pixels, so switching an application
+over does not change or lose what it can inspect.
 
 ## The JSON
 
@@ -144,12 +154,12 @@ versions; use `key` to name an element.
 
 ## What it needs, and what it does not cover
 
-The image comes from the SDL_GPU renderer `ui.run` uses, or the WebGPU one if
-selected, on a target of its own. It needs a graphics driver: Metal, Direct3D 12
-or Vulkan. Linux needs no display
-server, and Mesa's software Vulkan driver works (`mesa-vulkan-drivers` on
-Ubuntu). Images from different drivers can differ by small amounts, so compare
-against an image from the same machine, or check chosen pixels.
+The image comes from the WebGPU renderer `ui.run` uses by default, or the
+SDL_GPU one after `alicorn:testui/capture/sdl_gpu.use()`, on a target of its
+own. It needs a graphics driver: Metal, Direct3D 12 or Vulkan. Linux needs no
+display server, and Mesa's software Vulkan driver works (`mesa-vulkan-drivers`
+on Ubuntu). Images from different drivers can differ by small amounts, so
+compare against an image from the same machine, or check chosen pixels.
 
 Only the bundled fonts are loaded, so scripts they lack show missing glyphs where
 a window would use a system font. Check these in a real window: the title bar and
