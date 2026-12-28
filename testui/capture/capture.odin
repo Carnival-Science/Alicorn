@@ -3,9 +3,10 @@
 // in it: a PNG and a JSON element tree of the same settled frame.
 //
 // take writes both from a test. command_line does it from an application's own
-// executable. The drawing is the SDL_GPU renderer ui.run uses, or the WebGPU one
-// after alicorn:testui/capture/webgpu selects it, on an offscreen target, so it
-// needs a graphics driver, which may be a software one, and no window.
+// executable. The drawing is the WebGPU renderer native ui.run uses by default,
+// on an offscreen target, so it needs a graphics driver, which may be a software
+// one, and no window. Import alicorn:testui/capture/sdl_gpu and call its use()
+// to select the reference SDL_GPU renderer explicitly.
 package capture
 
 import "core:fmt"
@@ -16,15 +17,7 @@ import "core:os"
 import "core:path/filepath"
 import "core:strings"
 import alicorn "alicorn:runtime"
-import renderer "alicorn:native/sdl_gpu"
 import "alicorn:testui"
-
-// Tests run on worker threads, where macOS will not start SDL video. A failure
-// here is reported by the first capture.
-when ODIN_TEST {
-	@(init, private)
-	start_video_for_tests :: proc "contextless" () { _ = renderer.Offscreen_Video_Start() }
-}
 
 Options :: struct {
 	// redact names elements, by key ("key:token") or accessible name, whose
@@ -71,7 +64,8 @@ Renderer :: #type proc(
 selected_renderer: Renderer
 
 // set_renderer replaces what draws captures, for the whole program. nil restores
-// SDL_GPU. Call it before capturing; alicorn:testui/capture/webgpu does this.
+// the default WebGPU renderer. Call it before capturing; the explicit SDL_GPU
+// opt-out at alicorn:testui/capture/sdl_gpu uses this.
 set_renderer :: proc(renderer: Renderer) { selected_renderer = renderer }
 
 // draw renders the handle's current frame. problem is empty on success and says
@@ -90,7 +84,7 @@ draw_display :: proc(
 	if selected_renderer != nil {
 		img.pixels, img.renderer, problem = selected_renderer(rt, display, u32(img.width), u32(img.height), scale, allocator)
 	} else {
-		img.pixels, img.renderer, problem = renderer.Render_Offscreen(rt, display.commands, u32(img.width), u32(img.height), scale, allocator)
+		img.pixels, img.renderer, problem = render_webgpu(rt, display, u32(img.width), u32(img.height), scale, allocator)
 	}
 	if problem != "" { return {}, problem }
 	return img, ""

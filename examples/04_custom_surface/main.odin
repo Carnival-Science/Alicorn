@@ -9,7 +9,6 @@ package main
 import "core:math"
 import "core:os"
 import alicorn "alicorn:runtime"
-import host "alicorn:native/sdl_gpu"
 import ui "alicorn:ui"
 
 SURFACE_PERIOD :: 33 * 1_000_000
@@ -18,50 +17,30 @@ WAVE_SEGMENTS  :: 64
 App :: struct {
 	surface:   alicorn.Node_ID,
 	phase:     f32,
-	scheduler: host.Application_Scheduler,
 }
 
-build_app :: proc(
-	state: rawptr,
-	rt: ^alicorn.Runtime,
-	_logical_width, _logical_height: int,
-	dpi_scale: f32,
-) -> alicorn.Node_ID {
-	app := cast(^App)state
-	ctx, should_build := alicorn.begin_frame(rt)
-	if !should_build { return 0 }
-
-	root := alicorn.container_begin(&ctx, .Root, label="custom-surface-root", style=ui.layout_style(grow=1))
-	if ui.column(&ctx, grow=1, padding=24, gap=12, clip=true, label="custom-surface-content") {
-		ui.text(&ctx, "Retained GPU surface", size=24)
-		ui.text(&ctx, "A scheduled callback updates geometry at 30 Hz. The ordinary description, layout, and paint remain idle.")
-		if ui.panel(&ctx, grow=1, padding=12, clip=true, fill=ui.rgb(0x131822), label="surface-panel") {
+render :: proc(app: ^App, ctx: ^ui.UI) {
+	if ui.column(ctx, grow=1, padding=24, gap=12, clip=true, label="custom-surface-content") {
+		ui.text(ctx, "Retained GPU surface", size=24)
+		ui.text(ctx, "A scheduled callback updates geometry at 30 Hz. The ordinary description, layout, and paint remain idle.")
+		if ui.panel(ctx, grow=1, padding=12, clip=true, fill=ui.rgb(0x131822), label="surface-panel") {
 			app.surface = alicorn.gpu_geometry_surface(
-				&ctx,
+				ctx,
 				"animated-waveform",
 				ui.layout_style(grow=1, width=-1, height=-1),
-				dpi_scale,
+				ui.display_scale(ctx),
 			)
 		}
-		ui.text(&ctx, "The description stays static while the retained GPU payload revision advances.")
+		ui.text(ctx, "The description stays static while the retained GPU payload revision advances.")
 	}
-	alicorn.container_end(&ctx)
-	alicorn.end_frame(&ctx)
-	return root
 }
 
-services_app :: proc(state: rawptr, services: host.Application_Services) {
-	app := cast(^App)state
-	app.scheduler = services.scheduler
+start_app :: proc(app: ^App, window: ui.Application_Context) {
+	_ = ui.schedule_after(window, .Frequent, SURFACE_PERIOD)
 }
 
-start_app :: proc(state: rawptr, _waker: host.Application_Waker) {
-	app := cast(^App)state
-	host.application_schedule_after(app.scheduler, .Frequent, SURFACE_PERIOD)
-}
-
-scheduled_wake_app :: proc(state: rawptr, rt: ^alicorn.Runtime, _class: host.Scheduled_Wake_Class) {
-	app := cast(^App)state
+scheduled_wake_app :: proc(app: ^App, window: ui.Application_Context, _class: ui.Scheduled_Wake_Class) {
+	rt := ui.runtime_of(window)
 	surface, ok := alicorn.gpu_surface_context(rt, app.surface)
 	if ok && surface.logical_bounds.w > 0 && surface.logical_bounds.h > 0 {
 		width := surface.logical_bounds.w
@@ -83,7 +62,7 @@ scheduled_wake_app :: proc(state: rawptr, rt: ^alicorn.Runtime, _class: host.Sch
 			}
 			count += 1
 		}
-		wave_color := alicorn.Color{0.25, 0.86, 0.98, 1}
+		wave_color := alicorn.Color{0.25, 0.86, 1.0, 1}
 		previous := alicorn.GPU_Surface_Point{}
 		for point in 0..=WAVE_SEGMENTS {
 			x := width * f32(point) / WAVE_SEGMENTS
@@ -106,7 +85,7 @@ scheduled_wake_app :: proc(state: rawptr, rt: ^alicorn.Runtime, _class: host.Sch
 			app.phase += 0.16
 		}
 	}
-	host.application_schedule_after(app.scheduler, .Frequent, SURFACE_PERIOD)
+	_ = ui.schedule_after(window, .Frequent, SURFACE_PERIOD)
 }
 
 main :: proc() {
@@ -115,14 +94,16 @@ main :: proc() {
 	for argument in os.args {
 		if argument == "--smoke" { smoke = true }
 	}
-	host.Run(host.Application{
-		state=rawptr(&app),
+	ui.run(
+		&app,
+		ui.Program(App){
+			render=render,
+			on_start=start_app,
+			on_scheduled_wake=scheduled_wake_app,
+		},
 		title="Alicorn Custom Surface",
 		width=900,
 		height=620,
-		build=build_app,
-		on_services=services_app,
-		on_start=start_app,
-		on_scheduled_wake=scheduled_wake_app,
-	}, smoke=smoke)
+		smoke=smoke,
+	)
 }

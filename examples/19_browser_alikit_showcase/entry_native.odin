@@ -4,7 +4,6 @@ package main
 
 import "core:os"
 import ui "alicorn:ui"
-import webgpu "alicorn:ui/webgpu"
 
 main :: proc() {
 	app = App{
@@ -19,7 +18,7 @@ main :: proc() {
 			smoke = true
 		}
 	}
-	webgpu.run(
+	ui.run(
 		&app,
 		ui.Program(App){
 			render=render_content, render_overlays=show_dialog,

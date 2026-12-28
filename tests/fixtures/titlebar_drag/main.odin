@@ -14,7 +14,6 @@ import "core:fmt"
 import "core:os"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import webgpu "alicorn:ui/webgpu"
 
 HEADER_HEIGHT :: f32(40)
 
@@ -101,8 +100,8 @@ main :: proc() {
 		}
 	}
 	if sdl_gpu {
-		ui.run(&first, program(&first), title="main", width=640, height=360)
+		ui.run_sdl_gpu(&first, program(&first), title="main", width=640, height=360)
 	} else {
-		webgpu.run(&first, program(&first), title="main", width=640, height=360)
+		ui.run(&first, program(&first), title="main", width=640, height=360)
 	}
 }

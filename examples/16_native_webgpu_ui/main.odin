@@ -7,7 +7,6 @@ import "core:strconv"
 import "core:strings"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import webgpu "alicorn:ui/webgpu"
 import "vendor:sdl3"
 
 // Example menu commands. The identifiers stay opaque to the host; only the
@@ -1289,7 +1288,7 @@ main :: proc() {
 	sdl_gpu_reference := false
 	for argument in os.args {
 		if argument == "--smoke" { smoke = true }
-		if argument == "--backend=sdl-gpu" { sdl_gpu_reference = true }
+		if argument == "--backend=sdl-gpu" || argument == "--renderer=sdl-gpu" || argument == "--renderer=sdl_gpu" { sdl_gpu_reference = true }
 		if argument == "--timing-motion" { app.timing_motion = true }
 		if argument == "--removal-motion-probe" {
 			// Paired with --test-remove-d3d12-device in the validation build.
@@ -1498,7 +1497,7 @@ main :: proc() {
 		tick_proc = appearance_smoke_tick
 	}
 	if sdl_gpu_reference {
-		ui.run(
+		ui.run_sdl_gpu(
 		&app,
 		ui.Program(App){
 			render=render, on_start=start, on_wake=wake, on_stop=stop, on_dialog=dialog_done, on_close_requested=close_requested, menus=menus[:], menu_presentation=presentation, on_menu_command=menu_command, window_decorations=decorations, window_chrome_height=chrome_h, window_chrome_metrics=chrome_metrics, window_chrome_layout=chrome_layout, on_pointer=pointer_proc, on_drag=drag_proc, on_scheduled_wake=scheduled_proc, on_file_drop=file_drop_proc, on_tick=tick_proc, on_after_frame=after_frame_proc, on_initialize=example_initialize,
@@ -1507,7 +1506,7 @@ main :: proc() {
 		smoke=smoke,
 	)
 	} else {
-		webgpu.run(
+		ui.run(
 		&app,
 		ui.Program(App){
 			render=render, on_start=start, on_wake=wake, on_stop=stop, on_dialog=dialog_done, on_close_requested=close_requested, menus=menus[:], menu_presentation=presentation, on_menu_command=menu_command, window_decorations=decorations, window_chrome_height=chrome_h, window_chrome_metrics=chrome_metrics, window_chrome_layout=chrome_layout, on_pointer=pointer_proc, on_drag=drag_proc, on_scheduled_wake=scheduled_proc, on_file_drop=file_drop_proc, on_tick=tick_proc, on_after_frame=after_frame_proc, on_initialize=example_initialize,

@@ -8,6 +8,7 @@ import "core:testing"
 import alicorn "alicorn:runtime"
 import "alicorn:testui"
 import "alicorn:testui/capture"
+import capture_sdl_gpu "alicorn:testui/capture/sdl_gpu"
 import ui "alicorn:ui"
 
 // -define:CAPTURE_TEST_DIR=<directory> keeps what these tests write.
@@ -56,6 +57,8 @@ differing :: proc(a, b: capture.Image) -> (count, worst: int) {
 
 // Capture must draw the same picture whichever renderer is selected, so that
 // moving applications to WebGPU does not change or lose what they can inspect.
+// WebGPU is the default, so use() is a compatibility no-op and the SDL_GPU
+// reference is selected through its explicit package.
 @(test)
 test_webgpu_capture_matches_sdl_gpu_capture :: proc(t: ^testing.T) {
 	name, _ := ui.text_buffer("Ada")
@@ -66,14 +69,15 @@ test_webgpu_capture_matches_sdl_gpu_capture :: proc(t: ^testing.T) {
 	testing.expect_value(t, status, testui.Status.Ok)
 	testing.expect_value(t, testui.press_key(&h, .Tab), testui.Status.Ok)
 
-	capture.set_renderer(nil)
+	capture_sdl_gpu.use()
+	defer capture.set_renderer(nil)
 	reference, reference_problem := capture.draw(&h)
 	defer capture.image_destroy(&reference)
 	problem := capture.take(&h, fmt.tprintf("%s/parity-sdl-gpu", CAPTURE_TEST_DIR))
 	testing.expect(t, problem == "", problem)
 
-	use()
-	defer capture.set_renderer(nil)
+	capture.set_renderer(nil)
+	use() // Deprecated no-op: WebGPU is already the default.
 	drawn, drawn_problem := capture.draw(&h)
 	defer capture.image_destroy(&drawn)
 	again, again_problem := capture.draw(&h)
@@ -96,4 +100,20 @@ test_webgpu_capture_matches_sdl_gpu_capture :: proc(t: ^testing.T) {
 
 	data, _ := os.read_entire_file(fmt.tprintf("%s/parity-webgpu.json", CAPTURE_TEST_DIR), context.temp_allocator)
 	testing.expect(t, strings.contains(string(data), "WebGPU "), "the tree names the renderer that drew it")
+}
+
+// The default renderer needs no opt-in package or call anymore.
+@(test)
+test_capture_default_is_webgpu :: proc(t: ^testing.T) {
+	name, _ := ui.text_buffer("Ada")
+	app := Scene{name=name, agree=true}
+	defer ui.text_buffer_destroy(&app.name)
+	h, status := testui.open(&app, alicorn.Program(Scene){render=scene_render}, width=WIDTH, height=HEIGHT, scale=1.5)
+	defer testui.close(&h)
+	testing.expect_value(t, status, testui.Status.Ok)
+	capture.set_renderer(nil)
+	img, problem := capture.draw(&h)
+	defer capture.image_destroy(&img)
+	if !testing.expect(t, problem == "", problem) { return }
+	testing.expect(t, strings.has_prefix(img.renderer, "WebGPU "), img.renderer)
 }

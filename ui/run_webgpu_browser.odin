@@ -52,8 +52,9 @@ run_render :: proc(
 	width: int = 720,
 	height: int = 480,
 	smoke: bool = false,
+	webgpu_memory: alicorn.WebGPU_Memory_Config = {},
 ) {
-	run_program(state, alicorn.Program(T){render=render}, title, width, height, smoke)
+	run_program(state, alicorn.Program(T){render=render}, title, width, height, smoke, webgpu_memory)
 }
 
 // run_program accepts native menus, window chrome and file drops so one Program
@@ -65,8 +66,10 @@ run_program :: proc(
 	width: int = 720,
 	height: int = 480,
 	smoke: bool = false,
+	webgpu_memory: alicorn.WebGPU_Memory_Config = {},
 ) {
 	_ = smoke
+	_ = webgpu_memory
 	if browser_ui_run.run_state != nil || state == nil || program.render == nil || width <= 0 || height <= 0 {
 		panic("ui.run requires one live application, a valid state pointer, and a render callback")
 	}

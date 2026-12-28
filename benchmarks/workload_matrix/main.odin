@@ -12,7 +12,6 @@ import scratchpad "alicorn:benchmarks/scratchpad_scene"
 import host "alicorn:host/sdl3"
 import sdl_gpu "alicorn:native/sdl_gpu"
 import ui "alicorn:ui"
-import webgpu "alicorn:ui/webgpu"
 
 // The workload matrix drives SDL_GPU and WebGPU through identical description
 // and retained-motion sequences. One scene file is compiled into both host
@@ -1074,7 +1073,7 @@ main :: proc() {
 	}
 
 	if sdl_reference {
-		ui.run(
+		ui.run_sdl_gpu(
 		&app,
 		ui.Program(App){
 			render=run_render, on_start=workload_start, on_wake=workload_wake, on_stop=workload_stop, on_initialize=workload_initialize, on_after_frame=workload_after_frame,
@@ -1086,7 +1085,7 @@ main :: proc() {
 	)
 		return
 	}
-	webgpu.run(
+	ui.run(
 		&app,
 		ui.Program(App){
 			render=run_render, on_start=workload_start, on_wake=workload_wake, on_stop=workload_stop, on_initialize=workload_initialize, on_after_frame=workload_after_frame,

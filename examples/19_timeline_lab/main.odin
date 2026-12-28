@@ -11,7 +11,6 @@ import "core:strings"
 import "core:time"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import webgpu "alicorn:ui/webgpu"
 
 TRACK_COUNT              :: 100_000
 TRACK_ROW_HEIGHT         :: f32(58)
@@ -627,15 +626,15 @@ render_contents :: proc(app: ^App, ctx: ^ui.UI) {
 
 main :: proc() {
 	app := app_default()
-	use_webgpu := false
+	use_sdl_gpu := false
 	trace_at_start := false
 	for argument in os.args {
-		if argument == "--renderer=webgpu" { use_webgpu = true }
+		if argument == "--renderer=sdl_gpu" || argument == "--renderer=sdl-gpu" { use_sdl_gpu = true }
 		if argument == "--trace" { trace_at_start = true }
 	}
 	app.trace_enabled = trace_at_start
-	if use_webgpu {
-		webgpu.run(
+	if use_sdl_gpu {
+		ui.run_sdl_gpu(
 		&app,
 		ui.Program(App){
 			render=render_contents, on_scroll_capture=scroll_capture, on_after_frame=after_frame,
