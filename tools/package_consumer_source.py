@@ -57,6 +57,8 @@ CONSUMER_FILES = {
     "assets/icons/reicon/sources.json",
     "dependencies/README.md",
     "dependencies/odin-accesskit.json",
+    "dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-APACHE.txt",
+    "dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-MIT.txt",
     "dependencies/patches/wgpu-native-v29.0.1.1-device-loss-routing.patch",
     "dependencies/patches/wgpu-native-v29.0.1.1-device-lost-callback.patch",
     "dependencies/patches/wgpu-native-v29.0.1.1-test-remove-d3d12-device.patch",
