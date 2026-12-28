@@ -37,7 +37,7 @@ if out/alicorn_capture_app --capture out/captures/missing --click Nowhere 2> out
 fi
 grep -Fq 'cannot click "Nowhere": nothing matches' out/captures/missing.txt
 if [ "$(uname -s)" = Linux ]; then
-  if VK_ICD_FILENAMES=/dev/null VK_DRIVER_FILES=/dev/null out/alicorn_capture_app --capture out/captures/no-gpu 2> out/captures/no-gpu.txt; then
+  if __EGL_VENDOR_LIBRARY_FILENAMES=/dev/null VK_ICD_FILENAMES=/dev/null VK_DRIVER_FILES=/dev/null out/alicorn_capture_app --capture out/captures/no-gpu 2> out/captures/no-gpu.txt; then
     echo 'A capture without a graphics driver must fail.' >&2; exit 1
   fi
   grep -Fq 'nothing can be drawn' out/captures/no-gpu.txt
