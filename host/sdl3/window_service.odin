@@ -383,7 +383,15 @@ sdl3_webgpu_window_destroy :: proc(manager: ^SDL3_WebGPU_Window_Manager) -> bool
 		wgpu.SurfaceUnconfigure(child.surface)
 		wgpu.SurfaceRelease(child.surface)
 	}
+	had_keyboard := child.window != nil && sdl3.GetKeyboardFocus() == child.window
 	if child.window != nil { sdl3.DestroyWindow(child.window) }
+	when ODIN_OS == .Darwin {
+		// AppKit leaves the primary window without the keyboard, although it looks
+		// active, and then spends the next press on activating it.
+		if had_keyboard && manager.primary != nil && manager.primary.window != nil {
+			_ = sdl3.RaiseWindow(manager.primary.window)
+		}
+	}
 	free(child, context.allocator)
 	manager.child = nil
 	alicorn.application_windows_changed(sdl3_webgpu_window_runtime(manager.primary))
