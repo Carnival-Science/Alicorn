@@ -33,9 +33,11 @@ Copy-Item -LiteralPath (Join-Path $OdinRoot 'vendor\sdl3\SDL3.dll') `
 Copy-Item -LiteralPath (Join-Path $OdinRoot 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll') `
     -Destination (Join-Path $OutputDirectory 'wgpu_native.dll') -Force
 
+# The auxiliary window closes 1.5 s after the first frame. Where the system asks for
+# reduced motion nothing is drawn in between, so the hold must be longer than that.
 $Arguments = @(
     '--smoke', '--workload=multiwindow', '--frames=1',
-    '--smoke-hold-ms=1200', "--backend=$Backend", '--timings'
+    '--smoke-hold-ms=3000', "--backend=$Backend", '--timings'
 )
 $StartInfo = New-Object System.Diagnostics.ProcessStartInfo
 $StartInfo.FileName = $Executable
