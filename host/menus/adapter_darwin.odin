@@ -4,6 +4,7 @@ package host_menus
 
 import "base:runtime"
 import "base:intrinsics"
+import "core:c"
 import "core:strings"
 import "core:unicode/utf8"
 import Foundation "core:sys/darwin/Foundation"
@@ -104,7 +105,42 @@ darwin_menu_callback :: proc "c" (unused: rawptr, selector: NS.SEL, sender: ^NS.
 	adapter := darwin_active_adapter
 	if adapter == nil || sender == nil { return }
 	item := cast(^NS.MenuItem)sender
+	if state := cast(^Darwin_Menu_State)adapter.platform_data; state != nil && darwin_menu_panel_has_keyboard(state) {
+		darwin_menu_forward_to_panel(state, item)
+		return
+	}
 	native_menu_adapter_queue(adapter, alicorn.Action_ID(u32(NS.MenuItem_tag(item))))
+}
+
+// A file panel is a window of the system's, open over the application's own. While
+// it has the keyboard, the application's commands do not run.
+darwin_menu_panel_has_keyboard :: proc(state: ^Darwin_Menu_State) -> bool {
+	key_window := intrinsics.objc_send(^NS.Window, state.application, "keyWindow")
+	if key_window == nil { return false }
+	count: c.int
+	windows := sdl3.GetWindows(&count)
+	if windows == nil { return false }
+	defer sdl3.free(rawptr(windows))
+	for index in 0..<int(count) {
+		props := sdl3.GetWindowProperties(windows[index])
+		if sdl3.GetPointerProperty(props, "SDL.window.cocoa.window", nil) == rawptr(key_window) { return false }
+	}
+	return true
+}
+
+// The menu bar takes Command+A before the panel's name field can, so the editing
+// commands are passed on as the selectors AppKit's own Edit menu sends.
+darwin_menu_forward_to_panel :: proc(state: ^Darwin_Menu_State, item: ^NS.MenuItem) {
+	for binding in state.bindings {
+		for native_item, index in binding.command_items {
+			if native_item != item || index >= len(binding.items) { continue }
+			selector := panel_edit_selector(binding.items[index].shortcut)
+			if selector == "" { return }
+			_ = intrinsics.objc_send(NS.BOOL, state.application, "sendAction:to:from:",
+				darwin_menu_selector(selector), NS.id(nil), cast(NS.id)item)
+			return
+		}
+	}
 }
 
 darwin_menu_key_string :: proc(key: rune) -> string {
@@ -281,7 +317,8 @@ native_menu_adapter_prepare :: proc(
 	adapter.window = window
 	adapter.service = service
 	adapter.chrome = chrome_config
-	if len(service.menus) == 0 {
+	// A content title bar needs the window's native state with or without menus.
+	if len(service.menus) == 0 && chrome_config.decorations != .Content_Title_Bar {
 		adapter.prepared = true
 		return true
 	}
@@ -294,6 +331,13 @@ native_menu_adapter_prepare :: proc(
 	state.window = ns_window
 	state.application = NS.Application_sharedApplication()
 	if state.application == nil { free(state); return false }
+	if darwin_active_adapter != nil && darwin_active_adapter != adapter {
+		// macOS has one menu bar, and the application's main window has it. This
+		// window still needs its state for a content title bar.
+		adapter.platform_data = rawptr(state)
+		adapter.prepared = true
+		return true
+	}
 	state.previous_main_menu = NS.Application_mainMenu(state.application)
 	state.previous_windows_menu = NS.Application_windowsMenu(state.application)
 	state.previous_services_menu = NS.Application_servicesMenu(state.application)
@@ -427,7 +471,7 @@ native_menu_adapter_destroy :: proc(adapter: ^Native_Menu_Adapter) {
 		state := cast(^Darwin_Menu_State)adapter.platform_data
 		darwin_titlebar_destroy(adapter)
 		if darwin_active_adapter == adapter { darwin_active_adapter = nil }
-		if state.application != nil {
+		if state.main_menu != nil && state.application != nil {
 			NS.Application_setMainMenu(state.application, state.previous_main_menu)
 			NS.Application_setWindowsMenu(state.application, state.previous_windows_menu)
 			NS.Application_setServicesMenu(state.application, state.previous_services_menu)

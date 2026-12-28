@@ -12,11 +12,9 @@ import "vendor:sdl3"
 
 // macOS full-size-content coordination for Content_Title_Bar. AppKit keeps the
 // native traffic lights; Alicorn renders content beneath them and declares the
-// interactive/drag regions that the SDL hit-test callback consumes. This is a
-// compile-checked port of native/sdl_gpu's titlebar_darwin.odin; it has not been
-// exercised on a physical Mac in this slice.
-
-Darwin_Titlebar_Gesture_Owner :: enum u8 { None, Client, Alicorn, Native_Control, Window }
+// interactive/drag regions that the SDL hit-test callback consumes. This is a port
+// of native/sdl_gpu's titlebar_darwin.odin. tools/validate_titlebar_drag.py checks
+// it with posted mouse events; it has not been used by hand on a physical Mac.
 
 DARWIN_TITLEBAR_POINTER_SAMPLE_CAPACITY :: 64
 
@@ -30,16 +28,6 @@ Darwin_Titlebar_Pointer_Samples :: struct {
 	buttons: [DARWIN_TITLEBAR_POINTER_SAMPLE_CAPACITY]sdl3.MouseButtonFlags,
 	head:    int,
 	count:   int,
-}
-
-Darwin_Titlebar_Geometry :: struct {
-	header:                alicorn.Rect,
-	native_controls:       [3]alicorn.Rect,
-	native_control_count:  int,
-	interactive:           [alicorn.WINDOW_CHROME_REGION_CAPACITY]alicorn.Rect,
-	interactive_count:     int,
-	drag_regions:          [alicorn.WINDOW_CHROME_REGION_CAPACITY]alicorn.Rect,
-	drag_region_count:     int,
 }
 
 Darwin_Titlebar_State :: struct {
@@ -200,13 +188,6 @@ darwin_titlebar_rect_to_window_logical :: proc(rect, content_bounds: NS.Rect, co
 	return alicorn.Rect{left, top, max(right-left, 0), max(bottom-top, 0)}
 }
 
-darwin_titlebar_rect_contains :: proc(rect: alicorn.Rect, point: sdl3.Point) -> bool {
-	x := f32(point[0])
-	y := f32(point[1])
-	return rect.w > 0 && rect.h > 0 && x >= rect.x && y >= rect.y &&
-		x < rect.x+rect.w && y < rect.y+rect.h
-}
-
 darwin_titlebar_resolve_geometry :: proc(
 	viewport, safe_area: alicorn.Rect,
 	header_height: f32,
@@ -269,50 +250,6 @@ darwin_titlebar_apply_style :: proc(
 		NS.Window_setTitleVisibility(window, .Hidden)
 	}
 	return style_changed
-}
-
-darwin_titlebar_hit_test :: proc(
-	geometry: Darwin_Titlebar_Geometry,
-	point: sdl3.Point,
-	buttons: sdl3.MouseButtonFlags,
-	owner: ^Darwin_Titlebar_Gesture_Owner,
-) -> sdl3.HitTestResult {
-	if owner == nil { return .NORMAL }
-	left_down := sdl3.MouseButtonFlag.LEFT in buttons
-	if owner^ != .None {
-		if !left_down {
-			owner^ = .None
-			return .NORMAL
-		}
-		return .DRAGGABLE if owner^ == .Window else .NORMAL
-	}
-	if left_down {
-		for i in 0..<min(geometry.native_control_count, len(geometry.native_controls)) {
-			if darwin_titlebar_rect_contains(geometry.native_controls[i], point) {
-				owner^ = .Native_Control
-				return .NORMAL
-			}
-		}
-		for i in 0..<min(geometry.interactive_count, len(geometry.interactive)) {
-			if darwin_titlebar_rect_contains(geometry.interactive[i], point) {
-				owner^ = .Alicorn
-				return .NORMAL
-			}
-		}
-		for i in 0..<min(geometry.drag_region_count, len(geometry.drag_regions)) {
-			if darwin_titlebar_rect_contains(geometry.drag_regions[i], point) {
-				owner^ = .Window
-				return .DRAGGABLE
-			}
-		}
-		owner^ = .Client
-		return .NORMAL
-	}
-	if !darwin_titlebar_rect_contains(geometry.header, point) { return .NORMAL }
-	for i in 0..<min(geometry.drag_region_count, len(geometry.drag_regions)) {
-		if darwin_titlebar_rect_contains(geometry.drag_regions[i], point) { return .DRAGGABLE }
-	}
-	return .NORMAL
 }
 
 darwin_titlebar_intersection :: proc(a, b: alicorn.Rect) -> alicorn.Rect {

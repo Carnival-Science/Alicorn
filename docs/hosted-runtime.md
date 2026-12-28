@@ -578,7 +578,11 @@ Each hosted child owns independent retained state:
   HMENU is attached to the child HWND; commands and accelerators are queued and
   dispatched to that child's `on_menu_command`. On macOS the main menu is
   process-global, so a hosted child keeps no separate native menu, matching the
-  reference host; its chrome and callbacks remain per-window.
+  reference host; its chrome and callbacks remain per-window. A command chosen
+  from that menu bar while the child has the keyboard goes to the child when its
+  own menus contain the command, and to the main window otherwise. While a system
+  file panel has the keyboard no application command runs, and Cut, Copy, Paste,
+  Undo, Redo and Select All reach the panel's own text field.
 - Its own decoration policy, chrome metrics/layout/appearance callbacks, chrome
   regions, and host chrome paint. `Window_Drag` regions in a child are caption
   gestures for that child only; the content inset is published on the child's
@@ -770,6 +774,18 @@ visible keyboard-focus treatment.
 `hosted_runtime_display_commands` and a Runtime from `hosted_runtime_borrow`
 remain valid only on the UI thread and only until the next Runtime mutation or
 destroy. Prefer the specific session accessors over borrowing the Runtime.
+
+### Accessible names and positions
+
+The SDL hosts name a window's root element after the window's title, so two windows
+of one application do not sound alike. A plugin editor has no window of its own and
+keeps the name "Alicorn".
+
+On Linux an assistive tool may ask for an element's place in its window or on the
+screen. In an X11 session both are right, also after the window is moved. A Wayland
+compositor does not tell an application where its window is, so there the two
+answers are the same, relative to the window. A tool that needs the place on a
+Wayland screen has to get the window's position from the compositor.
 
 ## Resize, DPI, visibility, and teardown
 

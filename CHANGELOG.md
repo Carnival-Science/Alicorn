@@ -79,6 +79,23 @@ A deliberate source break for applications. Read the
   application API is designed against.
 
 ### Fixed
+- **A tab on a draggable title bar can be dragged on macOS.** On the WebGPU host a
+  region declared `.Interactive` inside a `.Window_Drag` one moved the whole window:
+  AppKit decides from the last hover, and the hover looked only at the drag region.
+  A window without menus, and every second window, also ignored `.Content_Title_Bar`.
+  `tools/validate_titlebar_drag.py` drags a tab and the empty bar with real mouse
+  events, on both hosts, title bar kinds and windows.
+- **macOS menu commands reach the window you are in.** The one menu bar sent every
+  command to the main window, so Cut or Save with a second window in front acted on
+  the wrong document. A command now goes to the second window when its own menus have
+  it. In a system file panel, Select All, Cut, Copy, Paste, Undo and Redo edit the
+  panel's text field. `testui` follows the same rule.
+- **A screen reader hears each window's title.** Every window was announced as
+  "Alicorn". The name follows `ui.set_window_title`.
+- **AT-SPI reports where elements are on an X11 screen.** Positions were relative to
+  the window. They still are in a Wayland session, which does not tell an application
+  where its window is; see
+  [accessible names and positions](docs/hosted-runtime.md#accessible-names-and-positions).
 - **The Windows packager checks every bundled DLL.** It followed imports from the
   executable only, so a private library loaded at run time could need a DLL that the
   target machine does not have, such as `VCRUNTIME140.dll`, and still pass.

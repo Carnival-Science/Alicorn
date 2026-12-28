@@ -169,12 +169,25 @@ test_native_accessibility_sync_refreshes_after_backing_scale_change :: proc(t: ^
 
 when ODIN_OS == .Windows || ODIN_OS == .Darwin {
 @(private="file")
-accesskit_debug :: proc(nodes: []Accessibility_Projection_Node, focus: u64) -> string {
-	raw := native_accessibility_build_tree_update(nodes, focus, 1, 0, 1, 1, include_tree_info=true)
+accesskit_debug :: proc(nodes: []Accessibility_Projection_Node, focus: u64, title := "") -> string {
+	raw := native_accessibility_build_tree_update(nodes, focus, 1, 0, 1, 1, include_tree_info=true, window_title=title)
 	defer ak.accesskit_tree_update_free(raw)
 	text := ak.accesskit_tree_update_debug(raw)
 	defer ak.accesskit_string_free(text)
 	return strings.clone_from_cstring(text, context.temp_allocator)
+}
+
+// Two windows of one application must not sound alike.
+@(test)
+test_native_accessibility_window_is_named_by_its_title :: proc(t: ^testing.T) {
+	nodes := [2]Accessibility_Projection_Node{{id=1, role=.Window, label="Alicorn"}, {id=2, role=.Button, label="Save"}}
+	append(&nodes[0].children, 2)
+	defer delete(nodes[0].children)
+	exported := accesskit_debug(nodes[:], 2, "notes.txt")
+	testing.expectf(t, strings.contains(exported, "notes.txt") && !strings.contains(exported, "label: \"Alicorn\"") &&
+		strings.contains(exported, "Save"), "the title should name the window only: %s", exported)
+	exported = accesskit_debug(nodes[:], 2)
+	testing.expectf(t, strings.contains(exported, "Alicorn"), "a window without a title keeps a name: %s", exported)
 }
 
 @(test)

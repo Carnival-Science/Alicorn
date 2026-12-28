@@ -1081,6 +1081,12 @@ sdl3_webgpu_application_handle_event :: proc(
 			_ = alicorn.hosted_runtime_file_drop(&application.hosted, string(event.drop.data))
 		}
 		return .Handled
+	case .WINDOW_MOVED:
+		// A moved window draws nothing new, so no frame would report this.
+		if application.accessibility_ready {
+			sdl_accessibility.native_accessibility_window_bounds_update(&application.accessibility_host)
+		}
+		return .Ignored
 	case .WINDOW_RESIZED, .WINDOW_PIXEL_SIZE_CHANGED, .WINDOW_DISPLAY_SCALE_CHANGED:
 		result := sdl3_webgpu_application_resize(application)
 		if result != .Ok && result != .Suspended { return .Failure }

@@ -26,6 +26,10 @@ foreign accesskit_unix {
 		update_factory: Unix_Update_Factory,
 		update_factory_userdata: rawptr,
 	) ---
+	accesskit_unix_adapter_set_root_window_bounds :: proc "c" (
+		adapter: rawptr,
+		outer, inner: Native_Accessibility_Window_Rect,
+	) ---
 	accesskit_unix_adapter_update_window_focus_state :: proc "c" (
 		adapter: rawptr,
 		is_focused: bool,

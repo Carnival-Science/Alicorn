@@ -12,6 +12,7 @@ import "core:time"
 import "base:runtime"
 import alicorn "alicorn:runtime"
 import presentation_host "alicorn:host/presentation"
+import host_menus "alicorn:host/menus"
 import host_stale_check "alicorn:host/stale_check"
 import "vendor:sdl3"
 import "vendor:wgpu"
@@ -1245,6 +1246,12 @@ sdl3_webgpu_run :: proc(
 			}
 		}
 		sdl3_webgpu_application_dispatch_dialogs(&application)
+		when ODIN_OS == .Darwin {
+			if child := window_manager.child; child != nil && child.application.initialized &&
+			   sdl3.GetKeyboardFocus() == child.application.window {
+				_ = host_menus.native_menu_adapter_hand_over(&application.menu_adapter, &child.application.menu_adapter)
+			}
+		}
 		sdl3_webgpu_application_dispatch_menus(&application)
 		if window_manager.child != nil {
 			sdl3_webgpu_application_dispatch_dialogs(&window_manager.child.application)

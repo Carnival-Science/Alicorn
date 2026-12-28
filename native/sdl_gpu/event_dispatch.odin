@@ -363,6 +363,7 @@ pump_events :: proc(
 			}
 			if close_result == .Allow { quit_requested^ = true }
 		}
+		if event.type == .WINDOW_MOVED { native_accessibility_window_bounds_update(accessibility) }
 		if event.type == .WINDOW_FOCUS_LOST {
 			when ODIN_OS == .Darwin {
 				if native_menu != nil { native_darwin_titlebar_cancel_gesture(native_menu) }

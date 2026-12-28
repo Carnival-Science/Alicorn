@@ -59,6 +59,8 @@ Headless_Window :: struct {
 	dialog_open:    bool,
 	dialog_id:      u64,
 	composition_owner: alicorn.Node_ID,
+	// menu_shortcut_matched is whether this window's own menus took the last key.
+	menu_shortcut_matched: bool,
 	next_wake_ns:      u64,
 	description_epoch: u64,
 	// descriptions is this turn's count, and discarded how many of them

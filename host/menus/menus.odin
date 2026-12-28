@@ -166,6 +166,45 @@ native_menu_adapter_queue_owner :: proc(adapter: ^Native_Menu_Adapter) -> ^Nativ
 	return adapter
 }
 
+// native_menu_adapter_hand_over moves a waiting menu command to the window that
+// has the keyboard, when that window's own menus have the command. macOS queues
+// every command into the adapter that owns the menu bar.
+native_menu_adapter_hand_over :: proc(from, to: ^Native_Menu_Adapter) -> bool {
+	if from == nil || to == nil || from == to || !from.has_pending || to.service == nil { return false }
+	for menu in to.service.menus {
+		if menu.command != from.pending_command && !menu_items_have_command(menu.items, from.pending_command) { continue }
+		command, _ := native_menu_adapter_take_pending(from)
+		native_menu_adapter_queue(to, command)
+		return true
+	}
+	return false
+}
+
+// panel_edit_selector is the AppKit action an editing shortcut stands for in a
+// text field that Alicorn does not own.
+@(private="package")
+panel_edit_selector :: proc(shortcut: alicorn.Menu_Shortcut) -> string {
+	if shortcut.modifiers == {.Primary, .Shift} && shortcut.key == 'Z' { return "redo:" }
+	if shortcut.modifiers != {.Primary} { return "" }
+	switch shortcut.key {
+	case 'A': return "selectAll:"
+	case 'C': return "copy:"
+	case 'V': return "paste:"
+	case 'X': return "cut:"
+	case 'Z': return "undo:"
+	}
+	return ""
+}
+
+@(private="file")
+menu_items_have_command :: proc(items: []alicorn.Menu_Item, command: alicorn.Action_ID) -> bool {
+	for item in items {
+		if item.kind == .Submenu && menu_items_have_command(item.items, command) { return true }
+		if item.kind == .Command && item.command == command { return true }
+	}
+	return false
+}
+
 @(private="package")
 native_menu_adapter_queue :: proc(adapter: ^Native_Menu_Adapter, command: alicorn.Action_ID) {
 	if adapter == nil || command == alicorn.Action_ID(0) { return }

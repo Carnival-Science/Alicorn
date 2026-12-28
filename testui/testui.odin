@@ -1165,6 +1165,7 @@ testui_route_key :: proc(handle: ^Test_Handle($T), input: Input) {
 			matched, _ := alicorn.hosted_runtime_menu_shortcut(
 				&window.hosted, menu_key_rune(route.event.key), route.event.modifiers, route.event.repeat,
 			)
+			window.menu_shortcut_matched = matched
 			return .Handled if matched else .Unhandled
 		},
 		keeps_control_tab=true,

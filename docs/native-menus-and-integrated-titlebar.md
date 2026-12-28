@@ -159,7 +159,10 @@ interactive app regions and explicit blank drag regions. A captured tab drag
 stays client-owned through release even when it crosses blank space. Windows
 without callbacks keep the original inset and host title label. The
 `--macos-titlebar-fixture` and `--windows-titlebar-fixture` modes exercise the
-shared contract on their native platforms.
+shared contract on their native platforms. On a Mac,
+`sh tools/build_titlebar_drag.sh` and
+`python3 tools/validate_titlebar_drag.py out/titlebar_drag` drag a tab and the empty
+bar with the mouse, on both hosts and in a second window.
 
 `Application.window_decorations` defaults to `System`. Set it to
 `Integrated_Title_Bar` to use the Windows native menu and caption band; the

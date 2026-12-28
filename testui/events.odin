@@ -152,12 +152,15 @@ event_end :: proc(handle: ^Test_Handle($T), input: Input_Kind, turn: Event_Turn)
 }
 
 // primary_menu_shortcut follows macOS, where the one menu bar belongs to the
-// primary window and also answers shortcuts pressed in another window. The press
-// itself still goes to the window that has the keyboard.
+// primary window and also answers shortcuts pressed in another window, unless that
+// window's own menus have the shortcut. The press itself still goes to the window
+// that has the keyboard.
 @(private)
 primary_menu_shortcut :: proc(handle: ^Test_Handle($T), input: Input) {
 	when ODIN_OS == .Darwin {
 		if handle.window == nil || handle.window == handle.window.app.primary { return }
+		defer handle.window.menu_shortcut_matched = false
+		if handle.window.menu_shortcut_matched { return }
 		event := testui_key_event(handle, input, false, false)
 		_, _ = alicorn.hosted_runtime_menu_shortcut(&handle.window.app.primary.hosted,
 			menu_key_rune(event.key), event.modifiers, event.repeat)

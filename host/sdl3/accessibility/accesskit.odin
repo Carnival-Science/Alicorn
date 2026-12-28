@@ -148,8 +148,16 @@ Native_Accessibility_Counters :: struct {
 	actions_dropped: u64,
 }
 
+// Screen pixels, from the top left corner.
+Native_Accessibility_Window_Rect :: struct { x0, y0, x1, y1: f64 }
+
 Native_Accessibility_Host :: struct {
 	adapter: rawptr,
+	// window is the SDL window this host describes, and nil in a plugin.
+	window: ^sdl3.Window,
+	// window_title names the root node, so a screen reader says which window it is.
+	window_title: string,
+	window_bounds: [2]Native_Accessibility_Window_Rect,
 	unix_callback_id: u64,
 	mutex: ^sdl3.Mutex,
 	callback_condition: ^sdl3.Condition,
@@ -207,6 +215,7 @@ native_accessibility_host_destroy :: proc(host: ^Native_Accessibility_Host) {
 		host.callback_condition = nil
 	}
 	accessibility_projection_destroy(&host.projection)
+	delete(host.window_title)
 	host^ = Native_Accessibility_Host{}
 }
 
@@ -541,12 +550,31 @@ native_accessibility_adapter_init_unix :: proc(host: ^Native_Accessibility_Host)
 	}
 }
 
+// native_accessibility_window_bounds_update tells AT-SPI where the window is, which
+// it needs to place every element on the screen. An application cannot know that in
+// a Wayland session: there the positions stay relative to the window.
+native_accessibility_window_bounds_update :: proc(host: ^Native_Accessibility_Host) {
+	when ODIN_OS == .Linux {
+		if host == nil || host.adapter == nil || host.window == nil { return }
+		if string(sdl3.GetCurrentVideoDriver()) != "x11" { return }
+		x, y, w, h: i32
+		if !sdl3.GetWindowPosition(host.window, &x, &y) || !sdl3.GetWindowSizeInPixels(host.window, &w, &h) { return }
+		top, left, bottom, right: i32
+		_ = sdl3.GetWindowBordersSize(host.window, &top, &left, &bottom, &right)
+		inner := Native_Accessibility_Window_Rect{f64(x), f64(y), f64(x+w), f64(y+h)}
+		outer := Native_Accessibility_Window_Rect{f64(x-left), f64(y-top), f64(x+w+right), f64(y+h+bottom)}
+		if host.window_bounds == {outer, inner} { return }
+		host.window_bounds = {outer, inner}
+		accesskit_unix_adapter_set_root_window_bounds(host.adapter, outer, inner)
+	}
+}
+
 native_accessibility_adapter_init :: proc(host: ^Native_Accessibility_Host, window: ^sdl3.Window) -> bool {
 	if host == nil { return false }
+	host.window = window
 	when ODIN_OS == .Linux {
 		// The AT-SPI adapter is application-wide and does not need an SDL
-		// window handle. Wayland also exposes no global window position.
-		_ = window
+		// window handle.
 		return native_accessibility_adapter_init_unix(host)
 	} else {
 		if window == nil { return false }
@@ -659,15 +687,22 @@ native_accessibility_sync :: proc(
 	active := host.active
 	sdl3.UnlockMutex(host.mutex)
 	if !active { return false }
+	native_accessibility_window_bounds_update(host)
 	revision := alicorn.semantic_revision(rt)
+	title := string(sdl3.GetWindowTitle(host.window)) if host.window != nil else ""
 	sdl3.LockMutex(host.mutex)
 	plan := native_accessibility_sync_plan(
 		host.projection_ready, host.projection.revision, revision,
 		host.content_inset_top, content_inset_top,
 		host.scale_x, host.scale_y, scale_x, scale_y,
 	)
+	retitled := title != host.window_title
+	if retitled {
+		delete(host.window_title)
+		host.window_title = strings.clone(title)
+	}
 	sdl3.UnlockMutex(host.mutex)
-	if !plan.required { return false }
+	if !plan.required && !retitled { return false }
 
 	scratch := native_accessibility_sync_arena_make(context.allocator)
 	if scratch.arena == nil { return false }
@@ -687,7 +722,7 @@ native_accessibility_sync :: proc(
 		host.content_inset_top, content_inset_top,
 		host.scale_x, host.scale_y, scale_x, scale_y,
 	)
-	full_snapshot := current_plan.force_snapshot
+	full_snapshot := current_plan.force_snapshot || retitled
 	delta: Accessibility_Projection_Delta
 	if !host.projection_ready {
 		projection, status := accessibility_projection_from_snapshot(snapshot, context.allocator)
@@ -802,13 +837,13 @@ native_accessibility_update_factory :: proc "c" (userdata: rawptr) -> rawptr {
 		result = native_accessibility_build_tree_update(
 			host.projection.nodes[:], host.projection.keyboard_focus,
 			host.projection.root_id, host.content_inset_top,
-			host.scale_x, host.scale_y, include_tree_info=true,
+			host.scale_x, host.scale_y, include_tree_info=true, window_title=host.window_title,
 		)
 	} else {
 		result = native_accessibility_build_tree_update(
 			update_context.delta.changed_nodes[:], update_context.delta.keyboard_focus,
 			host.projection.root_id, host.content_inset_top,
-			host.scale_x, host.scale_y, include_tree_info=false,
+			host.scale_x, host.scale_y, include_tree_info=false, window_title=host.window_title,
 		)
 	}
 	if result != nil {
@@ -831,7 +866,7 @@ native_accessibility_build_snapshot_update :: proc(host: ^Native_Accessibility_H
 	update := native_accessibility_build_tree_update(
 		host.projection.nodes[:], host.projection.keyboard_focus,
 		host.projection.root_id, host.content_inset_top,
-		host.scale_x, host.scale_y, include_tree_info=true,
+		host.scale_x, host.scale_y, include_tree_info=true, window_title=host.window_title,
 	)
 	if update != nil {
 		host.adapter_revision = host.projection.revision
@@ -850,6 +885,7 @@ native_accessibility_build_tree_update :: proc(
 	content_inset_top: f32,
 	scale_x, scale_y: f32,
 	include_tree_info: bool,
+	window_title := "",
 ) -> rawptr {
 	update, update_ok := ak.tree_update_create(uint(len(nodes)), ak.Node_ID(focus))
 	if !update_ok { return nil }
@@ -864,7 +900,9 @@ native_accessibility_build_tree_update :: proc(
 		ak.tree_info_set_toolkit_version(&tree, toolkit_version)
 		if !ak.tree_update_set_tree_info(&update, &tree) { return nil }
 	}
-	for source in nodes {
+	for projected in nodes {
+		source := projected
+		if source.id == root_id && window_title != "" { source.label = window_title }
 		node, node_ok := native_accessibility_build_node(source, content_inset_top, scale_x, scale_y)
 		if !node_ok { return nil }
 		defer ak.node_destroy(&node)

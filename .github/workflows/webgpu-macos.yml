@@ -39,6 +39,9 @@ on:
       - 'tools/build_native_release.sh'
       - 'tools/validate_wgpu_native_device_loss_macos.sh'
       - 'tools/validate_multiwindow.sh'
+      - 'host/menus/**'
+      - 'tests/fixtures/titlebar_drag/**'
+      - 'tools/*titlebar_drag*'
       - 'benchmarks/workload_matrix/**'
       - 'benchmarks/scratchpad_scene/**'
       - 'tools/common.sh'
@@ -75,6 +78,9 @@ on:
       - 'tools/build_native_release.sh'
       - 'tools/validate_wgpu_native_device_loss_macos.sh'
       - 'tools/validate_multiwindow.sh'
+      - 'host/menus/**'
+      - 'tests/fixtures/titlebar_drag/**'
+      - 'tools/*titlebar_drag*'
       - 'benchmarks/workload_matrix/**'
       - 'benchmarks/scratchpad_scene/**'
       - 'tools/common.sh'
@@ -166,6 +172,12 @@ jobs:
       - name: Run hosted two-window smoke
         shell: sh
         run: sh tools/validate_multiwindow.sh
+
+      - name: Drag a tab and the title bar with the mouse
+        shell: sh
+        run: |
+          sh tools/build_titlebar_drag.sh
+          python3 tools/validate_titlebar_drag.py out/titlebar_drag
 
       - name: Summarize adapter and retention counters
         if: always()
