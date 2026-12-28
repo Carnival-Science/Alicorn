@@ -796,7 +796,10 @@ native host initializes only the platform primary backend (Windows D3D12 with a
 lazy Vulkan fallback, macOS Metal, Linux Vulkan with a lazy GL fallback) and
 requests `maxNonSamplerBindings = 16_384`; `webgpu.run` also accepts an optional
 `webgpu_memory: alicorn.WebGPU_Memory_Config` argument and
-`Hosted_Runtime_Config.webgpu_memory` carries the same config. See
+`Hosted_Runtime_Config.webgpu_memory` carries the same config. Its
+`memory_preference` chooses between `.Memory_Usage` (the default on this
+experimental branch) and `.Performance`; it does nothing until the wgpu-native
+library contains [#619](https://github.com/gfx-rs/wgpu-native/pull/619). See
 [Host-owned UI loops](hosted-runtime.md), the
 [WebGPU status page](webgpu-migration.md), and the
 [#292 P1 validation record](validation/issue-292-wgpu-limits-2026-12-08.md).

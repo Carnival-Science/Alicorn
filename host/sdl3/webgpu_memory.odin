@@ -5,10 +5,10 @@ package sdl3_host
 import "core:strconv"
 import "core:strings"
 import alicorn "alicorn:runtime"
+import presentation_host "alicorn:host/presentation"
 import "vendor:wgpu"
 
-// Stock wgpu-native v29.0.1.1 fixes its allocation memory hints to
-// MemoryHints::Performance and exposes two memory-relevant controls:
+// wgpu-native v29.0.1.1 exposes two memory-relevant controls:
 //   - InstanceDescriptor chained WGPUInstanceExtras.backends restricts which
 //     graphics APIs are initialized (CreateInstance(nil) starts every compiled
 //     API).
@@ -17,9 +17,13 @@ import "vendor:wgpu"
 //     descriptor heap (wgpu-native defaults to 1,000,000 entries; ~30.5 MB per
 //     heap).
 //
-// Both are configured through WebGPU_Memory_Config. The ordinary path uses the
-// platform defaults; --wgpu-backend-policy=, --wgpu-max-bindings= and the
-// existing --backend= diagnostic selectors override them.
+// A library with wgpu-native#619 adds a third, DeviceDescriptor chained
+// WGPUDeviceExtras.memoryHints, which sets the allocator's block sizes. Stock
+// v29.0.1.1 ignores it and uses MemoryHints::Performance.
+//
+// All are configured through WebGPU_Memory_Config. The ordinary path uses the
+// platform defaults; --wgpu-backend-policy=, --wgpu-max-bindings=,
+// --wgpu-memory-preference= and the existing --backend= diagnostic selectors override them.
 WEBGPU_MAX_NON_SAMPLER_BINDINGS_LIMIT :: u32(1_000_000)
 
 SDL3_WebGPU_Backend_Plan :: struct {
@@ -36,7 +40,10 @@ sdl3_webgpu_run_resolve_memory_config :: proc(
 ) -> (resolved: alicorn.WebGPU_Memory_Config, valid: bool) {
 	resolved = base
 	valid = true
-	if resolved.memory_preference != .Default { valid = false }
+	switch resolved.memory_preference {
+	case .Default, .Performance, .Memory_Usage:
+	case: valid = false
+	}
 	if resolved.max_bindings > WEBGPU_MAX_NON_SAMPLER_BINDINGS_LIMIT { valid = false }
 	switch resolved.backend_policy {
 	case .Default, .All, .D3D12, .Vulkan, .Metal, .GL:
@@ -69,6 +76,13 @@ sdl3_webgpu_run_resolve_memory_config :: proc(
 				continue
 			}
 			resolved.backend_policy = policy
+		} else if strings.has_prefix(argument, "--wgpu-memory-preference=") {
+			switch strings.trim_prefix(argument, "--wgpu-memory-preference=") {
+			case "default": resolved.memory_preference = .Default
+			case "performance": resolved.memory_preference = .Performance
+			case "memory": resolved.memory_preference = .Memory_Usage
+			case: valid = false
+			}
 		}
 	}
 	return
@@ -221,6 +235,17 @@ sdl3_webgpu_run_instance_extras :: proc(backends: wgpu.InstanceBackendFlags) -> 
 		chain=wgpu.ChainedStruct{sType=.InstanceExtras},
 		backends=backends,
 		flags={.Default},
+	}
+}
+
+// sdl3_webgpu_run_device_extras builds the WGPUDeviceExtras chain passed as
+// DeviceDescriptor.nextInChain.
+sdl3_webgpu_run_device_extras :: proc(config: alicorn.WebGPU_Memory_Config) -> presentation_host.WGPU_Device_Extras {
+	hints := presentation_host.WGPU_Memory_Hints.Performance
+	if alicorn.webgpu_memory_config_preference(config) == .Memory_Usage { hints = .Memory_Usage }
+	return presentation_host.WGPU_Device_Extras{
+		chain=wgpu.ChainedStruct{sType=.DeviceExtras},
+		memoryHints=hints,
 	}
 }
 

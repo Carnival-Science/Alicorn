@@ -52,7 +52,7 @@ foreach ($Fixture in $FixturePackages) {
     if (-not (Test-Path -LiteralPath $Main -PathType Leaf)) { continue }
     $Output = Join-Path $FixtureOutput ($Fixture.Name + '.exe')
     $FixtureArguments = @()
-    if ($Fixture.Name -in @('capture_after_webgpu', 'dpi_transition', 'webgpu_descriptor_stress', 'webgpu_memory_probe')) {
+    if ($Fixture.Name -in @('capture_after_webgpu', 'dpi_transition', 'webgpu_descriptor_stress', 'webgpu_memory_hint_stress', 'webgpu_memory_probe')) {
         # AccessKit's Rust static library and Odin's static wgpu-native both
         # define rust_eh_personality. Match example 16 and use the shared WGPU
         # library for the hosted WebGPU fixtures.

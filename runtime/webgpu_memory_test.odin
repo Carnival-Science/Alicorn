@@ -13,3 +13,10 @@ test_webgpu_memory_config_zero_selects_default_descriptor_capacity :: proc(t: ^t
 	testing.expect(t, webgpu_memory_config_max_bindings(WebGPU_Memory_Config{max_bindings=4096}) == 4096,
 		"an explicit max_bindings value should be preserved")
 }
+
+@(test)
+test_webgpu_memory_config_default_preference_is_memory_usage :: proc(t: ^testing.T) {
+	testing.expect_value(t, webgpu_memory_config_preference({}), WebGPU_Memory_Preference.Memory_Usage)
+	testing.expect_value(t, webgpu_memory_config_preference({memory_preference=.Performance}),
+		WebGPU_Memory_Preference.Performance)
+}

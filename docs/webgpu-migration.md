@@ -51,12 +51,15 @@ Native WebGPU instances use bounded defaults automatically: only the platform
 primary backend is initialized (Windows D3D12 with a lazy Vulkan fallback,
 macOS Metal, Linux Vulkan with a lazy GL fallback), and device creation
 requests `maxNonSamplerBindings = 16_384` instead of wgpu-native's 1,000,000
-D3D12 descriptor heap. Embedders can pass `Hosted_Runtime_Config.webgpu_memory`
+D3D12 descriptor heap. On this experimental branch device creation also asks
+for wgpu's `MemoryUsage` allocator, which the shipped v29.0.1.1 library ignores
+([memory hints record](research/issue-292-wgpu-memory-hints.md)). Embedders can pass `Hosted_Runtime_Config.webgpu_memory`
 or `webgpu.run(..., webgpu_memory=...)` with `alicorn.WebGPU_Memory_Config`
 fields (`backend_policy`, `max_bindings`, `memory_preference`); diagnostics can
 override the policy with
 `--backend=d3d12|vulkan|metal|gl`, `--wgpu-backend-policy=default|all|...`,
-`--wgpu-max-bindings=N`, or `--wgpu-power-pref=low|high|none`. See the
+`--wgpu-max-bindings=N`, `--wgpu-memory-preference=default|performance|memory`,
+or `--wgpu-power-pref=low|high|none`. See the
 [#292 P1 validation record](validation/issue-292-wgpu-limits-2026-12-08.md)
 for measurements, stress results, and why D3D12 still enumerates the unused
 integrated GPU. The [Windows reliability matrix](validation/webgpu-reliability-windows-2026-12-27.md)

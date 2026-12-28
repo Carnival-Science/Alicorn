@@ -110,3 +110,17 @@ test_webgpu_native_limits_chain_requests_descriptor_capacity :: proc(t: ^testing
 		overridden.limits.nextInChain == &overridden.native.chain,
 		"an explicit max_bindings should override the native descriptor limit")
 }
+
+@(test)
+test_webgpu_device_extras_carry_the_memory_preference :: proc(t: ^testing.T) {
+	extras := sdl3_webgpu_run_device_extras({})
+	testing.expect(t, extras.chain.sType == .DeviceExtras && extras.memoryHints == .Memory_Usage &&
+		extras.tracePath == "" && extras.chain.next == nil,
+		"the zero config should ask wgpu for smaller blocks")
+
+	config, valid := sdl3_webgpu_run_resolve_memory_config({"--wgpu-memory-preference=performance"}, {})
+	testing.expect(t, valid && sdl3_webgpu_run_device_extras(config).memoryHints == .Performance,
+		"the diagnostic flag should override the memory preference")
+	_, bad_valid := sdl3_webgpu_run_resolve_memory_config({"--wgpu-memory-preference=small"}, {})
+	testing.expect(t, !bad_valid, "an unknown memory preference should be rejected")
+}

@@ -19,13 +19,20 @@ WebGPU_Backend_Policy :: enum u32 {
 	GL,
 }
 
-// WebGPU_Memory_Preference is a placeholder for future memory-preference
-// policy. Stock wgpu-native v29.0.1.1 has no C API for its memory hints
-// (wgpu-native's conversion fixes them to MemoryHints::Performance), so the
-// only implemented value is Default.
+// WebGPU_Memory_Preference selects the block sizes wgpu's allocator reserves.
+// Performance starts at 128 MiB of device memory and 64 MiB of host memory;
+// Memory_Usage starts at 8 MiB and 4 MiB. Only the D3D12 and Vulkan backends
+// read it. Default is WEBGPU_DEFAULT_MEMORY_PREFERENCE.
+//
+// The library must contain wgpu-native#619. Stock v29.0.1.1 does not: it
+// accepts the request and always behaves as Performance.
 WebGPU_Memory_Preference :: enum u32 {
 	Default,
+	Performance,
+	Memory_Usage,
 }
+
+WEBGPU_DEFAULT_MEMORY_PREFERENCE :: WebGPU_Memory_Preference.Memory_Usage
 
 // WEBGPU_DEFAULT_MAX_NON_SAMPLER_BINDINGS is the default native limit for
 // maxNonSamplerBindings. wgpu-native defaults to 1,000,000, which commits a
@@ -42,8 +49,14 @@ WebGPU_Memory_Config :: struct {
 	backend_policy: WebGPU_Backend_Policy,
 	// max_bindings overrides maxNonSamplerBindings when nonzero.
 	max_bindings: u32,
-	// memory_preference is a hook point for future wgpu-native memory hints.
+	// memory_preference sets the wgpu allocator's block sizes.
 	memory_preference: WebGPU_Memory_Preference,
+}
+
+// webgpu_memory_config_preference never returns Default.
+webgpu_memory_config_preference :: proc(config: WebGPU_Memory_Config) -> WebGPU_Memory_Preference {
+	if config.memory_preference == .Default { return WEBGPU_DEFAULT_MEMORY_PREFERENCE }
+	return config.memory_preference
 }
 
 webgpu_memory_config_max_bindings :: proc(config: WebGPU_Memory_Config) -> u32 {

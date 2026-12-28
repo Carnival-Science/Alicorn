@@ -200,7 +200,9 @@ sdl3_webgpu_run_request_device :: proc(state: ^SDL3_WebGPU_Run_State) {
 	}
 	device_limits := sdl3_webgpu_run_device_limits(state.memory_config)
 	sdl3_webgpu_run_link_device_limits(&device_limits)
+	device_extras := sdl3_webgpu_run_device_extras(state.memory_config)
 	device_descriptor := wgpu.DeviceDescriptor{
+		nextInChain = &device_extras.chain,
 		label = "Alicorn native WebGPU device",
 		requiredLimits = &device_limits.limits,
 		deviceLostCallbackInfo = {
@@ -466,6 +468,21 @@ sdl3_webgpu_run_loss_injection_requested :: proc() -> bool {
 		if argument == "--test-simulate-unexpected-device-loss" { return true }
 	}
 	return false
+}
+
+// sdl3_webgpu_run_test_loss_count repeats either device-loss injection. Losses
+// are at least SDL3_WEBGPU_TEST_LOSS_FRAME_GAP presented frames apart, so each
+// one hits a device whose resources are uploaded again.
+SDL3_WEBGPU_TEST_LOSS_FRAME_GAP :: u64(30)
+
+@(private)
+sdl3_webgpu_run_test_loss_count :: proc() -> int {
+	for argument in os.args {
+		if !strings.has_prefix(argument, "--test-device-loss-count=") { continue }
+		count, ok := strconv.parse_int(strings.trim_prefix(argument, "--test-device-loss-count="))
+		if ok && count > 0 { return count }
+	}
+	return 1
 }
 
 // sdl3_webgpu_run_live_resize_trace_requested enables one line per frame the
@@ -936,11 +953,12 @@ sdl3_webgpu_run :: proc(
 	instance_extras := sdl3_webgpu_run_instance_extras(backend_plan.instance_backends)
 	instance_descriptor := wgpu.InstanceDescriptor{nextInChain=&instance_extras.chain}
 	fmt.printf(
-		"[alicorn-webgpu] instance backend_policy=%v enabled_backends=%v candidates=%d max_bindings=%d\n",
+		"[alicorn-webgpu] instance backend_policy=%v enabled_backends=%v candidates=%d max_bindings=%d memory_preference=%v\n",
 		memory_config.backend_policy,
 		backend_plan.instance_backends,
 		backend_plan.candidate_count,
 		alicorn.webgpu_memory_config_max_bindings(memory_config),
+		alicorn.webgpu_memory_config_preference(memory_config),
 	)
 	state.instance = wgpu.CreateInstance(&instance_descriptor)
 	if state.instance == nil { return .WebGPU_Failure }
@@ -1150,8 +1168,10 @@ sdl3_webgpu_run :: proc(
 	started_ns := u64(sdl3.GetTicksNS())
 	did_present := false
 	child_did_present := false
-	inject_loss_after_present := sdl3_webgpu_run_loss_injection_requested()
-	remove_d3d12_device_after_present := sdl3_webgpu_run_d3d12_removal_requested()
+	test_loss_count := sdl3_webgpu_run_test_loss_count()
+	inject_losses_left := test_loss_count if sdl3_webgpu_run_loss_injection_requested() else 0
+	d3d12_removals_left := test_loss_count if sdl3_webgpu_run_d3d12_removal_requested() else 0
+	next_test_loss_at := u64(0)
 	expect_post_recovery_present := false
 	diagnostics_test_enabled := sdl3_webgpu_run_diagnostics_test_requested()
 	diagnostics_test_step := 0
@@ -1306,8 +1326,10 @@ sdl3_webgpu_run :: proc(
 				expect_post_recovery_present = false
 				sdl3_webgpu_run_test_trace("post-recovery frame presented")
 			}
-			if inject_loss_after_present {
-				inject_loss_after_present = false
+			test_loss_due := presentations >= next_test_loss_at
+			if test_loss_due { next_test_loss_at = presentations+SDL3_WEBGPU_TEST_LOSS_FRAME_GAP }
+			if test_loss_due && inject_losses_left > 0 {
+				inject_losses_left -= 1
 				did_present = false
 				child_did_present = false
 				fmt.println(
@@ -1321,8 +1343,8 @@ sdl3_webgpu_run :: proc(
 					nil,
 				)
 			}
-			if remove_d3d12_device_after_present {
-				remove_d3d12_device_after_present = false
+			if test_loss_due && d3d12_removals_left > 0 {
+				d3d12_removals_left -= 1
 				did_present = false
 				child_did_present = false
 				expect_post_recovery_present = true
