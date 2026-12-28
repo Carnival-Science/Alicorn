@@ -78,7 +78,14 @@ while ($null -ne ($line = $process.StandardOutput.ReadLine())) {
 }
 $process.WaitForExit()
 $lines | Set-Content -LiteralPath $Log
+$selfTestEnd = $lines | Where-Object { $_ -match 'self-test end passed=\d+ failed=0' } | Select-Object -First 1
+$selfTestFailures = @($lines | Where-Object { $_.StartsWith('[plugin-fixture] FAIL ') }).Count
+$selfTestPasses = @($lines | Where-Object { $_.StartsWith('[plugin-fixture] PASS ') }).Count
 if ($captureError) { throw "screenshot capture failed: $captureError" }
 if ($Screenshot -and -not $captured) { throw 'fixture did not emit a SCREENSHOT_READY marker' }
 if ($process.ExitCode -ne 0) { throw "plugin_host fixture failed with exit $($process.ExitCode); see $Log" }
+if ($selfTestPasses -lt 1 -or $selfTestFailures -ne 0 -or -not $selfTestEnd) {
+    throw "plugin_host self-test output did not report passing checks: passes=$selfTestPasses failures=$selfTestFailures end='$selfTestEnd'; see $Log"
+}
+Write-Host "plugin_host checks passed=$selfTestPasses"
 Write-Host "plugin_host fixture passed; log=$Log"

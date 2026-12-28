@@ -36,6 +36,10 @@ Application_Key_Route_Host :: struct {
 	// Cancels the live drag, releases the pointer and notifies the application,
 	// normally through application_cancel_pointer.
 	cancel_drag: proc(data: rawptr) -> Key_Route_Result,
+	// Optional. Native top-level menu navigation precedes composition
+	// cancellation and every other key consumer, matching the reference host's
+	// Windows menu hook.
+	menu_navigation: proc(data: rawptr) -> Key_Route_Result,
 	// Optional. Menus, accelerators and diagnostics that precede the application.
 	shortcuts: proc(data: rawptr) -> Key_Route_Result,
 	// Optional. Replaces ordinary focus traversal.
@@ -75,6 +79,9 @@ application_route_key_press :: proc(
 	shift := event.input_modifiers.shift
 	control := event.input_modifiers.control
 
+	if host.menu_navigation != nil {
+		if result := host.menu_navigation(host.data); result != .Unhandled { return result }
+	}
 	if event.key == .Escape && composing && host.cancel_composition != nil {
 		return host.cancel_composition(host.data)
 	}

@@ -18,6 +18,8 @@ native_menu_adapter_prepare :: proc(
 	adapter.window = window
 	adapter.service = service
 	adapter.chrome = chrome
+	if chrome.decorations != .System { return false }
+	if !native_menu_adapter_adopt_title(adapter, chrome.title) { return false }
 	adapter.prepared = true
 	return true
 }
@@ -39,8 +41,35 @@ native_menu_adapter_activate_chrome :: proc(adapter: ^Native_Menu_Adapter) -> bo
 	return true
 }
 
-native_menu_adapter_sync_chrome :: proc(adapter: ^Native_Menu_Adapter) {
+native_menu_adapter_sync_chrome :: proc(
+	adapter: ^Native_Menu_Adapter,
+	allow_style_mask_change := true,
+) {
 	_ = adapter
+	_ = allow_style_mask_change
+}
+
+native_menu_adapter_apply_title :: proc(adapter: ^Native_Menu_Adapter) {
+	_ = adapter
+}
+
+native_menu_adapter_apply_high_contrast :: proc(
+	adapter: ^Native_Menu_Adapter,
+	increased_contrast: bool,
+	request_redraw: bool,
+) {
+	_ = adapter
+	_ = increased_contrast
+	_ = request_redraw
+}
+
+native_menu_adapter_cancel_gesture :: proc(adapter: ^Native_Menu_Adapter) {
+	_ = adapter
+}
+
+native_menu_adapter_exit_fullscreen :: proc(adapter: ^Native_Menu_Adapter) -> bool {
+	_ = adapter
+	return false
 }
 
 native_menu_adapter_chrome_paint :: proc(
@@ -73,10 +102,12 @@ native_menu_adapter_destroy :: proc(adapter: ^Native_Menu_Adapter) {
 	if adapter == nil { return }
 	adapter.window = nil
 	adapter.service = nil
+	native_menu_adapter_release_title(adapter)
 	adapter.platform_data = nil
 	adapter.pending_command = {}
 	adapter.has_pending = false
 	adapter.prepared = false
 	adapter.menu_open = false
 	adapter.rebuild_pending = false
+	adapter.high_contrast = false
 }

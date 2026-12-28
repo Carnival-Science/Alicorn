@@ -317,6 +317,7 @@ native_menu_adapter_prepare :: proc(
 	adapter.window = window
 	adapter.service = service
 	adapter.chrome = chrome_config
+	if !native_menu_adapter_adopt_title(adapter, chrome_config.title) { return false }
 	// A content title bar needs the window's native state with or without menus.
 	if len(service.menus) == 0 && chrome_config.decorations != .Content_Title_Bar {
 		adapter.prepared = true
@@ -489,6 +490,7 @@ native_menu_adapter_destroy :: proc(adapter: ^Native_Menu_Adapter) {
 		darwin_menu_release(cast(^NS.Object)state.previous_services_menu)
 		free(state)
 	}
+	native_menu_adapter_release_title(adapter)
 	adapter.platform_data = nil
 	adapter.chrome_active = false
 	adapter.prepared = false
@@ -496,4 +498,39 @@ native_menu_adapter_destroy :: proc(adapter: ^Native_Menu_Adapter) {
 	adapter.pending_command = {}
 	adapter.menu_open = false
 	adapter.rebuild_pending = false
+	adapter.high_contrast = false
+}
+
+native_menu_adapter_apply_title :: proc(adapter: ^Native_Menu_Adapter) {
+	// AppKit owns the visible title bar; SDL_SetWindowTitle updates the native
+	// title, and accessibility reads it directly.
+	_ = adapter
+}
+
+native_menu_adapter_apply_high_contrast :: proc(
+	adapter: ^Native_Menu_Adapter,
+	increased_contrast: bool,
+	request_redraw: bool,
+) {
+	// The macOS system menu bar and traffic lights use system appearance.
+	_ = adapter
+	_ = increased_contrast
+	_ = request_redraw
+}
+
+native_menu_adapter_cancel_gesture :: proc(adapter: ^Native_Menu_Adapter) {
+	if adapter == nil || adapter.platform_data == nil { return }
+	state := cast(^Darwin_Menu_State)adapter.platform_data
+	if !state.titlebar.active { return }
+	darwin_titlebar_gesture_cancel(&state.titlebar.gesture_owner)
+	if state.window != nil { darwin_titlebar_apply_mobility(state.window, .NORMAL) }
+}
+
+native_menu_adapter_exit_fullscreen :: proc(adapter: ^Native_Menu_Adapter) -> bool {
+	if adapter == nil || adapter.platform_data == nil || adapter.window == nil { return false }
+	state := cast(^Darwin_Menu_State)adapter.platform_data
+	if !state.titlebar.active || state.window == nil { return false }
+	style_mask := intrinsics.objc_send(NS.WindowStyleMask, state.window, "styleMask")
+	if !(NS.WindowStyleMaskFlag.FullScreen in style_mask) { return false }
+	return sdl3.SetWindowFullscreen(adapter.window, false)
 }

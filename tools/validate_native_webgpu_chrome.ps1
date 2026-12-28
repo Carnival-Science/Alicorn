@@ -226,6 +226,33 @@ function Wait-Until([scriptblock]$predicate, [int]$timeoutMs = 5000) {
     return (& $predicate)
 }
 
+function Invoke-FixtureSmoke([string]$Name, [string]$Arguments, [string]$Expected) {
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $script:executablePath
+    $psi.WorkingDirectory = Split-Path -Parent $script:executablePath
+    $psi.Arguments = $Arguments
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $child = New-Object System.Diagnostics.Process
+    $child.StartInfo = $psi
+    try {
+        if (-not $child.Start()) { Record $Name 'FAIL' 'smoke process did not start'; return }
+        $stdoutTask = $child.StandardOutput.ReadToEndAsync()
+        $stderrTask = $child.StandardError.ReadToEndAsync()
+        $exited = $child.WaitForExit(30000)
+        if (-not $exited) { try { $child.Kill() } catch { }; $child.WaitForExit(3000) }
+        $stdout = $stdoutTask.GetAwaiter().GetResult()
+        $stderr = $stderrTask.GetAwaiter().GetResult()
+        $detail = (($stdout + "`n" + $stderr).Trim() -split "`r?`n" | Where-Object { $_ -match $Expected } | Select-Object -First 1)
+        $passed = $exited -and $child.ExitCode -eq 0 -and $detail -match $Expected
+        Record $Name ($(if ($passed) { 'PASS' } else { 'FAIL' })) "exit=$(if ($exited) { $child.ExitCode } else { 'timeout' }) $detail"
+    } finally {
+        $child.Dispose()
+    }
+}
+
 function Save-Capture([string]$name) {
     if ($NoScreenshots) { return }
     $path = Join-Path $OutputDir "$Backend-$name-$stamp.png"
@@ -255,6 +282,7 @@ function Find-CaptionBandPoint([int]$yOffset = 16) {
 }
 
 $executablePath = (Resolve-Path -LiteralPath $Executable).Path
+$script:executablePath = $executablePath
 $startInfo = New-Object System.Diagnostics.ProcessStartInfo
 $startInfo.FileName = $executablePath
 $startInfo.Arguments = "--titlebar-smoke --interactive --backend=$Backend"
@@ -402,6 +430,13 @@ try {
     } else {
         Record 'caption button bounds available' 'FAIL' 'DwmGetWindowAttribute(DWMWA_CAPTION_BUTTON_BOUNDS) returned no bounds'
     }
+
+    # Exercise the same real-GPU executable for native menu shortcuts/state,
+    # secondary-window chrome/menu/close behavior, and a host-level tab detach
+    # and reattach through the SDL event queue.
+    Invoke-FixtureSmoke 'native menu shortcuts and enabled/checked states' "--menu-smoke --backend=$Backend" 'menu_smoke PASS'
+    Invoke-FixtureSmoke 'secondary window chrome, menu, and deferred close' "--child-chrome-smoke --backend=$Backend" 'child_chrome_smoke PASS'
+    Invoke-FixtureSmoke 'tab detach into secondary window and reattach' "--tab-detach-smoke --backend=$Backend" 'tab_detach_smoke PASS'
 
     Record 'Snap Layouts flyout (hover maximize button)' 'HANDS-ON' 'requires a human pointer over the caption maximize button; the flyout and snapped placement are OS-owned'
     Record 'theme/contrast visual switch' 'HANDS-ON' 'setting a live system theme or high-contrast theme changes the user desktop; message-path survival is covered above'

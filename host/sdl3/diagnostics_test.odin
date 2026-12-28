@@ -2,6 +2,9 @@
 
 package sdl3_host
 
+import "core:fmt"
+import "core:os"
+import "core:strings"
 import "core:testing"
 import alicorn "alicorn:runtime"
 import diag "alicorn:host/diagnostics"
@@ -31,6 +34,46 @@ test_diagnostics_keys_match_reference_precedence :: proc(t: ^testing.T) {
 		"F12 is a host effect that does not consume the application key")
 	testing.expect(t, diagnostics.options.capture_requested,
 		"F12 requests one diagnostic capture")
+}
+
+@(test)
+test_secondary_diagnostics_records_pointer_timeline_and_capture_only_key :: proc(t: ^testing.T) {
+	diagnostics := SDL3_Diagnostics{}
+	diagnostics.secondary_recorder = new(diag.Recorder)
+	defer free(diagnostics.secondary_recorder)
+	rt := alicorn.new_runtime(alicorn.Rect{0, 0, 320, 200})
+	defer alicorn.destroy_runtime(&rt)
+	// A secondary window forwards only the capture shortcut; the HUD and
+	// bounds toggles stay with the primary window.
+	testing.expect(t, !sdl3_diagnostics_key(&diagnostics, sdl3.K_F10, {}, false, true) &&
+		!diagnostics.hud.visible, "F10 stays with the secondary application")
+	testing.expect(t, !sdl3_diagnostics_key(&diagnostics, sdl3.K_F11, {}, false, true) &&
+		!diagnostics.debug_bounds, "F11 stays with the secondary application")
+	testing.expect(t, !sdl3_diagnostics_key(&diagnostics, sdl3.K_F12, {}, false, true) &&
+		diagnostics.options.capture_requested,
+		"F12 from a secondary window requests the shared diagnostic capture")
+	diagnostics.options.capture_requested = false
+
+	sdl3_diagnostics_note_pointer(
+		&diagnostics, &rt,
+		alicorn.Pointer_Event{kind=.Down, x=12, y=34, button=1},
+		true, true, secondary=true,
+	)
+	testing.expect(t, diag.pointer_sample_count(diagnostics.secondary_recorder) == 1 &&
+		diag.pointer_sample_count(&diagnostics.recorder) == 0,
+		"secondary pointer samples belong to the secondary timeline")
+	bundle := "out/test-secondary-diagnostics"
+	_ = os.remove_all(bundle)
+	_ = os.make_directory_all(bundle)
+	defer os.remove_all(bundle)
+	child := SDL3_WebGPU_Application{}
+	sdl3_diagnostics_capture_secondary(&diagnostics, bundle, &child, &rt)
+	timeline_path := fmt.tprintf("%s/secondary-timeline.json", bundle)
+	testing.expect(t, os.exists(timeline_path),
+		"the secondary capture writes secondary-timeline.json")
+	timeline, read_err := os.read_entire_file_from_path(timeline_path, context.temp_allocator)
+	testing.expect(t, read_err == nil && strings.contains(string(timeline), `"pointer_event_count": 1`),
+		"the secondary timeline includes the recorded pointer event")
 }
 
 @(test)

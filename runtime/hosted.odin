@@ -966,6 +966,12 @@ hosted_runtime_step :: proc(host: ^Hosted_Runtime, now_ns: u64) -> Hosted_Step_R
 	if result.status != .Ok { return result }
 	state, status := hosted_runtime_get_state(host)
 	if status != .Ok { return Hosted_Step_Result{status=status} }
+	// A rebuilt description, autoscroll tick, or geometry change can move a
+	// drop target under a stationary pointer. Re-evaluate it before draining
+	// the drag event, matching native/sdl_gpu's safe-point refresh.
+	if !state.runtime.invalidated && drag_is_active(&state.runtime) {
+		drag_refresh_target(&state.runtime)
+	}
 	// A pointer batch may tentatively start a built-in drag while a scoped
 	// component still has the next description's opportunity to claim that
 	// same gesture. drag_event_take holds the event until that decision. If the

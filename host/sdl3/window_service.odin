@@ -5,6 +5,7 @@ package sdl3_host
 import "core:c"
 import "core:strings"
 import alicorn "alicorn:runtime"
+import host_menus "alicorn:host/menus"
 import presentation_host "alicorn:host/presentation"
 import "vendor:sdl3"
 import "vendor:wgpu"
@@ -40,6 +41,9 @@ SDL3_WebGPU_Window_Manager :: struct {
 	pending_close: bool,
 	pending_description: alicorn.Hosted_Window_Description,
 	pending_title: string,
+	// diagnostics is the primary run's diagnostic host. The child forwards
+	// F12 capture requests and its pointer samples into the secondary timeline.
+	diagnostics: ^SDL3_Diagnostics,
 }
 
 @(private)
@@ -92,18 +96,9 @@ sdl3_webgpu_window_open :: proc(data: rawptr, description: alicorn.Hosted_Window
 sdl3_webgpu_window_close_request :: proc(data: rawptr) {
 	manager := cast(^SDL3_WebGPU_Window_Manager)data
 	if manager == nil { return }
-	if manager.creating {
-		manager.pending_close = true
-		return
-	}
-	if manager.pending {
-		if manager.pending_description.on_open_failed != nil {
-			manager.pending_description.on_open_failed(manager.pending_description.config.state)
-		}
-		sdl3_webgpu_window_clear_pending(manager)
-		return
-	}
-	if manager.child == nil { return }
+	// A close request while an open is pending lets the deferred creation run
+	// and then tear the child down through its normal on_start/on_stop
+	// lifecycle, matching the reference secondary-window host.
 	manager.pending_close = true
 }
 
@@ -111,6 +106,9 @@ sdl3_webgpu_window_close_request :: proc(data: rawptr) {
 sdl3_webgpu_window_set_always_on_top :: proc(data: rawptr, always_on_top: bool) -> bool {
 	manager := cast(^SDL3_WebGPU_Window_Manager)data
 	if manager == nil || manager.child == nil || manager.child.window == nil { return false }
+	flags := sdl3.GetWindowFlags(manager.child.window)
+	current := (flags & sdl3.WindowFlags{.ALWAYS_ON_TOP}) != sdl3.WindowFlags{}
+	if current == always_on_top { return true }
 	return sdl3.SetWindowAlwaysOnTop(manager.child.window, always_on_top)
 }
 
@@ -122,6 +120,7 @@ sdl3_webgpu_window_set_title :: proc(data: rawptr, title: string) -> bool {
 	if err != nil { return false }
 	defer delete(title_cstring, context.allocator)
 	if !sdl3.SetWindowTitle(manager.child.window, title_cstring) { return false }
+	_ = host_menus.native_menu_adapter_set_title(&manager.child.application.menu_adapter, title)
 	return true
 }
 
@@ -318,12 +317,16 @@ sdl3_webgpu_window_create_pending :: proc(
 		free(child, context.allocator)
 		return false
 	}
+	if manager.diagnostics != nil {
+		child.application.diagnostics = manager.diagnostics
+		child.application.diagnostics_secondary = true
+	}
 	manager.creating = false
 	if !sdl3.ShowWindow(window) || !sdl3.RaiseWindow(window) {
 		manager.pending_close = true
-	} else {
-		sdl3_webgpu_window_clear_pending(manager)
+		return false
 	}
+	sdl3_webgpu_window_clear_pending(manager)
 	return true
 }
 
@@ -363,13 +366,23 @@ sdl3_webgpu_window_attach_presenter :: proc(
 	configuration: wgpu.SurfaceConfiguration,
 ) -> bool {
 	if manager == nil || manager.child == nil { return true }
+	child := manager.child
+	if child.surface == nil || manager.adapter == nil { return false }
+	// A fallback backend or replacement adapter can expose different surface
+	// formats or alpha modes; re-query capabilities instead of reusing the
+	// creation-time configuration.
+	if refreshed, ok := sdl3_webgpu_window_surface_configuration(
+		manager, child.surface, int(child.configuration.width), int(child.configuration.height), configuration,
+	); ok {
+		child.configuration = refreshed
+	}
 	child_configuration := configuration
-	child_configuration.format = manager.child.configuration.format
-	child_configuration.alphaMode = manager.child.configuration.alphaMode
-	child_configuration.width = manager.child.configuration.width
-	child_configuration.height = manager.child.configuration.height
+	child_configuration.format = child.configuration.format
+	child_configuration.alphaMode = child.configuration.alphaMode
+	child_configuration.width = child.configuration.width
+	child_configuration.height = child.configuration.height
 	return sdl3_webgpu_application_attach_presenter(
-		&manager.child.application, manager.child.surface,
+		&child.application, child.surface,
 		manager.device, manager.queue, child_configuration,
 	) == .Ok
 }

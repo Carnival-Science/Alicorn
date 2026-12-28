@@ -1078,6 +1078,7 @@ sdl3_webgpu_run :: proc(
 	}
 	defer sdl3_diagnostics_destroy(&diagnostics)
 	diagnostics.windows = &window_manager
+	window_manager.diagnostics = &diagnostics
 	state.application = &application
 	defer sdl3_webgpu_run_destroy_application(&application, &state)
 	defer sdl3_webgpu_run_destroy_windows(rawptr(&state))
@@ -1464,7 +1465,9 @@ sdl3_webgpu_run :: proc(
 			} else {
 				timeout_ms = int(min(u64(1000), (state.recovery_policy.retry_at_ns-now_ns+999_999)/1_000_000))
 			}
-		} else if step.has_more_work || (child_stepped && child_step.has_more_work) ||
+		} else if window_manager.pending ||
+		   (window_manager.pending_close && window_manager.child != nil) ||
+		   step.has_more_work || (child_stepped && child_step.has_more_work) ||
 		   sdl3_webgpu_run_description_requested(&application) ||
 		   (window_manager.child != nil && sdl3_webgpu_run_description_requested(&window_manager.child.application)) {
 			timeout_ms = 0

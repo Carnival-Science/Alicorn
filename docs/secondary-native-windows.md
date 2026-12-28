@@ -37,6 +37,16 @@ window. A child close request uses its own `on_close_requested` callback and
 Runtime. The title service copies replacement text and refreshes only chrome;
 it does not re-enter application callbacks while a build is running.
 
+The hosted SDL3/WebGPU host now matches the reference host on the secondary
+lifecycle: a close requested while creation is still pending runs the normal
+`on_start`/`on_stop` path instead of failing the open, ShowWindow/RaiseWindow
+failure keeps the pending close, topmost toggles are idempotent, title changes
+update child menu/chrome state, pending open/close wakes the event loop instead
+of blocking in WaitEvent, device recovery re-queries child surface capabilities,
+and the hosted runtime is destroyed before host services so `on_stop` still sees
+live services. The [Wave 2 parity record](validation/wave2-host-parity-2026-12-28.md)
+lists the real-GPU checks.
+
 ## Events, DPI, and rendering
 
 SDL's global event stream is routed by window ID. Child events and child-specific
@@ -131,7 +141,10 @@ child command at the exact shutdown boundary.
 
 A native host capture (F12 in either window) includes `windows.json` with primary and live secondary
 SDL window IDs, focus/topmost state, size and scale, Runtime viewport, and frame
-counters. On Windows, each window entry also contains platform geometry and
+counters. Both the SDL_GPU and hosted SDL3/WebGPU hosts share this bundle
+contract; on the hosted path a child's F12 is forwarded as a capture-only
+request (F10/F11 stay primary-only), child pointer samples go to the secondary
+timeline, and a detached presenter no longer aborts screenshot capture. On Windows, each window entry also contains platform geometry and
 recent position-message history. When a child is live, the bundle includes
 `secondary-inspector.txt`, `secondary-timeline.json` (the child's pointer-event
 history), and `secondary-screenshot.ppm` rendered from that child Runtime and

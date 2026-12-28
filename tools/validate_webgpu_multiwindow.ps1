@@ -78,6 +78,12 @@ if ($Log -notmatch "\[alicorn-webgpu\] adapter backend=$ExpectedBackend\b") {
 if ($Log -notmatch '\[alicorn-workload\] role=auxiliary scenario=multiwindow describe_calls=1 wake_deliveries=0 frames_planned=1') {
     throw "The auxiliary Hosted_Runtime did not describe exactly once; see $LogPath."
 }
+if ($Log -match 'secondary window setup failed|secondary_window.*open_failed|secondary window did not open') {
+    throw "The secondary window reported a setup failure; see $LogPath."
+}
+if ($Log -match 'FAIL workload auxiliary window') {
+    throw "The auxiliary window did not present; see $LogPath."
+}
 # Once at startup and once when the other window closes: its on_stop may have
 # changed state this window shows (#317). More would mean the windows wake each other.
 if ($Log -notmatch '\[alicorn-workload\] role=primary scenario=multiwindow describe_calls=2 wake_deliveries=1 frames_planned=1') {

@@ -29,7 +29,6 @@ foreign import user32 "system:User32.lib"
 foreign user32 {
 	DrawMenuBar :: proc "system" (hwnd: win.HWND) -> win.BOOL ---
 	CheckMenuItem :: proc "system" (menu: win.HMENU, item: win.UINT, check: win.UINT) -> win.UINT ---
-	ModifyMenuW :: proc "system" (menu: win.HMENU, position: win.UINT, flags: win.UINT, id: win.UINT_PTR, label: win.LPCWSTR) -> win.BOOL ---
 }
 
 MENU_ADAPTER_SUBCLASS_ID :: win.UINT_PTR(0x414C49434D454E55) // "ALICMENU"
@@ -160,10 +159,9 @@ win32_menu_item_label :: proc(item: ^alicorn.Menu_Item, allocator: mem.Allocator
 }
 
 // win32_menu_refresh_accelerators updates only the label (and therefore the
-// accelerator text) of each command item from the borrowed description. The
-// HMENU structure, command ids, and enabled/checked state are untouched, so a
-// runtime rebind can synchronize the visible accelerator without rebuilding the
-// native menu.
+// accelerator text) of each command item from the borrowed description. Only
+// MIIM_STRING is set, so HMENU structure, command ids, and enabled/checked
+// state are untouched and the update is safe while a popup is open.
 win32_menu_refresh_accelerators :: proc(state: ^Win32_Menu_State) -> bool {
 	if state == nil { return false }
 	ok := true
@@ -178,7 +176,12 @@ win32_menu_refresh_accelerators :: proc(state: ^Win32_Menu_State) -> bool {
 		wide := win32_menu_wide(state, label)
 		if len(label) > 0 { delete(label, state.allocator) }
 		if wide == nil { ok = false; continue }
-		if !ModifyMenuW(binding.menu, binding.position, WIN32_MF_BYPOSITION, win.UINT_PTR(binding.native_id), win.LPCWSTR(&wide[0])) {
+		info := win.MENUITEMINFOW{
+			cbSize=u32(size_of(win.MENUITEMINFOW)),
+			fMask=win.MIIM_STRING,
+			dwTypeData=win.LPWSTR(&wide[0]),
+		}
+		if !win.SetMenuItemInfoW(binding.menu, binding.position, true, &info) {
 			ok = false
 		}
 		delete(wide, state.allocator)
@@ -272,15 +275,16 @@ native_menu_adapter_prepare :: proc(
 	adapter.window = window
 	adapter.service = service
 	adapter.chrome = chrome_config
-	// Content_Title_Bar is the macOS full-size-content mode. On Windows the
-	// native host keeps system decorations instead of creating a chrome-less
-	// window; the hosted host mirrors that fallback.
-	decorations := chrome_config.decorations
-	if decorations == .Content_Title_Bar { decorations = .System }
-	if len(service.menus) == 0 && decorations == .System {
+	// Content_Title_Bar is the macOS full-size-content mode. The reference
+	// host rejects it on Windows; host configuration validation reports the
+	// same error before prepare, and a direct adapter caller fails here.
+	if chrome_config.decorations == .Content_Title_Bar { return false }
+	if !native_menu_adapter_adopt_title(adapter, chrome_config.title) { return false }
+	if len(service.menus) == 0 && chrome_config.decorations == .System {
 		adapter.prepared = true
 		return true
 	}
+	decorations := chrome_config.decorations
 	props := sdl3.GetWindowProperties(window)
 	hwnd := cast(win.HWND)sdl3.GetPointerProperty(props, "SDL.window.win32.hwnd", nil)
 	if hwnd == nil { return false }
@@ -401,6 +405,7 @@ native_menu_adapter_destroy :: proc(adapter: ^Native_Menu_Adapter) {
 	if adapter.platform_data != nil {
 		win32_menu_state_destroy(cast(^Win32_Menu_State)adapter.platform_data)
 	}
+	native_menu_adapter_release_title(adapter)
 	adapter.platform_data = nil
 	adapter.chrome_active = false
 	adapter.prepared = false
@@ -408,13 +413,52 @@ native_menu_adapter_destroy :: proc(adapter: ^Native_Menu_Adapter) {
 	adapter.pending_command = {}
 	adapter.menu_open = false
 	adapter.rebuild_pending = false
+	adapter.high_contrast = false
+}
+
+// native_menu_adapter_apply_title copies the adapter's owned title into the
+// Win32 chrome state so the next paint shapes and draws the new title.
+native_menu_adapter_apply_title :: proc(adapter: ^Native_Menu_Adapter) {
+	if adapter == nil || adapter.platform_data == nil { return }
+	state := cast(^Win32_Menu_State)adapter.platform_data
+	state.chrome.title_text = adapter.chrome.title
+	state.chrome.text_scale = 0
+	win32_chrome_request_redraw(&state.chrome)
+}
+
+native_menu_adapter_apply_high_contrast :: proc(
+	adapter: ^Native_Menu_Adapter,
+	increased_contrast: bool,
+	request_redraw: bool,
+) {
+	if adapter == nil || adapter.platform_data == nil { return }
+	state := cast(^Win32_Menu_State)adapter.platform_data
+	state.chrome.high_contrast = increased_contrast
+	if !state.chrome.frame_enabled { return }
+	win32_chrome_layout_labels(&state.chrome)
+	if request_redraw { win32_chrome_request_redraw(&state.chrome) }
+}
+
+native_menu_adapter_cancel_gesture :: proc(adapter: ^Native_Menu_Adapter) {
+	// Win32 cancels its own gesture latch in the subclass on capture change,
+	// cancel mode, and focus loss.
+	_ = adapter
+}
+
+native_menu_adapter_exit_fullscreen :: proc(adapter: ^Native_Menu_Adapter) -> bool {
+	_ = adapter
+	return false
 }
 
 native_menu_adapter_activate_chrome :: proc(adapter: ^Native_Menu_Adapter) -> bool {
 	return win32_chrome_activate(adapter)
 }
 
-native_menu_adapter_sync_chrome :: proc(adapter: ^Native_Menu_Adapter) {
+native_menu_adapter_sync_chrome :: proc(
+	adapter: ^Native_Menu_Adapter,
+	allow_style_mask_change := true,
+) {
+	_ = allow_style_mask_change
 	_ = win32_chrome_sync(adapter)
 }
 
