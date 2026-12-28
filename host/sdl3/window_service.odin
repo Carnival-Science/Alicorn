@@ -277,10 +277,8 @@ sdl3_webgpu_window_create_pending :: proc(
 	child.configuration = configuration
 	child_config := description.config
 	when ODIN_OS == .Darwin {
-		// AppKit's main menu is process-global, and the reference SDL_GPU host
-		// deliberately leaves secondary windows without their own menu. Mirror
-		// that rather than letting a second adapter replace the primary menu.
-		child_config.menus = nil
+		// AppKit's main menu is process-global, so these menus are never shown.
+		// They still say which shortcuts and menu bar commands are this window's.
 		child_config.menu_presentation = .Labels
 	}
 	child_config.logical_width, child_config.logical_height = lw, lh

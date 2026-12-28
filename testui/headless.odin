@@ -266,8 +266,6 @@ headless_create_pending_window :: proc(app: ^Headless_App) -> Status {
 	if window == nil || handle == nil { return .Allocation_Failed }
 	window.always_on_top = pending.always_on_top
 	config := pending.config
-	// macOS has one menu bar, and it belongs to the primary window.
-	when ODIN_OS == .Darwin { config.menus = nil }
 	app.child = window
 	width := pending.width if pending.width > 0 else 640
 	height := pending.height if pending.height > 0 else 480

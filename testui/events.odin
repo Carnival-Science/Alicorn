@@ -153,8 +153,8 @@ event_end :: proc(handle: ^Test_Handle($T), input: Input_Kind, turn: Event_Turn)
 
 // primary_menu_shortcut follows macOS, where the one menu bar belongs to the
 // primary window and also answers shortcuts pressed in another window, unless that
-// window's own menus have the shortcut. The press itself still goes to the window
-// that has the keyboard.
+// window's own menus have the command, even where it is disabled. The press itself
+// still goes to the window that has the keyboard.
 @(private)
 primary_menu_shortcut :: proc(handle: ^Test_Handle($T), input: Input) {
 	when ODIN_OS == .Darwin {
@@ -162,9 +162,26 @@ primary_menu_shortcut :: proc(handle: ^Test_Handle($T), input: Input) {
 		defer handle.window.menu_shortcut_matched = false
 		if handle.window.menu_shortcut_matched { return }
 		event := testui_key_event(handle, input, false, false)
+		command, _ := alicorn.menu_shortcut_press(handle.window.app.primary.config.menus,
+			menu_key_rune(event.key), event.modifiers, event.repeat)
+		if menus_have_command(handle.window.config.menus, command) { return }
 		_, _ = alicorn.hosted_runtime_menu_shortcut(&handle.window.app.primary.hosted,
 			menu_key_rune(event.key), event.modifiers, event.repeat)
 	}
+}
+
+@(private="file")
+menus_have_command :: proc(menus: []alicorn.Menu, command: alicorn.Action_ID) -> bool {
+	items_have_command :: proc(items: []alicorn.Menu_Item, command: alicorn.Action_ID) -> bool {
+		for item in items {
+			if item.kind == .Command && item.command == command || items_have_command(item.items, command) { return true }
+		}
+		return false
+	}
+	for menu in menus {
+		if menu.command == command || items_have_command(menu.items, command) { return true }
+	}
+	return false
 }
 
 // Scheduled_Work is what a settled window waits for: work that runs only when
