@@ -398,6 +398,18 @@ class PackageDependencyAuditTests(unittest.TestCase):
             smoke_arguments({"smokeArguments": []}, None),
             ["--idle-validation-seconds=2"],
         )
+        self.assertEqual(
+            smoke_arguments({"smokeArguments": []}, None, "webgpu-first-present"),
+            ["--idle-validation-seconds=2", "--timings"],
+        )
+        self.assertEqual(
+            smoke_arguments(
+                {"smokeArguments": ["--smoke"]},
+                None,
+                "webgpu-first-present",
+            ),
+            ["--smoke", "--timings"],
+        )
         with self.assertRaisesRegex(ValueError, "entries must be strings"):
             smoke_arguments({"smokeArguments": ["--smoke", 7]}, None)
 

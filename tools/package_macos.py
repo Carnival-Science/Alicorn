@@ -141,14 +141,25 @@ def collect_private_libraries(
     return sources
 
 
-def smoke_arguments(metadata: dict[str, object], overrides: list[str] | None) -> list[str]:
+def smoke_arguments(
+    metadata: dict[str, object],
+    overrides: list[str] | None,
+    validation: str = "sdl-first-frame",
+) -> list[str]:
     values = overrides if overrides is not None else metadata.get("smokeArguments", [])
     if not isinstance(values, list):
         raise ValueError("smokeArguments must be a JSON array of strings")
     if any(not isinstance(value, str) for value in values):
         raise ValueError("smokeArguments entries must be strings")
     result = [value for value in values if isinstance(value, str) and value.strip()]
-    return result or ["--idle-validation-seconds=2"]
+    if not result:
+        result = ["--idle-validation-seconds=2"]
+    # WebGPU package validation reads the workload summary, which --timings
+    # emits on exit. Keep application-provided --smoke arguments and the bounded
+    # idle default, and add only the instrumentation needed to verify a frame.
+    if validation == "webgpu-first-present" and "--timings" not in result:
+        result.append("--timings")
+    return result
 
 
 def sdl_runtime_provenance(
@@ -720,11 +731,13 @@ def package(args: argparse.Namespace) -> None:
     if args.smoke_test:
         published_executable = final_output / app.name / "Contents" / "MacOS" / executable_name
         try:
+            smoke_validation = getattr(args, "smoke_validation", "sdl-first-frame")
             with tempfile.TemporaryDirectory(prefix="alicorn-package-smoke-") as empty:
                 smoke = subprocess.run(
                     [str(published_executable), *smoke_arguments(
                         metadata,
                         getattr(args, "smoke_argument", None),
+                        smoke_validation,
                     )],
                     cwd=empty,
                     check=False,
@@ -740,7 +753,7 @@ def package(args: argparse.Namespace) -> None:
                         output=output,
                         stderr=smoke.stderr,
                     )
-                if getattr(args, "smoke_validation", "sdl-first-frame") == "webgpu-first-present":
+                if smoke_validation == "webgpu-first-present":
                     validate_webgpu_smoke_output(output)
                 else:
                     validate_smoke_output(output, sdl_version)
