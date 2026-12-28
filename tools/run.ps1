@@ -5,6 +5,7 @@ param(
     [switch]$File,
     [switch]$Release,
     [switch]$WebGPU,
+    [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU',
     [string]$AliKitRoot,
     [string[]]$OdinArgs = @(),
     [string[]]$AppArgs = @()
@@ -22,6 +23,7 @@ $BuildParameters = @{
     File = $File
     Release = $Release
     WebGPU = $WebGPU
+    Renderer = $Renderer
     AliKitRoot = $AliKitRoot
     OdinArgs = @($OdinArgs)
 }

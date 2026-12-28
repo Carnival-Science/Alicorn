@@ -32,6 +32,10 @@ function Build-Fixture {
         $Arguments += '-define:WGPU_SHARED=true'
         Copy-Item -LiteralPath (Join-Path $OdinRoot 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll') `
             -Destination (Join-Path $Output 'wgpu_native.dll') -Force
+    } else {
+        # The default ui.run host is WebGPU; the reference comparison host is
+        # selected explicitly through the SDL_GPU development override.
+        $Arguments += '-define:ALICORN_RENDERER=sdl_gpu'
     }
     & $Odin @Arguments | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "Fixture build failed: $Fixture" }

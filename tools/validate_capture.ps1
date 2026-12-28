@@ -68,15 +68,16 @@ try {
     $SDL3 = Join-Path (Split-Path -Parent $Odin) 'vendor\sdl3\SDL3.dll'
     if (-not (Test-Path -LiteralPath $SDL3 -PathType Leaf)) { throw "SDL3.dll not found at '$SDL3'." }
     Copy-Item -LiteralPath $SDL3 -Destination out\SDL3.dll -Force
+    Stage-AlicornWgpuRuntime -Odin $Odin -Executable (Join-Path $RepoRoot 'out\alicorn_capture_app.exe')
 
-    & $Odin test testui\capture "-collection:alicorn=$RepoRoot" -define:CAPTURE_TEST_DIR=out/captures -out:out\alicorn_capture_tests.exe @($AccessKit.CompilerArguments)
+    & $Odin test testui\capture "-collection:alicorn=$RepoRoot" "-define:WGPU_SHARED=true" -define:CAPTURE_TEST_DIR=out/captures -out:out\alicorn_capture_tests.exe @($AccessKit.CompilerArguments)
     if ($LASTEXITCODE -ne 0) { throw 'The capture tests failed.' }
-    # The WebGPU renderer must draw the same frame, so that applications moving
-    # to it can still be inspected without a window.
-    & $Odin test testui\capture\webgpu "-collection:alicorn=$RepoRoot" -define:CAPTURE_TEST_DIR=out/captures -out:out\alicorn_capture_webgpu_tests.exe @($AccessKit.CompilerArguments)
+    # WebGPU is the default; the parity test selects the SDL_GPU reference
+    # explicitly and verifies both render the same frame.
+    & $Odin test testui\capture\webgpu "-collection:alicorn=$RepoRoot" "-define:WGPU_SHARED=true" -define:CAPTURE_TEST_DIR=out/captures -out:out\alicorn_capture_webgpu_tests.exe @($AccessKit.CompilerArguments)
     if ($LASTEXITCODE -ne 0) { throw 'The WebGPU capture test failed.' }
 
-    & $Odin build tests\fixtures\capture_app "-collection:alicorn=$RepoRoot" -define:ALICORN_CAPTURE=true -out:out\alicorn_capture_app.exe @($AccessKit.CompilerArguments)
+    & $Odin build tests\fixtures\capture_app "-collection:alicorn=$RepoRoot" "-define:WGPU_SHARED=true" -define:ALICORN_CAPTURE=true -out:out\alicorn_capture_app.exe @($AccessKit.CompilerArguments)
     if ($LASTEXITCODE -ne 0) { throw 'The capture app did not build.' }
     $App = Join-Path $RepoRoot 'out\alicorn_capture_app.exe'
 
@@ -113,17 +114,9 @@ try {
     if ($Missing.ExitCode -eq 0) { throw 'A missing target must fail the capture.' }
     if (-not $Missing.Errors.Contains('cannot click "Nowhere": nothing matches')) { throw "Unexpected message for a missing target: $($Missing.Errors)" }
 
-    # SDL takes its hints from the environment, so naming a driver that does not
-    # exist stands in for a machine without one.
-    $Previous = $env:SDL_GPU_DRIVER
-    $env:SDL_GPU_DRIVER = 'none'
-    try {
-        $NoDriver = Invoke-Watched -Executable $App -Arguments '--capture', 'out/captures/no-gpu' -ErrorFile out\captures\no-gpu.txt
-    } finally {
-        $env:SDL_GPU_DRIVER = $Previous
-    }
-    if ($NoDriver.ExitCode -eq 0) { throw 'A capture without a graphics driver must fail.' }
-    if (-not $NoDriver.Errors.Contains('nothing can be drawn')) { throw "Unexpected message without a graphics driver: $($NoDriver.Errors)" }
-
+    # The WebGPU offscreen renderer has no SDL_GPU_DRIVER-style environment
+    # switch on Windows to simulate a machine without a GPU adapter. The Linux
+    # validation script exercises that path with a disabled Vulkan ICD; the
+    # Windows job's missing-DLL launch failure is covered by the loader smoke.
     'Captures are in out\captures.'
 } finally { Pop-Location }

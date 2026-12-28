@@ -353,7 +353,7 @@ class PublicToolingTests(unittest.TestCase):
         self.assertIsNotNone(match)
         expected = match.group(1)
         for helper, digest in (
-            (root / "tools/app_tools.ps1", expected),
+            (root / "tools/common.ps1", expected),
             (root / "tools/app_tools.sh", expected.lower()),
         ):
             with self.subTest(helper=helper.name):

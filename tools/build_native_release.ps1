@@ -4,6 +4,7 @@ param(
     [ValidateSet('Static', 'Shared')][string]$SDLLinkage = 'Static',
     [string]$OutputDirectory = 'out/native-package/windows-x86_64',
     [switch]$WebGPU,
+    [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU',
     [ValidateSet('Static', 'Shared')][string]$WgpuLinkage = 'Shared',
     [ValidateSet('Static', 'Shared')][string]$AccessKitLinkage = 'Static',
     [switch]$SkipSmokeTest
@@ -15,6 +16,7 @@ $Odin = Resolve-AlicornOdin -Requested $Odin
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $MetadataPath = Join-Path $RepoRoot $Metadata
 if (-not (Test-Path -LiteralPath $MetadataPath -PathType Leaf)) { throw "Metadata file not found: '$MetadataPath'." }
+$UseWebGPU = $WebGPU -or $Renderer -ne 'SDL_GPU'
 $App = Get-Content -LiteralPath $MetadataPath -Raw | ConvertFrom-Json
 if ([string]::IsNullOrWhiteSpace([string]$App.odinPackage)) { throw 'Metadata must define odinPackage for the build helper.' }
 $AppPackage = Join-Path $RepoRoot ([string]$App.odinPackage)
@@ -23,7 +25,7 @@ New-Item -ItemType Directory -Force -Path $OutRoot | Out-Null
 $WgpuRuntime = $null
 $AccessKitRuntime = $null
 $AccessKitBuildArguments = $null
-if ($WebGPU) {
+if ($UseWebGPU) {
     $WgpuLibraryDirectory = Join-Path (Split-Path -Parent $Odin) 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib'
     if ($WgpuLinkage -eq 'Shared') {
         $WgpuRuntime = Join-Path $WgpuLibraryDirectory 'wgpu_native.dll'
@@ -50,7 +52,7 @@ if ($WebGPU) {
         throw 'Shared AccessKit packaging currently requires -SDLLinkage Shared.'
     }
 }
-if ($AccessKitLinkage -eq 'Shared' -and -not $WebGPU) {
+if ($AccessKitLinkage -eq 'Shared' -and -not $UseWebGPU) {
     throw '-AccessKitLinkage Shared is currently supported only for WebGPU packages.'
 }
 
@@ -101,8 +103,11 @@ try {
     try {
         $BuiltExecutable = Join-Path $OutRoot ($App.executableName + '.exe')
         $BuildArgs = @('build', $AppPackage, "-collection:alicorn=$RepoRoot", "-out:$BuiltExecutable", '-o:speed')
-        if ($WebGPU -and $WgpuLinkage -eq 'Shared') {
+        if ($UseWebGPU -and $WgpuLinkage -eq 'Shared') {
             $BuildArgs += '-define:WGPU_SHARED=true'
+        }
+        if (-not $UseWebGPU) {
+            $BuildArgs += '-define:ALICORN_RENDERER=sdl_gpu'
         }
         if ($SDLLinkage -eq 'Static') {
             $BuildArgs += @($NativeRecipe.odin.compilerArguments)
@@ -125,7 +130,7 @@ try {
             AccessKitAuthors = $AccessKitAuthors
             AccessKitBindingLicense = $AccessKitBindingLicense
         }
-        if ($WebGPU) {
+        if ($UseWebGPU) {
             $WgpuLicenseRoot = Join-Path $RepoRoot 'dependencies\licenses\wgpu-native-v29.0.1.1'
             $PackageArgs['WgpuLinkage'] = $WgpuLinkage
             $PackageArgs['WgpuArtifact'] = $WgpuArtifact

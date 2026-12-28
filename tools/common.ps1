@@ -335,3 +335,111 @@ function Get-AlicornAccessKit {
     $native.CompilerArguments = @("-collection:accesskit=$($binding.Root)") + @($native.CompilerArguments)
     return $native
 }
+
+# Native ui.run and testui/capture default to the shared SDL3/WebGPU host.
+# -define:ALICORN_RENDERER=sdl_gpu (or -Renderer SDL_GPU in the build helpers)
+# selects the reference SDL_GPU host explicitly.
+function Get-AlicornRendererName {
+    param(
+        [string[]]$Arguments = @(),
+        [string]$Renderer = ''
+    )
+    $Value = $Renderer
+    if ([string]::IsNullOrWhiteSpace($Value)) {
+        $Definitions = @($Arguments | Where-Object { $_ -match '(?i)^-define:ALICORN_RENDERER=' })
+        if ($Definitions.Count -gt 0) {
+            $Value = ($Definitions[-1] -replace '^(?i)-define:ALICORN_RENDERER=', '').Trim().Trim('"')
+        }
+    }
+    if ([string]::IsNullOrWhiteSpace($Value)) { $Value = 'webgpu' }
+    if ($Value -match '(?i)^(webgpu|web-gpu|gpu)$') { return 'WebGPU' }
+    if ($Value -match '(?i)^(sdl[_-]?gpu|sdlgpu|native)$') { return 'SDL_GPU' }
+    throw "Unknown Alicorn renderer '$Value'. Use WebGPU (default) or SDL_GPU (explicit development override)."
+}
+
+function Assert-AlicornSdlRuntime {
+    param(
+        [Parameter(Mandatory)][string]$Odin
+    )
+    $OdinRoot = Split-Path -Parent $Odin
+    $SDL3 = Join-Path $OdinRoot 'vendor\sdl3\SDL3.dll'
+    if (-not (Test-Path -LiteralPath $SDL3 -PathType Leaf)) {
+        throw "SDL3.dll not found at '$SDL3'. Use an Odin distribution that includes vendor/sdl3."
+    }
+    if ((Get-Item -LiteralPath $SDL3).Length -lt 100000) {
+        throw "SDL3.dll at '$SDL3' appears to be a Git LFS pointer. Run 'git lfs pull' in the Odin checkout."
+    }
+    return $SDL3
+}
+
+function Stage-AlicornSdlRuntime {
+    param(
+        [Parameter(Mandatory)][string]$Odin,
+        [Parameter(Mandatory)][string]$Executable
+    )
+    $SDL3 = Assert-AlicornSdlRuntime -Odin $Odin
+    $ExecutableDirectory = Split-Path -Parent $Executable
+    New-Item -ItemType Directory -Force -Path $ExecutableDirectory | Out-Null
+    Copy-Item -LiteralPath $SDL3 -Destination (Join-Path $ExecutableDirectory 'SDL3.dll') -Force
+}
+
+function Test-AlicornWgpuShared {
+    param(
+        [string[]]$Arguments = @(),
+        [switch]$WebGPU,
+        [string]$Renderer = ''
+    )
+    $Definitions = @($Arguments | Where-Object { $_ -match '(?i)^-define:WGPU_SHARED=(true|false)$' })
+    if ($Definitions.Count -gt 0) { return $Definitions[-1] -match '(?i)=true$' }
+    if ($WebGPU) { return $true }
+    $Selected = Get-AlicornRendererName -Arguments $Arguments -Renderer $Renderer
+    return $Selected -eq 'WebGPU'
+}
+
+function Stage-AlicornWgpuRuntime {
+    param(
+        [Parameter(Mandatory)][string]$Odin,
+        [Parameter(Mandatory)][string]$Executable
+    )
+    $OdinRoot = Split-Path -Parent $Odin
+    $Wgpu = Join-Path $OdinRoot 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
+    if (-not (Test-Path -LiteralPath $Wgpu -PathType Leaf) -or (Get-Item -LiteralPath $Wgpu).Length -lt 100000) {
+        throw "Shared wgpu-native DLL not found at '$Wgpu'. Install Odin's pinned WebGPU runtime used by PR #282."
+    }
+    $ExpectedSha256 = '5E26249C40DCDAC43F5ADCA3195FCF40E4EC6C67472B38510165F411FCC198E7'
+    $ActualSha256 = (Get-FileHash -LiteralPath $Wgpu -Algorithm SHA256).Hash
+    if ($ActualSha256 -ine $ExpectedSha256) {
+        throw "Odin's wgpu-native DLL does not match the v29.0.1.1 artifact coordinated with PR #282. Expected $ExpectedSha256; got $ActualSha256."
+    }
+    $ExecutableDirectory = Split-Path -Parent $Executable
+    New-Item -ItemType Directory -Force -Path $ExecutableDirectory | Out-Null
+    Copy-Item -LiteralPath $Wgpu -Destination (Join-Path $ExecutableDirectory 'wgpu_native.dll') -Force
+}
+
+function Get-AlicornRendererArguments {
+    param(
+        [string[]]$Arguments = @(),
+        [switch]$WebGPU,
+        [string]$Renderer = ''
+    )
+    $Result = @($Arguments)
+    if (-not [string]::IsNullOrWhiteSpace($Renderer)) {
+        $HasRendererDefine = @($Result | Where-Object { $_ -match '(?i)^-define:ALICORN_RENDERER=' }).Count -gt 0
+        if (-not $HasRendererDefine) {
+            $Selected = Get-AlicornRendererName -Renderer $Renderer
+            if ($Selected -eq 'SDL_GPU') {
+                $Result += '-define:ALICORN_RENDERER=sdl_gpu'
+            }
+        }
+    }
+    $IsWasmTarget = @($Result | Where-Object { $_ -match '^-target:(js_wasm|wasm)' }).Count -gt 0
+    $EffectiveRenderer = if ($WebGPU) { 'WebGPU' } else { Get-AlicornRendererName -Arguments $Result }
+    $HasWgpuShared = @($Result | Where-Object { $_ -ilike '-define:WGPU_SHARED=*' }).Count -gt 0
+    if ($EffectiveRenderer -eq 'WebGPU' -and -not $HasWgpuShared -and -not $IsWasmTarget) {
+        # AccessKit's Rust static library and Odin's static wgpu-native both
+        # define rust_eh_personality. The default WebGPU build uses the shared
+        # wgpu-native runtime on every desktop platform.
+        $Result += '-define:WGPU_SHARED=true'
+    }
+    return ,$Result
+}

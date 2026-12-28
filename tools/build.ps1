@@ -5,6 +5,7 @@ param(
     [switch]$File,
     [switch]$Release,
     [switch]$WebGPU,
+    [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU',
     [string]$AliKitRoot,
     [string[]]$OdinArgs = @()
 )
@@ -18,7 +19,7 @@ $Odin = Resolve-AlicornOdin -Requested $Odin
 if ($env:OS -eq 'Windows_NT') { $null = Assert-AlicornSdlRuntime -Odin $Odin }
 $AccessKit = Get-AlicornAccessKit
 $Collections = Get-AlicornAppCollections -PackageRoot $Resolved.PackageRoot -AlicornRoot $AlicornRoot -AliKitRoot $AliKitRoot
-$RendererArgs = Get-AlicornRendererArguments -Arguments $OdinArgs -WebGPU:$WebGPU
+$RendererArgs = Get-AlicornRendererArguments -Arguments $OdinArgs -WebGPU:$WebGPU -Renderer $Renderer
 $CompilerArgs = @('build') + @($Resolved.OdinTarget) + $Collections + @($AccessKit.CompilerArguments) + @("-out:$($Resolved.Executable)") + $RendererArgs
 $HasOptimizationArgument = @($OdinArgs | Where-Object { $_ -match '^-o:' }).Count -gt 0
 if ($Release -and -not $HasOptimizationArgument) { $CompilerArgs += '-o:speed' }
@@ -27,7 +28,7 @@ New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Resolved.Executab
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($env:OS -eq 'Windows_NT') {
     Stage-AlicornSdlRuntime -Odin $Odin -Executable $Resolved.Executable
-    if (Test-AlicornWgpuShared -Arguments $OdinArgs -WebGPU:$WebGPU) {
+    if (Test-AlicornWgpuShared -Arguments $RendererArgs -WebGPU:$WebGPU -Renderer $Renderer) {
         Stage-AlicornWgpuRuntime -Odin $Odin -Executable $Resolved.Executable
     }
 }

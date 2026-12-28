@@ -1,13 +1,14 @@
 #!/bin/bash
-# macOS package path: ordinary packages keep Odin's static wgpu-native
-# selection and avoid developer-machine rpaths. Explicit --webgpu packages can
-# select the pinned shared or static runtime and stage its matching artifacts.
+# macOS package path: the standard package builds the default WebGPU host,
+# bundles the pinned shared wgpu-native runtime, and validates a presented
+# frame. --sdl-gpu (or --renderer=sdl-gpu) keeps the explicit SDL_GPU override.
 set -e
 
 usage() {
 	cat >&2 <<'EOF'
 Usage: build_native_release.sh [--odin PATH] [--metadata package.json] \
   [--app DIRECTORY] [--sdl-linkage static|shared] [--output DIRECTORY] \
+  [--renderer webgpu|sdl-gpu] [--sdl-gpu] \
   [--webgpu] [--wgpu-linkage static|shared] \
   [--accesskit-linkage static|shared] \
   [--smoke-test|--skip-smoke-test] [-- ODIN-ARG ...]
@@ -23,10 +24,11 @@ METADATA=
 SDL_LINKAGE=static
 OUTPUT=
 SMOKE=1
-WEBGPU=0
+WEBGPU=1
 WGPU_LINKAGE=shared
 ACCESSKIT_LINKAGE=static
 ODIN_ARGS=()
+RENDERER_VALUE=
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--odin) [ "$#" -ge 2 ] || { usage; exit 2; }; ODIN_ARG=$2; shift 2 ;;
@@ -35,6 +37,9 @@ while [ "$#" -gt 0 ]; do
 		--sdl-linkage) [ "$#" -ge 2 ] || { usage; exit 2; }; SDL_LINKAGE=$2; shift 2 ;;
 		--output) [ "$#" -ge 2 ] || { usage; exit 2; }; OUTPUT=$2; shift 2 ;;
 		--webgpu) WEBGPU=1; shift ;;
+		--renderer) [ "$#" -ge 2 ] || { usage; exit 2; }; RENDERER_VALUE=$2; shift 2 ;;
+		--renderer=*) RENDERER_VALUE=${1#--renderer=}; shift ;;
+		--sdl-gpu) WEBGPU=0; shift ;;
 		--wgpu-linkage) [ "$#" -ge 2 ] || { usage; exit 2; }; WGPU_LINKAGE=$2; shift 2 ;;
 		--accesskit-linkage) [ "$#" -ge 2 ] || { usage; exit 2; }; ACCESSKIT_LINKAGE=$2; shift 2 ;;
 		--smoke-test) SMOKE=1; shift ;;
@@ -43,6 +48,14 @@ while [ "$#" -gt 0 ]; do
 		*) usage; exit 2 ;;
 	esac
 done
+case "$RENDERER_VALUE" in
+	'') ;;
+	webgpu|web-gpu|gpu) WEBGPU=1 ;;
+	sdl-gpu|sdl_gpu|sdlgpu|native) WEBGPU=0 ;;
+	*) echo "Unknown renderer '$RENDERER_VALUE'; use webgpu or sdl-gpu." >&2; usage; exit 2 ;;
+esac
+RENDERER_DEFINES=()
+if [ "$WEBGPU" -eq 0 ]; then RENDERER_DEFINES=(-define:ALICORN_RENDERER=sdl_gpu); fi
 case "$SDL_LINKAGE" in static|shared) ;; *) usage; exit 2 ;; esac
 case "$WGPU_LINKAGE" in static|shared) ;; *) usage; exit 2 ;; esac
 case "$ACCESSKIT_LINKAGE" in static|shared) ;; *) usage; exit 2 ;; esac
@@ -172,7 +185,7 @@ fi
 ALICORN_ACCESSKIT_BINDING_ROOT="$ACCESSKIT_BINDING_ROOT" \
 ALICORN_ACCESSKIT_LIBRARY_DIRECTORY="${ACCESSKIT_LIBRARY_DIRECTORY:-}" \
 ALICORN_SKIP_SDL_LINK_FLAGS=1 alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAGS" \
-	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" "${ACCESSKIT_DEFINES[@]}" "${RELEASE_ARGS[@]}" "${ODIN_ARGS[@]}"
+	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" "${ACCESSKIT_DEFINES[@]}" "${RENDERER_DEFINES[@]}" "${RELEASE_ARGS[@]}" "${ODIN_ARGS[@]}"
 
 # The shared wgpu-native development link adds an absolute SDK rpath. The
 # package stages that exact dylib into Frameworks; remove the development-only
@@ -230,6 +243,8 @@ if [ "$WEBGPU" -eq 1 ]; then
 		PACKAGE_ARGS+=(--wgpu-static-library "$WGPU_STATIC_LIBRARY")
 	fi
 	if [ "$ACCESSKIT_LINKAGE" = shared ]; then PACKAGE_ARGS+=(--private-library "$ACCESSKIT_RUNTIME"); fi
+else
+	PACKAGE_ARGS+=(--smoke-validation sdl-first-frame)
 fi
 if [ "$SMOKE" -eq 1 ]; then PACKAGE_ARGS+=(--smoke-test); fi
 python3 "${PACKAGE_ARGS[@]}"

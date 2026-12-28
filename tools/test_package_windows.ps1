@@ -9,7 +9,8 @@ $Executable = Join-Path $OutRoot 'AlicornHello.exe'
 $SDKRoot = Split-Path -Parent $Odin
 $SDLRuntime = Join-Path $SDKRoot 'vendor\sdl3\SDL3.dll'
 $SDLLicense = Join-Path $SDKRoot 'vendor\sdl3\LICENSE.txt'
-foreach ($Path in @($Executable, $SDLRuntime, $SDLLicense)) {
+$SdkWgpuRuntime = Join-Path $SDKRoot 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
+foreach ($Path in @($Executable, $SDLRuntime, $SDLLicense, $SdkWgpuRuntime)) {
     if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { throw "Required packaging regression-test input is missing: '$Path'." }
 }
 
@@ -176,6 +177,7 @@ try {
     $AccessKitBindingLicense = Join-Path $AccessKit.BindingRoot 'LICENSE'
     $SDLVersionInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo($SDLRuntime)
     $HelloSmokePackage = Join-Path $TestRoot 'hello-default-smoke'
+    $WgpuLicenseRoot = Join-Path $RepoRoot 'dependencies\licenses\wgpu-native-v29.0.1.1'
     & (Join-Path $PSScriptRoot 'package_app.ps1') `
         -Executable $Executable `
         -Metadata $HelloMetadataPath `
@@ -189,6 +191,11 @@ try {
         -AccessKitLicenseChromium $AccessKitChromium `
         -AccessKitAuthors $AccessKitAuthors `
         -AccessKitBindingLicense $AccessKitBindingLicense `
+        -WgpuLinkage Shared `
+        -WgpuArtifact $SdkWgpuRuntime `
+        -WgpuLicenseApache (Join-Path $WgpuLicenseRoot 'LICENSE-APACHE.txt') `
+        -WgpuLicenseMIT (Join-Path $WgpuLicenseRoot 'LICENSE-MIT.txt') `
+        -PrivateLibraryPaths @($SdkWgpuRuntime) `
         -SmokeTest
     Write-Host 'Default smoke regression passed: missing smokeArguments uses the bounded idle-validation argument.'
 

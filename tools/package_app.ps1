@@ -369,6 +369,13 @@ while ($Pending.Count -gt 0) {
                 $RuntimePrerequisiteImports.Add($Import) | Out-Null
                 continue
             }
+            # The bundled shared wgpu-native runtime is a build input owned by
+            # the packager; its MSVC C runtime import is recorded as a runtime
+            # prerequisite automatically for standard WebGPU packages.
+            if ($WgpuLinkage -eq 'Shared' -and $Import -ieq 'VCRUNTIME140.dll') {
+                $RuntimePrerequisiteImports.Add($Import) | Out-Null
+                continue
+            }
             throw "Unresolved non-system import '$Import' required by '$([IO.Path]::GetFileName($Image))'. Bundle it in privateLibraries, declare it in runtimePrerequisites, or link it statically."
         }
         $PrivateImports.Add($Import) | Out-Null

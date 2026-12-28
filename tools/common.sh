@@ -233,7 +233,13 @@ alicorn_odin_with_linker_flags() {
 	alicorn_linker_flags=$2
 	shift 2
 	alicorn_os=$(uname -s)
-	if [ "$alicorn_os" = Linux ] || { [ "$alicorn_os" = Darwin ] && [ -z "${ALICORN_DARWIN_STATIC_WGPU:-}" ]; }; then
+	local alicorn_sdl_gpu=0 alicorn_argument
+	for alicorn_argument in "$@"; do
+		case "$alicorn_argument" in
+			-define:ALICORN_RENDERER=sdl_gpu|-define:ALICORN_RENDERER=sdl-gpu|-define:ALICORN_RENDERER=SDL_GPU) alicorn_sdl_gpu=1 ;;
+		esac
+	done
+	if [ "$alicorn_sdl_gpu" -eq 0 ] && { [ "$alicorn_os" = Linux ] || { [ "$alicorn_os" = Darwin ] && [ -z "${ALICORN_DARWIN_STATIC_WGPU:-}" ]; }; }; then
 		alicorn_has_wgpu_shared=0
 		for alicorn_argument in "$@"; do
 			case "$alicorn_argument" in
