@@ -32,6 +32,7 @@ DROP_SMOKE_PATH :: "C:\\alicorn\\services-smoke.txt"
 SERVICES_SMOKE_TIMEOUT_TICKS :: 900
 
 Child_App :: struct {
+	owner: ^App,
 	windows: alicorn.Hosted_Window_Service,
 	dialogs: alicorn.Hosted_Dialog_Service,
 	quit: alicorn.Hosted_Quit_Service,
@@ -144,6 +145,19 @@ App :: struct {
 	// Zero releases as soon as the evidence is taken.
 	tab_drag_hold_ms: u64,
 	tab_drag_hold_until: u64,
+	// --tab-detach-smoke drives a real host pointer drag out of the titlebar
+	// through SDL's event queue, verifies the detached tab opens the secondary
+	// window, then closes that window and returns the tab to the strip.
+	tab_detach_smoke: bool,
+	tab_detach_stage: int,
+	tab_detach_tries: int,
+	tab_detach_ok: bool,
+	tab_detach_opened: bool,
+	tab_detach_detached: bool,
+	tab_detach_child_closed: bool,
+	tab_detach_primary_window: sdl3.WindowID,
+	tab_detach_primary_rt: ^alicorn.Runtime,
+	tab_detach_x, tab_detach_y: f32,
 	// --child-chrome-smoke: the child's own menu tree must outlive the open
 	// request because the host borrows its slices for the window lifetime.
 	child_chrome_smoke: bool,
@@ -622,6 +636,7 @@ titlebar_render :: proc(app: ^App, ctx: ^ui.UI) {
 	count := 0
 	for tab_id in app.titlebar_order {
 		if tab_id == 0 || tab_id > 2 { continue }
+		if app.tab_detach_smoke && app.tab_detach_detached && tab_id == 1 { continue }
 		items[count] = alicorn.Tab_Bar_Item{
 			key=alicorn.key_string("titlebar-tab-one") if tab_id == 1 else alicorn.key_string("titlebar-tab-two"),
 			label="Alicorn Overview" if tab_id == 1 else "Connected Input Probe",
@@ -739,6 +754,15 @@ titlebar_pointer :: proc(app: ^App, _: ui.Application_Context, _event: alicorn.P
 titlebar_drag :: proc(app: ^App, window: ui.Application_Context, event: alicorn.Drag_Event) {
 	rt := ui.runtime_of(window)
 	if event.drag_type != TITLEBAR_SMOKE_TAB_DRAG { return }
+	if app.tab_detach_smoke && event.kind == .Cancelled &&
+	   event.presentation_state == .Detached && event.has_pointer_position {
+		if !app.tab_detach_opened && open_auxiliary_window(app) {
+			app.tab_detach_opened = true
+			app.tab_detach_detached = true
+			alicorn.invalidate_root(rt, "titlebar smoke detached a tab")
+		}
+		return
+	}
 	if event.kind != .Dropped || event.target.value == 0 || event.source.value == event.target.value { return }
 	if event.position == .Before {
 		app.titlebar_order = [2]u64{event.source.value, event.target.value}
@@ -747,6 +771,116 @@ titlebar_drag :: proc(app: ^App, window: ui.Application_Context, event: alicorn.
 	}
 	app.titlebar_reorder_count += 1
 	alicorn.invalidate_root(rt, "titlebar smoke tabs reordered")
+}
+
+titlebar_window_id_fragment :: proc(fragment: string) -> sdl3.WindowID {
+	count: c.int
+	windows := sdl3.GetWindows(&count)
+	if windows == nil { return 0 }
+	defer sdl3.free(rawptr(windows))
+	for index in 0..<int(count) {
+		title := sdl3.GetWindowTitle(windows[index])
+		if title != nil && strings.contains(string(title), fragment) { return sdl3.GetWindowID(windows[index]) }
+	}
+	return 0
+}
+
+titlebar_push_mouse_motion :: proc(window_id: sdl3.WindowID, x, y: f32) {
+	event: sdl3.Event
+	event.motion = {
+		type=.MOUSE_MOTION, timestamp=sdl3.GetTicksNS(), windowID=window_id,
+		which=0, state={.LEFT}, x=x, y=y, xrel=0, yrel=0,
+	}
+	_ = sdl3.PushEvent(&event)
+}
+
+titlebar_push_mouse_button :: proc(window_id: sdl3.WindowID, down: bool, x, y: f32) {
+	event: sdl3.Event
+	event.button = {
+		type=.MOUSE_BUTTON_DOWN if down else .MOUSE_BUTTON_UP,
+		timestamp=sdl3.GetTicksNS(), windowID=window_id, which=0,
+		button=sdl3.BUTTON_LEFT, down=down, clicks=1, x=x, y=y,
+	}
+	_ = sdl3.PushEvent(&event)
+}
+
+// tab_detach_drive drives the tear-off through real SDL events queued to the
+// primary window, so the hosted pointer route, drag lifecycle, secondary window
+// creation, and close/reattach all run on the production host loop.
+tab_detach_drive :: proc(app: ^App, window: ui.Application_Context) {
+	if app == nil || !app.tab_detach_smoke || app.tab_detach_stage > 5 { return }
+	rt := ui.runtime_of(window)
+	if rt == nil { return }
+	if app.tab_detach_primary_window == 0 {
+		app.tab_detach_primary_window = titlebar_window_id_fragment("Native Renderer Probe")
+		if app.tab_detach_primary_window == 0 { return }
+	}
+	switch app.tab_detach_stage {
+	case 0:
+		node_id := app.tab_drag_tab_nodes[0]
+		if node_id == 0 { return }
+		node, found := rt.nodes[node_id]
+		if !found { return }
+		app.tab_detach_x = node.bounds.x+node.bounds.w*0.5
+		app.tab_detach_y = node.bounds.y+node.bounds.h*0.5
+		titlebar_push_mouse_motion(app.tab_detach_primary_window, app.tab_detach_x, app.tab_detach_y)
+		app.tab_detach_stage = 1
+		ui.wake(app.waker)
+	case 1:
+		titlebar_push_mouse_button(app.tab_detach_primary_window, true, app.tab_detach_x, app.tab_detach_y)
+		app.tab_detach_stage = 2
+		ui.wake(app.waker)
+	case 2:
+		titlebar_push_mouse_motion(app.tab_detach_primary_window, app.tab_detach_x, app.tab_detach_y+80)
+		app.tab_detach_stage = 3
+		ui.wake(app.waker)
+	case 3:
+		titlebar_push_mouse_button(app.tab_detach_primary_window, false, app.tab_detach_x, app.tab_detach_y+80)
+		app.tab_detach_stage = 4
+		ui.wake(app.waker)
+	case 4:
+		child_id := titlebar_window_id_fragment("Alicorn auxiliary window")
+		if child_id == 0 {
+			app.tab_detach_tries += 1
+			if app.tab_detach_tries > 120 {
+				app.tab_detach_ok = false
+				app.tab_detach_stage = 6
+				alicorn.hosted_quit_request(app.quit)
+			} else {
+				ui.wake(app.waker)
+			}
+			return
+		}
+		close_event: sdl3.Event
+		close_event.window = {
+			type=.WINDOW_CLOSE_REQUESTED, timestamp=sdl3.GetTicksNS(), windowID=child_id,
+		}
+		_ = sdl3.PushEvent(&close_event)
+		app.tab_detach_stage = 5
+		ui.wake(app.waker)
+	case 5:
+		child_present := titlebar_window_id_fragment("Alicorn auxiliary window") != 0
+		app.tab_detach_child_closed = !child_present && app.child.stopped
+		app.tab_detach_ok = app.tab_detach_opened && app.tab_detach_detached == false &&
+			app.tab_detach_child_closed && !app.child.open_failed && app.child.started
+		app.tab_detach_stage = 6
+		alicorn.hosted_quit_request(app.quit)
+	}
+}
+
+tab_detach_report :: proc(app: ^App) -> bool {
+	if app == nil || !app.tab_detach_smoke { return true }
+	fmt.println(
+		"tab_detach_smoke", "PASS" if app.tab_detach_ok else "FAIL",
+		"opened", app.tab_detach_opened,
+		"detached", app.tab_detach_detached,
+		"reattached", !app.tab_detach_detached,
+		"child_closed", app.tab_detach_child_closed,
+		"child_started", app.child.started,
+		"child_stopped", app.child.stopped,
+		"open_failed", app.child.open_failed,
+	)
+	return app.tab_detach_ok
 }
 
 // tab_drag_preview_evidence summarizes the active drag preview exactly as it is
@@ -904,6 +1038,7 @@ start :: proc(app: ^App, window: ui.Application_Context) {
 	services(app, window)
 	waker := ui.waker(window)
 	app.waker = waker
+	app.tab_detach_primary_rt = ui.runtime_of(window)
 	if app.menu_smoke {
 		// Synthetic native key transitions exercise the real host accelerator
 		// path. Disabled Paste and Save must be ignored; the rest dispatch in
@@ -1111,7 +1246,15 @@ auxiliary_host_services :: proc(data: rawptr, services: alicorn.Hosted_Host_Serv
 
 auxiliary_stop :: proc(data: rawptr) {
 	child := cast(^Child_App)data
-	if child != nil { child.stopped = true }
+	if child == nil { return }
+	child.stopped = true
+	if owner := child.owner; owner != nil && owner.tab_detach_smoke {
+		owner.tab_detach_detached = false
+		if owner.tab_detach_primary_rt != nil {
+			alicorn.invalidate_root(owner.tab_detach_primary_rt, "detached titlebar tab returned to the strip")
+		}
+		child.owner = nil
+	}
 }
 
 auxiliary_open_failed :: proc(data: rawptr) {
@@ -1121,6 +1264,7 @@ auxiliary_open_failed :: proc(data: rawptr) {
 
 open_auxiliary_window :: proc(app: ^App) -> bool {
 	child := &app.child
+	child.owner = app
 	title := TOPMOST_CHILD_TITLE if app.topmost_child_smoke else (CHILD_CHROME_TITLE if child.chrome_smoke else "Alicorn auxiliary window")
 	config := alicorn.Hosted_Runtime_Config{
 		state=rawptr(child),
@@ -1378,6 +1522,16 @@ main :: proc() {
 			app.interactive = true
 			smoke = false
 		}
+		if argument == "--tab-detach-smoke" {
+			app.tab_detach_smoke = true
+			app.titlebar_smoke = true
+			app.titlebar_order = [2]u64{1, 2}
+			app.titlebar_selected = 1
+			app.titlebar_header_height = 32
+			app.titlebar_content_end_x = 900
+			app.interactive = true
+			smoke = false
+		}
 		if strings.has_prefix(argument, "--tab-drag-hold-ms=") {
 			app.tab_drag_smoke = true
 			app.titlebar_smoke = true
@@ -1489,6 +1643,9 @@ main :: proc() {
 	if app.tab_drag_smoke {
 		after_frame_proc = tab_drag_drive
 	}
+	if app.tab_detach_smoke {
+		after_frame_proc = tab_detach_drive
+	}
 	if app.services_smoke {
 		scheduled_proc = services_scheduled_wake
 		file_drop_proc = services_file_drop
@@ -1582,6 +1739,9 @@ main :: proc() {
 	}
 	if app.tab_drag_smoke {
 		if !tab_drag_report(&app) { os.exit(1) }
+	}
+	if app.tab_detach_smoke {
+		if !tab_detach_report(&app) { os.exit(1) }
 	}
 	if app.removal_motion_probe {
 		if !removal_motion_report(&app) { os.exit(1) }
