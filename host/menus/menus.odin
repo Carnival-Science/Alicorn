@@ -9,6 +9,7 @@
 // the native host.
 package host_menus
 
+import "core:strings"
 import alicorn "alicorn:runtime"
 import "vendor:sdl3"
 
@@ -133,6 +134,13 @@ Native_Menu_Adapter :: struct {
 	service:         ^Menu_Service,
 	hosted:          ^alicorn.Hosted_Runtime,
 	chrome:          Menu_Chrome_Config,
+	// owned_title backs chrome.title for the adapter lifetime. SDL replaces
+	// the window title buffer on SetWindowTitle, so the adapter cannot borrow
+	// a pointer returned by SDL_GetWindowTitle.
+	owned_title:     string,
+	// high_contrast mirrors the platform accessibility preference. Native
+	// chrome colors and caption masks follow it on every host.
+	high_contrast:   bool,
 	chrome_active:   bool,
 	platform_data:   rawptr,
 	pending_command: alicorn.Action_ID,
@@ -143,6 +151,85 @@ Native_Menu_Adapter :: struct {
 	// its active menu destroyed underneath it.
 	menu_open:       bool,
 	rebuild_pending: bool,
+}
+
+// native_menu_adapter_adopt_title clones the configured window title before
+// the platform adapter snapshots it into native controls. Callers release it
+// through native_menu_adapter_release_title from native_menu_adapter_destroy.
+@(private="package")
+native_menu_adapter_adopt_title :: proc(adapter: ^Native_Menu_Adapter, title: string) -> bool {
+	if adapter == nil { return false }
+	owned, err := strings.clone(title, context.allocator)
+	if err != nil { return false }
+	if len(adapter.owned_title) > 0 { delete(adapter.owned_title, context.allocator) }
+	adapter.owned_title = owned
+	adapter.chrome.title = owned
+	return true
+}
+
+@(private="package")
+native_menu_adapter_release_title :: proc(adapter: ^Native_Menu_Adapter) {
+	if adapter == nil { return }
+	if len(adapter.owned_title) > 0 { delete(adapter.owned_title, context.allocator) }
+	adapter.owned_title = ""
+	adapter.chrome.title = ""
+}
+
+// native_menu_adapter_set_title updates the title used by host-owned chrome
+// (the Windows integrated band) without rebuilding the menu. Accessibility
+// reads SDL's own window title; this keeps the painted band synchronized.
+native_menu_adapter_set_title :: proc(adapter: ^Native_Menu_Adapter, title: string) -> bool {
+	if adapter == nil { return false }
+	owned, err := strings.clone(title, context.allocator)
+	if err != nil { return false }
+	if len(adapter.owned_title) > 0 { delete(adapter.owned_title, context.allocator) }
+	adapter.owned_title = owned
+	adapter.chrome.title = owned
+	native_menu_adapter_apply_title(adapter)
+	return true
+}
+
+// native_menu_adapter_set_high_contrast propagates the platform accessibility
+// contrast preference into host chrome. Windows changes the palette and
+// caption/menu metrics; other platforms preserve the system menu bar.
+native_menu_adapter_set_high_contrast :: proc(
+	adapter: ^Native_Menu_Adapter,
+	increased_contrast: bool,
+	request_redraw := true,
+) {
+	if adapter == nil || adapter.high_contrast == increased_contrast { return }
+	adapter.high_contrast = increased_contrast
+	native_menu_adapter_apply_high_contrast(adapter, increased_contrast, request_redraw)
+}
+
+// native_menu_adapter_apply_title and _apply_high_contrast are platform hooks
+// called by the shared setters above. Each platform implements them together
+// with native_menu_adapter_prepare/destroy.
+//
+// menu_chrome_config_validate mirrors the reference host's startup contract for
+// window decoration and authored chrome callbacks. Returning the error text
+// lets each host report it in its own vocabulary.
+menu_chrome_config_validate :: proc(
+	decorations: alicorn.Window_Decoration_Mode,
+	chrome_height: f32,
+	metrics: alicorn.Window_Chrome_Metrics_Proc,
+	layout: alicorn.Window_Chrome_Layout_Proc,
+) -> (ok: bool, message: string) {
+	when ODIN_OS == .Darwin {
+		if decorations == .Content_Title_Bar {
+			if !(chrome_height > 0) || metrics == nil || layout == nil {
+				return false, "Content_Title_Bar requires a positive window_chrome_height and both chrome callbacks"
+			}
+		}
+	} else {
+		if decorations == .Content_Title_Bar {
+			return false, "Content_Title_Bar is currently supported only on macOS"
+		}
+		if decorations == .Integrated_Title_Bar && ((metrics == nil) != (layout == nil)) {
+			return false, "Integrated_Title_Bar requires both window chrome callbacks when either is supplied"
+		}
+	}
+	return true, ""
 }
 
 // native_menu_adapter_take_pending consumes one command queued by a native

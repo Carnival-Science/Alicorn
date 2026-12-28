@@ -240,6 +240,9 @@ darwin_titlebar_apply_style :: proc(
 	style_mask := intrinsics.objc_send(NS.WindowStyleMask, window, "styleMask")
 	fullscreen := NS.WindowStyleMaskFlag.FullScreen in style_mask
 	has_full_size := NS.WindowStyleMaskFlag.FullSizeContentView in style_mask
+	// Mutating NSWindow's style mask while AppKit is entering or leaving
+	// fullscreen can cancel the transition. Skip it for transition callbacks
+	// even when the style-mask snapshot has not reported FullScreen yet.
 	style_changed := allow_style_mask_change && !has_full_size && !fullscreen
 	if style_changed {
 		style_mask += {.FullSizeContentView}
@@ -337,7 +340,7 @@ darwin_titlebar_sync_layout :: proc(adapter: ^Native_Menu_Adapter) -> bool {
 				geometry.interactive[geometry.interactive_count] = bounds
 				geometry.interactive_count += 1
 			}
-		} else if geometry.drag_region_count < len(geometry.drag_regions) {
+		} else if region.kind == .Window_Drag && geometry.drag_region_count < len(geometry.drag_regions) {
 			geometry.drag_regions[geometry.drag_region_count] = bounds
 			geometry.drag_region_count += 1
 		}
@@ -345,11 +348,16 @@ darwin_titlebar_sync_layout :: proc(adapter: ^Native_Menu_Adapter) -> bool {
 	return true
 }
 
-darwin_titlebar_refresh :: proc(adapter: ^Native_Menu_Adapter) -> bool {
+darwin_titlebar_refresh :: proc(
+	adapter: ^Native_Menu_Adapter,
+	allow_style_mask_change := true,
+) -> bool {
 	if adapter == nil || adapter.platform_data == nil || adapter.hosted == nil { return false }
 	state := cast(^Darwin_Menu_State)adapter.platform_data
 	if !state.titlebar.active || state.window == nil { return true }
-	if darwin_titlebar_apply_style(state.window) { state.titlebar.style_reapplies += 1 }
+	if darwin_titlebar_apply_style(state.window, allow_style_mask_change=allow_style_mask_change) {
+		state.titlebar.style_reapplies += 1
+	}
 	style_mask := intrinsics.objc_send(NS.WindowStyleMask, state.window, "styleMask")
 	fullscreen := NS.WindowStyleMaskFlag.FullScreen in style_mask
 	content_view := NS.Window_contentView(state.window)
@@ -424,11 +432,14 @@ native_menu_adapter_activate_chrome :: proc(adapter: ^Native_Menu_Adapter) -> bo
 	return darwin_titlebar_refresh(adapter)
 }
 
-native_menu_adapter_sync_chrome :: proc(adapter: ^Native_Menu_Adapter) {
+native_menu_adapter_sync_chrome :: proc(
+	adapter: ^Native_Menu_Adapter,
+	allow_style_mask_change := true,
+) {
 	if adapter == nil || adapter.platform_data == nil || !adapter.chrome_active { return }
 	state := cast(^Darwin_Menu_State)adapter.platform_data
 	if !state.titlebar.active { return }
-	_ = darwin_titlebar_refresh(adapter)
+	_ = darwin_titlebar_refresh(adapter, allow_style_mask_change)
 	_ = darwin_titlebar_sync_layout(adapter)
 }
 

@@ -275,6 +275,59 @@ test_win32_adapter_attaches_menu_and_refreshes_borrowed_state :: proc(t: ^testin
 }
 
 @(test)
+test_win32_hosted_title_and_contrast_update_chrome_state :: proc(t: ^testing.T) {
+	sync.mutex_lock(&win32_menu_test_mutex)
+	defer sync.mutex_unlock(&win32_menu_test_mutex)
+	if !sdl3.Init({.VIDEO}) { testing.expect(t, false, "SDL video should initialize"); return }
+	defer sdl3.Quit()
+	title, title_error := strings.clone_to_cstring("alicorn-hosted-title-test", context.temp_allocator)
+	if title_error != nil { testing.expect(t, false, "title should allocate"); return }
+	window := sdl3.CreateWindow(title, 320, 200, {.HIDDEN})
+	if window == nil { testing.expect(t, false, "hidden window should be created"); return }
+	defer sdl3.DestroyWindow(window)
+	menus := [?]alicorn.Menu{{label="File"}}
+	service: Menu_Service
+	menu_service_init(&service, menus[:], .Labels, nil, nil)
+	adapter: Native_Menu_Adapter
+	if !native_menu_adapter_prepare(&adapter, window, &service, Menu_Chrome_Config{
+		decorations=.Integrated_Title_Bar,
+		title="Initial title",
+		chrome_height=32,
+		menu_presentation=.Labels,
+	}) { testing.expect(t, false, "integrated adapter should prepare"); return }
+	defer native_menu_adapter_destroy(&adapter)
+	state := cast(^Win32_Menu_State)adapter.platform_data
+	if state == nil { testing.expect(t, false, "chrome state should exist"); return }
+	testing.expect_value(t, adapter.chrome.title, "Initial title")
+	testing.expect(t, native_menu_adapter_set_title(&adapter, "Renamed title"))
+	testing.expect(t, adapter.chrome.title == "Renamed title" &&
+		state.chrome.title_text == "Renamed title" && state.chrome.text_scale == 0,
+		"set_title should own the title and request chrome text reshaping")
+	_ = native_menu_adapter_set_title(&adapter, "Third title")
+	testing.expect(t, adapter.chrome.title == "Third title" &&
+		state.chrome.title_text == "Third title",
+		"repeated title changes should replace the owned title")
+	native_menu_adapter_set_high_contrast(&adapter, true)
+	testing.expect(t, adapter.high_contrast && state.chrome.high_contrast,
+		"high contrast should reach the owned chrome palette")
+	native_menu_adapter_set_high_contrast(&adapter, false)
+	testing.expect(t, !adapter.high_contrast && !state.chrome.high_contrast,
+		"clearing high contrast should restore the themed chrome palette")
+}
+
+@(test)
+test_menu_chrome_config_validate_matches_windows_contract :: proc(t: ^testing.T) {
+	valid, _ := menu_chrome_config_validate(.System, 0, nil, nil)
+	testing.expect(t, valid, "System decorations need no authored chrome")
+	valid, _ = menu_chrome_config_validate(.Integrated_Title_Bar, 32, win32_chrome_test_metrics, win32_chrome_test_layout)
+	testing.expect(t, valid, "integrated chrome with both callbacks is valid")
+	valid, _ = menu_chrome_config_validate(.Integrated_Title_Bar, 32, win32_chrome_test_metrics, nil)
+	testing.expect(t, !valid, "integrated chrome rejects a lone metrics callback")
+	valid, _ = menu_chrome_config_validate(.Content_Title_Bar, 32, win32_chrome_test_metrics, win32_chrome_test_layout)
+	testing.expect(t, !valid, "Content_Title_Bar is supported only on macOS")
+}
+
+@(test)
 test_win32_adapter_requires_a_live_window :: proc(t: ^testing.T) {
 	service: Menu_Service
 	menu_service_init(&service, nil, .Labels, nil, nil)

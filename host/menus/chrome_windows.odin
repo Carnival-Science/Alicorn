@@ -623,7 +623,8 @@ win32_chrome_refresh_text :: proc(state: ^Win32_Chrome_State, rt: ^alicorn.Runti
 }
 
 win32_chrome_sync_metrics :: proc(state: ^Win32_Chrome_State, rt: ^alicorn.Runtime) -> bool {
-	if state == nil || state.adapter == nil || rt == nil || state.adapter.chrome.metrics == nil { return false }
+	if state == nil || state.adapter == nil || rt == nil || state.adapter.chrome.metrics == nil ||
+	   !win32_chrome_application_owns_header(state) { return false }
 	client: win.RECT
 	if !win.GetClientRect(state.hwnd, &client) { return false }
 	client_width := i32(client.right-client.left)
@@ -688,6 +689,7 @@ win32_chrome_resolve_geometry :: proc(
 			geometry.header,
 		)
 		if bounds.right <= bounds.left || bounds.bottom <= bounds.top { continue }
+		if region.kind != .Interactive && region.kind != .Window_Drag { continue }
 		geometry.regions[geometry.region_count] = Win32_Chrome_Hit_Region{bounds, region.kind}
 		geometry.region_count += 1
 	}
@@ -719,6 +721,11 @@ win32_chrome_sync :: proc(adapter: ^Native_Menu_Adapter) -> bool {
 	state := cast(^Win32_Menu_State)adapter.platform_data
 	rt := win32_chrome_runtime(&state.chrome)
 	if rt == nil { return false }
+	if state.chrome.high_contrast != adapter.high_contrast {
+		state.chrome.high_contrast = adapter.high_contrast
+		win32_chrome_layout_labels(&state.chrome)
+		win32_chrome_request_redraw(&state.chrome)
+	}
 	appearance_changed := win32_chrome_resolve_appearance(&state.chrome)
 	// The band is host paint. A description that changes only its colors leaves
 	// the application display list alone, so ask for the frame here.

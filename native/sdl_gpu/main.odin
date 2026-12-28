@@ -9,6 +9,7 @@ import "core:strconv"
 import "core:strings"
 import "core:time"
 import alicorn "../../runtime"
+import host_menus "alicorn:host/menus"
 import "vendor:sdl3"
 
 // Run owns the complete SDL3/SDL_GPU application shell.
@@ -110,10 +111,15 @@ native_run_application :: proc(
 	if !read_window_metrics(window, &metrics, native_menu.content_inset_top) { fail("initial application window metrics unavailable") }
 	when ODIN_OS == .Darwin {
 		if windows_titlebar_fixture { fail("the integrated Windows titlebar fixture is Windows-only") }
+		if valid, reason := host_menus.menu_chrome_config_validate(
+			application.window_decorations,
+			application.window_chrome_height,
+			application.window_chrome_metrics,
+			application.window_chrome_layout,
+		); !valid {
+			fail(reason)
+		}
 		if application.window_decorations == .Content_Title_Bar {
-			if application.window_chrome_height <= 0 || application.window_chrome_metrics == nil || application.window_chrome_layout == nil {
-				fail("Content_Title_Bar requires a positive window_chrome_height and both chrome callbacks")
-			}
 			if !native_darwin_titlebar_prepare(&native_menu, application.window_chrome_height) {
 				fail("macOS content title bar could not configure the native window")
 			}
@@ -130,12 +136,13 @@ native_run_application :: proc(
 		} else {
 			if windows_titlebar_fixture { fail("the integrated Windows titlebar fixture is Windows-only") }
 		}
-		if application.window_decorations == .Content_Title_Bar {
-			fail("Content_Title_Bar is currently supported only on macOS")
-		}
-		if application.window_decorations == .Integrated_Title_Bar &&
-			((application.window_chrome_metrics == nil) != (application.window_chrome_layout == nil)) {
-			fail("Windows Integrated_Title_Bar requires both window chrome callbacks when either is supplied")
+		if valid, reason := host_menus.menu_chrome_config_validate(
+			application.window_decorations,
+			application.window_chrome_height,
+			application.window_chrome_metrics,
+			application.window_chrome_layout,
+		); !valid {
+			fail(reason)
 		}
 	}
 	formats := sdl3.GPUShaderFormat{.SPIRV, .DXIL, .MSL}
