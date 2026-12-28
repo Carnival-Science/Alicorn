@@ -136,6 +136,13 @@ reported the same preference states, changed their analytic material bevel from
 
 **Before SDL_GPU is removed** ([#212](https://github.com/Carnival-Science/Alicorn/issues/212)):
 
+- Wave 2 host parity is recorded in the
+  [2026-12-28 Windows validation record](validation/wave2-host-parity-2026-12-28.md):
+  native menus, Windows integrated titlebar, secondary-window lifecycle,
+  tab detach/reattach/cancel, accessibility tree isolation, diagnostics and
+  simulated device-loss recovery pass on D3D12 and Vulkan. Physical macOS
+  `Content_Title_Bar`/tab-detach and physical Linux host validation remain open;
+  that record tracks them as residual rather than claiming them.
 - WebGPU has been the default through a stabilization period with no unresolved
   renderer regression.
 - Examples and consumers have moved, and useful SDL_GPU tests have WebGPU

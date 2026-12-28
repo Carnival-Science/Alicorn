@@ -28,6 +28,20 @@ testing, and publishes the same metrics/inset contract to Hosted_Runtime.
 Application-facing chrome types now live in `runtime` and `native/sdl_gpu`
 aliases them, so `Application` and `Hosted_Runtime_Config` map 1:1.
 
+The 2026-12-28 [Wave 2 host-parity pass](validation/wave2-host-parity-2026-12-28.md)
+closed the remaining hosted adapter gaps. Both hosts now share
+`menu_chrome_config_validate`: `Content_Title_Bar` is accepted only on macOS
+with a positive height and both callbacks, while Windows rejects it and rejects
+a lone chrome callback. The adapter owns its title copy, so an SDL title
+reallocation cannot dangle, and runtime title/high-contrast updates refresh the
+painted Windows band without rebuilding menus. Accelerator relabeling uses
+`SetMenuItemInfoW` with only `MIIM_STRING` so enabled/checked state survives.
+Hit-testing accepts only declared interactive or `Window_Drag` regions. On
+macOS, fullscreen transition callbacks skip style-mask mutation, a focus-loss or
+Escape cancels a live titlebar gesture, Escape exits fullscreen when no gesture
+is active, and Windows Alt menu navigation now precedes composition cancellation
+on the hosted path as it does on the reference host.
+
 ## Platform verdict
 
 SDL exposes the Windows `HWND` and macOS `NSWindow` through
@@ -168,7 +182,8 @@ bar with the mouse, on both hosts and in a second window.
 `Integrated_Title_Bar` to use the Windows native menu and caption band; the
 chrome callbacks are optional and opt the application into retained content in
 that band. On macOS, `Content_Title_Bar` extends Alicorn-rendered content under
-the native titlebar. No native handle appears in this API.
+the native titlebar. It is rejected at startup on other platforms. No native
+handle appears in this API.
 
 ## Validation
 
@@ -218,6 +233,13 @@ and hover over maximize for Snap Layouts. The SDL-owned window must apply a
 resulting geometry and refresh chrome metrics. macOS traffic-light behavior and
 focus reacquisition were not separately recorded. Headless geometry/menu tests
 and native smoke do not replace those interaction checks.
+
+The 2026-12-28 Wave 2 pass ran `tools/validate_native_webgpu_chrome.ps1` on
+D3D12 and Vulkan (18 pass, 0 fail, 4 hands-on per backend), including real menu
+shortcuts and secondary-window chrome, and ran the D3D12/Vulkan smokes in the
+[parity record](validation/wave2-host-parity-2026-12-28.md).
+Physical macOS `Content_Title_Bar` interactions and physical Linux chrome remain
+unvalidated there; the shared Darwin/Linux adapters are compile-checked only.
 
 ## Platform references
 
