@@ -14,6 +14,20 @@ Odin `dev-2026-12`, 2026-12-27.
 | No graphics driver (`SDL_GPU_DRIVER=none`) | exit 1, `no GPU device is available, so nothing can be drawn; Windows needs a Direct3D 12 or Vulkan driver` |
 | One 360x300 logical frame at scale 1.5 through SDL_GPU (D3D12) and WebGPU (D3D12) | all 243,000 pixels equal |
 
+## Hosted CI
+
+Commit `14abcbe`. The frame is the 360x300 one above, drawn by both renderers.
+
+| Runner | SDL_GPU and WebGPU adapter | Pixels that differ |
+| --- | --- | --- |
+| Windows | Direct3D 12, Microsoft Basic Render Driver | 0 of 243,000 |
+| macOS | Metal, Apple Paravirtual device | 0 of 243,000 |
+| Linux | Vulkan, llvmpipe | 0 of 243,000 |
+
+All eight workflows passed. The macOS job of the source distribution workflow
+passed on a rerun; its first attempt was never assigned a runner. These are
+software or virtual adapters, so they say nothing about other physical GPUs.
+
 ## Compared with a real `ui.run` window
 
 Each window saved its own frame through the SDL_GPU diagnostics capture (`F12`

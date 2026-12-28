@@ -100,10 +100,14 @@ reported the same preference states, changed their analytic material bevel from
 
 **Before WebGPU becomes the default** ([#211](https://github.com/Carnival-Science/Alicorn/issues/211)):
 
-  - ~~Report the same appearance and accessibility preferences as SDL_GPU, from
-    shared host code.~~ Done: both hosts consume `host/sdl3/appearance`.
 - ~~Report the same appearance and accessibility preferences as SDL_GPU, from
   shared host code.~~ Done: both hosts consume `host/sdl3/appearance`.
+- Keep [headless capture](../testui/capture/README.md) working: losing the ability
+  to inspect an application without a window would be a regression. Its
+  WebGPU drawing must match the SDL_GPU one on Windows, macOS and Linux.
+- Make capture follow the default renderer: the change that switches the default
+  also removes the need for `capture_webgpu.use()`. Applications should not have
+  to select a renderer to capture what their window shows.
 - Run the physical sessions for [macOS](validation/hardware-validation-macos.md),
   [Linux](validation/hardware-validation-linux.md) and
   [Windows mixed DPI](validation/hardware-validation-windows-highdpi.md).
@@ -124,8 +128,9 @@ reported the same preference states, changed their analytic material bevel from
 - Examples and consumers have moved, and useful SDL_GPU tests have WebGPU
   equivalents.
 - Shared host code no longer lives under `native/sdl_gpu`.
-- `testui/capture` draws with WebGPU by default and no longer imports the SDL_GPU
-  renderer, with its images checked against the last SDL_GPU baseline.
+- `testui/capture` no longer imports the SDL_GPU renderer. The cross-renderer
+  pixel comparison runs until then; its last reference images are kept as
+  regression fixtures that the WebGPU drawing is checked against.
 
 ## Phases
 
