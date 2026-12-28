@@ -94,6 +94,8 @@ The [status page](../webgpu-migration.md) says what these add up to.
 
 **Current candidate**
 
+- [Windows WebGPU reliability matrix](webgpu-reliability-windows-2026-12-27.md) —
+  `tools/validate_webgpu_reliability.ps1`, P0 root causes, stress matrix and residual risks.
 - [Footprint: binary size and startup distributions (#292 P1)](issue-292-footprint-startup-2026-12-08.md)
 - [Stock WebGPU backend/descriptor limits (#292 P1)](issue-292-wgpu-limits-2026-12-08.md)
 - [PR #282 integration, Windows](webgpu-integration-pr282-2026-12-08.md)

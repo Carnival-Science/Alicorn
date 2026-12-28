@@ -59,7 +59,9 @@ override the policy with
 `--wgpu-max-bindings=N`, or `--wgpu-power-pref=low|high|none`. See the
 [#292 P1 validation record](validation/issue-292-wgpu-limits-2026-12-08.md)
 for measurements, stress results, and why D3D12 still enumerates the unused
-integrated GPU.
+integrated GPU. The [Windows reliability matrix](validation/webgpu-reliability-windows-2026-12-27.md)
+adds the disk-pressure startup measurements, the adapter-filtering limits of
+the stock C API and mitigation options.
 
 **Report what you find** on [#211](https://github.com/Carnival-Science/Alicorn/issues/211)
 for native applications or [#210](https://github.com/Carnival-Science/Alicorn/issues/210)
@@ -67,11 +69,22 @@ for browsers. Include the Alicorn revision, operating system, GPU, display scale
 and whether the same build behaves differently with SDL_GPU. `F12` writes a
 diagnostic capture that names the adapter.
 
+## Reliability
+
+The [Windows reliability matrix](validation/webgpu-reliability-windows-2026-12-27.md)
+on the RTX 2080 SUPER and AMD iGPU pair covers fresh launch/shutdown, live
+resize, minimize/restore, secondary windows, DPI transitions, device recreation
+and disk-pressure startup on both D3D12 and Vulkan. The two previously
+unexplained results are fixed: the DPI fixture's retirement timeout counted poll
+iterations instead of wall time (the host path was healthy), and D3D12 live
+resize queued duplicate same-geometry frames before swapchain reconfiguration
+(DWM/DXGI then held the reconfigure). Startup still probes every DXGI adapter
+through `D3D12CreateDevice`; that stall is disk-bound and needs a wgpu-native
+filter (mitigations and measurements are in the record).
+
 ## What native WebGPU still lacks
 
 - **Accepted hardware coverage.** See the gates below.
-- **Two unexplained results.** D3D12 resize has a p95 tail, and one fixture twice
-  reported `in-flight presentation retirement timed out`. Neither is understood.
 
 ## Accessibility preferences are at parity
 
@@ -167,6 +180,8 @@ The [decision log](webgpu-architecture-decisions.md) explains why.
 
 ## Evidence
 
+- [Windows reliability matrix](validation/webgpu-reliability-windows-2026-12-27.md)
+  — reliability runner, stress matrix, root causes and residual risks.
 - [PR #282 integration, Windows](validation/webgpu-integration-pr282-2026-12-08.md)
   — the current opt-in candidate, its smokes and open gaps.
 - [Physical macOS retest](validation/webgpu-macos-occlusion-retest-2026-12-09.md)
