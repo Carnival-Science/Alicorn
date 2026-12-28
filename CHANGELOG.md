@@ -93,6 +93,8 @@ A deliberate source break for applications. Read the
   A window without menus, and every second window, also ignored `.Content_Title_Bar`.
   `tools/validate_titlebar_drag.py` drags a tab and the empty bar with real mouse
   events, on both hosts, title bar kinds and windows.
+- **Closing a second window on macOS gives the main window the keyboard.** The main
+  window looked active, but the first press only activated it.
 - **macOS menu commands reach the window you are in.** The one menu bar sent every
   command to the main window, so Cut or Save with a second window in front acted on
   the wrong document. A command now goes to the second window when its own menus have
