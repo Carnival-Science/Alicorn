@@ -78,8 +78,9 @@ focus repair.
 The default wrapper draws this shape:
 
 ```text
-group_begin  -> Radio_Group collection, one Tab stop, key routing
-  item_begin -> one Radio_Button owner, checked/current/disabled semantics
+group_begin  -> Radio_Group collection, arrow-key routing
+  item_begin -> one Radio_Button owner, checked/current/disabled semantics;
+                the active radio is the group's single Tab stop
     indicator (optional) -> default dot
     label     (optional) -> default label
   item_end
@@ -114,7 +115,7 @@ if event := radio.radio_group(
 
 No init or destroy is required. Call `radio.request_focus(&state)` when an
 application interaction should move focus to the group; the next description
-focuses the group's single Tab stop after layout.
+focuses the active radio, the group's single Tab stop, after layout.
 
 ## Controlled example
 
@@ -178,7 +179,7 @@ if visible {
 | `index`, `count` | Stable position in the keyed option set. |
 | `checked` | Controlled `selected_value` equality. |
 | `focused` | This option owns the roving focus identity. |
-| `focus_visible` | Roving focus is active and the group owns keyboard focus. |
+| `focus_visible` | This active radio owns retained keyboard focus. |
 | `disabled` | The option's disabled policy. |
 | `visible` | `false` means the caller must skip the subtree and not call `item_end`. |
 
@@ -264,7 +265,7 @@ interaction contract.
 | `item_end` | Closes the item and records its activation proposal. |
 | `group_end` | Closes the group and returns the one proposal. |
 | `radio_group` | Convenience wrapper built from the parts. |
-| `request_focus` | Focus the group's Tab stop after layout. |
+| `request_focus` | Focus the active radio (the group's Tab stop) after layout. |
 | `recipe_default`, `style_default` | Core-role defaults. |
 | `theme_contract_default`, `theme_contract_check`, `theme_contract_satisfied`, `theme_contract_missing_required` | Setup-time validation. |
 | `group_semantic_id`, `option_semantic_id` | Stable semantic identities. |
@@ -291,12 +292,14 @@ item's outer width, height, direction, padding, gap, and alignment.
 - The group publishes role `Radio_Group`, its accessible name, the logical
   option count, `selected_id`, and `current_id`. Each option publishes role
   `Radio_Button`, its label, `Checked` + `Selected` when controlled-selected,
-  `Current` when it owns roving focus, and `Press` + `Focus` when enabled.
+  `Current` when it owns roving focus, and `Press` when enabled; the active
+  radio also publishes `Focus` as the group's Tab stop.
 - Semantic `Press` routes through the same retained Button activation as a
-  pointer click. All three input paths return the same one-shot
-  `Selection_Proposed` event.
-- Focus stays on the group while the active item changes; focus does not follow
-  the pointer into an option.
+  pointer click. Semantic `Focus` on an enabled radio moves the roving identity
+  and retained focus through the runtime's modal/control focus path. All
+  activation paths return the same one-shot `Selection_Proposed` event.
+- Focus stays on the active radio owner while the active item changes; the
+  group root remains the scoped arrow-key owner.
 - Not claimed: multiple selection, a Checkbox contract, type-ahead, or a popup.
 
 `radio_group/radio_group_test.odin` drives the default component through
@@ -305,6 +308,9 @@ parts directly:
 
 - semantic roles, group/item parenting, positions, `Checked`/`Selected`/
   `Current`, and action presence;
+- the `.Radio_Group` `testui.pattern_check` positive run over at-most-one
+  `Checked`, `selected_id` agreement, disabled non-focusability, roving arrows
+  with disabled skipping and wrap, and activation parity;
 - roving Down/Up/Home/End with disabled skipping and wrap;
 - keyboard, pointer, and semantic `Press` propose the same value;
 - `Activate` mode keeps focus and controlled selection separate;
@@ -325,11 +331,9 @@ odin test radio_group -define:ODIN_TEST_THREADS=1 -collection:alicorn=..
 ./out/radio_group_composition_example.exe --smoke
 ```
 
-There is no `testui` pattern kind for a radio group in the current TestUI API.
-`.Roving_List` requires a `List_Box` container, and a radio group must publish
-`Radio_Group`. A `.Radio_Group` pattern is therefore a candidate Alicorn
-addition; this package uses explicit drive assertions instead of claiming a
-pattern that does not exist.
+`radio_group/radio_group_parts_test.odin` runs `testui.pattern_check` with the
+`.Radio_Group` kind. Explicit drive assertions remain for the wrapper,
+`Activate` mode, orientation changes, and reorder identity.
 
 ## Source and limitations
 
@@ -341,8 +345,8 @@ pattern that does not exist.
 - Option values must be nonzero and unique within one group.
 - The default label part is single-line with ellipsis overflow. Custom parts can
   use any text layout inside the item owner.
-- The current layout API elides more aggressively in some narrow fit-content rows;
-  give the item a definite width when exact label truncation matters.
+- A narrow fit-content row can elide more aggressively than the requested item
+  width; give the item a definite width when exact label truncation matters.
 - `State.active_key` is presentation state. Do not persist it as the
   application's selection.
 

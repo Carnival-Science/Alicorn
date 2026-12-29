@@ -7,14 +7,13 @@ package data_grid
 // header roles, roving cell focus, row reveal, optional sort-header proposals,
 // and one cell activation proposal.
 //
-// Navigation is row-level roving focus with a cell coordinate: Up/Down move a
+// Navigation is cell-level roving focus with a cell coordinate: Up/Down move a
 // row, Left/Right move within the focused row, Home/End target the row, and
-// Page Up/Down move by visible rows. One Tab stop owns the grid. Sorting and
-// filtering are application callbacks over its own data; they are not built in.
-//
-// Alicorn's pinned Semantic_Role set has no Grid or Grid_Cell role. v1
-// therefore publishes Table / Table_Row / Table_Cell and records the Grid role
-// question as an Alicorn-side request rather than inventing private semantics.
+// Page Up/Down move by visible rows. The active cell is the retained focus
+// owner and the grid publishes Table / Table_Row / Table_Cell semantics so the
+// .Data_Grid testui pattern checks that contract. Alicorn also defines Grid and
+// Grid_Cell roles, but the v1 .Data_Grid pattern uses the table-role carrier.
+// Sorting and filtering are application callbacks over its own data.
 
 import "core:math"
 import alicorn "alicorn:runtime"
@@ -135,6 +134,7 @@ State :: struct {
 	active_column_index: int,
 
 	root_node:              alicorn.Node_ID,
+	active_cell_node:       alicorn.Node_ID,
 	list_node:              alicorn.Node_ID,
 	focus_pending:          bool,
 	reveal_pending:         bool,
@@ -377,15 +377,19 @@ apply_key :: proc(state: ^State, rows: []Row, columns: []Column, options: Option
 	#partial switch key {
 	case .Left:
 		set_active(state, rows, columns, previous_row, previous_column-1)
+		if state.active_column_index != previous_column { state.focus_pending = true }
 		return true
 	case .Right:
 		set_active(state, rows, columns, previous_row, previous_column+1)
+		if state.active_column_index != previous_column { state.focus_pending = true }
 		return true
 	case .Home:
 		set_active(state, rows, columns, previous_row, 0)
+		if state.active_column_index != previous_column { state.focus_pending = true }
 		return true
 	case .End:
 		set_active(state, rows, columns, previous_row, len(columns)-1)
+		if state.active_column_index != previous_column { state.focus_pending = true }
 		return true
 	}
 	move, mapped := alicorn.roving_move_for_key(key)
@@ -398,9 +402,33 @@ apply_key :: proc(state: ^State, rows: []Row, columns: []Column, options: Option
 	if index < 0 && move == .Page_Up { index = alicorn.roving_first_enabled(view) }
 	if index >= 0 {
 		set_active(state, rows, columns, index, previous_column)
+		state.focus_pending = true
 		state.reveal_pending = true
 	}
 	return previous_row != state.active_row_index || previous_column != state.active_column_index
+}
+
+@(private)
+sync_active_from_focus :: proc(
+	state: ^State,
+	rt: ^alicorn.Runtime,
+	columns: []Column,
+	rows: []Row,
+	instance_id: u64,
+) {
+	if state == nil || rt == nil || state.focus_pending { return }
+	focused := alicorn.focused_node(rt)
+	if focused == 0 { return }
+	info, found := alicorn.node_info(rt, focused)
+	if !found || info.semantic_id.namespace == 0 || info.semantic_id.namespace != GRID_NAMESPACE { return }
+	for row, row_index in rows {
+		for column, column_index in columns {
+			if cell_semantic_id(instance_id, row.key, column.key) == info.semantic_id {
+				set_active(state, rows, columns, row_index, column_index)
+				return
+			}
+		}
+	}
 }
 
 @(private)
@@ -416,8 +444,10 @@ table_after_frame :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 	state := cast(^State)data
 	if state == nil || rt == nil { return }
 	state.after_frame_registered = false
-	if state.focus_pending && state.root_node != 0 {
-		if alicorn.focus(rt, state.root_node) {
+	if state.focus_pending {
+		focus_target := state.active_cell_node
+		if focus_target == 0 { focus_target = state.root_node }
+		if focus_target != 0 && alicorn.focus(rt, focus_target) {
 			state.focus_pending = false
 			alicorn.focus_indicator_set(rt, true)
 		}
@@ -568,13 +598,19 @@ emit_row :: proc(
 			style=ui.layout_style(.Row, width=-1, height=options.row_height),
 			state=alicorn.Button_State{selected=selected, disabled=row.disabled},
 			presentation=.Custom,
-			focusable=false,
+			focusable=!row.disabled,
 		)
 		if owner == 0 { continue }
+		if active { state.active_cell_node = owner }
 		states := alicorn.Semantic_States{}
+		actions := alicorn.Semantic_Actions{}
 		if row.disabled { states = alicorn.semantic_states_add(states, .Disabled) }
 		if selected { states = alicorn.semantic_states_add(states, .Selected) }
 		if active { states = alicorn.semantic_states_add(states, .Current) }
+		if !row.disabled {
+			actions = alicorn.semantic_actions_add(actions, .Press)
+			actions = alicorn.semantic_actions_add(actions, .Focus)
+		}
 		_ = alicorn.semantic_collection_item(ctx, collection, u64(column_index),
 			core.cell_description(
 				cell_semantic_id(instance_id, row.key, column.key),
@@ -583,6 +619,7 @@ emit_row :: proc(
 				cell.detail,
 				states,
 				visual_node=owner,
+				actions=actions,
 			))
 		cell_style := ui.layout_style(.Row, width=-1, height=-1, padding=options.cell_padding,
 			justify=core.row_justify(column.align), align=.Center)
@@ -647,6 +684,8 @@ data_grid :: proc(
 	resolved_style := style_resolve(style)
 	if !ui.key_scope(ctx, key) { return }
 	state.list_node = 0
+	state.active_cell_node = 0
+	sync_active_from_focus(state, ctx.runtime, columns, rows, instance_id)
 	reconcile_active(state, rows, columns, resolved, selection)
 
 	tracks: [MAX_COLUMNS]alicorn.Grid_Track
@@ -671,16 +710,17 @@ data_grid :: proc(
 		.Container,
 		label=resolved.accessible_label,
 		key=alicorn.key_string("alikit-data-grid-root"),
-		// Keep the semantic focus owner aligned with its header and virtual
-		// viewport. The virtual list is a layout boundary and cannot supply this
-		// fit-content height to its parent.
+		// The root remains the scoped input owner; the active cell Button owns
+		// retained keyboard focus so semantic Focus actions are executable.
 		style=ui.layout_style(.Column, width=-1, height=root_height, gap=0),
 		focusable=true,
 	)
 	if state.root_node == 0 { return }
 	table_id := grid_semantic_id(instance_id)
-	selected_row_id := row_semantic_id(instance_id, selection.row_key)
-	if row_index(rows, selection.row_key) < 0 { selected_row_id = {} }
+	selected_id := cell_semantic_id(instance_id, selection.row_key, selection.column_key)
+	if row_index(rows, selection.row_key) < 0 || column_index(columns, selection.column_key) < 0 {
+		selected_id = {}
+	}
 	current_row_id := row_semantic_id(instance_id, state.active_row_key)
 	table_collection := alicorn.semantic_collection_begin(
 		ctx,
@@ -689,7 +729,7 @@ data_grid :: proc(
 		.Table,
 		resolved.accessible_label,
 		u64(logical_count),
-		selected_id=selected_row_id,
+		selected_id=selected_id,
 		current_id=current_row_id,
 		realized_first=0,
 		realized_last=realized_last,
@@ -767,6 +807,10 @@ data_grid :: proc(
 		event = Event{kind=.Activated, row_key=state.proposed_row, column_key=state.proposed_column}
 	}
 	alicorn.container_end(ctx)
+	if state.active_cell_node == 0 && state.root_node != 0 &&
+	   alicorn.focused_node(ctx.runtime) != state.root_node {
+		state.focus_pending = true
+	}
 	if state.focus_pending || state.reveal_pending { schedule_after_frame(state, ctx.runtime) }
 	return
 }

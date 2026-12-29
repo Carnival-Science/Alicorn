@@ -190,15 +190,13 @@ focus owner model.
 - It does not implement type-ahead; the query field owns text input.
 - `Page Up` / `Page Down` are not handled, matching the stock palette's current keyboard contract.
 - Headless tests do not validate native IME or a platform accessibility bridge.
-- At this Alicorn revision, row text layout can elide some labels under the current
-  fit-content/grow measurement limits; the pilot record tracks the core layout gap. The part's
+- Row text layout can elide some labels in narrow fit-content/grow containers; the pilot
+  record tracks the measurement limit. The part's
   identity, navigation, semantics, and activation do not depend on the painted label width.
 
 ## Compatibility
 
-<div class="pin-note"><strong>Pin:</strong> built and tested against Alicorn
-<code>3c9ccb9df5478008efe66082ef9d0a47b9ae98d6</code>. See
-<a href="../../compatibility/">Compatibility and pinning</a>.</div>
+This component ships in the same Alicorn checkout under `kit/` and resolves through the one `alicorn` collection. See [Compatibility and component maturity](../../compatibility/) for the unified distribution and source-copy policy.
 
 ## Source map
 

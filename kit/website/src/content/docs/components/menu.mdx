@@ -7,8 +7,8 @@ import ReferencePreview from '../../../components/ReferencePreview.astro';
 
 <div class="lede">
 <code>alicorn:kit/menu</code> is an anchored, component-level dropdown built from public parts: a
-trigger, a transparent modal popup, <code>Menu_Item</code> row owners, separators, optional ad-hoc
-groups, and optional default row visuals. It owns roving Up/Down/Home/End navigation, checked and
+trigger, a transparent modal popup, one <code>Menu</code> collection of <code>Menu_Item</code> row
+owners, separators, optional nested Menu groups, and optional default row visuals. It owns roving Up/Down/Home/End navigation, checked and
 disabled publication, Escape/outside dismissal, and trigger focus restoration. The application
 owns items, command identity, checked state, custom rows, and dispatch.
 </div>
@@ -86,12 +86,12 @@ A custom trigger calls `open_from_node(&state, runtime, trigger_node)`.
 | Part | Identity | What can be omitted or replaced |
 | --- | --- | --- |
 | Trigger | application key | Stock Button; custom triggers use `open_from_node`. |
-| Popup | `menu_semantic_id(instance_id)` | Transparent overlay, panel, Menu group, row scroll. |
+| Popup | `menu_semantic_id(instance_id)` | Transparent overlay, panel, `Menu` collection, row scroll. |
 | Row | `item_semantic_id(instance_id, item_key)` | `item_begin`/`item_end` owns `Menu_Item`; draw any content. |
 | Row surface | stable child key | `row_surface` optional. |
 | Check/label/shortcut/detail | stable child keys | Optional default visuals; custom rows omit them. |
 | Separator | no identity | Visual row, skipped by navigation. |
-| Group | `group_semantic_id(instance_id, key)` | Optional ad-hoc nested Menu group; not a collection. |
+| Group | `group_semantic_id(instance_id, key)` | Optional nested `Menu` section identity inside the popup collection; not a second collection. |
 
 `item()` is a convenience wrapper over `item_begin`, `row_surface`, `check`, `label`, `shortcut`,
 and `item_end`. A custom row keeps the semantic owner and can render a label/detail/shortcut,
@@ -99,9 +99,10 @@ checked mark, icon, or any ordinary Alicorn layout.
 
 ### Groups and submenus
 
-Alicorn's pinned `semantic_collection_begin` still rejects `.Menu`, so groups publish ad-hoc nested
-`Menu` semantics without a count (#241 remains open). Groups are single-level and do not add
-navigation slots.
+Alicorn accepts `.Menu` collections (#241 closed). The popup publishes one `Menu` collection whose
+logical count is the number of actionable items; separators are visual-only rows. `group_begin`
+adds a nested `Menu` section identity around labeled rows inside that collection; groups are
+single-level and do not add navigation slots.
 
 Submenus are not implemented in v1. The single overlay, panel scroll, active-row index, and trigger
 focus restoration do not contain a nested open/parent-focus coordination model. Applications that
@@ -127,9 +128,10 @@ hidden-scrollbar scroll region. There is no component motion.
 | pointer | Row activation; outside pointer down dismisses. |
 
 Rows publish `Menu_Item` with label, value, description, `Checked`/`Disabled`/`Current`, and
-`Focus`/`Select`/`Press` when enabled. The popup publishes one `Menu` with the accessible label.
+`Focus`/`Select`/`Press` when enabled, collected by and parented to the popup `Menu`. The popup
+publishes one `Menu` with the accessible label, actionable item count, and current item identity.
 
-Not claimed: submenus, type-ahead, multi-select, composite menu collection count/position, or
+Not claimed: submenus, type-ahead, multi-select, separator semantics in the collection count, or
 native menu integration.
 
 ## Conformance tests
@@ -137,8 +139,8 @@ native menu integration.
 `menu/menu_test.odin` covers the default wrapper: identities, theme contract, trigger semantics,
 checked/disabled states, navigation and activation, Escape/focus restoration, pointer selection,
 outside dismissal, bottom-edge placement flip, and viewport containment.
-`menu/menu_parts_test.odin` covers custom rows, groups, keyboard/pointer/escape/outside paths, and
-placement.
+`menu/menu_parts_test.odin` covers custom rows, nested groups, the popup `Menu` collection count
+and item parenting, keyboard/pointer/escape/outside paths, and placement.
 
 ```powershell
 odin test kit/menu -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
@@ -167,15 +169,15 @@ There is no dropdown-menu pattern kind in `testui`; explicit drive assertions ar
 ## Limits
 
 - Headless tests do not prove a physical screen-reader menu session or pixels.
-- Long menus scroll inside the popup but do not use a composite collection.
+- Long menus scroll inside the popup; the popup publishes one `Menu` collection over its
+  actionable items and separates visual-only separator rows from the logical count.
 - Submenus are application-composed from a second `State`.
-- Menu groups are ad-hoc nested semantics, not a counted collection.
+- Menu groups are nested `Menu` section semantics inside the popup collection, not a second
+  counted collection.
 
 ## Compatibility
 
-<div class="pin-note"><strong>Pin:</strong> built against Alicorn
-<code>3c9ccb9df5478008efe66082ef9d0a47b9ae98d6</code>. See
-<a href="../../compatibility/">Compatibility and pinning</a>.</div>
+This component ships in the same Alicorn checkout under `kit/` and resolves through the one `alicorn` collection. See [Compatibility and component maturity](../../compatibility/) for the unified distribution and source-copy policy.
 
 ## Source map
 

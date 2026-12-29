@@ -233,3 +233,69 @@ test_notice_theme_contract_and_toast_builder :: proc(t: ^testing.T) {
 	names, count := theme_contract_missing_required(contract, report)
 	testing.expect(t, count == 1 && names[0] == "alikit.notices.card_surface")
 }
+
+Presentation_Test_State :: struct {
+	calls: int,
+}
+
+presentation_test_hook :: proc(
+	state: rawptr,
+	ctx: ^ui.UI,
+	notice: alicorn.Notice_Presentation_View,
+) -> alicorn.Notice_Presentation_Event {
+	app := cast(^Presentation_Test_State)state
+	app.calls += 1
+	_ = notice
+	_ = ui.text(ctx, "Custom toast content", key=ui.key_u64(4242))
+	return alicorn.Notice_Presentation_Event{kind=.Dismiss}
+}
+
+@(test)
+test_notice_presentation_hook_clock_and_live_regions :: proc(t: ^testing.T) {
+	app := Runtime_App{}
+	handle, status := testui.open_host(
+		&app,
+		runtime_render,
+		width=520,
+		height=320,
+		initialize=runtime_initialize,
+	)
+	if !testing.expectf(t, status == .Ok, "the notice presentation fixture should open: %v %s",
+		status, testui.last_turn_diagnostic(&handle)) {
+		if handle.runtime != nil { testui.close(&handle) }
+		return
+	}
+	defer testui.close(&handle)
+
+	// The inline card path now publishes an explicit live-region policy.
+	card := Card_App{}
+	card_handle, card_ok := card_open(&card, t)
+	if card_ok {
+		defer testui.close(&card_handle)
+		snapshot := alicorn.semantic_snapshot(card_handle.runtime, context.allocator)
+		found_live := false
+		for node in snapshot.nodes {
+			if node.role == .Status && node.label == "Couldn't refresh folder" {
+				found_live = node.live == .Polite && node.live_atomic
+			}
+		}
+		alicorn.semantic_snapshot_destroy(&snapshot)
+		testing.expect(t, found_live, "inline notice cards should publish a polite live region")
+	}
+
+	presenter := Presentation_Test_State{}
+	testing.expect(t, set_presentation(handle.runtime, rawptr(&presenter), presentation_test_hook),
+		"the runtime notice presentation hook should be installable between frames")
+	alicorn.invalidate_root(handle.runtime, "install custom notice presentation")
+	_ = testui.describe_once(&handle)
+	if !testing.expectf(t, presenter.calls > 0, "presenter callback should run (calls=%d)", presenter.calls) { return }
+	dismissed := testui.find(&handle, testui.Query{role=.Status, name="Saved", match_role=true, match_name=true})
+	testing.expect(t, dismissed.match == .None,
+		"the presenter's Dismiss result should remove that notice through the runtime")
+	testui.destroy_find_result(&dismissed)
+	testing.expect(t, set_presentation(handle.runtime, nil, nil),
+		"passing nil should restore the built-in toast presentation")
+	_ = testui.advance_time(&handle, 100_000_000)
+	testing.expect(t, now(handle.runtime) >= 100_000_000,
+		"the public runtime clock query should expose the host timestamp")
+}

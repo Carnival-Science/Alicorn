@@ -113,15 +113,17 @@ Unrealized rows are published as virtual `Table_Row` semantic items.
 
 ## Keyboard and accessibility contract
 
-- The table is one ordinary focusable container. There is **no** cell navigation, no roving focus,
-  and no Tab stop per cell.
+- The static table is a document structure with **no** managed focus owner, no cell navigation,
+  no roving focus, and no Tab stop per cell.
 - Arrow keys are not consumed by this component. Wrap the table in `alicorn:kit/scroll_area` when the
   region should own keyboard scrolling.
 - Header cells publish `Table_Column_Header`; the first body column publishes
   `Table_Row_Header` when `row_header` is set; other cells publish `Table_Cell`.
 - The collection publishes its accessible name, logical count (header + rows), and realized window.
 - Not claimed: sorting controls, selection, activation, editing, spans, column resizing/reordering,
-  or built-in filtering. Use [Data Grid](../data-grid/) for the interactive dataset path.
+  or built-in filtering. Use [Data Grid](../data-grid/) for the interactive dataset path; the two
+  components share `table_core` tracks and roles but keep separate interaction and pattern contracts
+  (`.Table` vs `.Data_Grid`).
 
 ## Conformance tests
 
@@ -129,6 +131,7 @@ Unrealized rows are published as virtual `Table_Row` semantic items.
 
 - stable table/row/cell identities and shared column-track mapping;
 - the theme contract and missing-role diagnostics;
+- the `.Table` `testui.pattern_check` positive run over the header row, body rows, and cells;
 - `Table` logical count, header positions, row/cell roles, and absence of selected/current state;
 - intrinsic row growth for a wrapped cell with a detail line;
 - optional fixed-row virtualization and wheel reveal of the last logical row;
@@ -139,8 +142,10 @@ odin test kit/table -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
 ./out/table_example.exe --smoke
 ```
 
-There is no `testui` static-table pattern in this Alicorn revision; explicit drive assertions cover
-the contract.
+The `.Table` `testui.pattern_check` asserts the static contract only: `.Table` collection,
+`.Table_Row` child collections at unique row coordinates, nested header/cell roles, logical counts,
+and no managed focus requirement. Explicit drive assertions cover wrapping, virtualization, and
+wheel reveal.
 
 ## API reference
 
@@ -165,9 +170,7 @@ the contract.
 
 ## Compatibility
 
-<div class="pin-note"><strong>Pin:</strong> built and tested against Alicorn
-<code>3c9ccb9df5478008efe66082ef9d0a47b9ae98d6</code>. See
-<a href="../../compatibility/">Compatibility and pinning</a>.</div>
+This component ships in the same Alicorn checkout under `kit/` and resolves through the one `alicorn` collection. See [Compatibility and component maturity](../../compatibility/) for the unified distribution and source-copy policy.
 
 ## Source map
 

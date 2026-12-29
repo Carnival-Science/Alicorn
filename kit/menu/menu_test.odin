@@ -246,14 +246,18 @@ test_menu_trigger_semantics_keyboard_choice_and_focus_restore :: proc(t: ^testin
 		testui.destroy_find_result(&menu_part)
 		return
 	}
-	testing.expect(t, !menu_part.element.is_collection,
-		"the pinned runtime has no Menu collection role; the menu publishes a flat group")
+	menu_id := menu_part.element.semantic_id
+	testing.expect(t, menu_part.element.is_collection && menu_part.element.logical_count == 5,
+		"the popup should publish one Menu collection of its five actionable items")
 	testui.destroy_find_result(&menu_part)
 
 	checked := find_item(&handle, "Duplicate")
 	if testing.expect(t, checked.match == .Unique, "the checked item should be realized") {
 		visible_label := testui.expect_visible_text(&handle, &checked.element, "Duplicate")
 		testing.expect(t, visible_label.ok, testui.visible_text_diagnostic(visible_label))
+		testing.expect(t, checked.element.parent_semantic_id == menu_id &&
+			checked.element.collection_id == menu_id,
+			"menu items should be collected by and parented to the popup Menu")
 		testing.expect(t, alicorn.semantic_states_has(checked.element.states, .Checked),
 			"a checked menu item should publish Checked")
 		testing.expect(t, alicorn.semantic_actions_has(checked.element.actions, .Press),

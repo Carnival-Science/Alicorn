@@ -2,7 +2,7 @@ package menu
 
 // Menu is a reusable, anchored, component-level dropdown menu. It is built from
 // public parts: a trigger, an overlay popup, Menu_Item row owners, separators,
-// optional ad-hoc Menu groups, and optional default row visuals.
+// optional nested Menu groups, and optional default row visuals.
 //
 // Authors can use the complete `item` helper or compose the parts:
 //
@@ -34,9 +34,9 @@ package menu
 //
 // Submenus are not implemented in v1: the single popup, overlay, row scroll,
 // and focus-restoration machinery is intentionally one level. Compose a second
-// menu `State` anchored to a row when nested menus are required. The recorded
-// `.Menu` collection gap is unchanged at the pinned revision; groups publish
-// ad-hoc nested Menu semantics without a composite collection.
+// menu `State` anchored to a row when nested menus are required. The popup
+// publishes one `.Menu` collection with actionable `.Menu_Item` children;
+// groups add nested `.Menu` section semantics inside that collection.
 
 import "core:math"
 import alicorn "alicorn:runtime"
@@ -132,6 +132,12 @@ State :: struct {
 
 	// item_count is the number of logical rows in the most recent popup.
 	item_count: int,
+	// menu_collection owns the popup's Menu collection; menu_positions maps an
+	// items[] index to its actionable collection position (separators have no
+	// collection position).
+	menu_collection: alicorn.Semantic_Collection_Handle,
+	menu_positions:  [MAX_ITEMS]u16,
+	menu_item_count: u64,
 
 	chosen_key: u64,
 }
@@ -640,13 +646,28 @@ popup_begin :: proc(
 			)
 			if rows != 0 {
 				state.panel_node = rows
-				// Alicorn's semantic_collection_begin does not accept .Menu at
-				// the pinned revision, so the menu publishes a flat Menu group
-				// with Menu_Item children instead of a composite collection.
-				// Groups add ad-hoc nested Menu semantics through group_begin.
-				_ = alicorn.semantic_description(ctx, .Menu, resolved.accessible_label,
-					description="Menu")
-				_ = alicorn.semantic_bind(ctx, menu_semantic_id(instance_id))
+				item_count: u64 = 0
+				for value, index in items {
+					if value.kind == .Separator || value.key == 0 { continue }
+					if index < MAX_ITEMS { state.menu_positions[index] = u16(item_count) }
+					item_count += 1
+				}
+				state.menu_item_count = item_count
+				current_id := alicorn.Semantic_ID{}
+				if state.active_index >= 0 && state.active_index < len(items) && items[state.active_index].key != 0 {
+					current_id = item_semantic_id(instance_id, items[state.active_index].key)
+				}
+				state.menu_collection = alicorn.semantic_collection_begin(
+					ctx,
+					rows,
+					menu_semantic_id(instance_id),
+					.Menu,
+					resolved.accessible_label,
+					item_count,
+					current_id=current_id,
+					realized_first=0,
+					realized_last=item_count,
+				)
 				region := alicorn.scroll_region_begin(
 					ctx,
 					key=ui.key_pair(instance_id, 0x524F5753),
@@ -742,9 +763,18 @@ item_begin :: proc(
 	}
 	if value.checked { states = alicorn.semantic_states_add(states, .Checked) }
 	if selected { states = alicorn.semantic_states_add(states, .Current) }
-	_ = alicorn.semantic_description(ctx, .Menu_Item, value.label,
-		description=value.detail, value=value.label, states=states, actions=actions)
-	_ = alicorn.semantic_bind(ctx, item_semantic_id(state.instance_id, value.key))
+	position: u64 = 0
+	if index < MAX_ITEMS { position = u64(state.menu_positions[index]) }
+	_ = alicorn.semantic_collection_item(ctx, state.menu_collection, position, alicorn.Semantic_Node_Description{
+		id=item_semantic_id(state.instance_id, value.key),
+		role=.Menu_Item,
+		label=value.label,
+		description=value.detail,
+		value=value.label,
+		states=states,
+		actions=actions,
+		visual_node=owner,
+	})
 
 	check_color := recipe.check_color
 	// The zero Recipe value is the default. Resolve its zero-valued role to
@@ -894,11 +924,11 @@ item :: proc(
 	return item_end(ctx, row)
 }
 
-// group_begin opens an optional ad-hoc semantic Menu group for a labeled
-// section of rows. Alicorn's collection validation still rejects .Menu at the
-// pinned revision, so this is a nested Menu description, not a composite
-// collection: it has no logical count or selected identity. Close it with
-// group_end. Group headers are not focusable and do not change row indexes.
+// group_begin opens an optional nested Menu section for a labeled group of
+// rows inside the popup's Menu collection. The group is a nested Menu
+// description with its own identity rather than a second collection; its rows
+// remain children of the popup Menu collection. Close it with group_end.
+// Group headers are not focusable and do not change row indexes.
 group_begin :: proc(ctx: ^ui.UI, state: ^State, label: string, key: ui.UI_Key = {}) -> bool {
 	if ctx == nil || ctx.runtime == nil || state == nil || state.instance_id == 0 { return false }
 	group_key := mix(state.instance_id, 0x47524F5550)

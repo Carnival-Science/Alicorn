@@ -7,11 +7,11 @@ package scroll_area
 //
 //   - one bounded or intrinsic viewport (content height from a caller line
 //     count or explicit extent, capped by max_height);
-//   - keyboard scrolling on the focused region (Up/Down, Page Up/Down,
-//     Home/End) because Alicorn does not bind keys to a Scroll_Region;
+//   - runtime-owned keyboard scrolling on the focused Scroll_Region (arrows,
+//     Page Up/Down, Home/End) with no second key controller;
 //   - a published Scroll_View role, an accessible name, and a single Tab stop;
-//   - a theme-level scrollbar recipe (track, thumb, corner) and bar-part
-//     geometry for tests and application overlays;
+//   - theme-level scrollbar roles, an optional per-region thumb role, and
+//     bar-part geometry for tests and application overlays;
 //   - a stable identity and retained offset across rebuilds.
 //
 // This component does not virtualize content. Use `alicorn.virtual_list_begin`
@@ -80,12 +80,13 @@ DEFAULT_OPTIONS :: Options{
 Recipe :: struct {
 	// frame_role tints the region background. Zero uses Surface.
 	frame_surface_role: alicorn.Style_Extension_Color_Role_ID,
-	// The pinned runtime resolves scrollbar colors from the registered theme,
-	// not per node. theme_scrollbar_recipe maps these core roles into the
-	// theme's Scrollbar_Recipe at setup time.
+	// theme_scrollbar_recipe maps the core roles into the theme Scrollbar_Recipe
+	// at setup time. scrollbar_thumb_role optionally overrides only this
+	// region's thumb through the scroll_region_begin extension seam.
 	track_role:  alicorn.Style_Color_Role,
 	thumb_role:  alicorn.Style_Color_Role,
 	corner_role: alicorn.Style_Color_Role,
+	scrollbar_thumb_role: alicorn.Style_Extension_Color_Role_ID,
 }
 
 DEFAULT_RECIPE :: Recipe{
@@ -132,6 +133,7 @@ recipe_default :: proc() -> Recipe { return DEFAULT_RECIPE }
 theme_contract_default :: proc(recipe: Recipe) -> Theme_Contract {
 	contract: Theme_Contract
 	_ = role_requirement(&contract, recipe.frame_surface_role, "alikit.scroll_area.frame_surface")
+	_ = role_requirement(&contract, recipe.scrollbar_thumb_role, "alikit.scroll_area.scrollbar_thumb")
 	return contract
 }
 
@@ -168,8 +170,8 @@ theme_contract_missing_required :: proc(contract: Theme_Contract, report: Theme_
 //	theme.scrollbar_recipe = scroll_area.theme_scrollbar_recipe(recipe)
 //	id := alicorn.style_theme_register(rt, theme)
 //
-// The runtime does not support a per-node scrollbar color override, so this is
-// the only styling seam for track/thumb/corner at the pinned revision.
+// theme_scrollbar_recipe maps the core track/thumb/corner roles for the whole
+// theme. Recipe.scrollbar_thumb_role is the per-region thumb override.
 theme_scrollbar_recipe :: proc(recipe: Recipe) -> alicorn.Scrollbar_Recipe {
 	result := alicorn.DEFAULT_SCROLLBAR_RECIPE
 	result.defined = true
@@ -311,31 +313,6 @@ snapshot :: proc(state: ^State, handle: alicorn.Scroll_Region_Handle) {
 	state.horizontal_bar_visible = handle.horizontal_bar_visible
 }
 
-@(private)
-apply_key :: proc(rt: ^alicorn.Runtime, state: ^State, options: Options, key: alicorn.Application_Key) -> bool {
-	if rt == nil || state == nil || state.region == 0 { return false }
-	page := max(state.viewport_height-options.line_height, options.line_height)
-	target := state.offset_y
-	changed := true
-	#partial switch key {
-	case .Up:
-		target -= options.line_height
-	case .Down:
-		target += options.line_height
-	case .Page_Up:
-		target -= page
-	case .Page_Down:
-		target += page
-	case .Home:
-		target = 0
-	case .End:
-		target = state.content_height
-	case:
-		changed = false
-	}
-	if !changed { return false }
-	return alicorn.scroll_region_set_offset(rt, state.region, target, "scroll area keyboard")
-}
 
 // scroll_to sets the vertical offset (clamped by the runtime) and requests a
 // redescription. It is an application command, not retained input.
@@ -405,26 +382,12 @@ begin :: proc(
 	if !ui.key_scope(ctx, key) { return false }
 	state.key_scope_open = true
 
-	// Consume input routed to the previous description before the replacement
-	// region is emitted. Mutating the still-retained node lets the new
-	// description carry the updated offset into reconciliation.
-	if state.region != 0 {
-		for {
-			queued, found := alicorn.interaction_event_next(ctx.runtime, state.region)
-			if !found { break }
-			if queued.kind == .Key && apply_key(ctx.runtime, state, resolved, queued.key) {
-				alicorn.invalidate_root(ctx.runtime, "scroll area keyboard")
-			}
-		}
-		state.offset_y = alicorn.scroll_region_offset(ctx.runtime, state.region)
-		state.offset_x = alicorn.scroll_region_offset_x(ctx.runtime, state.region)
-	}
 
 	height := resolved.viewport_height
 	if resolved.fit_content {
-		// The component computes the cap itself: the pinned Scroll_Region
-		// fit-content path does not resolve a nonzero bounds height inside a
-		// Column parent, so an explicit viewport is the reliable contract.
+		// Compute the bounded viewport from the declared content extent so the
+		// scroll area also sizes inside a fixed Column; the runtime resolves
+		// FIT_CONTENT on a Scroll_Region inside an explicit fit-content boundary.
 		fit_height := resolved.content_height+2*resolved.padding
 		if resolved.max_height > 0 { fit_height = min(fit_height, resolved.max_height) }
 		fit_height = max(fit_height, resolved.min_height)
@@ -463,6 +426,7 @@ begin :: proc(
 		axis_behavior=resolved.axis_behavior,
 		scrollbars=bar_policy_resolve(resolved.bar_policy),
 		focusable=!resolved.non_focusable,
+		scrollbar_thumb_role=resolved_recipe.scrollbar_thumb_role,
 	)
 	if handle.id == 0 { return false }
 	snapshot(state, handle)
@@ -470,12 +434,6 @@ begin :: proc(
 		description="Scrollable content")
 	_ = alicorn.semantic_bind(ctx, scroll_area_semantic_id(instance_id))
 
-	keys := alicorn.Interaction_Key_Set{.Up, .Down, .Page_Up, .Page_Down, .Home, .End}
-	_ = ui.interaction_scope(ctx, handle.id, rawptr(state), alicorn.Interaction_Scope_Options{
-		keys=keys,
-		composition_yield_keys=keys,
-		modal=false,
-	})
 	if state.focus_pending { schedule_after_frame(state, ctx.runtime) }
 	return true
 }

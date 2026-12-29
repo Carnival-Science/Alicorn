@@ -129,7 +129,7 @@ in the documentation. Rebuild it from the repository root with
 ## Not available in Kit yet
 
 Calendars, color pickers, split panes, terminals, and rich editors are not
-available AliKit components. Tables and data grids are non-spanned; row/column spans, built-in sorting/filtering, submenus, and cell editing are P1 or application policy. A per-node scrollbar style override is not available in the current Alicorn API. A tree-style sidebar with nested sections is a later Sidebar variant. Add a
+available AliKit components. Tables and data grids are non-spanned; row/column spans, built-in sorting/filtering, submenus, and cell editing are P1 or application policy. Scroll Area exposes an optional per-region scrollbar thumb role; per-region track/corner overrides are not exposed. A tree-style sidebar with nested sections is a later Sidebar variant. Add a
 component when a real application need demonstrates reusable behavior; keep
 application-specific data and policy in the application, and keep independent
 domain engines outside the UI runtime where practical.

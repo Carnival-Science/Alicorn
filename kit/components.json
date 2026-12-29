@@ -540,8 +540,8 @@
       "accessibility": [
         "Radio_Group/Radio_Button roles",
         "Checked/Selected/Current states",
-        "Press/Focus actions when enabled",
-        "one Tab stop; focus stays on the group",
+        "Press actions for enabled radios; the active radio publishes Focus as the group's single Tab stop",
+        "semantic Focus on an enabled radio moves the roving identity",
         "custom parts preserve semantics and activation parity"
       ],
       "themeRoles": {
@@ -584,7 +584,7 @@
         "Default label is single-line with ellipsis",
         "Option values must be nonzero and unique",
         "Headless tests do not prove a physical screen-reader session",
-        "No Radio_Group testui pattern in this Alicorn revision"
+        "Conformance uses the testui .Radio_Group pattern check in radio_group_parts_test.odin"
       ]
     },
     {
@@ -766,7 +766,7 @@
         "Equal-width segments only",
         "Small, caller-owned item slice; no virtualization",
         "The indicator animates only translation, not width",
-        "No testui segmented pattern in this Alicorn revision",
+        "No testui pattern kind exists for a Tab_List segmented control; explicit drive assertions are used",
         "Headless tests do not prove a physical screen-reader session"
       ],
       "copy": {
@@ -789,7 +789,7 @@
       "package": "alicorn:kit/notices",
       "kind": "component",
       "status": "stable",
-      "purpose": "Runtime toast helpers plus copyable card and stack parts for inline banners.",
+      "purpose": "Runtime toast helpers, the runtime toast-content presentation hook, and copyable card/stack parts for inline banners and application-hosted snackbars.",
       "page": "/components/notices/",
       "source": [
         "notices/notices.odin"
@@ -813,12 +813,12 @@
         "application-hosted card items"
       ],
       "parts": [
-        "runtime toast",
+        "runtime toast queue and overlay",
+        "optional toast content presenter (notice_set_presentation hook)",
         "inline card",
         "stack",
         "action buttons",
-        "close button",
-        "severity icon"
+        "close affordance"
       ],
       "keyboard": [
         "Runtime toasts are nonmodal and take no focus",
@@ -826,10 +826,10 @@
         "Escape is owned by the surrounding dialog/overlay"
       ],
       "accessibility": [
-        "Runtime live-region announcements",
-        "inline cards publish Status or Alert",
-        "title as label, message as value, details as description",
-        "retiring cards disable actions"
+        "Runtime toasts publish polite Status or assertive Alert live regions",
+        "inline cards publish Status/Alert with an explicit semantic_live_region policy",
+        "action and close buttons are ordinary Buttons",
+        "live-region callbacks and monotonic clock are public runtime APIs"
       ],
       "themeRoles": {
         "card_surface_role": "Subtle_Surface (errors use Surface)"
@@ -853,13 +853,18 @@
         "theme_contract_default",
         "theme_contract_check",
         "theme_contract_satisfied",
-        "theme_contract_missing_required"
+        "theme_contract_missing_required",
+        "Presentation_Event",
+        "Presentation_View",
+        "Presentation_Proc",
+        "set_presentation",
+        "now"
       ],
       "limits": [
-        "No second notice queue",
-        "Inline cards do not publish live-region announcements",
-        "Transient notices need a monotonic now_ns",
-        "Custom cards inside the built-in toast overlay are a core gap"
+        "Headless tests do not prove native screen-reader announcements, OS toast placement, or pixels",
+        "Transient notices require monotonic now_ns; use notices.now(rt) or the host clock",
+        "The presentation hook replaces toast card contents only; queue, expiry, action validation, and announcements stay runtime-owned",
+        "Card text is clipped by the runtime layout; keep messages short"
       ],
       "copy": {
         "sources": [
@@ -1070,7 +1075,7 @@
         "Maximum 64 columns",
         "Built-in sorting/filtering/editing are not included",
         "Unrealized virtual rows do not export per-cell values",
-        "No table testui pattern in this Alicorn revision"
+        "Conformance uses the testui .Table pattern check in table_test.odin"
       ],
       "copy": {
         "sources": [
@@ -1141,7 +1146,7 @@
         "row_surface (optional)",
         "check/label/shortcut/detail (optional)",
         "separator",
-        "group_begin/group_end (ad-hoc)",
+        "group_begin/group_end (nested Menu section)",
         "item convenience"
       ],
       "keyboard": [
@@ -1152,10 +1157,10 @@
         "trigger focus restoration"
       ],
       "accessibility": [
-        "Menu group with Menu_Item children",
+        "Menu collection with Menu_Item children at actionable positions",
         "Checked/Disabled/Current states",
         "Select/Focus/Press when enabled",
-        "single-level ad-hoc groups; no Menu collection in this Alicorn revision"
+        "single-level nested Menu groups inside the popup collection"
       ],
       "themeRoles": {
         "panel_surface_role": "Surface",
@@ -1201,8 +1206,8 @@
       ],
       "limits": [
         "Single-level menus; submenus are application-composed from a second State",
-        "Menu collections remain rejected by Alicorn in this Alicorn revision; groups are ad-hoc nested Menu semantics",
-        "Long menus scroll without a composite collection",
+        "Separators are visual-only and do not add an entry to the Menu collection logical count",
+        "Long menus scroll inside the popup Menu collection",
         "Headless tests do not prove a physical screen-reader menu session"
       ]
     },
@@ -1212,7 +1217,7 @@
       "package": "alicorn:kit/data_grid",
       "kind": "component",
       "status": "stable",
-      "purpose": "An interactive dataset grid with one Tab stop, roving cell focus, selection publication, and sort proposals.",
+      "purpose": "An interactive dataset grid with roving cell focus, selection publication, and sort proposals.",
       "page": "/components/data-grid/",
       "source": [
         "data_grid/data_grid.odin"
@@ -1255,10 +1260,10 @@
         "Return/Space activate"
       ],
       "accessibility": [
-        "Table collection with nested Table_Row collections",
+        "Table collection with nested Table_Row collections (v1 carrier for the .Data_Grid pattern)",
         "Table_Column_Header and Table_Cell/Table_Row_Header roles",
         "Selected/Current/Disabled states",
-        "sort direction description and Press action",
+        "enabled cells publish Press and Focus; the active cell owns retained focus",
         "virtual rows published as semantic virtual items"
       ],
       "themeRoles": {
@@ -1298,7 +1303,8 @@
         "Maximum 64 columns",
         "Built-in sorting/filtering/editing are not included",
         "Unrealized virtual rows do not export per-cell values",
-        "No data-grid testui pattern in this Alicorn revision"
+        "Conformance uses the testui .Data_Grid pattern check over a fully realized headerless fixture; headered/virtualized grids keep explicit drive assertions",
+        "Alicorn defines Grid/Grid_Cell but the v1 .Data_Grid pattern still uses the Table role carrier"
       ],
       "copy": {
         "sources": [
@@ -1342,14 +1348,14 @@
         "configured destructive-action focus policy"
       ],
       "parts": [
-        "dialog surface",
+        "dialog surface/panel",
         "title",
         "description",
         "content slot",
         "action row",
         "primary/cancel/custom actions",
         "optional close affordance",
-        "Alert semantic companion"
+        "Alert assertive live-region annotation on the Dialog semantic node"
       ],
       "keyboard": [
         "Escape dismisses Dialog by default and is prevented for Alert_Dialog",
@@ -1359,8 +1365,9 @@
       ],
       "accessibility": [
         "Dialog role with title and description",
-        "Alert_Dialog publishes an assertive Alert companion",
-        "focus stays within the active overlay",
+        "Alert_Dialog annotates the Dialog node as an assertive live region",
+        "ui.initial_focus nominates the configured primary/first-action/panel target",
+        "runtime owns modal focus entry and focus restoration",
         "action buttons use ordinary button semantics"
       ],
       "themeRoles": {
@@ -1393,8 +1400,9 @@
         "alert_semantic_id"
       ],
       "limits": [
-        "Dialog panel uses a themed container because arbitrary-child surface fit-content is unavailable in this Alicorn revision",
-        "The built-in action helper uses a fixed 32 px height",
+        "Dialog panel uses a focusable themed container because the public surface helper has no focusable parameter",
+        "Configured focus to caller-owned content uses the after-frame node lookup",
+        "The built-in action helper uses a fixed 32 px default height",
         "Opening and closing are immediate; no motion contract is provided",
         "Headless tests do not prove native screen-reader announcements or platform modal behavior"
       ],
@@ -1416,7 +1424,7 @@
       "package": "alicorn:kit/scroll_area",
       "kind": "component",
       "status": "stable",
-      "purpose": "Bounded or intrinsic retained scrolling with keyboard navigation, Scroll_View semantics, and scrollbar part geometry.",
+      "purpose": "Bounded or intrinsic retained scrolling with runtime keyboard navigation, Scroll_View semantics, scrollbar role configuration, and scrollbar part geometry.",
       "page": "/components/scroll-area/",
       "source": [
         "scroll_area/scroll_area.odin"
@@ -1440,7 +1448,8 @@
       "parts": [
         "Scroll_View region",
         "runtime-owned track and thumb geometry",
-        "optional frame surface role"
+        "optional frame surface role",
+        "optional per-region scrollbar thumb extension role"
       ],
       "keyboard": [
         "Up/Down move by one logical line",
@@ -1450,11 +1459,13 @@
       ],
       "accessibility": [
         "Scroll_View role with accessible name and description",
-        "One focusable region by default",
-        "No platform screen-reader scrolling claim in this Alicorn revision"
+        "one focusable region owner by default",
+        "runtime publishes scroll geometry and Scroll_Forward/Scroll_Backward paging actions while overflowing",
+        "physical platform scroll adapters remain documented limits"
       ],
       "themeRoles": {
         "frame_surface_role": "Optional namespaced extension role",
+        "scrollbar_thumb_role": "Optional namespaced per-region thumb extension role",
         "track_role": "Scrollbar_Track",
         "thumb_role": "Scrollbar_Thumb",
         "corner_role": "Surface"
@@ -1481,10 +1492,9 @@
       ],
       "limits": [
         "Does not virtualize; use virtual_list_begin or Data Grid for large repeated data",
-        "Horizontal keyboard scrolling is not provided",
-        "Scroll_View semantic scroll actions are unavailable in this Alicorn revision",
-        "Fit-content viewport sizing is component-computed because the pinned runtime does not resolve a Scroll_Region fit height inside a Column",
-        "Scrollbar colors are theme-level rather than per-region overrides"
+        "Component computes the bounded fit-content viewport for fixed Columns; runtime FIT_CONTENT applies inside an explicit fit-content boundary",
+        "Runtime owns Up/Down/Left/Right/Page/Home/End scrolling on the focused Scroll_Region",
+        "Per-region track and corner overrides are not exposed; use the theme recipe or scrollbar_thumb_role"
       ],
       "copy": {
         "sources": [

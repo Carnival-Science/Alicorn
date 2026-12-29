@@ -102,8 +102,8 @@ See [Palette Parts](palette-parts/) for the parts-based result list.
 Calendars, color pickers, split panes, terminals, and rich editors are not
 available components. Tables and data grids are non-spanned; row/column spans,
 built-in sorting/filtering, submenus, and cell editing are application policy
-or future work. A per-node scrollbar style override is not available in the
-current Alicorn API. Add a component when a real application need demonstrates
+or future work. Scroll Area exposes an optional per-region scrollbar thumb role;
+per-region track/corner overrides are not exposed. Add a component when a real application need demonstrates
 reusable behavior; keep application-specific data and policy in the
 application.
 
