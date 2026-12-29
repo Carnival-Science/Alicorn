@@ -124,10 +124,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $arguments = @('-LlvmDir', $env:LLVM_DIR)
-          if ('${{ inputs.memory_hints }}' -eq 'true') { $arguments += '-MemoryHints' }
-          if ('${{ matrix.reproducible }}' -eq 'true') { $arguments += '-Reproducible' }
-          & .\tools\build_wgpu_native.ps1 @arguments
+          $buildArguments = @{ LlvmDir = $env:LLVM_DIR }
+          if ('${{ inputs.memory_hints }}' -eq 'true') { $buildArguments.MemoryHints = $true }
+          if ('${{ matrix.reproducible }}' -eq 'true') { $buildArguments.Reproducible = $true }
+          & .\tools\build_wgpu_native.ps1 @buildArguments
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build distribution on Linux or macOS
