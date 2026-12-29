@@ -1,0 +1,27 @@
+{
+  "name": "alikit-website",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AliKit component catalog — native Alicorn components for Odin.",
+  "scripts": {
+    "predev": "node scripts/sync-manifest.mjs",
+    "prestart": "node scripts/sync-manifest.mjs",
+    "dev": "astro dev",
+    "start": "astro dev",
+    "prebuild": "node scripts/sync-manifest.mjs",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "astro": "astro"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "^0.41.7",
+    "astro": "^7.2.1",
+    "sharp": "^0.35.3"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.10",
+    "typescript": "^6.0.0"
+  }
+}

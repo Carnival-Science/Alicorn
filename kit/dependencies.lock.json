@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "alicorn": {
+    "repository": "https://github.com/Carnival-Science/Alicorn.git",
+    "ref": "master",
+    "revision": "665b3d5b5a4bab4655fca2c9f131544d185720df"
+  },
+  "accesskit_binding": {
+    "repository": "https://github.com/samanshaiza004/odin-accesskit.git",
+    "revision": "119494c05d1867bede38ce43175fd14c7b157efc"
+  }
+}
