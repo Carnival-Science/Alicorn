@@ -5,6 +5,8 @@ package sdl3_host
 import "core:dynlib"
 import "core:fmt"
 import "core:os"
+import "core:strconv"
+import "core:strings"
 import "vendor:sdl3"
 import "vendor:wgpu"
 import alicorn "alicorn:runtime"
@@ -111,6 +113,24 @@ when ALICORN_WEBGPU_TEST_D3D12_REMOVE_DEVICE {
 	}
 
 	@(private)
+	recovery_attempts_failed: int
+
+	// --test-fail-recovery-attempts=N fails the first N adapter requests that
+	// recovery makes, as a driver that is still resetting does.
+	@(private)
+	sdl3_webgpu_run_test_fail_recovery_attempt :: proc() -> bool {
+		for argument in os.args {
+			if !strings.has_prefix(argument, "--test-fail-recovery-attempts=") { continue }
+			count, ok := strconv.parse_int(strings.trim_prefix(argument, "--test-fail-recovery-attempts="))
+			if !ok || recovery_attempts_failed >= count { return false }
+			recovery_attempts_failed += 1
+			fmt.println("[alicorn-webgpu] test injection: failing this recovery attempt's adapter request")
+			return true
+		}
+		return false
+	}
+
+	@(private)
 	sdl3_webgpu_run_test_mark_removal_request :: proc() {
 		device_removal_request_ns = u64(sdl3.GetTicksNS())
 	}
@@ -173,6 +193,9 @@ when ALICORN_WEBGPU_TEST_D3D12_REMOVE_DEVICE {
 
 	@(private)
 	sdl3_webgpu_run_test_report_lifetime :: proc(_: ^SDL3_WebGPU_Run_State, _: ^SDL3_WebGPU_Application, _: string) {}
+
+	@(private)
+	sdl3_webgpu_run_test_fail_recovery_attempt :: proc() -> bool { return false }
 
 	@(private)
 	sdl3_webgpu_run_test_mark_removal_request :: proc() {}
