@@ -333,15 +333,51 @@ part of a production build: Alicorn references it only through the
 
 `wgpu-native-v29.0.1.1-memory-hints.patch` (upstream
 [#619](https://github.com/gfx-rs/wgpu-native/pull/619)) is not part of that
-sequence. No supported build applies it; the
+sequence. Its pin is
+`EE666A1AA04BFC32D9D640A1ECFD95DC06546686DF8117F6F78289E4A88EE5F7`; the
 [memory hints record](../docs/research/issue-292-wgpu-memory-hints.md) has its
-pin and build recipe.
+build recipe. `tools/build_wgpu_native.ps1 -MemoryHints` /
+`tools/build_wgpu_native.sh --memory-hints` may apply it after `#650` for an
+optional distribution build; it remains off by default.
 
 Upstream [#650](https://github.com/gfx-rs/wgpu-native/pull/650), unmerged on
 2026-12-29, replaces the callback and routing patches and does not combine with
 them. With it Alicorn recovers from ten D3D12 removals in one process; with the two
 patches it aborts at the second. See the
-[device-loss record](../docs/research/issue-337-device-loss.md).
+[device-loss record](../docs/research/issue-337-device-loss.md). The minimal
+patch pin is
+`dependencies/patches/wgpu-native-v29.0.1.1-upstream-650.patch`, SHA-256
+`F35A15407FB7CBE8AA405E536DAE3AE1EFE7C0411BC51DEF742BEB76BDF18CA2`: the
+functional commit `f80985b` (`src/lib.rs`) only. PR head `f5a76d8` also carries
+the changelog and sits on newer-master commits, including OpenHarmony API types
+absent from `v29.0.1.1`, so taking the whole PR branch file does not compile on
+this pin.
+
+## Alicorn-built wgpu-native distribution (prototype)
+
+The Windows-feasible, three-platform CI recipe builds the official
+`v29.0.1.1` source plus the `#650` patch (optionally `#619`), pinned Rust
+`1.91.1`, and real bindgen with FFI headers. The generated package carries the
+libraries, headers, root licenses, all 135 crate notices and `SHA256SUMS.txt`,
+and is validated on a real GPU by `tools/validate_wgpu_distribution.ps1`
+(10-loss device loop, descriptor stress, memory probe). See the
+[distribution record](../docs/research/issue-292-wgpu-distribution-2026-12-29.md)
+for the measured results, maintenance-cost decision and the fallback contract:
+
+- official release is preferred as soon as it contains `#650` (and `#619` when
+  the host adopts memory hints) and matches Odin's bindings;
+- otherwise the bootstrap/build contract fetches the hash-pinned Alicorn release
+  archive, verifies its archive and binary SHA-256, stages it with the same
+  vendor-library install pattern, and includes the package notices in
+  `--print-config` and packaging;
+- after an official capable release passes the same regression, flip the pin to
+  official and remove the overlay download route. The overlay is temporary, not
+  a permanent fork.
+
+A Windows build from the prototype package (`3F6FC4B466CC361E5511A1E76469BC7CF5993F84A37D2C8C9212F0474C886B41`)
+passes the 10-loss D3D12/Vulkan loop, descriptor stress and memory probes; CI
+builds the same package on Windows, Linux and macOS. The current
+`v29.0.1.1` official DLL remains the default until the release gate is wired.
 
 ## Reproducible local checks
 

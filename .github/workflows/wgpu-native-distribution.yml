@@ -1,0 +1,172 @@
+name: wgpu-native distribution
+
+on:
+  workflow_dispatch:
+    inputs:
+      memory_hints:
+        description: Include upstream #619 memory hints alongside #650
+        type: boolean
+        default: false
+  push:
+    branches:
+      - master
+      - research/issue-292-wgpu-distribution
+    paths:
+      - '.github/workflows/wgpu-native-distribution.yml'
+      - 'dependencies/patches/wgpu-native-v29.0.1.1-upstream-650.patch'
+      - 'dependencies/patches/wgpu-native-v29.0.1.1-memory-hints.patch'
+      - 'dependencies/wgpu-native/rust-toolchain.toml'
+      - 'tools/build_wgpu_native.ps1'
+      - 'tools/build_wgpu_native.sh'
+      - 'tools/wgpu_native_notices.py'
+      - 'tools/wgpu_native_package.py'
+  pull_request:
+    paths:
+      - '.github/workflows/wgpu-native-distribution.yml'
+      - 'dependencies/patches/wgpu-native-v29.0.1.1-upstream-650.patch'
+      - 'dependencies/patches/wgpu-native-v29.0.1.1-memory-hints.patch'
+      - 'dependencies/wgpu-native/rust-toolchain.toml'
+      - 'tools/build_wgpu_native.ps1'
+      - 'tools/build_wgpu_native.sh'
+      - 'tools/wgpu_native_notices.py'
+      - 'tools/wgpu_native_package.py'
+
+permissions:
+  contents: read
+
+env:
+  WGPU_UPSTREAM_TAG: v29.0.1.1
+  LLVM_URL: https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/clang+llvm-23.1.5-x86_64-pc-windows-msvc.tar.zst
+  LLVM_SHA256: B2BE33385DDC86E83511417A060DE927AE8B09D1F3017CC3CDCE5C73CD5029D7
+
+jobs:
+  build:
+    name: ${{ matrix.platform }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x86_64
+            runner: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            archive: wgpu-native-alicorn-v29.0.1.1-windows-x86_64
+            reproducible: true
+          - platform: linux-x86_64
+            runner: ubuntu-latest
+            rust_target: x86_64-unknown-linux-gnu
+            archive: wgpu-native-alicorn-v29.0.1.1-linux-x86_64
+            reproducible: false
+          - platform: macos-aarch64
+            runner: macos-latest
+            rust_target: aarch64-apple-darwin
+            archive: wgpu-native-alicorn-v29.0.1.1-macos-aarch64
+            reproducible: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.91.1 --profile minimal --target "${{ matrix.rust_target }}"
+          rustc +1.91.1 --version
+
+      - name: Install Linux libclang
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y llvm-dev libclang-dev clang
+          libdir=$(llvm-config --libdir 2>/dev/null || true)
+          if [ -z "$libdir" ] || [ ! -e "$libdir/libclang.so" ]; then
+            library=$(find /usr/lib -name libclang.so -print -quit)
+            [ -n "$library" ] || { echo 'libclang.so not found after apt install' >&2; exit 1; }
+            libdir=$(dirname "$library")
+          fi
+          echo "LIBCLANG_PATH=$libdir" >> "$GITHUB_ENV"
+          echo "libclang: $libdir"
+
+      - name: Install macOS libclang
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install llvm
+          llvm_prefix=$(brew --prefix llvm)
+          echo "LIBCLANG_PATH=$llvm_prefix/lib" >> "$GITHUB_ENV"
+          echo "libclang: $llvm_prefix/lib"
+          ls "$llvm_prefix/lib"/libclang*.dylib
+
+      - name: Install pinned Windows LLVM 23.1.5 libclang
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          llvm_root="$RUNNER_TEMP/llvm-23.1.5"
+          mkdir -p "$llvm_root"
+          archive="$RUNNER_TEMP/llvm-23.1.5.tar.zst"
+          curl --fail --location --silent --show-error --retry 3 "$LLVM_URL" -o "$archive"
+          echo "$LLVM_SHA256 *$archive" | sha256sum -c -
+          zstd -d -f --long=31 "$archive" -o "$RUNNER_TEMP/llvm-23.1.5.tar"
+          posix_tmp=$(cygpath -u "$RUNNER_TEMP")
+          posix_llvm_root=$(cygpath -u "$llvm_root")
+          tar -xf "$posix_tmp/llvm-23.1.5.tar" -C "$posix_llvm_root" \
+            'clang+llvm-23.1.5-x86_64-pc-windows-msvc/bin/libclang.dll' \
+            'clang+llvm-23.1.5-x86_64-pc-windows-msvc/lib/clang/23/include'
+          rm -f "$posix_tmp/llvm-23.1.5.tar" "$posix_tmp/llvm-23.1.5.tar.zst"
+          echo "LLVM_DIR=$llvm_root/clang+llvm-23.1.5-x86_64-pc-windows-msvc" >> "$GITHUB_ENV"
+          ls "$posix_llvm_root/clang+llvm-23.1.5-x86_64-pc-windows-msvc/bin/libclang.dll"
+
+      - name: Build distribution on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $buildArguments = @{ LlvmDir = $env:LLVM_DIR }
+          if ('${{ inputs.memory_hints }}' -eq 'true') { $buildArguments.MemoryHints = $true }
+          if ('${{ matrix.reproducible }}' -eq 'true') { $buildArguments.Reproducible = $true }
+          & .\tools\build_wgpu_native.ps1 @buildArguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build distribution on Linux or macOS
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          arguments=(--target "${{ matrix.rust_target }}")
+          if [ '${{ inputs.memory_hints }}' = 'true' ]; then arguments+=(--memory-hints); fi
+          if [ '${{ matrix.reproducible }}' = 'true' ]; then arguments+=(--reproducible); fi
+          sh tools/build_wgpu_native.sh "${arguments[@]}"
+
+      - name: Archive distribution (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $archive = "out/${{ matrix.archive }}.zip"
+          Compress-Archive -Path 'out\wgpu-native-dist\package\*' -DestinationPath $archive -Force
+          $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $(Split-Path -Leaf $archive)" | Set-Content -LiteralPath 'out\wgpu-native-dist\SHA256SUMS.txt' -Encoding ascii
+          Get-Content 'out\wgpu-native-dist\package\SHA256SUMS.txt' | Select-Object -First 3
+
+      - name: Archive distribution (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="out/${{ matrix.archive }}.zip"
+          (cd out/wgpu-native-dist/package && zip -qr "../../../$archive" .)
+          (cd out && sha256sum "$(basename "$archive")" > wgpu-native-dist/SHA256SUMS.txt)
+          cat out/wgpu-native-dist/SHA256SUMS.txt
+
+      - name: Upload distribution package
+        uses: actions/upload-artifact@v4
+        with:
+          name: wgpu-native-dist-${{ matrix.platform }}
+          path: |
+            out/wgpu-native-dist/package/**
+            out/${{ matrix.archive }}.zip
+            out/wgpu-native-dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
