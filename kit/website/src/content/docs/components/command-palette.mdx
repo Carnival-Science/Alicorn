@@ -192,8 +192,6 @@ covers:
 - open/close, query reset failures, match-buffer allocation failures, and status reporting;
 - pointer, keyboard, and semantic activation producing the same stable-ID event;
 - focus capture and restoration, modal containment, and Escape dismissal;
-- the `.Modal_Dialog` pattern check with a positive run and a negative control that fails at a
-  named step;
 - idle return after the palette closes.
 
 `command_palette/visual_output_test.odin` exercises the reference shell at all
@@ -239,9 +237,7 @@ frame.
 
 ## Compatibility
 
-<div class="pin-note"><strong>Pin:</strong> built and tested against Alicorn
-<code>665b3d5b5a4bab4655fca2c9f131544d185720df</code>. AliKit is source-level; see
-<a href="../../compatibility/">Compatibility and pinning</a> before updating the pair.</div>
+This component ships in the same Alicorn checkout under `kit/` and resolves through the one `alicorn` collection. See [Compatibility and component maturity](../../compatibility/) for the unified distribution and source-copy policy.
 
 ## Source map
 

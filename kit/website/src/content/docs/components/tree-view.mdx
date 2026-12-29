@@ -151,7 +151,7 @@ odin test kit/tree_view -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn
 ./out/tree_view_example.exe --smoke
 ```
 
-No `testui` tree pattern fits in this Alicorn revision. The suite uses explicit semantic and drive
+No `testui` tree pattern kind exists. The suite uses explicit semantic and drive
 assertions instead of claiming `.Roving_List` (which requires a `List_Box` container).
 
 ## API reference
@@ -178,9 +178,7 @@ assertions instead of claiming `.Roving_List` (which requires a `List_Box` conta
 
 ## Compatibility
 
-<div class="pin-note"><strong>Pin:</strong> built and tested against Alicorn
-<code>3c9ccb9df5478008efe66082ef9d0a47b9ae98d6</code>. See
-<a href="../../compatibility/">Compatibility and pinning</a>.</div>
+This component ships in the same Alicorn checkout under `kit/` and resolves through the one `alicorn` collection. See [Compatibility and component maturity](../../compatibility/) for the unified distribution and source-copy policy.
 
 ## Source map
 

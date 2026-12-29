@@ -368,8 +368,9 @@ presentation.
 caller-filtered behavior, disabled skipping, selection reconciliation,
 open/close, query reset failures, match-buffer allocation failures, pointer and
 keyboard activation, focus restoration, modal containment, Escape dismissal,
-the `.Modal_Dialog` pattern check, IME composition yield, semantic query-value
-adoption, and idle return.
+IME composition yield, semantic query-value adoption, and idle return. The
+modal path uses explicit drive assertions; the `.Modal_Dialog` pattern check
+is used by Dialog and Icon Picker in this catalog.
 
 `command_palette/command_palette_parts_test.odin` composes `input`, the result
 parts, and `group_begin` directly and verifies the `List_Box` logical count,

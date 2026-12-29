@@ -9,7 +9,8 @@ import ReferencePreview from '../../../components/ReferencePreview.astro';
 <code>alicorn:kit/notices</code> is a presentation layer over Alicorn's notice runtime. It adds
 notice construction, action/deadline helpers, and copyable card/stack parts for inline banners.
 Real toasts stay on Alicorn's built-in overlay, which owns stable-ID deduplication, bounded
-capacity, live-region announcements, and one-shot expiry.
+capacity, live-region announcements, and one-shot expiry. `set_presentation` exposes the runtime's
+toast-content hook, and `now` reads the host monotonic timestamp.
 </div>
 
 ## Runnable example
@@ -59,7 +60,10 @@ _ = notices.post(rt, notices.toast(
 	"Couldn't refresh folder",
 	"The folder's contents may be out of date.",
 	.Warning, .Persistent,
-), now_ns)
+), notices.now(rt))
+
+// Optionally replace only the built-in toast card contents:
+_ = notices.set_presentation(rt, rawptr(&presenter_state), presenter_proc)
 
 // During an application frame, drain one runtime action:
 if event, found := notices.take_action(rt); found {
@@ -117,10 +121,13 @@ Reduced motion uses `.Snap`. The card never owns a timer.
   as value, and details as description. Action and close buttons are ordinary Buttons.
 - `Escape` is not claimed by a card. The surrounding dialog/overlay owns dismissal policy.
 - A retiring card disables its action buttons and is not a new focus target.
-- Not claimed: a custom card inside Alicorn's built-in toast overlay, live announcements from
-  inline cards, or an application-defined queue policy. At this Alicorn revision the toast
-  card is runtime-owned and there is no public live-region annotation for a custom surface; these
-  are recorded as core gaps, not worked around.
+- Inline cards publish `Status` (polite) or `Alert` (assertive) with an explicit
+  `semantic_live_region` annotation, so their title/message are announced without moving focus.
+- `set_presentation(rt, state, callback)` installs the runtime's `Notice_Presentation_Proc` hook
+  for replacing only each toast card's contents; passing nil restores the built-in card. The
+  runtime still owns placement, expiry, action validation, and live-region announcements.
+- Not claimed: an application-defined queue policy. The toast card contents are replaceable, but
+  the queue/overlay lifecycle remains runtime-owned.
 
 ## Conformance tests
 
@@ -132,6 +139,8 @@ Reduced motion uses `.Snap`. The card never owns a timer.
 - inline card Status semantics, value/description, `Action_ID` delivery, and the retire path
   reaching `Retire_Settled`;
 - `toast` defaults and the card theme contract;
+- the runtime notice presentation hook (`set_presentation`), public runtime clock (`now`), and
+  inline-card live-region annotation;
 - idle return after the retire motion settles.
 
 ```powershell
@@ -151,6 +160,9 @@ inline cards use explicit assertions. There is no negative pattern fixture to ru
 | `dismiss` / `dismiss_handle` | Dismiss by stable ID or handle. |
 | `take_action` | Drain one runtime action event. |
 | `next_deadline` / `advance` | Deadline sampling and advancement pass-throughs. |
+| `now` | Host monotonic timestamp exposed by `runtime_monotonic_now_ns`. |
+| `set_presentation` | Install/restore the runtime `Notice_Presentation_Proc` toast-content hook. |
+| `Presentation_Event`, `Presentation_View`, `Presentation_Proc` | Aliases of the public runtime presentation-hook types. |
 | `Item` | Application-owned inline card: key, title, message, details, severity, actions, retiring. |
 | `Options` | Card layout and close/action opt-outs. |
 | `Recipe` | Optional `card_surface_role`. |
@@ -164,15 +176,13 @@ inline cards use explicit assertions. There is no negative pattern fixture to ru
 - Headless tests do not prove a native screen-reader announcement, OS toast placement, or pixels.
 - Transient notices require a monotonic `now_ns` in the host's clock domain. Persistent notices
   need no deadline sample; the example posts them from `on_after_frame`.
-- Inline cards do not publish live-region announcements; use runtime toasts when announcement is
-  required.
 - Card text is clipped by the runtime layout; keep messages short.
+- The presentation hook replaces toast contents only; action IDs are still validated against
+  that notice's bounded action list.
 
 ## Compatibility
 
-<div class="pin-note"><strong>Pin:</strong> built and tested against Alicorn
-<code>3c9ccb9df5478008efe66082ef9d0a47b9ae98d6</code>. See
-<a href="../../compatibility/">Compatibility and pinning</a>.</div>
+This component ships in the same Alicorn checkout under `kit/` and resolves through the one `alicorn` collection. See [Compatibility and component maturity](../../compatibility/) for the unified distribution and source-copy policy.
 
 ## Source map
 

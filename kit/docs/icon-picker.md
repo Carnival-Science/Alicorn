@@ -286,7 +286,7 @@ dismissal, nested overlays, and focus restoration; see
 [`examples/icon_picker_composition/main.odin`](../examples/icon_picker_composition/main.odin).
 The modal pattern check in `icon_picker_test.odin` verifies pointer opening,
 focus inside, traversal wrap, containment, Escape, and focus restoration against
-pinned `alicorn:testui`.
+`alicorn:testui` in this checkout.
 
 ## API reference
 

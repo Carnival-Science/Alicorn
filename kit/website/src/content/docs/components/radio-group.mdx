@@ -35,7 +35,7 @@ The [complete Odin example](https://github.com/Carnival-Science/Alicorn/blob/mas
 `selected_value` is an input. `State` contains only ephemeral interaction state: the active roving
 identity, a focus request, and one pending proposal.
 
-## Installation
+### Installation
 
 Import the package through the same Alicorn collection as the UI:
 
@@ -92,10 +92,10 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 ```
 
 No init or destroy is required; the component allocates nothing. Call
-`radio.request_focus(&state)` when an application interaction should move focus to the group's
-single Tab stop.
+`radio.request_focus(&state)` when an application interaction should move focus to the active
+radio, the group's single Tab stop.
 
-## Compose the parts
+### Compose the parts
 
 `radio_group` is a convenience wrapper over the public parts. The same group can be
 composed directly; the parts own the Button owner, `Radio_Button` semantics, roving focus, checked
@@ -182,14 +182,15 @@ must be immediately readable.
   `Press`/`Focus`.
 - The group publishes `Radio_Group`, its accessible name, logical option count, `selected_id`, and
   `current_id`. Options publish `Radio_Button`, label, `Checked` + `Selected` when selected,
-  `Current` when active, and `Press` + `Focus` when enabled.
-- Focus stays on the group while the active item changes; focus does not follow the pointer into
-  an option.
+  `Current` when active, and `Press` when enabled; the active radio also publishes `Focus` as the
+  group's single Tab stop.
+- Focus stays on the active radio owner while the active item changes; semantic `Focus` on any
+  enabled radio can move the roving identity when the runtime accepts the request.
 - Not claimed: multiple selection, a Checkbox contract, type-ahead, or a popup.
 
 ## Conformance tests
 
-`radio_group/radio_group_test.odin` drives the package through `alicorn:testui`:
+`radio_group/radio_group_test.odin` and `radio_group/radio_group_parts_test.odin` drive the package through `alicorn:testui`:
 
 - semantic roles, parenting, positions, `Checked`/`Selected`/`Current`, and action presence;
 - roving Up/Down/Home/End with disabled skipping and wrap;
@@ -205,10 +206,10 @@ odin test kit/radio_group -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alico
 ./out/radio_group_example.exe --smoke
 ```
 
-There is no `testui` pattern kind for a radio group in this Alicorn revision. `.Roving_List`
-requires a `List_Box` container, while a radio group must publish `Radio_Group`. A
-`.Radio_Group` pattern is a candidate Alicorn addition; explicit drive assertions are used
-instead of claiming a pattern that does not exist.
+The parts test suite runs `testui.pattern_check` with the `.Radio_Group` kind, covering
+at-most-one `Checked` radio, `selected_id` agreement, disabled non-focusability, roving arrows with
+disabled skipping and wrap, and Space/Return/pointer/semantic-Press activation parity. Explicit
+drive assertions cover the wrapper, `Activate` mode, orientation changes, and reorder identity.
 
 ## API reference
 
@@ -226,7 +227,7 @@ instead of claiming a pattern that does not exist.
 | `item_end` / `group_end` | Close the item and group; `group_end` returns the proposal. |
 | `Event` / `Event_Kind` | One-shot `Selection_Proposed` carrying `value`. |
 | `radio_group` | Convenience wrapper built from the parts. |
-| `request_focus` | Focus the group's Tab stop after layout. |
+| `request_focus` | Focus the active radio (the group's Tab stop) after layout. |
 | `recipe_default`, `style_default` | Core-role defaults. |
 | `theme_contract_default`, `theme_contract_check`, `theme_contract_satisfied`, `theme_contract_missing_required` | Setup-time validation. |
 | `group_semantic_id`, `option_semantic_id` | Stable semantic identities. |
@@ -235,17 +236,17 @@ instead of claiming a pattern that does not exist.
 
 - The component expects a small, caller-owned option slice; it does not virtualize. Use a Select
   for long lists.
-- Label text is single-line with ellipsis overflow. Provide a short label; in this Alicorn revision
-  a narrower fit-content row can elide more aggressively than the requested item width.
+- Label text is single-line with ellipsis overflow. Provide a short label; a narrow
+  fit-content row can still elide more aggressively than the requested item width.
 - `State.active_key` is presentation state; do not persist it as the application's selection.
+- The active radio owner is the retained focus target; enabled non-active radios remain activatable
+  through pointer and semantic `Press`.
 - Headless tests do not prove a physical screen-reader session, OS high-contrast rendering, or
   pixels.
 
 ## Compatibility
 
-<div class="pin-note"><strong>Pin:</strong> built and tested against Alicorn
-<code>3c9ccb9df5478008efe66082ef9d0a47b9ae98d6</code>. See
-<a href="../../compatibility/">Compatibility and pinning</a>.</div>
+This component ships in the same Alicorn checkout under `kit/` and resolves through the one `alicorn` collection. See [Compatibility and component maturity](../../compatibility/) for the unified distribution and source-copy policy.
 
 ## Source map
 

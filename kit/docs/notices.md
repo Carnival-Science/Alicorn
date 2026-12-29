@@ -4,7 +4,8 @@
 notice construction, action/deadline helpers, and copyable card/stack parts for
 inline banners or an application-owned snackbar region. Real toasts stay on
 Alicorn's built-in overlay, which owns stable-ID deduplication, bounded
-capacity, live-region announcements, and one-shot expiry.
+capacity, live-region announcements, and one-shot expiry. `set_presentation`
+exposes the runtime toast-content hook and `now` reads the host monotonic clock.
 
 ## Responsibility split
 
@@ -38,7 +39,10 @@ _ = notices.post(rt, notices.toast(
 	"Couldn't refresh folder",
 	"The folder's contents may be out of date.",
 	.Warning, .Persistent,
-), now_ns)
+), notices.now(rt))
+
+// Optionally replace only the built-in toast card contents:
+_ = notices.set_presentation(rt, rawptr(&presenter_state), presenter_proc)
 
 // During an application frame, drain one runtime action:
 if event, found := notices.take_action(rt); found {
@@ -99,11 +103,13 @@ uses `.Snap`. The card never owns a timer.
 - `Escape` is not claimed by a card. The surrounding dialog/overlay owns
   dismissal policy.
 - A retiring card disables its action buttons and is not a new focus target.
-- Not claimed: a custom card inside Alicorn's built-in toast overlay, live
-  announcements from inline cards, or an application-defined queue policy. At
-  the current Alicorn runtime the toast card is runtime-owned and there is no
-  public live-region annotation for a custom surface; these are recorded as core
-  gaps, not worked around.
+- Inline cards publish an explicit live-region policy: `Status` is polite and
+  `Alert` is assertive with atomic announcements.
+- `set_presentation(rt, state, callback)` installs the runtime's
+  `Notice_Presentation_Proc` hook for replacing only each toast card's contents;
+  passing nil restores the built-in card. Placement, expiry, action validation,
+  and live-region announcements stay with the runtime.
+- Not claimed: an application-defined queue policy.
 
 ## Conformance tests
 
@@ -115,6 +121,8 @@ uses `.Snap`. The card never owns a timer.
 - inline card Status semantics, value/description, Action_ID delivery, and the
   retire path reaching `Retire_Settled`;
 - `toast` defaults and the card theme contract;
+- the `set_presentation` hook (dismissing through the runtime) and `now` public
+  runtime clock query;
 - idle return after the retire motion settles.
 
 No `testui` pattern kind fits a notice card. Runtime toasts use the runtime's
@@ -129,9 +137,9 @@ pattern fixture to run.
   Persistent/action-bearing notices need no deadline sample. The example posts
   persistent notices from `on_after_frame`, where the host does not expose a
   clock.
-- Inline cards do not publish live-region announcements; use runtime toasts when
-  announcement is required.
 - Card text is clipped by the runtime layout; keep messages short.
+- The presentation hook replaces toast contents only; action IDs are still
+  validated against that notice's bounded action list.
 
 ## Source map
 
@@ -139,4 +147,4 @@ pattern fixture to run.
 - [Tests](../notices/notices_test.odin)
 - [Example](../examples/notices/main.odin)
 - [Theme JSON](../examples/notices/theme.json)
-- [Core gap record](research/issue-004-v03-components.md)
+- [Notices design record](research/issue-004-v03-components.md)
