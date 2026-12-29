@@ -1458,6 +1458,39 @@ application-owned order. The
 `gallery_reorder_list` and `gallery_drag` implementation. `Semantic_ID` is also used by Alicorn's backend-neutral
 semantic model; it is not a native screen-reader accessibility interface.
 
+## Draw something of your own
+
+Start with `ui.canvas`. Describe the drawing where you describe controls, from the
+data you have now. There is nothing to invalidate, cache or resize:
+
+```odin
+level_meter :: proc(ctx: ^ui.UI, levels: []f32, color: ui.Color) {
+	if c := ui.canvas(ctx, "levels", height=80); c.open {
+		ui.canvas_inset_push(&c, 4, 4)
+		for level, i in levels {
+			x := (f32(i)+0.5)/f32(len(levels))
+			ui.line(&c, {x, 1}, {x, 1-level}, color, 3)
+		}
+		ui.canvas_inset_pop(&c)
+	}
+}
+```
+
+Positions run from 0 to 1 across the canvas, y downward; thickness is in logical
+units. Three habits keep it simple:
+
+- Use `ui.canvas_waveform` for audio, at any file length. It picks what the width can
+  show.
+- Put what moves on its own canvas over what does not, in one `grid` cell. A playhead
+  then leaves a large waveform alone.
+- Pair the canvas with the control that owns the interaction, such as a slider. A
+  canvas takes no input and says nothing to a screen reader.
+
+Use `ui.geometry_surface` when data changes without a description, such as a meter fed
+by an audio thread. `ui.canvas` is experimental; see its
+[limits](reference.md#described-drawing-experimental) and the
+[equalizer](../examples/23_equalizer/README.md).
+
 ## Place labels at surface-local coordinates
 
 Rulers, meters, timelines, and similar visualizations often need labels at

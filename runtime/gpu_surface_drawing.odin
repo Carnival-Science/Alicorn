@@ -69,6 +69,8 @@ GPU_Surface_Drawing :: struct {
 	order:         [dynamic]GPU_Surface_Drawing_Order,
 	triangles:     [dynamic]GPU_Surface_Filled_Triangle,
 	width, height: f32, // the size the geometry was built for
+	// What the budget left out, or zero dropped primitives.
+	requested_vertices, dropped, first_dropped: int,
 	resolved:      bool,
 }
 
@@ -78,6 +80,8 @@ GPU_Surface_Pending_Drawing :: struct {
 	first_command, command_count: int,
 	first_clip, clip_count: int,
 	first_peak, peak_count: int,
+	// Every waveform so far has the peaks this canvas retains, so none was copied.
+	peaks_retained: bool,
 }
 
 @(private)
@@ -172,7 +176,7 @@ gpu_surface_drawing_begin :: proc(ui: ^UI, node: Node_ID) -> bool {
 		return false
 	}
 	r.open = true
-	append(&r.pending, GPU_Surface_Pending_Drawing{node=node, first_command=len(r.commands), first_clip=len(r.clips), first_peak=len(r.peaks)})
+	append(&r.pending, GPU_Surface_Pending_Drawing{node=node, first_command=len(r.commands), first_clip=len(r.clips), first_peak=len(r.peaks), peaks_retained=true})
 	append(&r.transforms, GPU_Surface_Drawing_Transform{scale={at={1, 1}}})
 	return true
 }
@@ -186,7 +190,6 @@ gpu_surface_drawing_end :: proc(ui: ^UI) {
 	last := &r.pending[len(r.pending)-1]
 	last.command_count = len(r.commands)-last.first_command
 	last.clip_count = len(r.clips)-last.first_clip
-	last.peak_count = len(r.peaks)-last.first_peak
 	clear(&r.open_clips)
 	clear(&r.transforms)
 	r.open = false
@@ -309,7 +312,23 @@ gpu_surface_drawing_waveform :: proc(
 	if drawing_record(ui, r, {
 		kind=.Waveform, a=drawing_place(r, {0, 0}), b=drawing_place(r, {1, 1}), size=thickness, color=color,
 		range_start=range_start, range_span=range_span, peak_count=i32(len(peaks)),
-	}) { append(&r.peaks, ..peaks) }
+	}) { drawing_record_peaks(ui.runtime, r, peaks) }
+}
+
+// Peaks can be large and are nearly always the ones already retained. Comparing
+// them where they are saves copying them on every description.
+@(private="file")
+drawing_record_peaks :: proc(rt: ^Runtime, r: ^GPU_Surface_Drawing_Recorder, peaks: [][2]i16) {
+	last := &r.pending[len(r.pending)-1]
+	from, to := last.peak_count, last.peak_count+len(peaks)
+	last.peak_count = to
+	if last.peaks_retained {
+		drawing, exists := rt.gpu_surface_drawings[last.node]
+		if exists && to <= len(drawing.peaks) && slice.equal(drawing.peaks[from:to], peaks) { return }
+		last.peaks_retained = false
+		if from > 0 { append(&r.peaks, ..drawing.peaks[:from]) }
+	}
+	append(&r.peaks, ..peaks)
 }
 
 // drawing_equal compares bytes first: nearly every description repeats its
@@ -331,10 +350,17 @@ gpu_surface_drawings_commit :: proc(rt: ^Runtime) {
 		if !found || node == nil || !node.active || node.kind != .Custom_Surface || node.surface_kind != .Drawing { continue }
 		commands := r.commands[entry.first_command:][:entry.command_count]
 		clips := r.clips[entry.first_clip:][:entry.clip_count]
-		peaks := r.peaks[entry.first_peak:][:entry.peak_count]
 		drawing, exists := rt.gpu_surface_drawings[entry.node]
+		peaks: [][2]i16
+		if !entry.peaks_retained {
+			peaks = r.peaks[entry.first_peak:][:entry.peak_count]
+		} else if entry.peak_count > 0 {
+			// Two canvases with one identity, already reported, can leave neither.
+			if !exists || entry.peak_count > len(drawing.peaks) { continue }
+			peaks = drawing.peaks[:entry.peak_count]
+		}
 		if exists && drawing_equal(drawing.commands[:], commands) && slice.equal(drawing.clips[:], clips) &&
-		   slice.equal(drawing.peaks[:], peaks) { continue }
+		   len(drawing.peaks) == len(peaks) && (entry.peaks_retained || slice.equal(drawing.peaks[:], peaks)) { continue }
 		if exists && rt.stale_probe != nil { drawing_note_stale(rt, node, drawing, commands, clips, peaks) }
 		if !exists {
 			drawing = new(GPU_Surface_Drawing, rt.persistent_allocator)
@@ -349,8 +375,12 @@ gpu_surface_drawings_commit :: proc(rt: ^Runtime) {
 		append(&drawing.commands, ..commands)
 		clear(&drawing.clips)
 		append(&drawing.clips, ..clips)
-		clear(&drawing.peaks)
-		append(&drawing.peaks, ..peaks)
+		if entry.peaks_retained {
+			resize(&drawing.peaks, entry.peak_count)
+		} else {
+			clear(&drawing.peaks)
+			append(&drawing.peaks, ..peaks)
+		}
 		drawing.resolved = false
 	}
 	gpu_surface_drawing_recorder_reset(rt)
@@ -421,28 +451,45 @@ drawing_describe :: proc(c: GPU_Surface_Drawing_Command, clips: []GPU_Surface_Dr
 
 // gpu_surface_drawings_resolve builds geometry for drawings whose commands or
 // laid-out size changed. It runs after layout and before paint, in described and
-// in retained-only frames, so no size is ever one frame behind.
+// in retained-only frames, so no size is ever one frame behind. A description
+// reports an incomplete drawing again, as it would any other authoring error.
 @(private)
-gpu_surface_drawings_resolve :: proc(rt: ^Runtime) {
+gpu_surface_drawings_resolve :: proc(rt: ^Runtime, described: bool) {
 	for id, drawing in rt.gpu_surface_drawings {
 		node, found := rt.nodes[id]
 		if !found || node == nil || !node.active { continue }
 		w, h := node.bounds.w, node.bounds.h
-		if drawing.resolved && drawing.width == w && drawing.height == h { continue }
+		if drawing.resolved && drawing.width == w && drawing.height == h {
+			if described { drawing_report_dropped(rt, node, drawing) }
+			continue
+		}
 		revision, ok := gpu_surface_next_payload_revision(node.surface_payload_revision)
 		if !ok { continue }
 		drawing_build(rt, node, drawing, w, h)
 		drawing.width, drawing.height, drawing.resolved = w, h, true
 		gpu_surface_note_payload_commit(rt, id, revision, "described drawing changed", true)
+		drawing_report_dropped(rt, node, drawing)
 	}
+}
+
+@(private="file")
+drawing_report_dropped :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing) {
+	if drawing.dropped == 0 { return }
+	append_diagnostic(rt, fmt.tprintf(
+		"canvas %q at %s:%d is incomplete: it needs %d vertices and one canvas can hold %d.\n" +
+		"Dropped primitives: %d, starting in command %d: %s.\n" +
+		"Suggestion: draw only what is visible, use one waveform instead of many lines, or split the drawing across sibling canvases.",
+		node.label, node.site.file, node.site.line, drawing.requested_vertices, GPU_SURFACE_DRAWING_MAX_VERTICES,
+		drawing.dropped, drawing.first_dropped,
+		drawing_describe(drawing.commands[drawing.first_dropped], drawing.clips[:])))
 }
 
 @(private="file")
 Drawing_Builder :: struct {
 	node:     ^Node,
 	drawing:  ^GPU_Surface_Drawing,
-	vertices: int,
-	full:     bool,
+	vertices: int, // kept
+	command:  int, // being built
 }
 
 @(private="file")
@@ -455,7 +502,9 @@ drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, 
 	if w <= 0 || h <= 0 { return }
 	b := Drawing_Builder{node=node, drawing=drawing}
 	peak := 0
-	for c in drawing.commands {
+	drawing.requested_vertices, drawing.dropped = 0, 0
+	for c, index in drawing.commands {
+		b.command = index
 		a, z := drawing_resolve(c.a, w, h), drawing_resolve(c.b, w, h)
 		clipped := c.clip != 0
 		clip := Rect{0, 0, w, h}
@@ -479,10 +528,7 @@ drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, 
 			peak += int(c.peak_count)
 		}
 	}
-	if b.full {
-		rt.stats.surface_geometry_overflow_rejections += 1
-		record_trace_literal(rt, .Invalidation, node.id, "canvas exceeded GPU_SURFACE_MAX_VERTICES; later commands were not drawn")
-	}
+	if drawing.dropped > 0 { rt.stats.surface_geometry_overflow_rejections += 1 }
 }
 
 @(private="file")
@@ -499,7 +545,12 @@ drawing_corners :: proc(a, b: GPU_Surface_Point) -> Rect {
 // drawn is a prefix of what was described.
 @(private="file")
 drawing_reserve :: proc(b: ^Drawing_Builder, count: int) -> bool {
-	if b.full || b.vertices+count > GPU_SURFACE_MAX_VERTICES { b.full = true; return false }
+	b.drawing.requested_vertices += count
+	if b.drawing.dropped > 0 || b.vertices+count > GPU_SURFACE_DRAWING_MAX_VERTICES {
+		if b.drawing.dropped == 0 { b.drawing.first_dropped = b.command }
+		b.drawing.dropped += 1
+		return false
+	}
 	b.vertices += count
 	return true
 }

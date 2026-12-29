@@ -35,7 +35,8 @@ A deliberate source break for applications. Read the
 ### Added
 - **Experimental: `ui.canvas`.** Describe lines, rectangles, circles and waveforms
   where you describe controls. Alicorn detects changes, keeps the geometry, resolves
-  it at the final size, and reports a stale drawing. See
+  it at the final size, and reports a stale drawing. A drawing too large to show
+  whole is a hard error that names the canvas and the first command left out. See
   [described drawing](docs/reference.md#described-drawing-experimental).
 - **Build Alicorn from any build system.** `tools/build.sh --print-config` and
   `tools/build.ps1 -PrintConfig` print the compiler arguments, libraries and notices

@@ -265,7 +265,7 @@ Surface_Prepare :: proc(
 		payload, valid := alicorn.gpu_surface_payload_resolve(rt, geometry.geometry)
 		if !valid { continue }
 		vertex_count := cpu_renderer.GPU_Surface_Vertex_Count(payload)
-		if vertex_count < 0 || vertex_count > alicorn.GPU_SURFACE_MAX_VERTICES { return .Resource_Failure }
+		if vertex_count < 0 { return .Resource_Failure }
 		if vertex_count == 0 { continue }
 		resource_index := surface_resource_index(renderer, rt, geometry.geometry, command.bounds.w, command.bounds.h)
 		needs_rebuild := resource_index < 0
@@ -493,7 +493,7 @@ surface_resource_prepare :: proc(
 	vertices: []cpu_renderer.Vertex,
 	resource_index: int,
 ) -> int {
-	if renderer == nil || rt == nil || len(vertices) <= 0 || len(vertices) > alicorn.GPU_SURFACE_MAX_VERTICES { return -1 }
+	if renderer == nil || rt == nil || len(vertices) <= 0 || len(vertices) > alicorn.GPU_SURFACE_DRAWING_MAX_VERTICES { return -1 }
 	if len(vertices) > bits.INT_MAX/size_of(cpu_renderer.Vertex) { return -1 }
 	result_index := resource_index
 	if result_index < 0 {

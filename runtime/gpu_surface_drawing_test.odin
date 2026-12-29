@@ -1,6 +1,7 @@
 #+build !js
 package alicorn
 
+import "core:slice"
 import "core:strings"
 import "core:testing"
 
@@ -256,13 +257,68 @@ test_drawing_overflow_and_invalid_values :: proc(t: ^testing.T) {
 	id := one_canvas(&rt, proc(ctx: ^UI) {
 		zero: f32
 		gpu_surface_drawing_line(ctx, {zero/zero, 0}, {1, 1}, 1, WHITE)
-		for i in 0..<GPU_SURFACE_MAX_VERTICES/6+50 {
+		for i in 0..<GPU_SURFACE_DRAWING_MAX_VERTICES/6+50 {
 			gpu_surface_drawing_line(ctx, {0, 0}, {1, f32(i)/2000}, 1, WHITE)
 		}
 	})
-	testing.expect_value(t, len(rt.nodes[id].surface_segments), GPU_SURFACE_MAX_VERTICES/6)
+	testing.expect_value(t, len(rt.nodes[id].surface_segments), GPU_SURFACE_DRAWING_MAX_VERTICES/6)
 	testing.expect_value(t, rt.stats.surface_geometry_overflow_rejections, 1)
-	testing.expect(t, !rt.hard_error)
+	for part in ([]string{"canvas \"one\"", "gpu_surface_drawing_test.odin:", "needs 65832 vertices", "can hold 65536",
+		"Dropped primitives: 50, starting in command 10922: line"}) {
+		testing.expect(t, rt.hard_error && strings.contains(rt.diagnostic, part), rt.diagnostic)
+	}
+}
+
+// Two waveforms on one canvas: each change must find the right peaks whether or
+// not the ones before it were already retained.
+@(test)
+test_drawing_keeps_peaks_of_every_waveform :: proc(t: ^testing.T) {
+	Waves :: struct { a, b: [4][2]i16, count_b: int, node: Node_ID }
+	describe :: proc(rt: ^Runtime, w: ^Waves) {
+		invalidate_root(rt, "test")
+		ctx, _ := begin_frame(rt)
+		w.node = gpu_surface_drawing(&ctx, "waves", layout_style(width=100, height=40))
+		if gpu_surface_drawing_begin(&ctx, w.node) {
+			gpu_surface_drawing_waveform(&ctx, w.a[:], 0, 1, WHITE, 1)
+			gpu_surface_drawing_waveform(&ctx, w.b[:w.count_b], 0, 1, WHITE, 1)
+			gpu_surface_drawing_end(&ctx)
+		}
+		end_frame(&ctx)
+	}
+	rt := new_runtime(Rect{0, 0, 200, 200})
+	defer destroy_runtime(&rt)
+	w := Waves{count_b=4}
+	for i in 0..<4 { w.a[i] = {-1, i16(i)}; w.b[i] = {-2, i16(10+i)} }
+	describe(&rt, &w)
+	check :: proc(t: ^testing.T, rt: ^Runtime, w: ^Waves, redrawn: bool, loc := #caller_location) {
+		before := rt.nodes[w.node].surface_payload_revision
+		describe(rt, w)
+		testing.expect_value(t, rt.nodes[w.node].surface_payload_revision > before, redrawn, loc=loc)
+		kept := rt.gpu_surface_drawings[w.node].peaks[:]
+		testing.expect(t, len(kept) == 4+w.count_b && slice.equal(kept[:4], w.a[:]) && slice.equal(kept[4:], w.b[:w.count_b]), "retained peaks", loc=loc)
+		testing.expect_value(t, len(rt.drawing_recorder.peaks), 0, loc=loc)
+	}
+	check(t, &rt, &w, false)
+	w.b[2] = {-9, 9}
+	check(t, &rt, &w, true)
+	w.a[0] = {-7, 7}
+	check(t, &rt, &w, true)
+	w.count_b = 2
+	check(t, &rt, &w, true)
+	w.count_b = 4
+	check(t, &rt, &w, true)
+	check(t, &rt, &w, false)
+}
+
+@(test)
+test_drawing_past_the_direct_budget_is_whole :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 200, 200})
+	defer destroy_runtime(&rt)
+	id := one_canvas(&rt, proc(ctx: ^UI) {
+		for i in 0..<1000 { gpu_surface_drawing_circle(ctx, {f32(i)/1000, 0.5}, 2, WHITE) }
+	})
+	testing.expect_value(t, len(rt.nodes[id].surface_circles), 1000)
+	testing.expect(t, !rt.hard_error, rt.diagnostic)
 }
 
 @(test)

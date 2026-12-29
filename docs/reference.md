@@ -434,8 +434,11 @@ if c := ui.canvas(ctx, "waveform", height=66); c.open {
 - `ui.canvas_waveform` takes min/max pairs and picks its column count from the final
   width. Prefer it to one `ui.line` per peak: a line costs about 12 ns every time you
   describe, even when nothing changed.
-- One canvas draws at most `GPU_SURFACE_MAX_VERTICES` (8,192) vertices, about 1,365
-  lines. Later commands are not drawn and count as an overflow rejection.
+- One canvas holds `GPU_SURFACE_DRAWING_MAX_VERTICES` (65,536) vertices: about 10,900
+  lines or rectangles, or 1,365 circles. What does not fit is not drawn, and the
+  description records a hard error with the canvas, its source line, the first dropped
+  command and the number dropped. `testui` returns `.Hard_Error` for that turn. A test
+  that expects it checks for that status.
 - A canvas is inert to the pointer and to assistive technology. Pair it with the
   control that owns the interaction.
 - Direct updates (`ui.geometry_update`) to a canvas are refused. Use

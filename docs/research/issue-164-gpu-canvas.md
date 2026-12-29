@@ -93,6 +93,14 @@ This is a P0 architectural experiment, prioritized ahead of automatic region
 recommendations and most remaining performance research. It is not a v0.3.0
 release gate.
 
+### Decision
+
+**GO for described drawing.** `ui.canvas` stays experimental, and is where ordinary
+custom graphics should start. `ui.geometry_surface` stays for data that changes without
+a description. The answer to investigation 1 does not change: no public GPU pass or
+callback. Text, images and pointer targets on a canvas are separate questions that need
+their own consumer.
+
 ### Revised question
 
 Can custom drawing participate in Alicorn's ordinary description, retention,
@@ -271,9 +279,19 @@ The first port drew each thumbnail as 48 rectangles and was 20% slower. Comparin
 commands by bytes brought that to 13%, and one `ui.canvas_waveform` per thumbnail
 removed the rest.
 
-The remaining 14 us copies and compares 256 KB of peaks on every description. A
-canvas also retains that copy. Comparing against the retained peaks before copying
-is the next step if it matters.
+Those 14 us copied and compared 256 KB of peaks on every description. A canvas now
+compares peaks with the ones it retains and copies only what changed, so the cost left
+is one comparison. It still grows with the source peaks, at a fixed size on screen
+(two runs, one description with a moving playhead):
+
+| Canvases | Peaks each | Description |
+| ---: | ---: | ---: |
+| 1 | 512 | 1.5-1.8 us |
+| 1 | 4,096 | 1.7-2.3 us |
+| 1 | 65,536 | 6.4-8.1 us |
+| 1 | 1,048,576 | 79-82 us |
+| 2 | 65,536 | 12-14 us |
+| 40 | 128 | 10 us |
 
 The playhead is a description too, because Punks already describes on each position
 event. An application that moves a cursor without describing should keep a
@@ -293,6 +311,15 @@ grid and markers with a zoom transform and a clip.
 | Memory over a long session | Not measured |
 
 **Not built:** text and images on a canvas. Neither consumer needed them, and both
-overlay controls instead. A canvas is limited to 8,192 vertices; later commands are
-dropped and counted, which is a poor way to fail and must be settled before this API
-is stable.
+overlay controls instead.
+
+**Geometry budget.** The first version dropped everything past 8,192 vertices and only
+counted it. A canvas now holds 65,536, and passing that is a hard error that names the
+canvas, its source line, the first dropped command and the number dropped. Every
+`testui` turn fails on it.
+
+- A larger limit was chosen over splitting a drawing into batches. The WebGPU renderer
+  already sized its buffer to the drawing, and SDL_GPU grows its shared buffer the same
+  way, so batches would add draw calls and ordering rules without drawing more.
+- Direct updates keep the 8,192 limit. They already return `false` when they do not fit.
+- Thousands of markers still need the compact points of #201.

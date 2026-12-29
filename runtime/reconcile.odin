@@ -1632,7 +1632,7 @@ reconcile :: proc(rt: ^Runtime) {
 	// initial presentation is included in this frame's paint output.
 	motion_intent_requests_apply(rt)
 	gpu_surface_drawings_commit(rt)
-	gpu_surface_drawings_resolve(rt)
+	gpu_surface_drawings_resolve(rt, described=true)
 	update_paint(rt)
 	clear(&rt.scroll_visibility_requests)
 	rt.frame_open = false
@@ -1683,7 +1683,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 	semantic_keyboard_focus_refresh(rt)
 	semantic_commit(rt)
 	perf_add_mark(rt, .Semantic_Sync, semantic_mark)
-	gpu_surface_drawings_resolve(rt)
+	gpu_surface_drawings_resolve(rt, described=false)
 	update_paint(rt)
 	rt.frame_open = false
 	rt.invalidated = rt.virtual_viewport_changed || rt.geometry_surface_bounds_changed

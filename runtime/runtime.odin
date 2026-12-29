@@ -163,6 +163,9 @@ GPU_Surface_Update_Revision :: distinct u64
 // point marker uses six vertices and a filled circle uses 16 fan triangles
 // (48 vertices).
 GPU_SURFACE_MAX_VERTICES :: 8192
+// A described drawing has a larger budget, because the runtime builds it and
+// reports what does not fit.
+GPU_SURFACE_DRAWING_MAX_VERTICES :: 65536
 GPU_SURFACE_CIRCLE_SEGMENTS :: 16
 GPU_SURFACE_RECTANGLE_VERTICES :: 6
 GPU_SURFACE_POINT_MARKER_VERTICES :: 6
