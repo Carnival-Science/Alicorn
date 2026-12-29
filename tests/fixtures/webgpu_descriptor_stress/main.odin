@@ -581,6 +581,11 @@ capacity_on_device_lost :: proc "c" (
 	_userdata1, _userdata2: rawptr,
 ) {
 	context = runtime.default_context()
+	// With wgpu-native #650, exhausting the explicitly configured descriptor
+	// capacity reports device loss (reason Unknown, message Out of memory)
+	// instead of an uncaptured validation error. Treat any unexpected loss as
+	// failure so the capacity negative control fails in both error models.
+	capacity_state.failed = true
 	fmt.printf("[webgpu-descriptor-stress] capacity device lost reason=%v message=%s\n", reason, message)
 }
 
