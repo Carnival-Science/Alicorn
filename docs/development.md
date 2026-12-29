@@ -8,6 +8,7 @@ native starter app, use [Getting Started](getting-started.md).
 ```text
 runtime/          retained runtime and lower-level public API
 ui/               convenience API for ordinary native application UI (default WebGPU host)
+kit/              source-level AliKit components, guides, examples, tests and catalog
 ui/webgpu/        compatibility alias for the former opt-in `webgpu.run` entry
 renderer/cpu/     shared backend-neutral mesh, text, image, and material prep
 renderer/webgpu/  shared WebGPU renderer; the host owns device and submission
@@ -86,7 +87,9 @@ For focused work:
   platform prerequisites. Run the checks above and the hosted jobs on that SHA.
 - Verify that the [consumer archive workflow](../.github/workflows/consumer-distribution.yml)
   builds the external Hello app and runs the migrated GPU surface producer
-  tests from an extracted archive. Record build, tests, and smoke separately.
+  tests from an extracted archive. Confirm the extracted archive's Kit package
+  manifest, imports, registry, and file hashes with
+  `tools/verify_consumer_archive.py`. Record build, tests, and smoke separately.
 - Refresh the upstream revisions in the [consumer upgrade matrix](research/issue-307-consumer-upgrade-matrix.md).
   Check the consumer's original pin with its matching compiler and the
   candidate with its supported compiler in separate clean copies. Record
@@ -150,12 +153,12 @@ steps.
 Browser host code is exercised with `odin check ... -target:js_wasm32` and the
 Node tests `tools/test_web_scheduler.js` and `tools/test_webgpu_ui_host.js`.
 Examples 17 and 19 have `build.ps1`/`build.sh` scripts that stage localhost
-pages; WebGPU requires a secure context. Example 19 builds against the AliKit
-revision in its shared dependencies lock and exercises the same AliKit
-composition through `ui.run` (WebGPU default; `ui/webgpu.run` remains an alias)
-on the native SDL3 WebGPU host and browser WebGPU host. Example 16 is the
-native renderer probe; pass `--backend=sdl-gpu` (or `--renderer=sdl-gpu`) to
-compare against the explicit SDL_GPU host.
+pages; WebGPU requires a secure context. Example 19 imports its AliKit packages
+from this checkout through `alicorn:kit/...` and exercises the same composition
+through `ui.run` (WebGPU default on the native SDL3 WebGPU host and browser;
+`ui/webgpu.run` remains a compatibility alias). Example 16 is the native
+renderer probe; pass `--backend=sdl-gpu` (or `--renderer=sdl-gpu`) to compare
+against the explicit SDL_GPU host.
 
 `tests/fixtures/web_lifetime` is the browser `ui.run` ownership fixture (#305):
 `tests/fixtures/web_lifetime/build.ps1|build.sh <variant>` builds it and
@@ -260,33 +263,14 @@ packager: tools/package.sh on macOS and tools/package.ps1 on Windows. Linux
 applications use build.sh and a distribution-specific packaging format; Alicorn
 does not yet define a Linux bundle contract.
 
-The Control Gallery imports the optional AliKit packages listed in
-[`examples/08_control_gallery/dependencies.lock.json`](../examples/08_control_gallery/dependencies.lock.json).
-That lock is the one record of the AliKit revision. Check it out once after
-cloning, and again whenever the lock changes:
-
-```powershell
-.\tools\bootstrap_alikit.ps1
-```
-
-```sh
-sh tools/bootstrap_alikit.sh
-```
-
-The bootstrap places the locked revision at `.deps/alicorn-kit`. The build and
-test scripts use that checkout by default and refuse to run if it is at a
-different revision or has uncommitted changes (modified or untracked files).
-The bootstrap never discards local changes; it stops and names them. CI runs
-the same bootstrap.
-
-To develop AliKit and Alicorn together, point the scripts at your own checkout
-with `-AliKitRoot PATH` (PowerShell `run_example.ps1`, `build_examples.ps1`,
-`test.ps1`, `check.ps1`), `--alikit-root PATH` (Unix-like scripts), or
-`ALIKIT_ROOT`. An override is used as given; the scripts only warn when its
-revision differs from the lock or it has uncommitted changes.
-
-This dependency is used only by the Control Gallery; Alicorn itself remains
-independent of AliKit.
+AliKit packages live under `kit/` and import through the repository's
+`alicorn` collection. The runtime and UI packages do not import Kit; an
+application that uses only `alicorn:ui` does not acquire a Kit package
+dependency. Use the [component catalog](../kit/docs/components.md) and
+[`components.json`](../kit/components.json) as the source map for package
+ownership, dependencies, examples, tests, and copy recipes. Kit-specific
+validation tools and the component website source are in `kit/tools/` and
+`kit/website/`.
 
 ### Physical window validation
 

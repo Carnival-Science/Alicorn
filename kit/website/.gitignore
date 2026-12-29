@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.astro/
+public/components.json
+public/reference-previews/

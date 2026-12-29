@@ -211,8 +211,12 @@ SDL_GPU remains available as an explicit development override with
 shell build helpers, or `-Renderer SDL_GPU` in PowerShell. Emoji and AliKit
 remain optional.
 
-The first native build downloads the pinned AccessKit artifact and binding;
-subsequent builds use the verified local cache and can run offline.
+AliKit's source components ship under `kit/`; import a package such as
+`alicorn:kit/tree_view` when you need it. Kit packages use the same Alicorn
+collection and do not require a second checkout or collection. Browse the
+[component catalog](../kit/docs/components.md). The first native build
+downloads the pinned AccessKit artifact and binding; subsequent builds use the
+verified local cache and can run offline.
 
 ## Contributor setup
 

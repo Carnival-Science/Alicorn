@@ -6,14 +6,13 @@ param(
     [switch]$Release,
     [switch]$WebGPU,
     [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU',
-    [string]$AliKitRoot,
     [string[]]$OdinArgs = @(),
     # Print what a build needs as JSON and do not build. See docs/build-contract.md.
     [switch]$PrintConfig
 )
 
 $ErrorActionPreference = 'Stop'
-if ([string]::IsNullOrWhiteSpace($Target) -and -not $PrintConfig) { throw 'Usage: .\tools\build.ps1 TARGET [-Odin PATH] [-Output FILE] [-File] [-Release] [-WebGPU] [-OdinArgs @(...)], or .\tools\build.ps1 -PrintConfig [options]' }
+if ([string]::IsNullOrWhiteSpace($Target) -and -not $PrintConfig) { throw 'Usage: .\tools\build.ps1 TARGET [-Odin PATH] [-Output FILE] [-File] [-Release] [-WebGPU] [-Renderer WebGPU|SDL_GPU] [-OdinArgs @(...)], or .\tools\build.ps1 -PrintConfig [options]' }
 . "$PSScriptRoot\app_tools.ps1"
 $AlicornRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 if ([string]::IsNullOrWhiteSpace($Target)) { $Target = $AlicornRoot }
@@ -21,7 +20,7 @@ $Resolved = Resolve-AlicornAppTarget -Target $Target -File:$File -Output $Output
 $Odin = Resolve-AlicornOdin -Requested $Odin
 if ($env:OS -eq 'Windows_NT') { $null = Assert-AlicornSdlRuntime -Odin $Odin }
 $AccessKit = Get-AlicornAccessKit
-$Collections = Get-AlicornAppCollections -PackageRoot $Resolved.PackageRoot -AlicornRoot $AlicornRoot -AliKitRoot $AliKitRoot
+$Collections = Get-AlicornAppCollections -PackageRoot $Resolved.PackageRoot -AlicornRoot $AlicornRoot
 $Arguments = Get-AlicornOdinArguments -Collections $Collections -AccessKit $AccessKit -OdinArgs $OdinArgs -WebGPU:$WebGPU -Renderer $Renderer -Release:$Release
 # The final arguments decide: a define in -OdinArgs overrides -Renderer.
 $WgpuShared = Test-AlicornWgpuShared -Arguments $Arguments

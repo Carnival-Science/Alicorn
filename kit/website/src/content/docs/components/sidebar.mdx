@@ -1,0 +1,216 @@
+---
+title: Sidebar
+description: A flat navigation rail with expanded and collapsed presentations, List_Box semantics, roving focus, and one proposed route.
+---
+
+import ReferencePreview from '../../../components/ReferencePreview.astro';
+
+<div class="lede">
+<code>alicorn:kit/sidebar</code> is the P0 Sidebar shape: a vertical, icon-led navigation rail with
+expanded and collapsed presentations. It publishes one <code>List_Box</code> with
+<code>List_Box_Option</code> routes, one Tab stop, roving Up/Down/Home/End focus, and one proposed
+route change on activation.
+</div>
+
+## Runnable example
+
+The [complete Odin example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/sidebar/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
+
+<ReferencePreview
+  title="Sidebar reference target"
+  target="sidebar"
+  alt="Coastal survey workspace with an expanded route rail, selected Overview item, saved views, and survey summary content."
+  description="Authored target for an expanded navigation rail; it is not a capture of the runnable example."
+  href="https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/sidebar/main.odin"
+/>
+
+## Responsibility split
+
+| Layer | Responsibility |
+| --- | --- |
+| **Alicorn** | Layout, focus, pointer hit testing, retained Button activation, `List_Box`/`List_Box_Option` semantics, and the roving model. |
+| **`sidebar`** | Rail and row drawing, expanded/collapsed presentations, roving index proposal, selected/current presentation, namespaced surface recipe, and one selection event. |
+| **Application** | Accepted route, route content, router/history, badges, and disabled policy. |
+
+A tree-style sidebar with nested sections is a later variant. This package deliberately
+implements the flat navigation rail first: stable route identity, one focus representative, and
+no second navigation model.
+
+## Package example and source-copy recipe
+
+Production source closure: `sidebar/sidebar.odin`, `selection/selection.odin`,
+`theme_contract/contract.odin`. The complete recipe is in
+[`components.json`](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json);
+place copied files in sibling packages and apply its `importRewrites`. Copied
+packages use local siblings; applications still use the `alicorn` collection
+for UI and runtime imports. Native builds use Alicorn’s AccessKit compiler
+arguments. Tests and examples are included in this repository under `kit/`.
+
+
+```odin
+import ui "alicorn:ui"
+import sidebar "alicorn:kit/sidebar"
+
+ROUTES := [2]sidebar.Item{
+	{key=1, label="Overview", icon=.Info, detail="Workspace summary"},
+	{key=2, label="Files", icon=.Folder_Closed, detail="Browse workspace files"},
+}
+
+App :: struct {
+	rail:         sidebar.State,
+	selected_key: u64,
+	collapsed:    bool,
+}
+
+render :: proc(app: ^App, ctx: ^ui.UI) {
+	if event := sidebar.rail(
+		ctx,
+		&app.rail,
+		ROUTES[:],
+		app.selected_key,
+		sidebar.Options{accessible_label="Workspace navigation", collapsed=app.collapsed},
+		key=ui.key_string("workspace-rail"),
+		instance_id=1,
+	); event.kind == .Selection_Proposed {
+		app.selected_key = event.key
+		// Navigate the application route here. The rail does not own a router.
+	}
+}
+```
+
+Call `sidebar.request_focus(&state)` when an application interaction should move focus to the
+rail. The next description focuses the rail after layout.
+
+## Parts and identities
+
+| Part | Identity | What can be omitted or replaced |
+| --- | --- | --- |
+| Rail | `rail_semantic_id(instance_id)` | `rail_begin`/`rail_end`; always present, one Tab stop and `List_Box` collection. |
+| Route row | `item_semantic_id(instance_id, key)` | `item_begin`/`item_end` owns `List_Box_Option`, Selected/Current/Disabled, and roving participation. |
+| Row surface | stable child key | `row_surface` is optional; custom rows draw their own background. |
+| Icon / label / badge | stable child keys under the row owner | Optional default parts. Collapsed presentation omits visible label/badge; the accessible label remains. |
+| Selected indicator | `.Selected_Indicator` | `indicator` is optional; replace drawing and keep selected state. |
+
+`rail()` is a convenience wrapper over the exact public parts. A custom row can omit every visual
+part and draw any ordinary Alicorn layout inside the semantic Button owner. `Rail_Item` exposes
+`item`, `index`, `count`, `selected`, `focused`, `focus_visible`, `disabled`, and `visible`.
+
+Three examples cover the paths: the default themed rail (`examples/sidebar`), custom rows
+(`examples/sidebar_parts`), and a rail + Segmented settings shell
+(`examples/sidebar_composition`).
+
+Route key `0`, zero instance ID, and duplicate keys are invalid. Selected and Current identity
+follow the stable key across reorder. Removing the active key repairs focus with the selected key
+first, then the nearest enabled route, then the first enabled route. The accent indicator and
+label weight make selection visible without relying on color alone.
+
+## Styling, motion, and theme
+
+`Recipe` declares three optional namespaced surface roles:
+
+| Field | Core fallback |
+| --- | --- |
+| `rail_surface_role` | `Surface` |
+| `item_surface_role` | `Surface` |
+| `selected_surface_role` | `Selection` |
+
+Zero roles need no theme registration. Configured roles are validated with
+`theme_contract_default`, `theme_contract_check`, `theme_contract_satisfied`, and
+`theme_contract_missing_required`. The example registers `vendor.alikit.sidebar.*` and activates
+the theme. A missing configured role falls back to the core role at render time after setup
+validation, so the rail remains usable.
+
+`Style` carries corner radius, selected-indicator width, and focus-ring width. `Options` carries
+collapsed state, rail/expanded width, item height, gap, padding, icon size, label size, and
+`wrap`. Collapsing changes width and omits the visible label; it does not change semantic IDs,
+selected state, or focus ownership. There is no motion: navigation selection is immediately
+readable.
+
+## Keyboard and accessibility contract
+
+| Input | Result |
+| --- | --- |
+| `Tab` | Reaches the rail once. Rows are not separate Tab stops. |
+| `Up` / `Down` | Previous/next enabled route. |
+| `Home` / `End` | First/last enabled route. |
+| `Return` / `Space` | Propose the active route. |
+| pointer | Ordinary Button activation proposes the clicked route. |
+| semantic `Select` | The same proposal through `List_Box_Option`. |
+
+- Navigation stops at the ends by default; set `Options.wrap` to wrap.
+- Arrow navigation alone does not change selection.
+- Disabled routes are skipped, publish `Disabled`, and do not advertise `Select`/`Focus`.
+- The rail publishes `List_Box`, its accessible name, logical route count, `selected_id`, and
+  `current_id`. Rows publish `List_Box_Option`, label, description (detail), `Selected`,
+  `Current`, and `Select` + `Focus` when enabled.
+- The rail is the focus representative; rows are intentionally non-focusable. Semantic `Focus`
+  on a row may be rejected by the runtime's realized-action eligibility rule, a recorded core gap
+  shared with the icon picker. The rail's own Focus action remains valid.
+- Not claimed: nested sections, expand/collapse route groups, a router, history, or drag reorder.
+
+## Conformance tests
+
+`sidebar/sidebar_test.odin` covers:
+
+- `List_Box`/`List_Box_Option` semantics, selected/current identity, disabled action rejection,
+  and parent structure;
+- Down skipping a disabled route, Return activation, pointer activation, and semantic `Select`
+  parity;
+- the `.Roving_List` pattern with a container focus representative, disabled skipping, no wrap,
+  Home/End, and selection activation;
+- collapsed/expanded width changes with identical semantic identity and selected state;
+- reorder keeping selection attached to its stable key;
+- the theme contract.
+
+```powershell
+odin test kit/sidebar -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
+./out/sidebar_example.exe --smoke
+```
+
+The `.Roving_List` check is a real positive conformance run. Its negative controls are covered by
+Alicorn's own `testui` fixture; this package does not duplicate the core fixture.
+
+## API reference
+
+| Declaration | Notes |
+| --- | --- |
+| `Item` | Route `key`, `label`, `icon`, `detail`, optional `badge`, `disabled`. |
+| `Options` | Collapsed state, widths, item height, gap, padding, icon/label size, `wrap`. |
+| `Recipe` / `Style` | Optional namespaced surface roles and visual geometry. |
+| `State` | Active roving key, focus request, pending proposal. |
+| `Rail` / `Rail_Item` | Per-description rail and row contexts. |
+| `Event` / `Event_Kind` | One-shot `Selection_Proposed` carrying `key`. |
+| `rail_begin`, `item_begin`, `item_end`, `rail_end` | Public parts. |
+| `row_surface`, `indicator`, `icon`, `label`, `badge` | Optional default visuals. |
+| `rail` | Convenience wrapper built from the parts. |
+| `request_focus` | Focus the rail after layout. |
+| `recipe_default`, `style_default` | Core-role defaults. |
+| `theme_contract_default`, `theme_contract_check` | Setup-time validation. |
+| `rail_semantic_id`, `item_semantic_id`, `instance_from_key` | Stable semantic identities. |
+
+## Limits
+
+- The rail is flat. A nested sidebar needs a tree projection and is a separate P1 component.
+- Collapsed rows show icons only. Provide a meaningful icon and accessible label; there is no
+  built-in tooltip.
+- The application owns route content, routing, history, and any shortcut that jumps directly to a
+  route.
+- Headless tests do not prove a physical screen-reader session, pixel output, or native route
+  focus.
+
+## Compatibility
+
+<div class="pin-note"><strong>Pin:</strong> built and tested against Alicorn
+<code>3c9ccb9df5478008efe66082ef9d0a47b9ae98d6</code>. See
+<a href="../../compatibility/">Compatibility and pinning</a>.</div>
+
+## Source map
+
+- [Package](https://github.com/Carnival-Science/Alicorn/blob/master/kit/sidebar/sidebar.odin)
+- [Tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/sidebar/sidebar_test.odin)
+- [Parts tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/sidebar/sidebar_parts_test.odin)
+- [Example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/sidebar/main.odin)
+- [Parts example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/sidebar_parts/main.odin)
+- [Composition example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/sidebar_composition/main.odin)
+- [Theme JSON](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/sidebar/theme.json)
+- [Guide](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/sidebar.md)

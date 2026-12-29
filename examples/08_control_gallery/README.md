@@ -5,7 +5,7 @@ The Control Gallery is Alicorn's flagship native example. It opens on the
 meters, and transport. Six more pages cover settings, collections, drawing,
 overlays, motion and themes, and the AliKit component packages. Everything is
 ordinary application code over the public `alicorn:ui` and `alicorn:runtime`
-APIs, plus the pinned AliKit packages, on the SDL_GPU host.
+APIs, plus the bundled Kit packages, on the SDL_GPU host.
 
 ![Signal Workbench in Ember](media/workbench-ember.png)
 
@@ -24,7 +24,7 @@ The [showcase recording](media/control-gallery-showcase.mp4) is one session in
 this application. The Workbench and the other pages use the stable public APIs
 named in the [feature map](#feature-map). The appearance editor behind the
 Inspector toggle and `theme.json` live reload are experimental, and the
-Components page renders the pinned AliKit packages.
+Components page renders the bundled Kit packages.
 
 | In the video | What Alicorn is doing | Source |
 |---|---|---|
@@ -42,32 +42,21 @@ interaction tests.
 
 ## Run it
 
-The gallery is the only part of Alicorn that uses AliKit. From the repository
-root, check out the AliKit revision pinned in
-[`dependencies.lock.json`](dependencies.lock.json) once (and again whenever the
-lock changes), then run the gallery:
+The gallery imports components from [Kit](../../kit/README.md). Run from the repository root.
 
 ```powershell
-.\tools\bootstrap_alikit.ps1
 .\tools\run_example.ps1 -Example 08_control_gallery
 ```
 
 ```sh
-sh tools/bootstrap_alikit.sh
 ./tools/run_example.sh 08_control_gallery
 ```
-
-The runners refuse a `.deps/alicorn-kit` checkout at a different revision or
-with uncommitted changes. To build against your own AliKit checkout while
-changing both libraries, pass `-AliKitRoot PATH` / `--alikit-root PATH` or set
-`ALIKIT_ROOT`; the runners then only warn if its revision differs from the lock
-or it has uncommitted changes.
 
 The legacy `tools/widget_gallery.ps1` / `tools/widget_gallery.sh` runners still
 launch this example. To build without launching:
 
 ```powershell
-odin build examples\08_control_gallery -collection:alicorn=. -collection:alikit=.deps\alicorn-kit <AccessKit arguments> -out:out\alicorn_widget_gallery.exe
+odin build examples\08_control_gallery -collection:alicorn=. <AccessKit arguments> -out:out\alicorn_widget_gallery.exe
 ```
 
 `tools\common.ps1`'s `Get-AlicornAccessKit` supplies the AccessKit compiler
@@ -128,7 +117,7 @@ and Primary+R reloads `theme.json` from the native View menu.
 | Live theme replacement keeping retained identity | [`main.odin`](main.odin) `gallery_theme_output_adopt` | Stable: `style_theme_replace_prepare`/`commit` |
 | `theme.json` live color reload | [`main.odin`](main.odin), [`motion_themes.odin`](motion_themes.odin) | **Experimental**: live color editing contract |
 | Appearance editor and its inspector | [`appearance_editor.odin`](appearance_editor.odin) | **Experimental**: #252 typed-style candidate prototype; diagnostics are behind the **Inspector** toggle |
-| AliKit components | [`alikit_showcase.odin`](alikit_showcase.odin) | External packages pinned in `dependencies.lock.json` |
+| AliKit components | [`alikit_showcase.odin`](alikit_showcase.odin) | Bundled packages under `kit/` |
 
 The Gallery embeds Newsreader regular and italic only as optional demonstration
 assets (947,348 font bytes, plus the upstream OFL license and provenance). The
@@ -152,7 +141,7 @@ top bar, and per-section scroll regions.
 `gallery_smoke sections 7 modal true ok true`, and exits with status zero.
 
 ```powershell
-odin test examples\08_control_gallery -collection:alicorn=. -collection:alikit=.deps\alicorn-kit <AccessKit arguments>
+odin test examples\08_control_gallery -collection:alicorn=. <AccessKit arguments>
 ```
 
 The tests cover narrow stacking, nested scrolling, the dialog's Escape and

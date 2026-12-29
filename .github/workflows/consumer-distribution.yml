@@ -97,6 +97,10 @@ jobs:
           test ! -e "$RUNNER_TEMP/consumer-source/alicorn/.git"
           test ! -e "$RUNNER_TEMP/consumer-source/alicorn/.deps"
 
+      - name: Verify the extracted consumer archive
+        if: runner.os == 'macOS'
+        run: python3 "$RUNNER_TEMP/consumer-source/alicorn/tools/verify_consumer_archive.py"
+
       - name: Extract archive without a Git checkout or dependency cache
         if: runner.os == 'Windows'
         shell: pwsh
@@ -112,6 +116,11 @@ jobs:
           if ((Test-Path -LiteralPath (Join-Path $alicorn '.git')) -or (Test-Path -LiteralPath (Join-Path $alicorn '.deps'))) {
             throw 'The consumer archive unexpectedly contains repository metadata or a prepared dependency cache.'
           }
+
+      - name: Verify the extracted consumer archive
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: python (Join-Path $env:RUNNER_TEMP 'consumer-source/alicorn/tools/verify_consumer_archive.py')
 
       - name: Install Odin
         uses: laytan/setup-odin@v2
@@ -264,6 +273,7 @@ jobs:
           export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
           bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
           bash "$ALICORN_ROOT/tools/test.sh" "$EXTERNAL_APP" --odin "$(command -v odin)"
+          python3 "$ALICORN_ROOT/tools/test_kit_archive.py" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/testui" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/emoji" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/ui" --odin "$(command -v odin)" -target:js_wasm32
@@ -287,6 +297,8 @@ jobs:
           & (Join-Path $env:ALICORN_ROOT 'tools/build.ps1') (Join-Path $env:EXTERNAL_APP 'main.odin') -Odin (Get-Command odin).Source -Output (Join-Path $env:EXTERNAL_APP 'build/offline.exe')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & (Join-Path $env:ALICORN_ROOT 'tools/test.ps1') $env:EXTERNAL_APP -Odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python (Join-Path $env:ALICORN_ROOT 'tools/test_kit_archive.py') --odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & (Join-Path $env:ALICORN_ROOT 'tools/check.ps1') (Join-Path $env:ALICORN_ROOT 'testui') -Odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -370,6 +382,9 @@ jobs:
           test ! -e "$RUNNER_TEMP/consumer-source/alicorn/.git"
           test ! -e "$RUNNER_TEMP/consumer-source/alicorn/.deps"
 
+      - name: Verify the extracted consumer archive
+        run: python3 "$RUNNER_TEMP/consumer-source/alicorn/tools/verify_consumer_archive.py"
+
       - name: Install Odin
         uses: laytan/setup-odin@v2
         with:
@@ -422,6 +437,7 @@ jobs:
           export http_proxy="$HTTP_PROXY" https_proxy="$HTTPS_PROXY" all_proxy="$ALL_PROXY" GIT_TERMINAL_PROMPT=0
           bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" --output "$EXTERNAL_APP/build/offline"
           bash "$ALICORN_ROOT/tools/test.sh" "$EXTERNAL_APP" --odin "$(command -v odin)"
+          python3 "$ALICORN_ROOT/tools/test_kit_archive.py" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/testui" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/emoji" --odin "$(command -v odin)"
           bash "$ALICORN_ROOT/tools/check.sh" "$ALICORN_ROOT/ui" --odin "$(command -v odin)" -target:js_wasm32

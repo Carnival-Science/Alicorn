@@ -35,12 +35,14 @@ reduced archive. See [`docs/consumer.md`](consumer.md) for the exact bundle.
 | Publish semantics and validate deterministic interaction | [`testui/README.md`](../testui/README.md), [component authoring standard](component-authoring.md) | [pattern checks](reference.md#pattern-conformance-checks-testui), [gallery test suite](../examples/08_control_gallery/showcase_test.odin) |
 | Review a real native window and diagnose runtime work | [Control Gallery run and review flags](../examples/08_control_gallery/README.md#smoke-tests-and-review-flags) | [#181 screenshots and capture method](validation/issue-181-control-gallery-2026-12-01.md), [mutation diagnostics](application-mutation-diagnostics.md) |
 
-For optional higher-level source components, start with the Gallery's
+For ready-made source components, browse the [AliKit component
+catalog](../kit/docs/components.md) and the
+[component registry](../kit/components.json). Packages, examples, tests, and
+copy recipes live under `kit/`; import a package as `alicorn:kit/<package>`.
+They share the `alicorn` collection with the UI and runtime. The Gallery's
 [`alikit_showcase.odin`](../examples/08_control_gallery/alikit_showcase.odin)
-and [run instructions](../examples/08_control_gallery/README.md), then consult
-the [AliKit component catalog](https://github.com/samanshaiza004/alicorn-kit/blob/58e8e0166d8e3f2fc414326ca7fc92c362cfb033/docs/components.md)
-and the matching component guide/source at the consumer's pinned revision. The
-catalog and Alicorn Gallery are separate sources; Alicorn never imports AliKit.
+and [run instructions](../examples/08_control_gallery/README.md) show a
+multi-component composition.
 
 For a complete application shell, compile
 [`examples/01_hello/main.odin`](../examples/01_hello/main.odin). The code blocks

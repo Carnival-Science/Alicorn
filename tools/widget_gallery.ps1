@@ -1,6 +1,5 @@
 param(
 	[string]$Odin,
-	[string]$AliKitRoot,
 	[ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU'
 )
 
@@ -15,9 +14,8 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Push-Location $RepoRoot
 try {
 	$AccessKit = Get-AlicornAccessKit
-	$AliKit = Resolve-AliKitRoot -Requested $AliKitRoot -RepoRoot $RepoRoot
 	$RendererArguments = Get-AlicornRendererArguments -Renderer $Renderer
-	& $Odin build examples\08_control_gallery "-collection:alicorn=$RepoRoot" "-collection:alikit=$AliKit" @($AccessKit.CompilerArguments) @RendererArguments "-out:$Executable"
+	& $Odin build examples\08_control_gallery "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) @RendererArguments "-out:$Executable"
 	if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 	Stage-AlicornSdlRuntime -Odin $Odin -Executable $Executable

@@ -27,23 +27,24 @@ testable.
 
 | Layer | Owns | Does not own |
 | --- | --- | --- |
-| **Alicorn** (`alicorn:ui`, `alicorn:runtime`, `alicorn:testui`) | Layout, styling, motion, interaction, accessibility semantics, rendering, and testing primitives. Public controls such as Button, Select, virtual lists, splits, tabs, overlays, and semantic collections. | A ready-made component catalog, application policy, or a second component lifecycle. |
-| **AliKit** (optional, external) | Composable component parts and ready-to-use reference implementations that combine Alicorn primitives for a recurring job. | A second runtime, theme engine, retained tree, state store, or required framework. |
+| **Alicorn foundation** (`alicorn:ui`, `alicorn:runtime`, `alicorn:testui`) | Layout, styling, motion, interaction, accessibility semantics, rendering, testing primitives, and built-in controls such as Button, Select, virtual lists, splits, tabs, overlays, and semantic collections. | Application policy, private component-specific runtime behavior, or a second component lifecycle. |
+| **AliKit** (`alicorn:kit/...`) | Composable component parts and ready-to-use source implementations that combine public Alicorn primitives for recurring jobs. Packages are in `kit/` and can be imported independently. | A second runtime, theme engine, retained tree, state store, or required framework. |
 | **Application** | Custom behaviors as ordinary Odin procedures, composition, domain state, visual identity, and product policy. | Private runtime storage, a parallel accessibility tree, or a new engine subsystem. |
 
 The dependency direction is one-way:
 
 ```text
 Application
-├── AliKit (optional)
-│   └── Alicorn
-└── Alicorn
+├── AliKit (`alicorn:kit/...`, optional per package)
+│   └── Alicorn foundation
+└── Alicorn foundation
 ```
 
-Alicorn never imports AliKit or an application. AliKit imports the public
-Alicorn packages, never private runtime fields. An application may skip AliKit
-entirely and copy a component into its own tree; the copy remains an ordinary
-public-API consumer.
+The Alicorn foundation never imports AliKit or an application. AliKit imports
+only public Alicorn packages, never private runtime fields. Both layers are
+distributed in one repository and resolved through one `alicorn` collection.
+An application may skip Kit packages or copy a component into its own tree; a
+copy remains ordinary application code and a public-API consumer.
 
 State follows the same split. The application owns domain values and stable
 identities. A component receives a caller-owned state pointer for ephemeral
@@ -56,7 +57,7 @@ separately from UI events.
 
 If a component needs private runtime storage or a new host hook, stop and make
 that a focused Alicorn API proposal. Do not add a component-local workaround
-that reads private state, and do not grow AliKit into a second runtime.
+that reads private state, and do not grow Kit into a second runtime.
 
 ## The five-point component standard
 
@@ -67,8 +68,8 @@ template](#documentation-template-for-component-pages) encodes this list.
 1. **A complete, copyable implementation.** Ship the full working package, its
    theme data, a runnable call site, and its tests. A reader must be able to copy
    the folder into another project and build it without missing glue. The
-   AliKit `icon_picker` pilot proves this by building a copied source tree
-   outside AliKit's collection topology.
+   [AliKit `icon_picker` pilot](../kit/docs/research/issue-003-parts-pilot.md)
+   proves this by building a copied source tree outside the Kit package layout.
 
 2. **Individually composable parts.** Expose the trigger, list or grid, rows,
    actions, and overlays as separate public types and procedures with stable
@@ -181,11 +182,10 @@ The [issue 218 pilot](validation/issue-218-parts-pilot-2026-11-21.md)
 returned **GO for the copyable userland parts recipe** and **NO-GO for a runtime
 framework change**. It added zero runtime APIs, changed zero lines of
 `runtime/select.odin`, and composed the complete Select from public facilities.
-The AliKit [issue 3
-pilot](https://github.com/samanshaiza004/alicorn-kit/blob/codex/issue-3-parts-pilot/docs/research/issue-003-parts-pilot.md)
+The AliKit [issue 3 pilot](../kit/docs/research/issue-003-parts-pilot.md)
 independently returned **GO for copyable source components and parts-based
 results**, and **NO-GO for a generic behavior framework** or further migration.
-It patched no Alicorn code.
+It patched no Alicorn foundation code.
 
 Both pilots also found real core gaps and recorded them instead of smuggling a
 framework around them. Collection parent identity is now closed by issue #223:
@@ -224,7 +224,7 @@ The evidence is recorded, not assumed:
 | Claim | Evidence | Where |
 | --- | --- | --- |
 | A userland composition can match the stock Select semantically | Six normalized semantic records match on role, label, value, parent, states, actions, logical count, selected and current identity | [issue 218 pilot, Semantic parity](validation/issue-218-parts-pilot-2026-11-21.md#semantic-parity) |
-| Changing appearance preserves identity | Compact and Rich keep trigger, list, option, and selected identities; the AliKit picker keeps the same IDs and names across Grid and List | `examples/18_composable_select_parts/main_test.odin`, [AliKit issue 3 pilot](https://github.com/samanshaiza004/alicorn-kit/blob/codex/issue-3-parts-pilot/docs/research/issue-003-parts-pilot.md) |
+| Changing appearance preserves identity | Compact and Rich keep trigger, list, option, and selected identities; the AliKit picker keeps the same IDs and names across Grid and List | `examples/18_composable_select_parts/main_test.odin`, [AliKit issue 3 pilot](../kit/docs/research/issue-003-parts-pilot.md) |
 | The checker rejects broken compositions | Six negative controls fail at a specific step: missing Combo_Box role, unparented List_Box, disabled option advertising actions, trigger missing Focus, a focusable control left behind a modal, and a stale key/label after reorder | [`testui/pattern_checks_test.odin`](../testui/pattern_checks_test.odin) |
 | Both controls return to idle | Zero scheduled descriptions and zero retained presentation work after `advance_time` at 16 ms | [issue 218 pilot, Latency and idle](validation/issue-218-parts-pilot-2026-11-21.md#latency-and-idle) |
 | No framework was required | Zero new runtime APIs in both pilots; stock components unchanged | Both pilot verdicts above |
@@ -309,12 +309,13 @@ layer.
 | [Custom segmented control](../examples/12_custom_segmented_control/README.md) | A complete third-party control that owns its pixels while public Button owners keep hit testing, focus, activation, and semantics. Two responsive presentations, a checked theme contract, per-instance styling, and interruptible marker motion. |
 | [Third-party Mode Rail](../examples/11_third_party_component/README.md) | A reusable compound control with namespaced vendor roles, optional role fallbacks, per-instance overrides, and focus identity that survives an adaptive layout change. |
 | [Composable Select parts](../examples/18_composable_select_parts/README.md) | A copyable userland Select split into trigger, overlay, rows, groups, virtual reveal, and text adapters. Semantic parity with the stock Select, grouped parents, type-ahead, modal input, and focus restoration. |
-| [AliKit `icon_picker`](https://github.com/samanshaiza004/alicorn-kit) | An external complete component on the [`codex/issue-3-parts-pilot` branch](https://github.com/samanshaiza004/alicorn-kit/blob/codex/issue-3-parts-pilot/docs/research/issue-003-parts-pilot.md), with search, two appearances, a virtualized roving grid/list, semantic collection identity, and one application-authored interaction. |
+| [AliKit `icon_picker`](../kit/docs/icon-picker.md) | A complete source component with search, two appearances, a virtualized roving grid/list, semantic collection identity, and one application-authored interaction. |
 | [Component recipes](recipes.md) | Compact, copyable excerpts from the Control Gallery. Useful building blocks, not a substitute for a complete component page. |
 | [Pattern conformance checks](reference.md#pattern-conformance-checks-testui) | The `testui.pattern_check` API, part contract, and negative-control recipe. |
 
-For radio groups and progress indicators, start from AliKit's `radio_group` and
-`progress` packages. Alicorn ships the semantic roles for them and for tables;
+For radio groups and progress indicators, start from AliKit's
+[`radio_group`](../kit/docs/radio-group.md) and
+[`progress`](../kit/docs/progress.md) packages. Alicorn ships the semantic roles for them and for tables;
 `runtime/semantic_compound_roles_test.odin` and
 `ui/ui_semantic_compound_test.odin` show the expected structure.
 

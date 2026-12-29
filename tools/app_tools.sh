@@ -25,7 +25,7 @@ Usage: tools/{build,run,test,check}.sh TARGET [options] [ODIN-ARG ...] [-- APP-A
 TARGET is a package directory or an Odin source file. A source file selects
 its containing package unless --file requests Odin's single-file mode.
 Options: --odin PATH, --output FILE (build/run), --release, --file,
-         --webgpu, --renderer=webgpu|sdl-gpu, --sdl-gpu, --alikit-root PATH.
+         --webgpu, --renderer=webgpu|sdl-gpu, --sdl-gpu.
 Odin arguments are forwarded as written.
 Only run.sh accepts application arguments after --.
 build.sh --print-config [options] prints what a build needs as JSON and does not
@@ -47,7 +47,6 @@ alicorn_app_parse_args() {
 	ALICORN_APP_RELEASE=0
 	ALICORN_APP_WEBGPU=${ALICORN_APP_WEBGPU:-1}
 	ALICORN_APP_RENDERER=${ALICORN_APP_RENDERER:-webgpu}
-	ALICORN_APP_ALIKIT_ARG=
 	ALICORN_APP_ODIN_ARGS=()
 	ALICORN_APP_ARGS=()
 	local renderer_value=
@@ -60,9 +59,6 @@ alicorn_app_parse_args() {
 			--output)
 				[ "$#" -ge 2 ] || { echo 'Expected a path after --output.' >&2; return 2; }
 				ALICORN_APP_OUTPUT_ARG=$2; shift 2 ;;
-			--alikit-root)
-				[ "$#" -ge 2 ] || { echo 'Expected a path after --alikit-root.' >&2; return 2; }
-				ALICORN_APP_ALIKIT_ARG=$2; shift 2 ;;
 			--file) ALICORN_APP_FILE_MODE=1; shift ;;
 			--release) ALICORN_APP_RELEASE=1; shift ;;
 			--webgpu) ALICORN_APP_RENDERER=webgpu; shift ;;
@@ -196,12 +192,6 @@ EOF
 		return 1
 	fi
 	ALICORN_APP_COLLECTION_ARGS=("-collection:alicorn=$ALICORN_APP_ROOT")
-	if [ -n "$ALICORN_APP_ALIKIT_ARG" ] || [ -n "${ALIKIT_ROOT:-}" ] ||
-	   [ "$ALICORN_APP_PACKAGE_ROOT" = "$ALICORN_APP_ROOT/examples/08_control_gallery" ]; then
-		local alikit
-		alikit=$(alicorn_resolve_alikit_root "$ALICORN_APP_ALIKIT_ARG" "$ALICORN_APP_ROOT") || return $?
-		ALICORN_APP_COLLECTION_ARGS+=("-collection:alikit=$alikit")
-	fi
 	if [ "$ALICORN_APP_RELEASE" -eq 1 ]; then
 		local has_optimization_argument=0 argument
 		for argument in "${ALICORN_APP_ODIN_ARGS[@]}"; do

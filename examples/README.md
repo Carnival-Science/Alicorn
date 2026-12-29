@@ -21,9 +21,8 @@ study how controls work together and exercise the public API.
 ## Launch a specific example
 
 Run from the full checkout. The scripts start the app in its package directory.
-For PowerShell use `./tools/run.ps1`, replace `--alikit-root` with `-AliKitRoot`,
-use `-Renderer SDL_GPU` for the explicit SDL_GPU override, and pass application
-arguments with `-AppArgs`.
+For PowerShell use `./tools/run.ps1`, use `-Renderer SDL_GPU` for the explicit
+SDL_GPU override, and pass application arguments with `-AppArgs`.
 
 ```powershell
 ./tools/run.ps1 examples/05_inspector
@@ -31,12 +30,13 @@ arguments with `-AppArgs`.
 ./tools/run.ps1 examples/16_native_webgpu_ui
 ```
 
-Prepare [AliKit](08_control_gallery/README.md) for the Gallery and AliKit
-Showcase. Native `ui.run` examples use the WebGPU renderer by default and need
-the [WebGPU toolchain](../dependencies/webgpu-toolchain.md); pass
+Native `ui.run` examples use the WebGPU renderer by default and need the
+[WebGPU toolchain](../dependencies/webgpu-toolchain.md); pass
 `--renderer=sdl-gpu` / `-Renderer SDL_GPU` (or `--backend=sdl-gpu` on example
 16 and `--renderer=sdl_gpu` on Timeline Lab) for the explicit SDL_GPU
-comparison. The browser versions have their own build and serve instructions.
+comparison. AliKit's source components ship under `kit/` and import through
+`alicorn:kit/...`; see the [control gallery](08_control_gallery/README.md). The
+browser versions have their own build and serve instructions.
 
 | ID | Example | What it teaches | From the checkout root (shell) |
 |---|---|---|---|
@@ -60,7 +60,7 @@ comparison. The browser versions have their own build and serve instructions.
 | 17 | [Browser WebGPU UI](17_browser_webgpu_ui/main.odin) | `ui.run` on `js_wasm32` with async WebGPU bootstrap, browser input, and demand-driven frames | [Build and serve](17_browser_webgpu_ui/README.md) |
 | 18 | [Composable Select Parts](18_composable_select_parts/main.odin) | A copyable userland Select: custom trigger/row parts, semantic List_Box groups, virtual reveal, modal keyboard/type-ahead input, focus restoration, and an application-owned pinned Recent group | `./tools/run.sh examples/18_composable_select_parts` |
 | 19 | [Timeline Lab](19_timeline_lab/main.odin) | Native scroll feel across a 100,000-row virtual list, horizontal waveform, nested controls, and pannable 2D session map; optional buffered trace; default WebGPU with `--renderer=sdl_gpu` override | `./tools/run.sh examples/19_timeline_lab` |
-| 19 | [Browser AliKit Showcase](19_browser_alikit_showcase/README.md) | Real AliKit selection, progress, notice, and dialog packages on the shared native/browser WebGPU renderer | `./tools/run.sh examples/19_browser_alikit_showcase --alikit-root .deps/alicorn-kit` |
+| 19 | [Browser AliKit Showcase](19_browser_alikit_showcase/README.md) | Kit selection, progress, notice, and dialog packages on the shared native/browser WebGPU renderer | `./tools/run.sh examples/19_browser_alikit_showcase` |
 | 20 | [Recording Review](20_responsive_overlays/README.md) | Responsive fit-content panels, clipped scrolling, accessible application menus and confirmation dialogs | `./tools/run.sh examples/20_responsive_overlays` |
 | 21 | [Portable Lifetime](21_portable_lifetime/README.md) | Application-owned resources and asynchronous completion across native and browser hosts | `./tools/run.sh examples/21_portable_lifetime` |
 | 22 | [State and Reuse](22_state_and_reuse/README.md) | How the screen follows state, what a click costs, and a deliberate stale value that is reported with its source line | `./tools/run.sh examples/22_state_and_reuse` |

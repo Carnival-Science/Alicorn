@@ -6,7 +6,6 @@ param(
     [switch]$Release,
     [switch]$WebGPU,
     [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU',
-    [string]$AliKitRoot,
     [string[]]$OdinArgs = @(),
     [string[]]$AppArgs = @()
 )
@@ -24,7 +23,6 @@ $BuildParameters = @{
     Release = $Release
     WebGPU = $WebGPU
     Renderer = $Renderer
-    AliKitRoot = $AliKitRoot
     OdinArgs = @($OdinArgs)
 }
 & (Join-Path $PSScriptRoot 'build.ps1') @BuildParameters

@@ -57,17 +57,9 @@ function Resolve-AlicornAppTarget {
 function Get-AlicornAppCollections {
     param(
         [Parameter(Mandatory)][string]$PackageRoot,
-        [Parameter(Mandatory)][string]$AlicornRoot,
-        [string]$AliKitRoot
+        [Parameter(Mandatory)][string]$AlicornRoot
     )
     $Collections = @("-collection:alicorn=$AlicornRoot")
-    $Gallery = [IO.Path]::GetFullPath((Join-Path $AlicornRoot 'examples\08_control_gallery'))
-    if (-not [string]::IsNullOrWhiteSpace($AliKitRoot) -or
-        $env:ALIKIT_ROOT -or
-        [string]::Equals($PackageRoot, $Gallery, [StringComparison]::OrdinalIgnoreCase)) {
-        $AliKit = Resolve-AliKitRoot -Requested $AliKitRoot -RepoRoot $AlicornRoot
-        $Collections += "-collection:alikit=$AliKit"
-    }
     return ,$Collections
 }
 

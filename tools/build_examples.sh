@@ -8,20 +8,14 @@ OUT_DIR=$REPO_ROOT/out/examples
 
 . "$SCRIPT_DIR/common.sh"
 ODIN_ARG=
-ALIKIT_ROOT_ARG=
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--odin)
-			if [ "$#" -lt 2 ]; then echo "Usage: $0 [--odin PATH] [--alikit-root PATH]" >&2; exit 2; fi
+			if [ "$#" -lt 2 ]; then echo "Usage: $0 [--odin PATH]" >&2; exit 2; fi
 			ODIN_ARG=$2
 			shift 2
 			;;
-		--alikit-root)
-			if [ "$#" -lt 2 ]; then echo "Usage: $0 [--odin PATH] [--alikit-root PATH]" >&2; exit 2; fi
-			ALIKIT_ROOT_ARG=$2
-			shift 2
-			;;
-		*) echo "Usage: $0 [--odin PATH] [--alikit-root PATH]" >&2; exit 2 ;;
+		*) echo "Usage: $0 [--odin PATH]" >&2; exit 2 ;;
 	esac
 done
 ODIN=$(alicorn_resolve_odin "$ODIN_ARG")
@@ -34,15 +28,14 @@ for example in examples/*; do
 	name=${example##*/}
 	echo "Building example $name"
 	if [ "$name" = '08_control_gallery' ] || [ "$name" = '19_browser_alikit_showcase' ]; then
-		ALIKIT_ROOT=$(alicorn_resolve_alikit_root "$ALIKIT_ROOT_ARG" "$REPO_ROOT")
 		if [ "$name" = '19_browser_alikit_showcase' ]; then
 			alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
-				build "$example" "-collection:alicorn=$REPO_ROOT" "-collection:alikit=$ALIKIT_ROOT" \
+				build "$example" "-collection:alicorn=$REPO_ROOT" \
 				-define:WGPU_SHARED=true "-out:$OUT_DIR/$name"
 			continue
 		fi
 		alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
-			build "$example" "-collection:alicorn=$REPO_ROOT" "-collection:alikit=$ALIKIT_ROOT" "-out:$OUT_DIR/$name"
+			build "$example" "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/$name"
 		continue
 	fi
 	if [ "$name" = '16_native_webgpu_ui' ] || [ "$name" = '19_timeline_lab' ]; then

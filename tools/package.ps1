@@ -6,7 +6,6 @@ param(
     [switch]$File,
     [switch]$SmokeTest,
     [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU',
-    [string]$AliKitRoot,
     [string[]]$OdinArgs = @()
 )
 
@@ -34,7 +33,6 @@ $BuildParameters = @{
     Odin = $Odin
     File = $File
     Renderer = $EffectiveRenderer
-    AliKitRoot = $AliKitRoot
     OdinArgs = @($OdinArgs)
 }
 & (Join-Path $PSScriptRoot 'build.ps1') @BuildParameters

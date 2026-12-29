@@ -78,7 +78,7 @@ To build with Cargo, Make, `ob` or a script of your own, ask Alicorn for the
 [build contract](build-contract.md): compiler arguments, libraries and notices as
 JSON. Do not source the other files in `tools/`; they change without notice.
 
-## Test and optional packages
+## Test and component packages
 
 The consumer archive retains `alicorn:testui`, the public TestUI package. An
 application test can import it normally and provide its own fixtures. It also
@@ -96,8 +96,10 @@ includes the version-matched `.agents/skills/alicorn-odin-ui/SKILL.md`,
 - `examples/22_state_and_reuse` — how the screen follows state, what is reused,
   and a stale value reported with its source line.
 
-Each selected example ships with its tests. The manifest lists the files.
-The Control Gallery needs AliKit and lives in the full checkout.
+Each selected example ships with its tests. The manifest lists the files. The
+source archive includes the Kit packages, package guides, examples, registry,
+and tests. The Control Gallery, catalog website, and maintainer research stay
+in the full checkout.
 
 Run the component tests from the extracted Alicorn directory:
 
@@ -107,11 +109,29 @@ Run the component tests from the extracted Alicorn directory:
 ./tools/test.sh examples/20_responsive_overlays
 ```
 
+From the extracted archive, run the Kit package tests and the external
+single-collection import check with:
+
+```sh
+python3 tools/test_kit_archive.py --odin /path/to/odin
+```
+
 Emoji is opt-in: import `alicorn:emoji` and call
 `emoji.load_twemoji_fallback` during initialization. Its 2.7 MB font and
 attribution files are included in the source archive, but are not embedded in
-an application unless that package is imported. AliKit remains a separate,
-optional dependency and is not needed by Alicorn applications.
+an application unless that package is imported. AliKit packages are included
+under `kit/` and remain opt-in at the source level. For example:
+
+```odin
+import tree "alicorn:kit/tree_view"
+```
+
+The normal build helper already points Odin at the Alicorn root. A direct Odin
+command needs only `-collection:alicorn=vendor/alicorn`; there is no separate
+Kit collection. See the [component catalog](../kit/docs/components.md),
+[registry](../kit/components.json), and
+[migration notes](migrations/kit-consolidation.md) for package availability,
+copy recipes, and upgrading an existing AliKit consumer.
 
 Native and browser WebGPU are the default. The source archive retains the
 WebGPU renderer, pins, build patches, wgpu-native setup scripts, the browser

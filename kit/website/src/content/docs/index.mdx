@@ -1,0 +1,196 @@
+---
+title: AliKit
+description: Reusable, source-level Odin components for Alicorn, with runnable examples and explicit ownership, keyboard, accessibility, and test contracts.
+template: splash
+hero:
+  tagline: Bring the parts that fit. Keep your application's commands, data, ranking, and routing.
+  actions:
+    - text: Browse components
+      link: components/
+      icon: right-arrow
+    - text: Component registry
+      link: manifest/
+      variant: minimal
+---
+
+import CatalogCard from '../../components/CatalogCard.astro';
+import ReferencePreview from '../../components/ReferencePreview.astro';
+
+<div class="lede">
+AliKit is Alicorn’s component collection, maintained under <code>kit/</code> in the same
+repository and source distribution. Components are ordinary Odin packages over Alicorn’s public
+UI, semantics, layout, and input APIs. Import only what an application uses; there is no second
+UI tree, state store, theme engine, or component lifecycle.
+</div>
+
+## Runnable examples
+
+Each catalog page documents a source-level Odin component and links to a complete native application example. The catalog pages do not include screenshots of the desktop applications.
+
+## Reference layouts
+
+These three authored vector targets show the layout and content used by the reference examples. They are design illustrations, not captures of Alicorn output or pixel-match claims.
+
+Each of the 14 component pages also includes a component-specific authored target, so the catalog covers more than the three benchmark applications. Those targets illustrate a possible use of the component and do not claim that the runnable example has been visually matched.
+
+<div class="reference-gallery">
+  <ReferencePreview
+    title="Command Palette"
+    target="command-palette"
+    alt="Command palette over a dark workspace, with a query field, three action rows, and keyboard hints."
+    description="Nested modal layout, expanding query, result rows, and shortcut alignment."
+    href="components/command-palette/"
+  />
+  <ReferencePreview
+    title="Dialog"
+    target="dialog"
+    alt="Destructive confirmation dialog over a project settings workspace, with wrapped copy and aligned actions."
+    description="Intrinsic height, wrapped text, safe initial focus, and trailing actions."
+    href="components/dialog/"
+  />
+  <ReferencePreview
+    title="Data Grid"
+    target="data-grid"
+    alt="Project data grid with aligned columns, a selected cell, filter controls, and status information."
+    description="Shared column tracks, clipping, selection, and a virtualized dataset."
+    href="components/data-grid/"
+  />
+</div>
+
+## The catalog
+
+<div class="catalog-grid">
+  <CatalogCard
+    href="components/command-palette/"
+    title="Command Palette"
+    packageName="alicorn:kit/command_palette"
+    purpose="Modal action search with caller-owned items, stable IDs, and focus restoration."
+    badges={['component', 'example']}
+  />
+  <CatalogCard
+    href="components/tree-view/"
+    title="Tree View"
+    packageName="alicorn:kit/tree_view"
+    purpose="Virtualized visible-row tree with stable identity and keyboard traversal."
+    badges={['component', 'virtualized']}
+  />
+  <CatalogCard
+    href="components/icon-picker/"
+    title="Icon Picker"
+    packageName="alicorn:kit/icon_picker"
+    purpose="Complete copyable icon chooser with search, grid/list, and roving focus."
+    badges={['copyable composite']}
+  />
+  <CatalogCard
+    href="components/palette-parts/"
+    title="Palette Parts"
+    packageName="alicorn:kit/palette_parts"
+    purpose="A copyable parts-based result list when the application owns the palette shell."
+    badges={['parts pilot']}
+  />
+  <CatalogCard
+    href="components/radio-group/"
+    title="Radio Group"
+    packageName="alicorn:kit/radio_group"
+    purpose="Composable radio group parts with one Tab stop, roving arrows, and activation parity."
+    badges={['component', 'semantics']}
+  />
+  <CatalogCard
+    href="components/progress/"
+    title="Progress"
+    packageName="alicorn:kit/progress"
+    purpose="Composable linear or ring progress with a published numeric range."
+    badges={['component', 'non-interactive']}
+  />
+  <CatalogCard
+    href="components/segmented/"
+    title="Segmented Control"
+    packageName="alicorn:kit/segmented"
+    purpose="Single selection over equal-width segments with a moving indicator and shared selection behavior."
+    badges={['component', 'selection', 'motion']}
+  />
+  <CatalogCard
+    href="components/notices/"
+    title="Notices"
+    packageName="alicorn:kit/notices"
+    purpose="Runtime toasts plus copyable card and stack parts for inline banners."
+    badges={['component', 'toast + parts']}
+  />
+  <CatalogCard
+    href="components/sidebar/"
+    title="Sidebar"
+    packageName="alicorn:kit/sidebar"
+    purpose="Flat navigation rail with expanded and collapsed presentations."
+    badges={['component', 'navigation']}
+  />
+  <CatalogCard
+    href="components/table/"
+    title="Table"
+    packageName="alicorn:kit/table"
+    purpose="Virtualized, non-spanned table with nested table semantics and roving cells."
+    badges={['component', 'virtualized']}
+  />
+  <CatalogCard
+    href="components/menu/"
+    title="Menu"
+    packageName="alicorn:kit/menu"
+    purpose="Anchored menu with checked and disabled rows, keyboard navigation, and focus restoration."
+    badges={['component', 'keyboard']}
+  />
+  <CatalogCard
+    href="components/data-grid/"
+    title="Data Grid"
+    packageName="alicorn:kit/data_grid"
+    purpose="Virtualized interactive grid with roving cell focus, selection, and sort proposals."
+    badges={['component', 'virtualized']}
+  />
+  <CatalogCard
+    href="components/dialog/"
+    title="Dialog"
+    packageName="alicorn:kit/dialog"
+    purpose="Composable modal and alert dialogs with focus placement, dismissal policy, and restoration."
+    badges={['component', 'modal', 'accessibility']}
+  />
+  <CatalogCard
+    href="components/scroll-area/"
+    title="Scroll Area"
+    packageName="alicorn:kit/scroll_area"
+    purpose="Bounded or intrinsic retained scrolling with keyboard input and accessible viewport semantics."
+    badges={['component', 'scrolling', 'accessibility']}
+  />
+</div>
+
+## How to read a component page
+
+Every page follows the same order so the five-point Alicorn authoring standard stays inspectable:
+
+| Five-point standard | Where it appears |
+| --- | --- |
+| Complete, copyable implementation | **Copyable implementation** |
+| Individually composable parts | **Parts and identities** |
+| Custom styling and motion | **Styling, motion, and theme** |
+| Keyboard and accessibility contracts | **Keyboard and accessibility contract** |
+| `testui` conformance examples | **Conformance tests** |
+
+Each page also lists the public API, known limits, and a source map back to the
+package, tests, example, and theme data. The
+[Alicorn component-authoring standard](https://github.com/Carnival-Science/Alicorn/blob/master/docs/component-authoring.md)
+is the upstream reference for the split between Alicorn, AliKit, and the application.
+
+## One checkout and one collection
+
+<div class="pin-note">
+<strong>Included with Alicorn.</strong> Kit packages and Alicorn UI ship from one
+repository revision. Import both through the same
+<code>-collection:alicorn=vendor/alicorn</code> mapping. There is no second
+checkout or compatibility pin. The <a href="compatibility/">compatibility page</a>
+explains the unified import paths, and the <a href="manifest/">machine-readable registry</a>
+lists package dependencies and copy recipes.
+</div>
+
+## Not available in Kit yet
+
+Calendars, color pickers, split panes, terminals, and rich editors are not components here. The
+P0 table is non-spanned. Built-in sorting, filtering, and editing are application policy. A
+nested tree sidebar is a later Sidebar variant. Add a component only when a real application
+need demonstrates reusable behavior.

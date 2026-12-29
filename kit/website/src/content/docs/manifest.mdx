@@ -1,0 +1,49 @@
+---
+title: Component registry
+description: The machine-readable Kit registry for the Alicorn component catalog.
+---
+
+The registry is maintained at
+[`kit/components.json`](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json).
+The website copies that file to `/components.json` during its build so the
+download matches the source in the repository.
+
+export const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+
+<p><a href={base + 'components.json'} download>Download components.json</a></p>
+
+## What an entry records
+
+| Field | Meaning |
+| --- | --- |
+| `id`, `name`, `package` | Stable catalog identity and Odin import path, such as `alicorn:kit/tree_view`. |
+| `kind`, `status` | Entry kind and current component maturity. |
+| `purpose`, `page` | Catalog summary and website page. |
+| `source`, `tests`, `example` | Files that make the entry copyable and verifiable. |
+| `dependencies` | Kit and Alicorn package imports. |
+| `copy` | Source files and import rewrites for a documented copy path. |
+| `ownedState`, `applicationOwns` | The ownership split in machine-readable form. |
+| `parts`, `keyboard`, `accessibility` | Composable parts and published interaction contracts. |
+| `themeRoles`, `api`, `limits` | Styling contract, public surface, and known non-claims. |
+
+Supporting packages such as `palette_model`, `tree_model`, `selection`, and
+`theme_contract` are listed separately from user-facing components.
+
+## Registry seed, not a package manager
+
+The registry is a catalog and tooling input. It records source paths and
+contracts, but it does not resolve dependencies or install packages. Consumers
+vendor or check out Alicorn once and map one collection:
+
+```odin
+import palette "alicorn:kit/command_palette"
+```
+
+```sh
+odin build . -collection:alicorn=vendor/alicorn
+```
+
+The live JSON file is authoritative; examples on this page only describe its
+shape. The website and repository tools can use the same registry for component
+documentation, example discovery, copy recipes, conformance coverage, and
+future captures.

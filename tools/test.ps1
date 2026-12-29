@@ -1,7 +1,6 @@
 param(
     [Parameter(Position=0)][string]$Target,
     [string]$Odin,
-    [string]$AliKitRoot,
     [switch]$File,
     [switch]$WebGPU,
     [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU',
@@ -14,7 +13,6 @@ if (-not [string]::IsNullOrWhiteSpace($Target)) {
     $TargetedParameters = @{
         Target = $Target
         Odin = $Odin
-        AliKitRoot = $AliKitRoot
         File = $File
         WebGPU = $WebGPU
         Renderer = $Renderer
@@ -29,7 +27,6 @@ if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot 'tests\main.odin') -PathTy
 }
 $Odin = Resolve-AlicornOdin -Requested $Odin
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-$AliKit = Resolve-AliKitRoot -Requested $AliKitRoot -RepoRoot $RepoRoot
 New-Item -ItemType Directory -Force -Path 'out' | Out-Null
 $AccessKit = Get-AlicornAccessKit
 
@@ -118,7 +115,7 @@ foreach ($Program in Get-ChildItem -Directory tests\ideal) {
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 & $Odin test examples\08_control_gallery "-collection:alicorn=$RepoRoot" `
-	"-collection:alikit=$AliKit" "-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments) -out:out\alicorn_gallery_tests.exe
+	"-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments) -out:out\alicorn_gallery_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & "$PSScriptRoot\check_web_ui_package.ps1" -Odin $Odin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -174,6 +171,8 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & .\out\alicorn_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & "$PSScriptRoot\test_restoration.ps1" -Odin $Odin
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+& "$RepoRoot\kit\tools\test.ps1" -Odin $Odin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & .\out\alicorn_sdl_gpu.exe --text-input-contract-test
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

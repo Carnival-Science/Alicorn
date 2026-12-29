@@ -1,7 +1,6 @@
 param(
     [Parameter(Position=0)][string]$Target,
     [string]$Odin,
-    [string]$AliKitRoot,
     [switch]$File,
     [switch]$WebGPU,
     [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU',
@@ -14,7 +13,6 @@ if (-not [string]::IsNullOrWhiteSpace($Target)) {
     $TargetedParameters = @{
         Target = $Target
         Odin = $Odin
-        AliKitRoot = $AliKitRoot
         File = $File
         WebGPU = $WebGPU
         Renderer = $Renderer
@@ -39,7 +37,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin build benchmarks -out:out\alicorn_benchmarks.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-& "$PSScriptRoot\build_examples.ps1" -Odin $Odin -AliKitRoot $AliKitRoot
+& "$PSScriptRoot\build_examples.ps1" -Odin $Odin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $FixtureOutput = Join-Path $RepoRoot 'out\fixtures'

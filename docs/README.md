@@ -1,8 +1,10 @@
 # Documentation
 
-The published site is <https://alicorn.carnival.science/>. It is maintained in
-[alicorn-website](https://github.com/Carnival-Science/alicorn-website), with
-component pages synced from AliKit at a pinned revision.
+The published site is <https://alicorn.carnival.science/>. The component
+catalog and its site source now ship in this repository: browse the
+[AliKit catalog](../kit/docs/components.md), its
+[machine-readable registry](../kit/components.json), and the
+[catalog site source](../kit/website/).
 
 These pages follow `master`. For the released API, use the
 [v0.2.7 documentation](https://github.com/Carnival-Science/Alicorn/tree/v0.2.7/docs).
@@ -26,9 +28,12 @@ Keep these at hand:
 - [Themes](themes.md)
 - [TestUI](../testui/README.md) — test an application without a window.
 - [Component authoring](component-authoring.md) — the standard for reusable parts.
+- [AliKit component catalog](../kit/docs/components.md) — packages, examples,
+  composition guides, and source.
 - [Using Alicorn in an application](consumer.md) — the source archive, offline
-  builds, optional packages and packaging.
-- [Upgrade notes](migrations/v0.2.7.md) and the
+  builds, package imports and packaging.
+- [Upgrade notes](migrations/v0.2.7.md), the
+  [AliKit consolidation guide](migrations/kit-consolidation.md), and the
   [API compatibility policy](api-compatibility.md).
 - [Choosing Alicorn](choosing-alicorn.md) — where it fits and where it does not.
 - [Authoring skill](../.agents/skills/alicorn-odin-ui/SKILL.md) for coding agents.
