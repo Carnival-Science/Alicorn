@@ -36,6 +36,11 @@ Before you start or ship the program on Windows, copy every `runtimeFiles` entry
 beside the executable under its `name`. On macOS and Linux a development build
 finds the libraries where they are installed. Ship every `licenses` entry.
 
+An SDL3 you built yourself on macOS usually names itself through `@rpath`. Set
+`PKG_CONFIG_PATH` to its `lib/pkgconfig` directory, and set
+`ALICORN_SDL_LINK_FLAGS` to `-L<prefix>/lib -Wl,-rpath,<prefix>/lib` so that a
+development build finds it.
+
 **Your own arguments** go in the request, after the options:
 
 ```sh
