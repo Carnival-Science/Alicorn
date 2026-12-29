@@ -225,4 +225,5 @@ def main():
             print(time.strftime("%H:%M:%S"), key, "exit", result["exit"], result["peak"], result["result"][14:], result["errors"][:1], flush=True)
 
 
-main()
+if __name__ == "__main__":
+    main()

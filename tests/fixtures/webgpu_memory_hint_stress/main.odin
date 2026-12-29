@@ -12,6 +12,8 @@ package webgpu_memory_hint_stress
 //   --mode=glyphs    new glyphs every frame at sizes that keep adding atlas pages
 //   --mode=animate   1,024 moving images, moving text and one image upload per
 //                    frame for --seconds
+//   --mode=empty     a blank window that redraws for --seconds
+//   --mode=static    256 unchanging boxes that redraw for --seconds
 //   --mode=windows   the animate scene in two windows; the second one closes and
 //                    opens again for --cycles
 //
@@ -28,7 +30,7 @@ import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 import webgpu "alicorn:ui/webgpu"
 
-Mode :: enum { Textures, Glyphs, Animate, Windows }
+Mode :: enum { Textures, Glyphs, Animate, Windows, Empty, Static }
 
 LARGE_SIZES := [?]int{4096, 2048, 2048, 2048}
 MOVING_IMAGES :: 1024
@@ -150,11 +152,25 @@ moving_scene_render :: proc(scene: ^Scene, ctx: ^ui.UI) {
 	alicorn.container_end(ctx)
 }
 
+plain_scene_render :: proc(app: ^App, ctx: ^ui.UI, boxes: int) {
+	// The background changes slightly, so that every frame is presented.
+	if alicorn.container_begin(ctx, .Container, label="plain", key="plain",
+		style=ui.layout_style(.Column, width=-1, grow=1, clip=true), color=alicorn.Color{0.02, 0.03, 0.05+f32(app.scene.frame%2)*0.01, 1}) == 0 { return }
+	for index in 0..<boxes {
+		if alicorn.container_begin(ctx, .Container, label="box", key=ui.key_u64(u64(index)),
+			style=ui.layout_style(width=f32(100+index), height=2), color=alicorn.Color{0.3, 0.5, 0.7, 1}) == 0 { return }
+		alicorn.container_end(ctx)
+	}
+	alicorn.container_end(ctx)
+}
+
 render :: proc(app: ^App, ctx: ^ui.UI) {
 	switch app.mode {
 	case .Textures: large_scene_render(app, ctx)
 	case .Glyphs: glyph_scene_render(app, ctx)
 	case .Animate, .Windows: moving_scene_render(&app.scene, ctx)
+	case .Empty: plain_scene_render(app, ctx, 0)
+	case .Static: plain_scene_render(app, ctx, 256)
 	}
 }
 
@@ -197,6 +213,10 @@ scheduled_wake :: proc(app: ^App, window: ui.Application_Context, _: ui.Schedule
 	case .Animate:
 		moving_scene_step(app, rt, &app.scene)
 		if app.phase == "settle" && app.phase_frame > 300 { phase_begin(app, "animate") }
+		if int(time.duration_seconds(time.tick_since(app.started))) >= app.seconds { finish(app, window); return }
+	case .Empty, .Static:
+		app.scene.frame += 1
+		if app.phase == "settle" && app.phase_frame > 300 { phase_begin(app, "plain") }
 		if int(time.duration_seconds(time.tick_since(app.started))) >= app.seconds { finish(app, window); return }
 	case .Windows: step_windows(app, window, rt)
 	}
@@ -317,6 +337,8 @@ main :: proc() {
 		case "--mode=glyphs": app.mode = .Glyphs
 		case "--mode=animate": app.mode = .Animate
 		case "--mode=windows": app.mode = .Windows
+		case "--mode=empty": app.mode = .Empty
+		case "--mode=static": app.mode = .Static
 		}
 	}
 	for value in rune(33)..=rune(126) { append(&app.runes, value) }

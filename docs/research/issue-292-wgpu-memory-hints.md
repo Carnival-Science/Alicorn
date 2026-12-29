@@ -165,9 +165,11 @@ about 5,800 times. One run for each hint and backend, on the RTX.
 
 Two kinds of growth appear with either hint, so neither counts against this one:
 
-- **Resizing on Vulkan** adds about 7 to 8 MiB of dedicated GPU memory per second.
-  The same scene run for 90 s without resizing stays flat (234 and 52 MiB). The
-  cause was not looked for.
+- **Resizing on Vulkan** makes the dedicated-memory counter climb by about 7 to 8 MiB
+  per second. A [follow-up](vulkan-resize-memory.md) found that this counter
+  overcounts after swapchains are replaced: the driver's own total stays flat. The
+  Vulkan figures in the last row above are therefore not real use. Without resizing
+  the counter is right, and stays flat (234 and 52 MiB).
 - **Private memory** rises about 8 MiB a minute, with or without resizing.
 
 ### Device loss
