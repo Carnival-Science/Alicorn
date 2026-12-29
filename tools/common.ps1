@@ -131,6 +131,15 @@ Then add the Odin directory to PATH, or set ALICORN_ODIN to the compiler executa
     throw "Odin executable '$candidate' was not found (from $source)."
 }
 
+function Get-GitHeadRevision {
+    param([Parameter(Mandatory=$true)] [string]$Path)
+    if (-not (Test-Path -LiteralPath (Join-Path $Path '.git'))) { return $null }
+    if ($null -eq (Get-Command git -ErrorAction SilentlyContinue)) { return $null }
+    $Revision = & git -C $Path rev-parse --verify HEAD
+    if ($LASTEXITCODE -ne 0) { return $null }
+    return ([string]$Revision).Trim()
+}
+
 function Get-AlicornCacheRoot {
     if ([string]::IsNullOrWhiteSpace($env:ALICORN_CACHE_DIR)) {
         return (Join-Path (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path '.deps')

@@ -33,7 +33,7 @@ $RegistryValidator = Join-Path $RepoRoot 'tools\validate_registry.py'
 if ($LASTEXITCODE -ne 0) { throw 'Kit registry and dependency-layer validation failed.' }
 
 $OdinPath = Resolve-AlicornOdin -Requested $Odin
-$OdinRoot = Get-AlicornOdinRoot -Odin $OdinPath
+$OdinRoot = Split-Path -Parent $OdinPath
 $SDL3 = Join-Path $OdinRoot 'vendor\sdl3\SDL3.dll'
 if (-not (Test-Path -LiteralPath $SDL3 -PathType Leaf) -or (Get-Item -LiteralPath $SDL3).Length -lt 100000) {
     throw "A valid SDL3.dll was not found under '$OdinRoot\vendor\sdl3'."
