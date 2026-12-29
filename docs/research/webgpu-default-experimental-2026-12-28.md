@@ -1,7 +1,10 @@
 # Experimental WebGPU-default branch: discovered migration backlog
 
-Status: experimental, not for merge. Branch `experimental/webgpu-default`, based
-on `origin/master` at `4cc0fcd`. Date: 2026-12-28.
+Status: experimental, reconciled with master on 2026-12-29. Branch
+`experimental/webgpu-default`; the original flip was based on `origin/master` at
+`4cc0fcd` and has since integrated master through the Wave 2 host parity, #164,
+#292, Kit consolidation and device-loss changes (through `50ab6bdd`). Date:
+2026-12-28; reconciliation update: 2026-12-29.
 
 The founder-authorized experiment flips the native default to WebGPU without
 deleting SDL_GPU, then exercises ordinary developer workflows to record every
@@ -28,7 +31,17 @@ matrix evidence are recorded separately in the validation records linked from
   compositor by default on an offscreen target. The former
   `testui/capture/webgpu` package and `capture_webgpu.use()` remain as a
   compatibility no-op. The reference SDL_GPU comparison is the explicit
-  `alicorn:testui/capture/sdl_gpu` package (`use()`).
+  `alicorn:testui/capture/sdl_gpu` package (`use()`). An explicit SDL_GPU
+  override build (`-define:ALICORN_RENDERER=sdl_gpu`) compiles the WebGPU capture
+  compositor out and uses the SDL_GPU offscreen path by default, so an SDL_GPU
+  capture build links no WebGPU compositor or shared wgpu-native runtime.
+- **Device-loss return and recovery**: native `ui.run` and its `ui/webgpu.run`
+  alias return `.Ok` when the application closes and `.Device_Lost` after
+  `on_stop` if four recovery attempts fail (a smoke run still panics). The
+  renderer releases every GPU handle after a device loss and ignores late loss
+  callbacks from released device generations. The evidence and remaining
+  wgpu-native limitation are in the
+  [#337 device-loss record](issue-337-device-loss.md).
 - **SDL3/WebGPU host parity fixes found by running examples**:
   `--idle-validation-seconds=N` / `--idle-proof-seconds=N` now bounds a WebGPU
   window like the SDL_GPU host; `--smoke` keeps the SDL_GPU host's three-second
@@ -103,18 +116,20 @@ not by an intentionally broken fixture.
 ### Build and renderer selection
 
 6. **`alicorn:ui` imports the WebGPU host, so Odin's `vendor:wgpu` package
-   files remain a build dependency even for the SDL_GPU override (open).**
-   `-define:ALICORN_RENDERER=sdl_gpu` links no wgpu-native runtime
+   files remain a build dependency even for the SDL_GPU override (narrowed,
+   open).** `-define:ALICORN_RENDERER=sdl_gpu` links no wgpu-native runtime
    (`test_sdl_gpu_without_wgpu_native.ps1` hides the shared runtime/import
-   library and passes), but Odin evaluates `vendor:wgpu`'s library-existence
-   check because imports cannot be conditional in Odin. Restoring a totally
-   vendor:wgpu-free SDL_GPU SDK build needs the renderer collection/file-path
-   selection noted in `docs/research/breaking-defaults.md`.
+   library and passes), and the SDL_GPU capture path now compiles out the WebGPU
+   compositor so SDL_GPU capture builds no longer hit duplicate
+   `rust_eh_personality` against static AccessKit. Odin still evaluates
+   `vendor:wgpu`'s library-existence check because imports cannot be conditional
+   in Odin. Restoring a totally vendor:wgpu-free SDL_GPU SDK build needs the
+   renderer collection/file-path selection noted in
+   `docs/research/breaking-defaults.md`.
 7. **Direct SDL_GPU helper builds receive an unused `WGPU_SHARED` define
-   (cosmetic).** `tools/build_examples.ps1` now passes the default WebGPU shared
-   define to every example; `15_host_owned_sdl_gpu` emits an unused-define
-   warning. No build failure, but example-specific renderer selection or
-   warning suppression is desirable.
+   (fixed).** `tools/build_examples.ps1` no longer passes a renderer define to
+   `15_host_owned_sdl_gpu`, which owns its SDL_GPU host directly; an explicit
+   `-Renderer SDL_GPU` build passes only the SDL_GPU define to the others.
 8. **SDL_GPU-only validation examples/blocks still exist (expected, track).**
    `09_retained_motion --motion-validation` uses `native/sdl_gpu` directly and
    `15_host_owned_sdl_gpu` is explicitly an SDL_GPU host-owned presentation
@@ -181,8 +196,11 @@ not by an intentionally broken fixture.
     opt-in validation define), and a locally generated clean archive builds
     `examples/01_hello` with staged SDL3 and wgpu-native runtimes. Backlog: add
     an archive/compile check that catches mixed production support files under
-    test-like names, and update the historical validation docs that cite the
-    old filename if they are ever refreshed.
+    test-like names (still open); update the historical validation docs that
+    cite the old filename if they are ever refreshed. Master's device-loss
+    changes added `host/sdl3/run_device_removal_windows.odin` and
+    `run_device_removal_other.odin` under production names, which the consumer
+    archive includes automatically.
 18. **The reduced consumer archive omitted the wgpu-native license notices
     (fixed).** After the clean Windows consumer compiled and packaged far enough,
     `tools/package.ps1` failed resolving
@@ -193,15 +211,15 @@ not by an intentionally broken fixture.
     platform depend on them because every standard package now bundles or
     statically links wgpu-native.
 19. **AliKit's locked native test harness predates the shared WebGPU runtime
-    (open consumer change).** Unmodified `alicorn-kit@c73dd49` (`origin/main`,
-    Alicorn pin `665b3d5`) fails compiling its native examples with duplicate
-    `rust_eh_personality` because its `tools/test.ps1` omits
-    `-define:WGPU_SHARED=true`, and its output directory does not stage
-    `wgpu_native.dll`. With only that test-harness change (shared define plus
-    staging `wgpu_native.dll`) in a temporary copy pinned to the branch, the
-    full suites and all example builds pass with no AliKit source changes, and
-    the copyable icon-picker app launches on WebGPU D3D12 (`--smoke` exit 0).
-    Backlog: update AliKit's lock/pin and test harness once the default lands.
+    (closed for the integrated Kit).** Master integrated AliKit into `kit/`
+    with one `alicorn` collection, and this stabilization updates
+    `kit/tools/test.ps1`, `kit/tools/test.sh` and
+    `kit/tools/validate_external_consumer.ps1` to pass `-define:WGPU_SHARED=true`
+    and stage `wgpu_native.dll` beside native test/example executables. The
+    integrated `kit/tools/test.ps1` suite and the external package/source-copy
+    consumer smoke both pass on the default WebGPU Host. Any separate upstream
+    `alicorn-kit` checkout pin remains a downstream cleanup, now superseded by
+    the in-repo `kit/` tree.
 20. **Scratchpad's old WebGPU work branch and renderer note are stale (open
     consumer cleanup).** Local `scratchpad` branch
     `codex/issue-211-webgpu-frontend` still uses the removed callback-heavy
@@ -243,6 +261,58 @@ not by an intentionally broken fixture.
     now passes only `--smoke`; the host's platform backend policy selects D3D12
     on Windows and Metal on macOS, while validation scripts that explicitly test
     D3D12/Vulkan still pass those CLI flags themselves.
+24. **SDL_GPU override capture builds failed at link with duplicate
+    `rust_eh_personality` (fixed).** `testui/capture` imported `vendor:wgpu`
+    unconditionally, so `-Renderer SDL_GPU -Capture` linked static wgpu-native
+    against static AccessKit without the shared wgpu runtime. The capture package
+    now selects its renderer at compile time from `ALICORN_RENDERER`: the WebGPU
+    compositor is compiled out of SDL_GPU builds and the SDL_GPU offscreen path
+    is the default. `tools/test_sdl_gpu_without_wgpu_native.ps1` builds and runs
+    the SDL_GPU capture app while the shared wgpu runtime/import library is
+    hidden; default WebGPU capture is unchanged (0 of 243,000 pixels differ
+    against SDL_GPU).
+25. **Repeated D3D12 device-loss abort investigated; host fixed, external
+    library blocker remains.** [issue-337-device-loss.md](issue-337-device-loss.md)
+    records the four-library matrix and handle counts: shipped v29.0.1.1 aborts
+    at the first real `ID3D12Device5::RemoveDevice`, the checked-in patches abort
+    at the second, and wgpu-native#650 without the host change crashes at the
+    third. With #650 and the host fix, ten real D3D12 removals recover in one
+    process without memory growth. In-repo changes: the renderer releases every
+    GPU handle after a loss instead of abandoning them; a loss callback carries
+    its device generation so a late report cannot condemn the replacement;
+    failed recovery returns `.Device_Lost` after `on_stop`; validation builds
+    report surviving handles. Loop regression coverage was added in
+    `renderer/webgpu/device_loss_test.odin`, `host/sdl3/device_loss_test.odin`,
+    and `tools/validate_webgpu_device_loss_loop.ps1` (10/10 simulated losses
+    recovered, zero leaked counters). Alicorn cannot prevent the shipped or
+    patched library's own abort; the real repeated D3D12 loss gate waits on a
+    wgpu-native release containing #650.
+
+## Reconciliation with master (2026-12-29)
+
+Master advanced after the original flip record and was merged into the branch
+(through the Wave 2, #164, Kit and device-loss commits, to `50ab6bdd`).
+
+- **Resolved by master's advance:** Wave 2 native host parity (menus, integrated
+  titlebar, secondary windows, tab detach, diagnostics, simulated device-loss
+  recovery); #313 accessibility arena and trace-format fixes plus the host
+  temp-allocator audit; #164 `ui.canvas` described drawing; the reliability
+  merge (wall-clock presentation-retirement diagnostics, D3D12 resize
+  coalescing, startup attribution); #292 footprint/startup instrumentation and
+  wgpu backend/descriptor limits; Kit consolidation into `kit/` with one
+  `alicorn` collection (no separate AliKit checkout, pin or bootstrap); the
+  build contract (`--print-config`); and the #337 device-loss handle-release and
+  device-generation fixes.
+- **Backlog status:** closed items 1–3, 7, 9, 11–16, 18, 19 (in-repo Kit), and
+  22–25 (24–25 added by stabilization). Narrowed/partly open: item 6 (SDL_GPU
+  capture links no WebGPU compositor; `alicorn:ui` still requires Odin's
+  `vendor:wgpu` package files) and item 17 (production source is archived under
+  its production name; the optional mixed-name archive check remains). Remaining
+  open: item 4 (portable no-adapter capture seam), item 5 (full visual inspector
+  parity; shared diagnostics overlays are at parity), item 8 (SDL_GPU-only
+  motion-validation examples), item 10 (renderer-aware packaging prerequisite
+  metadata), items 20–21 (Scratchpad stale branch/pin and one pre-existing
+  frontend failure), and the external wgpu-native #650 requirement in item 25.
 
 ## Consumer checks
 
@@ -295,9 +365,12 @@ failure; the rows below record the successful job evidence and the retry state.
 ## Recommendation
 
 The experimental default is viable for continued dogfooding: all examples,
-headless capture, the native/browser compile suites, the hosted CI matrix, and
-both package paths pass. Before merging to `master`, resolve items 4–6 and 10,
-update the AliKit and Scratchpad pins/test harnesses (items 19–21), add WebGPU
-equivalents for the remaining SDL_GPU validation scripts, and complete the
-existing physical desktop/clean-machine gates on
-[the WebGPU status page](../webgpu-migration.md).
+headless capture (including SDL_GPU override capture without wgpu-native), the
+native/browser compile suites, the shared-Kit suite and external consumer, the
+hosted CI matrix, and both package paths pass. Before merging to `master`,
+resolve the remaining parity items 4–6, 8 and 10, add WebGPU equivalents for the
+remaining SDL_GPU validation scripts, complete the existing physical
+desktop/clean-machine gates on [the WebGPU status page](../webgpu-migration.md),
+and wait for a wgpu-native release with #650 for real repeated D3D12 device-loss
+survival (item 25). Items 20–21 are Scratchpad consumer cleanups outside this
+repository.

@@ -12,9 +12,14 @@ not going away: it stays the native window, input and platform layer.
 | v0.3.0 development and release candidates | WebGPU | SDL_GPU stays available for comparison and rollback. |
 | v0.3.0 | WebGPU only | SDL_GPU, its shaders and its selection switches are removed. |
 
-The experimental default flip keeps SDL_GPU behind explicit switches so the
-two hosts can still be compared; its discovered migration backlog is recorded in
-the [experimental default record](research/webgpu-default-experimental-2026-12-28.md).
+The [experimental default flip](research/webgpu-default-experimental-2026-12-28.md)
+keeps SDL_GPU behind explicit switches so the two hosts can still be compared;
+its discovered migration backlog is recorded there. The
+[#337 device-loss record](research/issue-337-device-loss.md) records the repeated
+D3D12 device-loss investigation: the host now releases every GPU handle after a
+loss and matches late loss callbacks to device generations, surviving ten real
+D3D12 removals with wgpu-native #650; the shipped/patched v29.0.1.1 library still
+aborts on its own until a release contains #650.
 
 ## Try WebGPU
 
@@ -43,7 +48,9 @@ hashes are in the [toolchain record](../dependencies/webgpu-toolchain.md).
 shell build helpers, or `-Renderer SDL_GPU` in PowerShell. A program can also
 call `ui.run_sdl_gpu` explicitly. Headless capture draws with WebGPU by default;
 import `alicorn:testui/capture/sdl_gpu` and call `use()` to compare against
-SDL_GPU. `capture_webgpu.use()` is a deprecated no-op.
+SDL_GPU. `capture_webgpu.use()` is a deprecated no-op. An explicit SDL_GPU
+override build selects the SDL_GPU offscreen capture path by default and needs
+no WebGPU compositor or wgpu-native runtime.
 
 [Timeline Lab](../examples/19_timeline_lab/README.md) runs the same application on
 either renderer; WebGPU is the default and `--renderer=sdl_gpu` selects
