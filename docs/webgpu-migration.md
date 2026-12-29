@@ -78,9 +78,15 @@ and disk-pressure startup on both D3D12 and Vulkan. The two previously
 unexplained results are fixed: the DPI fixture's retirement timeout counted poll
 iterations instead of wall time (the host path was healthy), and D3D12 live
 resize queued duplicate same-geometry frames before swapchain reconfiguration
-(DWM/DXGI then held the reconfigure). Startup still probes every DXGI adapter
-through `D3D12CreateDevice`; that stall is disk-bound and needs a wgpu-native
-filter (mitigations and measurements are in the record).
+(DWM/DXGI then held the reconfigure). The
+[Vulkan live-resize memory follow-up](validation/issue-292-vulkan-resize-2026-12-29.md)
+shows the Vulkan process GPU-dedicated counter growth is a Windows counter
+overcount after swapchain replacement (NVML driver total flat); the two Vulkan
+frames over 16.7 ms are configure synchronization, and private growth during
+the drag is a backend-neutral fixture temporary-arena cost that stops at settle.
+Startup still probes every DXGI adapter through `D3D12CreateDevice`; that stall
+is disk-bound and needs a wgpu-native filter (mitigations and measurements are
+in the record).
 
 ## What native WebGPU still lacks
 
