@@ -15,7 +15,8 @@ Alicorn prepares a clean detached checkout at `.deps/odin-accesskit`. A pin
 change fetches only that commit. A dirty checkout or mismatched origin is
 rejected. The standalone `tools/bootstrap.ps1` or `tools/bootstrap.sh` owns the
 AccessKit C download and checksums. Alicorn passes `.deps/accesskit` as its
-cache root, preserving the existing native cache layout.
+cache root, preserving the existing native cache layout. `ALICORN_CACHE_DIR`
+replaces `.deps` for both.
 
 The standalone repository also owns binding tests, C-header ABI probes, and
 the independent binding consumer. `tools/test.ps1`, `tools/check.sh`, and

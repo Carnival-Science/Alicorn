@@ -71,11 +71,19 @@ function Get-AlicornAppCollections {
     return ,$Collections
 }
 
+# A package manager's shim is not beside Odin's libraries, so ask the compiler.
+function Get-AlicornOdinRoot {
+    param([Parameter(Mandatory)][string]$Odin)
+    $Root = (& $Odin root | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($Root)) { throw "Could not resolve the Odin root from '$Odin'." }
+    return [IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
+}
+
 function Assert-AlicornSdlRuntime {
     param(
         [Parameter(Mandatory)][string]$Odin
     )
-    $OdinRoot = Split-Path -Parent $Odin
+    $OdinRoot = Get-AlicornOdinRoot -Odin $Odin
     $SDL3 = Join-Path $OdinRoot 'vendor\sdl3\SDL3.dll'
     if (-not (Test-Path -LiteralPath $SDL3 -PathType Leaf)) {
         throw "SDL3.dll not found at '$SDL3'. Use an Odin distribution that includes vendor/sdl3."
@@ -107,13 +115,9 @@ function Test-AlicornWgpuShared {
     return [bool]$WebGPU
 }
 
-function Stage-AlicornWgpuRuntime {
-    param(
-        [Parameter(Mandatory)][string]$Odin,
-        [Parameter(Mandatory)][string]$Executable
-    )
-    $OdinRoot = Split-Path -Parent $Odin
-    $Wgpu = Join-Path $OdinRoot 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
+function Assert-AlicornWgpuRuntime {
+    param([Parameter(Mandatory)][string]$Odin)
+    $Wgpu = Join-Path (Get-AlicornOdinRoot -Odin $Odin) 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
     if (-not (Test-Path -LiteralPath $Wgpu -PathType Leaf) -or (Get-Item -LiteralPath $Wgpu).Length -lt 100000) {
         throw "Shared wgpu-native DLL not found at '$Wgpu'. Install Odin's pinned WebGPU runtime used by PR #282."
     }
@@ -122,6 +126,15 @@ function Stage-AlicornWgpuRuntime {
     if ($ActualSha256 -ine $ExpectedSha256) {
         throw "Odin's wgpu-native DLL does not match the v29.0.1.1 artifact coordinated with PR #282. Expected $ExpectedSha256; got $ActualSha256."
     }
+    return $Wgpu
+}
+
+function Stage-AlicornWgpuRuntime {
+    param(
+        [Parameter(Mandatory)][string]$Odin,
+        [Parameter(Mandatory)][string]$Executable
+    )
+    $Wgpu = Assert-AlicornWgpuRuntime -Odin $Odin
     $ExecutableDirectory = Split-Path -Parent $Executable
     New-Item -ItemType Directory -Force -Path $ExecutableDirectory | Out-Null
     Copy-Item -LiteralPath $Wgpu -Destination (Join-Path $ExecutableDirectory 'wgpu_native.dll') -Force
@@ -137,5 +150,32 @@ function Get-AlicornRendererArguments {
     if ($WebGPU -and -not $HasWgpuShared) {
         $Result += '-define:WGPU_SHARED=true'
     }
+    return ,$Result
+}
+
+# The one place that decides which compiler arguments an Alicorn build needs, so
+# that a build and build.ps1 -PrintConfig cannot disagree.
+#
+# Odin accepts -extra-linker-flags once. Any the application passes are merged
+# with Alicorn's, the application's first so that its library paths win.
+function Get-AlicornOdinArguments {
+    param(
+        [Parameter(Mandatory)][string[]]$Collections,
+        [Parameter(Mandatory)]$AccessKit,
+        [string[]]$OdinArgs = @(),
+        [switch]$WebGPU,
+        [switch]$Release
+    )
+    $Prefix = '-extra-linker-flags:'
+    $Own = @($OdinArgs | Where-Object { $_ })
+    $Renderer = Get-AlicornRendererArguments -Arguments $Own -WebGPU:$WebGPU
+    $Combined = @($Collections) + @($AccessKit.CompilerArguments) + @($Renderer)
+    if ($Release -and @($Own | Where-Object { $_ -match '^-o:' }).Count -eq 0) { $Combined += '-o:speed' }
+    $LinkerFlags = @(@($Own) + @($AccessKit.CompilerArguments) |
+        Where-Object { $_.StartsWith($Prefix) } |
+        ForEach-Object { $_.Substring($Prefix.Length).Trim() } |
+        Where-Object { $_ })
+    $Result = @($Combined | Where-Object { -not $_.StartsWith($Prefix) })
+    if ($LinkerFlags.Count -gt 0) { $Result += $Prefix + ($LinkerFlags -join ' ') }
     return ,$Result
 }

@@ -1,0 +1,132 @@
+# Build Alicorn from another build system
+
+Your application chooses its own build system. Alicorn tells it what an Alicorn
+program needs: compiler arguments, the libraries to ship and the notices to ship
+with them. Print it as JSON:
+
+```sh
+./vendor/alicorn/tools/build.sh --print-config --webgpu
+```
+
+```powershell
+./vendor/alicorn/tools/build.ps1 -PrintConfig -WebGPU
+```
+
+Leave out `--webgpu` for an SDL_GPU application. The command prepares pinned
+dependencies exactly as a build does, and does not compile your application.
+Standard output carries only the JSON. Messages go to standard error; if anything
+is missing the command fails and prints no JSON.
+
+If you do not have a build system of your own, you do not need this. Use
+[`tools/build`](consumer.md#build-an-external-application), which passes the same
+arguments.
+
+## Use it
+
+Pass each entry of `odin.compilerArguments` as one argument, then add your package
+and `-out`. Do not join them into a command line: paths may contain spaces.
+
+```text
+odin build PACKAGE <compilerArguments...> -out:FILE
+odin test  PACKAGE <compilerArguments...> -out:FILE
+odin check PACKAGE <checkArguments...>
+```
+
+Before you start or ship the program on Windows, copy every `runtimeFiles` entry
+beside the executable under its `name`. On macOS and Linux a development build
+finds the libraries where they are installed. Ship every `licenses` entry.
+
+**Your own arguments** go in the request, after the options:
+
+```sh
+./vendor/alicorn/tools/build.sh --print-config --webgpu --release \
+  -collection:mylib=/src/mylib -define:FEATURE=true \
+  "-extra-linker-flags:-L/src/target/release"
+```
+
+Odin accepts `-extra-linker-flags` once, so Alicorn merges yours with its own and
+puts yours first. `tools/build`, `run` and `test` do the same. Odin passes these
+flags through a shell: quote a path of yours that contains a space.
+
+A Rust `xtask`:
+
+```rust
+use std::process::Command;
+
+let output = Command::new("vendor/alicorn/tools/build.sh")
+    .args(["--print-config", "--webgpu", "--release"])
+    .stderr(std::process::Stdio::inherit())
+    .output()?;
+anyhow::ensure!(output.status.success(), "Alicorn's build requirements are not met");
+let config: serde_json::Value = serde_json::from_slice(&output.stdout)?;
+let arguments = config["odin"]["compilerArguments"].as_array().unwrap();
+let status = Command::new(config["odin"]["executable"].as_str().unwrap())
+    .args(["build", "frontend", "-out:target/release/app"])
+    .args(arguments.iter().map(|argument| argument.as_str().unwrap()))
+    .status()?;
+```
+
+The crate that does this is the only one that needs Odin. The rest of a Cargo
+workspace still builds without it.
+
+## Fields
+
+| Field | Meaning |
+| --- | --- |
+| `schemaVersion` | `1`. A change that could break a reader raises it; new fields do not. |
+| `target`, `renderer` | `macos-arm64`, `macos-x86_64`, `linux-x86_64` or `windows-x86_64`; `sdl_gpu` or `webgpu`. |
+| `alicorn.root`, `alicorn.revision` | This checkout, and its commit. The revision is null for source copied without its `.git`. |
+| `odin.executable`, `odin.root`, `odin.version` | The compiler to run, its SDK, and what it reports. |
+| `odin.compilerArguments` | Everything for `odin build`, `run` and `test`. |
+| `odin.checkArguments` | The subset `odin check` accepts: collections and defines. |
+| `odin.collections`, `odin.defines`, `odin.linkerFlags` | The same values by name, for an editor or a tool that assembles its own command. |
+| `runtimeFiles[]` | `component`, `name` beside the executable, `source`, `sha256`. |
+| `licenses[]` | `component`, a file `name` unique in the list, `source`. |
+| `dependencies[]` | `name`, `version`, `linkage`. |
+
+Paths are absolute and belong to this machine: request the document in each build
+and do not commit it. A null `source` means that the file is required and was not
+found here; a warning says where Alicorn looked. Stop a release build on it.
+
+The notices cover what every Alicorn application links, embeds or ships. Add
+these yourself:
+
+- the Rust crates inside AccessKit and wgpu-native, which their releases do not
+  list;
+- Twemoji, if you import `alicorn:emoji`: ship `LICENSE-GRAPHICS` and
+  `LICENSE-BUILD` from `assets/fonts/emoji`;
+- your application's own dependencies.
+
+## Package a macOS application
+
+Give the document to the packager in place of the individual library and license
+options:
+
+```sh
+./vendor/alicorn/tools/build.sh --print-config --webgpu > build/alicorn.json
+python3 vendor/alicorn/tools/package_macos.py --build-config build/alicorn.json \
+  --linkage shared --executable build/app --metadata package.json --output dist/app
+```
+
+It copies the libraries and notices, and replaces the development search paths.
+Options that you also pass take precedence.
+
+A Windows application that links SDL3 statically uses the
+[native-link recipe](native-link-recipe.md) instead.
+
+## Share downloads between checkouts
+
+Alicorn keeps AccessKit in its own `.deps`, about 74 MiB for each checkout. Set
+`ALICORN_CACHE_DIR` to an absolute directory to keep one copy for all of them:
+
+```sh
+export ALICORN_CACHE_DIR="$HOME/Library/Caches/alicorn"   # or any directory
+```
+
+Every use verifies the pinned checksums. Entries are named by version or commit,
+so checkouts at different Alicorn revisions can build at the same time, and none
+changes what another uses. Once an entry exists, builds that need it work offline.
+Alicorn deletes nothing from it; remove the directory to start again.
+
+wgpu-native is not in this cache. It is part of the Odin installation, which
+already shares it: Odin's `vendor:wgpu` package reads it from its own directory.

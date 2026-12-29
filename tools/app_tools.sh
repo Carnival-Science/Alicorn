@@ -26,6 +26,8 @@ its containing package unless --file requests Odin's single-file mode.
 Options: --odin PATH, --output FILE (build/run), --release, --file,
          --webgpu, --alikit-root PATH. Odin arguments are forwarded as written.
 Only run.sh accepts application arguments after --.
+build.sh --print-config [options] prints what a build needs as JSON and does not
+build. See docs/build-contract.md.
 EOF
 }
 
@@ -161,7 +163,8 @@ alicorn_app_prepare() {
 	if ! ALICORN_APP_LINK_FLAGS=$(alicorn_accesskit_linker_flags); then
 		cat >&2 <<'EOF'
 Could not prepare Alicorn's pinned AccessKit dependency. Check network access to
-GitHub, or restore the matching .deps/odin-accesskit and .deps/accesskit cache.
+GitHub, or restore the matching .deps/odin-accesskit and .deps/accesskit cache
+(or their counterparts in ALICORN_CACHE_DIR when it is set).
 See docs/consumer.md for the dependency and offline-build contract.
 EOF
 		return 1
@@ -182,6 +185,18 @@ EOF
 			ALICORN_APP_ODIN_ARGS+=(-o:speed)
 		fi
 	fi
+}
+
+# Prints the build contract instead of building. Odin's arguments come from the
+# same procedure as alicorn_app_build's, without the package and -out.
+alicorn_app_print_config() {
+	case "$(uname -s)" in
+		Darwin|Linux) ;;
+		*) echo 'Use tools/build.ps1 -PrintConfig on Windows.' >&2; return 2 ;;
+	esac
+	. "$ALICORN_APP_TOOLS_DIR/build_config.sh"
+	alicorn_with_odin_arguments alicorn_print_config "$ALICORN_APP_ODIN" "$ALICORN_APP_LINK_FLAGS" \
+		"${ALICORN_APP_COLLECTION_ARGS[@]}" "${ALICORN_APP_ODIN_ARGS[@]}"
 }
 
 alicorn_app_build() {

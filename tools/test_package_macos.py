@@ -172,6 +172,42 @@ class PackageDependencyAuditTests(unittest.TestCase):
                 wgpu_license_mit=None,
             ), True)
 
+    def test_build_config_fills_inputs_that_options_left_out(self):
+        config = {
+            "schemaVersion": 1,
+            "runtimeFiles": [
+                {"component": "SDL3", "name": "libSDL3.0.dylib", "source": "/sdl/libSDL3.0.dylib"},
+                {"component": "wgpu-native", "name": "libwgpu_native.dylib", "source": "/wgpu/libwgpu_native.dylib"},
+            ],
+            "licenses": [
+                {"name": "SDL-LICENSE.txt", "source": "/sdl/LICENSE.txt"},
+                {"name": "Runa-LICENSE.txt", "source": "/alicorn/Runa"},
+                {"name": "Reicon-LICENSE.txt", "source": "/alicorn/Reicon"},
+            ],
+        }
+        args = SimpleNamespace(linkage="shared", sdl_runtime=pathlib.Path("/own/libSDL3.dylib"), wgpu_runtime=None, sdl_license=None)
+        remaining = package_macos.apply_build_config(args, config)
+        self.assertEqual(args.sdl_runtime, pathlib.Path("/own/libSDL3.dylib"))
+        self.assertEqual(args.wgpu_runtime, pathlib.Path("/wgpu/libwgpu_native.dylib"))
+        self.assertEqual(args.sdl_license, pathlib.Path("/sdl/LICENSE.txt"))
+        self.assertEqual([entry["name"] for entry in remaining], ["Runa-LICENSE.txt"])
+
+        config["licenses"][1]["source"] = None
+        with self.assertRaisesRegex(ValueError, "Runa-LICENSE.txt"):
+            package_macos.apply_build_config(args, config)
+        config["schemaVersion"] = 2
+        with self.assertRaisesRegex(ValueError, "schemaVersion"):
+            package_macos.apply_build_config(args, config)
+
+    def test_only_search_paths_of_bundled_libraries_are_removed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            library = pathlib.Path(directory) / "libwgpu_native.dylib"
+            library.write_bytes(b"")
+            with patch.object(package_macos, "otool_rpaths", return_value=[directory, "/elsewhere", "@loader_path"]), \
+                    patch.object(package_macos, "run") as run:
+                package_macos.remove_bundled_library_rpaths(pathlib.Path("app"), [library])
+        run.assert_called_once_with("install_name_tool", "-delete_rpath", directory, "app")
+
     def test_wgpu_native_notice_inputs_resolve_both_files_and_reject_non_webgpu_use(self):
         with tempfile.TemporaryDirectory(prefix="Alicorn wgpu notices ") as directory:
             root = pathlib.Path(directory)

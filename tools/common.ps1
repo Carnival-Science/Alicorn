@@ -265,6 +265,20 @@ ALIKIT_ROOT.
     return (Resolve-Path -LiteralPath $Default).Path
 }
 
+# Where downloaded dependencies live. The default is this checkout's .deps. Set
+# ALICORN_CACHE_DIR to an absolute directory to share one verified copy between
+# checkouts. Its entries are named by version or commit, so different Alicorn
+# revisions can use it at once and none of them upgrades another.
+function Get-AlicornCacheRoot {
+    if ([string]::IsNullOrWhiteSpace($env:ALICORN_CACHE_DIR)) {
+        return (Join-Path (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path '.deps')
+    }
+    if (-not [IO.Path]::IsPathRooted($env:ALICORN_CACHE_DIR)) {
+        throw "ALICORN_CACHE_DIR must be an absolute path: '$($env:ALICORN_CACHE_DIR)'."
+    }
+    return [IO.Path]::GetFullPath($env:ALICORN_CACHE_DIR).TrimEnd('\', '/')
+}
+
 function Get-AlicornAccessKitBinding {
     $ErrorActionPreference = 'Stop'
     $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
@@ -273,10 +287,10 @@ function Get-AlicornAccessKitBinding {
         throw 'dependencies/odin-accesskit.json must pin a full standalone commit SHA; PENDING_STANDALONE_SHA cannot be built.'
     }
     if ([string]::IsNullOrWhiteSpace($pin.repository)) { throw 'Missing odin-accesskit repository in dependency pin.' }
-    $depsRoot = Join-Path $repoRoot '.deps'
-    $checkout = Join-Path $depsRoot 'odin-accesskit'
-    New-Item -ItemType Directory -Path $depsRoot -Force | Out-Null
-    $lockPath = Join-Path $depsRoot 'odin-accesskit.checkout.lock'
+    $checkout = Join-Path (Get-AlicornCacheRoot) 'odin-accesskit'
+    if (-not [string]::IsNullOrWhiteSpace($env:ALICORN_CACHE_DIR)) { $checkout = Join-Path $checkout $pin.commit }
+    New-Item -ItemType Directory -Path (Split-Path -Parent $checkout) -Force | Out-Null
+    $lockPath = "$checkout.checkout.lock"
     $lock = $null
     $deadline = [DateTime]::UtcNow.AddMinutes(10)
     while (-not $lock) {
@@ -320,8 +334,7 @@ function Get-AlicornAccessKit {
     param([ValidateSet('Static', 'Shared')][string]$Linkage = 'Static')
     $ErrorActionPreference = 'Stop'
     $binding = Get-AlicornAccessKitBinding
-    $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-    $native = & (Join-Path $binding.Root 'tools\bootstrap.ps1') -CacheRoot (Join-Path $repoRoot '.deps\accesskit') -Linkage $Linkage
+    $native = & (Join-Path $binding.Root 'tools\bootstrap.ps1') -CacheRoot (Join-Path (Get-AlicornCacheRoot) 'accesskit') -Linkage $Linkage
     if (-not $native -or -not $native.Root -or -not $native.Archive -or -not $native.Library -or
         -not $native.LibraryDirectory -or -not $native.CompilerArguments) {
         throw 'Standalone AccessKit bootstrap must return Root, Archive, Library, LibraryDirectory, LinkerFlags, and CompilerArguments.'

@@ -80,7 +80,8 @@ For focused work:
   [authoring skill](../.agents/skills/alicorn-odin-ui/SKILL.md).
 - Attach the consumer archive and its `.sha256` to the release, and then update the
   source instructions in [Getting Started](getting-started.md) and
-  [the consumer guide](consumer.md).
+  [the consumer guide](consumer.md). Arguments passed to Odin and files an application
+  ships are also the [build contract](build-contract.md): change both together.
 - Record the exact candidate Alicorn SHA, supported Odin release, and
   platform prerequisites. Run the checks above and the hosted jobs on that SHA.
 - Verify that the [consumer archive workflow](../.github/workflows/consumer-distribution.yml)

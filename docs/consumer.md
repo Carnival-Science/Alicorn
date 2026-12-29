@@ -31,6 +31,9 @@ complete extraction. The archive plus selected files totaled 77,118,981
 logical bytes in the measured cache. Keep `.deps` for warm offline rebuilds; a
 different platform library can be extracted later from the same verified ZIP.
 
+Set `ALICORN_CACHE_DIR` to keep one copy for
+[several checkouts](build-contract.md#share-downloads-between-checkouts).
+
 ## Build an external application
 
 From your application directory, check the package and build a release binary.
@@ -61,6 +64,10 @@ WebGPU with `--webgpu` (or `-WebGPU` in PowerShell) also stages Odin's pinned
 or copy wgpu-native. Relative `--output` paths are resolved from the command's
 working directory. The older `build_consumer` helpers remain as compatibility
 wrappers.
+
+To build with Cargo, Make, `ob` or a script of your own, ask Alicorn for the
+[build contract](build-contract.md): compiler arguments, libraries and notices as
+JSON. Do not source the other files in `tools/`; they change without notice.
 
 ## Test and optional packages
 

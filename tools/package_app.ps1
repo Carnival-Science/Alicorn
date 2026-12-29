@@ -21,6 +21,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'common.ps1')
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $Executable = (Resolve-Path -LiteralPath $Executable).Path
 $Metadata = (Resolve-Path -LiteralPath $Metadata).Path
@@ -68,8 +69,12 @@ if ([string]::IsNullOrWhiteSpace($SDLLicense)) {
 if ([string]::IsNullOrWhiteSpace($SDLLicense)) { throw 'Could not locate SDL LICENSE.txt. Pass -SDLLicense or provide the matching Odin distribution with vendor/sdl3.' }
 $SDLLicense = (Resolve-Path -LiteralPath $SDLLicense).Path
 
-$AccessKitRoot = Join-Path $RepoRoot '.deps\accesskit\accesskit-c-0.23.1'
-$AccessKitBindingRoot = Join-Path $RepoRoot '.deps\odin-accesskit'
+$AccessKitCacheRoot = Join-Path (Get-AlicornCacheRoot) 'accesskit'
+$AccessKitRoot = Join-Path $AccessKitCacheRoot 'accesskit-c-0.23.1'
+$AccessKitBindingRoot = Join-Path (Get-AlicornCacheRoot) 'odin-accesskit'
+if (-not [string]::IsNullOrWhiteSpace($env:ALICORN_CACHE_DIR)) {
+    $AccessKitBindingRoot = Join-Path $AccessKitBindingRoot (Get-Content -LiteralPath (Join-Path $RepoRoot 'dependencies/odin-accesskit.json') -Raw | ConvertFrom-Json).commit
+}
 $AccessKitSources = [ordered]@{
     'AccessKit-LICENSE-APACHE.txt' = $AccessKitLicenseApache
     'AccessKit-LICENSE-MIT.txt' = $AccessKitLicenseMIT
@@ -428,7 +433,7 @@ if (-not [string]::IsNullOrWhiteSpace($WgpuLinkage)) {
         $WgpuNativeManifest.sha256 = (Get-FileHash -LiteralPath $WgpuArtifact -Algorithm SHA256).Hash.ToLowerInvariant()
     }
 }
-$AccessKitArchivePath = Join-Path $RepoRoot '.deps\accesskit\accesskit-c-0.23.1.zip'
+$AccessKitArchivePath = Join-Path $AccessKitCacheRoot 'accesskit-c-0.23.1.zip'
 $AccessKitArchiveSha256 = $null
 if (Test-Path -LiteralPath $AccessKitArchivePath -PathType Leaf) {
     $AccessKitArchiveSha256 = (Get-FileHash -LiteralPath $AccessKitArchivePath -Algorithm SHA256).Hash.ToLowerInvariant()

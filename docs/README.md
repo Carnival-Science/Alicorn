@@ -42,6 +42,8 @@ Keep these at hand:
 - [Native menus and title bars](native-menus-and-integrated-titlebar.md)
 - [Scroll capture](scroll-capture.md)
 - [Restoring UI state](durable-ui-restoration.md)
+- [Build from another build system](build-contract.md) — compiler arguments,
+  libraries and notices as JSON.
 - [Packaging](packaging.md) and the [Windows link recipe](native-link-recipe.md)
 
 ## Understand the runtime

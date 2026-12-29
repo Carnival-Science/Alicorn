@@ -192,7 +192,7 @@ MSG
 # rejects the same duplicate, so Linux defaults to Odin's shared wgpu-native
 # library too. The absolute rpath keeps the shared wgpu-native resolvable
 # without LD_LIBRARY_PATH.
-alicorn_shared_wgpu_flags() {
+alicorn_shared_wgpu_directory() {
 	case "$(uname -s)" in
 		Darwin)
 			case "$(uname -m)" in
@@ -217,8 +217,17 @@ alicorn_shared_wgpu_flags() {
 	# Ask Odin for its own root instead of deriving it from the executable path.
 	alicorn_odin_root=$("$1" root) || return $?
 	alicorn_odin_root=${alicorn_odin_root%/}
-	alicorn_wgpu_lib_directory=$alicorn_odin_root/$alicorn_wgpu_relative
-	printf '%s\n' "-Wl,-rpath,$alicorn_wgpu_lib_directory"
+	printf '%s\n' "$alicorn_odin_root/$alicorn_wgpu_relative"
+}
+
+alicorn_shared_wgpu_flags() {
+	alicorn_wgpu_lib_directory=$(alicorn_shared_wgpu_directory "$1") || return $?
+	# Odin passes linker flags through a shell, so a path with a space is quoted.
+	case "$alicorn_wgpu_lib_directory" in
+		'') ;;
+		*[[:space:]]*) printf '%s\n' "-Wl,-rpath,\"$alicorn_wgpu_lib_directory\"" ;;
+		*) printf '%s\n' "-Wl,-rpath,$alicorn_wgpu_lib_directory" ;;
+	esac
 }
 
 alicorn_macos_shared_wgpu_flags() {
@@ -226,40 +235,47 @@ alicorn_macos_shared_wgpu_flags() {
 	alicorn_shared_wgpu_flags "$1"
 }
 
-# Native callers need the standalone binding collection even when no native
-# linker flags are required. Keep each compiler argument separate.
-alicorn_odin_with_linker_flags() {
-	alicorn_odin_executable=$1
-	alicorn_linker_flags=$2
-	shift 2
+# The one place that decides which compiler arguments an Alicorn build needs.
+# It calls CONSUMER with the Odin executable followed by the complete arguments,
+# so that a build and tools/build.sh --print-config cannot disagree.
+#
+# Odin accepts -extra-linker-flags once. Any the application passes are merged
+# with Alicorn's, the application's first so that its library paths win.
+alicorn_with_odin_arguments() {
+	alicorn_consumer=$1
+	alicorn_odin_executable=$2
+	alicorn_linker_flags=$3
+	shift 3
+	alicorn_own_linker_flags=
+	alicorn_has_wgpu_shared=0
+	alicorn_unread=$#
+	while [ "$alicorn_unread" -gt 0 ]; do
+		alicorn_argument=$1
+		shift
+		alicorn_unread=$((alicorn_unread - 1))
+		case "$alicorn_argument" in
+			-extra-linker-flags:*)
+				alicorn_own_linker_flags="${alicorn_own_linker_flags:+$alicorn_own_linker_flags }${alicorn_argument#-extra-linker-flags:}"
+				continue
+				;;
+			-define:WGPU_SHARED=*) alicorn_has_wgpu_shared=1 ;;
+		esac
+		set -- "$@" "$alicorn_argument"
+	done
 	alicorn_os=$(uname -s)
 	if [ "$alicorn_os" = Linux ] || { [ "$alicorn_os" = Darwin ] && [ -z "${ALICORN_DARWIN_STATIC_WGPU:-}" ]; }; then
-		alicorn_has_wgpu_shared=0
-		for alicorn_argument in "$@"; do
-			case "$alicorn_argument" in
-				-define:WGPU_SHARED=*) alicorn_has_wgpu_shared=1 ;;
-			esac
-		done
 		if [ "$alicorn_has_wgpu_shared" -eq 0 ]; then
 			set -- "$@" -define:WGPU_SHARED=true
 		fi
 		alicorn_wgpu_shared_flags=$(alicorn_shared_wgpu_flags "$alicorn_odin_executable") || return $?
-		if [ -n "$alicorn_wgpu_shared_flags" ]; then
-			if [ -n "$alicorn_linker_flags" ]; then
-				alicorn_linker_flags="$alicorn_linker_flags $alicorn_wgpu_shared_flags"
-			else
-				alicorn_linker_flags=$alicorn_wgpu_shared_flags
-			fi
-		fi
+		alicorn_linker_flags="$alicorn_linker_flags${alicorn_wgpu_shared_flags:+ $alicorn_wgpu_shared_flags}"
 	fi
-	if [ -n "${ALICORN_SDL_LINK_FLAGS:-}" ] &&
-	   [ -z "${ALICORN_SKIP_SDL_LINK_FLAGS:-}" ]; then
-		if [ -n "$alicorn_linker_flags" ]; then
-			alicorn_linker_flags="$alicorn_linker_flags $ALICORN_SDL_LINK_FLAGS"
-		else
-			alicorn_linker_flags=$ALICORN_SDL_LINK_FLAGS
-		fi
+	if [ -z "${ALICORN_SKIP_SDL_LINK_FLAGS:-}" ]; then
+		alicorn_linker_flags="$alicorn_linker_flags${ALICORN_SDL_LINK_FLAGS:+ $ALICORN_SDL_LINK_FLAGS}"
 	fi
+	alicorn_linker_flags="${alicorn_own_linker_flags:+$alicorn_own_linker_flags }$alicorn_linker_flags"
+	alicorn_linker_flags=${alicorn_linker_flags# }
+	alicorn_linker_flags=${alicorn_linker_flags% }
 	if [ -n "${ALICORN_ACCESSKIT_BINDING_ROOT:-}" ]; then
 		alicorn_binding_root=$ALICORN_ACCESSKIT_BINDING_ROOT
 		[ -d "$alicorn_binding_root" ] || { echo "AccessKit binding collection does not exist: $alicorn_binding_root" >&2; return 1; }
@@ -272,11 +288,19 @@ alicorn_odin_with_linker_flags() {
 	else
 		alicorn_c_library_directory=$(alicorn_accesskit_library_directory) || return $?
 	fi
-	if [ -n "$alicorn_linker_flags" ]; then
-		"$alicorn_odin_executable" "$@" "-collection:accesskit=$alicorn_binding_root" "-collection:accesskit_c=$alicorn_c_library_directory" "-extra-linker-flags:$alicorn_linker_flags"
-	else
-		"$alicorn_odin_executable" "$@" "-collection:accesskit=$alicorn_binding_root" "-collection:accesskit_c=$alicorn_c_library_directory"
-	fi
+	set -- "$@" "-collection:accesskit=$alicorn_binding_root" "-collection:accesskit_c=$alicorn_c_library_directory"
+	[ -z "$alicorn_linker_flags" ] || set -- "$@" "-extra-linker-flags:$alicorn_linker_flags"
+	"$alicorn_consumer" "$alicorn_odin_executable" "$@"
+}
+
+alicorn_run_odin() {
+	"$@"
+}
+
+# Native callers need the standalone binding collection even when no native
+# linker flags are required. Keep each compiler argument separate.
+alicorn_odin_with_linker_flags() {
+	alicorn_with_odin_arguments alicorn_run_odin "$@"
 }
 
 # Most callers are under tools/, where $0 is enough even in POSIX sh. A nested

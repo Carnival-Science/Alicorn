@@ -95,7 +95,9 @@ if [ "$WEBGPU" -eq 1 ]; then
 		x86_64) WGPU_ARCH=x86_64 ;;
 		*) echo "Unsupported macOS WebGPU architecture: $(uname -m)" >&2; exit 1 ;;
 	esac
-	WGPU_LIB_DIRECTORY="$(dirname -- "$ODIN")/vendor/wgpu/lib/wgpu-macos-$WGPU_ARCH-release/lib"
+	# Homebrew's odin is a wrapper outside its distribution, so ask it.
+	ODIN_ROOT_DIRECTORY=$("$ODIN" root)
+	WGPU_LIB_DIRECTORY="${ODIN_ROOT_DIRECTORY%/}/vendor/wgpu/lib/wgpu-macos-$WGPU_ARCH-release/lib"
 	if [ "$WGPU_LINKAGE" = shared ]; then
 		WGPU_RUNTIME="$WGPU_LIB_DIRECTORY/libwgpu_native.dylib"
 		if [ ! -s "$WGPU_RUNTIME" ]; then
@@ -133,7 +135,7 @@ PREFIX=$ALICORN_MACOS_SDL_PREFIX
 SDL_RUNTIME=$ALICORN_MACOS_SDL_RUNTIME
 SDL_LICENSE=$ALICORN_MACOS_SDL_LICENSE
 SDL_VERSION=$ALICORN_MACOS_SDL_VERSION
-ACCESSKIT_ROOT="$REPO_ROOT/.deps/accesskit/accesskit-c-0.23.1"
+ACCESSKIT_ROOT="$(alicorn_accesskit_cache_root)/accesskit-c-0.23.1"
 if [ "$ACCESSKIT_LINKAGE" = shared ]; then
 	ACCESSKIT_LINK_FLAGS=
 	# The dylib is loaded at process startup and bundled below. Static

@@ -6,6 +6,9 @@ toolchain and static MSVC runtime. It statically links SDL3 and AccessKit into
 the application executable; the application still owns its other languages,
 libraries, and packaging choices.
 
+For the ordinary shared libraries, and on macOS and Linux, use the
+[build contract](build-contract.md).
+
 ## Request a recipe
 
 From any working directory, invoke the Alicorn script and capture its JSON
