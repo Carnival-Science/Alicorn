@@ -104,7 +104,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test ui "-collection:alicorn=$RepoRoot" "-define:ALICORN_VERIFY_SKIPPED_FRAMES=true" @($AccessKit.CompilerArguments) -out:out\alicorn_ui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-foreach ($Example in @('02_form', '18_composable_select_parts', '20_responsive_overlays', '22_state_and_reuse')) {
+foreach ($Example in @('02_form', '18_composable_select_parts', '20_responsive_overlays', '22_state_and_reuse', '23_equalizer')) {
     & $Odin test "examples\$Example" "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) "-out:out\alicorn_${Example}_tests.exe"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
