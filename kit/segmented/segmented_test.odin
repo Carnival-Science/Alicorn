@@ -1,3 +1,4 @@
+#+build !js
 package segmented
 
 // Public-surface tests for the shared selection model's second consumer.
@@ -5,7 +6,7 @@ package segmented
 import "core:testing"
 import "core:math"
 import alicorn "alicorn:runtime"
-import sel "alikit:selection"
+import sel "alicorn:kit/selection"
 import testui "alicorn:testui"
 import ui "alicorn:ui"
 

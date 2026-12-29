@@ -14,9 +14,9 @@ package main
 import "core:fmt"
 import "core:os"
 import ui "alicorn:ui"
-import palette "alikit:command_palette"
-import model "alikit:palette_model"
-import parts "alikit:palette_parts"
+import palette "alicorn:kit/command_palette"
+import model "alicorn:kit/palette_model"
+import parts "alicorn:kit/palette_parts"
 
 ITEMS: [6]palette.Item = {
 	{id=palette.Item_ID(1), title="Open file", description="Browse the workspace", keywords="file browse"},

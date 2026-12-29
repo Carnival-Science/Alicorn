@@ -8,7 +8,7 @@ package table
 // activation event. Navigation is ordinary document navigation (Tab, the
 // application's own shortcuts, and assistive-technology table navigation).
 //
-// Use `alikit:data_grid` instead when the table is an interactive dataset that
+// Use `alicorn:kit/data_grid` instead when the table is an interactive dataset that
 // needs one Tab stop, roving cell focus, row/cell selection, and activation.
 //
 // Column and row keys are stable application identities. The component never
@@ -17,8 +17,8 @@ package table
 import "core:math"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import core "alikit:table_core"
-import tc "alikit:theme_contract"
+import core "alicorn:kit/table_core"
+import tc "alicorn:kit/theme_contract"
 
 TABLE_NAMESPACE :: u64(0x5441424C45303101) // "TABLE01"
 MAX_INSTANCE_ID :: u64(0x3FFFFFFFFFFFFFFF)
@@ -492,7 +492,7 @@ emit_row :: proc(
 // table describes one static, non-spanned table. columns and rows are borrowed
 // for the call. instance_id must be stable and unique among mounted tables.
 // The component keeps no state and returns nothing: selection, focus, and
-// activation belong to the application or to `alikit:data_grid`.
+// activation belong to the application or to `alicorn:kit/data_grid`.
 table :: proc(
 	ctx: ^ui.UI,
 	columns: []Column,

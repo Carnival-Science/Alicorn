@@ -5,7 +5,6 @@ param(
     [string]$OutputDirectory,
     [switch]$File,
     [switch]$SmokeTest,
-    [string]$AliKitRoot,
     [string[]]$OdinArgs = @()
 )
 
@@ -33,7 +32,6 @@ $BuildParameters = @{
     Release = $true
     Odin = $Odin
     File = $File
-    AliKitRoot = $AliKitRoot
     OdinArgs = @($OdinArgs)
 }
 & (Join-Path $PSScriptRoot 'build.ps1') @BuildParameters

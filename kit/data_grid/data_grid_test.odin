@@ -1,3 +1,4 @@
+#+build !js
 package data_grid
 
 import "core:testing"

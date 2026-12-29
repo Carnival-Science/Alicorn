@@ -75,7 +75,7 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 	if ui.column(ctx, key=alicorn.key_string("copied-root"), width=-1, height=-1,
 		padding=28, gap=14, align=.Center) {
 		_ = ui.text(ctx, "AliKit external consumer", size=26)
-		_ = ui.text(ctx, "Copied Radio Group and Menu packages; no alikit collection is required.",
+		_ = ui.text(ctx, "Copied Radio Group and Menu packages use one alicorn collection.",
 			size=13, color=alicorn.style_color(ctx, .Muted_Text))
 		_ = menu.trigger(ctx, &app.actions, "Workspace actions",
 			menu.Options{accessible_label="Workspace actions"},

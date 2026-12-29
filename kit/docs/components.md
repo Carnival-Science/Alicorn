@@ -1,59 +1,71 @@
 # AliKit components
 
-AliKit is a small, optional set of source-level Odin packages built on Alicorn.
-It does not add another runtime, component lifecycle, or application state
-store. This catalog describes the packages that exist today.
+AliKit is Alicorn’s collection of reusable, source-level Odin packages. It lives
+under `kit/` in the same repository and source distribution as Alicorn UI. It adds
+no second runtime, component lifecycle, or application state store. This catalog
+describes the packages available in the current checkout.
 
 ## Available packages
 
 | Package | Use it for | Ownership |
 | --- | --- | --- |
-| `alikit:palette_model` | Filtering and navigating a caller-owned list without UI dependencies | The application owns items, stable IDs, ranking, and activation. The model borrows item text and stores selection by ID. |
-| `alikit:command_palette` | An accessible modal palette with a controlled query, selection, keyboard navigation, virtualized results, public result parts, and focus restoration | The application owns command discovery and dispatch. AliKit owns palette interaction and presentation. |
-| `alikit:tree_model` | UI-independent tree-row validation, keyboard navigation, stable focus/selection, and paged-window reconciliation | The application owns the hierarchy, visible projection, loaded data, and commands. |
-| `alikit:tree_view` | Accessible virtualized tree rows, indentation, focus reveal, keyboard navigation, and optional row-anchored context menus | The application owns expansion/loading policy, mutation, activation, selection policy, and context-menu actions. |
-| `alikit:palette_parts` | A copyable, parts-based result list: retained virtual rows, `List_Box` semantics, enabled-row navigation, reveal, groups, optional row visuals, and one activation event | The application owns the query, matching/ranking, commands, modal shell, dismissal, and focus restoration. |
-| `alikit:icon_picker` | A complete copyable composite built from search/grid/choice parts: virtualized grid or list, roving focus, selection proposal, two appearances, and one application-authored focus interaction | The application owns choices, accepted selection, commands, and any surrounding dialog. |
-| `alikit:radio_group` | Composable radio parts and a wrapper: `Radio_Group`/`Radio_Button` semantics, one Tab stop, roving arrows, disabled skipping, keyboard/pointer/semantic activation parity, and replaceable item rendering | The application owns the selected value and mutual exclusion. The component owns ephemeral focus and one proposed selection event. |
-| `alikit:progress` | Composable determinate and indeterminate progress with `Progress` semantics, numeric range, linear or ring parts, and optional caller-driven pulse | The application owns the value/range and indeterminate phase. The component owns presentation and semantic range projection. |
-| `alikit:segmented` | Single selection over equal-width segments with `Tab_List`/`Tab` semantics, one Tab stop, roving arrows, a moving indicator, and reduced-motion snapping | The application owns the selected view/mode and content. The component owns ephemeral focus, indicator motion, and one proposed value. |
-| `alikit:selection` | Pure, allocation-free single-selection policy over a borrowed keyed item set | The application owns the item set and accepted selection. The helper owns focus repair, disabled skipping, at-most-one publication, and mode proposals. |
-| `alikit:notices` | Runtime toast helpers plus copyable card/stack parts for inline banners and application-hosted snackbars, with reveal/retire motion | Alicorn owns the notice queue, deadlines, actions, and built-in toast overlay. The application owns card items and resolution policy. |
-| `alikit:sidebar` | A flat navigation rail built from rail/item parts: expanded/collapsed presentations, `List_Box`/`List_Box_Option` semantics, roving focus, optional visuals, and one proposed route | The application owns accepted routes, content, router/history, badges, row rendering, and disabled policy. |
-| `alikit:table` | A static, non-spanned presentation table with intrinsic wrapped row heights, inline detail/icon formatting, shared header/cell scaffolding, and optional fixed-row virtualization | The application owns columns, rows, stable keys, sorting, filtering, formatting, and data lifetime. The table owns no focus, selection, or activation. |
-| `alikit:data_grid` | An interactive dataset grid with one Tab stop, roving cell focus, row/cell selection, sort-header proposals, and essential virtualization | The application owns columns, rows, comparators, filters, accepted selection, and dispatch. AliKit owns ephemeral focus and one proposal. |
-| `alikit:dialog` | Composable Dialog / Alert_Dialog parts with Escape and backdrop policy, initial focus, focus restoration, Alert live semantics, and nested overlays | The application owns when to open, action meaning, content, and dispatch. AliKit owns dismissal/focus policy. |
-| `alikit:menu` | An anchored component-level dropdown with Menu/Menu_Item semantics, checked/disabled/separator rows, roving navigation, Escape/outside dismissal, and reveal | The application owns items, command identity, checked state, and dispatch. The runtime context menu remains the native-integration path. |
-| `alikit:scroll_area` | A focusable, bounded or intrinsic scroll container with keyboard/wheel scrolling, Scroll_View semantics, and bar-part geometry | The application owns content extents/lines and theme registration. Alicorn owns the retained scroll region and bars. |
-| `alikit:table_core` | Shared presentation for Table and Data Grid: column/cell/row shapes, tracks, header parts, and cell semantic scaffolding | Components own their interaction layers; applications own data and policy. The shared package owns no focus, selection, or activation. |
-| `alikit:theme_contract` | Bounded setup-time validation for namespaced component theme roles | Components own their role names and core fallbacks; applications register and validate a theme once. |
+| `alicorn:kit/palette_model` | Filtering and navigating a caller-owned list without UI dependencies | The application owns items, stable IDs, ranking, and activation. The model borrows item text and stores selection by ID. |
+| `alicorn:kit/command_palette` | An accessible modal palette with a controlled query, selection, keyboard navigation, virtualized results, public result parts, and focus restoration | The application owns command discovery and dispatch. AliKit owns palette interaction and presentation. |
+| `alicorn:kit/tree_model` | UI-independent tree-row validation, keyboard navigation, stable focus/selection, and paged-window reconciliation | The application owns the hierarchy, visible projection, loaded data, and commands. |
+| `alicorn:kit/tree_view` | Accessible virtualized tree rows, indentation, focus reveal, keyboard navigation, and optional row-anchored context menus | The application owns expansion/loading policy, mutation, activation, selection policy, and context-menu actions. |
+| `alicorn:kit/palette_parts` | A copyable, parts-based result list: retained virtual rows, `List_Box` semantics, enabled-row navigation, reveal, groups, optional row visuals, and one activation event | The application owns the query, matching/ranking, commands, modal shell, dismissal, and focus restoration. |
+| `alicorn:kit/icon_picker` | A complete copyable composite built from search/grid/choice parts: virtualized grid or list, roving focus, selection proposal, two appearances, and one application-authored focus interaction | The application owns choices, accepted selection, commands, and any surrounding dialog. |
+| `alicorn:kit/radio_group` | Composable radio parts and a wrapper: `Radio_Group`/`Radio_Button` semantics, one Tab stop, roving arrows, disabled skipping, keyboard/pointer/semantic activation parity, and replaceable item rendering | The application owns the selected value and mutual exclusion. The component owns ephemeral focus and one proposed selection event. |
+| `alicorn:kit/progress` | Composable determinate and indeterminate progress with `Progress` semantics, numeric range, linear or ring parts, and optional caller-driven pulse | The application owns the value/range and indeterminate phase. The component owns presentation and semantic range projection. |
+| `alicorn:kit/segmented` | Single selection over equal-width segments with `Tab_List`/`Tab` semantics, one Tab stop, roving arrows, a moving indicator, and reduced-motion snapping | The application owns the selected view/mode and content. The component owns ephemeral focus, indicator motion, and one proposed value. |
+| `alicorn:kit/selection` | Pure, allocation-free single-selection policy over a borrowed keyed item set | The application owns the item set and accepted selection. The helper owns focus repair, disabled skipping, at-most-one publication, and mode proposals. |
+| `alicorn:kit/notices` | Runtime toast helpers plus copyable card/stack parts for inline banners and application-hosted snackbars, with reveal/retire motion | Alicorn owns the notice queue, deadlines, actions, and built-in toast overlay. The application owns card items and resolution policy. |
+| `alicorn:kit/sidebar` | A flat navigation rail built from rail/item parts: expanded/collapsed presentations, `List_Box`/`List_Box_Option` semantics, roving focus, optional visuals, and one proposed route | The application owns accepted routes, content, router/history, badges, row rendering, and disabled policy. |
+| `alicorn:kit/table` | A static, non-spanned presentation table with intrinsic wrapped row heights, inline detail/icon formatting, shared header/cell scaffolding, and optional fixed-row virtualization | The application owns columns, rows, stable keys, sorting, filtering, formatting, and data lifetime. The table owns no focus, selection, or activation. |
+| `alicorn:kit/data_grid` | An interactive dataset grid with one Tab stop, roving cell focus, row/cell selection, sort-header proposals, and essential virtualization | The application owns columns, rows, comparators, filters, accepted selection, and dispatch. AliKit owns ephemeral focus and one proposal. |
+| `alicorn:kit/dialog` | Composable Dialog / Alert_Dialog parts with Escape and backdrop policy, initial focus, focus restoration, Alert live semantics, and nested overlays | The application owns when to open, action meaning, content, and dispatch. AliKit owns dismissal/focus policy. |
+| `alicorn:kit/menu` | An anchored component-level dropdown with Menu/Menu_Item semantics, checked/disabled/separator rows, roving navigation, Escape/outside dismissal, and reveal | The application owns items, command identity, checked state, and dispatch. The runtime context menu remains the native-integration path. |
+| `alicorn:kit/scroll_area` | A focusable, bounded or intrinsic scroll container with keyboard/wheel scrolling, Scroll_View semantics, and bar-part geometry | The application owns content extents/lines and theme registration. Alicorn owns the retained scroll region and bars. |
+| `alicorn:kit/table_core` | Shared presentation for Table and Data Grid: column/cell/row shapes, tracks, header parts, and cell semantic scaffolding | Components own their interaction layers; applications own data and policy. The shared package owns no focus, selection, or activation. |
+| `alicorn:kit/theme_contract` | Bounded setup-time validation for namespaced component theme roles | Components own their role names and core fallbacks; applications register and validate a theme once. |
 
-## Installation and copying
+## Importing, composing, and copying
 
-AliKit is source-level Odin. Choose the authoring path that matches how much of
-the component you want to own:
+Kit is part of the Alicorn source tree under `kit/`. Import a component with the
+`alicorn:kit/` package path and the same `alicorn` collection used for Alicorn UI:
 
-1. **Import the complete component.** Add the AliKit checkout as a collection
-   and import the package, for example
-   `odin build . -collection:alicorn=<alicorn> -collection:alikit=<alicorn-kit>`.
-   The native host also needs the pinned AccessKit SDK arguments described by
-   `alicorn/.deps/odin-accesskit/tools/bootstrap.ps1`.
-2. **Import and compose the parts.** Pass the same collections and call the
-   package's `*_begin` / part / `*_end` procedures. The complete wrappers are
-   built from those same parts.
-3. **Import behaviors or copy source.** `alikit:selection` is a pure behavior
-   package. A copied component becomes application code; use that component's
-   `copy` recipe in `components.json` for its complete source closure and
-   `importRewrites`. The copied packages need no AliKit collection; native
-   builds still use Alicorn's pinned AccessKit compiler arguments. Copying a
-   single component file may omit dependencies.
+```odin
+import ui      "alicorn:ui"
+import palette "alicorn:kit/command_palette"
+```
 
-`components.json` records a copy recipe for all 14 current catalog components
-and the exact package dependencies for every entry.
-[`tools/validate_external_consumer.ps1`](../tools/validate_external_consumer.ps1)
-generates a standalone project outside the repository, builds both the
-collection-import path and all 14 copied source closures, and runs native
-smokes.
+A consumer configures one collection:
+
+```sh
+odin build . -collection:alicorn=<alicorn-checkout>
+```
+
+The same command works when Alicorn is vendored at a path such as
+`vendor/alicorn`. There is no separate Kit checkout, collection, or revision
+pin. Native host prerequisites and AccessKit setup are covered by
+[Alicorn Getting Started](../../docs/getting-started.md).
+
+Choose how much of a component to use:
+
+1. **Use the complete component.** Import its package and pass application-owned
+   data and state through its public API.
+2. **Compose the parts.** Use the same package’s public `*_begin`, part, and
+   `*_end` procedures. The complete wrapper is built from those same parts.
+3. **Own a behavior or source copy.** `alicorn:kit/selection` is pure behavior
+   with no UI dependency. A copied component becomes application code; use its
+   `copy` recipe in `components.json` for the complete source closure and import
+   rewrites. Copying one file may omit dependencies.
+
+The external-consumer fixtures live in `tests/external_consumer/`. The registry
+records every component’s package dependencies, examples, tests, and copy
+recipe. From the repository root, run
+`./kit/tools/validate_external_consumer.ps1` to build every package import and
+all 14 source-copy recipes outside this checkout.
 
 The [Command Palette Quick Start](../examples/command_palette_quick_start/main.odin)
 is the shortest complete example of an application using AliKit. The separate
@@ -110,14 +122,14 @@ with a runnable example link, copyable source, ownership and input contracts,
 theme roles, API reference, test coverage, and an authored SVG reference target.
 The targets describe intended composition; they are not desktop captures or
 proof of native pixel output. Desktop application screenshots are not included
-in the documentation. Rebuild it with
-`cd website && npm ci && npm run build`. The machine-readable registry seed is
+in the documentation. Rebuild it from the repository root with
+`cd kit/website && npm ci && npm run build`. The machine-readable registry seed is
 [`components.json`](../components.json).
 
-## Not in AliKit yet
+## Not available in Kit yet
 
 Calendars, color pickers, split panes, terminals, and rich editors are not
-available AliKit components. Tables and data grids are non-spanned; row/column spans, built-in sorting/filtering, submenus, and cell editing are P1 or application policy. A per-node scrollbar style override is not available at the pinned Alicorn revision. A tree-style sidebar with nested sections is a later Sidebar variant. Add a
+available AliKit components. Tables and data grids are non-spanned; row/column spans, built-in sorting/filtering, submenus, and cell editing are P1 or application policy. A per-node scrollbar style override is not available in the current Alicorn API. A tree-style sidebar with nested sections is a later Sidebar variant. Add a
 component when a real application need demonstrates reusable behavior; keep
 application-specific data and policy in the application, and keep independent
 domain engines outside the UI runtime where practical.

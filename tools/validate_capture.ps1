@@ -1,10 +1,10 @@
 # Draws synthetic screens, a minimal app and the Control Gallery to PNG and JSON
 # without a window, and leaves them in out\captures. Needs a Direct3D 12 or
-# Vulkan driver. The gallery needs AliKit; run tools\bootstrap_alikit.ps1 once.
+# Vulkan driver.
 #
 # It also checks that no window appears while capturing. To show that the check
 # can see a window, it opens the minimal app once and closes it again.
-param([string]$Odin, [string]$AliKitRoot)
+param([string]$Odin)
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'common.ps1')
@@ -102,7 +102,7 @@ try {
     }
 
     foreach ($Name in 'gallery-dialog', 'again/gallery-dialog') {
-        & (Join-Path $PSScriptRoot 'run_example.ps1') -Example 08_control_gallery -Odin $Odin -AliKitRoot $AliKitRoot `
+        & (Join-Path $PSScriptRoot 'run_example.ps1') -Example 08_control_gallery -Odin $Odin `
             -AppArgs '--capture', "out/captures/$Name", '--size', '900x640', '--scale', '2', '--click', 'Overlays', '--click', 'Open confirmation dialog', '--press', 'Tab'
         if ($LASTEXITCODE -ne 0) { throw 'The Control Gallery capture failed.' }
     }

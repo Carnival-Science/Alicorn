@@ -127,8 +127,12 @@ def run_one(executable, row_count):
     return result
 
 
-def read_dependency_lock():
-    return json.loads(Path("dependencies.lock.json").read_text(encoding="utf-8"))
+def read_accesskit_revision():
+    repository = Path(__file__).resolve().parents[3]
+    pin = json.loads(
+        (repository / "dependencies/odin-accesskit.json").read_text(encoding="utf-8")
+    )
+    return pin["commit"]
 
 
 def main():
@@ -142,7 +146,7 @@ def main():
     args = parser.parse_args()
     if args.runs < 1:
         parser.error("--runs must be at least 1")
-    dependencies = read_dependency_lock()
+    accesskit_revision = read_accesskit_revision()
 
     executables = {"baseline": args.baseline, "candidate": args.candidate}
     runs = []
@@ -163,12 +167,12 @@ def main():
             "description": "Before the authoring-quality reference work",
         },
         "candidate": {
-            "alikit_revision": args.candidate_revision,
-            "description": "Current AliKit source state",
+            "kit_revision": args.candidate_revision,
+            "description": "Current Kit source state",
         },
         "controlled_dependencies": {
-            "alicorn_revision": dependencies["alicorn"]["revision"],
-            "odin_accesskit_revision": dependencies["accesskit_binding"]["revision"],
+            "alicorn_revision": args.candidate_revision,
+            "odin_accesskit_revision": accesskit_revision,
             "odin": "dev-2026-11:9a6991685",
             "build": "release (-o:speed)",
         },

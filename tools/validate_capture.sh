@@ -1,8 +1,7 @@
 #!/bin/sh
 # Draws synthetic screens, a minimal app and the Control Gallery to PNG and JSON
 # without a window, and leaves them in out/captures. Needs a GPU, or on Linux a
-# software Vulkan driver. No display server is used. The gallery needs AliKit; run
-# tools/bootstrap_alikit.sh once. ALICORN_CAPTURE_WEBGPU=1 also checks that the
+# software Vulkan driver. No display server is used. ALICORN_CAPTURE_WEBGPU=1 also checks that the
 # WebGPU renderer draws the same frame, which needs wgpu-native installed.
 set -eu
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)

@@ -4,7 +4,7 @@ package main
 // the dialog opens and what its action means.
 
 import ui "alicorn:ui"
-import dialog "alikit:dialog"
+import dialog "alicorn:kit/dialog"
 
 App :: struct {
 	state: dialog.State,

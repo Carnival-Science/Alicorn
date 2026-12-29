@@ -1,3 +1,4 @@
+#+build !js
 package progress
 
 import "core:testing"

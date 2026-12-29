@@ -5,7 +5,7 @@ import "core:mem"
 import "core:strings"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import data_grid "alikit:data_grid"
+import data_grid "alicorn:kit/data_grid"
 
 ROW_COUNT :: 200
 COLUMN_COUNT :: 4

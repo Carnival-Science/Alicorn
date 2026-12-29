@@ -3,7 +3,6 @@ param(
     [string]$Odin,
     [switch]$File,
     [switch]$WebGPU,
-    [string]$AliKitRoot,
     [string[]]$OdinArgs = @()
 )
 
@@ -14,7 +13,7 @@ $Resolved = Resolve-AlicornAppTarget -Target $Target -File:$File -AlicornRoot $A
 $Odin = Resolve-AlicornOdin -Requested $Odin
 if ($env:OS -eq 'Windows_NT') { $null = Assert-AlicornSdlRuntime -Odin $Odin }
 $AccessKit = Get-AlicornAccessKit
-$Collections = Get-AlicornAppCollections -PackageRoot $Resolved.PackageRoot -AlicornRoot $AlicornRoot -AliKitRoot $AliKitRoot
+$Collections = Get-AlicornAppCollections -PackageRoot $Resolved.PackageRoot -AlicornRoot $AlicornRoot
 $Arguments = Get-AlicornOdinArguments -Collections $Collections -AccessKit $AccessKit -OdinArgs $OdinArgs -WebGPU:$WebGPU
 $CompilerArgs = @('test') + @($Resolved.OdinTarget) + $Arguments + @("-out:$($Resolved.TestExecutable)")
 if ($env:OS -eq 'Windows_NT') {

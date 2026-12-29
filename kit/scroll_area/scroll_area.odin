@@ -15,12 +15,12 @@ package scroll_area
 //   - a stable identity and retained offset across rebuilds.
 //
 // This component does not virtualize content. Use `alicorn.virtual_list_begin`
-// or `alikit:data_grid` for large data. It owns no destroyable resources.
+// or `alicorn:kit/data_grid` for large data. It owns no destroyable resources.
 
 import "core:math"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import tc "alikit:theme_contract"
+import tc "alicorn:kit/theme_contract"
 
 SCROLL_AREA_NAMESPACE :: u64(0x5343524F4C4C4101) // "SCROLLA"
 MAX_INSTANCE_ID :: u64(0x3FFFFFFFFFFFFFFF)

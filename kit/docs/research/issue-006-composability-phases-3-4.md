@@ -22,7 +22,7 @@ AccessKit binding: `e290e5f55da9cfb5e5622e4a9e5be3b691a7b82b`
   `item_begin`, `item_end`, `empty`, `group_begin`, `list_end`.
 - **GO: Icon Picker parts.** Search, grid/list, and choice contexts are public;
   the complete `picker()` is the convenience wrapper.
-- **GO: shared table presentation.** `alikit:table_core` is the shared
+- **GO: shared table presentation.** `alicorn:kit/table_core` is the shared
   presentation package for Table and Data Grid.
 - **NO-GO: menu submenus in v1.** The single overlay, row scroll, active index,
   and trigger focus restoration do not contain a nested open/parent-focus
@@ -40,7 +40,7 @@ The phase 1-2 patterns are unchanged:
 - convenience wrapper over public `begin`/part/`end` procedures;
 - parts own interaction, semantics, per-item state, and activation parity;
 - authors own the subtree between item begin/end and may omit default visuals;
-- shared `alikit:selection` for focus repair/at-most-one/proposals and Alicorn
+- shared `alicorn:kit/selection` for focus repair/at-most-one/proposals and Alicorn
   roving for focus movement;
 - three compiling examples per migrated component;
 - authoring-first guide, registry entry, and catalog page.
@@ -96,7 +96,7 @@ example and guide show a second menu `State` as the application-owned path.
 
 ## Palette unification detail
 
-`command_palette` imports `alikit:palette_parts` and delegates its result list to
+`command_palette` imports `alicorn:kit/palette_parts` and delegates its result list to
 the public parts. `build` still owns the modal shell, title/query/footer,
 match-buffer status, IME yield, outside-click dismissal, and focus restoration.
 `palette_parts.results` remains the convenience list for application-owned

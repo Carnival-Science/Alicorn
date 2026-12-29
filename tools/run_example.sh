@@ -9,7 +9,6 @@ OUT_DIR=$REPO_ROOT/out/examples
 . "$SCRIPT_DIR/common.sh"
 ODIN_ARG=
 SPEED=no
-ALIKIT_ROOT_ARG=
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--odin)
@@ -18,11 +17,6 @@ while [ "$#" -gt 0 ]; do
 			shift 2
 			;;
 		--speed) SPEED=yes; shift ;;
-		--alikit-root)
-			if [ "$#" -lt 2 ]; then echo "Usage: $0 [--odin PATH] [--speed] [--alikit-root PATH] EXAMPLE [APP_ARGUMENT ...]" >&2; exit 2; fi
-			ALIKIT_ROOT_ARG=$2
-			shift 2
-			;;
 		*) break ;;
 	esac
 done
@@ -51,12 +45,6 @@ build_example() {
 	if [ "$SPEED" = yes ]; then set -- "$@" -o:speed; fi
 	case "$EXAMPLE" in
 		19_browser_alikit_showcase|19_timeline_lab) set -- "$@" -define:WGPU_SHARED=true ;;
-	esac
-	case "$EXAMPLE" in
-		08_control_gallery|19_browser_alikit_showcase)
-			ALIKIT_ROOT=$(alicorn_resolve_alikit_root "$ALIKIT_ROOT_ARG" "$REPO_ROOT")
-			set -- "$@" "-collection:alikit=$ALIKIT_ROOT"
-			;;
 	esac
 	if [ "$CAPTURE" = yes ]; then set -- "$@" -define:ALICORN_CAPTURE=true; fi
 	alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \

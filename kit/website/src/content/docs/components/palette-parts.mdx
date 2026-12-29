@@ -6,7 +6,7 @@ description: A copyable parts-based result list for applications that own the pa
 import ReferencePreview from '../../../components/ReferencePreview.astro';
 
 <div class="lede">
-<code>alikit:palette_parts</code> is a copyable, parts-based variant of the command palette's
+<code>alicorn:kit/palette_parts</code> is a copyable, parts-based variant of the command palette's
 result list. It owns the retained virtual list, published <code>List_Box</code> collection,
 selection reconciliation by stable <code>Item_ID</code>, enabled-row navigation, reveal, and one
 activation event. The application owns the query, matching and ranking, commands, modal shell,
@@ -15,14 +15,14 @@ dismissal, and focus restoration.
 
 ## Runnable example
 
-The [complete Odin example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/palette_parts/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
+The [complete Odin example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/palette_parts/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
 
 <ReferencePreview
   title="Palette Parts reference target"
   target="palette-parts"
   alt="A repository command overlay with app-owned query and a custom selected result list built from Palette Parts."
   description="Authored target for the parts-based result list in an application-owned shell; not a capture of the runnable example."
-  href="https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/palette_parts/main.odin"
+  href="https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/palette_parts/main.odin"
 />
 
 ## Responsibility split
@@ -33,7 +33,7 @@ The [complete Odin example](https://github.com/samanshaiza004/alicorn-kit/blob/m
 | **`palette_parts`** | Row drawing, selection by stable ID, enabled navigation, reveal, `List_Box` collection, and one activation event. |
 | **Application** | Query field, matching/ranking, commands, modal shell, dismissal, and focus restoration. |
 
-This package deliberately does not wrap `alikit:command_palette`. It exists to show which pieces
+This package deliberately does not wrap `alicorn:kit/command_palette`. It exists to show which pieces
 of the stock palette are ordinary public Alicorn facilities and which policy remains
 application-owned. The stock palette remains the complete choice.
 
@@ -41,17 +41,17 @@ application-owned. The stock palette remains the complete choice.
 
 Production source closure: `palette_parts/parts.odin`, `palette_model/model.odin`. The
 complete recipe is in
-[`components.json`](https://github.com/samanshaiza004/alicorn-kit/blob/main/components.json);
-place copied files in sibling packages and apply its `importRewrites`. No AliKit
-collection is required; native builds still use Alicorn’s pinned AccessKit compiler
-arguments. Tests and examples remain in AliKit. The import snippet below shows ordinary
-collection-based package use.
+[`components.json`](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json);
+place copied files in sibling packages and apply its `importRewrites`. Copied
+packages use local siblings; applications still use the `alicorn` collection
+for UI and runtime imports. Native builds use Alicorn’s AccessKit compiler
+arguments. Tests and examples are included in this repository under `kit/`.
 
 
 ```odin
 import ui "alicorn:ui"
-import model "alikit:palette_model" // optional substring-filter helper
-import parts "alikit:palette_parts"
+import model "alicorn:kit/palette_model" // optional substring-filter helper
+import parts "alicorn:kit/palette_parts"
 
 ITEMS := [2]parts.Item{
 	{id=parts.Item_ID(1), title="Open File", description="Browse the workspace"},
@@ -159,7 +159,7 @@ navigation; the list remains a single Tab stop with non-focusable rows.
 - the stock-versus-parts comparison recorded in the issue 3 research note.
 
 ```powershell
-odin test palette_parts -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test kit/palette_parts -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
 ./out/palette_parts_example.exe --smoke
 ```
 
@@ -190,7 +190,7 @@ focus owner model.
 - It does not implement type-ahead; the query field owns text input.
 - `Page Up` / `Page Down` are not handled, matching the stock palette's current keyboard contract.
 - Headless tests do not validate native IME or a platform accessibility bridge.
-- At the pinned Alicorn revision, row text layout can elide some labels under the current
+- At this Alicorn revision, row text layout can elide some labels under the current
   fit-content/grow measurement limits; the pilot record tracks the core layout gap. The part's
   identity, navigation, semantics, and activation do not depend on the painted label width.
 
@@ -202,9 +202,9 @@ focus owner model.
 
 ## Source map
 
-- [Package](https://github.com/samanshaiza004/alicorn-kit/blob/main/palette_parts/parts.odin)
-- [Tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/palette_parts/parts_test.odin)
-- [Pilot test](https://github.com/samanshaiza004/alicorn-kit/blob/main/command_palette/pilot_test.odin)
-- [Example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/palette_parts/main.odin)
-- [Guide](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/palette-parts.md)
-- [Research record](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/research/issue-003-parts-pilot.md)
+- [Package](https://github.com/Carnival-Science/Alicorn/blob/master/kit/palette_parts/parts.odin)
+- [Tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/palette_parts/parts_test.odin)
+- [Pilot test](https://github.com/Carnival-Science/Alicorn/blob/master/kit/command_palette/pilot_test.odin)
+- [Example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/palette_parts/main.odin)
+- [Guide](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/palette-parts.md)
+- [Research record](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/research/issue-003-parts-pilot.md)

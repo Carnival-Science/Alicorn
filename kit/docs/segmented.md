@@ -1,6 +1,6 @@
 # Segmented Control
 
-`alikit:segmented` is a single-selection control over equal-width segments. It
+`alicorn:kit/segmented` is a single-selection control over equal-width segments. It
 publishes a `Tab_List` / `Tab` collection, one Tab stop, roving arrow
 navigation, disabled skipping, keyboard/pointer/semantic activation parity, and
 a moving selected indicator.
@@ -20,11 +20,11 @@ The complete runnable consumer is `examples/segmented/main.odin`.
 
 ## Installation
 
-For normal use, import the package through the AliKit collection:
+For normal use, import the package from the Alicorn collection:
 
 ```odin
 import ui "alicorn:ui"
-import segmented "alikit:segmented"
+import segmented "alicorn:kit/segmented"
 ```
 
 To copy and edit the source, use the complete source closure and import
@@ -35,7 +35,7 @@ No init or destroy is required. The component allocates nothing.
 
 ## Composition
 
-Segmented is a complete component built on the shared `alikit:selection`
+Segmented is a complete component built on the shared `alicorn:kit/selection`
 behavior. It composes with any surrounding container, dialog, card, or form.
 The experimental `Presentation` argument lets a caller replace the label
 presentation inside each existing segment owner. Supply a `draw_item`
@@ -54,7 +54,7 @@ while the group has focus, including in `Activate` mode. An omitted
 | Layer | Responsibility |
 | --- | --- |
 | Alicorn | Layout, retained surfaces and positioned children, focus, pointer hit testing, Button activation, semantic collection projection, and paint-only motion. |
-| `alikit:selection` | Pure single-selection policy: keyed lookup, disabled skipping, focus repair, at-most-one publication, and Follow_Focus vs Activate. |
+| `alicorn:kit/selection` | Pure single-selection policy: keyed lookup, disabled skipping, focus repair, at-most-one publication, and Follow_Focus vs Activate. |
 | `segmented` | Equal-width segment layout, Tab_List/Tab semantics, roving focus routing, the moving indicator, namespaced surface recipe, and one proposed value. |
 | Application | Owns the selected view/mode, accepts the proposal, and renders the selected content. |
 
@@ -65,7 +65,7 @@ interaction state and diagnostic indicator geometry.
 
 ```odin
 import ui "alicorn:ui"
-import segmented "alikit:segmented"
+import segmented "alicorn:kit/segmented"
 
 App :: struct {
 	state:   segmented.State,
@@ -185,7 +185,7 @@ semantics.
 | `Event` / `Event_Kind` | One-shot `Selection_Proposed` carrying `value`. |
 | `control` | Describe the control and return one proposal. |
 | `request_focus` | Focus the control's Tab stop after layout. |
-| `Selection_Mode` | Alias of `alikit:selection.Mode`. |
+| `Selection_Mode` | Alias of `alicorn:kit/selection.Mode`. |
 | `recipe_default`, `style_default` | Core-role defaults. |
 | `theme_contract_default`, `theme_contract_check`, `theme_contract_satisfied`, `theme_contract_missing_required` | Setup-time validation. |
 | `control_semantic_id`, `segment_semantic_id` | Stable semantic identities. |
@@ -228,7 +228,7 @@ requires a `List_Box`, while this component publishes `Tab_List`; explicit drive
 assertions are used.
 
 ```powershell
-odin test segmented -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test segmented -define:ODIN_TEST_THREADS=1 -collection:alicorn=..
 ./out/segmented_example.exe --smoke
 ```
 

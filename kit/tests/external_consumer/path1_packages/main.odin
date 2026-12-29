@@ -5,14 +5,14 @@ package main
 // AliKit repository by tools/validate_external_consumer.ps1.
 //
 // It exercises three authoring paths at once:
-//   1. complete packages: alikit:dialog, alikit:menu, alikit:progress, alikit:notices;
+//   1. complete packages: alicorn:kit/dialog, alicorn:kit/menu, alicorn:kit/progress, alicorn:kit/notices;
 //   2. parts: a radio group composed from group_begin/item_begin/indicator/
 //      label/item_end/group_end inside the dialog content slot;
 //   3. behavior-only: a small author-owned selection strip built directly on
-//      alikit:selection's borrowed View and proposal helpers.
+//      alicorn:kit/selection's borrowed View and proposal helpers.
 //
 // Build (exact collection args recorded by the harness):
-//   odin build . -collection:alicorn=<alicorn> -collection:alikit=<alicorn-kit>
+//   odin build . -collection:alicorn=<alicorn-checkout>
 // Run:
 //   external_consumer_path1.exe --smoke
 
@@ -20,12 +20,12 @@ import "core:fmt"
 import "core:os"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import dialog "alikit:dialog"
-import menu "alikit:menu"
-import notices "alikit:notices"
-import progress "alikit:progress"
-import radio "alikit:radio_group"
-import selection "alikit:selection"
+import dialog "alicorn:kit/dialog"
+import menu "alicorn:kit/menu"
+import notices "alicorn:kit/notices"
+import progress "alicorn:kit/progress"
+import radio "alicorn:kit/radio_group"
+import selection "alicorn:kit/selection"
 
 PLANS := [3]radio.Option{
 	{value=101, label="Personal", description="One workspace and local history"},
@@ -40,7 +40,7 @@ PLAN_ACTIONS := [3]menu.Item{
 }
 
 // Lane is application-owned data for the behavior-only strip. The keys are
-// stable, nonzero, and unique, as alikit:selection expects.
+// stable, nonzero, and unique, as alicorn:kit/selection expects.
 Lane :: struct {
 	key:   u64,
 	label: string,
@@ -171,7 +171,7 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 	if ui.column(ctx, key=alicorn.key_string("consumer-root"), width=-1, height=-1,
 		padding=28, gap=14, align=.Center) {
 		_ = ui.text(ctx, "AliKit external consumer", size=26)
-		_ = ui.text(ctx, "Packages and parts imported through the alikit collection.",
+		_ = ui.text(ctx, "Packages and parts imported through one alicorn collection.",
 			size=13, color=alicorn.style_color(ctx, .Muted_Text))
 
 		if ui.button(ctx, "Change plan", key=alicorn.key_string("consumer-open"),
@@ -181,7 +181,7 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 		_ = ui.text(ctx, fmt.tprintf("Selected plan: %s", selected_plan_text(app)),
 			size=13, color=alicorn.style_color(ctx, .Muted_Text))
 
-		_ = ui.text(ctx, "Author-owned strip over alikit:selection", size=13)
+		_ = ui.text(ctx, "Author-owned strip over alicorn:kit/selection", size=13)
 		render_lane_strip(app, ctx)
 		_ = ui.text(ctx, fmt.tprintf("Lane: %d", app.lane), size=12,
 			color=alicorn.style_color(ctx, .Muted_Text))

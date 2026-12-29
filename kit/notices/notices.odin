@@ -16,7 +16,7 @@ package notices
 import "core:math"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import tc "alikit:theme_contract"
+import tc "alicorn:kit/theme_contract"
 
 Severity :: alicorn.Notice_Severity
 Lifetime :: alicorn.Notice_Lifetime

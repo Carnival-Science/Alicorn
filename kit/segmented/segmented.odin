@@ -6,7 +6,7 @@ package segmented
 // parity. A moving selected indicator is a paint-only translation animated
 // through alicorn's motion model; reduced motion snaps it.
 //
-// The component uses the shared alikit:selection model for keyed selection
+// The component uses the shared alicorn:kit/selection model for keyed selection
 // proposals and alicorn's pure roving model for focus movement. It keeps no
 // application selection: selected_value is an input and the component returns
 // one proposed value.
@@ -14,8 +14,8 @@ package segmented
 import "core:math"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import sel "alikit:selection"
-import tc "alikit:theme_contract"
+import sel "alicorn:kit/selection"
+import tc "alicorn:kit/theme_contract"
 
 SEGMENTED_NAMESPACE :: u64(0x5345474D454E5431) // "SEGMENT1"
 MAX_INSTANCE_ID :: u64(0x3FFFFFFFFFFFFFFF)
@@ -418,8 +418,8 @@ control :: proc(
 	for {
 		queued, found := alicorn.interaction_event_next(ctx.runtime, root)
 		if !found { break }
-		if queued.kind == .Key && apply_key(state, items, resolved, queued.key) {
-			alicorn.invalidate_root(ctx.runtime, "segmented control keyboard navigation")
+		if queued.kind == .Key {
+			_ = apply_key(state, items, resolved, queued.key)
 		}
 	}
 

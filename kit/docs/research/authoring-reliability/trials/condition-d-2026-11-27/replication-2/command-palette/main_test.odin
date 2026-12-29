@@ -2,7 +2,7 @@ package main
 
 import "core:testing"
 import alicorn "alicorn:runtime"
-import palette "alikit:command_palette"
+import palette "alicorn:kit/command_palette"
 import testui "alicorn:testui"
 
 test_key_adapter :: proc(data: rawptr, rt: ^alicorn.Runtime, key: alicorn.Application_Key) -> bool {

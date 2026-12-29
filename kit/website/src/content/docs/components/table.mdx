@@ -6,23 +6,23 @@ description: A static, non-spanned presentation table with shared column tracks,
 import ReferencePreview from '../../../components/ReferencePreview.astro';
 
 <div class="lede">
-<code>alikit:table</code> is a static, composable, <strong>non-spanned</strong> presentation table
+<code>alicorn:kit/table</code> is a static, composable, <strong>non-spanned</strong> presentation table
 for read-oriented data. It owns intrinsic row heights, wrapped cell text, inline icon/detail
 formatting, headers, and optional fixed-row virtualization. It owns no managed focus, selection,
 roving navigation, or activation. Column tracks, header parts, and cell semantic scaffolding are
-shared with <a href="../data-grid/">Data Grid</a> through <code>alikit:table_core</code>.
+shared with <a href="../data-grid/">Data Grid</a> through <code>alicorn:kit/table_core</code>.
 </div>
 
 ## Runnable example
 
-The [complete Odin example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/table/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
+The [complete Odin example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/table/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
 
 <ReferencePreview
   title="Table reference target"
   target="table"
   alt="Read-only sound archive table with aligned columns, wrapped location notes, alternating rows, and recording metadata."
   description="Authored target emphasizing shared tracks and intrinsic wrapped rows; it is not a capture of the runnable example."
-  href="https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/table/main.odin"
+  href="https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/table/main.odin"
 />
 
 ## Responsibility split
@@ -40,16 +40,16 @@ The component keeps no state and allocates nothing. It borrows `columns` and `ro
 
 Production source closure: `table/table.odin`, `table_core/table_core.odin`,
 `theme_contract/contract.odin`. The complete recipe is in
-[`components.json`](https://github.com/samanshaiza004/alicorn-kit/blob/main/components.json);
-place copied files in sibling packages and apply its `importRewrites`. No AliKit
-collection is required; native builds still use Alicorn’s pinned AccessKit compiler
-arguments. Tests and examples remain in AliKit. The import snippet below shows ordinary
-collection-based package use.
+[`components.json`](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json);
+place copied files in sibling packages and apply its `importRewrites`. Copied
+packages use local siblings; applications still use the `alicorn` collection
+for UI and runtime imports. Native builds use Alicorn’s AccessKit compiler
+arguments. Tests and examples are included in this repository under `kit/`.
 
 
 ```odin
 import ui "alicorn:ui"
-import table "alikit:table"
+import table "alicorn:kit/table"
 
 table.table(
 	ctx,
@@ -83,7 +83,7 @@ No init or destroy is required. Validate optional theme roles once with
 
 Column keys and row keys must be nonzero and unique. A body row at application index `i` is
 logical position `i+1` when a header exists. `MAX_COLUMNS` is 64; spans are not implemented.
-`Column`, `Cell`, `Row`, and `Alignment` are aliases of `alikit:table_core` shapes; the shared
+`Column`, `Cell`, `Row`, and `Alignment` are aliases of `alicorn:kit/table_core` shapes; the shared
 `Column` also carries optional `sortable`/`sort` fields, which Table ignores.
 
 ## Styling, motion, and theme
@@ -115,7 +115,7 @@ Unrealized rows are published as virtual `Table_Row` semantic items.
 
 - The table is one ordinary focusable container. There is **no** cell navigation, no roving focus,
   and no Tab stop per cell.
-- Arrow keys are not consumed by this component. Wrap the table in `alikit:scroll_area` when the
+- Arrow keys are not consumed by this component. Wrap the table in `alicorn:kit/scroll_area` when the
   region should own keyboard scrolling.
 - Header cells publish `Table_Column_Header`; the first body column publishes
   `Table_Row_Header` when `row_header` is set; other cells publish `Table_Cell`.
@@ -135,18 +135,18 @@ Unrealized rows are published as virtual `Table_Row` semantic items.
 - the native example smoke path.
 
 ```powershell
-odin test table -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test kit/table -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
 ./out/table_example.exe --smoke
 ```
 
-There is no `testui` static-table pattern at the pinned revision; explicit drive assertions cover
+There is no `testui` static-table pattern in this Alicorn revision; explicit drive assertions cover
 the contract.
 
 ## API reference
 
 | Declaration | Notes |
 | --- | --- |
-| `Alignment`, `Column`, `Cell`, `Row` | Aliases of `alikit:table_core` shapes. |
+| `Alignment`, `Column`, `Cell`, `Row` | Aliases of `alicorn:kit/table_core` shapes. |
 | `Options` | Accessible/empty labels, header visibility, row header, geometry, text sizes, wrapping, alternation, virtualization, measure width. |
 | `Recipe` / `Style` | Optional namespaced surface roles and visual geometry. |
 | `table` | Describe the static table. |
@@ -171,9 +171,9 @@ the contract.
 
 ## Source map
 
-- [Package](https://github.com/samanshaiza004/alicorn-kit/blob/main/table/table.odin)
-- [Shared presentation](https://github.com/samanshaiza004/alicorn-kit/blob/main/table_core/table_core.odin)
-- [Tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/table/table_test.odin)
-- [Example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/table/main.odin)
-- [Theme JSON](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/table/theme.json)
-- [Guide](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/table.md)
+- [Package](https://github.com/Carnival-Science/Alicorn/blob/master/kit/table/table.odin)
+- [Shared presentation](https://github.com/Carnival-Science/Alicorn/blob/master/kit/table_core/table_core.odin)
+- [Tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/table/table_test.odin)
+- [Example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/table/main.odin)
+- [Theme JSON](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/table/theme.json)
+- [Guide](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/table.md)

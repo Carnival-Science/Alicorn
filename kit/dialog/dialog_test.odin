@@ -1,3 +1,4 @@
+#+build !js
 package dialog
 
 import "core:testing"

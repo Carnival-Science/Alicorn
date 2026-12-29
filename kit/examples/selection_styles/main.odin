@@ -6,8 +6,8 @@ import "core:time"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 import testui "alicorn:testui"
-import radio "alikit:radio_group"
-import segmented "alikit:segmented"
+import radio "alicorn:kit/radio_group"
+import segmented "alicorn:kit/segmented"
 
 Treatment :: enum { Minimal, Hardware, Paper }
 Marker :: enum { Bar, Dot, Underline }

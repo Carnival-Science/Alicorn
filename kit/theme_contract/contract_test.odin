@@ -1,3 +1,4 @@
+#+build !js
 package theme_contract
 
 import "core:testing"

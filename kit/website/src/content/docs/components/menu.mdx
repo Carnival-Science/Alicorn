@@ -6,7 +6,7 @@ description: An anchored dropdown built from trigger, popup, row, separator, and
 import ReferencePreview from '../../../components/ReferencePreview.astro';
 
 <div class="lede">
-<code>alikit:menu</code> is an anchored, component-level dropdown built from public parts: a
+<code>alicorn:kit/menu</code> is an anchored, component-level dropdown built from public parts: a
 trigger, a transparent modal popup, <code>Menu_Item</code> row owners, separators, optional ad-hoc
 groups, and optional default row visuals. It owns roving Up/Down/Home/End navigation, checked and
 disabled publication, Escape/outside dismissal, and trigger focus restoration. The application
@@ -15,14 +15,14 @@ owns items, command identity, checked state, custom rows, and dispatch.
 
 ## Runnable example
 
-The [complete Odin example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/menu/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
+The [complete Odin example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/menu/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
 
 <ReferencePreview
   title="Menu reference target"
   target="menu"
   alt="Anchored actions menu over an inventory list, with a checked item, shortcuts, separator, and disabled action."
   description="Authored Menu use case; it is an illustration, not a capture of the runnable example."
-  href="https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/menu/main.odin"
+  href="https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/menu/main.odin"
 />
 
 ## Responsibility split
@@ -38,17 +38,17 @@ requests, and one chosen command key.
 
 ## Package example and source-copy recipe
 
-For normal package use, import `alikit:menu` with the AliKit collection. To copy
+For normal use, import `alicorn:kit/menu` from the Alicorn collection. To copy
 and edit the component, copy the declared sources from `components.json`:
 
 - `menu/menu.odin`
 - `selection/selection.odin`
 - `theme_contract/contract.odin`
 
-Place these in sibling packages and rewrite `alikit:selection` to
-`../selection` and `alikit:theme_contract` to `../theme_contract`. The copy
-then builds without the AliKit collection; native builds still use the pinned
-AccessKit compiler arguments. `menu/menu.odin` alone does not compile. The
+Place these in sibling packages and rewrite `alicorn:kit/selection` to
+`../selection` and `alicorn:kit/theme_contract` to `../theme_contract`. The copy
+then builds from its local source closure. Native builds use Alicorn’s standard
+setup from Getting Started. `menu/menu.odin` alone does not compile. The
 external-consumer fixture compiles both the collection-import and
 source-copy paths. Tests and the runnable examples remain in the AliKit
 repository.
@@ -141,7 +141,7 @@ outside dismissal, bottom-edge placement flip, and viewport containment.
 placement.
 
 ```powershell
-odin test menu -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test kit/menu -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
 ./out/menu_example.exe --smoke
 ./out/menu_parts_example.exe --smoke
 ./out/menu_composition_example.exe --smoke
@@ -179,10 +179,10 @@ There is no dropdown-menu pattern kind in `testui`; explicit drive assertions ar
 
 ## Source map
 
-- [Package](https://github.com/samanshaiza004/alicorn-kit/blob/main/menu/menu.odin)
-- [Tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/menu/menu_test.odin)
-- [Parts tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/menu/menu_parts_test.odin)
-- [Example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/menu/main.odin)
-- [Parts example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/menu_parts/main.odin)
-- [Composition example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/menu_composition/main.odin)
-- [Guide](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/menu.md)
+- [Package](https://github.com/Carnival-Science/Alicorn/blob/master/kit/menu/menu.odin)
+- [Tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/menu/menu_test.odin)
+- [Parts tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/menu/menu_parts_test.odin)
+- [Example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/menu/main.odin)
+- [Parts example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/menu_parts/main.odin)
+- [Composition example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/menu_composition/main.odin)
+- [Guide](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/menu.md)

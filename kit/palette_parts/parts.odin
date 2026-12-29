@@ -37,7 +37,7 @@ package palette_parts
 import "core:math"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import palette "alikit:palette_model"
+import palette "alicorn:kit/palette_model"
 
 Item :: palette.Item
 Item_ID :: palette.Item_ID

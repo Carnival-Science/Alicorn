@@ -1,3 +1,4 @@
+#+build !js
 package progress
 
 // Parts-level public-surface tests for Progress. The ring fixture composes

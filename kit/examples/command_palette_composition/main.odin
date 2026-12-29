@@ -14,7 +14,7 @@ package main
 import "core:fmt"
 import "core:os"
 import ui "alicorn:ui"
-import palette "alikit:command_palette"
+import palette "alicorn:kit/command_palette"
 import segmented "../../segmented"
 
 SCOPES: [3]segmented.Item = {

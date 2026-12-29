@@ -1,11 +1,12 @@
+#+build !js
 package command_palette
 
 import "core:fmt"
 import "core:testing"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import model "alikit:palette_model"
-import parts "alikit:palette_parts"
+import model "alicorn:kit/palette_model"
+import parts "alicorn:kit/palette_parts"
 import testui "alicorn:testui"
 
 @(private)

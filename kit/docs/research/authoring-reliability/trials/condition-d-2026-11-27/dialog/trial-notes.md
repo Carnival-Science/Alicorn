@@ -20,7 +20,7 @@ At trial start I read only the Dialog guide, `docs/layout-cookbook.md`, the Dial
 
 ## Result
 
-The dialog and alert can be expressed with the public component API and compile against the assigned source API. `main.odin` imports only `alicorn:ui` and `alikit:dialog`; it does not need `alicorn:runtime`. The TestUI file imports `alicorn:runtime` for keyed retained text-node geometry inspection, and `alicorn:testui` for layout and visible-text assertions.
+The dialog and alert can be expressed with the public component API and compile against the assigned source API. `main.odin` imports only `alicorn:ui` and `alicorn:kit/dialog`; it does not need `alicorn:runtime`. The TestUI file imports `alicorn:runtime` for keyed retained text-node geometry inspection, and `alicorn:testui` for layout and visible-text assertions.
 
 The destructive confirmation uses the Dialog's `.Configured` initial-focus policy to focus Cancel; the Delete action is a public `ui.button` with `.Danger`, since `dialog.action` does not expose a danger variant. Alert uses the public `.Alert_Dialog` policy and publishes both Dialog and Alert semantics.
 

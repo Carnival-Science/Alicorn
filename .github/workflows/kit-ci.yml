@@ -1,0 +1,52 @@
+name: AliKit components
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  website:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: kit/website/package-lock.json
+
+      - name: Install website dependencies
+        working-directory: kit/website
+        run: npm ci
+
+      - name: Build website and sync catalog previews
+        working-directory: kit/website
+        run: npm run build
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/cache@v4
+        with:
+          path: .deps
+          key: alicorn-kit-dependencies-windows-accesskit-0.23.1
+
+      - name: Install Odin
+        uses: laytan/setup-odin@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          release: dev-2026-12
+
+      - name: Test Kit packages and examples
+        shell: pwsh
+        run: ./kit/tools/test.ps1 -Odin odin
+
+      - name: Validate external package and source-copy consumers
+        shell: pwsh
+        run: ./kit/tools/validate_external_consumer.ps1 -Odin odin

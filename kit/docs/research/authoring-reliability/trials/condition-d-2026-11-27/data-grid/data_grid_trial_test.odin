@@ -4,7 +4,7 @@ import "core:fmt"
 import "core:testing"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
-import data_grid "alikit:data_grid"
+import data_grid "alicorn:kit/data_grid"
 import trial_app "trial:app"
 
 Viewport :: struct {

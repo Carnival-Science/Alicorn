@@ -3,8 +3,8 @@ package main
 import "core:fmt"
 import "core:os"
 import ui "alicorn:ui"
-import tree_view "alikit:tree_view"
-import model "alikit:tree_model"
+import tree_view "alicorn:kit/tree_view"
+import model "alicorn:kit/tree_model"
 
 SOURCE_ROWS :: [5]model.Item{
 	{id=model.Item_ID(1), label="src", depth=0, expandable=true},

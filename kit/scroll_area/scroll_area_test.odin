@@ -1,3 +1,4 @@
+#+build !js
 package scroll_area
 
 import "core:testing"

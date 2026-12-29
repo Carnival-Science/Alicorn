@@ -2,7 +2,7 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
 
-const repository = 'https://github.com/samanshaiza004/alicorn-kit';
+const repository = 'https://github.com/Carnival-Science/Alicorn';
 
 export default defineConfig({
   site: process.env.PUBLIC_SITE_URL || undefined,
@@ -12,13 +12,13 @@ export default defineConfig({
   server: { port: Number(process.env.PORT) || 4321 },
   integrations: [
     starlight({
-      title: 'AliKit',
+      title: 'AliKit for Alicorn',
       description:
-        'Reusable, source-level Odin components for Alicorn. Runnable examples, copyable source, explicit contracts.',
-      tagline: 'Bring the parts that fit. Keep your application policy.',
+        'Alicorn’s reusable Odin components, with runnable examples, copyable source, and explicit contracts.',
+      tagline: 'Included with Alicorn. Bring the parts that fit; keep your application policy.',
       favicon: '/favicon.svg',
       customCss: ['./src/styles/catalog.css'],
-      editLink: { baseUrl: repository + '/edit/main/website/' },
+      editLink: { baseUrl: repository + '/edit/master/kit/website/' },
       lastUpdated: false,
       pagination: true,
       credits: false,
@@ -41,6 +41,8 @@ export default defineConfig({
             { slug: 'components/table' },
             { slug: 'components/menu' },
             { slug: 'components/data-grid' },
+            { slug: 'components/dialog' },
+            { slug: 'components/scroll-area' },
           ],
         },
         { label: 'Reference', items: [{ slug: 'authoring/layout-cookbook' }, { slug: 'manifest' }, { slug: 'compatibility' }] },

@@ -1,3 +1,4 @@
+#+build !js
 package command_palette
 
 import "core:mem"

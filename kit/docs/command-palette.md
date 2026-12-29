@@ -1,12 +1,12 @@
 # Command Palette
 
-`alikit:command_palette` provides a themed modal palette over a caller-owned
-action list. `alikit:palette_model` contains the filtering and selection rules
+`alicorn:kit/command_palette` provides a themed modal palette over a caller-owned
+action list. `alicorn:kit/palette_model` contains the filtering and selection rules
 without a UI dependency. `command_palette` re-exports `Item`, `Item_ID`, and
 `Match`, so a consumer can compose its public input/result APIs without importing
 model types. Import `palette_model` only when using its independent model helpers.
 The result list is built from the same public parts as
-`alikit:palette_parts`, so a complete palette and an application-owned shell
+`alicorn:kit/palette_parts`, so a complete palette and an application-owned shell
 share one result contract.
 
 The application owns commands, stable IDs, ranking policy, dispatch, and the
@@ -20,7 +20,7 @@ sends `.Set_Value`, route the shared request queue from the
 ```odin
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import palette "alikit:command_palette"
+import palette "alicorn:kit/command_palette"
 
 on_wake :: proc(app: ^App, window: ui.Application_Context) {
 	rt := ui.runtime_of(window)
@@ -61,7 +61,7 @@ desktop application screenshots.
 
 - [Quick Start](../examples/command_palette_quick_start/main.odin): the stock
   palette, two caller-owned actions, and ID-based dispatch. It imports only
-  `alicorn:ui` and `alikit:command_palette`.
+  `alicorn:ui` and `alicorn:kit/command_palette`.
 - [Reference application](../examples/command_palette/main.odin): the full
   Northstar workspace scene and custom palette presentation used by the
   authoring-reliability benchmark.
@@ -72,17 +72,17 @@ desktop application screenshots.
 
 ## Installation
 
-For normal use, import the package through the AliKit collection:
+For normal use, import the package from the Alicorn collection:
 
 ```odin
 import ui "alicorn:ui"
-import palette "alikit:command_palette"
+import palette "alicorn:kit/command_palette"
 ```
 
 To copy and edit the source, use the complete source closure and import rewrites
 in [`components.json`](../components.json). It includes Command Palette,
 Palette Parts, and Palette Model; copying `command_palette.odin` alone does not
-compile. Tests and examples remain in the AliKit repository.
+compile. Tests and examples live under `kit/`.
 
 `init` allocates the query and match buffer; `destroy` releases them. On native
 `ui.run` blocks, so a local `State` with `defer command_palette.destroy` after it
@@ -112,7 +112,7 @@ There are three supported authoring paths:
 2. Import `input`, `list_begin`, `item_begin`, `item_end`, `empty`,
    `group_begin`, and `list_end` to own the modal/shell while using the same
    result contract.
-3. Use `alikit:palette_parts` directly for an inline result list, or copy its
+3. Use `alicorn:kit/palette_parts` directly for an inline result list, or copy its
    row drawing and change it locally.
 
 | Layer | Responsibility |
@@ -137,7 +137,7 @@ modal overlay
 
 ```odin
 import ui "alicorn:ui"
-import palette "alikit:command_palette"
+import palette "alicorn:kit/command_palette"
 
 SAMPLE_ITEMS :: [2]palette.Item{
 	{id=palette.Item_ID(1), title="Open File", description="Browse the workspace"},
@@ -197,9 +197,9 @@ An application can own the shell and still use the palette's public parts:
 
 ```odin
 import ui "alicorn:ui"
-import model "alikit:palette_model"
-import palette "alikit:command_palette"
-import parts "alikit:palette_parts"
+import model "alicorn:kit/palette_model"
+import palette "alicorn:kit/command_palette"
+import parts "alicorn:kit/palette_parts"
 
 _, _ = palette.input(ctx, &app.palette_state, palette.Options{hide_title=true},
 	key=ui.key_string("app-query"))
@@ -229,7 +229,7 @@ if !opened {
 ```
 
 The public result types are `Result_List`, `Result_Row`, and `Result_Group`;
-their visual helpers come from `alikit:palette_parts` (`row_surface`, `icon`,
+their visual helpers come from `alicorn:kit/palette_parts` (`row_surface`, `icon`,
 `label`, `description`, `indicator`) so there is one row contract. `row_key(id)`
 returns the retained Button key when an application needs to target a row.
 `row_surface` grows to the realized Button row's available width; a regression
@@ -242,7 +242,7 @@ with public UI APIs. Its custom overlay calls
 `alicorn.modal_overlay_begin/end` and `alicorn.semantic_describe_as`, so it
 imports `alicorn:runtime`; `alicorn:ui` does not currently expose those modal
 or semantic operations. A basic consumer of `build` still needs only
-`alicorn:ui` and `alikit:command_palette`.
+`alicorn:ui` and `alicorn:kit/command_palette`.
 
 `Item` has no icon or shortcut fields, and `build` has no custom-row callback.
 The reference application maps stable item IDs to icon IDs and shortcut labels
@@ -389,7 +389,7 @@ checks do not verify GPU pixels or physical-DPI rendering.
 modal and `palette_parts.results` and asserts the same activated stable ID.
 
 ```powershell
-odin test command_palette -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test command_palette -define:ODIN_TEST_THREADS=1 -collection:alicorn=..
 ./out/command_palette_example.exe --smoke
 ./out/command_palette_parts_example.exe --smoke
 ./out/command_palette_composition_example.exe --smoke

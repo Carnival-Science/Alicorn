@@ -5,7 +5,7 @@ import "core:testing"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 import testui "alicorn:testui"
-import data_grid "alikit:data_grid"
+import data_grid "alicorn:kit/data_grid"
 
 @(private)
 query_by_name :: proc(role: alicorn.Semantic_Role, name: string) -> testui.Query {

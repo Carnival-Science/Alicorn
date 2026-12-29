@@ -657,7 +657,7 @@ well, or the next arrow key starts from the old item.
 For accessibility, make exactly one representative the Tab stop: either the
 container (its collection `current_id` names the active item) or the active item
 itself. Disabled items stay non-focusable and publish no `Focus`/`Select`
-actions. `select_parts` uses the item shape; the AliKit icon picker uses the
+actions. `select_parts` uses the item shape; `alicorn:kit/icon_picker` uses the
 focusable container plus an active semantic identity. See the
 [reference](reference.md#roving-focus-model) for the full move table, policy
 fields, and the `Roving_List`/`Roving_Grid` testui checks.

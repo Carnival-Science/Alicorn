@@ -5,7 +5,6 @@ param(
     [switch]$File,
     [switch]$Release,
     [switch]$WebGPU,
-    [string]$AliKitRoot,
     [string[]]$OdinArgs = @(),
     [string[]]$AppArgs = @()
 )
@@ -22,7 +21,6 @@ $BuildParameters = @{
     File = $File
     Release = $Release
     WebGPU = $WebGPU
-    AliKitRoot = $AliKitRoot
     OdinArgs = @($OdinArgs)
 }
 & (Join-Path $PSScriptRoot 'build.ps1') @BuildParameters

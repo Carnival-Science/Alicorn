@@ -1,6 +1,6 @@
 # Data Grid
 
-`alikit:data_grid` is the interactive dataset grid split out of the P0 table.
+`alicorn:kit/data_grid` is the interactive dataset grid split out of the P0 table.
 It owns one Tab stop, roving cell focus, row reveal, accepted-selection
 publication, and cell activation proposals. The application owns columns, rows,
 stable keys, sorting, filtering, and the accepted selection.
@@ -21,7 +21,7 @@ rows and ordinary document navigation.
 The component retains only ephemeral focus/proposal state. It publishes
 `Selected`/`Current` from caller values and never mutates selection.
 
-The Quick Start imports `alicorn:ui` and `alikit:data_grid`. The reference
+The Quick Start imports `alicorn:ui` and `alicorn:kit/data_grid`. The reference
 application additionally imports `alicorn:runtime` to route app-owned
 accessibility requests: a virtual row's `.Reveal` request must be mapped to the
 application's current row projection, and the filter's `.Set_Value` request
@@ -36,11 +36,11 @@ through the UI callback context to choose a bounded visible-row count.
 
 - [Quick Start](../examples/data_grid_quick_start/main.odin): three caller-owned
   rows, two columns, and controlled selection. It is the smallest complete
-  consumer and imports only `alicorn:ui` and `alikit:data_grid`.
+  consumer and imports only `alicorn:ui` and `alicorn:kit/data_grid`.
 - [Reference application](../examples/data_grid/main.odin): a filterable,
   sortable 200-row project list used by the authoring-reliability benchmark.
 
-`alikit:table_core` is the shared presentation layer used by both this grid and
+`alicorn:kit/table_core` is the shared presentation layer used by both this grid and
 [Table](table.md). It owns the common data shapes, column tracks, header parts,
 and cell semantic scaffolding; `data_grid` keeps its distinct managed-focus,
 roving, reveal, and proposal layer.
@@ -57,14 +57,14 @@ strip. Both components use the same header slot in `table_core`.
 Production source closure: `data_grid/data_grid.odin`, `table_core/table_core.odin`,
 `theme_contract/contract.odin`. The complete recipe is in
 [`components.json`](../components.json); place copied files in sibling packages and apply
-its `importRewrites`. No AliKit collection is required; native SDL_GPU builds still use
-the pinned AccessKit compiler arguments. Tests and examples remain in AliKit. The import
+its `importRewrites`. The copied source uses local package imports instead of `alicorn:kit/...`.
+For native SDL_GPU builds, follow Alicorn’s [Getting Started guide](../../docs/getting-started.md). Tests and examples live under `kit/`. The import
 snippet below shows ordinary collection-based package use.
 
 
 ```odin
 import ui "alicorn:ui"
-import data_grid "alikit:data_grid"
+import data_grid "alicorn:kit/data_grid"
 
 event := data_grid.data_grid(
 	ctx,
@@ -94,7 +94,7 @@ adopts `.Set_Value` into its filter buffer:
 
 ```odin
 import ui "alicorn:ui"
-import data_grid "alikit:data_grid"
+import data_grid "alicorn:kit/data_grid"
 import alicorn "alicorn:runtime"
 
 filter_node, filter_found := alicorn.node_by_key(
@@ -130,7 +130,7 @@ before destroying each event.
 | Body cell | `cell_semantic_id(instance_id, row_key, column_key)` | `Table_Cell` / `Table_Row_Header`; selected/current states. |
 
 `Column`, `Cell`, `Row`, `Alignment`, and `Sort_State` are aliases of
-`alikit:table_core` shapes. `Column.sort` is presentation input only: the application changes its
+`alicorn:kit/table_core` shapes. `Column.sort` is presentation input only: the application changes its
 projection and the accepted direction. Separator rows do not exist here; the
 grid is a dataset.
 
@@ -165,7 +165,7 @@ not color alone. Roving focus and reveal are immediate; there is no animation.
 
 ### Grid-role decision
 
-Alicorn's pinned `Semantic_Role` enum contains `Table`, `Table_Row`,
+Alicorn’s current `Semantic_Role` enum contains `Table`, `Table_Row`,
 `Table_Cell`, `Table_Column_Header`, and `Table_Row_Header`, but **no** `Grid`
 or `Grid_Cell`, even though AccessKit has `ROLE_GRID`/`ROLE_GRID_CELL`. v1 uses
 the table roles and records the grid-role question as an Alicorn-side proposal:
@@ -197,9 +197,9 @@ claimed as a pattern.
 - the full 200-row reference application's visible first row, table bounds,
   toolbar separation, and viewport containment at 1280 × 800, 960 × 720, and
   760 × 640;
-- the runnable example build against the pinned Alicorn and AccessKit collections.
+- the runnable example build against the Alicorn checkout and its standard native build setup.
 
-There is no `testui` data-grid pattern at the pinned revision; `.Roving_List`
+There is no `testui` data-grid pattern in the current TestUI API; `.Roving_List`
 and `.Roving_Grid` require a `List_Box` container. Explicit drive assertions are
 used until the `.Data_Grid` pattern addition lands.
 
@@ -240,9 +240,9 @@ used until the `.Data_Grid` pattern addition lands.
 
 ## Compatibility
 
-This reference has been built and tested against Alicorn
-`665b3d5b5a4bab4655fca2c9f131544d185720df`, the revision recorded in
-[`dependencies.lock.json`](../dependencies.lock.json).
+This reference is built and tested with the Alicorn source revision in the
+same checkout. The supported compiler and native prerequisites are recorded
+in [Alicorn Getting Started](../../docs/getting-started.md).
 
 ## Source map
 

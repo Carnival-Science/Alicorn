@@ -6,7 +6,7 @@ description: A controlled radio group with Radio_Group/Radio_Button semantics, o
 import ReferencePreview from '../../../components/ReferencePreview.astro';
 
 <div class="lede">
-<code>alikit:radio_group</code> is a controlled compound control for choosing one value from a
+<code>alicorn:kit/radio_group</code> is a controlled compound control for choosing one value from a
 small fixed set. It publishes <code>Radio_Group</code> / <code>Radio_Button</code> semantics, one
 Tab stop, roving arrow navigation, disabled skipping, and pointer, keyboard, and
 assistive-technology activation parity.
@@ -17,12 +17,12 @@ assistive-technology activation parity.
   target="radio-group"
   alt="Reading-layout preference card with compact, comfortable, spacious, and unavailable system choices, showing selected and focused states separately."
   description="Authored target for card-style radio choices; it is not a capture of the runnable example."
-  href="https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/radio_group/main.odin"
+  href="https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/radio_group/main.odin"
 />
 
 ## Runnable example
 
-The [complete Odin example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/radio_group/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
+The [complete Odin example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/radio_group/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
 
 ## Responsibility split
 
@@ -37,15 +37,15 @@ identity, a focus request, and one pending proposal.
 
 ## Installation
 
-Import the package through the AliKit collection:
+Import the package through the same Alicorn collection as the UI:
 
 ```odin
 import ui "alicorn:ui"
-import radio "alikit:radio_group"
+import radio "alicorn:kit/radio_group"
 ```
 
-Build with `-collection:alikit=<alicorn-kit checkout>`. No init or destroy is required; the
-component allocates nothing.
+Build with `-collection:alicorn=<alicorn-checkout>`. No init or destroy is
+required; the component allocates nothing.
 
 To copy the source, copy `radio_group/radio_group.odin` plus its two intra-AliKit dependencies,
 `selection/selection.odin` and `theme_contract/contract.odin` (declared under `copy` in
@@ -59,16 +59,16 @@ exact copy path is compiled and smoked from a generated external consumer by
 
 Production source closure: `radio_group/radio_group.odin`, `selection/selection.odin`,
 `theme_contract/contract.odin`. The complete recipe is in
-[`components.json`](https://github.com/samanshaiza004/alicorn-kit/blob/main/components.json);
-place copied files in sibling packages and apply its `importRewrites`. No AliKit
-collection is required; native builds still use Alicorn’s pinned AccessKit compiler
-arguments. Tests and examples remain in AliKit. The import snippet below shows ordinary
-collection-based package use.
+[`components.json`](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json);
+place copied files in sibling packages and apply its `importRewrites`. The copy
+uses only the Alicorn collection for UI and runtime imports. Native builds still
+use Alicorn’s AccessKit compiler arguments. Tests and examples are included in
+the Alicorn repository under `kit/`.
 
 
 ```odin
 import ui "alicorn:ui"
-import radio "alikit:radio_group"
+import radio "alicorn:kit/radio_group"
 
 App :: struct {
 	group:    radio.State,
@@ -201,11 +201,11 @@ must be immediately readable.
 - idle: no remaining description or presentation work on the final turn.
 
 ```powershell
-odin test radio_group -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test kit/radio_group -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
 ./out/radio_group_example.exe --smoke
 ```
 
-There is no `testui` pattern kind for a radio group at the pinned revision. `.Roving_List`
+There is no `testui` pattern kind for a radio group in this Alicorn revision. `.Roving_List`
 requires a `List_Box` container, while a radio group must publish `Radio_Group`. A
 `.Radio_Group` pattern is a candidate Alicorn addition; explicit drive assertions are used
 instead of claiming a pattern that does not exist.
@@ -235,7 +235,7 @@ instead of claiming a pattern that does not exist.
 
 - The component expects a small, caller-owned option slice; it does not virtualize. Use a Select
   for long lists.
-- Label text is single-line with ellipsis overflow. Provide a short label; at the pinned revision
+- Label text is single-line with ellipsis overflow. Provide a short label; in this Alicorn revision
   a narrower fit-content row can elide more aggressively than the requested item width.
 - `State.active_key` is presentation state; do not persist it as the application's selection.
 - Headless tests do not prove a physical screen-reader session, OS high-contrast rendering, or
@@ -249,11 +249,11 @@ instead of claiming a pattern that does not exist.
 
 ## Source map
 
-- [Package](https://github.com/samanshaiza004/alicorn-kit/blob/main/radio_group/radio_group.odin)
-- [Default tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/radio_group/radio_group_test.odin)
-- [Parts tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/radio_group/radio_group_parts_test.odin)
-- [Default example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/radio_group/main.odin)
-- [Parts example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/radio_group_parts/main.odin)
-- [Composition example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/radio_group_composition/main.odin)
-- [Theme JSON](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/radio_group/theme.json)
-- [Guide](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/radio-group.md)
+- [Package](https://github.com/Carnival-Science/Alicorn/blob/master/kit/radio_group/radio_group.odin)
+- [Default tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/radio_group/radio_group_test.odin)
+- [Parts tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/radio_group/radio_group_parts_test.odin)
+- [Default example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/radio_group/main.odin)
+- [Parts example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/radio_group_parts/main.odin)
+- [Composition example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/radio_group_composition/main.odin)
+- [Theme JSON](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/radio_group/theme.json)
+- [Guide](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/radio-group.md)

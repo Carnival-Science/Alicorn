@@ -1,3 +1,4 @@
+#+build !js
 package tree_model
 
 import "core:testing"

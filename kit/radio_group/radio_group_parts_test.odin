@@ -1,3 +1,4 @@
+#+build !js
 package radio_group
 
 // Parts-level public-surface tests. These fixtures call group_begin,

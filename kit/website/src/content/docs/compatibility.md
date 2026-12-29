@@ -1,43 +1,48 @@
 ---
-title: Compatibility and pinning
-description: The exact Alicorn and AccessKit revisions AliKit targets, what the source-level contract means, and how to update the pair deliberately.
+title: Compatibility and component maturity
+description: How Kit components share Alicorn’s source distribution and public API compatibility policy.
 ---
 
-AliKit is source-level Odin that imports Alicorn's public packages. It does not vendor Alicorn,
-copy private runtime storage, or provide a compatibility shim for a different revision. The
-repository records the exact upstream revisions in
-[`dependencies.lock.json`](https://github.com/samanshaiza004/alicorn-kit/blob/main/dependencies.lock.json).
+AliKit is part of the Alicorn source distribution under `kit/`. Kit packages
+import Alicorn packages from the same checkout, so consumers use one source
+revision and one Odin collection. There is no separate Kit/Alicorn compatibility
+pair or Kit dependency lock.
 
-## Current pin
+## Import migration
 
-| Dependency | Repository | Revision |
-| --- | --- | --- |
-| Alicorn | `https://github.com/Carnival-Science/Alicorn.git` | `665b3d5b5a4bab4655fca2c9f131544d185720df` (`master`) |
-| AccessKit binding | `https://github.com/samanshaiza004/odin-accesskit.git` | `119494c05d1867bede38ce43175fd14c7b157efc` |
+Older examples used the `alikit:` package namespace and a second collection.
+Use the unified paths and one collection:
 
-The examples and tests are validated against that Alicorn revision. The documentation does not
-embed desktop application screenshots.
+| Before | Now |
+| --- | --- |
+| `alikit:tree_view` | `alicorn:kit/tree_view` |
+| `alikit:command_palette` | `alicorn:kit/command_palette` |
+| `-collection:alicorn=<alicorn> -collection:alikit=<alicorn-kit>` | `-collection:alicorn=<alicorn-checkout>` |
 
-## What "source-level" means
+For a consumer with Alicorn vendored at `vendor/alicorn`:
 
-- There is no binary AliKit artifact, versioned runtime, or package manager registration.
-- The API may change with Alicorn. Pin both projects together and update deliberately.
-- A component may be copied into an application. The copy is application code and may change
-  drawing, layout, or behavior; the original tests are the reference contract.
-- AliKit never imports an application and Alicorn never imports AliKit. The dependency direction
-  is one-way.
+```sh
+odin build . -collection:alicorn=vendor/alicorn
+```
 
-## Updating the pin
+## Compatibility policy
 
-1. Update `dependencies.lock.json` and the Alicorn checkout under `alicorn/`.
-2. Update the AccessKit binding pin to the revision Alicorn already requires.
-3. Run `./tools/test.ps1 -Odin odin` on Windows. It checks the models, retained component
-   behavior, every native example, theme contracts, the `.Roving_List` and `.Modal_Dialog`
-   pattern checks, and a copied-source build.
-4. Rebuild the examples and, when a Windows display is available, create local-only visual
-   captures with `./tools/capture_catalog.ps1 -BinDir out -OutDir out/catalog-captures`.
-5. Update `components.json` and this table with the new revision.
+Alicorn’s foundational APIs follow the repository’s
+[API compatibility policy](https://github.com/Carnival-Science/Alicorn/blob/master/docs/api-compatibility.md).
+Kit component maturity is documented with each package and in
+[the component registry](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json).
+When a component changes its public contract, update its guide, examples, tests,
+copy recipe, and catalog entry together.
 
-Headless tests do not validate operating-system IME candidate windows, physical screen-reader
-sessions, or pixels. Native smoke runs cover SDL_GPU startup and one submitted frame; use the
-platform validation tools when a change touches host input, text, or rendering.
+Use the Alicorn repository’s supported Odin compiler and native setup from
+[Getting Started](https://github.com/Carnival-Science/Alicorn/blob/master/docs/getting-started.md).
+Run the repository checks for code changes and build the catalog website with:
+
+```sh
+cd kit/website
+npm ci
+npm run build
+```
+
+The website’s source maps point into `kit/`, while core UI/runtime documentation
+lives at the repository root.

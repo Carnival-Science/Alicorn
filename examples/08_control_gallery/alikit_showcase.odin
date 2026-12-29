@@ -7,11 +7,11 @@ import "core:fmt"
 import "core:strings"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import kit_dialog "alikit:dialog"
-import kit_notices "alikit:notices"
-import kit_progress "alikit:progress"
-import kit_radio "alikit:radio_group"
-import kit_segmented "alikit:segmented"
+import kit_dialog "alicorn:kit/dialog"
+import kit_notices "alicorn:kit/notices"
+import kit_progress "alicorn:kit/progress"
+import kit_radio "alicorn:kit/radio_group"
+import kit_segmented "alicorn:kit/segmented"
 
 GALLERY_KIT_VIEWS := [3]kit_segmented.Item{
 	{value=1, label="Waveform"},

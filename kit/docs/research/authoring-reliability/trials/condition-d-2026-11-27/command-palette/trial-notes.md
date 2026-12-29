@@ -24,7 +24,7 @@
 - `main.odin` builds a Northstar workspace shell and uses `palette.build` for the modal, query field, and results. It opens on `.Open_Command_Palette`, owns three stable command IDs, and stores the activated ID in application state.
 - The shell root fills the offered viewport (`width=-1`, `height=-1`, `grow=1`). Palette options use a 660 logical-pixel maximum panel width, 24-pixel overlay padding, 40-pixel panel padding, 12-pixel panel gap, 52-pixel query row, 70-pixel uniform result rows, and a 246-pixel result-list maximum. The component computes the panel's fit-content height; the SVG's exact 576-pixel panel height was not reproduced.
 - The query prefix is empty so the query field fills and aligns with the list. The target SVG's search glyph is omitted. The panel fill, rounded shape, backdrop, title, result descriptions, and footer approximate the supplied vector target.
-- The app imports `alicorn:runtime` for colors/surface appearance types and the runtime callback type, `alicorn:ui` for the shell, and `alikit:command_palette` for the modal. Tests import `core:testing`, `alicorn:testui`, and the same palette package.
+- The app imports `alicorn:runtime` for colors/surface appearance types and the runtime callback type, `alicorn:ui` for the shell, and `alicorn:kit/command_palette` for the modal. Tests import `core:testing`, `alicorn:testui`, and the same palette package.
 
 ## Verification and limits
 

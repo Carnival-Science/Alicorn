@@ -1,6 +1,6 @@
 ---
 name: alicorn-odin-ui
-description: Build or modify native Odin interfaces with Alicorn, including built-in controls, custom component parts, interaction behavior, styling, accessibility, deterministic tests, and native visual review.
+description: Build or modify Odin interfaces with Alicorn, including built-in controls, AliKit source components, custom parts, interaction behavior, styling, accessibility, deterministic tests, and native visual review.
 ---
 
 # Alicorn UI authoring
@@ -15,7 +15,7 @@ repository's versioned public docs and complete examples define the API.
    not whichever repository docs happen to be nearby.
 2. Read `docs/getting-started.md` for the compiler baseline and consumer setup.
    This skill was checked against Odin `dev-2026-12` and Alicorn
-   `bc3916b879df7bebe903c8f104004770d2aaa304`; verify current docs when either
+   `2bdf8a1a7b1e015ce6596868aefde0afb46bcf07`; verify current docs when either
    pin differs. Use the actual Alicorn revision pinned by the target application.
 3. Read `docs/reference.md` for exact signatures and public contracts. Treat
    research and prototype pages as non-contractual unless the app's pinned
@@ -32,7 +32,7 @@ repository's versioned public docs and complete examples define the API.
 | Worker result or browser target | Keep `App` in package storage, acquire in `on_start`, release in `on_stop`, and adopt every ready result in `on_wake`. Copy `examples/21_portable_lifetime/`. |
 | Light and dark, or enlarged text | Choose a registered theme from `ui.system_color_scheme(ctx)` on every target. The host applies text size, contrast and reduced motion; write no page script or SDL code for them. Copy `examples/21_portable_lifetime/appearance.odin` and test with `testui.set_appearance`. |
 | Add a distinct behavior | Use ordinary Odin state and public interaction scopes. The complete rotary/playhead implementation is in the full-repository Control Gallery; the reduced consumer archive includes the complete custom Select and segmented-control examples. |
-| Need a higher-level reusable part | Check optional AliKit at the application's pinned revision. In a full repository checkout, start with `examples/08_control_gallery/alikit_showcase.odin` and its README for the exact source pin, then read the matching AliKit component guide and source. The reduced consumer archive omits AliKit; use the consumer application's own lock. Alicorn does not depend on AliKit. |
+| Need a higher-level reusable part | Browse [`kit/docs/components.md`](../../../kit/docs/components.md) and [`kit/components.json`](../../../kit/components.json), then read the matching package source and examples under `kit/`. Import it as `alicorn:kit/<package>`; it uses the same Alicorn collection and revision. The Control Gallery and `examples/19_browser_alikit_showcase/` show complete compositions. |
 
 Keep one-call controls canonical when they fit. Copy the full package when a
 recipe is an excerpt; imports, state lifetime, theme registration, teardown,
@@ -98,8 +98,8 @@ host hooks, and tests are part of a working example.
 
 ## Verify it
 
-1. Run `odin check`/`odin build` and `odin test` with the app's pinned Odin,
-   Alicorn and optional AliKit collections. Use the repository runner where it
+1. Run `odin check`/`odin build` and `odin test` with the app's pinned Odin
+   and Alicorn collection. Use the repository runner where it
    applies; never silently substitute a different compiler or checkout.
 2. Use `alicorn:testui` for deterministic input and semantic/layout checks.
    The stale check is on by default; `.Stale_Description` means old data stayed on
@@ -133,11 +133,10 @@ host hooks, and tests are part of a working example.
 - `docs/component-authoring.md` — responsibility split, component contract,
   extraction rule, complete Select and segmented-control examples.
 - `docs/layout.md` — problem-first layout guide and runnable specimens.
-- `examples/08_control_gallery/` — in the full repository, built-in controls,
-  themes, custom interactions, accessibility actions, motion and native review
-  flags. The reduced consumer archive omits it because the Gallery imports
-  optional AliKit; the archive includes the complete, Alicorn-only examples
-  below.
+- `examples/08_control_gallery/` — built-in controls, Kit compositions, themes,
+  custom interactions, accessibility actions, motion and native review flags.
+  It uses packages from this checkout; there is no separate AliKit pin or
+  bootstrap.
 - `examples/12_custom_segmented_control/` — complete third-party control with
   stable semantic identity, two presentations, theme contract and tests; this
   copyable example is included in the reduced consumer archive.
@@ -154,15 +153,16 @@ host hooks, and tests are part of a working example.
 - `examples/22_state_and_reuse/` — ordinary updates, reuse of unchanged work and
   a deliberate stale value with the report that finds it; included in the reduced
   consumer archive.
-- `examples/08_control_gallery/alikit_showcase.odin` and its README — full
-  repository references for runnable usage against pinned AliKit packages;
-  follow the consumer app's lock before copying any AliKit source. Neither file
-  is in the reduced consumer archive.
+- `examples/08_control_gallery/alikit_showcase.odin` and its README — runnable
+  composition of packages from `kit/` through the same `alicorn` collection.
+- `kit/docs/components.md` and `kit/components.json` — component catalog,
+  package map, examples, tests, and copy recipes. Package guides and source
+  live under `kit/docs/` and `kit/<package>/`.
 - `testui/README.md` and `docs/reference.md` — deterministic harness and
   semantic/pattern-check contracts.
 - `docs/application-mutation-diagnostics.md` — runtime work diagnosis, included
   in the reduced consumer archive. The native Gallery screenshot record at
   `docs/validation/issue-181-control-gallery-2026-12-01.md` is full-repository
   validation material.
-- AliKit component pages and source — optional components at the consumer's
-  pinned AliKit revision. Do not use a moving checkout as a version contract.
+- `kit/` — optional source components distributed at the application's pinned
+  Alicorn revision. Import only the packages the application uses.

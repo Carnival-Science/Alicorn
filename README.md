@@ -108,10 +108,12 @@ Working on Alicorn itself? See the [development guide](docs/development.md).
 | **Styling** | Typed themes with live replacement, materials with analytic relief, static two-stop gradients, and retained button state transitions. |
 | **Native integration** | SDL3 hosting, multiple windows, menus and accelerators, file dialogs, clipboard, and an experimental AccessKit accessibility bridge on Windows/macOS with an experimental Linux AT-SPI adapter. |
 
-**[AliKit](https://github.com/samanshaiza004/alicorn-kit)** provides reusable,
-source-level Odin components built on Alicorn. Bring the components that fit
-your application while keeping your data, domain rules, and command policy in
-your own code. See its [component catalog](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/components.md).
+**AliKit** is Alicorn's collection of reusable, source-level Odin components.
+Its packages live in [`kit/`](kit/) and use the same `alicorn` collection as
+the UI and runtime. Import only the components you use, for example
+`alicorn:kit/tree_view`; your application keeps its data, domain rules, and
+command policy. Browse the [component catalog](kit/docs/components.md) and
+[component registry](kit/components.json).
 
 Also available, each documented separately:
 
@@ -144,12 +146,10 @@ lists its limits.
 Run it yourself:
 
 ```powershell
-.\tools\bootstrap_alikit.ps1
 .\tools\run.ps1 examples\08_control_gallery
 ```
 
 ```sh
-sh tools/bootstrap_alikit.sh
 ./tools/run.sh examples/08_control_gallery
 ```
 
@@ -170,7 +170,7 @@ use the [Development guide](docs/development.md) and
 
 - **Guides:** [application guide](docs/guide.md), [recipes](docs/recipes.md),
   [API reference](docs/reference.md), [typed themes](docs/themes.md),
-  [examples](examples/README.md).
+  [examples](examples/README.md), [AliKit component catalog](kit/docs/components.md).
 - **Design:** [Choosing Alicorn](docs/choosing-alicorn.md),
   [architecture](docs/architecture.md),
   [performance evidence](docs/performance.md).

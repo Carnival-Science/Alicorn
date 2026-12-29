@@ -27,7 +27,7 @@ Category record:
 
 ## Imports, dimensions, and limits
 
-- `main.odin` imports only `alicorn:ui` and `alikit:dialog`; `ctx.runtime` is enough for `dialog.open`. `main_test.odin` imports `alicorn:runtime` for `Semantic_Role`, `Rect`, and `focused_node` assertions.
+- `main.odin` imports only `alicorn:ui` and `alicorn:kit/dialog`; `ctx.runtime` is enough for `dialog.open`. `main_test.odin` imports `alicorn:runtime` for `Semantic_Role`, `Rect`, and `focused_node` assertions.
 - The Dialog implementation itself imports `alicorn:runtime`: `dialog.open` calls `alicorn.focused_node` to capture the opener, and its after-frame callback calls `alicorn.focus` to apply/restore focus. It also uses runtime semantic and modal-overlay APIs for Dialog/Alert semantics and containment.
 - Fixed authored dimensions: workspace header 54; navigation rail 224; selected rail row 38; content padding 46; project cards 94 high with 24 padding; opener button 116×36; confirmation width 516, padding 40, gap 12, max height 560, fit-content height 0; detail panel 58 high with 16 padding and 25×25 icon tile; separator 1 high; action gap 12; Cancel 112×40 and Delete 153×40. Alert width 420, padding 24, acknowledgement button 96×40.
 - No compensating spacer or manual offset was used. Dialog height is content-sized and was tested by changing its description.

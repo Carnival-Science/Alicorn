@@ -17,10 +17,10 @@ import CatalogCard from '../../components/CatalogCard.astro';
 import ReferencePreview from '../../components/ReferencePreview.astro';
 
 <div class="lede">
-AliKit is an optional companion library for <a href="https://github.com/Carnival-Science/Alicorn">Alicorn</a>,
-the native GUI runtime for Odin. Every component is ordinary Odin source over Alicorn's public
-UI, semantics, layout, and input APIs. There is no second UI tree, state store, theme engine, or
-component lifecycle.
+AliKit is Alicorn’s component collection, maintained under <code>kit/</code> in the same
+repository and source distribution. Components are ordinary Odin packages over Alicorn’s public
+UI, semantics, layout, and input APIs. Import only what an application uses; there is no second
+UI tree, state store, theme engine, or component lifecycle.
 </div>
 
 ## Runnable examples
@@ -63,98 +63,98 @@ Each of the 14 component pages also includes a component-specific authored targe
   <CatalogCard
     href="components/command-palette/"
     title="Command Palette"
-    packageName="alikit:command_palette"
+    packageName="alicorn:kit/command_palette"
     purpose="Modal action search with caller-owned items, stable IDs, and focus restoration."
     badges={['component', 'example']}
   />
   <CatalogCard
     href="components/tree-view/"
     title="Tree View"
-    packageName="alikit:tree_view"
+    packageName="alicorn:kit/tree_view"
     purpose="Virtualized visible-row tree with stable identity and keyboard traversal."
     badges={['component', 'virtualized']}
   />
   <CatalogCard
     href="components/icon-picker/"
     title="Icon Picker"
-    packageName="alikit:icon_picker"
+    packageName="alicorn:kit/icon_picker"
     purpose="Complete copyable icon chooser with search, grid/list, and roving focus."
     badges={['copyable composite']}
   />
   <CatalogCard
     href="components/palette-parts/"
     title="Palette Parts"
-    packageName="alikit:palette_parts"
+    packageName="alicorn:kit/palette_parts"
     purpose="A copyable parts-based result list when the application owns the palette shell."
     badges={['parts pilot']}
   />
   <CatalogCard
     href="components/radio-group/"
     title="Radio Group"
-    packageName="alikit:radio_group"
+    packageName="alicorn:kit/radio_group"
     purpose="Composable radio group parts with one Tab stop, roving arrows, and activation parity."
     badges={['component', 'semantics']}
   />
   <CatalogCard
     href="components/progress/"
     title="Progress"
-    packageName="alikit:progress"
+    packageName="alicorn:kit/progress"
     purpose="Composable linear or ring progress with a published numeric range."
     badges={['component', 'non-interactive']}
   />
   <CatalogCard
     href="components/segmented/"
     title="Segmented Control"
-    packageName="alikit:segmented"
+    packageName="alicorn:kit/segmented"
     purpose="Single selection over equal-width segments with a moving indicator and shared selection behavior."
     badges={['component', 'selection', 'motion']}
   />
   <CatalogCard
     href="components/notices/"
     title="Notices"
-    packageName="alikit:notices"
+    packageName="alicorn:kit/notices"
     purpose="Runtime toasts plus copyable card and stack parts for inline banners."
     badges={['component', 'toast + parts']}
   />
   <CatalogCard
     href="components/sidebar/"
     title="Sidebar"
-    packageName="alikit:sidebar"
+    packageName="alicorn:kit/sidebar"
     purpose="Flat navigation rail with expanded and collapsed presentations."
     badges={['component', 'navigation']}
   />
   <CatalogCard
     href="components/table/"
     title="Table"
-    packageName="alikit:table"
+    packageName="alicorn:kit/table"
     purpose="Virtualized, non-spanned table with nested table semantics and roving cells."
     badges={['component', 'virtualized']}
   />
   <CatalogCard
     href="components/menu/"
     title="Menu"
-    packageName="alikit:menu"
+    packageName="alicorn:kit/menu"
     purpose="Anchored menu with checked and disabled rows, keyboard navigation, and focus restoration."
     badges={['component', 'keyboard']}
   />
   <CatalogCard
     href="components/data-grid/"
     title="Data Grid"
-    packageName="alikit:data_grid"
+    packageName="alicorn:kit/data_grid"
     purpose="Virtualized interactive grid with roving cell focus, selection, and sort proposals."
     badges={['component', 'virtualized']}
   />
   <CatalogCard
     href="components/dialog/"
     title="Dialog"
-    packageName="alikit:dialog"
+    packageName="alicorn:kit/dialog"
     purpose="Composable modal and alert dialogs with focus placement, dismissal policy, and restoration."
     badges={['component', 'modal', 'accessibility']}
   />
   <CatalogCard
     href="components/scroll-area/"
     title="Scroll Area"
-    packageName="alikit:scroll_area"
+    packageName="alicorn:kit/scroll_area"
     purpose="Bounded or intrinsic retained scrolling with keyboard input and accessible viewport semantics."
     badges={['component', 'scrolling', 'accessibility']}
   />
@@ -172,23 +172,23 @@ Every page follows the same order so the five-point Alicorn authoring standard s
 | Keyboard and accessibility contracts | **Keyboard and accessibility contract** |
 | `testui` conformance examples | **Conformance tests** |
 
-Each page also lists the public API, known limits, the exact Alicorn pin used for validation,
-and a source map back to the package, tests, example, and theme data. The
+Each page also lists the public API, known limits, and a source map back to the
+package, tests, example, and theme data. The
 [Alicorn component-authoring standard](https://github.com/Carnival-Science/Alicorn/blob/master/docs/component-authoring.md)
 is the upstream reference for the split between Alicorn, AliKit, and the application.
 
-## Pin the pair together
+## One checkout and one collection
 
 <div class="pin-note">
-<strong>Source-level and early.</strong> AliKit imports Alicorn's public packages and may evolve
-with them. Consume the exact Alicorn revision recorded in
-<a href="https://github.com/samanshaiza004/alicorn-kit/blob/main/dependencies.lock.json"><code>dependencies.lock.json</code></a>
-(<code>665b3d5b5a4bab4655fca2c9f131544d185720df</code> at the time of this catalog). The
-<a href="compatibility/">compatibility page</a> and the
-<a href="manifest/">machine-readable registry</a> record the same pin.
+<strong>Included with Alicorn.</strong> Kit packages and Alicorn UI ship from one
+repository revision. Import both through the same
+<code>-collection:alicorn=vendor/alicorn</code> mapping. There is no second
+checkout or compatibility pin. The <a href="compatibility/">compatibility page</a>
+explains the unified import paths, and the <a href="manifest/">machine-readable registry</a>
+lists package dependencies and copy recipes.
 </div>
 
-## Not in AliKit yet
+## Not available in Kit yet
 
 Calendars, color pickers, split panes, terminals, and rich editors are not components here. The
 P0 table is non-spanned. Built-in sorting, filtering, and editing are application policy. A

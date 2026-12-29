@@ -33,8 +33,8 @@
 
 ## Imports, layout, and limits
 
-- Imports: `alicorn:ui`, `alicorn:runtime`, `alikit:command_palette`, `alikit:palette_model`, and `alikit:palette_parts`. Tests also import `alicorn:testui` and `core:testing`.
-- The stock `command_palette.build` path can be consumed with only `alicorn:ui` and `alikit:command_palette`. This reference owns a custom modal and custom result rows, so it imports `alicorn:runtime` for `modal_overlay_begin/end` and explicit Dialog semantics. It imports `alikit:palette_model` for the custom filter and `alikit:palette_parts` for stable-ID rows and List_Box semantics.
+- Imports: `alicorn:ui`, `alicorn:runtime`, `alicorn:kit/command_palette`, `alicorn:kit/palette_model`, and `alicorn:kit/palette_parts`. Tests also import `alicorn:testui` and `core:testing`.
+- The stock `command_palette.build` path can be consumed with only `alicorn:ui` and `alicorn:kit/command_palette`. This reference owns a custom modal and custom result rows, so it imports `alicorn:runtime` for `modal_overlay_begin/end` and explicit Dialog semantics. It imports `alicorn:kit/palette_model` for the custom filter and `alicorn:kit/palette_parts` for stable-ID rows and List_Box semantics.
 - Fixed dimensions: modal 660 × 576 logical pixels; query row 52 px; result tracks 74 px each; modal overlay padding 32 px. At 760 × 640, the panel exactly fits between the 32 px vertical insets.
 - The custom shell was needed because `Item` has no icon/shortcut fields and `build` has no custom-row callback. The shell composes the public query/list parts and supplies presentation data locally.
 - Remaining gaps: no native rasterization, OS IME candidate-window, screen-reader, or physical-DPI checks; icon silhouettes and theme colors are a semantic approximation of the SVG artwork.

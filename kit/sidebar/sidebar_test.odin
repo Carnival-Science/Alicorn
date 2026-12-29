@@ -1,3 +1,4 @@
+#+build !js
 package sidebar
 
 import "core:testing"

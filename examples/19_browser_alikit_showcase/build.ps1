@@ -1,11 +1,10 @@
-param([string]$Odin='C:\odin\odin.exe', [string]$AliKitRoot)
+param([string]$Odin='C:\odin\odin.exe')
 
 $ErrorActionPreference = 'Stop'
 $ExampleRoot = $PSScriptRoot
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $ExampleRoot '..\..')).Path
 . (Join-Path $RepoRoot 'tools\common.ps1')
 $Odin = Resolve-AlicornOdin -Requested $Odin
-$AliKit = Resolve-AliKitRoot -Requested $AliKitRoot -RepoRoot $RepoRoot
 $OdinRoot = (& $Odin root | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or -not $OdinRoot -or -not (Test-Path -LiteralPath $OdinRoot -PathType Container)) {
 	throw "Could not resolve Odin SDK root from '$Odin'."
@@ -21,34 +20,9 @@ if ($null -eq (Get-Command wasm-ld -ErrorAction SilentlyContinue)) {
 
 $WebOut = Join-Path $ExampleRoot 'out\web'
 New-Item -ItemType Directory -Force -Path $WebOut | Out-Null
-$StagedAliKit = Join-Path $WebOut 'alikit-source'
-$ResolvedWebOut = [IO.Path]::GetFullPath($WebOut).TrimEnd('\')
-$ResolvedStagedAliKit = [IO.Path]::GetFullPath($StagedAliKit)
-if (-not $ResolvedStagedAliKit.StartsWith($ResolvedWebOut + '\', [StringComparison]::OrdinalIgnoreCase)) {
-	throw "Refusing to stage AliKit outside the generated browser output directory: '$ResolvedStagedAliKit'."
-}
-if (Test-Path -LiteralPath $StagedAliKit) {
-	Remove-Item -LiteralPath $StagedAliKit -Recurse -Force
-}
-New-Item -ItemType Directory -Force -Path $StagedAliKit | Out-Null
-# AliKit's pinned implementation is shared. Its test files are not excluded on
-# js_wasm32 and import core:testing, which is native-only, so stage source files
-# for the directly used and transitive package collections without test files.
-foreach ($Package in @('dialog', 'notices', 'progress', 'radio_group', 'segmented', 'selection', 'theme_contract')) {
-	$Source = Join-Path $AliKit $Package
-	$Destination = Join-Path $StagedAliKit $Package
-	if (-not (Test-Path -LiteralPath $Source -PathType Container)) {
-		throw "Locked AliKit package source is missing: '$Source'."
-	}
-	New-Item -ItemType Directory -Force -Path $Destination | Out-Null
-	Get-ChildItem -LiteralPath $Source -File -Filter '*.odin' |
-		Where-Object { $_.Name -notlike '*_test.odin' } |
-		ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $Destination -Force }
-}
-
 Push-Location $ExampleRoot
 try {
-	& $Odin build . -collection:alicorn=../.. "-collection:alikit=$StagedAliKit" `
+	& $Odin build . -collection:alicorn=../.. `
 		-target:js_wasm32 -o:size -out:out\web\app.wasm -extra-linker-flags:--export-table
 	if ($LASTEXITCODE -ne 0) { throw "Browser AliKit WebGPU build failed: $LASTEXITCODE" }
 	Copy-Item web\index.html out\web\index.html -Force

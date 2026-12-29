@@ -6,7 +6,7 @@ description: Single selection over equal-width segments with Tab_List/Tab semant
 import ReferencePreview from '../../../components/ReferencePreview.astro';
 
 <div class="lede">
-<code>alikit:segmented</code> is a single-selection control over equal-width segments. It publishes
+<code>alicorn:kit/segmented</code> is a single-selection control over equal-width segments. It publishes
 <code>Tab_List</code> / <code>Tab</code> semantics, one Tab stop, roving arrow navigation, disabled
 skipping, and keyboard, pointer, and assistive-technology activation parity. The selected surface
 translates to the active segment through Alicorn's paint-only motion and snaps under Reduce Motion.
@@ -14,43 +14,43 @@ translates to the active segment through Alicorn's paint-only motion and snaps u
 
 ## Runnable example
 
-The [complete Odin example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/segmented/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
+The [complete Odin example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/segmented/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
 
 <ReferencePreview
   title="Segmented Control reference target"
   target="segmented"
   alt="Audio editing workspace with Wave, Spectral, and Notes segments above a spectral track, with Spectral selected."
   description="Authored target for an audio-view segmented control; it is not a capture of the runnable example."
-  href="https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/segmented/main.odin"
+  href="https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/segmented/main.odin"
 />
 
 ## Installation
 
 Production source closure: `segmented/segmented.odin`, `selection/selection.odin`,
 `theme_contract/contract.odin`. The complete recipe is in
-[`components.json`](https://github.com/samanshaiza004/alicorn-kit/blob/main/components.json);
-place copied files in sibling packages and apply its `importRewrites`. No AliKit
-collection is required; native builds still use Alicorn’s pinned AccessKit compiler
-arguments. Tests and examples remain in AliKit. The import snippet below shows ordinary
-collection-based package use.
+[`components.json`](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json);
+place copied files in sibling packages and apply its `importRewrites`. Copied
+packages use local siblings; applications still use the `alicorn` collection
+for UI and runtime imports. Native builds use Alicorn’s AccessKit compiler
+arguments. Tests and examples are included in this repository under `kit/`.
 
 
 ```odin
 import ui "alicorn:ui"
-import segmented "alikit:segmented"
+import segmented "alicorn:kit/segmented"
 ```
 
 No init or destroy is required. The component allocates nothing.
 
 ## Composition
 
-Segmented is a complete component built on the shared `alikit:selection` model. It composes with
+Segmented is a complete component built on the shared `alicorn:kit/selection` model. It composes with
 any card, dialog, form, or page shell.
 
 | Layer | Responsibility |
 | --- | --- |
 | **Alicorn** | Layout, surfaces and positioned children, focus, pointer hit testing, Button activation, semantic collections, and paint-only motion. |
-| **`alikit:selection`** | Pure single-selection policy: keyed lookup, disabled skipping, focus repair, at-most-one publication, and mode proposals. |
+| **`alicorn:kit/selection`** | Pure single-selection policy: keyed lookup, disabled skipping, focus repair, at-most-one publication, and mode proposals. |
 | **`segmented`** | Equal-width layout, `Tab_List`/`Tab` semantics, roving focus routing, the moving indicator, recipe, and one proposed value. |
 | **Application** | The selected view/mode, accepted proposal, view content, and dispatch. |
 
@@ -58,7 +58,7 @@ any card, dialog, form, or page shell.
 
 ```odin
 import ui "alicorn:ui"
-import segmented "alikit:segmented"
+import segmented "alicorn:kit/segmented"
 
 App :: struct {
 	state:    segmented.State,
@@ -174,7 +174,7 @@ selects `Motion_Intent.Snap`. The translation does not change layout, hit bounds
 | `Event` / `Event_Kind` | One-shot `Selection_Proposed` carrying `value`. |
 | `control` | Describe the control and return one proposal. |
 | `request_focus` | Focus the control's Tab stop after layout. |
-| `Selection_Mode` | Alias of `alikit:selection.Mode`. |
+| `Selection_Mode` | Alias of `alicorn:kit/selection.Mode`. |
 | `recipe_default`, `style_default` | Core-role defaults. |
 | `theme_contract_default`, `theme_contract_check`, `theme_contract_satisfied`, `theme_contract_missing_required` | Setup-time validation. |
 | `control_semantic_id`, `segment_semantic_id` | Stable semantic identities. |
@@ -203,7 +203,7 @@ presence, roving wrap/disabled skipping, keyboard/pointer/semantic parity, `Acti
 indicator target and reduced motion, reorder identity, and idle settlement.
 
 ```powershell
-odin test segmented -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test kit/segmented -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
 ./out/segmented_example.exe --smoke
 ```
 
@@ -229,9 +229,9 @@ while this component publishes `Tab_List`; explicit drive assertions are used.
 
 ## Source map
 
-- [Package](https://github.com/samanshaiza004/alicorn-kit/blob/main/segmented/segmented.odin)
-- [Tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/segmented/segmented_test.odin)
-- [Example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/segmented/main.odin)
-- [Theme JSON](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/segmented/theme.json)
-- [Shared selection model](https://github.com/samanshaiza004/alicorn-kit/blob/main/selection/selection.odin)
-- [Guide](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/segmented.md)
+- [Package](https://github.com/Carnival-Science/Alicorn/blob/master/kit/segmented/segmented.odin)
+- [Tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/segmented/segmented_test.odin)
+- [Example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/segmented/main.odin)
+- [Theme JSON](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/segmented/theme.json)
+- [Shared selection model](https://github.com/Carnival-Science/Alicorn/blob/master/kit/selection/selection.odin)
+- [Guide](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/segmented.md)

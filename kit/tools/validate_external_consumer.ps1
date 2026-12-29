@@ -8,47 +8,40 @@ param(
 $ErrorActionPreference = 'Stop'
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $FixtureRoot = Join-Path $RepoRoot 'tests\external_consumer'
-$Lock = Get-Content -LiteralPath (Join-Path $RepoRoot 'dependencies.lock.json') -Raw | ConvertFrom-Json
 
-if (-not $AlicornRoot) { $AlicornRoot = Join-Path $RepoRoot 'alicorn' }
+if (-not $AlicornRoot) { $AlicornRoot = Split-Path -Parent $RepoRoot }
 $AlicornRoot = (Resolve-Path -LiteralPath $AlicornRoot).Path
+. (Join-Path $AlicornRoot 'tools\common.ps1')
 if (-not $ConsumerRoot) {
-    $ConsumerRoot = Join-Path ([IO.Path]::GetTempPath()) 'alikit-external-consumer'
+    $ConsumerRoot = Join-Path ([IO.Path]::GetTempPath()) "alicorn-kit-external-consumer-$PID"
 } elseif (-not [IO.Path]::IsPathRooted($ConsumerRoot)) {
     $ConsumerRoot = Join-Path (Get-Location).Path $ConsumerRoot
 }
 $ConsumerRoot = [IO.Path]::GetFullPath($ConsumerRoot)
 
-$AlicornHead = (& git -C $AlicornRoot rev-parse HEAD).Trim()
-if ($LASTEXITCODE -ne 0 -or $AlicornHead -cne $Lock.alicorn.revision) {
-    throw "Alicorn must be checked out at the locked revision $($Lock.alicorn.revision); found '$AlicornHead'."
+$PythonCommand = Get-Command -Name python3 -CommandType Application -ErrorAction SilentlyContinue
+$PythonArguments = @()
+if (-not $PythonCommand) {
+    $PythonCommand = Get-Command -Name python -CommandType Application -ErrorAction SilentlyContinue
 }
-$AlicornAccessKitPin = Get-Content -LiteralPath (Join-Path $AlicornRoot 'dependencies\odin-accesskit.json') -Raw | ConvertFrom-Json
-if ($AlicornAccessKitPin.repository -cne $Lock.accesskit_binding.repository -or
-    $AlicornAccessKitPin.commit -cne $Lock.accesskit_binding.revision) {
-    throw 'AliKit and Alicorn AccessKit binding pins disagree; update dependencies.lock.json deliberately.'
+if (-not $PythonCommand) {
+    $PythonCommand = Get-Command -Name py -CommandType Application -ErrorAction Stop
+    $PythonArguments = @('-3')
 }
-$AccessKitRoot = Join-Path $AlicornRoot '.deps\odin-accesskit'
-$AccessKitHead = (& git -C $AccessKitRoot rev-parse HEAD).Trim()
-if ($LASTEXITCODE -ne 0 -or $AccessKitHead -cne $Lock.accesskit_binding.revision) {
-    throw "AccessKit binding must be checked out at $($Lock.accesskit_binding.revision); found '$AccessKitHead'."
-}
+$RegistryValidator = Join-Path $RepoRoot 'tools\validate_registry.py'
+& $PythonCommand.Source @PythonArguments $RegistryValidator --root $AlicornRoot
+if ($LASTEXITCODE -ne 0) { throw 'Kit registry and dependency-layer validation failed.' }
 
-$OdinCommand = Get-Command -Name $Odin -CommandType Application -ErrorAction Stop | Select-Object -First 1
-$OdinPath = $OdinCommand.Source
-$OdinRoot = Split-Path -Parent $OdinPath
+$OdinPath = Resolve-AlicornOdin -Requested $Odin
+$OdinRoot = Get-AlicornOdinRoot -Odin $OdinPath
 $SDL3 = Join-Path $OdinRoot 'vendor\sdl3\SDL3.dll'
 if (-not (Test-Path -LiteralPath $SDL3 -PathType Leaf) -or (Get-Item -LiteralPath $SDL3).Length -lt 100000) {
     throw "A valid SDL3.dll was not found under '$OdinRoot\vendor\sdl3'."
 }
 
-$AccessKitSdk = & (Join-Path $AccessKitRoot 'tools\bootstrap.ps1') -CacheRoot (Join-Path $AlicornRoot '.deps\accesskit')
-if ($LASTEXITCODE -ne 0 -or -not $AccessKitSdk -or -not $AccessKitSdk.CompilerArguments) {
-    throw 'Could not prepare the pinned AccessKit SDK.'
-}
-$CompilerArguments = @("-collection:accesskit=$AccessKitRoot") + @($AccessKitSdk.CompilerArguments)
+$AccessKit = Get-AlicornAccessKit
+$CompilerArguments = @($AccessKit.CompilerArguments)
 $AlicornCollection = "-collection:alicorn=$AlicornRoot"
-$AliKitCollection = "-collection:alikit=$RepoRoot"
 
 function Read-Text([string]$Path) {
     return [IO.File]::ReadAllText($Path)
@@ -76,8 +69,8 @@ function Assert-Manifest {
     $warnings = New-Object System.Collections.Generic.List[string]
 
     $validation = $manifest.validation
-    foreach ($command in @($validation.native, $validation.captures, $validation.externalConsumer)) {
-        if ($command -match '^\./([^\s]+)') {
+    foreach ($command in @($validation.registry, $validation.native, $validation.captures, $validation.externalConsumer)) {
+        if ($command -match '(?:^|\s)\./([^\s]+)') {
             $script = Join-Path $RepoRoot ($Matches[1] -replace '/', '\')
             if (-not (Test-Path -LiteralPath $script -PathType Leaf)) {
                 $errors.Add("validation command references missing script: $($Matches[1])")
@@ -107,7 +100,7 @@ function Assert-Manifest {
         $actual = @()
         foreach ($relative in @($entry.source)) {
             foreach ($import in (Get-SourceImports (Join-Path $RepoRoot $relative))) {
-                if ($import -match '^(alikit|alicorn):') { $actual += $import }
+                if ($import -match '^alicorn:') { $actual += $import }
             }
         }
         $actual = $actual | Sort-Object -Unique
@@ -122,7 +115,7 @@ function Assert-Manifest {
             }
         }
 
-        if ($entry.package -match '^alikit:([^/]+)$') {
+        if ($entry.package -match '^alicorn:kit/([^/]+)$') {
             $coveredPackages += $Matches[1]
             if (-not (Test-Path -LiteralPath (Join-Path $RepoRoot $Matches[1]) -PathType Container)) {
                 $errors.Add("$($entry.id): package directory is missing: $($Matches[1])")
@@ -164,7 +157,7 @@ function Assert-Manifest {
 
 function New-Consumer([object]$Manifest) {
     if (Test-Path -LiteralPath $ConsumerRoot) {
-        Remove-Item -LiteralPath $ConsumerRoot -Recurse -Force
+        throw "Consumer output directory already exists; choose a new path: $ConsumerRoot"
     }
     New-Item -ItemType Directory -Force -Path $ConsumerRoot, (Join-Path $ConsumerRoot 'bin') | Out-Null
 
@@ -222,8 +215,8 @@ function New-Consumer([object]$Manifest) {
         }
         Write-Text $file $text
         foreach ($import in (Get-SourceImports $file)) {
-            if ($import -match '^alikit:') {
-                throw "Copied $file still imports '$import'; the copy would require the alikit collection."
+            if ($import -match '^alicorn:kit/') {
+                throw "Copied $file still imports '$import'; the copied source must use its local sibling package."
             }
         }
     }
@@ -239,19 +232,19 @@ function New-Consumer([object]$Manifest) {
 # Generated external consumer
 
 Generated by `tools/validate_external_consumer.ps1` at $(Get-Date -Format o).
-This directory is outside the AliKit repository build; it is recreated on every run.
+This directory is outside the Alicorn checkout; it is recreated on every run.
 
 ## Path 1: import packages (collection)
 
-    odin build path1_packages -collection:alicorn=$AlicornRoot -collection:alikit=$RepoRoot -out:bin/external_consumer_path1.exe
+    odin build path1_packages -collection:alicorn=$AlicornRoot -out:bin/external_consumer_path1.exe
     bin/external_consumer_path1.exe --smoke
 
-Imports `alikit:dialog`, `alikit:menu`, `alikit:radio_group`, `alikit:progress`,
-`alikit:notices`, and `alikit:selection`. Use both collections; the `alikit`
-collection points at the AliKit checkout. The pinned AccessKit compiler
-arguments are added by the harness exactly as `tools/test.ps1` does.
+Imports `alicorn:kit/dialog`, `alicorn:kit/menu`, `alicorn:kit/radio_group`, `alicorn:kit/progress`,
+`alicorn:kit/notices`, and `alicorn:kit/selection`. One `alicorn` collection
+provides both Alicorn and Kit. The repository's AccessKit compiler arguments
+are added by the harness exactly as `kit/tools/test.ps1` does.
 
-## Path 2: copy source (no alikit collection)
+## Path 2: copy source
 
     odin build path2_copy -collection:alicorn=$AlicornRoot -out:bin/external_consumer_path2.exe
     bin/external_consumer_path2.exe --smoke
@@ -259,16 +252,16 @@ arguments are added by the harness exactly as `tools/test.ps1` does.
 `vendor/` contains the declared source closures for all 14 catalog components,
 including shared dependencies such as `selection`, `theme_contract`,
 `palette_model`, `palette_parts`, `tree_model`, and `table_core`. Every copied
-component imports its local sibling packages; no AliKit collection is present.
-Keep the vendor directory together.
+component imports its local sibling packages. The app uses only the Alicorn
+collection for the UI and runtime. Keep the vendor directory together.
 
 ## Gotchas recorded by this run
 
 - A collection import is the supported package path; source-copy consumers must
-  copy the declared dependency files too and rewrite the intra-AliKit imports.
+  copy the declared dependency files too and rewrite the intra-Kit imports.
 - SDL3.dll must sit beside the executable (the harness copies it to bin/).
 - The AccessKit static SDK collection and linker flags are required by Alicorn's
-  native SDL_GPU host at the pinned revision.
+  native SDL_GPU host at the repository revision.
 "@
     Write-Text (Join-Path $ConsumerRoot 'BUILD_NOTES.md') $notes
     return [pscustomobject]@{ Path1 = $Path1; Path2 = $Path2; Notes = (Join-Path $ConsumerRoot 'BUILD_NOTES.md') }
@@ -333,7 +326,7 @@ $path2Exe = Join-Path $ConsumerRoot 'bin\external_consumer_path2.exe'
 
 Push-Location $ConsumerRoot
 try {
-    Build 'path1 packages' $consumer.Path1 $path1Exe @($AlicornCollection, $AliKitCollection)
+    Build 'path1 packages' $consumer.Path1 $path1Exe @($AlicornCollection)
     Build 'path2 copied source' $consumer.Path2 $path2Exe @($AlicornCollection)
 
     if (-not $SkipSmoke) {
@@ -350,5 +343,5 @@ Write-Host ''
 Write-Host "External consumer validation passed."
 Write-Host "  consumer: $ConsumerRoot"
 Write-Host "  notes:    $($consumer.Notes)"
-Write-Host "  path 1:   -collection:alicorn=$AlicornRoot -collection:alikit=$RepoRoot"
-Write-Host "  path 2:   -collection:alicorn=$AlicornRoot (copied sources only)"
+Write-Host "  path 1:   -collection:alicorn=$AlicornRoot"
+Write-Host "  path 2:   -collection:alicorn=$AlicornRoot (copied component sources)"

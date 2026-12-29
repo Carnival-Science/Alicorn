@@ -26,9 +26,9 @@ The TestUI suite checks the 1280×800, 960×720, and 760×640 logical viewports 
 
 ## Imports and runtime boundary
 
-The app imports `alicorn:ui`, `alikit:data_grid`, and `alicorn:runtime`, plus `core:fmt`, `core:mem`, and `core:strings`. Tests add `alicorn:testui` and `core:testing`.
+The app imports `alicorn:ui`, `alicorn:kit/data_grid`, and `alicorn:runtime`, plus `core:fmt`, `core:mem`, and `core:strings`. Tests add `alicorn:testui` and `core:testing`.
 
-This consumer needs `alicorn:runtime` for the application-owned semantic request queue: it resolves the filter field with `node_by_key` / `semantic_visual_id`, drains requests with `semantic_request_pop`, adopts filter `.Set_Value`, maps row `.Reveal` through `data_grid.handle_semantic_reveal_request`, and destroys events with `semantic_request_event_destroy`. It also reads the runtime viewport to choose responsive tracks and calls `invalidate_root` after accepting app state changes. The Data Grid component itself can be consumed with `alicorn:ui` and `alikit:data_grid`; this reference's semantic request ownership is the operation that needs the runtime package.
+This consumer needs `alicorn:runtime` for the application-owned semantic request queue: it resolves the filter field with `node_by_key` / `semantic_visual_id`, drains requests with `semantic_request_pop`, adopts filter `.Set_Value`, maps row `.Reveal` through `data_grid.handle_semantic_reveal_request`, and destroys events with `semantic_request_event_destroy`. It also reads the runtime viewport to choose responsive tracks and calls `invalidate_root` after accepting app state changes. The Data Grid component itself can be consumed with `alicorn:ui` and `alicorn:kit/data_grid`; this reference's semantic request ownership is the operation that needs the runtime package.
 
 ## Layout choices and limits
 

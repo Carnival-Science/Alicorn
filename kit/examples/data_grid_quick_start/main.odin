@@ -4,7 +4,7 @@ package main
 // selection; AliKit owns grid navigation, semantics, and activation proposals.
 
 import ui "alicorn:ui"
-import data_grid "alikit:data_grid"
+import data_grid "alicorn:kit/data_grid"
 
 App :: struct {
 	grid:      data_grid.State,

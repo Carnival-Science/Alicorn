@@ -1,3 +1,4 @@
+#+build !js
 package palette_model
 
 import "core:testing"

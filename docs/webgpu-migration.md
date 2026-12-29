@@ -126,7 +126,8 @@ reported the same preference states, changed their analytic material bevel from
   [Windows mixed DPI](validation/hardware-validation-windows-highdpi.md).
 - Install and launch a packaged application on a clean machine.
 - Recover from a device loss caused by the operating system or driver.
-- Use Scratchpad, Punks and AliKit on it for a sustained period.
+- Use Scratchpad, Punks, and representative Kit components on it for a
+  sustained period.
 - Freeze a final SDL_GPU and WebGPU baseline: pixels, CPU and GPU time, startup,
   memory, binary size and idle work. It is much harder to reproduce once SDL_GPU
   is gone. Use the [#168 measurements](research/issue-168-native-presentation.md#metal-follow-up)

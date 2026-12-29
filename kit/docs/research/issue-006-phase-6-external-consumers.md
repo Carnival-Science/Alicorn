@@ -10,11 +10,11 @@ AccessKit binding: `e290e5f55da9cfb5e5622e4a9e5be3b691a7b82b`
 
 - **GO: package imports from outside the repository.** A consumer with
   `-collection:alicorn=<alicorn> -collection:alikit=<alicorn-kit>` compiles and
-  runs `alikit:dialog`, `alikit:radio_group`, `alikit:progress`,
-  `alikit:notices`, and `alikit:selection`, including a dialog-hosted
+  runs `alicorn:kit/dialog`, `alicorn:kit/radio_group`, `alicorn:kit/progress`,
+  `alicorn:kit/notices`, and `alicorn:kit/selection`, including a dialog-hosted
   parts-composed radio group and a toast.
 - **GO: behavior-only authoring.** The same consumer builds an author-owned
-  selection strip directly on `alikit:selection`'s borrowed `View`,
+  selection strip directly on `alicorn:kit/selection`'s borrowed `View`,
   `reconcile_active`, `move_wrapped`, `propose_focus`, and
   `propose_activation`; no AliKit presentation package is involved.
 - **GO: source copying.** Copied `radio_group.odin`, `selection.odin`, and
@@ -51,14 +51,14 @@ builds both projects, and runs the smokes.
 
 `path1_packages/main.odin` imports five packages by collection. It renders:
 
-- a dialog (`alikit:dialog`) opened from the application root;
+- a dialog (`alicorn:kit/dialog`) opened from the application root;
 - a radio group composed from `group_begin`, `item_begin`, `indicator`,
-  `item_end`, `group_end` (`alikit:radio_group`), with the application owning
+  `item_end`, `group_end` (`alicorn:kit/radio_group`), with the application owning
   `selected`;
-- a progress part (`alikit:progress`) whose value follows the accepted plan;
-- a persistent runtime toast (`alikit:notices`) posted after the first frame,
+- a progress part (`alicorn:kit/progress`) whose value follows the accepted plan;
+- a persistent runtime toast (`alicorn:kit/notices`) posted after the first frame,
   plus a second toast posted from the dialog's Save action;
-- an author-owned strip that uses `alikit:selection` directly and publishes
+- an author-owned strip that uses `alicorn:kit/selection` directly and publishes
   at-most-one selection through application state.
 
 Exact build:
@@ -85,8 +85,8 @@ The harness copies the radio package and its declared dependencies into
 `path2_copy/vendor/` and rewrites:
 
 ```odin
-import sel "alikit:selection"     -> import sel "../selection"
-import tc  "alikit:theme_contract" -> import tc  "../theme_contract"
+import sel "alicorn:kit/selection"     -> import sel "../selection"
+import tc  "alicorn:kit/theme_contract" -> import tc  "../theme_contract"
 ```
 
 `path2_copy/main.odin` imports `./vendor/radio_group` and composes the group and
@@ -109,13 +109,13 @@ The radio group imports exactly two AliKit packages:
 
 | Import | Copy source | Rewritten import |
 | --- | --- | --- |
-| `alikit:selection` | `selection/selection.odin` | `../selection` |
-| `alikit:theme_contract` | `theme_contract/contract.odin` | `../theme_contract` |
+| `alicorn:kit/selection` | `selection/selection.odin` | `../selection` |
+| `alicorn:kit/theme_contract` | `theme_contract/contract.odin` | `../theme_contract` |
 
 `theme_contract` imports only `alicorn:runtime`; `selection` imports nothing.
 There are no hidden package-internal dependencies. The copy is self-contained
 once those files are siblings and the import lines are rewritten. Keeping the
-`alikit:` imports and pointing an `alikit` collection at the copied root also
+`alicorn:kit/` imports and pointing an `alikit` collection at the copied root also
 works, but then the consumer still needs a collection; the fixture uses the
 stronger form that needs no AliKit collection; the native harness still adds
   the pinned AccessKit compiler arguments.
@@ -123,11 +123,11 @@ stronger form that needs no AliKit collection; the native harness still adds
 ## Manifest audit and fixes
 
 The harness reads `components.json`, checks every declared source/test/example/
-capture file, compares each entry's actual `alikit:`/`alicorn:` imports with its
+capture file, compares each entry's actual `alicorn:kit/`/`alicorn:` imports with its
 declared `dependencies`, validates copy recipes, and checks the referenced
 validation scripts. Findings fixed in this phase:
 
-- `sidebar` imported `alikit:selection` but did not declare it. Added.
+- `sidebar` imported `alicorn:kit/selection` but did not declare it. Added.
 - `palette-parts` listed `palette_parts/pilot_test.odin`; the pilot test moved
   to `command_palette/pilot_test.odin` in phase 3-4. Fixed.
 - The four supporting packages had no `dependencies` field. Added `[]` for the
@@ -154,7 +154,7 @@ catalog pages link runnable examples rather than embedding desktop captures.
    from source copying and no longer list tests or demos as production
    dependencies. The external copy fixture compiles all 14 closures.
 2. **Copying requires import rewriting or an extra collection.** A raw directory
-   copy keeps `alikit:` imports. The manifest-driven fixture applies the
+   copy keeps `alicorn:kit/` imports. The manifest-driven fixture applies the
    declared rewrites to sibling packages and compiles the copies with only the
    `alicorn` collection; consumers who prefer collection imports can instead
    add `-collection:alikit=<checkout>`.
@@ -194,7 +194,7 @@ Markdown/MDX text only and the catalog build is a separate check.
 
 ### Menu package-import and source-copy follow-up (2026-11-26)
 
-The external package fixture imports `alikit:menu` and composes its anchored
+The external package fixture imports `alicorn:kit/menu` and composes its anchored
 popup inside the external Dialog consumer. The source-copy fixture now also
 copies Menu beside Radio Group with their shared `selection` and `theme_contract`
 dependencies. `components.json` declares Menu's source and import-rewrite

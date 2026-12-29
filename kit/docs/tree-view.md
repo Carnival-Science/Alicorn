@@ -1,7 +1,7 @@
 # Tree View
 
-`alikit:tree_view` renders and navigates an application-provided projection of
-visible rows. `alikit:tree_model` contains the UI-independent focus, selection,
+`alicorn:kit/tree_view` renders and navigates an application-provided projection of
+visible rows. `alicorn:kit/tree_model` contains the UI-independent focus, selection,
 identity, and keyboard rules. AliKit does not own a filesystem, hierarchy,
 loading policy, or item commands.
 

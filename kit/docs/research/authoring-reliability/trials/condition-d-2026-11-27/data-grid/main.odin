@@ -2,7 +2,7 @@ package main
 
 import alicorn "alicorn:runtime"
 import trial_app "trial:app"
-import data_grid "alikit:data_grid"
+import data_grid "alicorn:kit/data_grid"
 
 // This executable constructs one ordinary application frame against Alicorn's
 // retained runtime. It intentionally has no native window or GPU host.

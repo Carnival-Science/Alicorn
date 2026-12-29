@@ -21,7 +21,7 @@
 - Odin AccessKit binding: `/private/tmp/acetate-alicorn-master-3d49b8b/.deps/odin-accesskit`, commit `e290e5f55da9cfb5e5622e4a9e5be3b691a7b82b`.
 - AccessKit C static library collection: `/private/tmp/alicorn-textfield-render/.deps/accesskit/accesskit-c-0.23.1/lib/macos/arm64/static`.
 
-The app directly imports `alicorn:runtime`, `alicorn:ui`, and `alikit:data_grid`. The Data Grid package imports `alikit:table_core` for the shared public data shapes and tracks. The headless test imports `alicorn:testui`, `core:testing`, and the same Data Grid package. `alicorn:runtime` is used for the full application frame callback, focus setup, invalidation, and shared semantic request dispatch.
+The app directly imports `alicorn:runtime`, `alicorn:ui`, and `alicorn:kit/data_grid`. The Data Grid package imports `alicorn:kit/table_core` for the shared public data shapes and tracks. The headless test imports `alicorn:testui`, `core:testing`, and the same Data Grid package. `alicorn:runtime` is used for the full application frame callback, focus setup, invalidation, and shared semantic request dispatch.
 
 ## Trial app and fixed layout
 

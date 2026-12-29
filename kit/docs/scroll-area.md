@@ -1,6 +1,6 @@
 # Scroll Area
 
-`alikit:scroll_area` is a styled, focusable scroll container over Alicorn's
+`alicorn:kit/scroll_area` is a styled, focusable scroll container over Alicorn's
 retained `Scroll_Region`. It owns the contract the Control Gallery previously
 rebuilt with hand-maintained section heights and claims it could not keep:
 bounded or intrinsic viewport sizing, keyboard scrolling on a single Tab stop,
@@ -9,7 +9,7 @@ wheel scrolling, a published `Scroll_View` role, and bar-part geometry.
 Alicorn owns wheel routing, scrollbar geometry/painting, offset retention,
 clipping, and the resolved viewport. AliKit owns the component contract around
 them. This component does not virtualize; use `virtual_list_begin` or
-`alikit:data_grid` for large data.
+`alicorn:kit/data_grid` for large data.
 
 ## Responsibility split
 
@@ -25,14 +25,13 @@ them. This component does not virtualize; use `virtual_list_begin` or
 
 Production source closure: `scroll_area/scroll_area.odin`, `theme_contract/contract.odin`.
 The complete recipe is in [`components.json`](../components.json); place copied files in
-sibling packages and apply its `importRewrites`. No AliKit collection is required; native
-SDL_GPU builds still use the pinned AccessKit compiler arguments. Tests and examples
-remain in AliKit. The import snippet below shows ordinary collection-based package use.
+sibling packages and apply its `importRewrites`. The copied source uses local package imports instead of `alicorn:kit/...`.
+For native SDL_GPU builds, follow Alicorn’s [Getting Started guide](../../docs/getting-started.md). Tests and examples live under `kit/`. The import snippet below uses the ordinary Alicorn collection.
 
 
 ```odin
 import ui "alicorn:ui"
-import scroll_area "alikit:scroll_area"
+import scroll_area "alicorn:kit/scroll_area"
 
 if scroll_area.begin(ctx, &app.log,
 	scroll_area.Options{
@@ -63,7 +62,7 @@ if scroll_area.begin(ctx, &app.log,
 ## Styling, motion, and theme
 
 `Recipe` has an optional `frame_surface_role` plus core `track_role`,
-`thumb_role`, and `corner_role`. The pinned runtime resolves scrollbar colors
+`thumb_role`, and `corner_role`. The runtime resolves scrollbar colors
 from the registered theme, not per node, so install them at setup:
 
 ```odin
@@ -133,9 +132,9 @@ of mistake is now component-owned:
 - AliKit does not draw custom thumb/track pixels: the runtime paints its
   retained bars with the supplied theme recipe. `bar_geometry` exposes the part
   rects for inspection and app overlays.
-- The implementation and focused tests in this checkout use Alicorn
-  `665b3d5b5a4bab4655fca2c9f131544d185720df`, recorded in
-  [`dependencies.lock.json`](../dependencies.lock.json).
+- The implementation and focused tests use the Alicorn source revision in the
+  same checkout. Supported compiler and host prerequisites are in
+  [Alicorn Getting Started](../../docs/getting-started.md).
 
 ## Source map
 

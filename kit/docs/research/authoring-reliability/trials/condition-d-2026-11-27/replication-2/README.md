@@ -8,8 +8,8 @@ re-run from the archived sources before publication.
 | Component | TestUI | Implementation passes | First successful build/test | App imports |
 | --- | ---: | ---: | --- | --- |
 | Command Palette | 2/2, all 12 size/scale cases | 2 | 02:51:55 UTC | `alicorn:runtime` for custom modal/semantics; `alicorn:ui`, AliKit palette packages |
-| Dialog | 4/4, all 12 size/scale cases | 4 | 02:49:47 UTC | `alicorn:ui` + `alikit:dialog` |
-| Data Grid | 3/3, all 12 size/scale cases | 4 | 02:54:26 UTC | `alicorn:runtime` for app-owned semantic request handling; `alicorn:ui`, `alikit:data_grid` |
+| Dialog | 4/4, all 12 size/scale cases | 4 | 02:49:47 UTC | `alicorn:ui` + `alicorn:kit/dialog` |
+| Data Grid | 3/3, all 12 size/scale cases | 4 | 02:54:26 UTC | `alicorn:runtime` for app-owned semantic request handling; `alicorn:ui`, `alicorn:kit/data_grid` |
 
 All three app builds succeeded. The linker emitted the duplicate `-lobjc`
 warning. Trials did not launch native windows. Native pixels, physical DPI, and

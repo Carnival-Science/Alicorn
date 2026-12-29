@@ -7,7 +7,7 @@ REPO_ROOT=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd -P)
 OUT_DIR=$REPO_ROOT/out
 
 case "${1-}" in
-	''|--odin|--alikit-root) ;;
+	''|--odin ) ;;
 	*) exec bash "$SCRIPT_DIR/test_package.sh" "$@" ;;
 esac
 
@@ -18,20 +18,14 @@ fi
 
 . "$SCRIPT_DIR/common.sh"
 ODIN_ARG=
-ALIKIT_ROOT_ARG=
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--odin)
-			if [ "$#" -lt 2 ]; then echo "Usage: $0 [--odin PATH] [--alikit-root PATH]" >&2; exit 2; fi
+			if [ "$#" -lt 2 ]; then echo "Usage: $0 [--odin PATH]" >&2; exit 2; fi
 			ODIN_ARG=$2
 			shift 2
 			;;
-		--alikit-root)
-			if [ "$#" -lt 2 ]; then echo "Usage: $0 [--odin PATH] [--alikit-root PATH]" >&2; exit 2; fi
-			ALIKIT_ROOT_ARG=$2
-			shift 2
-			;;
-		*) echo "Usage: $0 [--odin PATH] [--alikit-root PATH]" >&2; exit 2 ;;
+		*) echo "Usage: $0 [--odin PATH]" >&2; exit 2 ;;
 	esac
 done
 ODIN=$(alicorn_resolve_odin "$ODIN_ARG")
@@ -40,7 +34,6 @@ cd "$REPO_ROOT"
 mkdir -p "$OUT_DIR"
 ACCESSKIT_LINK_FLAGS=$(alicorn_accesskit_linker_flags)
 ACCESSKIT_BINDING_ROOT=$(alicorn_accesskit_binding_root)
-ALIKIT_ROOT=$(alicorn_resolve_alikit_root "$ALIKIT_ROOT_ARG" "$REPO_ROOT")
 sh "$ACCESSKIT_BINDING_ROOT/tools/check.sh" --odin "$ODIN" --cache-root "$(alicorn_accesskit_cache_root)"
 
 # Odin dev-2026-12 errors when `odin test` has no active @(test) procedures.
@@ -105,7 +98,7 @@ for example in 02_form 18_composable_select_parts 20_responsive_overlays 22_stat
 done
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test examples/08_control_gallery "-collection:alicorn=$REPO_ROOT" \
-	"-collection:alikit=$ALIKIT_ROOT" "-out:$OUT_DIR/alicorn_gallery_tests"
+	 "-out:$OUT_DIR/alicorn_gallery_tests"
 # The stale check is on; a test that counts descriptions, or is stale on
 # purpose, turns it off where it opens its handle.
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
@@ -155,3 +148,4 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 "$OUT_DIR/alicorn_sdl_gpu" --text-input-contract-test
 "$OUT_DIR/alicorn_sdl_gpu" --menu-rebind-contract-test
 sh "$SCRIPT_DIR/test_restoration.sh" "$ODIN"
+sh "$REPO_ROOT/kit/tools/test.sh" --odin "$ODIN"

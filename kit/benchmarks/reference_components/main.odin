@@ -6,8 +6,8 @@ import "core:time"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
 import ui "alicorn:ui"
-import palette "alikit:command_palette"
-import dialog "alikit:dialog"
+import palette "alicorn:kit/command_palette"
+import dialog "alicorn:kit/dialog"
 
 VIEWPORT_WIDTH :: 1280
 VIEWPORT_HEIGHT :: 800

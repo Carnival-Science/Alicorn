@@ -41,8 +41,8 @@ package menu
 import "core:math"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import sel "alikit:selection"
-import tc "alikit:theme_contract"
+import sel "alicorn:kit/selection"
+import tc "alicorn:kit/theme_contract"
 
 MENU_NAMESPACE :: u64(0x4D454E554D454E01) // "MENUMEN"
 MAX_INSTANCE_ID :: u64(0x3FFFFFFFFFFFFFFF)

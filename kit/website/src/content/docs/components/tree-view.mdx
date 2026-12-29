@@ -6,7 +6,7 @@ description: A virtualized, keyboard-navigable tree over an application-provided
 import ReferencePreview from '../../../components/ReferencePreview.astro';
 
 <div class="lede">
-<code>alikit:tree_view</code> renders and navigates a stable, preorder projection of visible tree
+<code>alicorn:kit/tree_view</code> renders and navigates a stable, preorder projection of visible tree
 rows. The application owns the hierarchy, expansion and loading policy, mutations, selection
 policy, and commands. AliKit owns fixed-row virtualization, indentation, focus reveal, keyboard
 traversal, Tree semantics, and optional row-anchored context menus.
@@ -14,14 +14,14 @@ traversal, Tree semantics, and optional row-anchored context menus.
 
 ## Runnable example
 
-The [complete Odin example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/tree_view/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
+The [complete Odin example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/tree_view/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
 
 <ReferencePreview
   title="Tree View reference target"
   target="tree-view"
   alt="Project browser with nested, expanded source folders, a selected Markdown file, and its field-note preview."
   description="Authored target for hierarchical rows and a separate file preview pane; it is not a capture of the runnable example."
-  href="https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/tree_view/main.odin"
+  href="https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/tree_view/main.odin"
 />
 
 ## Responsibility split
@@ -36,17 +36,17 @@ The [complete Odin example](https://github.com/samanshaiza004/alicorn-kit/blob/m
 
 Production source closure: `tree_view/tree_view.odin`, `tree_model/model.odin`. The
 complete recipe is in
-[`components.json`](https://github.com/samanshaiza004/alicorn-kit/blob/main/components.json);
-place copied files in sibling packages and apply its `importRewrites`. No AliKit
-collection is required; native builds still use Alicorn’s pinned AccessKit compiler
-arguments. Tests and examples remain in AliKit. The import snippet below shows ordinary
-collection-based package use.
+[`components.json`](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json);
+place copied files in sibling packages and apply its `importRewrites`. Copied
+packages use local siblings; applications still use the `alicorn` collection
+for UI and runtime imports. Native builds use Alicorn’s AccessKit compiler
+arguments. Tests and examples are included in this repository under `kit/`.
 
 
 ```odin
 import ui "alicorn:ui"
-import tree_view "alikit:tree_view"
-import model "alikit:tree_model"
+import tree_view "alicorn:kit/tree_view"
+import model "alicorn:kit/tree_model"
 
 SOURCE_ROWS := [3]model.Item{
 	{id=model.Item_ID(1), label="src", depth=0, expandable=true},
@@ -146,12 +146,12 @@ restore, and callbacks. The view uses Alicorn core roles (`Text`, `Muted_Text`, 
 - idle return after navigation settles.
 
 ```powershell
-odin test tree_model -define:ODIN_TEST_THREADS=1
-odin test tree_view -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test kit/tree_model -define:ODIN_TEST_THREADS=1
+odin test kit/tree_view -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
 ./out/tree_view_example.exe --smoke
 ```
 
-No `testui` tree pattern fits at the pinned revision. The suite uses explicit semantic and drive
+No `testui` tree pattern fits in this Alicorn revision. The suite uses explicit semantic and drive
 assertions instead of claiming `.Roving_List` (which requires a `List_Box` container).
 
 ## API reference
@@ -184,8 +184,8 @@ assertions instead of claiming `.Roving_List` (which requires a `List_Box` conta
 
 ## Source map
 
-- [Package](https://github.com/samanshaiza004/alicorn-kit/blob/main/tree_view/tree_view.odin)
-- [Model](https://github.com/samanshaiza004/alicorn-kit/blob/main/tree_model/model.odin)
-- [Tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/tree_view/tree_view_test.odin)
-- [Example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/tree_view/main.odin)
-- [Guide](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/tree-view.md)
+- [Package](https://github.com/Carnival-Science/Alicorn/blob/master/kit/tree_view/tree_view.odin)
+- [Model](https://github.com/Carnival-Science/Alicorn/blob/master/kit/tree_model/model.odin)
+- [Tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/tree_view/tree_view_test.odin)
+- [Example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/tree_view/main.odin)
+- [Guide](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/tree-view.md)

@@ -1,3 +1,4 @@
+#+build !js
 package palette_parts
 
 // Behavior tests for the parts-based palette result list. These are external
@@ -9,7 +10,7 @@ import "core:testing"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
 import ui "alicorn:ui"
-import palette "alikit:palette_model"
+import palette "alicorn:kit/palette_model"
 
 TEST_ITEM_COUNT :: 6
 

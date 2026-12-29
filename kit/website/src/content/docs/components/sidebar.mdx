@@ -6,7 +6,7 @@ description: A flat navigation rail with expanded and collapsed presentations, L
 import ReferencePreview from '../../../components/ReferencePreview.astro';
 
 <div class="lede">
-<code>alikit:sidebar</code> is the P0 Sidebar shape: a vertical, icon-led navigation rail with
+<code>alicorn:kit/sidebar</code> is the P0 Sidebar shape: a vertical, icon-led navigation rail with
 expanded and collapsed presentations. It publishes one <code>List_Box</code> with
 <code>List_Box_Option</code> routes, one Tab stop, roving Up/Down/Home/End focus, and one proposed
 route change on activation.
@@ -14,14 +14,14 @@ route change on activation.
 
 ## Runnable example
 
-The [complete Odin example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/sidebar/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
+The [complete Odin example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/sidebar/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
 
 <ReferencePreview
   title="Sidebar reference target"
   target="sidebar"
   alt="Coastal survey workspace with an expanded route rail, selected Overview item, saved views, and survey summary content."
   description="Authored target for an expanded navigation rail; it is not a capture of the runnable example."
-  href="https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/sidebar/main.odin"
+  href="https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/sidebar/main.odin"
 />
 
 ## Responsibility split
@@ -40,16 +40,16 @@ no second navigation model.
 
 Production source closure: `sidebar/sidebar.odin`, `selection/selection.odin`,
 `theme_contract/contract.odin`. The complete recipe is in
-[`components.json`](https://github.com/samanshaiza004/alicorn-kit/blob/main/components.json);
-place copied files in sibling packages and apply its `importRewrites`. No AliKit
-collection is required; native builds still use Alicorn’s pinned AccessKit compiler
-arguments. Tests and examples remain in AliKit. The import snippet below shows ordinary
-collection-based package use.
+[`components.json`](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json);
+place copied files in sibling packages and apply its `importRewrites`. Copied
+packages use local siblings; applications still use the `alicorn` collection
+for UI and runtime imports. Native builds use Alicorn’s AccessKit compiler
+arguments. Tests and examples are included in this repository under `kit/`.
 
 
 ```odin
 import ui "alicorn:ui"
-import sidebar "alikit:sidebar"
+import sidebar "alicorn:kit/sidebar"
 
 ROUTES := [2]sidebar.Item{
 	{key=1, label="Overview", icon=.Info, detail="Workspace summary"},
@@ -163,7 +163,7 @@ readable.
 - the theme contract.
 
 ```powershell
-odin test sidebar -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test kit/sidebar -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
 ./out/sidebar_example.exe --smoke
 ```
 
@@ -206,11 +206,11 @@ Alicorn's own `testui` fixture; this package does not duplicate the core fixture
 
 ## Source map
 
-- [Package](https://github.com/samanshaiza004/alicorn-kit/blob/main/sidebar/sidebar.odin)
-- [Tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/sidebar/sidebar_test.odin)
-- [Parts tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/sidebar/sidebar_parts_test.odin)
-- [Example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/sidebar/main.odin)
-- [Parts example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/sidebar_parts/main.odin)
-- [Composition example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/sidebar_composition/main.odin)
-- [Theme JSON](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/sidebar/theme.json)
-- [Guide](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/sidebar.md)
+- [Package](https://github.com/Carnival-Science/Alicorn/blob/master/kit/sidebar/sidebar.odin)
+- [Tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/sidebar/sidebar_test.odin)
+- [Parts tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/sidebar/sidebar_parts_test.odin)
+- [Example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/sidebar/main.odin)
+- [Parts example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/sidebar_parts/main.odin)
+- [Composition example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/sidebar_composition/main.odin)
+- [Theme JSON](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/sidebar/theme.json)
+- [Guide](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/sidebar.md)

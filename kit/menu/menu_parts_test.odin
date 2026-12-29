@@ -1,3 +1,4 @@
+#+build !js
 package menu
 
 // Parts-level public-surface tests. These fixtures call popup_begin, group

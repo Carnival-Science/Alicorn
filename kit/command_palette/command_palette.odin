@@ -5,8 +5,8 @@ import "core:math"
 import "core:mem"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import palette "alikit:palette_model"
-import parts "alikit:palette_parts"
+import palette "alicorn:kit/palette_model"
+import parts "alicorn:kit/palette_parts"
 
 Item_ID :: palette.Item_ID
 Item :: palette.Item

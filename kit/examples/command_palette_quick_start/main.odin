@@ -4,7 +4,7 @@ package main
 // palette and keeps items and command dispatch in the application.
 
 import ui "alicorn:ui"
-import palette "alikit:command_palette"
+import palette "alicorn:kit/command_palette"
 
 ITEMS := [2]palette.Item{
 	{id=palette.Item_ID(1), title="Open File", description="Browse the workspace"},

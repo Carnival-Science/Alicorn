@@ -4,7 +4,7 @@ import "core:fmt"
 import "core:testing"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
-import palette "alikit:command_palette"
+import palette "alicorn:kit/command_palette"
 
 Viewport :: struct {
 	width, height: int,

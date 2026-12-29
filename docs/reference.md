@@ -2639,11 +2639,11 @@ active item itself (the `select_parts` popup shape). Keep disabled items
 non-focusable and without `Focus`/`Select` actions. The model changes index math
 only; it does not alter the published semantic structure.
 
-The copyable `select_parts` example and the AliKit icon picker both consume the
+The copyable `select_parts` example and `alicorn:kit/icon_picker` both consume the
 model. `select_parts` projects its flat option order and wraps in declared order;
 the icon picker projects filtered matches, uses `columns` for the grid stride,
-and keeps its row-scoped Home/End. AliKit's `tree_view` remains on
-`tree_model`: that model owns stable item identities, loaded-window range
+and keeps its row-scoped Home/End. `alicorn:kit/tree_view` remains on
+`alicorn:kit/tree_model`: that model owns stable item identities, loaded-window range
 requests, expansion, and parent focus, which a pure fully-known index view
 cannot express. The [issue #225 validation
 record](validation/issue-225-roving-focus-2026-11-21.md) has the adoption
@@ -3075,9 +3075,9 @@ simulate a platform accessibility bridge, OS IME candidate window, native menu
 or dialog, device driver, or pixels, and they are not a WCAG conformance suite
 or proof of native assistive-technology behavior. Keep those claims with the
 physical checks in `tools/validate_native_webgpu_ui.ps1`. The checks live in
-`odin test testui`, so external packages (for example a downstream AliKit
-consumer) can import `alicorn:testui` and apply the same API to their own
-composition. The [component authoring
+`odin test testui`, so external packages and applications composing
+`alicorn:kit/...` can import `alicorn:testui` and apply the same API to their
+own composition. The [component authoring
 standard](component-authoring.md#the-verification-story-for-ai-assisted-development)
 places these checks in the full copy, restyle, parity, and idle-settle loop for
 reusable components.

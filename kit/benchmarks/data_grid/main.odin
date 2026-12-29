@@ -7,7 +7,7 @@ import "core:time"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
 import ui "alicorn:ui"
-import grid "alikit:data_grid"
+import grid "alicorn:kit/data_grid"
 
 VIEWPORT_WIDTH :: 1280
 VIEWPORT_HEIGHT :: 800

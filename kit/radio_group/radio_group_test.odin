@@ -1,3 +1,4 @@
+#+build !js
 package radio_group
 
 // Public-surface tests: this package drives the component exactly as an

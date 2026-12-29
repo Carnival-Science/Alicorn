@@ -43,8 +43,7 @@
     Scratchpad: go run ./cmd/alicorn-dev build --alicorn-root <repo> \
                   --allow-alicorn-revision --release --renderer=sdl-gpu
     Punks:      cargo build -p punks-caliber --release, then odin build
-                  punks-standalone/odin -collection:alicorn=<repo> \
-                  -collection:alikit=<punks>/vendor/alicorn-kit -o:speed
+                  punks-standalone/odin -collection:alicorn=<repo> -o:speed
 #>
 param(
     [ValidateSet('hello', 'scratchpad', 'punks', 'all')]

@@ -51,10 +51,9 @@ expose the desktop beside it inside a fixed capture rectangle.
 From the repository root, on a 100% display:
 
 ```powershell
-.\tools\bootstrap_alikit.ps1
 . .\tools\common.ps1
 $ak = Get-AlicornAccessKit
-odin build examples\08_control_gallery -collection:alicorn=. -collection:alikit=.deps\alicorn-kit @($ak.CompilerArguments) -out:out\alicorn_widget_gallery.exe
+odin build examples\08_control_gallery -collection:alicorn=. @($ak.CompilerArguments) -out:out\alicorn_widget_gallery.exe
 Copy-Item C:\odin\vendor\sdl3\SDL3.dll out\SDL3.dll
 .\examples\08_control_gallery\media\record_showcase.ps1 -Exe out\alicorn_widget_gallery.exe
 ```

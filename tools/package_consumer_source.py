@@ -39,6 +39,7 @@ CONSUMER_PREFIXES = (
     "emoji/",
     *(f"{example}/" for example in AUTHORING_EXAMPLE_DIRS),
     "host/",
+    "kit/",
     "native/",
     "renderer/",
     "runtime/",
@@ -48,6 +49,22 @@ CONSUMER_PREFIXES = (
     "third_party/Runa/",
     "ui/",
 )
+
+KIT_EXCLUDED_PREFIXES = (
+    "kit/.github/",
+    "kit/benchmarks/",
+    "kit/docs/research/",
+    "kit/tools/",
+    "kit/website/",
+)
+
+KIT_ROOT_FILES = {
+    "kit/LICENSE",
+    "kit/README.md",
+    "kit/components.json",
+}
+
+KIT_EXAMPLE_SUFFIXES = {".css", ".html", ".js", ".json", ".md", ".odin", ".svg"}
 
 CONSUMER_FILES = {
     # run.odin calls it in every WebGPU build, despite its name.
@@ -123,6 +140,8 @@ CONSUMER_FILES = {
     "tools/test_build_config.py",
     "tools/test_package.ps1",
     "tools/test_package.sh",
+    "tools/test_kit_archive.py",
+    "tools/verify_consumer_archive.py",
 }
 
 RUNA_PRODUCTION_DATA = {
@@ -152,6 +171,8 @@ RUNA_PROVENANCE_FILES = {
 
 def include_consumer_path(path: str) -> bool:
     """Return whether a tracked path belongs in the consumer source archive."""
+    if path.startswith("kit/"):
+        return include_kit_path(path)
     parts = path.split("/")
     if len(parts) > 1 and parts[0] == "native" and (
         parts[1].endswith("_validation_entry") or parts[1].endswith("_fixture_entry")
@@ -172,6 +193,57 @@ def include_consumer_path(path: str) -> bool:
             return path in RUNA_PROVENANCE_FILES or (path.endswith(".odin") and not path.endswith("_test.odin"))
         return True
     return False
+
+
+def include_kit_path(path: str) -> bool:
+    """Keep public Kit packages, examples, registry and docs, not maintainer trees."""
+    if path in KIT_ROOT_FILES:
+        return True
+    if path.startswith(KIT_EXCLUDED_PREFIXES):
+        return False
+
+    parts = path.split("/")
+    if len(parts) >= 3 and parts[:2] == ["kit", "docs"]:
+        return path.endswith(".md")
+    if len(parts) >= 3 and parts[:2] == ["kit", "examples"]:
+        return pathlib.PurePosixPath(path).suffix.lower() in KIT_EXAMPLE_SUFFIXES
+    if len(parts) >= 5 and parts[:4] == ["kit", "tests", "external_consumer", "path1_packages"]:
+        return path.endswith(".odin")
+    if len(parts) == 3 and parts[0] == "kit":
+        return path.endswith(".odin")
+    return False
+
+
+def kit_distribution_selection(files: dict[str, object]) -> dict[str, object]:
+    """Describe the optional Kit package family present in a selected archive."""
+    package_directories = sorted({
+        "/".join(path.split("/", 2)[:2])
+        for path in files
+        if path.startswith("kit/")
+        and len(path.split("/")) == 3
+        and path.endswith(".odin")
+    })
+    examples = sorted({
+        "/".join(path.split("/", 3)[:3])
+        for path in files
+        if path.startswith("kit/examples/") and len(path.split("/")) >= 4
+    })
+    tests = sorted(
+        path for path in files
+        if path.startswith("kit/") and path.endswith("_test.odin")
+    )
+    return {
+        "included": bool(package_directories),
+        "applicationOptIn": True,
+        "collection": "alicorn",
+        "importPrefix": "alicorn:kit/",
+        "packageDirectories": package_directories,
+        "registry": "kit/components.json" if "kit/components.json" in files else None,
+        "license": "kit/LICENSE" if "kit/LICENSE" in files else None,
+        "documentation": "kit/README.md" if "kit/README.md" in files else None,
+        "exampleDirectories": examples,
+        "testFiles": tests,
+    }
 
 
 MARKDOWN_LINK = re.compile(
@@ -339,6 +411,7 @@ def build_consumer_archive(root: pathlib.Path, revision: str, output: pathlib.Pa
     included_authoring_tests = sorted(
         path for path in files if path.startswith("examples/") and path.endswith("_test.odin")
     )
+    kit_selection = kit_distribution_selection(files)
     manifest = {
         "schema": 1,
         "distribution": "alicorn-consumer-source",
@@ -366,7 +439,17 @@ def build_consumer_archive(root: pathlib.Path, revision: str, output: pathlib.Pa
                 "skill": AUTHORING_SKILL if AUTHORING_SKILL in files else None,
                 "componentGuide": COMPONENT_AUTHORING_GUIDE if COMPONENT_AUTHORING_GUIDE in files else None,
             },
-            "excludedMaintainerTrees": ["benchmarks", "docs/benchmarks", "docs/research", "docs/validation", "tests except requiredCompilerSupport"],
+            "optionalPackages": {"kit": kit_selection},
+            "excludedMaintainerTrees": [
+                "benchmarks",
+                "docs/benchmarks",
+                "docs/research",
+                "docs/validation",
+                "kit/benchmarks",
+                "kit/docs/research",
+                "kit/website",
+                "tests except requiredCompilerSupport",
+            ],
             "omittedDocumentationLinks": "Links to source not included in this archive are rewritten to the exact source revision on GitHub",
         },
     }

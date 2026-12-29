@@ -1,13 +1,13 @@
 # Palette Parts
 
-`alikit:palette_parts` is a copyable, parts-based result list for command
+`alicorn:kit/palette_parts` is a copyable, parts-based result list for command
 palettes and other enabled-row list surfaces. It owns the retained virtual list,
 the published `List_Box` collection, selection by stable `Item_ID`,
 enabled-row navigation, reveal, optional single-level groups, optional default
 row visuals, and one activation event.
 
 The application owns the query, matching/ranking, commands, modal shell,
-dismissal, and focus restoration. `alikit:command_palette` now builds its own
+dismissal, and focus restoration. `alicorn:kit/command_palette` now builds its own
 results from these parts, so the complete modal and an application-owned shell
 share one result contract.
 
@@ -20,15 +20,15 @@ column, keyword chip, and check inside an application-owned inline shell.
 
 ## Installation
 
-Import `alikit:palette_parts` with the AliKit collection for normal use. To
+Import `alicorn:kit/palette_parts` from the Alicorn collection for normal use. To
 copy and edit the source, use its complete recipe in
 [`components.json`](../components.json): copy `palette_parts/parts.odin` and
 `palette_model/model.odin` into sibling packages, then rewrite
-`alikit:palette_model` to `../palette_model`. Copying `parts.odin` alone does
-not compile. Tests and examples remain in the AliKit repository.
+`alicorn:kit/palette_model` to `../palette_model`. Copying `parts.odin` alone does
+not compile. Tests and examples live under `kit/`.
 
 ```odin
-import parts "alikit:palette_parts"
+import parts "alicorn:kit/palette_parts"
 
 ITEMS := [2]parts.Item{
 	{id=parts.Item_ID(1), title="Open File", description="Browse the workspace"},
@@ -62,8 +62,8 @@ There are three supported authoring paths:
 
 ```odin
 import ui "alicorn:ui"
-import palette "alikit:palette_model" // optional helper for substring filtering
-import parts "alikit:palette_parts"
+import palette "alicorn:kit/palette_model" // optional helper for substring filtering
+import parts "alicorn:kit/palette_parts"
 
 app.matches_count, _ = palette.filter(app.items[:], app.query.text, app.matches[:])
 event := parts.results(

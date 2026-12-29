@@ -1,7 +1,7 @@
 package table_core
 
-// Table Core is the shared presentation layer for `alikit:table` (static) and
-// `alikit:data_grid` (interactive). It owns the data shapes both components
+// Table Core is the shared presentation layer for `alicorn:kit/table` (static) and
+// `alicorn:kit/data_grid` (interactive). It owns the data shapes both components
 // expose (Column, Cell, Row, Alignment, Sort_State), column-track computation,
 // header surface/row/cell scaffolding, cell semantic scaffolding, and the
 // common surface fallback helpers.

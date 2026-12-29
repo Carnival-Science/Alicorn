@@ -254,7 +254,7 @@ under [`trials/condition-d-2026-11-27/`](trials/condition-d-2026-11-27/).
 | Reference | Headless result | First-use/import evidence | Limitation |
 | --- | --- | --- | --- |
 | Command Palette | TestUI passed all 12 viewport/scale combinations; query and result glyphs were visible, filtering and activation passed. | Four implementation passes recorded. The custom overlay example uses `alicorn:runtime`; the stock component does not. | TestUI Down did not invoke the host `on_key` callback, so the trial manually called the documented palette handler. Native key routing and pixels remain unverified. |
-| Dialog | Three TestUI tests passed across 12 viewport/scale combinations, including geometry, wrapped visible text, focus, dismissal, and Alert behavior. | The example uses `alicorn:ui` and `alikit:dialog`, without a runtime import. The trial found the missing `.Danger` option in `dialog.action`; current main adds it as `Action_Kind.Danger`. | The fit target uses a 516 × 382 reference-specific panel. No native visual review. Correction-pass count was not captured consistently. |
+| Dialog | Three TestUI tests passed across 12 viewport/scale combinations, including geometry, wrapped visible text, focus, dismissal, and Alert behavior. | The example uses `alicorn:ui` and `alicorn:kit/dialog`, without a runtime import. The trial found the missing `.Danger` option in `dialog.action`; current main adds it as `Action_Kind.Danger`. | The fit target uses a 516 × 382 reference-specific panel. No native visual review. Correction-pass count was not captured consistently. |
 | Data Grid | One TestUI test passed 535 assertions across all 12 viewport/scale combinations; a headless application frame build and run also exited 0. | The full reference app uses `alicorn:runtime` for host callbacks, focus, and semantic request dispatch; 200 data rows are tested with a bounded visual window and virtual semantic rows. | The `.Reveal` request is routed through the public component handler in the fixture; native input, GPU pixels, physical DPI, and large-dataset performance were not measured by this trial. |
 
 All three trials assert visible retained text as well as geometry and behavior.
@@ -278,7 +278,7 @@ archived in [`trials/condition-d-2026-11-27/replication-2/`](trials/condition-d-
 | Reference | Headless result | Authoring findings | Limitation |
 | --- | --- | --- | --- |
 | Command Palette | 2/2 tests passed at all 12 viewport/scale combinations; final app build passed. | Two implementation passes. One API mismatch (`Text_Style.color`) was corrected. Two test-only compile iterations fixed TestUI queries/callback usage. The custom modal imports `alicorn:runtime`; the stock component path does not. | Icon silhouettes and colors only approximate the SVG. No native pixels, physical DPI, IME-window, or OS accessibility review. |
-| Dialog | 4/4 tests passed at all 12 combinations; final app build passed. | Four implementation passes. Three compile/API failures and a content-height wiring failure were corrected. TestUI’s static-text value and focused-node ID required different assertions than initially assumed; these were harness observations, not Dialog defects. The app imports only `alicorn:ui` and `alikit:dialog`. | Target frame appearance and native pixels remain unverified; no native or OS accessibility review. |
+| Dialog | 4/4 tests passed at all 12 combinations; final app build passed. | Four implementation passes. Three compile/API failures and a content-height wiring failure were corrected. TestUI’s static-text value and focused-node ID required different assertions than initially assumed; these were harness observations, not Dialog defects. The app imports only `alicorn:ui` and `alicorn:kit/dialog`. | Target frame appearance and native pixels remain unverified; no native or OS accessibility review. |
 | Data Grid | 3/3 tests passed at all 12 combinations; final app build passed. | Four implementation passes. Initial checks found missing app invalidation after sort/selection, projection rebuild timing after text input, and semantic request draining before projection rebuild. All were corrected in the consumer. The app imports runtime for its semantic request queue and app-owned state adoption. | The target sort chevron and inline search icon are not exposed by the current public component parts. No native pixels, physical DPI, or OS accessibility review. |
 
 I independently reran all three archived TestUI suites and app builds against
@@ -381,7 +381,7 @@ headless retained-output checks as pixel-match evidence.
   `dialog.action` for its 40 px Cancel and destructive actions.
 - The custom Command Palette shell needs runtime exports for modal overlay and
   semantic construction. A stock palette consumer still has the simpler
-  `alicorn:ui` + `alikit:command_palette` import surface.
+  `alicorn:ui` + `alicorn:kit/command_palette` import surface.
 
 ### Follow-up outside the three reference cases
 

@@ -1,6 +1,6 @@
 # Radio Group
 
-`alikit:radio_group` is a controlled compound control for choosing one value
+`alicorn:kit/radio_group` is a controlled compound control for choosing one value
 from a small fixed set. It publishes `Radio_Group` / `Radio_Button` semantics,
 one Tab stop, roving arrow navigation, disabled skipping, and pointer, keyboard,
 and assistive-technology activation parity.
@@ -17,15 +17,15 @@ The composition example hosts the radio parts inside a modal dialog form.
 
 ## Installation
 
-Import the package through the AliKit collection:
+Import the package from the Alicorn collection:
 
 ```odin
 import ui "alicorn:ui"
-import radio "alikit:radio_group"
+import radio "alicorn:kit/radio_group"
 ```
 
-Pass `-collection:alikit=<alicorn-kit checkout>` when building. No init or
-destroy is required; the component allocates nothing.
+Map the single `alicorn` collection to the Alicorn checkout when building. No
+init or destroy is required; the component allocates nothing.
 
 To copy the source instead, copy the package file plus its two intra-AliKit
 dependencies (also declared under `copy` in [`components.json`](../components.json)):
@@ -43,9 +43,9 @@ import sel "../selection"
 import tc "../theme_contract"
 ```
 
-The copy then builds with only `-collection:alicorn=<alicorn>`; no `alikit`
-collection is needed. Copying `radio_group.odin` alone does not compile. The
-conformance tests and examples stay in the AliKit repository.
+The copy then builds with only `-collection:alicorn=<alicorn>`. Copying
+`radio_group.odin` alone does not compile. The conformance tests and examples
+are included under `kit/` in this repository.
 [`tools/validate_external_consumer.ps1`](../tools/validate_external_consumer.ps1)
 builds both the collection path and this copy path from a generated project
 outside the repository.
@@ -71,7 +71,7 @@ parts, so the two paths share one interaction and semantic contract.
 The parts keep no application selection. `selected_value` is an input. `State`
 contains only ephemeral interaction state: the active roving identity, a focus
 request, and one pending proposal. Selection proposals use the shared
-`alikit:selection` model; Alicorn roving owns focus movement, and the selection
+`alicorn:kit/selection` model; Alicorn roving owns focus movement, and the selection
 model owns the focused-key proposal rule, disabled/at-most-one publication, and
 focus repair.
 
@@ -90,7 +90,7 @@ group_end    -> one Selection_Proposed event
 
 ```odin
 import ui "alicorn:ui"
-import radio "alikit:radio_group"
+import radio "alicorn:kit/radio_group"
 
 App :: struct {
 	group:    radio.State,
@@ -250,7 +250,7 @@ interaction contract.
 | --- | --- |
 | `Option` | `value`, `label`, `description`, `disabled`. |
 | `Orientation` | `.Horizontal` or `.Vertical`. |
-| `Selection_Mode` | Alias of `alikit:selection.Mode`: `.Follow_Focus` or `.Activate`. |
+| `Selection_Mode` | Alias of `alicorn:kit/selection.Mode`: `.Follow_Focus` or `.Activate`. |
 | `Options` | Accessible label, orientation, selection mode, item geometry, label size, `no_wrap`. |
 | `Recipe` / `Style` | Optional namespaced surface roles and visual geometry. |
 | `State` | Active roving key/index, focus request, and pending proposal. |
@@ -319,13 +319,13 @@ parts directly:
 - the parts example's author-owned card geometry is realized.
 
 ```powershell
-odin test radio_group -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test radio_group -define:ODIN_TEST_THREADS=1 -collection:alicorn=..
 ./out/radio_group_example.exe --smoke
 ./out/radio_group_parts_example.exe --smoke
 ./out/radio_group_composition_example.exe --smoke
 ```
 
-There is no `testui` pattern kind for a radio group at the pinned revision.
+There is no `testui` pattern kind for a radio group in the current TestUI API.
 `.Roving_List` requires a `List_Box` container, and a radio group must publish
 `Radio_Group`. A `.Radio_Group` pattern is therefore a candidate Alicorn
 addition; this package uses explicit drive assertions instead of claiming a
@@ -341,7 +341,7 @@ pattern that does not exist.
 - Option values must be nonzero and unique within one group.
 - The default label part is single-line with ellipsis overflow. Custom parts can
   use any text layout inside the item owner.
-- The pinned revision elides more aggressively in some narrow fit-content rows;
+- The current layout API elides more aggressively in some narrow fit-content rows;
   give the item a definite width when exact label truncation matters.
 - `State.active_key` is presentation state. Do not persist it as the
   application's selection.

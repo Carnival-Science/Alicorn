@@ -1,6 +1,6 @@
 # Menu
 
-`alikit:menu` is a reusable, anchored, component-level dropdown menu. It is
+`alicorn:kit/menu` is a reusable, anchored, component-level dropdown menu. It is
 built from public parts: a trigger, an overlay popup, `Menu_Item` row owners,
 separators, optional grouped sections, and optional default row visuals. It
 publishes `Menu`/`Menu_Item` semantics, roving Up/Down/Home/End navigation,
@@ -8,7 +8,7 @@ Escape and outside-click dismissal, and focus restoration to the trigger.
 
 It is deliberately distinct from Alicorn's runtime context menu:
 
-| | `alicorn.context_menu_*` | `alikit:menu` |
+| | `alicorn.context_menu_*` | `alicorn:kit/menu` |
 | --- | --- | --- |
 | Owner | Runtime popup state | Caller-owned component state |
 | Use | Native integration, application target, native menu commands | In-app composed controls |
@@ -27,17 +27,17 @@ sets from `menu.DEFAULT_OPTIONS` before overriding individual values so default
 popup padding and sizing remain intact.
 
 The [external-consumer fixture](../tests/external_consumer/README.md) imports
-`alikit:menu` through a collection from outside this repository and also
-builds a source copy without the AliKit collection; native smoke builds still
-use the pinned AccessKit compiler arguments.
+`alicorn:kit/menu` using the single Alicorn collection from outside this repository and also
+builds a source copy without importing the package through `alicorn:kit/...`; native smoke builds still
+use Alicorn’s standard native build setup.
 
 ## Installation
 
-For normal use, import the package through the AliKit collection:
+For normal use, import the package from the Alicorn collection:
 
 ```odin
 import ui "alicorn:ui"
-import menu "alikit:menu"
+import menu "alicorn:kit/menu"
 ```
 
 No init or destroy is required. The component allocates nothing.
@@ -50,7 +50,7 @@ To copy and edit the component source, copy the declared dependency recipe from
 - `theme_contract/contract.odin`
 
 Place these in sibling packages, such as `vendor/menu`, `vendor/selection`, and
-`vendor/theme_contract`, then rewrite the two intra-AliKit imports in the
+`vendor/theme_contract`, then rewrite the two intra-Kit imports in the
 copied `menu.odin`:
 
 ```odin
@@ -58,8 +58,8 @@ import sel "../selection"
 import tc "../theme_contract"
 ```
 
-The copy does not need the AliKit collection. Native smoke builds still use
-the pinned AccessKit compiler arguments. Copying `menu.odin` alone does not
+The copied version uses its declared local source closure. Native smoke builds use
+Alicorn’s standard setup from [Getting Started](../../docs/getting-started.md). Copying `menu.odin` alone does not
 compile. The external-consumer fixture builds both the package-import and
 source-copy forms.
 
@@ -84,7 +84,7 @@ There are three supported authoring paths:
 `State` contains only ephemeral interaction state: open/anchor/panel nodes, the
 active roving key, focus/restoration requests, and one chosen command key. Row
 navigation uses Alicorn's pure roving model through the shared
-`alikit:selection` view; no application selection is stored.
+`alicorn:kit/selection` view; no application selection is stored.
 
 The default wrapper draws this shape:
 
@@ -210,7 +210,7 @@ parts author can share the same resolved geometry as `popup_begin`.
 `group_begin(ctx, &state, "Danger", key=...)` opens an optional ad-hoc semantic
 `Menu` group around a section of rows; `group_end` closes it. Groups do not
 change row indexes, do not add a focus stop, and are not composite collections.
-Alicorn's pinned `semantic_collection_begin` still rejects `.Menu`, so the
+Alicorn’s current `semantic_collection_begin` still rejects `.Menu`, so the
 popup publishes a flat `Menu` group with `Menu_Item` children and groups add
 nested `Menu` semantics without a logical count or selected identity. This is
 the recorded #241 gap, not a second semantic model.
@@ -296,7 +296,7 @@ outside-click dismissal, placement flip, and viewport containment.
 - placement remains inside the viewport.
 
 ```powershell
-odin test menu -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test menu -define:ODIN_TEST_THREADS=1 -collection:alicorn=..
 ./out/menu_example.exe --smoke
 ./out/menu_parts_example.exe --smoke
 ./out/menu_composition_example.exe --smoke

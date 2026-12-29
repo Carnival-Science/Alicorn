@@ -9,9 +9,9 @@ import "core:fmt"
 import "core:os"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import palette "alikit:command_palette"
-import model "alikit:palette_model"
-import parts "alikit:palette_parts"
+import palette "alicorn:kit/command_palette"
+import model "alicorn:kit/palette_model"
+import parts "alicorn:kit/palette_parts"
 
 SAMPLE_ITEMS :: [4]palette.Item{
 	{ id=palette.Item_ID(1), title="Export workspace", description="Create a local archive of every project", keywords="export archive" },

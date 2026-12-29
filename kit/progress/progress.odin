@@ -33,7 +33,7 @@ import "core:fmt"
 import "core:math"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import tc "alikit:theme_contract"
+import tc "alicorn:kit/theme_contract"
 
 PROGRESS_NAMESPACE :: u64(0x50524F4752455353) // "PROGRESS"
 MAX_INSTANCE_ID :: u64(0x3FFFFFFFFFFFFFFF)

@@ -35,8 +35,8 @@ package radio_group
 import "core:math"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import sel "alikit:selection"
-import tc "alikit:theme_contract"
+import sel "alicorn:kit/selection"
+import tc "alicorn:kit/theme_contract"
 
 RADIO_GROUP_NAMESPACE :: u64(0x524144494F475250) // "RADIOGRP"
 MAX_INSTANCE_ID :: u64(0x3FFFFFFFFFFFFFFF)
@@ -57,7 +57,7 @@ Orientation :: enum { Horizontal, Vertical }
 // Selection_Mode controls whether arrow navigation proposes a selection
 // change. Follow_Focus is the platform radio convention. Activate keeps focus
 // movement separate and proposes only on Space/Return or pointer activation.
-// It is the shared alikit:selection mode.
+// It is the shared alicorn:kit/selection mode.
 Selection_Mode :: sel.Mode
 
 Options :: struct {
@@ -564,8 +564,8 @@ group_begin :: proc(
 	for {
 		queued, found := alicorn.interaction_event_next(ctx.runtime, root)
 		if !found { break }
-		if queued.kind == .Key && apply_key(state, options, resolved, queued.key) {
-			alicorn.invalidate_root(ctx.runtime, "radio group keyboard navigation")
+		if queued.kind == .Key {
+			_ = apply_key(state, options, resolved, queued.key)
 		}
 	}
 	group.visible = true

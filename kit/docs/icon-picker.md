@@ -1,6 +1,6 @@
 # Icon Picker
 
-`alikit:icon_picker` is a complete custom composite built from public parts:
+`alicorn:kit/icon_picker` is a complete custom composite built from public parts:
 search, a virtualized grid or list of icon choices, roving keyboard focus,
 stable selection, semantics, one activation event, and two appearances that
 share one behavior contract. It is ordinary copyable Odin source built only on
@@ -31,7 +31,7 @@ produce visible glyphs, including after resizing.
 
 - [Quick Start](../examples/icon_picker_quick_start/main.odin): the default
   inline grid, eight caller-owned choices, and controlled stable-key selection.
-  It imports only `alicorn:ui` and `alikit:icon_picker`.
+  It imports only `alicorn:ui` and `alicorn:kit/icon_picker`.
 - [Reference application](../examples/icon_picker/main.odin): the complete
   copyable composite in a modal, with Grid/List switching, focus restoration,
   and nested-dialog behavior.
@@ -41,15 +41,15 @@ produce visible glyphs, including after resizing.
 
 ## Installation
 
-For normal use, import the package through the AliKit collection. To copy and
+For normal use, import the package from the Alicorn collection. To copy and
 edit the source, use its recipe in [`components.json`](../components.json); it
 contains the single package source and needs no intra-AliKit import rewrites.
-Tests and examples remain in the AliKit repository.
+Tests and examples live under `kit/`.
 
 ```odin
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import picker "alikit:icon_picker" // or the local package from the copy recipe
+import picker "alicorn:kit/icon_picker" // or the local package from the copy recipe
 ```
 
 Initialize once and destroy once:
@@ -89,7 +89,7 @@ filtered choices update together:
 ```odin
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import picker "alikit:icon_picker"
+import picker "alicorn:kit/icon_picker"
 
 on_wake :: proc(app: ^App, window: ui.Application_Context) {
 	rt := ui.runtime_of(window)
@@ -312,7 +312,7 @@ pinned `alicorn:testui`.
 
 ## Tests and limits
 
-`odin test icon_picker -collection:alicorn=/path/to/alicorn -collection:alikit=.`
+`odin test icon_picker -collection:alicorn=..`
 runs 14 external-package tests: token matching, identity,
 keyboard/pointer/semantic activation parity, focus versus selection, disabled
 skipping, removal and reorder reconciliation, appearance identity, filtering and

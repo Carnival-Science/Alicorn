@@ -4,7 +4,7 @@ import "core:testing"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
 import ui "alicorn:ui"
-import radio "alikit:radio_group"
+import radio "alicorn:kit/radio_group"
 
 find_option :: proc(
 	handle: ^testui.Test_Handle(App), role: alicorn.Semantic_Role, name: string,

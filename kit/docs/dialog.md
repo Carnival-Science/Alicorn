@@ -1,6 +1,6 @@
 # Dialog
 
-`alikit:dialog` is the composable dialog over Alicorn's modal overlay. It bakes
+`alicorn:kit/dialog` is the composable dialog over Alicorn's modal overlay. It bakes
 in the policies the gallery previously rebuilt by hand: Escape dismissal,
 backdrop dismissal, initial focus placement, focus restoration, Alert vs Dialog
 defaults, nested overlays, and `Dialog` semantics. It is the demonstration
@@ -37,9 +37,8 @@ input and focus.
 
 Production source closure: `dialog/dialog.odin`, `theme_contract/contract.odin`. The
 complete recipe is in [`components.json`](../components.json); place copied files in
-sibling packages and apply its `importRewrites`. No AliKit collection is required; native
-SDL_GPU builds still use the pinned AccessKit compiler arguments. Tests and examples
-remain in AliKit. The import snippet below shows ordinary collection-based package use.
+sibling packages and apply its `importRewrites`. The copied source uses local package imports instead of `alicorn:kit/...`.
+For native SDL_GPU builds, follow Alicorn’s [Getting Started guide](../../docs/getting-started.md). Tests and examples live under `kit/`. The import snippet below uses the ordinary Alicorn collection.
 
 
 The authoring-reliability reference is [a vector design target](research/authoring-reliability/references/dialog.svg),
@@ -47,7 +46,7 @@ not a desktop capture. The example uses a 516 px width to match that target and
 leaves height at the component's intrinsic default; the modal stays inside the
 viewport at the tested 760 × 640 size. This target width is an example choice,
 not a requirement for application dialogs. The ordinary example imports only
-`alicorn:ui` and `alikit:dialog`; the test package imports the runtime for
+`alicorn:ui` and `alicorn:kit/dialog`; the test package imports the runtime for
 focused-node and retained-output assertions. The target uses 40 px actions;
 `dialog.action` defaults to 32 px and accepts explicit width and height values.
 The example uses 40 px component actions and calls `dialog.dismiss` to resolve
@@ -59,7 +58,7 @@ by this repository: `665b3d5b5a4bab4655fca2c9f131544d185720df`.
 
 ```odin
 import ui "alicorn:ui"
-import dialog "alikit:dialog"
+import dialog "alicorn:kit/dialog"
 // In the ordinary root:
 if ui.button(ctx, "Delete", key=ui.key_string("delete")) {
 	_ = dialog.open(&app.dialog, ctx.runtime)
@@ -112,7 +111,7 @@ if app.dialog.open {
 
 Parts are ordinary calls between `begin` and `end`; omit or replace any of them.
 The panel is a themed `.Container` rather than a rounded surface because the
-pinned runtime's surface fit-content path does not measure arbitrary children.
+runtime's surface fit-content path does not measure arbitrary children.
 Rounded dialog frames are a recorded core gap.
 
 ## Styling, motion, and theme

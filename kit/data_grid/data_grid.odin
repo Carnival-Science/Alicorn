@@ -19,8 +19,8 @@ package data_grid
 import "core:math"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import core "alikit:table_core"
-import tc "alikit:theme_contract"
+import core "alicorn:kit/table_core"
+import tc "alicorn:kit/theme_contract"
 
 GRID_NAMESPACE :: u64(0x4752494447524401) // "GRIDGRID"
 MAX_INSTANCE_ID :: u64(0x3FFFFFFFFFFFFFFF)
@@ -729,8 +729,8 @@ data_grid :: proc(
 			for {
 				queued, found := alicorn.interaction_event_next(ctx.runtime, state.root_node)
 				if !found { break }
-				if queued.kind == .Key && apply_key(state, rows, columns, resolved, queued.key) {
-					alicorn.invalidate_root(ctx.runtime, "data grid keyboard navigation")
+				if queued.kind == .Key {
+					_ = apply_key(state, rows, columns, resolved, queued.key)
 				}
 			}
 			if state.proposed {

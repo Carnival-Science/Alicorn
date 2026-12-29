@@ -6,27 +6,27 @@ description: An interactive dataset grid with one Tab stop, roving cell focus, s
 import ReferencePreview from '../../../components/ReferencePreview.astro';
 
 <div class="lede">
-<code>alikit:data_grid</code> is an interactive, virtualized, <strong>non-spanned</strong> grid over
+<code>alicorn:kit/data_grid</code> is an interactive, virtualized, <strong>non-spanned</strong> grid over
 Alicorn's compound table roles. The application owns columns, rows, comparators, filters, and the
 accepted selection; the grid owns ephemeral roving cell focus, reveal, selected/current
 publication, sort-header proposals, and one cell activation proposal. Shared column tracks,
-headers, and cell scaffolding come from <code>alikit:table_core</code>.
+headers, and cell scaffolding come from <code>alicorn:kit/table_core</code>.
 </div>
 
 ## Examples
 
-Start with the [minimal Quick Start](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/data_grid_quick_start/main.odin), which demonstrates controlled selection over three caller-owned rows without a surrounding application shell.
+Start with the [minimal Quick Start](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/data_grid_quick_start/main.odin), which demonstrates controlled selection over three caller-owned rows without a surrounding application shell.
 
-The [reference application](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/data_grid/main.odin) is a larger runnable consumer with filtering, sorting, responsive columns, and 200 rows.
+The [reference application](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/data_grid/main.odin) is a larger runnable consumer with filtering, sorting, responsive columns, and 200 rows.
 
-The authoring-reliability target is an [authored Data Grid SVG](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/research/authoring-reliability/references/data-grid.svg), not a desktop capture. The example and its result log are linked from the [reference benchmark](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/research/authoring-reliability/reference-benchmark.md).
+The authoring-reliability target is an [authored Data Grid SVG](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/research/authoring-reliability/references/data-grid.svg), not a desktop capture. The example and its result log are linked from the [reference benchmark](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/research/authoring-reliability/reference-benchmark.md).
 
 <ReferencePreview
   title="Data Grid reference target"
   target="data-grid"
   alt="Project data grid with aligned columns, a selected cell, filter controls, and status information."
   description="Authored layout target for the runnable reference app; it is not a screenshot of Alicorn output."
-  href="https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/data_grid/main.odin"
+  href="https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/data_grid/main.odin"
 />
 
 ## Responsibility split
@@ -42,7 +42,7 @@ The component stores only ephemeral focus and proposal state. It publishes `Sele
 application's `Selection` but never mutates it.
 
 The runnable reference example imports <code>alicorn:ui</code> and
-<code>alikit:data_grid</code>, without importing <code>alicorn:runtime</code>. The application
+<code>alicorn:kit/data_grid</code>, without importing <code>alicorn:runtime</code>. The application
 owns its 200-row dataset, search projection, sorting, and responsive column widths. It reads the
 current viewport through the UI callback context to choose a bounded visible-row count.
 
@@ -57,16 +57,16 @@ datasets do not leave a blank scrollbar strip. Both components use the shared he
 
 Production source closure: `data_grid/data_grid.odin`, `table_core/table_core.odin`,
 `theme_contract/contract.odin`. The complete recipe is in
-[`components.json`](https://github.com/samanshaiza004/alicorn-kit/blob/main/components.json);
-place copied files in sibling packages and apply its `importRewrites`. No AliKit
-collection is required; native builds still use Alicorn’s pinned AccessKit compiler
-arguments. Tests and examples remain in AliKit. The import snippet below shows ordinary
-collection-based package use.
+[`components.json`](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json);
+place copied files in sibling packages and apply its `importRewrites`. The copy
+uses only the Alicorn collection for UI and runtime imports. Native builds still
+use Alicorn’s AccessKit compiler arguments. Tests and examples are in this
+repository under `kit/`. The import snippet below shows package use.
 
 
 ```odin
 import ui "alicorn:ui"
-import data_grid "alikit:data_grid"
+import data_grid "alicorn:kit/data_grid"
 
 event := data_grid.data_grid(
 	ctx,
@@ -100,7 +100,7 @@ Call `data_grid.request_focus(&state)` to focus the single Tab stop.
 | Body row | `row_semantic_id(instance_id, row_key)` | Nested `Table_Row`. |
 | Body cell | `cell_semantic_id(instance_id, row_key, column_key)` | `Table_Cell` / `Table_Row_Header`; selected/current states. |
 
-`Column`, `Cell`, `Row`, `Alignment`, and `Sort_State` are aliases of `alikit:table_core` shapes.
+`Column`, `Cell`, `Row`, `Alignment`, and `Sort_State` are aliases of `alicorn:kit/table_core` shapes.
 `Column.sort` is presentation input only: the application changes its projection and accepted
 direction.
 
@@ -146,20 +146,20 @@ question as an Alicorn-side proposal.
 - header/body track alignment with and without a scrollbar, clipped-row bounds, visible cell text
   at 1280, 960, and 760 px widths, and retained header identity across scrollbar transitions;
 - fractional TestUI presentation scales at 1×, 1.25×, 1.5×, and 2×;
-- the runnable example build against the pinned Alicorn and AccessKit collections.
+- the runnable example build against this Alicorn revision and its AccessKit setup.
 
 ```powershell
-odin test data_grid -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test kit/data_grid -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
 ./out/data_grid_example.exe --smoke
 ```
 
-There is no `testui` data-grid pattern at the pinned revision; explicit drive assertions are used.
+There is no `testui` data-grid pattern in this Alicorn revision; explicit drive assertions are used.
 
 ## API reference
 
 | Declaration | Notes |
 | --- | --- |
-| `Alignment`, `Sort_State`, `Column`, `Cell`, `Row` | Aliases of `alikit:table_core` shapes. |
+| `Alignment`, `Sort_State`, `Column`, `Cell`, `Row` | Aliases of `alicorn:kit/table_core` shapes. |
 | `Selection` | Selected `row_key` and `column_key`. |
 | `Options` | Accessible/empty labels, header visibility, row header, geometry, text sizes. |
 | `Recipe` / `Style` | Optional namespaced surface roles and visual geometry. |
@@ -185,10 +185,10 @@ There is no `testui` data-grid pattern at the pinned revision; explicit drive as
 
 ## Source map
 
-- [Package](https://github.com/samanshaiza004/alicorn-kit/blob/main/data_grid/data_grid.odin)
-- [Shared presentation](https://github.com/samanshaiza004/alicorn-kit/blob/main/table_core/table_core.odin)
-- [Tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/data_grid/data_grid_test.odin)
-- [Example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/data_grid/main.odin)
-- [Quick Start](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/data_grid_quick_start/main.odin)
-- [Theme JSON](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/data_grid/theme.json)
-- [Guide](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/data-grid.md)
+- [Package](https://github.com/Carnival-Science/Alicorn/blob/master/kit/data_grid/data_grid.odin)
+- [Shared presentation](https://github.com/Carnival-Science/Alicorn/blob/master/kit/table_core/table_core.odin)
+- [Tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/data_grid/data_grid_test.odin)
+- [Example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/data_grid/main.odin)
+- [Quick Start](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/data_grid_quick_start/main.odin)
+- [Theme JSON](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/data_grid/theme.json)
+- [Guide](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/data-grid.md)

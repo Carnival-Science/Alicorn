@@ -1,3 +1,4 @@
+#+build !js
 package command_palette
 
 // Public result-part tests for the command-palette package. The fixture owns
@@ -9,8 +10,8 @@ import "core:testing"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
 import ui "alicorn:ui"
-import palette "alikit:palette_model"
-import parts "alikit:palette_parts"
+import palette "alicorn:kit/palette_model"
+import parts "alicorn:kit/palette_parts"
 
 PARTS_ITEMS: [3]palette.Item = {
 	{id=palette.Item_ID(1), title="Open file", description="Browse the workspace"},

@@ -1,8 +1,7 @@
 # Changelog
 
-All notable Alicorn releases are recorded here. The project release notes are
-consolidated in this file; vendored components retain their own upstream
-changelogs.
+All notable Alicorn and included AliKit changes are recorded here. The Kit
+source retains its project history and attribution.
 
 ## [Unreleased]
 
@@ -10,6 +9,10 @@ A deliberate source break for applications. Read the
 [v0.3.0 upgrade notes](docs/migrations/v0.3.0.md).
 
 ### Changed
+- **AliKit ships with Alicorn.** Import a component as `alicorn:kit/<package>`
+  and use the single `alicorn` collection. Applications no longer need a
+  separate AliKit checkout, revision pin, or bootstrap command. See the
+  [consolidation guide](docs/migrations/kit-consolidation.md).
 - **One program value.** Callbacks, overlays, bindings, menus and window chrome
   move from `ui.run` parameters into `ui.Program(T)`, which also drives
   `ui/webgpu.run`, the browser `run`, `ui.open_window` and `testui.open`.

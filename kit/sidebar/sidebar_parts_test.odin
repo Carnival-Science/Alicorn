@@ -1,3 +1,4 @@
+#+build !js
 package sidebar
 
 // Parts-level public-surface tests. These fixtures call rail_begin,

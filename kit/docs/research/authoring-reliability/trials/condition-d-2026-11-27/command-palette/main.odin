@@ -2,7 +2,7 @@ package main
 
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import palette "alikit:command_palette"
+import palette "alicorn:kit/command_palette"
 
 App :: struct {
 	palette_state: palette.State,

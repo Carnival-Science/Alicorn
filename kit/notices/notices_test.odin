@@ -1,3 +1,4 @@
+#+build !js
 package notices
 
 import "core:testing"

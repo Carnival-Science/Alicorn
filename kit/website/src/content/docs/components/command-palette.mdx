@@ -6,7 +6,7 @@ description: A native modal command palette with caller-owned items, stable IDs,
 import ReferencePreview from '../../../components/ReferencePreview.astro';
 
 <div class="lede">
-<code>alikit:command_palette</code> provides a themed modal palette for searching and activating a
+<code>alicorn:kit/command_palette</code> provides a themed modal palette for searching and activating a
 caller-owned action list. The application owns command discovery, stable IDs, ranking policy, and
 dispatch; AliKit owns the palette interaction, presentation, and focus restoration. The component
 re-exports `Item`, `Item_ID`, and `Match`, so consumers can use its public input and result APIs
@@ -15,9 +15,9 @@ without importing model types. Import `palette_model` only when using its indepe
 
 ## Examples
 
-Start with the [minimal Quick Start](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/command_palette_quick_start/main.odin): it uses the stock palette with two caller-owned actions and needs only `alicorn:ui` and `alikit:command_palette`.
+Start with the [minimal Quick Start](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/command_palette_quick_start/main.odin): it uses the stock palette with two caller-owned actions and needs only `alicorn:ui` and `alicorn:kit/command_palette`.
 
-The separate [reference application](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/command_palette/main.odin) runs with `--reference` to show the full Northstar workspace scene and prefill its query with `export`. Its visual target is the authored [Command Palette SVG](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/research/authoring-reliability/references/command-palette.svg); this page does not embed desktop application screenshots.
+The separate [reference application](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/command_palette/main.odin) runs with `--reference` to show the full Northstar workspace scene and prefill its query with `export`. Its visual target is the authored [Command Palette SVG](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/research/authoring-reliability/references/command-palette.svg); this page does not embed desktop application screenshots.
 
 The reference test checks the modal's 660 × 576 logical bounds at 1280 × 800, 960 × 720, and 760 × 640, plus query/result visibility, containment, filtering, selection semantics, activation, and focus restoration. TestUI observes retained text and geometry, not GPU pixels. Native pixel matching and DPI captures remain unverified.
 
@@ -26,7 +26,7 @@ The reference test checks the modal's 660 × 576 logical bounds at 1280 × 800, 
   target="command-palette"
   alt="Command palette over a dark workspace, with a query field, three action rows, and keyboard hints."
   description="Authored layout target for the runnable reference app; it is not a screenshot of Alicorn output."
-  href="https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/command_palette/main.odin"
+  href="https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/command_palette/main.odin"
 />
 
 ## Responsibility split
@@ -39,7 +39,7 @@ The reference test checks the modal's 660 × 576 logical bounds at 1280 × 800, 
 
 The compact `build` path owns its overlay and default row drawing. The reference scene composes the public query and result-list parts so it can add per-item icons and keyboard shortcuts. `Item` has no icon or shortcut fields, and `build` does not currently accept a custom-row callback, so the example maps each stable item ID to those presentation values.
 
-That custom shell imports `alicorn:runtime` for `modal_overlay_begin/end` and `semantic_describe_as`. Those public operations are not re-exported by `alicorn:ui`; the minimal `build` example below needs only `alicorn:ui` and `alikit:command_palette`.
+That custom shell imports `alicorn:runtime` for `modal_overlay_begin/end` and `semantic_describe_as`. Those public operations are not re-exported by `alicorn:ui`; the minimal `build` example below needs only `alicorn:ui` and `alicorn:kit/command_palette`.
 
 Use the palette for command access. Do not use it as a general dialog, a file picker, or a router:
 those are application or other-component concerns.
@@ -48,16 +48,16 @@ those are application or other-component concerns.
 
 Production source closure: `command_palette/command_palette.odin`,
 `palette_model/model.odin`, `palette_parts/parts.odin`. The complete recipe is in
-[`components.json`](https://github.com/samanshaiza004/alicorn-kit/blob/main/components.json);
-place copied files in sibling packages and apply its `importRewrites`. No AliKit
-collection is required; native builds still use Alicorn’s pinned AccessKit compiler
-arguments. Tests and examples remain in AliKit. The import snippet below shows ordinary
-collection-based package use.
+[`components.json`](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json);
+place copied files in sibling packages and apply its `importRewrites`. Copied
+packages use local siblings; applications still use the `alicorn` collection
+for UI and runtime imports. Native builds use Alicorn’s AccessKit compiler
+arguments. Tests and examples are included in this repository under `kit/`.
 
 
 ```odin
 import ui "alicorn:ui"
-import palette "alikit:command_palette"
+import palette "alicorn:kit/command_palette"
 
 SAMPLE_ITEMS :: [2]palette.Item{
 	{id=palette.Item_ID(1), title="Open File", description="Browse the workspace"},
@@ -128,7 +128,7 @@ cannot grow, the old buffer remains valid and the modal shows
 | Empty | `empty` | Configurable empty message. |
 | Footer | stable footer key | Footer label text. |
 
-`build` is now a shell over the same public parts as `alikit:palette_parts`:
+`build` is now a shell over the same public parts as `alicorn:kit/palette_parts`:
 `input`, `list_begin`, `item_begin`, `item_end`, `empty`, `group_begin`, and
 `list_end`. The application can own its own modal/shell and still use those
 parts, or call `build` for the complete modal. Three examples cover the paths:
@@ -202,7 +202,7 @@ default result title has visible shaped text after `row_surface` fills its
 Button owner.
 
 ```powershell
-odin test command_palette -collection:alicorn=<alicorn> -collection:alikit=.
+odin test kit/command_palette -collection:alicorn=<alicorn>
 ./out/command_palette_example.exe --smoke
 ```
 
@@ -245,15 +245,15 @@ frame.
 
 ## Source map
 
-- [Package](https://github.com/samanshaiza004/alicorn-kit/blob/main/command_palette/command_palette.odin)
-- [Tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/command_palette/command_palette_test.odin)
-- [Parts tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/command_palette/command_palette_parts_test.odin)
-- [Reference output test](https://github.com/samanshaiza004/alicorn-kit/blob/main/command_palette/visual_output_test.odin)
-- [Example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/command_palette/main.odin)
-- [Quick Start](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/command_palette_quick_start/main.odin)
-- [Parts example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/command_palette_parts/main.odin)
-- [Composition example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/command_palette_composition/main.odin)
-- [Guide](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/command-palette.md)
-- [Palette model](https://github.com/samanshaiza004/alicorn-kit/blob/main/palette_model/model.odin)
-- [Palette parts](https://github.com/samanshaiza004/alicorn-kit/blob/main/palette_parts/parts.odin)
-- [Authoring-reliability results](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/research/authoring-reliability/results/command-palette.md)
+- [Package](https://github.com/Carnival-Science/Alicorn/blob/master/kit/command_palette/command_palette.odin)
+- [Tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/command_palette/command_palette_test.odin)
+- [Parts tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/command_palette/command_palette_parts_test.odin)
+- [Reference output test](https://github.com/Carnival-Science/Alicorn/blob/master/kit/command_palette/visual_output_test.odin)
+- [Example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/command_palette/main.odin)
+- [Quick Start](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/command_palette_quick_start/main.odin)
+- [Parts example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/command_palette_parts/main.odin)
+- [Composition example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/command_palette_composition/main.odin)
+- [Guide](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/command-palette.md)
+- [Palette model](https://github.com/Carnival-Science/Alicorn/blob/master/kit/palette_model/model.odin)
+- [Palette parts](https://github.com/Carnival-Science/Alicorn/blob/master/kit/palette_parts/parts.odin)
+- [Authoring-reliability results](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/research/authoring-reliability/results/command-palette.md)

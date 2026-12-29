@@ -1,3 +1,4 @@
+#+build !js
 package table
 
 import "core:testing"

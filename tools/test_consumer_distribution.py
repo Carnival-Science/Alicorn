@@ -27,6 +27,19 @@ class ConsumerSelectionTests(unittest.TestCase):
             "runtime/runtime.odin",
             "testui/testui.odin",
             "emoji/emoji.odin",
+            "kit/LICENSE",
+            "kit/README.md",
+            "kit/components.json",
+            "kit/command_palette/command_palette.odin",
+            "kit/command_palette/command_palette_test.odin",
+            "kit/selection/selection.odin",
+            "kit/selection/selection_test.odin",
+            "kit/docs/components.md",
+            "kit/examples/command_palette/main.odin",
+            "kit/examples/command_palette_quick_start/main.odin",
+            "kit/tests/external_consumer/path1_packages/main.odin",
+            "tools/test_kit_archive.py",
+            "tools/verify_consumer_archive.py",
             "renderer/webgpu/solid.odin",
             "host/web/application.odin",
             "ui/run_webgpu_browser.odin",
@@ -120,6 +133,13 @@ class ConsumerSelectionTests(unittest.TestCase):
             "native/macos_titlebar_fixture_entry/main.odin",
             "runtime/layout_test.odin",
             "testui/testui_test.odin",
+            "kit/AGENTS.md",
+            "kit/dependencies.lock.json",
+            "kit/benchmarks/data_grid/main.odin",
+            "kit/docs/research/issue-003-parts-pilot.md",
+            "kit/website/package.json",
+            "kit/tools/validate_external_consumer.ps1",
+            "kit/tests/external_consumer/path2_copy/main.odin",
             "third_party/Runa/tools/ucd/LineBreakTest.txt",
             "third_party/Runa/tools/generate_tables.py",
             "third_party/Runa/CONTRIBUTING.md",
@@ -139,13 +159,38 @@ class ConsumerSelectionTests(unittest.TestCase):
         included = [path for path in tracked if distribution.include_consumer_path(path)]
         packages = {posixpath.dirname(path) for path in included}
         missing = []
+        stale_imports = []
         for path in included:
             source = (root / path).read_text(encoding="utf-8")
-            for target in re.findall(r'^import\s+(?:\w+\s+)?"(\.[^":]*)"', source, re.MULTILINE):
-                package = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
-                if package not in packages:
-                    missing.append(f"{path} imports {package}")
+            for target in re.findall(r'^import\s+(?:\w+\s+)?"([^"]+)"', source, re.MULTILINE):
+                if target.startswith("alikit:"):
+                    stale_imports.append(f"{path} imports {target}")
+                elif target.startswith("alicorn:"):
+                    package = target.removeprefix("alicorn:")
+                    if package not in packages:
+                        missing.append(f"{path} imports {package}")
+                elif target.startswith("."):
+                    package = posixpath.normpath(posixpath.join(posixpath.dirname(path), target))
+                    if package not in packages:
+                        missing.append(f"{path} imports {package}")
         self.assertEqual(missing, [])
+        self.assertEqual(stale_imports, [])
+
+    def test_base_runtime_has_no_kit_imports(self) -> None:
+        root = pathlib.Path(__file__).resolve().parents[1]
+        tracked = subprocess.run(
+            ["git", "-C", str(root), "ls-files", "*.odin"],
+            check=True, capture_output=True, text=True,
+        ).stdout.splitlines()
+        core_roots = ("runtime/", "ui/", "host/", "native/", "renderer/")
+        offenders = []
+        for path in tracked:
+            if not path.startswith(core_roots) or not distribution.include_consumer_path(path):
+                continue
+            source = (root / path).read_text(encoding="utf-8")
+            if re.search(r'^import\s+(?:\w+\s+)?"alicorn:kit/', source, re.MULTILINE):
+                offenders.append(path)
+        self.assertEqual(offenders, [])
 
     def test_consumer_markdown_keeps_included_links_local_and_pins_omitted_links(self) -> None:
         revision = "a" * 40
@@ -196,6 +241,9 @@ class ConsumerSelectionTests(unittest.TestCase):
             root / "examples/12_custom_segmented_control",
             root / "examples/18_composable_select_parts",
             root / "testui",
+            root / "kit/docs",
+            root / "kit/examples",
+            root / "kit/command_palette",
         ):
             tracked.update(str(path.relative_to(root)) for path in directory.rglob("*") if path.is_file())
         included = {path for path in tracked if distribution.include_consumer_path(path)}
@@ -271,6 +319,15 @@ class ConsumerSelectionTests(unittest.TestCase):
                 "runtime",
                 "testui",
                 "examples/12_custom_segmented_control",
+                "kit/command_palette",
+                "kit/docs",
+                "kit/examples/command_palette",
+                "kit/website",
+                "kit/docs/research",
+                "kit/benchmarks",
+                "kit/tools",
+                "kit/tests/external_consumer/path1_packages",
+                "kit/tests/external_consumer/path2_copy",
             ):
                 (root / directory).mkdir(parents=True, exist_ok=True)
             (root / "LICENSE").write_bytes(b"license\n")
@@ -287,6 +344,26 @@ class ConsumerSelectionTests(unittest.TestCase):
             (root / "examples/12_custom_segmented_control/README.md").write_bytes(b"complete example\n")
             (root / "examples/12_custom_segmented_control/main.odin").write_bytes(b"package main\n")
             (root / "examples/12_custom_segmented_control/reorder_test.odin").write_bytes(b"package main\n")
+            (root / "kit/LICENSE").write_bytes(b"kit license\n")
+            (root / "kit/README.md").write_bytes(b"Kit is optional.\n")
+            (root / "kit/components.json").write_bytes(b"{}\n")
+            (root / "kit/command_palette/command_palette.odin").write_text("package command_palette\n", encoding="utf-8")
+            (root / "kit/command_palette/command_palette_test.odin").write_text("package command_palette\n", encoding="utf-8")
+            (root / "kit/docs/components.md").write_text("# Components\n", encoding="utf-8")
+            (root / "kit/examples/command_palette/main.odin").write_text(
+                'package main\nimport palette "alicorn:kit/command_palette"\n', encoding="utf-8"
+            )
+            (root / "kit/examples/command_palette/theme.json").write_text("{}\n", encoding="utf-8")
+            (root / "kit/tests/external_consumer/path1_packages/main.odin").write_text(
+                'package main\nimport palette "alicorn:kit/command_palette"\n', encoding="utf-8"
+            )
+            (root / "kit/tests/external_consumer/path2_copy/main.odin").write_text(
+                'package main\nimport command_palette "./vendor/command_palette"\n', encoding="utf-8"
+            )
+            (root / "kit/website/index.md").write_text("website\n", encoding="utf-8")
+            (root / "kit/docs/research/report.md").write_text("research\n", encoding="utf-8")
+            (root / "kit/benchmarks/sample.odin").write_text("package main\n", encoding="utf-8")
+            (root / "kit/tools/validate_external_consumer.ps1").write_text("maintainer tool\n", encoding="utf-8")
 
             subprocess.run(["git", "init", "--quiet", str(root)], check=True)
             subprocess.run(["git", "-C", str(root), "config", "user.email", "test@example.invalid"], check=True)
@@ -315,7 +392,17 @@ class ConsumerSelectionTests(unittest.TestCase):
                 self.assertIn("alicorn/.agents/skills/alicorn-odin-ui/SKILL.md", names)
                 self.assertIn("alicorn/docs/component-authoring.md", names)
                 self.assertIn("alicorn/examples/12_custom_segmented_control/reorder_test.odin", names)
+                self.assertIn("alicorn/kit/command_palette/command_palette.odin", names)
+                self.assertIn("alicorn/kit/command_palette/command_palette_test.odin", names)
+                self.assertIn("alicorn/kit/components.json", names)
+                self.assertIn("alicorn/kit/examples/command_palette/main.odin", names)
+                self.assertIn("alicorn/kit/tests/external_consumer/path1_packages/main.odin", names)
                 self.assertNotIn("alicorn/runtime/value_test.odin", names)
+                self.assertNotIn("alicorn/kit/website/index.md", names)
+                self.assertNotIn("alicorn/kit/docs/research/report.md", names)
+                self.assertNotIn("alicorn/kit/benchmarks/sample.odin", names)
+                self.assertNotIn("alicorn/kit/tools/validate_external_consumer.ps1", names)
+                self.assertNotIn("alicorn/kit/tests/external_consumer/path2_copy/main.odin", names)
                 manifest_stream = archive.extractfile("alicorn/CONSUMER-DISTRIBUTION.json")
                 self.assertIsNotNone(manifest_stream)
                 manifest = json.load(manifest_stream)
@@ -334,6 +421,14 @@ class ConsumerSelectionTests(unittest.TestCase):
             self.assertEqual(authoring["componentGuide"], "docs/component-authoring.md")
             self.assertEqual(authoring["directories"], ["examples/12_custom_segmented_control"])
             self.assertEqual(authoring["testFiles"], ["examples/12_custom_segmented_control/reorder_test.odin"])
+            kit = manifest["selection"]["optionalPackages"]["kit"]
+            self.assertEqual(kit["included"], True)
+            self.assertEqual(kit["applicationOptIn"], True)
+            self.assertEqual(kit["collection"], "alicorn")
+            self.assertEqual(kit["importPrefix"], "alicorn:kit/")
+            self.assertEqual(kit["packageDirectories"], ["kit/command_palette"])
+            self.assertEqual(kit["exampleDirectories"], ["kit/examples/command_palette"])
+            self.assertEqual(kit["testFiles"], ["kit/command_palette/command_palette_test.odin"])
             license_entry = next(item for item in manifest["files"] if item["path"] == "LICENSE")
             self.assertEqual(license_entry["sha256"], hashlib.sha256(b"license\n").hexdigest())
             self.assertEqual(set(archived_files), {item["path"] for item in manifest["files"]})
@@ -342,6 +437,19 @@ class ConsumerSelectionTests(unittest.TestCase):
                 with self.subTest(path=item["path"]):
                     self.assertEqual(len(data), item["bytes"])
                     self.assertEqual(hashlib.sha256(data).hexdigest(), item["sha256"])
+
+            extracted = pathlib.Path(temp) / "extracted"
+            extracted.mkdir()
+            with tarfile.open(first, "r:gz") as archive:
+                archive.extractall(extracted)
+            verifier = pathlib.Path(__file__).with_name("verify_consumer_archive.py")
+            subprocess.run(
+                [sys.executable, str(verifier), "--root", str(extracted / "alicorn")],
+                cwd=root,
+                check=True,
+                capture_output=True,
+                text=True,
+            )
 
 
 class PublicToolingTests(unittest.TestCase):

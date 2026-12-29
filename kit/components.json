@@ -1,27 +1,19 @@
 {
   "schema": 1,
-  "name": "AliKit component registry",
-  "description": "Machine-readable seed for the AliKit component catalog. Each entry identifies the package, its source and example files, ownership boundary, parts, contracts, and conformance entry points.",
-  "generatedBy": "codex/website-catalog",
-  "alicorn": {
-    "repository": "https://github.com/Carnival-Science/Alicorn.git",
-    "ref": "master",
-    "revision": "665b3d5b5a4bab4655fca2c9f131544d185720df"
-  },
-  "accesskit_binding": {
-    "repository": "https://github.com/samanshaiza004/odin-accesskit.git",
-    "revision": "119494c05d1867bede38ce43175fd14c7b157efc"
-  },
+  "name": "Alicorn Kit component registry",
+  "description": "Machine-readable catalog of Kit packages, their source and example files, ownership boundaries, parts, contracts, dependencies, and conformance entry points.",
+  "generatedBy": "codex/unified-kit-registry",
   "validation": {
+    "registry": "python3 ./tools/validate_registry.py",
     "native": "./tools/test.ps1 -Odin odin",
-    "externalConsumer": "./tools/validate_external_consumer.ps1 -Odin odin",
+    "externalConsumer": "python3 ./tools/validate_external_consumer.py --odin odin",
     "website": "cd website && npm ci && npm run build"
   },
   "components": [
     {
       "id": "command-palette",
       "name": "Command Palette",
-      "package": "alikit:command_palette",
+      "package": "alicorn:kit/command_palette",
       "kind": "component",
       "status": "stable",
       "purpose": "Search and navigate a caller-owned list of actions from a keyboard-friendly modal built from public result parts.",
@@ -35,8 +27,8 @@
       ],
       "example": "examples/command_palette/main.odin",
       "dependencies": [
-        "alikit:palette_model",
-        "alikit:palette_parts",
+        "alicorn:kit/palette_model",
+        "alicorn:kit/palette_parts",
         "alicorn:runtime",
         "alicorn:ui"
       ],
@@ -142,17 +134,17 @@
           "palette_parts/parts.odin"
         ],
         "importRewrites": {
-          "alikit:palette_model": "../palette_model",
-          "alikit:palette_parts": "../palette_parts"
+          "alicorn:kit/palette_model": "../palette_model",
+          "alicorn:kit/palette_parts": "../palette_parts"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       }
     },
     {
       "id": "tree-view",
       "name": "Tree View",
-      "package": "alikit:tree_view",
+      "package": "alicorn:kit/tree_view",
       "kind": "component",
       "status": "stable",
       "purpose": "Render and navigate an application-provided visible-row projection of a tree.",
@@ -167,7 +159,7 @@
       ],
       "example": "examples/tree_view/main.odin",
       "dependencies": [
-        "alikit:tree_model",
+        "alicorn:kit/tree_model",
         "alicorn:runtime",
         "alicorn:ui"
       ],
@@ -246,16 +238,16 @@
           "tree_model/model.odin"
         ],
         "importRewrites": {
-          "alikit:tree_model": "../tree_model"
+          "alicorn:kit/tree_model": "../tree_model"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       }
     },
     {
       "id": "icon-picker",
       "name": "Icon Picker",
-      "package": "alikit:icon_picker",
+      "package": "alicorn:kit/icon_picker",
       "kind": "copyable-composite",
       "status": "stable",
       "purpose": "A copyable icon chooser built from public search, grid, and choice parts with grid/list appearances.",
@@ -277,7 +269,7 @@
         ],
         "importRewrites": {},
         "collectionRequired": false,
-        "note": "This is a single-file component with no intra-AliKit imports. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       },
       "ownedState": "State (query buffer, filtered matches, active key)",
       "applicationOwns": [
@@ -374,7 +366,7 @@
     {
       "id": "palette-parts",
       "name": "Palette Parts",
-      "package": "alikit:palette_parts",
+      "package": "alicorn:kit/palette_parts",
       "kind": "copyable-parts",
       "status": "pilot",
       "purpose": "A copyable parts-based result list shared by command_palette and application-owned shells.",
@@ -388,7 +380,7 @@
       ],
       "example": "examples/palette_parts/main.odin",
       "dependencies": [
-        "alikit:palette_model",
+        "alicorn:kit/palette_model",
         "alicorn:runtime",
         "alicorn:ui"
       ],
@@ -398,10 +390,10 @@
           "palette_model/model.odin"
         ],
         "importRewrites": {
-          "alikit:palette_model": "../palette_model"
+          "alicorn:kit/palette_model": "../palette_model"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       },
       "ownedState": "State (selection, list owner, reveal/focus request)",
       "applicationOwns": [
@@ -486,7 +478,7 @@
     {
       "id": "radio-group",
       "name": "Radio Group",
-      "package": "alikit:radio_group",
+      "package": "alicorn:kit/radio_group",
       "kind": "component",
       "status": "stable",
       "purpose": "A controlled radio group with one Tab stop, roving arrows, and activation parity.",
@@ -504,10 +496,10 @@
         "examples/radio_group_composition/main.odin"
       ],
       "dependencies": [
-        "alikit:selection",
+        "alicorn:kit/selection",
         "alicorn:runtime",
         "alicorn:ui",
-        "alikit:theme_contract"
+        "alicorn:kit/theme_contract"
       ],
       "copy": {
         "sources": [
@@ -516,11 +508,11 @@
           "theme_contract/contract.odin"
         ],
         "importRewrites": {
-          "alikit:selection": "../selection",
-          "alikit:theme_contract": "../theme_contract"
+          "alicorn:kit/selection": "../selection",
+          "alicorn:kit/theme_contract": "../theme_contract"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       },
       "ownedState": "State (active roving value, focus request, pending proposal)",
       "applicationOwns": [
@@ -592,13 +584,13 @@
         "Default label is single-line with ellipsis",
         "Option values must be nonzero and unique",
         "Headless tests do not prove a physical screen-reader session",
-        "No Radio_Group testui pattern at the pinned revision"
+        "No Radio_Group testui pattern in this Alicorn revision"
       ]
     },
     {
       "id": "progress",
       "name": "Progress",
-      "package": "alikit:progress",
+      "package": "alicorn:kit/progress",
       "kind": "component",
       "status": "stable",
       "purpose": "Determinate and indeterminate progress with a published numeric range.",
@@ -618,7 +610,7 @@
       "dependencies": [
         "alicorn:runtime",
         "alicorn:ui",
-        "alikit:theme_contract"
+        "alicorn:kit/theme_contract"
       ],
       "ownedState": "State (diagnostic resolved fraction, phase, reduced-motion decision, geometry)",
       "applicationOwns": [
@@ -688,16 +680,16 @@
           "theme_contract/contract.odin"
         ],
         "importRewrites": {
-          "alikit:theme_contract": "../theme_contract"
+          "alicorn:kit/theme_contract": "../theme_contract"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       }
     },
     {
       "id": "segmented",
       "name": "Segmented Control",
-      "package": "alikit:segmented",
+      "package": "alicorn:kit/segmented",
       "kind": "component",
       "status": "stable",
       "purpose": "Single selection over equal-width segments with a moving indicator built on the shared selection behavior.",
@@ -710,10 +702,10 @@
       ],
       "example": "examples/segmented/main.odin",
       "dependencies": [
-        "alikit:selection",
+        "alicorn:kit/selection",
         "alicorn:runtime",
         "alicorn:ui",
-        "alikit:theme_contract"
+        "alicorn:kit/theme_contract"
       ],
       "ownedState": "State (active roving key/index, focus request, pending proposal, indicator diagnostics)",
       "applicationOwns": [
@@ -774,7 +766,7 @@
         "Equal-width segments only",
         "Small, caller-owned item slice; no virtualization",
         "The indicator animates only translation, not width",
-        "No testui segmented pattern at the pinned revision",
+        "No testui segmented pattern in this Alicorn revision",
         "Headless tests do not prove a physical screen-reader session"
       ],
       "copy": {
@@ -784,17 +776,17 @@
           "theme_contract/contract.odin"
         ],
         "importRewrites": {
-          "alikit:selection": "../selection",
-          "alikit:theme_contract": "../theme_contract"
+          "alicorn:kit/selection": "../selection",
+          "alicorn:kit/theme_contract": "../theme_contract"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       }
     },
     {
       "id": "notices",
       "name": "Notices",
-      "package": "alikit:notices",
+      "package": "alicorn:kit/notices",
       "kind": "component",
       "status": "stable",
       "purpose": "Runtime toast helpers plus copyable card and stack parts for inline banners.",
@@ -809,7 +801,7 @@
       "dependencies": [
         "alicorn:runtime",
         "alicorn:ui",
-        "alikit:theme_contract"
+        "alicorn:kit/theme_contract"
       ],
       "ownedState": "State per inline card (reveal/retire presentation)",
       "applicationOwns": [
@@ -875,16 +867,16 @@
           "theme_contract/contract.odin"
         ],
         "importRewrites": {
-          "alikit:theme_contract": "../theme_contract"
+          "alicorn:kit/theme_contract": "../theme_contract"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       }
     },
     {
       "id": "sidebar",
       "name": "Sidebar",
-      "package": "alikit:sidebar",
+      "package": "alicorn:kit/sidebar",
       "kind": "component",
       "status": "stable",
       "purpose": "A composable navigation rail with expanded/collapsed presentations and public rail/item parts.",
@@ -897,10 +889,10 @@
       ],
       "example": "examples/sidebar/main.odin",
       "dependencies": [
-        "alikit:selection",
+        "alicorn:kit/selection",
         "alicorn:runtime",
         "alicorn:ui",
-        "alikit:theme_contract"
+        "alicorn:kit/theme_contract"
       ],
       "ownedState": "State (active roving key, focus request, pending route proposal)",
       "applicationOwns": [
@@ -985,17 +977,17 @@
           "theme_contract/contract.odin"
         ],
         "importRewrites": {
-          "alikit:selection": "../selection",
-          "alikit:theme_contract": "../theme_contract"
+          "alicorn:kit/selection": "../selection",
+          "alicorn:kit/theme_contract": "../theme_contract"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       }
     },
     {
       "id": "table",
       "name": "Table",
-      "package": "alikit:table",
+      "package": "alicorn:kit/table",
       "kind": "component",
       "status": "stable",
       "purpose": "A static, non-spanned presentation table sharing column tracks, headers, and cell scaffolding with the data grid.",
@@ -1008,10 +1000,10 @@
       ],
       "example": "examples/table/main.odin",
       "dependencies": [
-        "alikit:table_core",
+        "alicorn:kit/table_core",
         "alicorn:runtime",
         "alicorn:ui",
-        "alikit:theme_contract"
+        "alicorn:kit/theme_contract"
       ],
       "ownedState": "State (active row/column coordinate, focus request, pending proposal)",
       "applicationOwns": [
@@ -1078,7 +1070,7 @@
         "Maximum 64 columns",
         "Built-in sorting/filtering/editing are not included",
         "Unrealized virtual rows do not export per-cell values",
-        "No table testui pattern at the pinned revision"
+        "No table testui pattern in this Alicorn revision"
       ],
       "copy": {
         "sources": [
@@ -1087,17 +1079,17 @@
           "theme_contract/contract.odin"
         ],
         "importRewrites": {
-          "alikit:table_core": "../table_core",
-          "alikit:theme_contract": "../theme_contract"
+          "alicorn:kit/table_core": "../table_core",
+          "alicorn:kit/theme_contract": "../theme_contract"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       }
     },
     {
       "id": "menu",
       "name": "Menu",
-      "package": "alikit:menu",
+      "package": "alicorn:kit/menu",
       "kind": "component",
       "status": "stable",
       "purpose": "An anchored dropdown built from trigger, popup, row, separator, and optional group parts with custom row rendering.",
@@ -1115,10 +1107,10 @@
         "examples/menu_composition/main.odin"
       ],
       "dependencies": [
-        "alikit:selection",
+        "alicorn:kit/selection",
         "alicorn:runtime",
         "alicorn:ui",
-        "alikit:theme_contract"
+        "alicorn:kit/theme_contract"
       ],
       "copy": {
         "sources": [
@@ -1127,11 +1119,11 @@
           "theme_contract/contract.odin"
         ],
         "importRewrites": {
-          "alikit:selection": "../selection",
-          "alikit:theme_contract": "../theme_contract"
+          "alicorn:kit/selection": "../selection",
+          "alicorn:kit/theme_contract": "../theme_contract"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       },
       "ownedState": "State (open/anchor/panel/scroll nodes, active roving identity, focus restoration, pending chosen key)",
       "applicationOwns": [
@@ -1163,7 +1155,7 @@
         "Menu group with Menu_Item children",
         "Checked/Disabled/Current states",
         "Select/Focus/Press when enabled",
-        "single-level ad-hoc groups; no Menu collection at the pinned revision"
+        "single-level ad-hoc groups; no Menu collection in this Alicorn revision"
       ],
       "themeRoles": {
         "panel_surface_role": "Surface",
@@ -1209,7 +1201,7 @@
       ],
       "limits": [
         "Single-level menus; submenus are application-composed from a second State",
-        "Menu collections remain rejected by Alicorn at the pinned revision; groups are ad-hoc nested Menu semantics",
+        "Menu collections remain rejected by Alicorn in this Alicorn revision; groups are ad-hoc nested Menu semantics",
         "Long menus scroll without a composite collection",
         "Headless tests do not prove a physical screen-reader menu session"
       ]
@@ -1217,7 +1209,7 @@
     {
       "id": "data-grid",
       "name": "Data Grid",
-      "package": "alikit:data_grid",
+      "package": "alicorn:kit/data_grid",
       "kind": "component",
       "status": "stable",
       "purpose": "An interactive dataset grid with one Tab stop, roving cell focus, selection publication, and sort proposals.",
@@ -1231,10 +1223,10 @@
       ],
       "example": "examples/data_grid/main.odin",
       "dependencies": [
-        "alikit:table_core",
+        "alicorn:kit/table_core",
         "alicorn:runtime",
         "alicorn:ui",
-        "alikit:theme_contract"
+        "alicorn:kit/theme_contract"
       ],
       "ownedState": "State (active row/column coordinate, focus/reveal requests, pending activation proposal)",
       "applicationOwns": [
@@ -1306,7 +1298,7 @@
         "Maximum 64 columns",
         "Built-in sorting/filtering/editing are not included",
         "Unrealized virtual rows do not export per-cell values",
-        "No data-grid testui pattern at the pinned revision"
+        "No data-grid testui pattern in this Alicorn revision"
       ],
       "copy": {
         "sources": [
@@ -1315,17 +1307,17 @@
           "theme_contract/contract.odin"
         ],
         "importRewrites": {
-          "alikit:table_core": "../table_core",
-          "alikit:theme_contract": "../theme_contract"
+          "alicorn:kit/table_core": "../table_core",
+          "alicorn:kit/theme_contract": "../theme_contract"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       }
     },
     {
       "id": "dialog",
       "name": "Dialog",
-      "package": "alikit:dialog",
+      "package": "alicorn:kit/dialog",
       "kind": "component",
       "status": "stable",
       "purpose": "Composable Dialog and Alert_Dialog parts with dismissal policy, initial focus, focus restoration, and nested overlay behavior.",
@@ -1340,7 +1332,7 @@
       "dependencies": [
         "alicorn:runtime",
         "alicorn:ui",
-        "alikit:theme_contract"
+        "alicorn:kit/theme_contract"
       ],
       "ownedState": "State (open state, opener identity, focus restoration, pending dismissal event)",
       "applicationOwns": [
@@ -1401,7 +1393,7 @@
         "alert_semantic_id"
       ],
       "limits": [
-        "Dialog panel uses a themed container because arbitrary-child surface fit-content is unavailable at the pinned Alicorn revision",
+        "Dialog panel uses a themed container because arbitrary-child surface fit-content is unavailable in this Alicorn revision",
         "The built-in action helper uses a fixed 32 px height",
         "Opening and closing are immediate; no motion contract is provided",
         "Headless tests do not prove native screen-reader announcements or platform modal behavior"
@@ -1412,16 +1404,16 @@
           "theme_contract/contract.odin"
         ],
         "importRewrites": {
-          "alikit:theme_contract": "../theme_contract"
+          "alicorn:kit/theme_contract": "../theme_contract"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       }
     },
     {
       "id": "scroll-area",
       "name": "Scroll Area",
-      "package": "alikit:scroll_area",
+      "package": "alicorn:kit/scroll_area",
       "kind": "component",
       "status": "stable",
       "purpose": "Bounded or intrinsic retained scrolling with keyboard navigation, Scroll_View semantics, and scrollbar part geometry.",
@@ -1436,7 +1428,7 @@
       "dependencies": [
         "alicorn:runtime",
         "alicorn:ui",
-        "alikit:theme_contract"
+        "alicorn:kit/theme_contract"
       ],
       "ownedState": "State (resolved extent and viewport, offsets, bar visibility, pending focus, interaction-scope lifetime)",
       "applicationOwns": [
@@ -1459,7 +1451,7 @@
       "accessibility": [
         "Scroll_View role with accessible name and description",
         "One focusable region by default",
-        "No platform screen-reader scrolling claim at the pinned revision"
+        "No platform screen-reader scrolling claim in this Alicorn revision"
       ],
       "themeRoles": {
         "frame_surface_role": "Optional namespaced extension role",
@@ -1490,7 +1482,7 @@
       "limits": [
         "Does not virtualize; use virtual_list_begin or Data Grid for large repeated data",
         "Horizontal keyboard scrolling is not provided",
-        "Scroll_View semantic scroll actions are unavailable at the pinned revision",
+        "Scroll_View semantic scroll actions are unavailable in this Alicorn revision",
         "Fit-content viewport sizing is component-computed because the pinned runtime does not resolve a Scroll_Region fit height inside a Column",
         "Scrollbar colors are theme-level rather than per-region overrides"
       ],
@@ -1500,10 +1492,10 @@
           "theme_contract/contract.odin"
         ],
         "importRewrites": {
-          "alikit:theme_contract": "../theme_contract"
+          "alicorn:kit/theme_contract": "../theme_contract"
         },
         "collectionRequired": false,
-        "note": "Copy all listed files into sibling packages and apply the declared import rewrites. No AliKit collection is needed."
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       }
     }
   ],
@@ -1511,7 +1503,7 @@
     {
       "id": "palette-model",
       "name": "Palette Model",
-      "package": "alikit:palette_model",
+      "package": "alicorn:kit/palette_model",
       "purpose": "UI-independent filtering and selection behavior for command lists.",
       "source": [
         "palette_model/model.odin"
@@ -1524,7 +1516,7 @@
     {
       "id": "tree-model",
       "name": "Tree Model",
-      "package": "alikit:tree_model",
+      "package": "alicorn:kit/tree_model",
       "purpose": "UI-independent tree validation, navigation, stable identity, and window reconciliation.",
       "source": [
         "tree_model/model.odin"
@@ -1537,7 +1529,7 @@
     {
       "id": "selection",
       "name": "Selection",
-      "package": "alikit:selection",
+      "package": "alicorn:kit/selection",
       "purpose": "Pure, allocation-free single-selection policy over a borrowed keyed item set: focus repair, disabled skipping, at-most-one publication, and Follow_Focus/Activate proposals.",
       "source": [
         "selection/selection.odin"
@@ -1550,7 +1542,7 @@
     {
       "id": "theme-contract",
       "name": "Theme Contract",
-      "package": "alikit:theme_contract",
+      "package": "alicorn:kit/theme_contract",
       "purpose": "Bounded setup-time validation for namespaced component theme roles.",
       "source": [
         "theme_contract/contract.odin"
@@ -1565,7 +1557,7 @@
     {
       "id": "table-core",
       "name": "Table Core",
-      "package": "alikit:table_core",
+      "package": "alicorn:kit/table_core",
       "purpose": "Shared presentation for table and data_grid: Column/Cell/Row/Alignment/Sort_State shapes, column tracks, header parts, cell semantic scaffolding, and surface fallback. Owns no focus, selection, or activation policy.",
       "source": [
         "table_core/table_core.odin"
@@ -1579,5 +1571,24 @@
         "alicorn:ui"
       ]
     }
-  ]
+  ],
+  "dependencyPolicy": {
+    "allowedAlicornImports": [
+      "alicorn:runtime",
+      "alicorn:ui"
+    ],
+    "pureBehaviorPackages": [
+      "alicorn:kit/palette_model",
+      "alicorn:kit/tree_model",
+      "alicorn:kit/selection"
+    ],
+    "forbiddenKitDependents": [
+      "ui",
+      "runtime",
+      "host",
+      "native",
+      "renderer",
+      "testui"
+    ]
+  }
 }

@@ -59,10 +59,10 @@ is an equality token, not an ordered clock or a replacement for the application'
 own content revision.
 
 Recipe inheritance, typed fragments, and explicit style contexts remain
-outside the theme contract. A private Button prototype and an external AliKit
-selection example test explicit typed contexts through ordinary Odin; neither
-adds an Alicorn runtime context scope. A distinct non-selection consumer and
-clear authoring benefit are still needed before extraction. See the
+outside the theme contract. A private Button prototype and the AliKit selection
+example in `kit/selection` test explicit typed contexts through ordinary Odin;
+neither adds an Alicorn runtime context scope. A distinct non-selection
+consumer and clear authoring benefit are still needed before extraction. See the
 [#245 composition record](research/issue-245-composable-styles.md) for the
 precedence model and public-API decision.
 
@@ -456,7 +456,6 @@ using Alicorn's built-in semantic roles need no theme registration; custom
 theme contracts can be checked once after registration.
 
 The Control Gallery demonstrates this flow. From the repository root, run
-`sh tools/bootstrap_alikit.sh` once, then
 `./tools/run_example.sh 08_control_gallery`,
 open **Motion & themes**, then switch between the Ember, Paper, and Hardware
 treatments registered in code (`treatments.odin`) or the runtime default.

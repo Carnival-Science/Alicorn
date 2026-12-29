@@ -36,7 +36,7 @@ on:
       - 'tools/webgpu_browser_smoke.js'
       - 'tools/webgpu_ui_input_smoke.js'
       - 'tools/webgpu_alikit_smoke.js'
-      - 'tools/bootstrap_alikit.sh'
+      - 'kit/**'
       - 'tools/test_web_text_editing.js'
       - 'tests/fixtures/web_text_editing/**'
       - 'tools/test_web_lifetime.js'
@@ -84,7 +84,7 @@ on:
       - 'tools/webgpu_browser_smoke.js'
       - 'tools/webgpu_ui_input_smoke.js'
       - 'tools/webgpu_alikit_smoke.js'
-      - 'tools/bootstrap_alikit.sh'
+      - 'kit/**'
       - 'tools/test_web_text_editing.js'
       - 'tests/fixtures/web_text_editing/**'
       - 'tools/test_web_lifetime.js'
@@ -115,9 +115,6 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
-
-      - name: Check out the locked AliKit component source
-        run: sh tools/bootstrap_alikit.sh
 
       - name: Install wasm linker, Vulkan software driver, and static-server runtime
         run: |

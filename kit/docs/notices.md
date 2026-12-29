@@ -1,6 +1,6 @@
 # Notices and Cards
 
-`alikit:notices` is a presentation layer over Alicorn's notice runtime. It adds
+`alicorn:kit/notices` is a presentation layer over Alicorn's notice runtime. It adds
 notice construction, action/deadline helpers, and copyable card/stack parts for
 inline banners or an application-owned snackbar region. Real toasts stay on
 Alicorn's built-in overlay, which owns stable-ID deduplication, bounded
@@ -23,14 +23,13 @@ they do not schedule expiry or store runtime actions.
 
 Production source closure: `notices/notices.odin`, `theme_contract/contract.odin`. The
 complete recipe is in [`components.json`](../components.json); place copied files in
-sibling packages and apply its `importRewrites`. No AliKit collection is required; native
-SDL_GPU builds still use the pinned AccessKit compiler arguments. Tests and examples
-remain in AliKit. The import snippet below shows ordinary collection-based package use.
+sibling packages and apply its `importRewrites`. The copied source uses local package imports instead of `alicorn:kit/...`.
+For native SDL_GPU builds, follow Alicorn’s [Getting Started guide](../../docs/getting-started.md). Tests and examples live under `kit/`. The import snippet below uses the ordinary Alicorn collection.
 
 
 ```odin
 import ui "alicorn:ui"
-import notices "alikit:notices"
+import notices "alicorn:kit/notices"
 
 // Between frames (for example from the Program's on_after_frame, where
 // rt := ui.runtime_of(window)), with the host clock:
@@ -102,7 +101,7 @@ uses `.Snap`. The card never owns a timer.
 - A retiring card disables its action buttons and is not a new focus target.
 - Not claimed: a custom card inside Alicorn's built-in toast overlay, live
   announcements from inline cards, or an application-defined queue policy. At
-  the pinned Alicorn revision the toast card is runtime-owned and there is no
+  the current Alicorn runtime the toast card is runtime-owned and there is no
   public live-region annotation for a custom surface; these are recorded as core
   gaps, not worked around.
 

@@ -1,6 +1,6 @@
 # Navigation Rail / Sidebar
 
-`alikit:sidebar` is a vertical, icon-led navigation rail with expanded and
+`alicorn:kit/sidebar` is a vertical, icon-led navigation rail with expanded and
 collapsed presentations. It publishes one `List_Box` with `List_Box_Option`
 routes, one Tab stop, roving Up/Down/Home/End focus, and one proposed route
 change on activation. Selection is application-owned; the router is not part of
@@ -19,16 +19,16 @@ hosts the rail beside a Segmented control in a settings shell.
 
 ## Installation
 
-For normal use, import the package through the AliKit collection:
+For normal use, import the package from the Alicorn collection:
 
 ```odin
 import ui "alicorn:ui"
-import sidebar "alikit:sidebar"
+import sidebar "alicorn:kit/sidebar"
 ```
 
 To copy and edit the source, use the complete source closure and import
 rewrites in [`components.json`](../components.json). It includes the shared
-`selection` and `theme_contract` packages. Tests and examples remain in AliKit.
+`selection` and `theme_contract` packages. Tests and examples live under `kit/`.
 
 No init or destroy is required. The component allocates nothing.
 
@@ -51,7 +51,7 @@ There are three supported authoring paths:
 `State` contains only ephemeral interaction state: the active roving identity, a
 focus request, and one pending proposal. Focus movement uses Alicorn's pure
 roving model; reconcile, disabled skipping, and the activation proposal use the
-shared `alikit:selection` model.
+shared `alicorn:kit/selection` model.
 
 The default wrapper draws this shape:
 
@@ -267,7 +267,7 @@ collapsed/expanded identity, reorder, and the theme contract.
 - the `.Roving_List` pattern passes with author-owned row visuals.
 
 ```powershell
-odin test sidebar -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test sidebar -define:ODIN_TEST_THREADS=1 -collection:alicorn=..
 ./out/sidebar_example.exe --smoke
 ./out/sidebar_parts_example.exe --smoke
 ./out/sidebar_composition_example.exe --smoke

@@ -1,7 +1,7 @@
 package main
 
 import ui "alicorn:ui"
-import dialog "alikit:dialog"
+import dialog "alicorn:kit/dialog"
 
 DELETE_DIALOG_KEY :: "reference-delete-dialog"
 ALERT_DIALOG_KEY :: "reference-alert-dialog"

@@ -1,6 +1,6 @@
 # Table
 
-`alikit:table` is a static, composable, non-spanned presentation table. It is
+`alicorn:kit/table` is a static, composable, non-spanned presentation table. It is
 for read-oriented data: intrinsic row heights, wrapped cell text, inline
 icon/detail formatting, alignment, headers, and optional fixed-row
 virtualization. It owns **no** managed cell focus, selection, roving
@@ -8,7 +8,7 @@ navigation, or activation. Use [Data Grid](data-grid.md) when the table is an
 interactive dataset.
 
 Both components use Alicorn's compound `Table` / `Table_Row` / `Table_Cell`
-roles. Alicorn's pinned `Semantic_Role` enum has no `Grid`/`Grid_Cell`; the
+roles. Alicorn’s current `Semantic_Role` enum has no `Grid`/`Grid_Cell`; the
 grid-role question is recorded for an Alicorn-side addition rather than
 invented here.
 
@@ -22,7 +22,7 @@ invented here.
 | Application | Columns, rows, stable keys, sorting/filtering, data lifetime, formatting, document navigation policy. |
 
 The component keeps no state and allocates nothing. It borrows `columns` and
-`rows` for the call. `alikit:table_core` is the shared presentation package also
+`rows` for the call. `alicorn:kit/table_core` is the shared presentation package also
 used by [Data Grid](data-grid.md); it owns no focus, selection, or activation
 policy.
 
@@ -31,14 +31,14 @@ policy.
 Production source closure: `table/table.odin`, `table_core/table_core.odin`,
 `theme_contract/contract.odin`. The complete recipe is in
 [`components.json`](../components.json); place copied files in sibling packages and apply
-its `importRewrites`. No AliKit collection is required; native SDL_GPU builds still use
-the pinned AccessKit compiler arguments. Tests and examples remain in AliKit. The import
+its `importRewrites`. The copied source uses local package imports instead of `alicorn:kit/...`.
+For native SDL_GPU builds, follow Alicorn’s [Getting Started guide](../../docs/getting-started.md). Tests and examples live under `kit/`. The import
 snippet below shows ordinary collection-based package use.
 
 
 ```odin
 import ui "alicorn:ui"
-import table "alikit:table"
+import table "alicorn:kit/table"
 
 table.table(
 	ctx,
@@ -74,7 +74,7 @@ registration.
 Column keys and row keys must be nonzero and unique within one table. A body
 row at application index `i` is logical position `i+1` when a header exists.
 `MAX_COLUMNS` is 64; spans are not implemented. `Column`, `Cell`, `Row`, and
-`Alignment` are aliases of `alikit:table_core` shapes. `Column` also carries the
+`Alignment` are aliases of `alicorn:kit/table_core` shapes. `Column` also carries the
 shared optional `sortable`/`sort` fields; Table ignores them.
 
 The component publishes no `Selected`, `Current`, or `Focus`-driven cell state.
@@ -115,7 +115,7 @@ queue and dispatches the event to the table instance:
 
 ```odin
 import alicorn "alicorn:runtime"
-import table "alikit:table"
+import table "alicorn:kit/table"
 
 for {
 	request, found := alicorn.semantic_request_pop(rt)
@@ -140,7 +140,7 @@ accepts it. Nonvirtualized tables need no reveal routing.
 - The table is one ordinary focusable container. There is **no** cell
   navigation, no roving focus, and no Tab stop per cell.
 - Arrow keys are not consumed by this component. Wrapping the table in
-  `alikit:scroll_area` gives the region its keyboard scrolling contract.
+  `alicorn:kit/scroll_area` gives the region its keyboard scrolling contract.
 - Header cells publish `Table_Column_Header`; the first body column publishes
   `Table_Row_Header` when `row_header` is set; other cells publish
   `Table_Cell` with text, detail description, and column position.
@@ -148,7 +148,7 @@ accepts it. Nonvirtualized tables need no reveal routing.
   and realized window.
 - Not claimed: sort controls, selection, activation, editing, spans, column
   resizing/reordering, or built-in filtering. Implement those with
-  `alikit:data_grid` or application policy.
+  `alicorn:kit/data_grid` or application policy.
 - Static text selection is not implemented. Alicorn exposes retained text
   selection for text owners; selecting arbitrary document table text would
   require an application-owned selection model, so it is recorded as a limit
@@ -166,7 +166,7 @@ accepts it. Nonvirtualized tables need no reveal routing.
 - optional fixed-row virtualization and wheel reveal of the last logical row;
 - an idle smoke path through `examples/table` on real SDL_GPU D3D12.
 
-There is no `testui` static-table pattern at the pinned revision. Explicit
+There is no `testui` static-table pattern in the current TestUI API. Explicit
 drive assertions cover the contract.
 
 ## Limits

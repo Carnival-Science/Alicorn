@@ -21,28 +21,22 @@ For a bounded startup/presentation check that exits after its smoke frame:
 
 ## Build and serve
 
-From the repository root, install the locked AliKit checkout once if needed:
+Build the bundled Kit example from the repository root.
 
 ```powershell
-.\tools\bootstrap_alikit.ps1
 .\examples\19_browser_alikit_showcase\build.ps1 -Odin C:\odin\odin.exe
 python -m http.server 8093 --directory examples\19_browser_alikit_showcase\out\web
 ```
 
 ```sh
-sh tools/bootstrap_alikit.sh
 sh examples/19_browser_alikit_showcase/build.sh
 python3 -m http.server 8093 --directory examples/19_browser_alikit_showcase/out/web
 ```
 
 Open `http://localhost:8093/` in a browser with WebGPU support. The page must
 be served from localhost or HTTPS. Building requires Odin's `js_wasm32` target
-and `wasm-ld`; it does not use Emscripten. `-AliKitRoot PATH` on PowerShell or
-`--alikit-root PATH` on the shell build selects an explicit AliKit checkout.
-The browser builder stages the locked AliKit package implementation files
-under `out/web/alikit-source`, omitting upstream `*_test.odin` files because
-the pinned tests import native-only `core:testing` and have no `js_wasm32`
-build constraint. Native example builds use the full locked checkout.
+and `wasm-ld`; it does not use Emscripten. The showcase imports the same Kit sources as the native gallery.
+
 
 ## Acceptance checks
 

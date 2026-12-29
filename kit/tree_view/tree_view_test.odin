@@ -1,10 +1,11 @@
+#+build !js
 package tree_view
 
 import "core:testing"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
 import ui "alicorn:ui"
-import model "alikit:tree_model"
+import model "alicorn:kit/tree_model"
 
 @(private)
 tree_view_test_items :: [3]Item{

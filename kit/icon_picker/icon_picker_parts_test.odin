@@ -1,3 +1,4 @@
+#+build !js
 package icon_picker
 
 // Parts-level public-surface tests. The fixture composes search, grid_begin,

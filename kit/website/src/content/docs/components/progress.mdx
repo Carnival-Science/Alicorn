@@ -6,7 +6,7 @@ description: Determinate and indeterminate progress with Progress semantics, a n
 import ReferencePreview from '../../../components/ReferencePreview.astro';
 
 <div class="lede">
-<code>alikit:progress</code> presents determinate or indeterminate work. A determinate bar
+<code>alicorn:kit/progress</code> presents determinate or indeterminate work. A determinate bar
 publishes role <code>Progress</code>, a visible percentage, and a numeric
 value/minimum/maximum. An indeterminate bar publishes no numeric value. The application owns the
 value, range, and indeterminate phase.
@@ -14,14 +14,14 @@ value, range, and indeterminate phase.
 
 ## Runnable example
 
-The [complete Odin example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/progress/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
+The [complete Odin example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/progress/main.odin) is a runnable consumer of this package. It shows the component in an application-owned interface.
 
 <ReferencePreview
   title="Progress reference target"
   target="progress"
   alt="Media delivery dashboard with a determinate export bar, circular upload progress, and processing stages."
   description="Authored use case for numeric, circular, and staged progress; it is not a capture of the runnable example."
-  href="https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/progress/main.odin"
+  href="https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/progress/main.odin"
 />
 
 ## Responsibility split
@@ -40,16 +40,16 @@ segment geometry.
 
 Production source closure: `progress/progress.odin`, `theme_contract/contract.odin`. The
 complete recipe is in
-[`components.json`](https://github.com/samanshaiza004/alicorn-kit/blob/main/components.json);
-place copied files in sibling packages and apply its `importRewrites`. No AliKit
-collection is required; native builds still use Alicorn’s pinned AccessKit compiler
-arguments. Tests and examples remain in AliKit. The import snippet below shows ordinary
-collection-based package use.
+[`components.json`](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json);
+place copied files in sibling packages and apply its `importRewrites`. Copied
+packages use local siblings; applications still use the `alicorn` collection
+for UI and runtime imports. Native builds use Alicorn’s AccessKit compiler
+arguments. Tests and examples are included in this repository under `kit/`.
 
 
 ```odin
 import ui "alicorn:ui"
-import progress "alikit:progress"
+import progress "alicorn:kit/progress"
 
 App :: struct {
 	upload: progress.State,
@@ -188,7 +188,7 @@ position carry the state.
 - the theme contract reporting configured and missing roles.
 
 ```powershell
-odin test progress -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test kit/progress -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
 ./out/progress_example.exe --smoke
 ```
 
@@ -232,11 +232,11 @@ contract; explicit semantic assertions are the appropriate conformance check.
 
 ## Source map
 
-- [Package](https://github.com/samanshaiza004/alicorn-kit/blob/main/progress/progress.odin)
-- [Default tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/progress/progress_test.odin)
-- [Parts tests](https://github.com/samanshaiza004/alicorn-kit/blob/main/progress/progress_parts_test.odin)
-- [Default example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/progress/main.odin)
-- [Parts example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/progress_parts/main.odin)
-- [Composition example](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/progress_composition/main.odin)
-- [Theme JSON](https://github.com/samanshaiza004/alicorn-kit/blob/main/examples/progress/theme.json)
-- [Guide](https://github.com/samanshaiza004/alicorn-kit/blob/main/docs/progress.md)
+- [Package](https://github.com/Carnival-Science/Alicorn/blob/master/kit/progress/progress.odin)
+- [Default tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/progress/progress_test.odin)
+- [Parts tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/progress/progress_parts_test.odin)
+- [Default example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/progress/main.odin)
+- [Parts example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/progress_parts/main.odin)
+- [Composition example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/progress_composition/main.odin)
+- [Theme JSON](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/progress/theme.json)
+- [Guide](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/progress.md)

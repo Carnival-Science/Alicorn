@@ -5,7 +5,7 @@ import "core:testing"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
 import testui "alicorn:testui"
-import dialog "alikit:dialog"
+import dialog "alicorn:kit/dialog"
 
 absf :: proc(value: f32) -> f32 { return -value if value < 0 else value }
 

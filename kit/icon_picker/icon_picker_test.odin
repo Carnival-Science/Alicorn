@@ -1,3 +1,4 @@
+#+build !js
 package icon_picker
 
 // External-package behavior tests: this package imports Alicorn's public

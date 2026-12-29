@@ -4,7 +4,7 @@ package main
 // accepts the stable-key activation; the stock composite owns its behavior.
 
 import ui "alicorn:ui"
-import picker "alikit:icon_picker"
+import picker "alicorn:kit/icon_picker"
 
 CHOICES := [8]picker.Choice{
 	{key=1, label="Home", icon=.Folder_Closed, detail="Workspace home"},

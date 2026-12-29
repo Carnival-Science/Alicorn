@@ -195,9 +195,13 @@ Install Git and the tools for your platform. The shell scripts use curl and unzi
   files for your session, `pkg-config`, and a C compiler. Native Linux
   acceptance is narrower than Windows and macOS.
 
-The default native renderer is SDL_GPU. WebGPU, emoji, and AliKit are optional.
-The first native build downloads the pinned AccessKit artifact and binding;
-subsequent builds use the verified local cache and can run offline.
+The default native renderer is SDL_GPU. WebGPU and emoji are optional. AliKit's
+source components ship under `kit/`; import a package such as
+`alicorn:kit/tree_view` when you need it. Kit packages use the same Alicorn
+collection and do not require a second checkout or collection. Browse the
+[component catalog](../kit/docs/components.md). The first native build
+downloads the pinned AccessKit artifact and binding; subsequent builds use the
+verified local cache and can run offline.
 
 ## Contributor setup
 

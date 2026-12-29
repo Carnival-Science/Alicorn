@@ -37,8 +37,8 @@ package sidebar
 import "core:math"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import sel "alikit:selection"
-import tc "alikit:theme_contract"
+import sel "alicorn:kit/selection"
+import tc "alicorn:kit/theme_contract"
 
 SIDEBAR_NAMESPACE :: u64(0x5349444542415201) // "SIDEBAR"
 MAX_INSTANCE_ID :: u64(0x3FFFFFFFFFFFFFFF)
@@ -541,8 +541,8 @@ rail_begin :: proc(
 	for {
 		queued, found := alicorn.interaction_event_next(ctx.runtime, root)
 		if !found { break }
-		if queued.kind == .Key && apply_key(state, items, resolved, queued.key) {
-			alicorn.invalidate_root(ctx.runtime, "sidebar keyboard navigation")
+		if queued.kind == .Key {
+			_ = apply_key(state, items, resolved, queued.key)
 		}
 	}
 	rail.visible = true

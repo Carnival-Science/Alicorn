@@ -1,3 +1,4 @@
+#+build !js
 package command_palette
 
 // GO/NO-GO measurement for AliKit issue 3. Run with:
@@ -6,7 +7,7 @@ package command_palette
 //
 // Both fixtures present the same 12 caller-owned items with the same
 // application-owned query, matching, ranking, and command dispatch. The stock
-// fixture uses alikit:command_palette (modal shell, runtime list interaction).
+// fixture uses alicorn:kit/command_palette (modal shell, runtime list interaction).
 // The parts fixture composes a text field with palette_parts.results. The
 // scripted turns are identical.
 
@@ -17,8 +18,8 @@ import "core:time"
 import alicorn "alicorn:runtime"
 import testui "alicorn:testui"
 import ui "alicorn:ui"
-import palette "alikit:palette_model"
-import parts "alikit:palette_parts"
+import palette "alicorn:kit/palette_model"
+import parts "alicorn:kit/palette_parts"
 
 PILOT_ITEM_COUNT :: 12
 

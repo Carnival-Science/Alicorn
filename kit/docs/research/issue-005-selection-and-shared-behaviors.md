@@ -8,7 +8,7 @@ AccessKit binding: `e290e5f55da9cfb5e5622e4a9e5be3b691a7b82b`
 
 ## Verdict
 
-- **GO: one shared single-selection model.** `alikit:selection` is a pure,
+- **GO: one shared single-selection model.** `alicorn:kit/selection` is a pure,
   allocation-free behavior package with two proven consumers: the refactored
   Radio Group and the new Segmented Control.
 - **NO-GO: a behavior framework.** The model is a small set of ordinary Odin
@@ -41,9 +41,9 @@ nothing globally and never reads runtime internals.
 | Concern | Owner | Contract |
 | --- | --- | --- |
 | Which index a navigation key proposes for **focus** | Alicorn `roving_propose` | Caller-owned index; wrap/disabled policy; no retained state. |
-| Whether the focused key is **selected** | `alikit:selection` | Focused key proposal under `Follow_Focus`; explicit activation proposal under `Activate`. |
-| Focus repair after set changes | `alikit:selection` | Active key, then selected key, then nearest enabled, then first enabled. |
-| At-most-one selected-key publication | `alikit:selection` | `published_key` returns one key or zero. |
+| Whether the focused key is **selected** | `alicorn:kit/selection` | Focused key proposal under `Follow_Focus`; explicit activation proposal under `Activate`. |
+| Focus repair after set changes | `alicorn:kit/selection` | Active key, then selected key, then nearest enabled, then first enabled. |
+| At-most-one selected-key publication | `alicorn:kit/selection` | `published_key` returns one key or zero. |
 | Widget state and proposal delivery | Component | Component `State`, one `Selection_Proposed` event. |
 
 Alicorn has no selection model at the pinned revision: the roving model is
@@ -70,13 +70,13 @@ duplicate implementation.
 ### Radio Group (refactor)
 
 Radio's selection proposal moved from private option loops to
-`alikit:selection`. The component still uses Alicorn roving for focus movement.
+`alicorn:kit/selection`. The component still uses Alicorn roving for focus movement.
 Existing default tests and the parts tests pass unchanged in behavior; the
 wrapper remains the same call shape. The docs record the split.
 
 ### Segmented Control (new)
 
-`alikit:segmented` is a complete equal-width single-selection control. It uses
+`alicorn:kit/segmented` is a complete equal-width single-selection control. It uses
 the same model for reconcile and proposal rules, publishes `Tab_List`/`Tab`
 semantics, and adds the moving indicator on top. It is the second, dissimilar
 consumer: radio publishes `Radio_Group`, segmented publishes `Tab_List`, and
@@ -89,7 +89,7 @@ segmented suite (5). Both native examples pass `--smoke`.
 
 | Candidate | Current consumers | Evidence | Decision |
 | --- | --- | --- | --- |
-| Single selection | Radio Group, Segmented | Two dissimilar consumers, same keyed policy; both green. | **GO: shipped** as `alikit:selection`. |
+| Single selection | Radio Group, Segmented | Two dissimilar consumers, same keyed policy; both green. | **GO: shipped** as `alicorn:kit/selection`. |
 | Grid navigation | Data Grid, Table, Icon Picker, Tree View | Consumers differ in 1D/2D stride, row bounds, tree expansion, virtual windows, and page/clamp policy. Alicorn roving already owns the pure focus proposal. | **NO-GO now.** A generic helper would need a navigation-shape parameter that each source already expresses locally. Revisit with a third userland grid consumer or a documented row-bounds/page-clamp gap in the roving model. |
 | Type-ahead | Menu, Sidebar (future), Select-like popups, Command Palette | No current component implements prefix type-ahead over its own items. The stock Alicorn Select owns its internal type-ahead; AliKit has no public consumer. | **NO-GO now.** Needs two AliKit consumers and a defined text-ownership/preemption contract. |
 | Search matching | Command Palette, Icon Picker, Palette Parts | Three consumers, but policies differ: ASCII substring, caller-filtered ranking, and application aliases/recency. | **NO-GO.** A shared matcher would either force one ranking policy or become a callback shell. Keep matching caller-owned; the existing `palette_model` is the narrow shared model where it already fits. |

@@ -3,7 +3,7 @@ package tree_view
 import "core:math"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import model "alikit:tree_model"
+import model "alicorn:kit/tree_model"
 
 Item_ID :: model.Item_ID
 Item :: model.Item

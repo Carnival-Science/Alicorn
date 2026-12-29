@@ -1,4 +1,4 @@
-param([string]$Odin, [string]$AliKitRoot)
+param([string]$Odin)
 
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\common.ps1"
@@ -8,7 +8,6 @@ $ExampleRoot = Join-Path $RepoRoot 'examples'
 $OutputRoot = Join-Path $RepoRoot 'out\examples'
 New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
 $AccessKit = Get-AlicornAccessKit
-$AliKit = Resolve-AliKitRoot -Requested $AliKitRoot -RepoRoot $RepoRoot
 
 Push-Location $RepoRoot
 try {
@@ -26,9 +25,7 @@ try {
 			# WGPU library.
 			$ExampleArguments += '-define:WGPU_SHARED=true'
 		}
-		if ($Example.Name -eq '08_control_gallery' -or $Example.Name -eq '19_browser_alikit_showcase') {
-			$ExampleArguments += "-collection:alikit=$AliKit"
-		}
+
 		& $Odin build (Join-Path 'examples' $Example.Name) "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) @ExampleArguments "-out:$Output"
 		if ($LASTEXITCODE -ne 0) { throw "Example build failed: $($Example.Name) (exit $LASTEXITCODE)" }
 		if ($UsesSharedWebGPU) {

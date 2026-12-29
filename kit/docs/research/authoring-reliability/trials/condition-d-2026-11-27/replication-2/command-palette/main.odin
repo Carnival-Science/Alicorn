@@ -3,9 +3,9 @@ package main
 import "core:mem"
 import alicorn "alicorn:runtime"
 import ui "alicorn:ui"
-import palette "alikit:command_palette"
-import model "alikit:palette_model"
-import parts "alikit:palette_parts"
+import palette "alicorn:kit/command_palette"
+import model "alicorn:kit/palette_model"
+import parts "alicorn:kit/palette_parts"
 
 App :: struct {
 	palette_state: palette.State,

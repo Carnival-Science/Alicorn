@@ -1,6 +1,6 @@
 # Progress Bar
 
-`alikit:progress` presents determinate or indeterminate work. A determinate bar
+`alicorn:kit/progress` presents determinate or indeterminate work. A determinate bar
 publishes role `Progress`, a visible percentage, and a numeric value/minimum/
 maximum. An indeterminate bar publishes no numeric value.
 
@@ -17,16 +17,16 @@ composition example hosts progress parts inside a modal export dialog.
 
 ## Installation
 
-For normal use, import the package through the AliKit collection:
+For normal use, import the package from the Alicorn collection:
 
 ```odin
 import ui "alicorn:ui"
-import progress "alikit:progress"
+import progress "alicorn:kit/progress"
 ```
 
 To copy and edit the source, use the complete source closure and import
 rewrites in [`components.json`](../components.json). It includes the shared
-`theme_contract` package. Tests and examples remain in the AliKit repository.
+`theme_contract` package. Tests and examples live under `kit/`.
 
 No init or destroy is required. The component allocates nothing.
 
@@ -70,7 +70,7 @@ end
 
 ```odin
 import ui "alicorn:ui"
-import progress "alikit:progress"
+import progress "alicorn:kit/progress"
 
 App :: struct {
 	upload: progress.State,
@@ -310,7 +310,7 @@ not rely on color alone: the value text and segment position carry the state.
 - an indeterminate custom appearance publishes no numeric value.
 
 ```powershell
-odin test progress -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn> -collection:alikit=.
+odin test progress -define:ODIN_TEST_THREADS=1 -collection:alicorn=..
 ./out/progress_example.exe --smoke
 ./out/progress_parts_example.exe --smoke
 ./out/progress_composition_example.exe --smoke

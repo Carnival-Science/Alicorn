@@ -24,11 +24,11 @@ drawing procedure on its complete wrapper. Both keep their existing focus,
 hit owners, semantic roles, controlled values, and shared selection policy.
 Target bounds follow the treatment's logical dimensions.
 
-From the AliKit root, use the AccessKit compiler arguments from the pinned
-Alicorn setup described in [the build instructions](../../README.md):
+From the Alicorn repository root, use the AccessKit compiler arguments from
+the native setup described in [Getting Started](../../../docs/getting-started.md):
 
 ```sh
-odin build examples/selection_styles -collection:alikit=. -collection:alicorn=/path/to/pinned/alicorn <AccessKit compiler arguments>
+odin build kit/examples/selection_styles -collection:alicorn=. <AccessKit compiler arguments>
 ```
 
 Pass `--hardware` or `--paper` to start with that treatment. The example

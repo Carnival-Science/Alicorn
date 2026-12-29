@@ -1,7 +1,7 @@
 package main
 
 import ui "alicorn:ui"
-import "alikit:dialog"
+import "alicorn:kit/dialog"
 
 App :: struct {
 	confirm: dialog.State,

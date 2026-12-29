@@ -100,8 +100,8 @@ No AliKit package reads private runtime fields. `command_palette` and
 ## Stock vs parts comparison (issue step 2)
 
 Path: the command palette result list. Baseline:
-`alikit:command_palette.build` with caller-owned matching
-(`Search_Mode.Caller_Filtered`). Candidate: `alikit:palette_parts.results`
+`alicorn:kit/command_palette.build` with caller-owned matching
+(`Search_Mode.Caller_Filtered`). Candidate: `alicorn:kit/palette_parts.results`
 composed with the fixture's query field and the same caller-owned matching,
 ranking, and command dispatch.
 
@@ -236,7 +236,7 @@ for run in 1 2 3 4; do /private/tmp/alikit-cp-pilot-tests; done
 
 ## Novel composite (issue step 3)
 
-`alikit:icon_picker` is the primary proof. It is 840 LOC of complete copyable
+`alicorn:kit/icon_picker` is the primary proof. It is 840 LOC of complete copyable
 source with 12 public procedures. It uses only public facilities:
 
 | Behavior | Public composition |

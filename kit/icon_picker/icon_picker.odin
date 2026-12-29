@@ -636,9 +636,7 @@ grid_begin :: proc(
 			queued, found := alicorn.interaction_event_next(ctx.runtime, scope_owner)
 			if !found { break }
 			if queued.kind == .Key {
-				if apply_navigation(choices, state, resolved, queued.key) {
-					alicorn.invalidate_root(ctx.runtime, "icon picker keyboard navigation")
-				}
+				_ = apply_navigation(choices, state, resolved, queued.key)
 			}
 		}
 	}
