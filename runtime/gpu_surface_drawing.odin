@@ -1,5 +1,6 @@
 package alicorn
 
+import "base:runtime"
 import "core:fmt"
 import "core:math"
 import "core:slice"
@@ -29,23 +30,26 @@ GPU_Surface_Filled_Triangle :: struct {
 }
 
 @(private)
-GPU_Surface_Drawing_Command_Kind :: enum u8 { Rectangle, Line, Circle, Waveform }
+GPU_Surface_Drawing_Command_Kind :: enum u32 { Rectangle, Line, Circle, Waveform }
 
 // GPU_Surface_Drawing_Position is at*size + logical.
 @(private)
 GPU_Surface_Drawing_Position :: struct { at, logical: GPU_Surface_Point }
 
+// Commands have no padding, so equal ones are equal bytes; see drawing_equal.
 @(private)
 GPU_Surface_Drawing_Command :: struct {
 	kind:        GPU_Surface_Drawing_Command_Kind,
-	clip:        int, // 1-based index into the drawing's clips, or 0
+	clip:        i32, // 1-based index into the drawing's clips, or 0
 	a, b:        GPU_Surface_Drawing_Position, // opposite corners, ends, or center and nothing
 	size:        f32,               // thickness or radius
 	range_start: f32,
 	range_span:  f32,
-	peak_count:  int,
+	peak_count:  i32,
 	color:       Color,
 }
+
+#assert(size_of(GPU_Surface_Drawing_Command) == 72)
 
 // A clip cuts what its outer clip already cut. Insets make the intersection
 // depend on the size, so it is taken after layout.
@@ -262,11 +266,9 @@ gpu_surface_drawing_transform_pop :: proc(ui: ^UI) {
 // drawing_record drops a command that cannot be drawn. Keeping one with a NaN in
 // it would make the drawing differ from itself on every description.
 @(private="file")
-drawing_record :: proc(ui: ^UI, command: GPU_Surface_Drawing_Command) -> bool {
-	r, ok := drawing_recorder(ui)
-	if !ok { return false }
+drawing_record :: proc(ui: ^UI, r: ^GPU_Surface_Drawing_Recorder, command: GPU_Surface_Drawing_Command) -> bool {
 	c := command
-	if len(r.open_clips) > 0 { c.clip = r.open_clips[len(r.open_clips)-1] }
+	if len(r.open_clips) > 0 { c.clip = i32(r.open_clips[len(r.open_clips)-1]) }
 	if !drawing_position_valid(c.a) || !drawing_position_valid(c.b) || !gpu_surface_geometry_scalar_valid(c.size) ||
 	   !gpu_surface_geometry_scalar_valid(c.range_start) || !gpu_surface_geometry_scalar_valid(c.range_span) ||
 	   !gpu_surface_geometry_color_valid(c.color) || (c.kind != .Rectangle && c.size <= 0) {
@@ -279,20 +281,20 @@ drawing_record :: proc(ui: ^UI, command: GPU_Surface_Drawing_Command) -> bool {
 
 gpu_surface_drawing_line :: proc(ui: ^UI, start, end: GPU_Surface_Point, thickness: f32, color: Color) {
 	if r, ok := drawing_recorder(ui); ok {
-		drawing_record(ui, {kind=.Line, a=drawing_place(r, start), b=drawing_place(r, end), size=thickness, color=color})
+		drawing_record(ui, r, {kind=.Line, a=drawing_place(r, start), b=drawing_place(r, end), size=thickness, color=color})
 	}
 }
 
 gpu_surface_drawing_rect :: proc(ui: ^UI, bounds: Rect, color: Color) {
 	if r, ok := drawing_recorder(ui); ok {
-		drawing_record(ui, {kind=.Rectangle, a=drawing_place(r, {bounds.x, bounds.y}),
+		drawing_record(ui, r, {kind=.Rectangle, a=drawing_place(r, {bounds.x, bounds.y}),
 			b=drawing_place(r, {bounds.x+bounds.w, bounds.y+bounds.h}), color=color})
 	}
 }
 
 gpu_surface_drawing_circle :: proc(ui: ^UI, center: GPU_Surface_Point, radius: f32, color: Color) {
 	if r, ok := drawing_recorder(ui); ok {
-		drawing_record(ui, {kind=.Circle, a=drawing_place(r, center), size=radius, color=color})
+		drawing_record(ui, r, {kind=.Circle, a=drawing_place(r, center), size=radius, color=color})
 	}
 }
 
@@ -304,10 +306,18 @@ gpu_surface_drawing_waveform :: proc(
 ) {
 	r, ok := drawing_recorder(ui)
 	if !ok || len(peaks) == 0 { return }
-	if drawing_record(ui, {
+	if drawing_record(ui, r, {
 		kind=.Waveform, a=drawing_place(r, {0, 0}), b=drawing_place(r, {1, 1}), size=thickness, color=color,
-		range_start=range_start, range_span=range_span, peak_count=len(peaks),
+		range_start=range_start, range_span=range_span, peak_count=i32(len(peaks)),
 	}) { append(&r.peaks, ..peaks) }
+}
+
+// drawing_equal compares bytes first: nearly every description repeats its
+// drawings. Different bytes can still be equal values, as 0 and -0 are.
+@(private="file")
+drawing_equal :: proc(a, b: []GPU_Surface_Drawing_Command) -> bool {
+	if len(a) != len(b) { return false }
+	return runtime.memory_compare(raw_data(a), raw_data(b), len(a)*size_of(GPU_Surface_Drawing_Command)) == 0 || slice.equal(a, b)
 }
 
 // gpu_surface_drawings_commit replaces retained drawings with the ones this
@@ -323,7 +333,7 @@ gpu_surface_drawings_commit :: proc(rt: ^Runtime) {
 		clips := r.clips[entry.first_clip:][:entry.clip_count]
 		peaks := r.peaks[entry.first_peak:][:entry.peak_count]
 		drawing, exists := rt.gpu_surface_drawings[entry.node]
-		if exists && slice.equal(drawing.commands[:], commands) && slice.equal(drawing.clips[:], clips) &&
+		if exists && drawing_equal(drawing.commands[:], commands) && slice.equal(drawing.clips[:], clips) &&
 		   slice.equal(drawing.peaks[:], peaks) { continue }
 		if exists && rt.stale_probe != nil { drawing_note_stale(rt, node, drawing, commands, clips, peaks) }
 		if !exists {
@@ -357,7 +367,7 @@ drawing_note_stale :: proc(
 		before, after := drawing.commands[i], commands[i]
 		old_peaks := drawing.peaks[old_peak:][:before.peak_count]
 		new_peaks := peaks[new_peak:][:after.peak_count]
-		if before != after || !drawing_clips_equal(drawing.clips[:], clips, before.clip, after.clip) {
+		if before != after || !drawing_clips_equal(drawing.clips[:], clips, int(before.clip), int(after.clip)) {
 			stale_probe_note_drawing(rt, node, i, drawing_describe(before, drawing.clips[:]), drawing_describe(after, clips))
 			return
 		}
@@ -367,8 +377,8 @@ drawing_note_stale :: proc(
 				fmt.tprintf("waveform peak %d = %v", j, peak), fmt.tprintf("waveform peak %d = %v", j, new_peaks[j]))
 			return
 		}
-		old_peak += before.peak_count
-		new_peak += after.peak_count
+		old_peak += int(before.peak_count)
+		new_peak += int(after.peak_count)
 	}
 	// Only a clip that cuts nothing differs.
 	if len(drawing.commands) == len(commands) { return }
@@ -403,7 +413,7 @@ drawing_describe :: proc(c: GPU_Surface_Drawing_Command, clips: []GPU_Surface_Dr
 		c.peak_count, c.range_start, c.range_span, at(c.a), at(c.b), c.size)
 	}
 	text = fmt.tprintf("%s color (%v, %v, %v, %v)", text, c.color.r, c.color.g, c.color.b, c.color.a)
-	for i := c.clip; i != 0; i = clips[i-1].outer {
+	for i := int(c.clip); i != 0; i = clips[i-1].outer {
 		text = fmt.tprintf("%s clip %s to %s", text, at(clips[i-1].a), at(clips[i-1].b))
 	}
 	return text
@@ -449,7 +459,7 @@ drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, 
 		a, z := drawing_resolve(c.a, w, h), drawing_resolve(c.b, w, h)
 		clipped := c.clip != 0
 		clip := Rect{0, 0, w, h}
-		for i := c.clip; i != 0; i = drawing.clips[i-1].outer {
+		for i := int(c.clip); i != 0; i = drawing.clips[i-1].outer {
 			clip = rect_intersection(clip, drawing_corners(
 				drawing_resolve(drawing.clips[i-1].a, w, h), drawing_resolve(drawing.clips[i-1].b, w, h)))
 		}
@@ -466,7 +476,7 @@ drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, 
 			drawing_build_circle(&b, a, c.size, c.color, clip, clipped)
 		case .Waveform:
 			drawing_build_waveform(&b, drawing.peaks[peak:][:c.peak_count], c, a, z, clip)
-			peak += c.peak_count
+			peak += int(c.peak_count)
 		}
 	}
 	if b.full {
