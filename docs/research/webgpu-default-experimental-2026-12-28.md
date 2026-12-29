@@ -61,11 +61,15 @@ matrix evidence are recorded separately in the validation records linked from
 
 | Check | Result |
 | --- | --- |
-| `tools/test.ps1` full foundation/native/WASM compile suite | PASS (runtime 802, native/sdl_gpu 195, ui 118, testui 229, gallery 24, host suites and WASM checks) |
-| `tools/validate_capture.ps1` | PASS; default WebGPU capture, SDL_GPU opt-out parity: 0 of 243,000 pixels differ |
-| `tools/test_sdl_gpu_without_wgpu_native.ps1 -BuildOnly` | PASS for explicit SDL_GPU override; negative control default WebGPU fails without shared wgpu-native |
-| `tools/build_examples.ps1` | PASS, all examples 01–22 compile through the default |
-| Example smoke/run through `ui.run` | 01, 02, 03 (`--smoke`), 04, 05, 06, 07, 08 (`--smoke`), 09, 11–14, 16 (`--smoke`), 18, 19 both, 20–22 PASS; 10/15/17/21 are GUI-only as before |
+| `tools/test.ps1` full foundation/native/WASM compile suite (integrated branch, 2026-12-29) | PASS; includes runtime, host suites, `ui`, `testui`, gallery, `native/sdl_gpu`, Kit suite, renderer WebGPU device-loss loop tests, build-contract and WASM/package checks |
+| `tools/validate_capture.ps1` | PASS; default WebGPU capture (9 tests), SDL_GPU opt-out parity (2 tests), 0 of 243,000 pixels differ |
+| `tools/test_sdl_gpu_without_wgpu_native.ps1` | PASS for explicit SDL_GPU override, including the SDL_GPU capture app build and capture with shared wgpu-native hidden; negative control default WebGPU fails without shared wgpu-native |
+| `tools/validate_webgpu_device_loss_loop.ps1 -Losses 10` | PASS; 10/10 simulated in-process device losses recovered, 10 release reports, 0 leaked handle counters |
+| `renderer\webgpu` device-loss tests (`test_webgpu_presenter_releases_every_handle_after_device_loss`, `test_webgpu_repeated_device_loss_releases_every_handle`) | PASS (2 tests) on D3D12 |
+| `host\sdl3` device-loss tests (including `test_sdl3_webgpu_run_tracks_loss_across_repeated_generations`) | PASS (27 tests) |
+| `kit/tools/test.ps1` and `kit/tools/validate_external_consumer.ps1` | PASS on the default WebGPU host; external package and source-copy consumer builds and smokes pass |
+| `tools/build_examples.ps1` | PASS, all examples 01-23 compile through the default; `15_host_owned_sdl_gpu` gets no unused renderer define |
+| Example smoke/run through `ui.run` | 01-09, 11-14, 16, 18, 19 both, 20-23 PASS with `--idle-validation-seconds=2`; 10/15/17 remain GUI-only (example 10 requires `--live-theme`, 15 owns its SDL_GPU loop, 17 is browser-only) |
 | `tools/package.ps1 examples/01_hello -SmokeTest` | PASS; package contains `SDL3.dll`, `wgpu_native.dll`, licenses, `VCRUNTIME140.dll` prerequisite |
 | `tools/build_native_release.ps1 -SDLLinkage Shared` | PASS, standard WebGPU package smoke passes |
 | `tools/build_native_release.ps1 -SDLLinkage Shared -Renderer SDL_GPU` | PASS; no `wgpu_native.dll` and no wgpu manifest |
@@ -231,11 +235,14 @@ not by an intentionally broken fixture.
     override it builds unchanged, its Go/type/bridge suites pass, and its
     native restart smoke passes on WebGPU D3D12 with
     `publication_rendered`, `wake_observed`, `ordered_shutdown` and
-    `session_restore` all true for both clean and recovery legs. The stale branch
+    "session_restore" all true for both clean and recovery legs. The stale branch
     and renderer note should be retired or rewritten, and Scratchpad's lock/pin
-    advanced to this branch.
+    advanced to this branch. Revalidated on 2026-12-29 against `origin/main`
+    `5438b83` and the integrated branch: build and all suites pass unchanged
+    except the pre-existing frontend failure in item 21; the candidate-root
+    override still works without edits.
 21. **Scratchpad frontend suite has one pre-existing failure (open, not caused
-    by the flip).** On the current branch 327 of 328 frontend tests pass;
+    by the flip).** On the integrated branch 329 of 330 frontend tests pass;
     `main.test_deleting_the_focused_workspace_row_moves_focus_to_its_folder`
     fails with `notes/one.md should be listed` and fails identically when the
     same test is compiled against base `4cc0fcd`. Scratchpad also requires the
@@ -284,8 +291,11 @@ not by an intentionally broken fixture.
     report surviving handles. Loop regression coverage was added in
     `renderer/webgpu/device_loss_test.odin`, `host/sdl3/device_loss_test.odin`,
     and `tools/validate_webgpu_device_loss_loop.ps1` (10/10 simulated losses
-    recovered, zero leaked counters). Alicorn cannot prevent the shipped or
-    patched library's own abort; the real repeated D3D12 loss gate waits on a
+    recovered, zero leaked counters). The shipped v29.0.1.1 library was also
+    rechecked locally on 2026-12-29: its first real D3D12 removal aborts in
+    `wgpuQueueSubmit` (`src/lib.rs:605:5`, "Parent device is lost") after a
+    `Destroyed` loss callback. Alicorn cannot prevent the shipped or patched
+    library's own abort; the real repeated D3D12 loss gate waits on a
     wgpu-native release containing #650.
 
 ## Reconciliation with master (2026-12-29)
@@ -321,16 +331,19 @@ branch checkout supplied as the candidate Alicorn source; consumer repositories
 were tested from temporary copies/archives so their dirty worktrees were not
 disturbed.
 
-- **Scratchpad** (`origin/main` `6c78d62`, lock `4cc0fcd`): build PASS with no
-  application source changes; `test` Go/type/bridge suites PASS and frontend
-  327/328 (one pre-existing failure reproduced on base `4cc0fcd`); session
-  restart smoke PASS on WebGPU D3D12 for clean and recovery legs. The older
-  local `codex/issue-211-webgpu-frontend` branch is stale and does not compile.
-- **AliKit** (`origin/main` `c73dd49`, lock Alicorn `665b3d5` / AccessKit
-  `119494c`): unmodified test harness fails at native example link
-  (`rust_eh_personality`); with the temporary test-harness change to pass
-  `WGPU_SHARED` and stage `wgpu_native.dll`, full suite and example builds PASS
-  and `icon_picker_copyable` runs on WebGPU D3D12 with exit 0.
+- **Scratchpad** (`origin/main` `5438b83`, lock Alicorn `4cc0fcd`): build PASS
+  unchanged against the integrated branch with the candidate-root override;
+  `go test` passes all Go packages and the Caliber bridge suite; the Odin type
+  check and bridge tests pass (13/13); the frontend suite runs 330 tests with
+  329 passing and reproduces the same pre-existing
+  `main.test_deleting_the_focused_workspace_row_moves_focus_to_its_folder`
+  failure (`notes/one.md should be listed`). No new integration failures.
+  The older local `codex/issue-211-webgpu-frontend` branch is stale and does
+  not compile against the Program API.
+- **AliKit / integrated Kit** (`c73dd49` sources in `kit/`): `kit/tools/test.ps1`
+  PASS with the updated shared-wgpu harness; `kit/tools/validate_external_consumer.ps1`
+  PASS for the package-import and source-copy consumers on WebGPU D3D12 (smoke
+  exit 0, idle true).
 - **Clean consumer distribution archive** (generated locally from branch
   `a0ceeb6`): `examples/01_hello` builds from an extracted archive with no
   `.git` or `.deps` cache, staging `SDL3.dll` and `wgpu_native.dll`, and

@@ -24,7 +24,10 @@ try {
 		Write-Host "Building example $($Example.Name)"
 		# 15_host_owned_sdl_gpu owns its SDL_GPU host directly and never selects
 		# ui.run's renderer, so it takes no Alicorn renderer define.
-		$ExampleArguments = @() if $Example.Name -eq '15_host_owned_sdl_gpu' else @($RendererArguments)
+		$ExampleArguments = @()
+		if ($Example.Name -ne '15_host_owned_sdl_gpu') {
+			$ExampleArguments = @($RendererArguments)
+		}
 		& $Odin build (Join-Path 'examples' $Example.Name) "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) @ExampleArguments "-out:$Output"
 		if ($LASTEXITCODE -ne 0) { throw "Example build failed: $($Example.Name) (exit $LASTEXITCODE)" }
 	}
