@@ -55,7 +55,7 @@ for package in $packages; do
 	name=$(printf '%s' "$package" | tr '/' '_')
 	echo "Testing Kit package $package"
 	alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
-		test "kit/$package" -define:ODIN_TEST_THREADS=1 \
+		test "kit/$package" -define:ODIN_TEST_THREADS=1 -define:WGPU_SHARED=true \
 		"-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/${name}_tests"
 done
 
@@ -64,5 +64,5 @@ for example in kit/examples/*; do
 	name=${example##*/}
 	echo "Building Kit example $name"
 	alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
-		build "$example" "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/${name}_example"
+		build "$example" "-collection:alicorn=$REPO_ROOT" "-define:WGPU_SHARED=true" "-out:$OUT_DIR/${name}_example"
 done
