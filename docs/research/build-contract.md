@@ -60,7 +60,7 @@ Measured by changing copies. None of these changes was pushed.
 | --- | ---: | ---: | --- |
 | Punks `build.sh` | 44 | 17 | Built, packaged, rebuilt offline. |
 | Punks `build.ps1` | 61 | 19 | Not run: no Windows machine. |
-| Scratchpad, code | 482 | 129 | Built on macOS; type-checks for all three. `package` not run. |
+| Scratchpad, code | 482 | 129 | Built on macOS, where its whole test command passes; type-checks for all three. `package` not run. |
 | Scratchpad, tests | 240 | 1 | Remaining tests pass. |
 | AliKit, two scripts | about 55 | about 16 | Counted, not changed. |
 
