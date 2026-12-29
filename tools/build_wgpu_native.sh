@@ -231,12 +231,14 @@ else
 		--patches "$patch650_name"
 fi
 
+memory_hints_value=false
+[ "$memory_hints" = 1 ] && memory_hints_value=true
 set -- "$python" "$root/tools/wgpu_native_package.py" \
 	--package "$output_dir" \
 	--upstream-repository "$upstream_repository" \
 	--upstream-tag "$upstream_tag" \
 	--upstream-commit "$upstream_commit" \
-	--memory-hints "$memory_hints" \
+	--memory-hints "$memory_hints_value" \
 	--target "$target" \
 	--rust-toolchain "$toolchain" \
 	--rustc-version "$rustc_version" \
