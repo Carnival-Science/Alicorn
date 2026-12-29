@@ -69,6 +69,9 @@ SDL3_WebGPU_Run_State :: struct {
 	failed: bool,
 	closing: bool,
 	device_lost: bool,
+	// Goes up before a device is released. Its loss callback carries the value it
+	// was requested with, so a late report cannot condemn the replacement.
+	device_generation: u64,
 	device_loss_reported: bool,
 	recovery_active: bool,
 	recovery_draining: bool,
@@ -209,6 +212,7 @@ sdl3_webgpu_run_request_device :: proc(state: ^SDL3_WebGPU_Run_State) {
 			mode = .AllowProcessEvents,
 			callback = sdl3_webgpu_run_device_lost_callback,
 			userdata1 = rawptr(state),
+			userdata2 = rawptr(uintptr(state.device_generation)),
 		},
 		uncapturedErrorCallbackInfo = {
 			callback = sdl3_webgpu_run_uncaptured_error_callback,
@@ -357,10 +361,10 @@ sdl3_webgpu_run_device_lost_callback :: proc "c" (
 	_device: ^wgpu.Device,
 	reason: wgpu.DeviceLostReason,
 	_message: wgpu.StringView,
-	userdata1, _userdata2: rawptr,
+	userdata1, userdata2: rawptr,
 ) {
 	state := cast(^SDL3_WebGPU_Run_State)userdata1
-	if state == nil || state.closing { return }
+	if state == nil || state.closing || u64(uintptr(userdata2)) != state.device_generation { return }
 	context = runtime.default_context()
 	sdl3_webgpu_run_test_trace_loss(reason, _message)
 	state.device_lost = true
@@ -693,6 +697,8 @@ sdl3_webgpu_run_destroy_windows :: proc(data: rawptr) {
 @(private)
 sdl3_webgpu_run_release_device_handles :: proc(state: ^SDL3_WebGPU_Run_State, destroy_device: bool) {
 	if state == nil { return }
+	// wgpu-native can report this device destroyed or lost while it is released.
+	state.device_generation += 1
 	if state.queue != nil {
 		wgpu.QueueRelease(state.queue)
 		state.queue = nil
@@ -778,6 +784,7 @@ sdl3_webgpu_run_recovery_step :: proc(
 			return true
 		}
 		sdl3_webgpu_run_release_device_handles(state, false)
+		sdl3_webgpu_run_test_report_lifetime(state, application, "released")
 		state.device_lost = false
 		state.device_loss_reason = {}
 		state.recovery_draining = false
@@ -1327,7 +1334,10 @@ sdl3_webgpu_run :: proc(
 				sdl3_webgpu_run_test_trace("post-recovery frame presented")
 			}
 			test_loss_due := presentations >= next_test_loss_at
-			if test_loss_due { next_test_loss_at = presentations+SDL3_WEBGPU_TEST_LOSS_FRAME_GAP }
+			if test_loss_due {
+				next_test_loss_at = presentations+SDL3_WEBGPU_TEST_LOSS_FRAME_GAP
+				sdl3_webgpu_run_test_report_lifetime(&state, &application, "in use")
+			}
 			if test_loss_due && inject_losses_left > 0 {
 				inject_losses_left -= 1
 				did_present = false
@@ -1340,7 +1350,7 @@ sdl3_webgpu_run :: proc(
 					.Unknown,
 					{},
 					rawptr(&state),
-					nil,
+					rawptr(uintptr(state.device_generation)),
 				)
 			}
 			if test_loss_due && d3d12_removals_left > 0 {
