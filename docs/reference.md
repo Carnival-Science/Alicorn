@@ -432,7 +432,7 @@ if c := ui.canvas(ctx, "waveform", height=66); c.open {
   paint in the order you call them. `ui.canvas_clip_push` and
   `ui.canvas_transform_push` nest and need a matching pop.
 - `ui.canvas_waveform` takes min/max pairs and picks its column count from the final
-  width. Prefer it to one `ui.line` per peak: a line costs about 20 ns every time you
+  width. Prefer it to one `ui.line` per peak: a line costs about 12 ns every time you
   describe, even when nothing changed.
 - One canvas draws at most `GPU_SURFACE_MAX_VERTICES` (8,192) vertices, about 1,365
   lines. Later commands are not drawn and count as an overflow rejection.

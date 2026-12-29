@@ -87,7 +87,7 @@ The fixture reproduces Punks' public waveform composition and bounded update pat
 
 The result is sufficient to reject a general app-owned GPU callback for this use case: the application does not need new rendering semantics or ownership to build the waveform. The strong performance delta points to the single shared native geometry mesh cache as the more direct optimization target. Keep GPU canvases within retained layout and host-owned composition, and pursue a backend-local retained-geometry cache as a separate measured change if real workloads still need it.
 
-## Investigation 2: described drawing (reopened 2026-12-28; active)
+## Investigation 2: described drawing (reopened 2026-12-28; results 2026-12-29)
 
 This is a P0 architectural experiment, prioritized ahead of automatic region
 recommendations and most remaining performance research. It is not a v0.3.0
@@ -221,3 +221,74 @@ Keep the experiment out of the v0.3.0 release gate. Do not combine it with the
 separate motion evaluation for disappearing controls; otherwise performance
 and regressions cannot be attributed cleanly. The next public API decision
 depends on the Punks result and a second consumer.
+
+### Results (2026-12-29)
+
+**Answer: yes, for the vocabulary built here.** Two applications describe their
+drawing and contain no redraw condition, retained geometry or copy of a theme color
+or size. The renderer changed only to paint triangles and the author's order.
+`ui.canvas` stays experimental.
+
+Design, in `runtime/gpu_surface_drawing.odin`:
+
+- A canvas records commands during the description. The runtime copies them, keeps
+  them when they equal the retained ones, and builds geometry after layout.
+- A position is `at*size + logical`. The normalized part follows the canvas and the
+  logical part holds margins, so both sizing approaches share one representation and
+  no callback outlives the description. The first frame at a new size is right, and
+  a resize does not ask for a description.
+- `ui.canvas_waveform` is the size-aware command: it chooses columns after layout.
+- Clips cut lines and circles on the CPU into triangles, so a clip adds no pass.
+
+**Stale verification.** Each required mutation is a regression in
+`runtime/gpu_surface_drawing_test.odin`, in and out of a reused region. The report
+names the canvas, its source, the first differing command and both values. Alicorn
+cannot find a stale direct update, or data that no description read.
+
+**Cost of describing identical data** (Windows, `-o:speed`,
+`benchmarks/described_canvas`, typical of three runs; nothing uploads in any row):
+
+| Waveforms, 512 bars each | Direct update | `ui.canvas_waveform` | One `ui.line` per bar |
+| --- | ---: | ---: | ---: |
+| 1 | 1.4 us | 1.5 us | 7.2 us |
+| 30 | 5.1 us | 8.4 us | 183 us |
+
+A direct cursor update costs about 78 ns in every column. The third column is the
+finding to keep: change detection stops uploads, not command construction.
+
+**Punks** (deck waveform, playhead, reference strip and thumbnails):
+
+| Target | Result |
+| --- | --- |
+| At most 12 waveform state fields | 10, from 34. All are seek, zoom or drag state |
+| No redraw predicates, cached colors, cached sizes or geometry lifetime | Met; 109 fewer lines overall, counting a new test |
+| No waveform upload while the playhead moves | Met; the peaks revision holds during playback and a drag |
+| Within 5% | Met: 195 us against 194 us for one description with 40 thumbnails, medians of six alternating runs |
+| Seeking, keyboard and slider accessibility | Existing tests pass unchanged in intent |
+| Idle descriptions | None, by test |
+
+The first port drew each thumbnail as 48 rectangles and was 20% slower. Comparing
+commands by bytes brought that to 13%, and one `ui.canvas_waveform` per thumbnail
+removed the rest.
+
+The playhead is a description too, because Punks already describes on each position
+event. An application that moves a cursor without describing should keep a
+`ui.geometry_surface` for it.
+
+**Second consumer.** [Equalizer](../../examples/23_equalizer/README.md) draws a curve,
+grid and markers with a zoom transform and a clip.
+
+| Workload | Evidence |
+| --- | --- |
+| 100, 125, 150 and 200% scale; paint order | WebGPU pixels |
+| Recreated device | Identical WebGPU pixels on a new device; a lost device in a live window was not tried |
+| Resize | Runtime and Equalizer tests, one step at a time; no continuous live resize |
+| Theme color change | Runtime test; Punks themes were not switched live |
+| Zoom and pan; headless capture | Punks tests and its 29 capture scenes |
+| Rapid selection in a real library | Not run; only the generated fixture library was used |
+| Memory over a long session | Not measured |
+
+**Not built:** text and images on a canvas. Neither consumer needed them, and both
+overlay controls instead. A canvas is limited to 8,192 vertices; later commands are
+dropped and counted, which is a poor way to fail and must be settled before this API
+is stable.
