@@ -603,11 +603,9 @@ drawing_build_waveform :: proc(
 		x := a.x+(f32(column)+0.5)*(z.x-a.x)/f32(columns)
 		top := middle-max(f32(high)/32767, -1)*half
 		bottom := middle-max(f32(low)/32767, -1)*half
-		// Silence is still a line.
-		if abs(bottom-top) < 1 {
-			center := (top+bottom)/2
-			top, bottom = center-0.5, center+0.5
-		}
+		// Silence is still a line, and a solid one: every quiet column starts on the
+		// same row instead of straddling two.
+		if abs(bottom-top) < 1 { bottom = top+1 }
 		drawing_build_line(b, {x, top}, {x, bottom}, c.size, c.color, clip, c.clip != 0)
 	}
 }
