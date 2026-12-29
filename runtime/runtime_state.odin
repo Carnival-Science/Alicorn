@@ -693,6 +693,7 @@ begin_frame :: proc(rt: ^Runtime) -> (ui: UI, should_build: bool) {
 	// that does not re-declare it keeps the last painted pixels; the marker is
 	// removed by the next paint stage.
 	rt.lighting_declared = false
+	gpu_surface_drawing_recorder_reset(rt)
 	rt.context_menu.described = false
 	layout_percent_width_pending_clear(rt)
 	clear(&rt.pending_scroll_focus_visuals)

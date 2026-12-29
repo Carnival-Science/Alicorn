@@ -41,6 +41,7 @@ Stale_Description_Change :: enum {
 	State,
 	Layout,
 	Paint,
+	Drawing,
 	Semantics,
 	Added,
 	Removed,
@@ -70,6 +71,9 @@ Stale_Description_Finding :: struct {
 	line:      int,
 	before:    string,
 	after:     string,
+	// command_index is the zero-based first differing described-canvas command,
+	// or -1 for findings that do not describe a drawing command.
+	command_index: int,
 	// region is the nearest keyed region that would have been reused, or "". The
 	// change happened inside it while its revision stayed region_revision, so
 	// invalidating the root would not have fixed it.
@@ -195,6 +199,10 @@ stale_description_format :: proc(
 			case .Added:     fmt.sbprintf(&sb, "\n    missing: %s", finding.after)
 			case .Removed:   fmt.sbprintf(&sb, "\n    should be gone: %s", finding.before)
 			case .Reordered: strings.write_string(&sb, "\n    children are in a different order")
+			case .Drawing:
+				fmt.sbprintf(&sb,
+					"\n    first differing drawing command [%d]\n    retained: %s\n    expected: %s",
+					finding.command_index, finding.before, finding.after)
 			case .Text, .Label, .Value, .State, .Layout, .Paint, .Semantics, .Other:
 				fmt.sbprintf(&sb, "\n    retained %v: %s\n    fresh %v:    %s", finding.change, finding.before, finding.change, finding.after)
 			}
@@ -325,7 +333,13 @@ stale_probe_note_semantics :: proc(rt: ^Runtime, previous, next: Semantic_Node) 
 }
 
 @(private="file")
-stale_probe_note :: proc(rt: ^Runtime, node: ^Node, change: Stale_Description_Change, before, after: string) {
+stale_probe_note :: proc(
+	rt: ^Runtime,
+	node: ^Node,
+	change: Stale_Description_Change,
+	before, after: string,
+	command_index: int = -1,
+) {
 	probe := rt.stale_probe
 	report := probe.report
 	if probe.confirming {
@@ -351,6 +365,7 @@ stale_probe_note :: proc(rt: ^Runtime, node: ^Node, change: Stale_Description_Ch
 		line=node.site.line,
 		before=owned_with_allocator(before, report.allocator),
 		after=owned_with_allocator(after, report.allocator),
+		command_index=command_index,
 	}
 	for id := node.id; id != 0; {
 		ancestor, found := rt.nodes[id]
@@ -363,6 +378,22 @@ stale_probe_note :: proc(rt: ^Runtime, node: ^Node, change: Stale_Description_Ch
 		id = ancestor.parent
 	}
 	append(&report.findings, finding)
+}
+
+// stale_probe_note_drawing records the first difference in a described
+// canvas's ordered command stream. The drawing recorder calls this before it
+// commits the fresh stream, so before is the retained command and after is
+// what the current application description asks to draw.
+@(private)
+stale_probe_note_drawing :: proc(
+	rt: ^Runtime,
+	node: ^Node,
+	command_index: int,
+	retained, expected: string,
+) {
+	// A new canvas is reported with the subtree that was added.
+	if rt.stale_probe.added[node.id] { return }
+	stale_probe_note(rt, node, .Drawing, retained, expected, command_index)
 }
 
 @(private="file")

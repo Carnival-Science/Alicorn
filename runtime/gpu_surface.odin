@@ -45,6 +45,8 @@ gpu_surface_payload_node :: proc(rt: ^Runtime, id: Node_ID) -> (^Node, bool) {
 	if rt == nil { return nil, false }
 	node, ok := rt.nodes[id]
 	if !ok || node == nil || !node.active || node.kind != .Custom_Surface { return nil, false }
+	// A canvas is drawn by its description only.
+	if node.surface_kind == .Drawing { return nil, false }
 	return node, true
 }
 

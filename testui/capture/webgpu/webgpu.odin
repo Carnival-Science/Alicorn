@@ -41,7 +41,7 @@ WAIT_LIMIT :: 10*time.Second
 @(private="file")
 render_mutex: sync.Mutex
 
-@(private="file")
+@(private)
 Device :: struct {
 	instance: wgpu.Instance,
 	adapter: wgpu.Adapter,
@@ -49,7 +49,7 @@ Device :: struct {
 	queue: wgpu.Queue,
 }
 
-@(private="file")
+@(private)
 device_close :: proc(gpu: ^Device) {
 	if gpu.queue != nil { wgpu.QueueRelease(gpu.queue) }
 	if gpu.device != nil { wgpu.DeviceRelease(gpu.device) }
@@ -85,7 +85,7 @@ wait :: proc(instance: wgpu.Instance, done: ^bool) -> bool {
 	return true
 }
 
-@(private="file")
+@(private)
 device_open :: proc(gpu: ^Device) -> bool {
 	gpu.instance = wgpu.CreateInstance(nil)
 	if gpu.instance == nil { return false }

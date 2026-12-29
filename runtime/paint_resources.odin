@@ -77,7 +77,7 @@ gpu_surface_payload_resolve :: proc(rt: ^Runtime, handle: Geometry_Handle) -> (p
 	if rt == nil || handle.resource == 0 || handle.generation == 0 { return }
 	node, found := rt.nodes[handle.resource]
 	if !found || node == nil || !node.active || node.surface_resource_generation != handle.generation { return }
-	return GPU_Surface_Payload_View{
+	payload = GPU_Surface_Payload_View{
 		revision=node.surface_payload_revision,
 		samples=node.surface_samples[:],
 		segments=node.surface_segments[:],
@@ -85,5 +85,10 @@ gpu_surface_payload_resolve :: proc(rt: ^Runtime, handle: Geometry_Handle) -> (p
 		circles=node.surface_circles[:],
 		point_markers=gpu_surface_point_markers_resolve(rt, node.id),
 		rectangles=node.surface_rectangles[:],
-	}, true
+	}
+	if drawing, drawn := rt.gpu_surface_drawings[node.id]; drawn {
+		payload.triangles = drawing.triangles[:]
+		payload.drawing_order = drawing.order[:]
+	}
+	return payload, true
 }

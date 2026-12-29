@@ -93,7 +93,7 @@ question.
 | [#168–#171 native presentation](issue-168-native-presentation.md) | GO for one render pass and merged glyph draws. NO-GO for per-owner meshes and damage repaint in SDL_GPU. |
 | [#169 mesh locality](issue-169-native-mesh-locality.md) | GO. Text meshes survive unrelated selection changes. |
 | [#162 host-owned presentation](issue-162-host-owned-presentation.md) | GO. WebGPU follows the same contract. |
-| [#164 GPU canvas](issue-164-gpu-canvas.md) | NO-GO for a public API. |
+| [#164 canvas](issue-164-gpu-canvas.md) | P0 described-drawing experiment, ahead of automatic region recommendations. Original NO-GO for an app-owned GPU callback remains valid. |
 | [#196 host loop integration](issue-196-host-loop-integration.md) | GO. Became the [hosted runtime](../hosted-runtime.md). |
 | [#205 multiple surfaces](issue-205-multisurface-presentation.md) | GO. |
 | [AccessKit scroll position and paging](accesskit-scroll-upstream.md) | Propose the Windows Scroll pattern upstream. No Alicorn workaround. |

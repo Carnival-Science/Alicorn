@@ -1,0 +1,613 @@
+package alicorn
+
+import "core:fmt"
+import "core:math"
+import "core:slice"
+
+// Described drawing (#164, experimental). An application describes a drawing in
+// the same turn as its controls. The runtime copies the commands, commits them
+// with the description, and builds geometry from them after layout, so a canvas
+// is right at its first size and at every later one without another description.
+//
+// Commands are normalized to the canvas: 0..1 on both axes. An inset adds margins
+// in logical units, which only layout can resolve, so a recorded position keeps
+// both parts. Thickness and radius are logical and not scaled by transforms.
+
+GPU_Surface_Drawing_Primitive :: enum u8 { Rectangle, Line, Circle, Triangle }
+
+// GPU_Surface_Drawing_Order names one primitive of a payload. The list keeps the
+// author's paint order across primitive types.
+GPU_Surface_Drawing_Order :: struct {
+	kind:  GPU_Surface_Drawing_Primitive,
+	index: int,
+}
+
+// Lines and circles that cross a clip edge become triangles.
+GPU_Surface_Filled_Triangle :: struct {
+	points: [3]GPU_Surface_Point,
+	color:  Color,
+}
+
+@(private)
+GPU_Surface_Drawing_Command_Kind :: enum u8 { Rectangle, Line, Circle, Waveform }
+
+// GPU_Surface_Drawing_Position is at*size + logical.
+@(private)
+GPU_Surface_Drawing_Position :: struct { at, logical: GPU_Surface_Point }
+
+@(private)
+GPU_Surface_Drawing_Command :: struct {
+	kind:        GPU_Surface_Drawing_Command_Kind,
+	clip:        int, // 1-based index into the drawing's clips, or 0
+	a, b:        GPU_Surface_Drawing_Position, // opposite corners, ends, or center and nothing
+	size:        f32,               // thickness or radius
+	range_start: f32,
+	range_span:  f32,
+	peak_count:  int,
+	color:       Color,
+}
+
+// A clip cuts what its outer clip already cut. Insets make the intersection
+// depend on the size, so it is taken after layout.
+@(private)
+GPU_Surface_Drawing_Clip :: struct {
+	outer: int, // as GPU_Surface_Drawing_Command.clip
+	a, b:  GPU_Surface_Drawing_Position,
+}
+
+// GPU_Surface_Drawing is what one canvas retains. Rectangles, lines and circles
+// built from it live in the node's ordinary geometry payload.
+@(private)
+GPU_Surface_Drawing :: struct {
+	commands:      [dynamic]GPU_Surface_Drawing_Command,
+	clips:         [dynamic]GPU_Surface_Drawing_Clip,
+	peaks:         [dynamic][2]i16,
+	order:         [dynamic]GPU_Surface_Drawing_Order,
+	triangles:     [dynamic]GPU_Surface_Filled_Triangle,
+	width, height: f32, // the size the geometry was built for
+	resolved:      bool,
+}
+
+@(private)
+GPU_Surface_Pending_Drawing :: struct {
+	node: Node_ID,
+	first_command, command_count: int,
+	first_clip, clip_count: int,
+	first_peak, peak_count: int,
+}
+
+@(private)
+GPU_Surface_Drawing_Transform :: struct { offset, scale: GPU_Surface_Drawing_Position }
+
+@(private)
+GPU_Surface_Drawing_Recorder :: struct {
+	open:       bool,
+	pending:    [dynamic]GPU_Surface_Pending_Drawing,
+	commands:   [dynamic]GPU_Surface_Drawing_Command,
+	peaks:      [dynamic][2]i16,
+	clips:      [dynamic]GPU_Surface_Drawing_Clip,
+	open_clips: [dynamic]int,
+	transforms: [dynamic]GPU_Surface_Drawing_Transform,
+}
+
+@(private)
+gpu_surface_drawing_init :: proc(rt: ^Runtime) {
+	rt.gpu_surface_drawings = make(map[Node_ID]^GPU_Surface_Drawing, allocator=rt.persistent_allocator)
+	r := &rt.drawing_recorder
+	r.pending = make([dynamic]GPU_Surface_Pending_Drawing, 0, allocator=rt.persistent_allocator)
+	r.commands = make([dynamic]GPU_Surface_Drawing_Command, 0, allocator=rt.persistent_allocator)
+	r.peaks = make([dynamic][2]i16, 0, allocator=rt.persistent_allocator)
+	r.clips = make([dynamic]GPU_Surface_Drawing_Clip, 0, allocator=rt.persistent_allocator)
+	r.open_clips = make([dynamic]int, 0, allocator=rt.persistent_allocator)
+	r.transforms = make([dynamic]GPU_Surface_Drawing_Transform, 0, allocator=rt.persistent_allocator)
+}
+
+@(private="file")
+drawing_free :: proc(rt: ^Runtime, drawing: ^GPU_Surface_Drawing) {
+	delete(drawing.commands)
+	delete(drawing.clips)
+	delete(drawing.peaks)
+	delete(drawing.order)
+	delete(drawing.triangles)
+	free(drawing, rt.persistent_allocator)
+}
+
+@(private)
+gpu_surface_drawing_shutdown :: proc(rt: ^Runtime) {
+	for _, drawing in rt.gpu_surface_drawings { drawing_free(rt, drawing) }
+	delete(rt.gpu_surface_drawings)
+	r := &rt.drawing_recorder
+	delete(r.pending)
+	delete(r.commands)
+	delete(r.peaks)
+	delete(r.clips)
+	delete(r.open_clips)
+	delete(r.transforms)
+}
+
+@(private)
+gpu_surface_drawing_destroy :: proc(rt: ^Runtime, id: Node_ID) {
+	if drawing, found := rt.gpu_surface_drawings[id]; found {
+		drawing_free(rt, drawing)
+		delete_key(&rt.gpu_surface_drawings, id)
+	}
+}
+
+// gpu_surface_drawing_recorder_reset drops what a description recorded. It runs
+// when one begins, so a discarded description never reaches the screen.
+@(private)
+gpu_surface_drawing_recorder_reset :: proc(rt: ^Runtime) {
+	r := &rt.drawing_recorder
+	r.open = false
+	clear(&r.pending)
+	clear(&r.commands)
+	clear(&r.peaks)
+	clear(&r.clips)
+	clear(&r.open_clips)
+	clear(&r.transforms)
+}
+
+// gpu_surface_drawing declares a canvas. Draw between _begin and _end in the same
+// description. Direct geometry updates to it are rejected: its description is
+// the only source of its content.
+gpu_surface_drawing :: proc(
+	ui: ^UI, surface_key: string, style: Layout_Style, dpi_scale: f32 = 1, loc := #caller_location,
+) -> Node_ID {
+	return emit(
+		ui, .Custom_Surface, resolve_source(Source_Site{}, "canvas", loc),
+		label=surface_key, key=surface_key, explicit_key=true, style=style,
+		color=Color{0.08, 0.14, 0.24, 1}, surface_kind=.Drawing, surface_dpi_scale=dpi_scale,
+	)
+}
+
+gpu_surface_drawing_begin :: proc(ui: ^UI, node: Node_ID) -> bool {
+	if ui == nil || ui.runtime == nil || node == 0 || !ui.runtime.frame_open { return false }
+	r := &ui.runtime.drawing_recorder
+	if r.open {
+		append_diagnostic(ui.runtime, "a canvas was opened inside another canvas.\nSuggestion: close the first canvas block before opening the next; overlay canvases as siblings.")
+		return false
+	}
+	r.open = true
+	append(&r.pending, GPU_Surface_Pending_Drawing{node=node, first_command=len(r.commands), first_clip=len(r.clips), first_peak=len(r.peaks)})
+	append(&r.transforms, GPU_Surface_Drawing_Transform{scale={at={1, 1}}})
+	return true
+}
+
+gpu_surface_drawing_end :: proc(ui: ^UI) {
+	r, ok := drawing_recorder(ui)
+	if !ok { return }
+	if len(r.open_clips) != 0 || len(r.transforms) != 1 {
+		append_diagnostic(ui.runtime, "a canvas ended with an open clip or transform.\nSuggestion: match every push with a pop in the same canvas block.")
+	}
+	last := &r.pending[len(r.pending)-1]
+	last.command_count = len(r.commands)-last.first_command
+	last.clip_count = len(r.clips)-last.first_clip
+	last.peak_count = len(r.peaks)-last.first_peak
+	clear(&r.open_clips)
+	clear(&r.transforms)
+	r.open = false
+}
+
+@(private="file")
+drawing_recorder :: proc(ui: ^UI) -> (^GPU_Surface_Drawing_Recorder, bool) {
+	if ui == nil || ui.runtime == nil || !ui.runtime.drawing_recorder.open { return nil, false }
+	return &ui.runtime.drawing_recorder, true
+}
+
+@(private="file")
+drawing_place :: proc(r: ^GPU_Surface_Drawing_Recorder, p: GPU_Surface_Point) -> GPU_Surface_Drawing_Position {
+	t := r.transforms[len(r.transforms)-1]
+	return {
+		at={t.offset.at.x+t.scale.at.x*p.x, t.offset.at.y+t.scale.at.y*p.y},
+		logical={t.offset.logical.x+t.scale.logical.x*p.x, t.offset.logical.y+t.scale.logical.y*p.y},
+	}
+}
+
+@(private="file")
+drawing_position_valid :: proc(p: GPU_Surface_Drawing_Position) -> bool {
+	return gpu_surface_geometry_scalar_valid(p.at.x) && gpu_surface_geometry_scalar_valid(p.at.y) &&
+		gpu_surface_geometry_scalar_valid(p.logical.x) && gpu_surface_geometry_scalar_valid(p.logical.y)
+}
+
+gpu_surface_drawing_clip_push :: proc(ui: ^UI, bounds: Rect) {
+	r, ok := drawing_recorder(ui)
+	if !ok { return }
+	clip := GPU_Surface_Drawing_Clip{
+		a=drawing_place(r, {bounds.x, bounds.y}), b=drawing_place(r, {bounds.x+bounds.w, bounds.y+bounds.h}),
+	}
+	// An invalid clip hides what it would have cut.
+	if !drawing_position_valid(clip.a) || !drawing_position_valid(clip.b) { clip.a, clip.b = {}, {} }
+	if len(r.open_clips) > 0 { clip.outer = r.open_clips[len(r.open_clips)-1] }
+	append(&r.clips, clip)
+	append(&r.open_clips, len(r.clips)-r.pending[len(r.pending)-1].first_clip)
+}
+
+gpu_surface_drawing_clip_pop :: proc(ui: ^UI) {
+	r, ok := drawing_recorder(ui)
+	if !ok { return }
+	if len(r.open_clips) == 0 { append_diagnostic(ui.runtime, "a canvas clip was popped without a matching push."); return }
+	pop(&r.open_clips)
+}
+
+gpu_surface_drawing_transform_push :: proc(ui: ^UI, translation, scale: GPU_Surface_Point) {
+	r, ok := drawing_recorder(ui)
+	if !ok { return }
+	outer := r.transforms[len(r.transforms)-1]
+	append(&r.transforms, GPU_Surface_Drawing_Transform{offset=drawing_place(r, translation), scale={
+		at={outer.scale.at.x*scale.x, outer.scale.at.y*scale.y},
+		logical={outer.scale.logical.x*scale.x, outer.scale.logical.y*scale.y},
+	}})
+}
+
+// gpu_surface_drawing_inset_push maps 0..1 to the current area less a margin on
+// each side, in logical units. Close it with gpu_surface_drawing_transform_pop.
+gpu_surface_drawing_inset_push :: proc(ui: ^UI, x, y: f32) {
+	r, ok := drawing_recorder(ui)
+	if !ok { return }
+	t := r.transforms[len(r.transforms)-1]
+	t.offset.logical.x += x
+	t.offset.logical.y += y
+	t.scale.logical.x -= 2*x
+	t.scale.logical.y -= 2*y
+	append(&r.transforms, t)
+}
+
+gpu_surface_drawing_transform_pop :: proc(ui: ^UI) {
+	r, ok := drawing_recorder(ui)
+	if !ok { return }
+	if len(r.transforms) <= 1 { append_diagnostic(ui.runtime, "a canvas transform was popped without a matching push."); return }
+	pop(&r.transforms)
+}
+
+// drawing_record drops a command that cannot be drawn. Keeping one with a NaN in
+// it would make the drawing differ from itself on every description.
+@(private="file")
+drawing_record :: proc(ui: ^UI, command: GPU_Surface_Drawing_Command) -> bool {
+	r, ok := drawing_recorder(ui)
+	if !ok { return false }
+	c := command
+	if len(r.open_clips) > 0 { c.clip = r.open_clips[len(r.open_clips)-1] }
+	if !drawing_position_valid(c.a) || !drawing_position_valid(c.b) || !gpu_surface_geometry_scalar_valid(c.size) ||
+	   !gpu_surface_geometry_scalar_valid(c.range_start) || !gpu_surface_geometry_scalar_valid(c.range_span) ||
+	   !gpu_surface_geometry_color_valid(c.color) || (c.kind != .Rectangle && c.size <= 0) {
+		record_trace_literal(ui.runtime, .Invalidation, r.pending[len(r.pending)-1].node, "canvas command dropped: invalid value")
+		return false
+	}
+	append(&r.commands, c)
+	return true
+}
+
+gpu_surface_drawing_line :: proc(ui: ^UI, start, end: GPU_Surface_Point, thickness: f32, color: Color) {
+	if r, ok := drawing_recorder(ui); ok {
+		drawing_record(ui, {kind=.Line, a=drawing_place(r, start), b=drawing_place(r, end), size=thickness, color=color})
+	}
+}
+
+gpu_surface_drawing_rect :: proc(ui: ^UI, bounds: Rect, color: Color) {
+	if r, ok := drawing_recorder(ui); ok {
+		drawing_record(ui, {kind=.Rectangle, a=drawing_place(r, {bounds.x, bounds.y}),
+			b=drawing_place(r, {bounds.x+bounds.w, bounds.y+bounds.h}), color=color})
+	}
+}
+
+gpu_surface_drawing_circle :: proc(ui: ^UI, center: GPU_Surface_Point, radius: f32, color: Color) {
+	if r, ok := drawing_recorder(ui); ok {
+		drawing_record(ui, {kind=.Circle, a=drawing_place(r, center), size=radius, color=color})
+	}
+}
+
+// gpu_surface_drawing_waveform draws min/max pairs over the whole canvas. It is
+// the size-aware primitive: how many columns to draw is chosen after layout.
+// range_start and range_span select a part of peaks, from 0 to 1.
+gpu_surface_drawing_waveform :: proc(
+	ui: ^UI, peaks: [][2]i16, range_start, range_span: f32, color: Color, thickness: f32,
+) {
+	r, ok := drawing_recorder(ui)
+	if !ok || len(peaks) == 0 { return }
+	if drawing_record(ui, {
+		kind=.Waveform, a=drawing_place(r, {0, 0}), b=drawing_place(r, {1, 1}), size=thickness, color=color,
+		range_start=range_start, range_span=range_span, peak_count=len(peaks),
+	}) { append(&r.peaks, ..peaks) }
+}
+
+// gpu_surface_drawings_commit replaces retained drawings with the ones this
+// description recorded, where they differ. Canvases in reused regions recorded
+// nothing and keep theirs.
+@(private)
+gpu_surface_drawings_commit :: proc(rt: ^Runtime) {
+	r := &rt.drawing_recorder
+	for entry in r.pending {
+		node, found := rt.nodes[entry.node]
+		if !found || node == nil || !node.active || node.kind != .Custom_Surface || node.surface_kind != .Drawing { continue }
+		commands := r.commands[entry.first_command:][:entry.command_count]
+		clips := r.clips[entry.first_clip:][:entry.clip_count]
+		peaks := r.peaks[entry.first_peak:][:entry.peak_count]
+		drawing, exists := rt.gpu_surface_drawings[entry.node]
+		if exists && slice.equal(drawing.commands[:], commands) && slice.equal(drawing.clips[:], clips) &&
+		   slice.equal(drawing.peaks[:], peaks) { continue }
+		if exists && rt.stale_probe != nil { drawing_note_stale(rt, node, drawing, commands, clips, peaks) }
+		if !exists {
+			drawing = new(GPU_Surface_Drawing, rt.persistent_allocator)
+			drawing.commands = make([dynamic]GPU_Surface_Drawing_Command, 0, len(commands), allocator=rt.persistent_allocator)
+			drawing.clips = make([dynamic]GPU_Surface_Drawing_Clip, 0, len(clips), allocator=rt.persistent_allocator)
+			drawing.peaks = make([dynamic][2]i16, 0, len(peaks), allocator=rt.persistent_allocator)
+			drawing.order = make([dynamic]GPU_Surface_Drawing_Order, 0, allocator=rt.persistent_allocator)
+			drawing.triangles = make([dynamic]GPU_Surface_Filled_Triangle, 0, allocator=rt.persistent_allocator)
+			rt.gpu_surface_drawings[entry.node] = drawing
+		}
+		clear(&drawing.commands)
+		append(&drawing.commands, ..commands)
+		clear(&drawing.clips)
+		append(&drawing.clips, ..clips)
+		clear(&drawing.peaks)
+		append(&drawing.peaks, ..peaks)
+		drawing.resolved = false
+	}
+	gpu_surface_drawing_recorder_reset(rt)
+}
+
+@(private="file")
+drawing_note_stale :: proc(
+	rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing,
+	commands: []GPU_Surface_Drawing_Command, clips: []GPU_Surface_Drawing_Clip, peaks: [][2]i16,
+) {
+	shared := min(len(drawing.commands), len(commands))
+	old_peak, new_peak := 0, 0
+	for i in 0..<shared {
+		before, after := drawing.commands[i], commands[i]
+		old_peaks := drawing.peaks[old_peak:][:before.peak_count]
+		new_peaks := peaks[new_peak:][:after.peak_count]
+		if before != after || !drawing_clips_equal(drawing.clips[:], clips, before.clip, after.clip) {
+			stale_probe_note_drawing(rt, node, i, drawing_describe(before, drawing.clips[:]), drawing_describe(after, clips))
+			return
+		}
+		for peak, j in old_peaks {
+			if peak == new_peaks[j] { continue }
+			stale_probe_note_drawing(rt, node, i,
+				fmt.tprintf("waveform peak %d = %v", j, peak), fmt.tprintf("waveform peak %d = %v", j, new_peaks[j]))
+			return
+		}
+		old_peak += before.peak_count
+		new_peak += after.peak_count
+	}
+	// Only a clip that cuts nothing differs.
+	if len(drawing.commands) == len(commands) { return }
+	before, after := "nothing", "nothing"
+	if shared < len(drawing.commands) { before = drawing_describe(drawing.commands[shared], drawing.clips[:]) }
+	if shared < len(commands) { after = drawing_describe(commands[shared], clips) }
+	stale_probe_note_drawing(rt, node, shared, before, after)
+}
+
+@(private="file")
+drawing_clips_equal :: proc(a, b: []GPU_Surface_Drawing_Clip, first_a, first_b: int) -> bool {
+	i, j := first_a, first_b
+	for i != 0 && j != 0 {
+		if a[i-1].a != b[j-1].a || a[i-1].b != b[j-1].b { return false }
+		i, j = a[i-1].outer, b[j-1].outer
+	}
+	return i == 0 && j == 0
+}
+
+@(private="file")
+drawing_describe :: proc(c: GPU_Surface_Drawing_Command, clips: []GPU_Surface_Drawing_Clip) -> string {
+	at :: proc(p: GPU_Surface_Drawing_Position) -> string {
+		if p.logical == {} { return fmt.tprintf("(%v, %v)", p.at.x, p.at.y) }
+		return fmt.tprintf("(%v%+vpx, %v%+vpx)", p.at.x, p.logical.x, p.at.y, p.logical.y)
+	}
+	text: string
+	switch c.kind {
+	case .Line:      text = fmt.tprintf("line %s to %s thickness %v", at(c.a), at(c.b), c.size)
+	case .Rectangle: text = fmt.tprintf("rectangle %s to %s", at(c.a), at(c.b))
+	case .Circle:    text = fmt.tprintf("circle %s radius %v", at(c.a), c.size)
+	case .Waveform:  text = fmt.tprintf("waveform of %d peaks, range %v+%v, %s to %s thickness %v",
+		c.peak_count, c.range_start, c.range_span, at(c.a), at(c.b), c.size)
+	}
+	text = fmt.tprintf("%s color (%v, %v, %v, %v)", text, c.color.r, c.color.g, c.color.b, c.color.a)
+	for i := c.clip; i != 0; i = clips[i-1].outer {
+		text = fmt.tprintf("%s clip %s to %s", text, at(clips[i-1].a), at(clips[i-1].b))
+	}
+	return text
+}
+
+// gpu_surface_drawings_resolve builds geometry for drawings whose commands or
+// laid-out size changed. It runs after layout and before paint, in described and
+// in retained-only frames, so no size is ever one frame behind.
+@(private)
+gpu_surface_drawings_resolve :: proc(rt: ^Runtime) {
+	for id, drawing in rt.gpu_surface_drawings {
+		node, found := rt.nodes[id]
+		if !found || node == nil || !node.active { continue }
+		w, h := node.bounds.w, node.bounds.h
+		if drawing.resolved && drawing.width == w && drawing.height == h { continue }
+		revision, ok := gpu_surface_next_payload_revision(node.surface_payload_revision)
+		if !ok { continue }
+		drawing_build(rt, node, drawing, w, h)
+		drawing.width, drawing.height, drawing.resolved = w, h, true
+		gpu_surface_note_payload_commit(rt, id, revision, "described drawing changed", true)
+	}
+}
+
+@(private="file")
+Drawing_Builder :: struct {
+	node:     ^Node,
+	drawing:  ^GPU_Surface_Drawing,
+	vertices: int,
+	full:     bool,
+}
+
+@(private="file")
+drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, w, h: f32) {
+	clear(&node.surface_segments)
+	clear(&node.surface_circles)
+	clear(&node.surface_rectangles)
+	clear(&drawing.order)
+	clear(&drawing.triangles)
+	if w <= 0 || h <= 0 { return }
+	b := Drawing_Builder{node=node, drawing=drawing}
+	peak := 0
+	for c in drawing.commands {
+		a, z := drawing_resolve(c.a, w, h), drawing_resolve(c.b, w, h)
+		clipped := c.clip != 0
+		clip := Rect{0, 0, w, h}
+		for i := c.clip; i != 0; i = drawing.clips[i-1].outer {
+			clip = rect_intersection(clip, drawing_corners(
+				drawing_resolve(drawing.clips[i-1].a, w, h), drawing_resolve(drawing.clips[i-1].b, w, h)))
+		}
+		switch c.kind {
+		case .Rectangle:
+			bounds := drawing_corners(a, z)
+			if clipped { bounds = rect_intersection(bounds, clip) }
+			if bounds.w <= 0 || bounds.h <= 0 || !drawing_reserve(&b, GPU_SURFACE_RECTANGLE_VERTICES) { break }
+			append(&node.surface_rectangles, GPU_Surface_Filled_Rectangle{bounds, c.color})
+			append(&drawing.order, GPU_Surface_Drawing_Order{.Rectangle, len(node.surface_rectangles)-1})
+		case .Line:
+			drawing_build_line(&b, a, z, c.size, c.color, clip, clipped)
+		case .Circle:
+			drawing_build_circle(&b, a, c.size, c.color, clip, clipped)
+		case .Waveform:
+			drawing_build_waveform(&b, drawing.peaks[peak:][:c.peak_count], c, a, z, clip)
+			peak += c.peak_count
+		}
+	}
+	if b.full {
+		rt.stats.surface_geometry_overflow_rejections += 1
+		record_trace_literal(rt, .Invalidation, node.id, "canvas exceeded GPU_SURFACE_MAX_VERTICES; later commands were not drawn")
+	}
+}
+
+@(private="file")
+drawing_resolve :: proc(p: GPU_Surface_Drawing_Position, w, h: f32) -> GPU_Surface_Point {
+	return {p.at.x*w+p.logical.x, p.at.y*h+p.logical.y}
+}
+
+@(private="file")
+drawing_corners :: proc(a, b: GPU_Surface_Point) -> Rect {
+	return {min(a.x, b.x), min(a.y, b.y), abs(b.x-a.x), abs(b.y-a.y)}
+}
+
+// drawing_reserve stops at the first primitive that does not fit, so what is
+// drawn is a prefix of what was described.
+@(private="file")
+drawing_reserve :: proc(b: ^Drawing_Builder, count: int) -> bool {
+	if b.full || b.vertices+count > GPU_SURFACE_MAX_VERTICES { b.full = true; return false }
+	b.vertices += count
+	return true
+}
+
+@(private="file")
+drawing_build_line :: proc(b: ^Drawing_Builder, a, z: GPU_Surface_Point, thickness: f32, color: Color, clip: Rect, clipped: bool) {
+	dx, dy := z.x-a.x, z.y-a.y
+	length := math.sqrt(dx*dx+dy*dy)
+	// The mesh builder emits nothing for a shorter line.
+	if length <= 0.001 { return }
+	if clipped {
+		nx, ny := -dy/length*thickness/2, dx/length*thickness/2
+		corners := [4]GPU_Surface_Point{{a.x-nx, a.y-ny}, {z.x-nx, z.y-ny}, {z.x+nx, z.y+ny}, {a.x+nx, a.y+ny}}
+		if !drawing_inside(corners[:], clip) { drawing_build_clipped(b, corners[:], color, clip); return }
+	}
+	if !drawing_reserve(b, 6) { return }
+	append(&b.node.surface_segments, GPU_Surface_Line_Segment{a, z, thickness, color})
+	append(&b.drawing.order, GPU_Surface_Drawing_Order{.Line, len(b.node.surface_segments)-1})
+}
+
+@(private="file")
+drawing_build_circle :: proc(b: ^Drawing_Builder, center: GPU_Surface_Point, radius: f32, color: Color, clip: Rect, clipped: bool) {
+	if clipped {
+		outline: [GPU_SURFACE_CIRCLE_SEGMENTS]GPU_Surface_Point
+		for &p, i in outline {
+			angle := f32(i)*6.283185307179586/f32(GPU_SURFACE_CIRCLE_SEGMENTS)
+			p = {center.x+math.cos(angle)*radius, center.y+math.sin(angle)*radius}
+		}
+		if !drawing_inside(outline[:], clip) { drawing_build_clipped(b, outline[:], color, clip); return }
+	}
+	if !drawing_reserve(b, GPU_SURFACE_CIRCLE_SEGMENTS*3) { return }
+	append(&b.node.surface_circles, GPU_Surface_Filled_Circle{center, radius, color})
+	append(&b.drawing.order, GPU_Surface_Drawing_Order{.Circle, len(b.node.surface_circles)-1})
+}
+
+@(private="file")
+drawing_inside :: proc(points: []GPU_Surface_Point, clip: Rect) -> bool {
+	for p in points {
+		if p.x < clip.x || p.x > clip.x+clip.w || p.y < clip.y || p.y > clip.y+clip.h { return false }
+	}
+	return true
+}
+
+// drawing_build_clipped cuts a convex outline to clip and fans the rest.
+@(private="file")
+drawing_build_clipped :: proc(b: ^Drawing_Builder, outline: []GPU_Surface_Point, color: Color, clip: Rect) {
+	if clip.w <= 0 || clip.h <= 0 { return }
+	// Each edge of the clip adds at most one corner.
+	buffers: [2][GPU_SURFACE_CIRCLE_SEGMENTS+4]GPU_Surface_Point
+	count := copy(buffers[0][:], outline)
+	source := 0
+	for edge in 0..<4 {
+		from, to := &buffers[source], &buffers[1-source]
+		kept := 0
+		for i in 0..<count {
+			p, q := from[i], from[(i+1)%count]
+			dp, dq := drawing_edge_distance(p, clip, edge), drawing_edge_distance(q, clip, edge)
+			if dp >= 0 { to[kept] = p; kept += 1 }
+			if (dp >= 0) != (dq >= 0) {
+				t := dp/(dp-dq)
+				to[kept] = {p.x+(q.x-p.x)*t, p.y+(q.y-p.y)*t}
+				kept += 1
+			}
+		}
+		count = kept
+		source = 1-source
+		if count < 3 { return }
+	}
+	points := buffers[source][:count]
+	if !drawing_reserve(b, (count-2)*3) { return }
+	for i in 1..<count-1 {
+		append(&b.drawing.triangles, GPU_Surface_Filled_Triangle{{points[0], points[i], points[i+1]}, color})
+		append(&b.drawing.order, GPU_Surface_Drawing_Order{.Triangle, len(b.drawing.triangles)-1})
+	}
+}
+
+// drawing_edge_distance is positive inside the clip.
+@(private="file")
+drawing_edge_distance :: proc(p: GPU_Surface_Point, clip: Rect, edge: int) -> f32 {
+	switch edge {
+	case 0: return p.x-clip.x
+	case 1: return clip.x+clip.w-p.x
+	case 2: return p.y-clip.y
+	}
+	return clip.y+clip.h-p.y
+}
+
+GPU_SURFACE_DRAWING_WAVEFORM_COLUMNS :: 512
+
+@(private="file")
+drawing_build_waveform :: proc(
+	b: ^Drawing_Builder, peaks: [][2]i16, c: GPU_Surface_Drawing_Command, a, z: GPU_Surface_Point, clip: Rect,
+) {
+	start := clamp(c.range_start, 0, 1)
+	end := clamp(c.range_start+c.range_span, start, 1)
+	total := len(peaks)
+	first := min(total-1, int(f32(total)*start))
+	last := clamp(int(f32(total)*end+0.999), first+1, total)
+	visible := last-first
+	// Columns closer than 1.5 units blur into each other.
+	columns := min(visible, GPU_SURFACE_DRAWING_WAVEFORM_COLUMNS, max(1, int(abs(z.x-a.x)/1.5)))
+	middle, half := (a.y+z.y)/2, (z.y-a.y)/2
+	for column in 0..<columns {
+		lo_index := first+column*visible/columns
+		hi_index := max(lo_index+1, first+(column+1)*visible/columns)
+		low, high := max(i16), min(i16)
+		for peak in peaks[lo_index:hi_index] {
+			low = min(low, peak[0], peak[1])
+			high = max(high, peak[0], peak[1])
+		}
+		x := a.x+(f32(column)+0.5)*(z.x-a.x)/f32(columns)
+		top := middle-max(f32(high)/32767, -1)*half
+		bottom := middle-max(f32(low)/32767, -1)*half
+		// Silence is still a line.
+		if abs(bottom-top) < 1 {
+			center := (top+bottom)/2
+			top, bottom = center-0.5, center+0.5
+		}
+		drawing_build_line(b, {x, top}, {x, bottom}, c.size, c.color, clip, c.clip != 0)
+	}
+}

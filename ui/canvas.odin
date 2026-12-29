@@ -1,0 +1,82 @@
+package ui
+
+import alicorn "alicorn:runtime"
+import odin_runtime "base:runtime"
+
+// Experimental (#164). The recorder is valid only in the block that opens it.
+// Positions are normalized to the canvas. Stroke widths and radii are logical.
+Canvas :: struct {
+	open: bool,
+	node: Node_ID,
+	ctx:  ^UI,
+}
+
+Canvas_Point :: alicorn.GPU_Surface_Point
+
+canvas_clip_push :: proc(c: ^Canvas, bounds: Rect) {
+	if c != nil && c.open { alicorn.gpu_surface_drawing_clip_push(c.ctx, bounds) }
+}
+
+canvas_clip_pop :: proc(c: ^Canvas) {
+	if c != nil && c.open { alicorn.gpu_surface_drawing_clip_pop(c.ctx) }
+}
+
+canvas_transform_push :: proc(c: ^Canvas, translation, scale: Canvas_Point) {
+	if c != nil && c.open { alicorn.gpu_surface_drawing_transform_push(c.ctx, translation, scale) }
+}
+
+canvas_transform_pop :: proc(c: ^Canvas) {
+	if c != nil && c.open { alicorn.gpu_surface_drawing_transform_pop(c.ctx) }
+}
+
+// canvas_inset_push maps 0..1 to the current area less a margin on each side, in
+// logical units. Use it to keep a fixed margin at any size.
+canvas_inset_push :: proc(c: ^Canvas, x, y: f32) {
+	if c != nil && c.open { alicorn.gpu_surface_drawing_inset_push(c.ctx, x, y) }
+}
+
+canvas_inset_pop :: proc(c: ^Canvas) { canvas_transform_pop(c) }
+
+// canvas opens a described drawing: Alicorn keeps it, redraws it when it differs,
+// and reports it when it is stale. Draw in the block that opens it.
+@(deferred_in_out=canvas_end)
+canvas :: proc(
+	ctx: ^UI, key: string, width: f32 = -1, height: f32 = -1, grow: f32 = 0,
+	loc := #caller_location,
+) -> Canvas {
+	if ctx == nil || ctx.runtime == nil { return {} }
+	style := alicorn.layout_style(width=width, height=height, grow=grow)
+	node := alicorn.gpu_surface_drawing(ctx, key, style, display_scale(ctx), loc)
+	return {node != 0 && alicorn.gpu_surface_drawing_begin(ctx, node), node, ctx}
+}
+
+@(private)
+canvas_end :: proc(ctx: ^UI, _: string, _, _, _: f32, _: odin_runtime.Source_Code_Location, c: Canvas) {
+	if c.open { alicorn.gpu_surface_drawing_end(ctx) }
+}
+
+line :: proc(c: ^Canvas, start, end: Canvas_Point, color: Color, thickness: f32 = 1) {
+	if c == nil || !c.open { return }
+	alicorn.gpu_surface_drawing_line(c.ctx, start, end, thickness, color)
+}
+
+polyline :: proc(c: ^Canvas, points: []Canvas_Point, color: Color, thickness: f32 = 1) {
+	if len(points) < 2 { return }
+	for i in 1..<len(points) { line(c, points[i-1], points[i], color, thickness) }
+}
+
+// The runtime copies min/max pairs now and chooses columns after layout.
+canvas_waveform :: proc(c: ^Canvas, peaks: [][2]i16, range_start, range_span: f32, color: Color, thickness: f32 = 1) {
+	if c == nil || !c.open { return }
+	alicorn.gpu_surface_drawing_waveform(c.ctx, peaks, range_start, range_span, color, thickness)
+}
+
+rectangle :: proc(c: ^Canvas, bounds: alicorn.Rect, color: Color) {
+	if c == nil || !c.open { return }
+	alicorn.gpu_surface_drawing_rect(c.ctx, bounds, color)
+}
+
+circle :: proc(c: ^Canvas, center: Canvas_Point, radius: f32, color: Color) {
+	if c == nil || !c.open { return }
+	alicorn.gpu_surface_drawing_circle(c.ctx, center, radius, color)
+}
