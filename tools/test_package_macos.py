@@ -2,6 +2,7 @@
 """Platform-independent regression tests for macOS package path auditing."""
 
 import hashlib
+import os
 import pathlib
 import tempfile
 import unittest
@@ -34,6 +35,10 @@ from package_macos import (
     validate_sdl_runtime_version,
     wgpu_notice_inputs,
 )
+
+# These tests describe their own caches.
+for variable in ("ALICORN_CACHE_DIR", "ACCESSKIT_CACHE_ROOT"):
+    os.environ.pop(variable, None)
 
 
 class PackageDependencyAuditTests(unittest.TestCase):

@@ -27,7 +27,7 @@ jobs:
         run: sh tools/setup_macos_wgpu_native.sh "$ODIN_ROOT"
 
       - name: Install SDL build tools
-        run: brew install cmake
+        run: brew install cmake pkgconf
 
       - name: Build pinned SDL3 for native host checks
         shell: bash
@@ -36,6 +36,8 @@ jobs:
           source tools/macos_sdl.sh
           alicorn_build_pinned_macos_sdl shared "$RUNNER_TEMP/alicorn-sdl"
           echo "ALICORN_SDL_LINK_FLAGS=-L$ALICORN_MACOS_SDL_PREFIX/lib -Wl,-rpath,$ALICORN_MACOS_SDL_PREFIX/lib" >> "$GITHUB_ENV"
+          # The application tools and the build contract find SDL3 through pkg-config.
+          echo "PKG_CONFIG_PATH=$ALICORN_MACOS_SDL_PREFIX/lib/pkgconfig${PKG_CONFIG_PATH:+:$PKG_CONFIG_PATH}" >> "$GITHUB_ENV"
           echo "DYLD_LIBRARY_PATH=$ALICORN_MACOS_SDL_PREFIX/lib" >> "$GITHUB_ENV"
 
       - name: Install wasm-ld for Odin js_wasm32 linking
