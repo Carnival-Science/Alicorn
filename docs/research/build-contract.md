@@ -69,6 +69,10 @@ before: it looked for wgpu-native under `/opt/homebrew/bin`, and with that worke
 around, the packager rejected the development search path. Its Windows folder ships
 neither `vcruntime140.dll` nor any notice; the contract lists both.
 
+The contract test also found that no WebGPU application compiled from the consumer
+archive: it left out `host/sdl3/run_device_removal_test.odin`, which `run.odin` calls.
+The archive now has it.
+
 Scratchpad keeps its pinned SDL build, its Rust crate notices and its Linux package.
 Alicorn supplies none of those.
 
@@ -146,7 +150,7 @@ version and Alicorn's differ on a supported platform, or if #619 in wgpu-native 
 | | Evidence |
 | --- | --- |
 | macOS arm64 | Everything above. |
-| Linux x86_64 (CI) | Contract test in both renderers; archive consumer; offline rebuild. |
+| Linux x86_64 (CI) | Contract test with SDL_GPU; archive consumer; offline rebuild. WebGPU was skipped: that machine has no shared wgpu-native. |
 | Windows x86_64 (CI) | Contract test in both renderers. |
 | macOS x86_64 | Not run. |
 

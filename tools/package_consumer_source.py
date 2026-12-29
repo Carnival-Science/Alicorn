@@ -50,6 +50,8 @@ CONSUMER_PREFIXES = (
 )
 
 CONSUMER_FILES = {
+    # run.odin calls it in every WebGPU build, despite its name.
+    "host/sdl3/run_device_removal_test.odin",
     AUTHORING_SKILL,
     "CHANGELOG.md",
     "LICENSE",

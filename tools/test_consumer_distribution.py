@@ -70,6 +70,7 @@ class ConsumerSelectionTests(unittest.TestCase):
             "native/sdl_gpu/gradient_shaders.odin",
             "third_party/Runa/tools/ucd/UnicodeData.txt",
             "dependencies/notices.tsv",
+            "host/sdl3/run_device_removal_test.odin",
             "dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-MIT.txt",
             "docs/build-contract.md",
             "tools/build_config.sh",
