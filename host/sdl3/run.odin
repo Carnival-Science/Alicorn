@@ -203,9 +203,7 @@ sdl3_webgpu_run_request_device :: proc(state: ^SDL3_WebGPU_Run_State) {
 	}
 	device_limits := sdl3_webgpu_run_device_limits(state.memory_config)
 	sdl3_webgpu_run_link_device_limits(&device_limits)
-	device_extras := sdl3_webgpu_run_device_extras(state.memory_config)
 	device_descriptor := wgpu.DeviceDescriptor{
-		nextInChain = &device_extras.chain,
 		label = "Alicorn native WebGPU device",
 		requiredLimits = &device_limits.limits,
 		deviceLostCallbackInfo = {
@@ -975,12 +973,11 @@ sdl3_webgpu_run :: proc(
 	instance_extras := sdl3_webgpu_run_instance_extras(backend_plan.instance_backends)
 	instance_descriptor := wgpu.InstanceDescriptor{nextInChain=&instance_extras.chain}
 	fmt.printf(
-		"[alicorn-webgpu] instance backend_policy=%v enabled_backends=%v candidates=%d max_bindings=%d memory_preference=%v\n",
+		"[alicorn-webgpu] instance backend_policy=%v enabled_backends=%v candidates=%d max_bindings=%d\n",
 		memory_config.backend_policy,
 		backend_plan.instance_backends,
 		backend_plan.candidate_count,
 		alicorn.webgpu_memory_config_max_bindings(memory_config),
-		alicorn.webgpu_memory_config_preference(memory_config),
 	)
 	state.instance = wgpu.CreateInstance(&instance_descriptor)
 	if state.instance == nil { return .WebGPU_Failure }
