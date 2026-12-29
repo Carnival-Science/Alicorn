@@ -6,13 +6,13 @@ $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $KitRoot '..')).Path
 . (Join-Path $RepoRoot 'tools\common.ps1')
 $Odin = Resolve-AlicornOdin -Requested $Odin
 $AccessKit = Get-AlicornAccessKit
-$PythonCommand = Get-Command -Name python3 -CommandType Application -ErrorAction SilentlyContinue
+$PythonCommand = Get-Command -Name python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 $PythonArguments = @()
 if (-not $PythonCommand) {
-    $PythonCommand = Get-Command -Name python -CommandType Application -ErrorAction SilentlyContinue
+    $PythonCommand = Get-Command -Name python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 }
 if (-not $PythonCommand) {
-    $PythonCommand = Get-Command -Name py -CommandType Application -ErrorAction Stop
+    $PythonCommand = Get-Command -Name py -CommandType Application -ErrorAction Stop | Select-Object -First 1
     $PythonArguments = @('-3')
 }
 & $PythonCommand.Source @PythonArguments (Join-Path $KitRoot 'tools\validate_registry.py') --root $RepoRoot

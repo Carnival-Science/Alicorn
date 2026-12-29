@@ -19,13 +19,13 @@ if (-not $ConsumerRoot) {
 }
 $ConsumerRoot = [IO.Path]::GetFullPath($ConsumerRoot)
 
-$PythonCommand = Get-Command -Name python3 -CommandType Application -ErrorAction SilentlyContinue
+$PythonCommand = Get-Command -Name python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 $PythonArguments = @()
 if (-not $PythonCommand) {
-    $PythonCommand = Get-Command -Name python -CommandType Application -ErrorAction SilentlyContinue
+    $PythonCommand = Get-Command -Name python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
 }
 if (-not $PythonCommand) {
-    $PythonCommand = Get-Command -Name py -CommandType Application -ErrorAction Stop
+    $PythonCommand = Get-Command -Name py -CommandType Application -ErrorAction Stop | Select-Object -First 1
     $PythonArguments = @('-3')
 }
 $RegistryValidator = Join-Path $RepoRoot 'tools\validate_registry.py'
