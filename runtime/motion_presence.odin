@@ -27,6 +27,7 @@ Motion_Presence_Entry :: struct {
 	fresh: bool,
 	resume: bool,
 	offset: [2]f32,
+	delay_ns: u64,
 	from_opacity, from_opacity_velocity: f64,
 	from, from_velocity: Motion_Vector2,
 	source: Source_Site,
@@ -98,8 +99,9 @@ Motion_Presence_State :: struct {
 }
 
 // motion_presence_declare opts one node into entering and leaving visibly.
-// Declare it each time the node is described.
-motion_presence_declare :: proc(rt: ^Runtime, id: Node_ID, offset: [2]f32 = {}, loc := #caller_location) -> Motion_Runtime_Status {
+// Declare it each time the node is described. delay_ns holds an entrance back;
+// a node that turns back from an exit does not wait.
+motion_presence_declare :: proc(rt: ^Runtime, id: Node_ID, offset: [2]f32 = {}, loc := #caller_location, delay_ns: u64 = 0) -> Motion_Runtime_Status {
 	if rt == nil { return .Invalid_Runtime }
 	source := Source_Site{loc.file_path, int(loc.line), int(loc.column), "motion presence"}
 	status := Motion_Runtime_Status.Ok
@@ -128,6 +130,7 @@ motion_presence_declare :: proc(rt: ^Runtime, id: Node_ID, offset: [2]f32 = {}, 
 	}
 	entry := rt.motion_presence.entries[id]
 	entry.declared, entry.offset, entry.source = true, offset, source
+	entry.delay_ns = min(delay_ns, u64(MOTION_EXIT_MAX_NS))
 	rt.motion_presence.entries[id] = entry
 	return .Ok
 }
@@ -616,6 +619,9 @@ motion_presence_enter :: proc(rt: ^Runtime, node: ^Node, entry: Motion_Presence_
 	opacity, opacity_status := motion_scalar_create(seen, 1, seen_velocity, policy.opacity, rt.motion_time)
 	translation, translation_status := motion_translation_create(from, {}, from_velocity, policy.translation, rt.motion_time)
 	if opacity_status != .Ok || translation_status != .Ok { return }
+	if !entry.resume {
+		opacity.delay_ns, translation.x.delay_ns, translation.y.delay_ns = entry.delay_ns, entry.delay_ns, entry.delay_ns
+	}
 	_, existed := rt.motion_owners[node.id]
 	if _, status := motion_owner_begin(rt, node.id); status != .Ok { return }
 	owner := rt.motion_owners[node.id]

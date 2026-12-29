@@ -3,6 +3,7 @@ package ui
 import "core:fmt"
 import "core:mem"
 import "core:math"
+import "core:time"
 import alicorn "alicorn:runtime"
 import odin_runtime "base:runtime"
 
@@ -178,10 +179,11 @@ motion_continuity :: proc(
 // layout, input, focus and accessibility never see an exit, and the application
 // keeps nothing for it. Described again before the exit ends, it turns back from
 // where it is. Declare it each time the node is described. Reduced motion, a
-// new viewport size and scrolling a virtual list do without.
-motion_presence :: proc(ctx: ^UI, node: Node_ID, offset: [2]f32 = {}, loc := #caller_location) -> Motion_Runtime_Status {
+// new viewport size and scrolling a virtual list do without. delay keeps an
+// entering node unseen for that long, so that siblings can clear its place.
+motion_presence :: proc(ctx: ^UI, node: Node_ID, offset: [2]f32 = {}, loc := #caller_location, delay: time.Duration = 0) -> Motion_Runtime_Status {
 	if ctx == nil || ctx.runtime == nil { return .Invalid_Runtime }
-	return alicorn.motion_presence_declare(ctx.runtime, node, offset, loc=loc)
+	return alicorn.motion_presence_declare(ctx.runtime, node, offset, loc=loc, delay_ns=u64(max(0, i64(delay))))
 }
 
 // motion_cut makes this description a cut for the children of a container, or

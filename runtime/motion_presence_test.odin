@@ -9,6 +9,7 @@ import "core:testing"
 Presence_Fixture :: struct {
 	sidebar, reduce_motion, undeclared, popup, cut, cut_rows: bool,
 	offset: [2]f32,
+	delay_ns: u64,
 	label: string,
 	rows: []u64,
 	main_x: f32,
@@ -33,7 +34,7 @@ presence_test_build :: proc(rt: ^Runtime, fixture: Presence_Fixture) -> (nodes: 
 	if fixture.sidebar {
 		nodes.sidebar = surface_begin(&ui, surface_core_color_role(.Accent), key=key_string("presence-sidebar"),
 			style=layout_style(.Column, width=100, height=200, clip=true), fill=Color{0.2, 0.3, 0.4, 1})
-		if !fixture.undeclared { _ = motion_presence_declare(rt, nodes.sidebar, fixture.offset) }
+		if !fixture.undeclared { _ = motion_presence_declare(rt, nodes.sidebar, fixture.offset, delay_ns=fixture.delay_ns) }
 		label := fixture.label if len(fixture.label) > 0 else "Folder"
 		_ = button(&ui, label, key=key_string("presence-button"), style=layout_style(width=90, height=30))
 		nodes.chart = gpu_surface(&ui, "presence-chart", Rect{0, 40, 90, 40}, 90, 40, 1)
@@ -172,6 +173,30 @@ test_presence_control_leaves_at_once_and_its_picture_later :: proc(t: ^testing.T
 	defer destroy_runtime(&fresh)
 	_ = presence_test_build(&fresh, {})
 	testing.expect_value(t, len(rt.display), len(fresh.display))
+}
+
+@(test)
+test_presence_waits_before_it_enters :: proc(t: ^testing.T) {
+	rt := presence_test_runtime(t)
+	defer destroy_runtime(&rt)
+	_ = presence_test_build(&rt, {})
+	nodes := presence_test_build(&rt, {sidebar=true, offset={-50, 0}, delay_ns=100_000_000})
+	start := rt.motion_time
+	for wait in ([]Motion_Time{48_000_000, 96_000_000}) {
+		_ = presence_test_step(&rt, start+wait)
+		owner := rt.motion_owners[nodes.sidebar]
+		testing.expect(t, owner.presented_opacity == 0 && owner.presented_translation[0] == -50, "it waits unseen")
+	}
+	testing.expect_value(t, hit_test(&rt, 20, 10), nodes.button)
+	_ = presence_test_step(&rt, start+140_000_000)
+	shown := rt.motion_owners[nodes.sidebar].presented_opacity
+	testing.expect(t, shown > 0 && shown < 1, "then it enters")
+	// Going and coming back at once does not start another wait.
+	_ = presence_test_build(&rt, {})
+	_ = presence_test_build(&rt, {sidebar=true, offset={-50, 0}, delay_ns=100_000_000})
+	_ = presence_test_step(&rt, start+172_000_000)
+	testing.expect(t, rt.motion_owners[nodes.sidebar].presented_opacity > shown, "it goes on from there")
+	presence_test_settle(t, &rt)
 }
 
 @(test)

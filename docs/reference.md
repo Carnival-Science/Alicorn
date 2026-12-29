@@ -3386,7 +3386,9 @@ system file drops or arbitrary MIME payloads.
   siblings, inside its parent's clip, moving along if the parent moves. Focus
   outlines are left out. Described again before the exit ends, the node starts
   from the opacity, position and speed the exit had, with its new content.
-  A node that enters can be used immediately.
+  A node that enters can be used immediately. `delay` holds an entrance back,
+  for example until rows that slide have cleared the place a new row takes:
+  `ui.motion_presence(ctx, row, delay=120*time.Millisecond)`.
 
   Exits use the theme's motion policy and end after 600 ms at the latest. At
   most 64 exits, 4,096 paint commands and 4 MiB run at once. Over a limit, with

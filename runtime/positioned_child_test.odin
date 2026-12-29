@@ -437,3 +437,42 @@ test_positioned_label_moves_reuse_shaping_and_keep_geometry_payload :: proc(t: ^
 	testing.expect(t, u64(rt.nodes[surface].surface_payload_revision) == revision,
 		"a label text update must not invalidate retained geometry")
 }
+
+// A positioned panel lies over a scrollbar and a split divider. Its controls
+// take the pointer there; beside it, both work as before.
+@(test)
+test_positioned_control_covers_a_scrollbar_and_a_divider :: proc(t: ^testing.T) {
+	rt := new_runtime({0, 0, 300, 200})
+	defer destroy_runtime(&rt)
+	invalidate_root(&rt, "covered handles fixture")
+	ui, active := begin_frame(&rt)
+	if !testing.expect(t, active) { return }
+	container_begin(&ui, .Root, key="root", style=layout_style(.Column, width=300, height=200))
+	split := split_begin(&ui, "split", .Horizontal, 120, style=layout_style(.Row, width=300, height=200))
+	first := surface_begin(&ui, surface_core_color_role(.Surface), key="first", style=layout_style(.Column, grow=1))
+	surface_scroll_enable(&ui, first, .Vertical)
+	surface_begin(&ui, surface_core_color_role(.Surface), key="tall", style=layout_style(.Column, width=40, height=900))
+	surface_end(&ui)
+	surface_end(&ui)
+	split_divider(&ui, split)
+	container_begin(&ui, .Container, key="second", style=layout_style(.Column, grow=1))
+	container_end(&ui)
+	split_end(&ui, split)
+	cover, _ := button_begin(&ui, "Cover", key="cover", style=layout_style(width=300, height=100), presentation=.Custom)
+	button_end(&ui)
+	_ = position_child(&ui, cover, positioned(0, 0))
+	container_end(&ui)
+	end_frame(&ui)
+	track := rt.nodes[first].scrollbar_vertical_track
+	if !testing.expect(t, rt.nodes[first].scrollbar_vertical_visible) { return }
+	x := track.x+track.w*0.5
+	testing.expect_value(t, scrollbar_hit_test(&rt, x, 40).node, Node_ID(0))
+	testing.expect_value(t, hit_test(&rt, x, 40), cover)
+	testing.expect_value(t, scrollbar_hit_test(&rt, x, 150).node, first)
+	handle: Node_ID
+	for id in rt.order { if rt.nodes[id].kind == .Split_Handle { handle = id } }
+	if !testing.expect(t, handle != 0) { return }
+	bounds := rt.nodes[handle].bounds
+	testing.expect_value(t, hit_test(&rt, bounds.x+bounds.w*0.5, 40), cover)
+	testing.expect_value(t, hit_test(&rt, bounds.x+bounds.w*0.5, 150), handle)
+}

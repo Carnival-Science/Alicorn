@@ -87,7 +87,9 @@ Motion_Scalar_Response :: struct {
 	velocity_0: f64,
 	config: Motion_Config,
 	start_time: Motion_Time,
-	// Relative to start_time, never an absolute timestamp. If no conservative
+	// How long after start_time it holds presented_0 before it moves.
+	delay_ns: u64,
+	// Relative to start_time and the delay, never an absolute timestamp. If no conservative
 	// deadline fits the supported horizon, samples remain active until a Direct
 	// or Snap transition explicitly retires the response.
 	settle_after_ns: u64,
@@ -472,6 +474,13 @@ motion_scalar_sample :: proc(response: Motion_Scalar_Response, at: Motion_Time) 
 	// Unsigned subtraction preserves the exact positive difference even when
 	// valid signed timestamps straddle zero or the signed range.
 	elapsed_ns := u64(now_ns)-u64(start_ns)
+	if response.mode == .Settle && response.delay_ns > 0 {
+		if elapsed_ns < response.delay_ns {
+			return Motion_Scalar_Sample{value=response.presented_0, active=true,
+				deadline_established=response.deadline_established, status=.Ok}
+		}
+		elapsed_ns -= response.delay_ns
+	}
 	if response.mode != .Settle ||
 		(response.deadline_established && elapsed_ns >= response.settle_after_ns) {
 		return Motion_Scalar_Sample{
