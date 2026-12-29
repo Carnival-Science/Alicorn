@@ -139,6 +139,8 @@ test_drawing_unchanged_description_builds_nothing :: proc(t: ^testing.T) {
 	defer destroy_runtime(&rt)
 	s: Scene
 	settle(&rt, &s)
+	found, _ := node_by_key(&rt, key_string("canvas"), .Custom_Surface)
+	testing.expect(t, found == s.node && found != 0, "a canvas can be found by its key")
 	revision := rt.nodes[s.node].surface_payload_revision
 	testing.expect_value(t, u64(revision), 1)
 	for _ in 0..<5 { invalidate_root(&rt, "again"); settle(&rt, &s) }

@@ -153,9 +153,9 @@ gpu_surface_drawing_recorder_reset :: proc(rt: ^Runtime) {
 gpu_surface_drawing :: proc(
 	ui: ^UI, surface_key: string, style: Layout_Style, dpi_scale: f32 = 1, loc := #caller_location,
 ) -> Node_ID {
-	return emit(
+	return emit_key(
 		ui, .Custom_Surface, resolve_source(Source_Site{}, "canvas", loc),
-		label=surface_key, key=surface_key, explicit_key=true, style=style,
+		label=surface_key, key=key_string(surface_key), style=style,
 		color=Color{0.08, 0.14, 0.24, 1}, surface_kind=.Drawing, surface_dpi_scale=dpi_scale,
 	)
 }
