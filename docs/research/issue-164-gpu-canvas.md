@@ -263,13 +263,17 @@ finding to keep: change detection stops uploads, not command construction.
 | At most 12 waveform state fields | 10, from 34. All are seek, zoom or drag state |
 | No redraw predicates, cached colors, cached sizes or geometry lifetime | Met; 109 fewer lines overall, counting a new test |
 | No waveform upload while the playhead moves | Met; the peaks revision holds during playback and a drag |
-| Within 5% | Met: 195 us against 194 us for one description with 40 thumbnails, medians of six alternating runs |
+| Within 5% | Met with a 512-peak waveform: 195 us against 194 us for one description with 40 thumbnails. Missed with a fully analyzed 65,536-peak file: 206 us against 192 us, 7%. Medians of alternating runs |
 | Seeking, keyboard and slider accessibility | Existing tests pass unchanged in intent |
 | Idle descriptions | None, by test |
 
 The first port drew each thumbnail as 48 rectangles and was 20% slower. Comparing
 commands by bytes brought that to 13%, and one `ui.canvas_waveform` per thumbnail
 removed the rest.
+
+The remaining 14 us copies and compares 256 KB of peaks on every description. A
+canvas also retains that copy. Comparing against the retained peaks before copying
+is the next step if it matters.
 
 The playhead is a description too, because Punks already describes on each position
 event. An application that moves a cursor without describing should keep a
