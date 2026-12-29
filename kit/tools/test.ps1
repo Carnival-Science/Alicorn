@@ -6,15 +6,34 @@ $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $KitRoot '..')).Path
 . (Join-Path $RepoRoot 'tools\common.ps1')
 $Odin = Resolve-AlicornOdin -Requested $Odin
 $AccessKit = Get-AlicornAccessKit
-$PythonCommand = Get-Command -Name python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$PythonCommand = $null
 $PythonArguments = @()
-if (-not $PythonCommand) {
-    $PythonCommand = Get-Command -Name python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+foreach ($Candidate in @(
+    @{ Name = 'python3'; Arguments = @() },
+    @{ Name = 'python'; Arguments = @() },
+    @{ Name = 'py'; Arguments = @('-3') }
+)) {
+    $Command = Get-Command -Name $Candidate.Name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $Command) { continue }
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        if ($Candidate.Arguments.Count -gt 0) {
+            & $Command.Source @($Candidate.Arguments) '--version' *> $null
+        } else {
+            & $Command.Source '--version' *> $null
+        }
+        $pythonExit = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
+    if ($pythonExit -eq 0) {
+        $PythonCommand = $Command
+        $PythonArguments = @($Candidate.Arguments)
+        break
+    }
 }
-if (-not $PythonCommand) {
-    $PythonCommand = Get-Command -Name py -CommandType Application -ErrorAction Stop | Select-Object -First 1
-    $PythonArguments = @('-3')
-}
+if (-not $PythonCommand) { throw 'Python 3 was not found. Install Python or add it to PATH.' }
 & $PythonCommand.Source @PythonArguments (Join-Path $KitRoot 'tools\validate_registry.py') --root $RepoRoot
 if ($LASTEXITCODE -ne 0) { throw 'Kit registry and dependency-layer validation failed.' }
 $OutputRoot = Join-Path $RepoRoot 'out\kit'
@@ -27,6 +46,9 @@ if (-not (Test-Path -LiteralPath $SDL3 -PathType Leaf) -or (Get-Item -LiteralPat
     throw "A valid SDL3.dll was not found under '$OdinRoot\vendor\sdl3'."
 }
 Copy-Item -LiteralPath $SDL3 -Destination $OutputRoot -Force
+# Native-linked tests and examples in the default WebGPU build stage the shared
+# wgpu-native runtime beside their executables.
+Stage-AlicornWgpuRuntime -Odin $Odin -Executable (Join-Path $OutputRoot 'kit_placeholder.exe')
 
 $Packages = @(
     'palette_model', 'tree_model', 'theme_contract', 'selection',
@@ -42,7 +64,7 @@ try {
         $Name = $Package.Replace('/', '_')
         Write-Host "Testing Kit package $Package"
         $Arguments = @(
-            'test', "kit/$Package", '-define:ODIN_TEST_THREADS=1',
+            'test', "kit/$Package", '-define:ODIN_TEST_THREADS=1', '-define:WGPU_SHARED=true',
             "-collection:alicorn=$RepoRoot",
             "-out:$(Join-Path $OutputRoot "${Name}_tests.exe")"
         ) + @($AccessKit.CompilerArguments)
@@ -55,7 +77,7 @@ try {
         if (-not (Test-Path -LiteralPath (Join-Path $Example.FullName 'main.odin') -PathType Leaf)) { continue }
         Write-Host "Building Kit example $($Example.Name)"
         $Arguments = @(
-            'build', "kit/examples/$($Example.Name)",
+            'build', "kit/examples/$($Example.Name)", '-define:WGPU_SHARED=true',
             "-collection:alicorn=$RepoRoot",
             "-out:$(Join-Path $OutputRoot "$($Example.Name)_example.exe")"
         ) + @($AccessKit.CompilerArguments)

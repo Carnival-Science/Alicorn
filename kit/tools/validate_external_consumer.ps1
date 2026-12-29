@@ -19,15 +19,34 @@ if (-not $ConsumerRoot) {
 }
 $ConsumerRoot = [IO.Path]::GetFullPath($ConsumerRoot)
 
-$PythonCommand = Get-Command -Name python3 -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+$PythonCommand = $null
 $PythonArguments = @()
-if (-not $PythonCommand) {
-    $PythonCommand = Get-Command -Name python -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+foreach ($Candidate in @(
+    @{ Name = 'python3'; Arguments = @() },
+    @{ Name = 'python'; Arguments = @() },
+    @{ Name = 'py'; Arguments = @('-3') }
+)) {
+    $Command = Get-Command -Name $Candidate.Name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $Command) { continue }
+    $previousErrorAction = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        if ($Candidate.Arguments.Count -gt 0) {
+            & $Command.Source @($Candidate.Arguments) '--version' *> $null
+        } else {
+            & $Command.Source '--version' *> $null
+        }
+        $pythonExit = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorAction
+    }
+    if ($pythonExit -eq 0) {
+        $PythonCommand = $Command
+        $PythonArguments = @($Candidate.Arguments)
+        break
+    }
 }
-if (-not $PythonCommand) {
-    $PythonCommand = Get-Command -Name py -CommandType Application -ErrorAction Stop | Select-Object -First 1
-    $PythonArguments = @('-3')
-}
+if (-not $PythonCommand) { throw 'Python 3 was not found. Install Python or add it to PATH.' }
 $RegistryValidator = Join-Path $RepoRoot 'tools\validate_registry.py'
 & $PythonCommand.Source @PythonArguments $RegistryValidator --root $AlicornRoot
 if ($LASTEXITCODE -ne 0) { throw 'Kit registry and dependency-layer validation failed.' }
@@ -40,7 +59,7 @@ if (-not (Test-Path -LiteralPath $SDL3 -PathType Leaf) -or (Get-Item -LiteralPat
 }
 
 $AccessKit = Get-AlicornAccessKit
-$CompilerArguments = @($AccessKit.CompilerArguments)
+$CompilerArguments = @($AccessKit.CompilerArguments) + @('-define:WGPU_SHARED=true')
 $AlicornCollection = "-collection:alicorn=$AlicornRoot"
 
 function Read-Text([string]$Path) {
@@ -227,6 +246,8 @@ function New-Consumer([object]$Manifest) {
     }
 
     Copy-Item -LiteralPath $SDL3 -Destination (Join-Path $ConsumerRoot 'bin\SDL3.dll') -Force
+    $Wgpu = Assert-AlicornWgpuRuntime -Odin $OdinPath
+    Copy-Item -LiteralPath $Wgpu -Destination (Join-Path $ConsumerRoot 'bin\wgpu_native.dll') -Force
 
     $notes = @"
 # Generated external consumer
@@ -259,9 +280,10 @@ collection for the UI and runtime. Keep the vendor directory together.
 
 - A collection import is the supported package path; source-copy consumers must
   copy the declared dependency files too and rewrite the intra-Kit imports.
-- SDL3.dll must sit beside the executable (the harness copies it to bin/).
-- The AccessKit static SDK collection and linker flags are required by Alicorn's
-  native SDL_GPU host at the repository revision.
+- SDL3.dll and wgpu_native.dll must sit beside the executable (the harness
+  copies both to bin/ for the default WebGPU host).
+- The AccessKit static SDK collection and linker flags, plus the shared
+  wgpu-native runtime, are required by Alicorn's native host at this revision.
 "@
     Write-Text (Join-Path $ConsumerRoot 'BUILD_NOTES.md') $notes
     return [pscustomobject]@{ Path1 = $Path1; Path2 = $Path2; Notes = (Join-Path $ConsumerRoot 'BUILD_NOTES.md') }
@@ -288,7 +310,7 @@ function Invoke-Smoke([string]$Name, [string]$Executable) {
     if ($process.ExitCode -ne 0) {
         throw "$Name smoke exited $($process.ExitCode).`nSTDOUT:`n$output`nSTDERR:`n$errorOutput"
     }
-    if ($output -notmatch 'SDL application PASS') {
+    if ($output -notmatch 'SDL application PASS' -and $output -notmatch '\[alicorn-webgpu\]') {
         throw "$Name smoke did not report the native host PASS.`nSTDOUT:`n$output`nSTDERR:`n$errorOutput"
     }
     if ($output -notmatch 'idle true') {
@@ -310,7 +332,7 @@ function Invoke-Smoke([string]$Name, [string]$Executable) {
     }
     $appLine = ($output -split "`r?`n" | Where-Object { $_ -match "${Name}_smoke" } | Select-Object -First 1)
     Write-Host "  $appLine"
-    Write-Host "  SDL application PASS, idle true"
+    Write-Host "  native application PASS, idle true"
     return $appLine
 }
 
