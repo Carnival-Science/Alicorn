@@ -84,7 +84,7 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 # validation scripts run them.
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test renderer/webgpu "-collection:alicorn=$REPO_ROOT" \
-	-define:ODIN_TEST_NAMES=webgpu_renderer.test_webgpu_presenter_releases_every_handle_after_device_loss \
+	-define:ODIN_TEST_NAMES=webgpu_renderer.test_webgpu_presenter_releases_every_handle_after_device_loss,webgpu_renderer.test_webgpu_repeated_device_loss_releases_every_handle \
 	"-out:$OUT_DIR/alicorn_webgpu_device_loss_tests"
 "$ODIN" test host/web "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_web_host_tests"
 "$ODIN" test host/diagnostics "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/alicorn_diagnostics_tests"

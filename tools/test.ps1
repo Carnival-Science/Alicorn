@@ -92,7 +92,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # Needs no window. The other tests of this package compare pixels, so the
 # validation scripts run them.
 & $Odin test renderer\webgpu "-collection:alicorn=$RepoRoot" `
-	"-define:ODIN_TEST_NAMES=webgpu_renderer.test_webgpu_presenter_releases_every_handle_after_device_loss" `
+	"-define:ODIN_TEST_NAMES=webgpu_renderer.test_webgpu_presenter_releases_every_handle_after_device_loss,webgpu_renderer.test_webgpu_repeated_device_loss_releases_every_handle" `
 	@($AccessKit.CompilerArguments) -out:out\alicorn_webgpu_device_loss_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test host\web "-collection:alicorn=$RepoRoot" -out:out\alicorn_web_host_tests.exe
