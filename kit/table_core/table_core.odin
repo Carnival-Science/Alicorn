@@ -426,6 +426,7 @@ cell_description :: proc(
 	text, detail: string,
 	states: alicorn.Semantic_States,
 	visual_node: alicorn.Node_ID = 0,
+	actions := alicorn.Semantic_Actions{},
 ) -> alicorn.Semantic_Node_Description {
 	return alicorn.Semantic_Node_Description{
 		id=id,
@@ -434,6 +435,7 @@ cell_description :: proc(
 		description=detail,
 		value=text,
 		states=states,
+		actions=actions,
 		visual_node=visual_node,
 	}
 }

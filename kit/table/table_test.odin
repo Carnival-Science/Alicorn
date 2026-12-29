@@ -212,6 +212,32 @@ test_static_table_semantics_wrapped_rows_and_no_managed_focus :: proc(t: ^testin
 	testui.destroy_find_result(&after)
 }
 
+@(test)
+test_static_table_pattern_conformance :: proc(t: ^testing.T) {
+	app := Test_App{}
+	handle, ok := fixture_open(&app, t)
+	if !ok { return }
+	defer testui.close(&handle)
+
+	parts := []testui.Pattern_Part{
+		{id=.Table, query=testui.Query{role=.Table, name="Files", match_role=true, match_name=true}},
+		{id=.Header_Row, query=testui.Query{role=.Table_Row, name="Columns", match_role=true, match_name=true}},
+		{id=.Row, query=testui.Query{role=.Table_Row, name="short", match_role=true, match_name=true}},
+		{id=.Cell, query=testui.Query{role=.Table_Row_Header, name="short", match_role=true, match_name=true}},
+	}
+	report := testui.pattern_check(&handle, testui.Pattern_Config{
+		kind=.Table,
+		parts=parts,
+		table=testui.Pattern_Table_Config{
+			expected_row_count=5,
+			expect_row_count=true,
+			expected_column_count=3,
+			expect_column_count=true,
+		},
+	})
+	testing.expect(t, report.ok, testui.pattern_failure_diagnostic(&report.failure))
+}
+
 LARGE_ROW_COUNT :: 200
 
 Large_Fixture :: struct {

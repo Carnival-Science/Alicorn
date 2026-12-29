@@ -50,9 +50,8 @@ parts_overlays :: proc(app: ^Parts_App, ctx: ^ui.UI) {
 			separator(ctx, index)
 			continue
 		}
-		// An ad-hoc semantic group around the dangerous rows. The pinned
-		// runtime still rejects .Menu collections, so this is nested Menu
-		// semantics without a count.
+		// A nested Menu group around the dangerous rows. Rows stay in the
+		// popup Menu collection; the group adds section semantics.
 		in_danger_group := index >= 3
 		if index == 3 {
 			_ = group_begin(ctx, &app.state, "Danger", key=alicorn.key_string("menu-parts-danger"))
@@ -135,16 +134,16 @@ test_menu_parts_custom_rows_groups_and_semantics :: proc(t: ^testing.T) {
 	popup := testui.find(&handle, testui.Query{role=.Menu, name="Actions",
 		match_role=true, match_name=true})
 	if testing.expect(t, popup.match == .Unique, "the popup should publish one Menu") {
-		testing.expect(t, !popup.element.is_collection,
-			"the pinned runtime still rejects Menu collections")
+		testing.expect(t, popup.element.is_collection && popup.element.logical_count == 4,
+			"the popup Menu collection should count its four actionable items")
 	}
 	testui.destroy_find_result(&popup)
 
 	group := testui.find(&handle, testui.Query{role=.Menu, name="Danger",
 		match_role=true, match_name=true})
-	if testing.expect(t, group.match == .Unique, "group_begin should publish ad-hoc Menu semantics") {
+	if testing.expect(t, group.match == .Unique, "group_begin should publish nested Menu section semantics") {
 		testing.expect(t, !group.element.is_collection,
-			"an ad-hoc group is not a composite collection")
+			"a nested group is not a second composite collection")
 	}
 	testui.destroy_find_result(&group)
 
