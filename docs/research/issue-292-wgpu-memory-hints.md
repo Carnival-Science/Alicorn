@@ -187,9 +187,9 @@ presented treats "Parent device is lost" as fatal. The checked-in routing patch
 does not cover it; the open
 [#650](https://github.com/gfx-rs/wgpu-native/pull/650) says it does.
 
-Memory climbs with each simulated loss with either hint. Alicorn does not destroy
-or poll a device it considers lost, and a simulated loss leaves it alive, so this
-may not happen with a real loss. It was not investigated.
+Memory climbed with each loss, simulated or real, because Alicorn never released
+its renderer's handles. That is fixed, and the abort traced, in the
+[device-loss record](issue-337-device-loss.md).
 
 ## Is the source build the shipped library?
 

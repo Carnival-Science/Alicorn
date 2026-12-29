@@ -25,6 +25,11 @@ import host_fonts "alicorn:host/fonts"
 // system menu bar and macOS NSMenu; browser menus remain TODO). Integrated
 // titlebars are ported for Windows/macOS through host/sdl3; the browser host
 // records decoration policy only.
+//
+// run returns .Ok when the application closes, and .Device_Lost when the GPU was
+// lost and could not be replaced. on_stop has run by then and the application's
+// state is untouched, so the caller can save it, report it, or call run again.
+// Every other failure, and any failure of a smoke run, panics.
 run :: proc{run_render, run_program}
 
 run_render :: proc(
@@ -35,8 +40,8 @@ run_render :: proc(
 	height: int = 480,
 	smoke: bool = false,
 	webgpu_memory: alicorn.WebGPU_Memory_Config = {},
-) {
-	run_program(state, alicorn.Program(T){render=render}, title, width, height, smoke, webgpu_memory)
+) -> host.SDL3_WebGPU_Run_Result {
+	return run_program(state, alicorn.Program(T){render=render}, title, width, height, smoke, webgpu_memory)
 }
 
 run_program :: proc(
@@ -47,7 +52,7 @@ run_program :: proc(
 	height: int = 480,
 	smoke: bool = false,
 	webgpu_memory: alicorn.WebGPU_Memory_Config = {},
-) {
+) -> host.SDL3_WebGPU_Run_Result {
 	run_state := ui.Hosted_Run_State(T){app=state, program=program}
 	clipboard_backend := sdl3_clipboard.UI_Clipboard_Backend{service=sdl3_clipboard.SDL3ClipboardService()}
 	run_state.host_services.clipboard = sdl3_clipboard.UI_Clipboard_Service(&clipboard_backend)
@@ -76,9 +81,11 @@ run_program :: proc(
 		}
 	}
 	hosted.on_initialize = initialize
-	if result := host.sdl3_webgpu_run(hosted, title, width, height, smoke); result != .Ok {
+	result := host.sdl3_webgpu_run(hosted, title, width, height, smoke)
+	if result != .Ok && (result != .Device_Lost || smoke) {
 		fmt.panicf("native SDL3/WebGPU application exited with %v", result)
 	}
+	return result
 }
 
 @(private)

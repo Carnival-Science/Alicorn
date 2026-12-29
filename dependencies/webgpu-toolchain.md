@@ -337,6 +337,12 @@ sequence. No supported build applies it; the
 [memory hints record](../docs/research/issue-292-wgpu-memory-hints.md) has its
 pin and build recipe.
 
+Upstream [#650](https://github.com/gfx-rs/wgpu-native/pull/650), unmerged on
+2026-12-29, replaces the callback and routing patches and does not combine with
+them. With it Alicorn recovers from ten D3D12 removals in one process; with the two
+patches it aborts at the second. See the
+[device-loss record](../docs/research/issue-337-device-loss.md).
+
 ## Reproducible local checks
 
 ```powershell

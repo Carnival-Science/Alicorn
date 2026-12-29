@@ -311,6 +311,11 @@ sdl3_webgpu_run_request_adapter :: proc(state: ^SDL3_WebGPU_Run_State, recovery:
 		return false
 	}
 	state.backend_candidate_index = 0
+	if recovery && sdl3_webgpu_run_test_fail_recovery_attempt() {
+		state.adapter_complete = true
+		state.failed = true
+		return true
+	}
 	sdl3_webgpu_run_request_adapter_attempt(state)
 	return true
 }
@@ -487,6 +492,16 @@ sdl3_webgpu_run_test_loss_count :: proc() -> int {
 		if ok && count > 0 { return count }
 	}
 	return 1
+}
+
+// --test-device-loss-needs-secondary holds each loss until the secondary window
+// is open and has presented on the current device, so both presenters lose it.
+@(private)
+sdl3_webgpu_run_test_loss_needs_secondary :: proc() -> bool {
+	for argument in os.args {
+		if argument == "--test-device-loss-needs-secondary" { return true }
+	}
+	return false
 }
 
 // sdl3_webgpu_run_live_resize_trace_requested enables one line per frame the
@@ -1179,6 +1194,7 @@ sdl3_webgpu_run :: proc(
 	inject_losses_left := test_loss_count if sdl3_webgpu_run_loss_injection_requested() else 0
 	d3d12_removals_left := test_loss_count if sdl3_webgpu_run_d3d12_removal_requested() else 0
 	next_test_loss_at := u64(0)
+	test_loss_needs_secondary := sdl3_webgpu_run_test_loss_needs_secondary()
 	expect_post_recovery_present := false
 	diagnostics_test_enabled := sdl3_webgpu_run_diagnostics_test_requested()
 	diagnostics_test_step := 0
@@ -1333,7 +1349,8 @@ sdl3_webgpu_run :: proc(
 				expect_post_recovery_present = false
 				sdl3_webgpu_run_test_trace("post-recovery frame presented")
 			}
-			test_loss_due := presentations >= next_test_loss_at
+			test_loss_due := presentations >= next_test_loss_at &&
+				(!test_loss_needs_secondary || child_did_present)
 			if test_loss_due {
 				next_test_loss_at = presentations+SDL3_WEBGPU_TEST_LOSS_FRAME_GAP
 				sdl3_webgpu_run_test_report_lifetime(&state, &application, "in use")

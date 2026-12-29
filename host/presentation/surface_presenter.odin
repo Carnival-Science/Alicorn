@@ -853,7 +853,7 @@ hosted_surface_presenter_queue_done :: proc "c" (
 	if state != nil {
 		if state.device_lost {
 			// A lost device invalidates normal fence retirement. Keep the presenter
-			// alive until this callback arrives, then let the host abandon its GPU
+			// alive until this callback arrives, then let the host release its GPU
 			// resources once all such callbacks have drained.
 		} else {
 			if !webgpu_renderer.WebGPU_Presenter_Complete_Submission(&state.renderer, completion.submission) {

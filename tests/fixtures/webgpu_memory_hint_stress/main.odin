@@ -323,8 +323,9 @@ main :: proc() {
 	for value in rune(161)..=rune(383) { append(&app.runes, value) }
 	for value in rune(0x391)..=rune(0x3c9) { if value != 0x3a2 { append(&app.runes, value) } }
 	for value in rune(0x410)..=rune(0x44f) { append(&app.runes, value) }
-	webgpu.run(app, ui.Program(App){render=render, on_initialize=initialize, on_after_frame=after_frame, on_scheduled_wake=scheduled_wake},
+	result := webgpu.run(app, ui.Program(App){render=render, on_initialize=initialize, on_after_frame=after_frame, on_scheduled_wake=scheduled_wake,
+		on_stop=proc(app: ^App) { fmt.println("[hint-stress] on_stop") }},
 		title="Alicorn hint stress", width=1200, height=760)
-	if !app.finished { fmt.println("[hint-stress] result=FAIL host stopped early") }
+	if !app.finished { fmt.println("[hint-stress] result=FAIL host stopped early:", result) }
 	os.exit(1 if app.failed || app.child_failed || !app.finished else 0)
 }

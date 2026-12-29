@@ -79,6 +79,13 @@ A deliberate source break for applications. Read the
   application API is designed against.
 
 ### Fixed
+- **A lost WebGPU device no longer keeps its memory.** The renderer abandoned its
+  GPU handles after a device loss, which kept the old device and everything on it:
+  about 380 MiB per loss in a scene with 1,024 images. It now releases them, on the
+  native, plugin and browser hosts. If recovery fails four times, `ui/webgpu.run`
+  returns `.Device_Lost` after `on_stop` instead of panicking. A real loss on D3D12
+  still aborts inside the shipped wgpu-native; see the
+  [device-loss record](docs/research/issue-337-device-loss.md).
 - **`--capture-after` captures an idle window.** The SDL_GPU host did not wait for
   the deadline, so an untouched window captured only when something else woke it,
   if at all. It now wakes once for the deadline, without drawing a frame or
