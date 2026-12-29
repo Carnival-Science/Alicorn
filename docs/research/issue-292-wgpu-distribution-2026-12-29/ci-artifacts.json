@@ -1,0 +1,40 @@
+﻿{
+    "schemaVersion":  1,
+    "run":  52589252264,
+    "branch":  "research/issue-292-wgpu-distribution",
+    "upstreamCommit":  "6aed50955d934ac36049ba8d002034841633ae02",
+    "patchSha256":  "F35A15407FB7CBE8AA405E536DAE3AE1EFE7C0411BC51DEF742BEB76BDF18CA2",
+    "platforms":  [
+                      {
+                          "platform":  "windows-x86_64",
+                          "target":  "x86_64-pc-windows-msvc",
+                          "binary":  {
+                                         "bytes":  9127936,
+                                         "path":  "lib/wgpu_native.dll",
+                                         "sha256":  "d02efe02045a936085c8a21491597d2eaf20c37f096586dfde4b6c29257c9221"
+                                     },
+                          "archive":  "wgpu-native-alicorn-v29.0.1.1-windows-x86_64.zip",
+                          "archiveSha256":  "c711b112d2966c744b01fd3f273d3a49734c4f239038c4162a8fa0055d7581cf",
+                          "reproducibility":  "verified",
+                          "checksummedFiles":  271
+                      },
+                      {
+                          "platform":  "linux-x86_64",
+                          "target":  "x86_64-unknown-linux-gnu",
+                          "binary":  {
+                                         "bytes":  9704352,
+                                         "path":  "lib/libwgpu_native.so",
+                                         "sha256":  "8997d10f1d8cfb71e071d89c7bc7eba5185076479ade9fca63cedb0a877e08b7"
+                                     },
+                          "archive":  "wgpu-native-alicorn-v29.0.1.1-linux-x86_64.zip",
+                          "archiveSha256":  "91ab86cb57a797a4f4137ed28866257b5847b0fa771c7899938f3d10139efbae",
+                          "reproducibility":  "not-run",
+                          "checksummedFiles":  270
+                      },
+                      {
+                          "platform":  "macos-aarch64",
+                          "target":  "aarch64-apple-darwin",
+                          "status":  "queued: GitHub macOS runner capacity saturated; not built"
+                      }
+                  ]
+}

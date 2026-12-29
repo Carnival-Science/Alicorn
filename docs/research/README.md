@@ -100,6 +100,7 @@ question.
 | [#167 Linux AccessKit/AT-SPI bridge](issue-167-linux-accesskit.md) | GO for an experimental Linux AT-SPI adapter with automated contract evidence; NO-GO for physical Orca acceptance until the session and upstream Unix limits are addressed. |
 | [#201 point markers](issue-201-dense-retained-markers.md) | GO on D3D12, Vulkan and Metal. |
 | [#292 wgpu memory hints](issue-292-wgpu-memory-hints.md) | Adopt with conditions. Saves about 180 MiB; nothing shipped yet. |
+| [#292 wgpu-native distribution](issue-292-wgpu-distribution-2026-12-29.md) | GO for the hybrid: official release preferred when it contains #650 (and #619 when adopted), hash-pinned Alicorn overlay while it does not. Windows prototype built, checksummed, license-complete and regression-validated; CI covers Windows/Linux/macOS. NO-GO for a permanent default fork. |
 | [#337 repeated device losses](issue-337-device-loss.md) | GO for releasing every handle after a loss. Hold #337 for a wgpu-native release with [#650](https://github.com/gfx-rs/wgpu-native/pull/650); the shipped library aborts at the first real loss. |
 
 The WebGPU decisions are in the
