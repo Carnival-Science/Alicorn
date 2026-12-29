@@ -111,7 +111,7 @@ jobs:
           curl --fail --location --silent --show-error --retry 3 "$LLVM_URL" -o "$archive"
           echo "$LLVM_SHA256 *$archive" | sha256sum -c -
           zstd -d -f --long=31 "$archive" -o "$RUNNER_TEMP/llvm-23.1.5.tar"
-          tar -xf "$RUNNER_TEMP/llvm-23.1.5.tar" -C "$llvm_root" \
+          tar --force-local -xf "$RUNNER_TEMP/llvm-23.1.5.tar" -C "$llvm_root" \
             'clang+llvm-23.1.5-x86_64-pc-windows-msvc/bin/libclang.dll' \
             'clang+llvm-23.1.5-x86_64-pc-windows-msvc/lib/clang/23/include'
           rm -f "$archive" "$RUNNER_TEMP/llvm-23.1.5.tar"
