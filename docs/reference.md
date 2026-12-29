@@ -839,6 +839,13 @@ requests `maxNonSamplerBindings = 16_384`; `ui.run` and `webgpu.run` also accept
 [WebGPU status page](webgpu-migration.md), and the
 [#292 P1 validation record](validation/issue-292-wgpu-limits-2026-12-08.md).
 
+Native `ui.run` (and the `webgpu.run` compatibility alias) returns `.Ok` when the
+application closes on the WebGPU host. If the GPU is lost and four attempts to
+replace it fail, it returns `.Device_Lost` after `on_stop`, with your state
+untouched, so you can save it, show a message or call `run` again. Any other
+failure on the WebGPU host panics, and so does every failure with
+`smoke=true`, and `ui.run` under the explicit SDL_GPU override returns `.Ok`.
+
 ### Host-owned SDL_GPU presentation
 
 For a host that owns its own SDL event loop, create an `Sdl_GPU_Presenter` with

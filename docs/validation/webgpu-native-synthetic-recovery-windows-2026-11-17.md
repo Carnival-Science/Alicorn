@@ -62,6 +62,10 @@ recovery remains open.
 
 ## Fix exercised
 
+> **Superseded 2026-12-29.** Abandoning the handles kept every lost device and its
+> memory alive. The renderer now releases them; see the
+> [device-loss record](../research/issue-337-device-loss.md).
+
 Lost presenters now abandon their WebGPU handles instead of calling ordinary
 resource-release APIs against a lost parent device. Alicorn still frees its
 CPU-side caches. The host releases the old device-owned resources through

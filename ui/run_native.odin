@@ -3,6 +3,7 @@ package ui
 
 import alicorn "alicorn:runtime"
 import sdl3_clipboard "alicorn:host/sdl3/clipboard"
+import sdl3_host "alicorn:host/sdl3"
 import host "alicorn:native/sdl_gpu"
 
 // ALICORN_RENDERER selects the native ui.run host at build time:
@@ -656,6 +657,11 @@ run_application :: proc(
 // Native ui.run uses the shared SDL3/WebGPU host by default. Build with
 // -define:ALICORN_RENDERER=sdl_gpu, or call ui.run_sdl_gpu, to use the
 // reference SDL_GPU host explicitly.
+//
+// run returns .Ok when the application closes, and .Device_Lost when the GPU was
+// lost and could not be replaced. on_stop has run by then and the application's
+// state is untouched, so the caller can save it, report it, or call run again.
+// Every other failure, and any failure of a smoke run, panics.
 run :: proc{run_render, run_program}
 
 run_render :: proc(
@@ -666,8 +672,8 @@ run_render :: proc(
 	height: int = 480,
 	smoke: bool = false,
 	webgpu_memory: alicorn.WebGPU_Memory_Config = {},
-) {
-	run_program(state, alicorn.Program(T){render=render}, title, width, height, smoke, webgpu_memory)
+) -> sdl3_host.SDL3_WebGPU_Run_Result {
+	return run_program(state, alicorn.Program(T){render=render}, title, width, height, smoke, webgpu_memory)
 }
 
 run_program :: proc(
@@ -678,12 +684,13 @@ run_program :: proc(
 	height: int = 480,
 	smoke: bool = false,
 	webgpu_memory: alicorn.WebGPU_Memory_Config = {},
-) {
+) -> sdl3_host.SDL3_WebGPU_Run_Result {
 	when SDL_GPU_RENDERER {
 		_ = webgpu_memory
 		run_program_sdl_gpu(state, program, title, width, height, smoke)
+		return .Ok
 	} else {
-		run_program_webgpu(state, program, title, width, height, smoke, webgpu_memory)
+		return run_program_webgpu(state, program, title, width, height, smoke, webgpu_memory)
 	}
 }
 

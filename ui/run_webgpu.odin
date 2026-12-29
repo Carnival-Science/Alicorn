@@ -20,7 +20,7 @@ when !SDL_GPU_RENDERER {
 		height: int,
 		smoke: bool,
 		webgpu_memory: alicorn.WebGPU_Memory_Config,
-	) {
+	) -> host.SDL3_WebGPU_Run_Result {
 		run_state := Hosted_Run_State(T){app=state, program=program}
 		clipboard_backend := sdl3_clipboard.UI_Clipboard_Backend{service=sdl3_clipboard.SDL3ClipboardService()}
 		run_state.host_services.clipboard = sdl3_clipboard.UI_Clipboard_Service(&clipboard_backend)
@@ -51,9 +51,11 @@ when !SDL_GPU_RENDERER {
 			}
 		}
 		hosted.on_initialize = initialize
-		if result := host.sdl3_webgpu_run(hosted, title, width, height, smoke); result != .Ok {
+		result := host.sdl3_webgpu_run(hosted, title, width, height, smoke)
+		if result != .Ok && (result != .Device_Lost || smoke) {
 			fmt.panicf("native SDL3/WebGPU application exited with %v", result)
 		}
+		return result
 	}
 
 	@(private)

@@ -950,40 +950,29 @@ Solid_Encode :: proc(
 // The host must ensure the renderer is no longer used before destroying it.
 // Replacing a grown buffer only releases this renderer's reference; it does
 // not explicitly destroy a buffer that an earlier queue submission may use.
+
 Solid_Destroy :: proc(renderer: ^Solid_Renderer) {
-	solid_destroy(renderer, true)
-}
-
-@(private)
-Solid_Abandon_After_Device_Loss :: proc(renderer: ^Solid_Renderer) {
-	solid_destroy(renderer, false)
-}
-
-@(private)
-solid_destroy :: proc(renderer: ^Solid_Renderer, release_gpu: bool) {
 	if renderer == nil { return }
-	if release_gpu {
-		if renderer.vertex_buffer != nil { wgpu.BufferRelease(renderer.vertex_buffer) }
-		if renderer.translation_buffer != nil { wgpu.BufferRelease(renderer.translation_buffer) }
-		if renderer.shadow_bind_group != nil { wgpu.BindGroupRelease(renderer.shadow_bind_group) }
-		if renderer.shadow_buffer != nil { wgpu.BufferRelease(renderer.shadow_buffer) }
-		if renderer.shadow_pipeline != nil { wgpu.RenderPipelineRelease(renderer.shadow_pipeline) }
-		if renderer.shadow_shader != nil { wgpu.ShaderModuleRelease(renderer.shadow_shader) }
-		if renderer.shadow_pipeline_layout != nil { wgpu.PipelineLayoutRelease(renderer.shadow_pipeline_layout) }
-		if renderer.shadow_bind_group_layout != nil { wgpu.BindGroupLayoutRelease(renderer.shadow_bind_group_layout) }
-		if renderer.gradient_bind_group != nil { wgpu.BindGroupRelease(renderer.gradient_bind_group) }
-		if renderer.gradient_buffer != nil { wgpu.BufferRelease(renderer.gradient_buffer) }
-		if renderer.gradient_pipeline != nil { wgpu.RenderPipelineRelease(renderer.gradient_pipeline) }
-		if renderer.gradient_shader != nil { wgpu.ShaderModuleRelease(renderer.gradient_shader) }
-		if renderer.gradient_pipeline_layout != nil { wgpu.PipelineLayoutRelease(renderer.gradient_pipeline_layout) }
-		if renderer.gradient_bind_group_layout != nil { wgpu.BindGroupLayoutRelease(renderer.gradient_bind_group_layout) }
-		if renderer.bind_group != nil { wgpu.BindGroupRelease(renderer.bind_group) }
-		if renderer.pipeline != nil { wgpu.RenderPipelineRelease(renderer.pipeline) }
-		if renderer.shader != nil { wgpu.ShaderModuleRelease(renderer.shader) }
-		if renderer.pipeline_layout != nil { wgpu.PipelineLayoutRelease(renderer.pipeline_layout) }
-		if renderer.bind_group_layout != nil { wgpu.BindGroupLayoutRelease(renderer.bind_group_layout) }
-		if renderer.uniform_buffer != nil { wgpu.BufferRelease(renderer.uniform_buffer) }
-	}
+	if renderer.vertex_buffer != nil { wgpu.BufferRelease(renderer.vertex_buffer) }
+	if renderer.translation_buffer != nil { wgpu.BufferRelease(renderer.translation_buffer) }
+	if renderer.shadow_bind_group != nil { wgpu.BindGroupRelease(renderer.shadow_bind_group) }
+	if renderer.shadow_buffer != nil { wgpu.BufferRelease(renderer.shadow_buffer) }
+	if renderer.shadow_pipeline != nil { wgpu.RenderPipelineRelease(renderer.shadow_pipeline) }
+	if renderer.shadow_shader != nil { wgpu.ShaderModuleRelease(renderer.shadow_shader) }
+	if renderer.shadow_pipeline_layout != nil { wgpu.PipelineLayoutRelease(renderer.shadow_pipeline_layout) }
+	if renderer.shadow_bind_group_layout != nil { wgpu.BindGroupLayoutRelease(renderer.shadow_bind_group_layout) }
+	if renderer.gradient_bind_group != nil { wgpu.BindGroupRelease(renderer.gradient_bind_group) }
+	if renderer.gradient_buffer != nil { wgpu.BufferRelease(renderer.gradient_buffer) }
+	if renderer.gradient_pipeline != nil { wgpu.RenderPipelineRelease(renderer.gradient_pipeline) }
+	if renderer.gradient_shader != nil { wgpu.ShaderModuleRelease(renderer.gradient_shader) }
+	if renderer.gradient_pipeline_layout != nil { wgpu.PipelineLayoutRelease(renderer.gradient_pipeline_layout) }
+	if renderer.gradient_bind_group_layout != nil { wgpu.BindGroupLayoutRelease(renderer.gradient_bind_group_layout) }
+	if renderer.bind_group != nil { wgpu.BindGroupRelease(renderer.bind_group) }
+	if renderer.pipeline != nil { wgpu.RenderPipelineRelease(renderer.pipeline) }
+	if renderer.shader != nil { wgpu.ShaderModuleRelease(renderer.shader) }
+	if renderer.pipeline_layout != nil { wgpu.PipelineLayoutRelease(renderer.pipeline_layout) }
+	if renderer.bind_group_layout != nil { wgpu.BindGroupLayoutRelease(renderer.bind_group_layout) }
+	if renderer.uniform_buffer != nil { wgpu.BufferRelease(renderer.uniform_buffer) }
 	delete(renderer.vertices)
 	delete(renderer.translations)
 	delete(renderer.draws)
