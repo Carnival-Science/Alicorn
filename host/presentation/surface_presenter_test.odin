@@ -5,6 +5,7 @@ package presentation_host
 import "core:testing"
 import "core:time"
 import alicorn "alicorn:runtime"
+import "vendor:wgpu"
 
 @(test)
 test_input_timing_keeps_earliest_event_age :: proc(t: ^testing.T) {
@@ -85,4 +86,14 @@ test_hosted_surface_timing_ring_bounds_and_overwrites_oldest :: proc(t: ^testing
 	testing.expect_value(t, output[0].display_revision, 4)
 	testing.expect_value(t, output[count-1].display_revision, u64(HOSTED_SURFACE_TIMING_SAMPLE_CAPACITY+3))
 	testing.expect_value(t, buffer.count, 0)
+}
+
+@(test)
+test_hosted_surface_is_reconfigured_only_for_a_new_size :: proc(t: ^testing.T) {
+	configuration := wgpu.SurfaceConfiguration{width=640, height=480}
+	testing.expect(t, hosted_surface_configured_at(configuration, 640, 480),
+		"SDL's second event for one resize must not replace the swapchain again")
+	testing.expect(t, !hosted_surface_configured_at(configuration, 641, 480))
+	testing.expect(t, !hosted_surface_configured_at(configuration, 640, 481))
+	testing.expect(t, !hosted_surface_configured_at({}, 0, 0))
 }

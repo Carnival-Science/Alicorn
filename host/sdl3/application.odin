@@ -759,6 +759,7 @@ sdl3_webgpu_application_apply_metrics :: proc(
 	pixel_density, display_scale: f32,
 	sync_chrome := true,
 	allow_style_mask_change := true,
+	reconfigure := false,
 ) -> presentation_host.Hosted_Surface_Result {
 	if application == nil || !application.initialized ||
 	   logical_width < 0 || logical_height < 0 || pixel_width < 0 || pixel_height < 0 {
@@ -811,6 +812,7 @@ sdl3_webgpu_application_apply_metrics :: proc(
 	presenter_start := time.tick_now()
 	result := presentation_host.hosted_surface_presenter_resize(
 		&application.presenter, logical_width, logical_height, pixel_width, pixel_height, scale,
+		reconfigure=reconfigure,
 	)
 	application.resize_presenter_ns = sdl3_webgpu_application_elapsed_since(presenter_start)
 	if stats, stats_ok := presentation_host.hosted_surface_presenter_configuration_stats(&application.presenter); stats_ok {
@@ -827,6 +829,7 @@ sdl3_webgpu_application_apply_metrics :: proc(
 sdl3_webgpu_application_resize :: proc(
 	application: ^SDL3_WebGPU_Application,
 	allow_style_mask_change := true,
+	reconfigure := false,
 ) -> presentation_host.Hosted_Surface_Result {
 	if application == nil || !application.initialized { return .Invalid_Input }
 	total_start := time.tick_now()
@@ -847,6 +850,7 @@ sdl3_webgpu_application_resize :: proc(
 	result := sdl3_webgpu_application_apply_metrics(
 		application, lw, lh, pw, ph, pixel_density, display_scale,
 		allow_style_mask_change=allow_style_mask_change,
+		reconfigure=reconfigure,
 	)
 	application.resize_total_ns = sdl3_webgpu_application_elapsed_since(total_start)
 	return result
@@ -948,10 +952,11 @@ sdl3_webgpu_application_note_exposed :: proc(
 	}
 	if application.presenter.state != nil && !application.presenter_device_lost &&
 	   !application.step_in_progress {
-		// The drawable can change across occlusion even at the same logical size;
-		// re-adopting metrics reconfigures the surface before the repaint. A nested
-		// live-resize tick already adopted its geometry, so it only repaints.
-		result := sdl3_webgpu_application_resize(application)
+		// macOS can replace the drawable across occlusion at the same size, so
+		// reconfigure there before the repaint. Elsewhere every resize is also an
+		// exposure, and acquisition reports a stale swapchain. A nested live-resize
+		// tick already adopted its geometry, so it only repaints.
+		result := sdl3_webgpu_application_resize(application, reconfigure=ODIN_OS == .Darwin)
 		if result != .Ok && result != .Suspended { return false }
 	}
 	return sdl3_webgpu_application_request_repaint(application)

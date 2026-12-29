@@ -264,10 +264,13 @@ hosted_surface_presenter_init :: proc(
 // operation. A zero drawable size suspends presentation without configuring an
 // invalid 0x0 WebGPU surface; restoring a nonzero size schedules the Runtime's
 // retained display through hosted_runtime_resize and wakes the host scheduler.
+// The surface is configured only when its pixel size changes, unless reconfigure
+// is set because the platform may have replaced the drawable.
 hosted_surface_presenter_resize :: proc(
 	presenter: ^Hosted_Surface_Presenter,
 	logical_width, logical_height, pixel_width, pixel_height: int,
 	dpi_scale: f32,
+	reconfigure := false,
 ) -> Hosted_Surface_Result {
 	state := hosted_surface_state(presenter)
 	if state == nil || logical_width < 0 || logical_height < 0 || pixel_width < 0 || pixel_height < 0 {
@@ -286,6 +289,10 @@ hosted_surface_presenter_resize :: proc(
 		}
 		return .Suspended
 	}
+	// SDL reports one resize as two events, and moving between displays can
+	// report a change that leaves the pixels alone. Configuring again at the same
+	// size would replace a swapchain that has not presented yet.
+	configured := state.drawable && hosted_surface_configured_at(state.configuration, pixel_width, pixel_height)
 	state.drawable = true
 	state.configuration.width = u32(pixel_width)
 	state.configuration.height = u32(pixel_height)
@@ -294,7 +301,7 @@ hosted_surface_presenter_resize :: proc(
 	// A resize racing a backend removal must not configure a surface against
 	// the lost parent device; recovery recreates the surface instead.
 	if state.device_lost { return .Ok }
-	hosted_surface_configure(state)
+	if !configured || reconfigure { hosted_surface_configure(state) }
 	if status := alicorn.hosted_runtime_set_renderable(state.hosted, state.visible); status != .Ok {
 		return .Invalid_Input
 	}
@@ -691,6 +698,12 @@ hosted_surface_presenter_diagnostics :: proc(
 // hosted_surface_presenter_poll is platform-defined in surface_present_native.odin
 // and surface_present_web.odin: wgpu-native exposes DevicePoll, while browser
 // WebGPU delivers completion through the event loop instead.
+
+@(private)
+hosted_surface_configured_at :: proc(configuration: wgpu.SurfaceConfiguration, pixel_width, pixel_height: int) -> bool {
+	return pixel_width > 0 && pixel_height > 0 &&
+		configuration.width == u32(pixel_width) && configuration.height == u32(pixel_height)
+}
 
 @(private)
 hosted_surface_configure :: proc(state: ^hosted_surface_presenter_state) {
