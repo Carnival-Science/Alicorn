@@ -45,6 +45,7 @@ test_canvas_order_and_recreated_device :: proc(t: ^testing.T) {
 
 @(test)
 test_canvas_playback_uploads_only_cursor :: proc(t: ^testing.T) {
+	when !SDL_GPU_RENDERER {
 	app: Graph
 	h, status := testui.open(&app, alicorn.Program(Graph){render=draw_graph}, width=200, height=120)
 	defer testui.close(&h)
@@ -64,5 +65,6 @@ test_canvas_playback_uploads_only_cursor :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, renderer.Surface_Prepare(&s, h.runtime, display, 200, 120, 1, 1), .Ok) { return }
 		testing.expect_value(t, s.vertex_upload_count, u64(i+2))
 		testing.expect_value(t, s.mesh_cache_hits, u64(i))
+	}
 	}
 }

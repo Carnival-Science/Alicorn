@@ -13,7 +13,10 @@ import "vendor:wgpu"
 
 // The WebGPU compositor draws a captured frame offscreen. It is the default
 // renderer, matching the native ui.run host; testui/capture/sdl_gpu selects the
-// reference SDL_GPU renderer explicitly.
+// reference SDL_GPU renderer explicitly. An SDL_GPU override build compiles this
+// file out so no static vendor:wgpu contradicts static AccessKit.
+
+when !SDL_GPU_RENDERER {
 
 // What a WebGPU window clears to before drawing.
 CLEAR :: wgpu.Color{0.04, 0.06, 0.08, 1}
@@ -191,4 +194,6 @@ render_webgpu :: proc(
 		renderer = strings.clone("WebGPU, unknown adapter", allocator)
 	}
 	return pixels, renderer, ""
+}
+
 }

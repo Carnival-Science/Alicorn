@@ -6,7 +6,9 @@ param(
 # Prove that the explicit SDL_GPU override builds (and can smoke) without the
 # shared wgpu-native runtime or its import library. The default ui.run path is
 # now WebGPU; -define:ALICORN_RENDERER=sdl_gpu selects the reference SDL_GPU
-# host and must not link the shared wgpu library. Odin's static vendor:wgpu
+# host and must not link the shared wgpu library. It also selects the SDL_GPU
+# offscreen capture path so an SDL_GPU capture build links no WebGPU compositor.
+# Odin's static vendor:wgpu
 # package files remain present (wgpu-native is now a standard dependency), so
 # the check hides only the shared runtime/import library, runs a negative
 # control against a default WebGPU consumer, builds explicit SDL_GPU consumers,
@@ -110,6 +112,16 @@ try {
     ) + $BuildArguments
     Invoke-OdinChecked 'examples/03_async_list SDL_GPU build without wgpu-native' $SmokeArguments
 
+    # Capture follows the build's renderer at compile time: an SDL_GPU override
+    # build must not link the WebGPU capture compositor or static wgpu-native.
+    $CaptureOutput = Join-Path $OutputRoot 'capture_app.exe'
+    Write-Host 'Building the SDL_GPU capture app without wgpu-native'
+    $CaptureArguments = @(
+        'build', 'tests\fixtures\capture_app', "-collection:alicorn=$RepoRoot", "-out:$CaptureOutput",
+        '-define:ALICORN_RENDERER=sdl_gpu', '-define:ALICORN_CAPTURE=true'
+    ) + $BuildArguments
+    Invoke-OdinChecked 'capture_app SDL_GPU build without wgpu-native' $CaptureArguments
+
     $SDL3 = Join-Path $OdinRoot 'vendor\sdl3\SDL3.dll'
     if (-not (Test-Path -LiteralPath $SDL3 -PathType Leaf)) {
         throw "SDL3.dll not found at '$SDL3'. Use an Odin distribution that includes vendor/sdl3."
@@ -127,9 +139,25 @@ try {
             $ErrorActionPreference = $previousErrorAction
         }
         if ($smokeExit -ne 0) { throw "examples/03_async_list --smoke failed without wgpu-native (exit $smokeExit)." }
+
+        Write-Host 'Running the SDL_GPU capture app without wgpu-native'
+        $CapturePath = Join-Path $OutputRoot 'capture-sdl-gpu'
+        $previousErrorAction = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            & $CaptureOutput '--capture' $CapturePath '--click' 'Count: 0'
+            $captureExit = $LASTEXITCODE
+        } finally {
+            $ErrorActionPreference = $previousErrorAction
+        }
+        if ($captureExit -ne 0) { throw "capture_app SDL_GPU capture failed without wgpu-native (exit $captureExit)." }
+        $CaptureTree = Get-Content -LiteralPath ($CapturePath + '.json') -Raw
+        if ($CaptureTree -notmatch '"renderer": "SDL_GPU ') {
+            throw "capture_app SDL_GPU capture did not draw with SDL_GPU: $CaptureTree"
+        }
     }
 
-    Write-Host 'PASS: explicit SDL_GPU consumers build and smoke without wgpu-native; default WebGPU consumers still require it.'
+    Write-Host 'PASS: explicit SDL_GPU consumers and capture build and smoke without wgpu-native; default WebGPU consumers still require it.'
 } finally {
     Pop-Location
     foreach ($Hidden in $HiddenFiles) {

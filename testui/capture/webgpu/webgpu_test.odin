@@ -14,6 +14,12 @@ import ui "alicorn:ui"
 // -define:CAPTURE_TEST_DIR=<directory> keeps what these tests write.
 CAPTURE_TEST_DIR :: #config(CAPTURE_TEST_DIR, "out/capture-tests")
 
+// This package compares the WebGPU and SDL_GPU capture paths. An explicit
+// SDL_GPU override build compiles out the WebGPU compositor, so the parity
+// tests belong to the default WebGPU build.
+RENDERER :: #config(ALICORN_RENDERER, "webgpu")
+SDL_GPU_BUILD :: RENDERER == "sdl_gpu" || RENDERER == "sdl-gpu" || RENDERER == "SDL_GPU" || RENDERER == "SDL-GPU" || RENDERER == "sdlgpu"
+
 WIDTH :: 360
 HEIGHT :: 300
 
@@ -61,6 +67,7 @@ differing :: proc(a, b: capture.Image) -> (count, worst: int) {
 // reference is selected through its explicit package.
 @(test)
 test_webgpu_capture_matches_sdl_gpu_capture :: proc(t: ^testing.T) {
+	when !SDL_GPU_BUILD {
 	name, _ := ui.text_buffer("Ada")
 	app := Scene{name=name, agree=true}
 	defer ui.text_buffer_destroy(&app.name)
@@ -100,11 +107,13 @@ test_webgpu_capture_matches_sdl_gpu_capture :: proc(t: ^testing.T) {
 
 	data, _ := os.read_entire_file(fmt.tprintf("%s/parity-webgpu.json", CAPTURE_TEST_DIR), context.temp_allocator)
 	testing.expect(t, strings.contains(string(data), "WebGPU "), "the tree names the renderer that drew it")
+	}
 }
 
 // The default renderer needs no opt-in package or call anymore.
 @(test)
 test_capture_default_is_webgpu :: proc(t: ^testing.T) {
+	when !SDL_GPU_BUILD {
 	name, _ := ui.text_buffer("Ada")
 	app := Scene{name=name, agree=true}
 	defer ui.text_buffer_destroy(&app.name)
@@ -116,4 +125,5 @@ test_capture_default_is_webgpu :: proc(t: ^testing.T) {
 	defer capture.image_destroy(&img)
 	if !testing.expect(t, problem == "", problem) { return }
 	testing.expect(t, strings.has_prefix(img.renderer, "WebGPU "), img.renderer)
+	}
 }

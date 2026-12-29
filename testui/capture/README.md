@@ -106,8 +106,11 @@ fails.
 
 Capture draws with the shared WebGPU compositor by default, so what it captures
 is drawn by the renderer a default native `ui.run` window uses. No opt-in call
-is needed. The former `alicorn:testui/capture/webgpu` package and its `use()`
-remain as a compatibility no-op shim for existing code.
+is needed. A build that selects the SDL_GPU override
+(`-define:ALICORN_RENDERER=sdl_gpu`) draws capture with the SDL_GPU offscreen
+renderer instead, so an SDL_GPU capture build needs no wgpu-native runtime. The
+former `alicorn:testui/capture/webgpu` package and its `use()` remain as a
+compatibility no-op shim for existing code.
 
 ```odin
 import "alicorn:testui/capture"
