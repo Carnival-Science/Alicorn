@@ -94,6 +94,9 @@ The [status page](../webgpu-migration.md) says what these add up to.
 
 **Current candidate**
 
+- [SDL_GPU validation mirrors (#212)](issue-212-webgpu-mirrors-2026-12-29.md) —
+  348-case blend matrix, 9 Gaussian effects and cache/budget probes, 24 icon and
+  48 image readbacks through WebGPU D3D12; remaining unmirrored suites listed.
 - [Wave 2 host parity — Windows](wave2-host-parity-2026-12-28.md) —
   menus/titlebar, secondary windows, device loss, tab detach/reattach/cancel,
   accessibility and diagnostics on D3D12 and Vulkan, with macOS/Linux residual
