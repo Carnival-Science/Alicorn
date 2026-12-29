@@ -143,6 +143,8 @@ Split_Axis :: enum u8 { Horizontal, Vertical }
 GPU_Surface_Kind :: enum u8 {
 	Waveform,
 	Geometry,
+	// Drawing content comes only from the description. See gpu_surface_drawing.
+	Drawing,
 }
 
 // A GPU surface is presentation-only unless pointer interaction is explicitly
@@ -161,6 +163,9 @@ GPU_Surface_Update_Revision :: distinct u64
 // point marker uses six vertices and a filled circle uses 16 fan triangles
 // (48 vertices).
 GPU_SURFACE_MAX_VERTICES :: 8192
+// A described drawing has a larger budget, because the runtime builds it and
+// reports what does not fit.
+GPU_SURFACE_DRAWING_MAX_VERTICES :: 65536
 GPU_SURFACE_CIRCLE_SEGMENTS :: 16
 GPU_SURFACE_RECTANGLE_VERTICES :: 6
 GPU_SURFACE_POINT_MARKER_VERTICES :: 6
@@ -197,6 +202,9 @@ GPU_Surface_Payload_View :: struct {
 	circles:  []GPU_Surface_Filled_Circle,
 	point_markers: []GPU_Surface_Point_Marker,
 	rectangles: []GPU_Surface_Filled_Rectangle,
+	// A described drawing lists its primitives in paint order.
+	triangles: []GPU_Surface_Filled_Triangle,
+	drawing_order: []GPU_Surface_Drawing_Order,
 }
 
 Layout_Direction :: enum u8 { Row, Column }
@@ -2718,6 +2726,8 @@ Runtime :: struct {
 	gpu_surface_images: map[Node_ID][dynamic]GPU_Surface_Image,
 	gpu_surface_point_markers: map[Node_ID][dynamic]GPU_Surface_Point_Marker,
 	gpu_surface_stroke_paths: map[Node_ID]GPU_Surface_Retained_Stroke_Path,
+	gpu_surface_drawings: map[Node_ID]^GPU_Surface_Drawing,
+	drawing_recorder: GPU_Surface_Drawing_Recorder,
 	text_engine: Text_Engine,
 	text_font_generation_seen: u64,
 	surface_frame_pending: bool,

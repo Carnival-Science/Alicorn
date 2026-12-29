@@ -19,6 +19,7 @@ Native_Surface_Renderer :: struct {
 	vertex_transfer: ^sdl3.GPUTransferBuffer,
 	runtime: ^alicorn.Runtime,
 	vertices: [dynamic]Native_Text_Vertex,
+	vertex_capacity: int,
 	mesh_valid: bool,
 	mesh_fingerprint: u64,
 	vertex_upload_pending: bool,
@@ -186,7 +187,7 @@ native_surface_geometry_self_test :: proc() -> Native_Validation_Result {
 	}
 
 	clear(&vertices)
-	for _ in 0..<MAX_SURFACE_VERTICES-47 { append(&vertices, Native_Text_Vertex{}) }
+	for _ in 0..<alicorn.GPU_SURFACE_DRAWING_MAX_VERTICES-47 { append(&vertices, Native_Text_Vertex{}) }
 	previous_len := len(vertices)
 	if native_surface_append_circle(&vertices, 0, 0, 1, 1, 1, native_surface_color(1, 1, 1, 1)) { return native_validation_failed() }
 	if len(vertices) != previous_len { return native_validation_failed() } // no partial primitive on overflow
@@ -316,6 +317,7 @@ native_surface_make :: proc(device: ^sdl3.GPUDevice, swapchain_format: sdl3.GPUT
 		native_surface_destroy(&renderer)
 		return renderer, false
 	}
+	renderer.vertex_capacity = MAX_SURFACE_VERTICES
 	renderer.resource_creations = 6
 	return renderer, true
 }
@@ -371,8 +373,11 @@ native_surface_rebuild_mesh :: proc(renderer: ^Native_Surface_Renderer, command:
 
 native_surface_upload_vertices :: proc(renderer: ^Native_Surface_Renderer, command: ^sdl3.GPUCommandBuffer) -> bool {
 	if !renderer.vertex_upload_pending { return true }
+	// Only a described drawing can need more than the initial buffers.
+	if !native_vertex_buffer_ensure_capacity(renderer.device, &renderer.vertex_buffer, &renderer.vertex_transfer,
+		&renderer.vertex_capacity, len(renderer.vertices)) { return false }
 	mapped := sdl3.MapGPUTransferBuffer(renderer.device, renderer.vertex_transfer, true)
-	if mapped == nil || len(renderer.vertices) > MAX_SURFACE_VERTICES { return false }
+	if mapped == nil { return false }
 	destination := cast([^]Native_Text_Vertex)mapped
 	for vertex, i in renderer.vertices { destination[i] = vertex }
 	sdl3.UnmapGPUTransferBuffer(renderer.device, renderer.vertex_transfer)

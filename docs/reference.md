@@ -408,6 +408,44 @@ initial focus, Escape to close and focus restoration. Describe it from
 without describing. `ui.open_context_menu(window, position, node)` opens a
 context menu described for `node`.
 
+#### Described drawing (experimental)
+
+`ui.canvas` draws from the description, like any other control. Alicorn copies the
+commands, redraws only when they differ, and reports a stale drawing by its first
+differing command. The API may change; see the
+[#164 research record](research/issue-164-gpu-canvas.md).
+
+```odin
+if c := ui.canvas(ctx, "waveform", height=66); c.open {
+	ui.rectangle(&c, {0, 0, 1, 1}, background)
+	ui.canvas_inset_push(&c, 8, 5)
+	ui.canvas_waveform(&c, peaks, start, span, accent)
+	ui.canvas_inset_pop(&c)
+}
+```
+
+- Positions run from 0 to 1 on both axes and are resolved after layout, so a
+  resize is right in its first frame and asks for no extra description.
+- Line thickness and circle radius are logical units. `ui.canvas_inset_push` adds
+  a margin in logical units that holds at every size.
+- `ui.line`, `ui.polyline`, `ui.rectangle`, `ui.circle` and `ui.canvas_waveform`
+  paint in the order you call them. `ui.canvas_clip_push` and
+  `ui.canvas_transform_push` nest and need a matching pop.
+- `ui.canvas_waveform` takes min/max pairs and picks its column count from the final
+  width. Prefer it to one `ui.line` per peak: a line costs about 12 ns every time you
+  describe, even when nothing changed.
+- One canvas holds `GPU_SURFACE_DRAWING_MAX_VERTICES` (65,536) vertices: about 10,900
+  lines or rectangles, or 1,365 circles. What does not fit is not drawn, and the
+  description records a hard error with the canvas, its source line, the first dropped
+  command and the number dropped. `testui` returns `.Hard_Error` for that turn. A test
+  that expects it checks for that status.
+- A canvas is inert to the pointer and to assistive technology. Pair it with the
+  control that owns the interaction.
+- Direct updates (`ui.geometry_update`) to a canvas are refused. Use
+  `ui.geometry_surface` for data that changes without a description, such as a
+  meter fed by an audio thread. Alicorn cannot tell when that data is stale.
+- Text and images are not drawn on a canvas yet. Overlay ordinary controls.
+
 ### Ownership and lifetime by target
 
 `ui.run`'s signature is identical on native and `js_wasm32`; its lifetime is not.

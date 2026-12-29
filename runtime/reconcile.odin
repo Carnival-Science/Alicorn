@@ -721,7 +721,8 @@ copy_node_description :: proc(
 			clear(&node.surface_rectangles)
 			gpu_surface_point_markers_destroy(rt, node.id)
 			gpu_surface_stroke_path_destroy(rt, node.id)
-			node.surface_geometry_active = d.surface_kind == .Geometry
+			gpu_surface_drawing_destroy(rt, node.id)
+			node.surface_geometry_active = d.surface_kind != .Waveform
 		}
 	} else {
 		clear(&node.surface_samples)
@@ -730,6 +731,7 @@ copy_node_description :: proc(
 		clear(&node.surface_rectangles)
 		gpu_surface_point_markers_destroy(rt, node.id)
 		gpu_surface_stroke_path_destroy(rt, node.id)
+		gpu_surface_drawing_destroy(rt, node.id)
 		node.surface_geometry_active = false
 	}
 	replace_owned(&node.identity_key, d.identity_key, rt.persistent_allocator)
@@ -1204,6 +1206,7 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 	delete(node.surface_rectangles)
 	gpu_surface_point_markers_destroy(rt, id)
 	gpu_surface_stroke_path_destroy(rt, id)
+	gpu_surface_drawing_destroy(rt, id)
 	text_run_destroy(&node.text_run)
 	clear_text_composition(node, rt.persistent_allocator)
 	release_node_strings(node, rt.persistent_allocator)
@@ -1628,6 +1631,8 @@ reconcile :: proc(rt: ^Runtime) {
 	// been reconciled, so Reveal can enforce its decorative-only contract and
 	// initial presentation is included in this frame's paint output.
 	motion_intent_requests_apply(rt)
+	gpu_surface_drawings_commit(rt)
+	gpu_surface_drawings_resolve(rt, described=true)
 	update_paint(rt)
 	clear(&rt.scroll_visibility_requests)
 	rt.frame_open = false
@@ -1678,6 +1683,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 	semantic_keyboard_focus_refresh(rt)
 	semantic_commit(rt)
 	perf_add_mark(rt, .Semantic_Sync, semantic_mark)
+	gpu_surface_drawings_resolve(rt, described=false)
 	update_paint(rt)
 	rt.frame_open = false
 	rt.invalidated = rt.virtual_viewport_changed || rt.geometry_surface_bounds_changed
@@ -1844,6 +1850,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	delete(rt.gpu_surface_point_markers)
 	for _, path in rt.gpu_surface_stroke_paths { delete(path.points) }
 	delete(rt.gpu_surface_stroke_paths)
+	gpu_surface_drawing_shutdown(rt)
 	text_engine_destroy(&rt.text_engine)
 	if rt.scratch_arena != nil {
 		mem.dynamic_arena_destroy(rt.scratch_arena)

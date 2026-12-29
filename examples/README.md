@@ -64,6 +64,7 @@ comparison. The browser versions have their own build and serve instructions.
 | 20 | [Recording Review](20_responsive_overlays/README.md) | Responsive fit-content panels, clipped scrolling, accessible application menus and confirmation dialogs | `./tools/run.sh examples/20_responsive_overlays` |
 | 21 | [Portable Lifetime](21_portable_lifetime/README.md) | Application-owned resources and asynchronous completion across native and browser hosts | `./tools/run.sh examples/21_portable_lifetime` |
 | 22 | [State and Reuse](22_state_and_reuse/README.md) | How the screen follows state, what a click costs, and a deliberate stale value that is reported with its source line | `./tools/run.sh examples/22_state_and_reuse` |
+| 23 | [Equalizer](23_equalizer/README.md) | A curve, grid and markers described with the experimental `ui.canvas`, with no redraw code | `./tools/run.sh examples/23_equalizer` |
 
 ## What the lessons have in common
 
@@ -175,6 +176,8 @@ in 09). The guide has the
     Then run it with `--broken-cache` and the stale description check to see a
     wrong count reported with its source line. See the
     [example notes](22_state_and_reuse/README.md).
+23. In `23_equalizer`, move a band and resize the window. The curve follows both
+    without any redraw code.
 
 ## Native WebGPU default and the SDL_GPU override
 
