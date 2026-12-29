@@ -241,7 +241,10 @@ jobs:
         shell: bash
         run: |
           python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
-          python3 "$ALICORN_ROOT/tools/test_build_config.py" --odin "$(command -v odin)"
+          # The pinned SDL3 names itself through @rpath. Packaged applications find
+          # it in their bundle; the contract test starts an unpackaged one.
+          ALICORN_SDL_LINK_FLAGS="$ALICORN_SDL_LINK_FLAGS -Wl,-rpath,$(pkg-config --variable=libdir sdl3)" \
+            python3 "$ALICORN_ROOT/tools/test_build_config.py" --odin "$(command -v odin)"
 
       - name: Validate public application entry points
         if: runner.os == 'Windows'
