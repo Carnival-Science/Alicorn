@@ -33,7 +33,7 @@ $AliKit = Resolve-AliKitRoot -Requested $AliKitRoot -RepoRoot $RepoRoot
 New-Item -ItemType Directory -Force -Path 'out' | Out-Null
 $AccessKit = Get-AlicornAccessKit
 
-& (Join-Path $AccessKit.BindingRoot 'tools\check.ps1') -Odin $Odin -CacheRoot (Join-Path $RepoRoot '.deps\accesskit')
+& (Join-Path $AccessKit.BindingRoot 'tools\check.ps1') -Odin $Odin -CacheRoot (Join-Path (Get-AlicornCacheRoot) 'accesskit')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 & $Odin build tests -out:out\alicorn_tests.exe
@@ -143,6 +143,9 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # Issue #303: a reusable component maintained from outside the repository
 # through public packages only.
 & "$PSScriptRoot\test_composition_consumer.ps1" -Odin $Odin
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# The build contract that other build systems read, used the way they use it.
+& python "$PSScriptRoot\test_build_config.py" --odin $Odin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test theme
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

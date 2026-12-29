@@ -70,3 +70,31 @@ function Get-AlicornAppCollections {
     }
     return ,$Collections
 }
+
+# The one place that decides which compiler arguments an Alicorn build needs, so
+# that a build and build.ps1 -PrintConfig cannot disagree.
+#
+# Odin accepts -extra-linker-flags once. Any the application passes are merged
+# with Alicorn's, the application's first so that its library paths win.
+function Get-AlicornOdinArguments {
+    param(
+        [Parameter(Mandatory)][string[]]$Collections,
+        [Parameter(Mandatory)]$AccessKit,
+        [string[]]$OdinArgs = @(),
+        [switch]$WebGPU,
+        [string]$Renderer = '',
+        [switch]$Release
+    )
+    $Prefix = '-extra-linker-flags:'
+    $Own = @($OdinArgs | Where-Object { $_ })
+    $RendererArgs = Get-AlicornRendererArguments -Arguments $Own -WebGPU:$WebGPU -Renderer $Renderer
+    $Combined = @($Collections) + @($AccessKit.CompilerArguments) + @($RendererArgs)
+    if ($Release -and @($Own | Where-Object { $_ -match '^-o:' }).Count -eq 0) { $Combined += '-o:speed' }
+    $LinkerFlags = @(@($Own) + @($AccessKit.CompilerArguments) |
+        Where-Object { $_.StartsWith($Prefix) } |
+        ForEach-Object { $_.Substring($Prefix.Length).Trim() } |
+        Where-Object { $_ })
+    $Result = @($Combined | Where-Object { -not $_.StartsWith($Prefix) })
+    if ($LinkerFlags.Count -gt 0) { $Result += $Prefix + ($LinkerFlags -join ' ') }
+    return ,$Result
+}

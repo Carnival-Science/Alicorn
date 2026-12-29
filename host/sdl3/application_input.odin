@@ -122,19 +122,24 @@ sdl3_route_cancel_drag :: proc(data: rawptr) -> alicorn.Key_Route_Result {
 }
 
 @(private="file")
+sdl3_route_menu_navigation :: proc(data: rawptr) -> alicorn.Key_Route_Result {
+	route := cast(^SDL3_Key_Route)data
+	// Integrated-titlebar menu navigation: bare Alt, Alt+first letter, and
+	// menu-mode arrows/Escape precede composition handling, matching the
+	// reference host's Windows menu hook.
+	if host_menus.native_menu_adapter_handle_keydown(
+		&route.application.menu_adapter, int(route.event.key), route.event.mod,
+	) {
+		return .Handled
+	}
+	return .Unhandled
+}
+
+@(private="file")
 sdl3_route_shortcuts :: proc(data: rawptr) -> alicorn.Key_Route_Result {
 	route := cast(^SDL3_Key_Route)data
 	application, event := route.application, route.event
 
-	// Integrated-titlebar menu navigation: bare Alt, Alt+first letter, and
-	// menu-mode arrows/Escape are consumed before application key routing,
-	// matching the SDL_GPU host. A bare Alt press is held until release so
-	// Alt+Space stays with Windows.
-	if host_menus.native_menu_adapter_handle_keydown(
-		&application.menu_adapter, int(event.key), event.mod,
-	) {
-		return .Handled
-	}
 	// Native menu accelerators are matched before application key routing, in
 	// the same order as the SDL_GPU host. A held accelerator is consumed without
 	// dispatching a second command.
@@ -153,7 +158,10 @@ sdl3_route_shortcuts :: proc(data: rawptr) -> alicorn.Key_Route_Result {
 	// performance HUD and is consumed; F11/F12 are host effects that do not
 	// consume the key, so the application still receives them.
 	if application.diagnostics != nil &&
-	   sdl3_diagnostics_key(application.diagnostics, event.key, event.mod, event.repeat) {
+	   sdl3_diagnostics_key(
+		application.diagnostics, event.key, event.mod, event.repeat,
+		application.diagnostics_secondary,
+	   ) {
 		return .Handled
 	}
 	return .Unhandled
@@ -204,6 +212,7 @@ sdl3_webgpu_application_key_down :: proc(
 		text_key=sdl3_route_text_key,
 		cancel_composition=sdl3_route_cancel_composition,
 		cancel_drag=sdl3_route_cancel_drag,
+		menu_navigation=sdl3_route_menu_navigation,
 		shortcuts=sdl3_route_shortcuts,
 		keeps_control_tab=true,
 	}, {
@@ -212,6 +221,13 @@ sdl3_webgpu_application_key_down :: proc(
 		text_key=text_event,
 		has_text_key=has_text_key,
 	})
+	when ODIN_OS == .Darwin {
+		// Matches the reference host: an unhandled non-repeat Escape leaves a
+		// fullscreen macOS window before application key routing.
+		if result == .Unhandled && event.key == sdl3.K_ESCAPE && !event.repeat {
+			if host_menus.native_menu_adapter_exit_fullscreen(&application.menu_adapter) { result = .Handled }
+		}
+	}
 	if result == .Failed || !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
 	return .Handled if result == .Handled else .Ignored
 }

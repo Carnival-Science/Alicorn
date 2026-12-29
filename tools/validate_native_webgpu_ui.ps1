@@ -465,6 +465,11 @@ try {
 
         $childClose = Find-ElementByName $childRoot 'Close auxiliary window' ([System.Windows.Automation.ControlType]::Button)
         Record 'auxiliary close control exposed' ($(if ($null -ne $childClose) { 'PASS' } else { 'FAIL' })) "name='Close auxiliary window'"
+        $mainLeakedChildClose = Find-ElementByName $mainRoot 'Close auxiliary window' ([System.Windows.Automation.ControlType]::Button)
+        $childLeakedPrimaryEdit = Find-ElementByName $childRoot 'Try native text input' ([System.Windows.Automation.ControlType]::Edit)
+        $independentTrees = ($null -eq $mainLeakedChildClose) -and ($null -eq $childLeakedPrimaryEdit) -and ($null -ne $childClose)
+        Record 'independent per-window accessibility trees' ($(if ($independentTrees) { 'PASS' } else { 'FAIL' })) `
+            "main_leaks_child_close=$($null -ne $mainLeakedChildClose) child_leaks_primary_edit=$($null -ne $childLeakedPrimaryEdit)"
 
         $before = [NativeWebGpuUiValidation]::Rect($child)
         [void][NativeWebGpuUiValidation]::SetWindowPos($child, [IntPtr]::Zero, $before[0], $before[1], 760, 420, 0x0006)

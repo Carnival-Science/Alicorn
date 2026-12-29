@@ -164,7 +164,12 @@ try {
 }
 
 $smokeLine = Select-String -Path $logPath -Pattern 'tab_drag_smoke' | Select-Object -First 1
-if ($smokeLine) { Write-Output $smokeLine.Line } else { Write-Output 'tab_drag_smoke line missing' }
+if (-not $smokeLine -or $smokeLine.Line -notmatch 'tab_drag_smoke PASS') {
+    if ($smokeLine) { Write-Output $smokeLine.Line } else { Write-Output 'tab_drag_smoke line missing' }
+    Write-Output 'tab_drag_capture FAIL fixture tab drag did not report PASS'
+    exit 1
+}
+Write-Output $smokeLine.Line
 
 $bundles = @(Get-ChildItem -LiteralPath $captureDir -Directory | Sort-Object Name)
 Write-Output "capture_f12=$captured bundles=$($bundles.Count) dir=$captureDir"

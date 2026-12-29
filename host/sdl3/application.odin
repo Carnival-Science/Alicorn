@@ -114,6 +114,10 @@ SDL3_WebGPU_Application :: struct {
 	accessibility_ready: bool,
 	presenter_device_lost: bool,
 	chrome_redraw_pending: bool,
+	// diagnostics_secondary marks a secondary window that only forwards a
+	// capture request and records pointer samples into the secondary timeline.
+	// The primary window owns the HUD, bounds overlay and main recorder.
+	diagnostics_secondary: bool,
 	// step_in_progress serializes ordinary and modal-loop presentation. A
 	// Windows modal move loop can dispatch a live-resize tick from inside a GPU
 	// call that pumps messages; that nested tick must not start a second
@@ -220,9 +224,17 @@ sdl3_webgpu_application_chrome_paint :: proc(
 }
 
 @(private)
-sdl3_webgpu_application_sync_chrome :: proc(application: ^SDL3_WebGPU_Application) {
+sdl3_webgpu_application_sync_chrome :: proc(
+	application: ^SDL3_WebGPU_Application,
+	allow_style_mask_change := true,
+) {
 	if application == nil || !application.initialized { return }
-	host_menus.native_menu_adapter_sync_chrome(&application.menu_adapter)
+	host_menus.native_menu_adapter_set_high_contrast(
+		&application.menu_adapter,
+		application.appearance_monitor.snapshot.preferences.increased_contrast,
+		request_redraw=false,
+	)
+	host_menus.native_menu_adapter_sync_chrome(&application.menu_adapter, allow_style_mask_change)
 }
 
 // sdl3_webgpu_application_pre_present refreshes host chrome after the Runtime
@@ -432,6 +444,15 @@ sdl3_webgpu_application_init :: proc(
 	if !metrics_ok || logical_width == 0 || logical_height == 0 || pixel_width == 0 || pixel_height == 0 {
 		return .Window_Failure
 	}
+	if valid, reason := host_menus.menu_chrome_config_validate(
+		hosted_config.window_decorations,
+		hosted_config.window_chrome_height,
+		hosted_config.window_chrome_metrics,
+		hosted_config.window_chrome_layout,
+	); !valid {
+		fmt.eprintln("[alicorn-webgpu] invalid window chrome configuration:", reason)
+		return .Invalid_Input
+	}
 	pixel_density, display_scale := sdl3_webgpu_application_window_scales(window, logical_width, pixel_width)
 	wake_event := sdl3.EventType(sdl3.RegisterEvents(1))
 	if wake_event == {} { return .Window_Failure }
@@ -491,6 +512,7 @@ sdl3_webgpu_application_init :: proc(
 	if !host_menus.native_menu_adapter_prepare(
 		&application.menu_adapter, window, &application.menu_service, chrome_config,
 	) {
+		host_menus.native_menu_adapter_destroy(&application.menu_adapter)
 		sdl3_dialogs.native_dialog_bridge_release(application.dialog_bridge)
 		application^ = {}
 		return .Runtime_Failure
@@ -559,6 +581,11 @@ sdl3_webgpu_application_init :: proc(
 		caret_blink_host.apply(rt)
 	}
 	application.menu_adapter.hosted = &application.hosted
+	host_menus.native_menu_adapter_set_high_contrast(
+		&application.menu_adapter,
+		application.appearance_monitor.snapshot.preferences.increased_contrast,
+		request_redraw=false,
+	)
 	if !host_menus.native_menu_adapter_activate_chrome(&application.menu_adapter) {
 		sdl_appearance.monitor_destroy(&application.appearance_monitor)
 		_ = alicorn.hosted_runtime_destroy(&application.hosted)
@@ -731,6 +758,7 @@ sdl3_webgpu_application_apply_metrics :: proc(
 	logical_width, logical_height, pixel_width, pixel_height: int,
 	pixel_density, display_scale: f32,
 	sync_chrome := true,
+	allow_style_mask_change := true,
 ) -> presentation_host.Hosted_Surface_Result {
 	if application == nil || !application.initialized ||
 	   logical_width < 0 || logical_height < 0 || pixel_width < 0 || pixel_height < 0 {
@@ -770,7 +798,7 @@ sdl3_webgpu_application_apply_metrics :: proc(
 		}
 		if sync_chrome {
 			sync_start := time.tick_now()
-			sdl3_webgpu_application_sync_chrome(application)
+			sdl3_webgpu_application_sync_chrome(application, allow_style_mask_change)
 			application.resize_sync_chrome_ns = sdl3_webgpu_application_elapsed_since(sync_start)
 		}
 		if renderable { return .Ok }
@@ -790,13 +818,16 @@ sdl3_webgpu_application_apply_metrics :: proc(
 	}
 	if sync_chrome && (result == .Ok || result == .Suspended) {
 		sync_start := time.tick_now()
-		sdl3_webgpu_application_sync_chrome(application)
+		sdl3_webgpu_application_sync_chrome(application, allow_style_mask_change)
 		application.resize_sync_chrome_ns = sdl3_webgpu_application_elapsed_since(sync_start)
 	}
 	return result
 }
 
-sdl3_webgpu_application_resize :: proc(application: ^SDL3_WebGPU_Application) -> presentation_host.Hosted_Surface_Result {
+sdl3_webgpu_application_resize :: proc(
+	application: ^SDL3_WebGPU_Application,
+	allow_style_mask_change := true,
+) -> presentation_host.Hosted_Surface_Result {
 	if application == nil || !application.initialized { return .Invalid_Input }
 	total_start := time.tick_now()
 	metrics_start := time.tick_now()
@@ -815,6 +846,7 @@ sdl3_webgpu_application_resize :: proc(application: ^SDL3_WebGPU_Application) ->
 	if !visibility_ok { return .Invalid_Input }
 	result := sdl3_webgpu_application_apply_metrics(
 		application, lw, lh, pw, ph, pixel_density, display_scale,
+		allow_style_mask_change=allow_style_mask_change,
 	)
 	application.resize_total_ns = sdl3_webgpu_application_elapsed_since(total_start)
 	return result
@@ -1045,6 +1077,10 @@ sdl3_webgpu_application_apply_appearance_snapshot :: proc(
 ) -> (changed: bool, status: alicorn.Hosted_Runtime_Status) {
 	if application == nil || !application.initialized { return false, .Invalid_Argument }
 	_ = sdl_appearance.monitor_merge_snapshot(&application.appearance_monitor, snapshot)
+	host_menus.native_menu_adapter_set_high_contrast(
+		&application.menu_adapter,
+		application.appearance_monitor.snapshot.preferences.increased_contrast,
+	)
 	rt, borrow_status := alicorn.hosted_runtime_borrow(&application.hosted)
 	if borrow_status != .Ok { return false, borrow_status }
 	previous := alicorn.style_root_accessibility_observation_get(rt)
@@ -1110,12 +1146,27 @@ sdl3_webgpu_application_handle_event :: proc(
 	}
 	event_window := event_window_id_from_sdl(event)
 	if event_window != 0 && event_window != application.window_id { return .Ignored }
-	if application.diagnostics != nil {
+	if application.diagnostics != nil && !application.diagnostics_secondary {
 		#partial switch event.type {
 		case .KEY_DOWN, .KEY_UP, .TEXT_INPUT, .TEXT_EDITING, .MOUSE_MOTION, .MOUSE_BUTTON_DOWN, .MOUSE_BUTTON_UP, .MOUSE_WHEEL:
 			application.diagnostics.telemetry.events_received_sequence += 1
 			sdl3_diagnostics_note_input(application.diagnostics, event_input_timestamp_ns(event))
 		case:
+		}
+	}
+	when ODIN_OS == .Darwin {
+		// Fullscreen transitions, safe-area changes and display changes alter
+		// the content-title-bar geometry. Suppress style-mask mutation during
+		// ENTER/LEAVE_FULLSCREEN so AppKit's transition is not cancelled.
+		if event.type == .WINDOW_DISPLAY_CHANGED || event.type == .WINDOW_SAFE_AREA_CHANGED ||
+		   event.type == .WINDOW_ENTER_FULLSCREEN || event.type == .WINDOW_LEAVE_FULLSCREEN {
+			fullscreen_transition := event.type == .WINDOW_ENTER_FULLSCREEN || event.type == .WINDOW_LEAVE_FULLSCREEN
+			result := sdl3_webgpu_application_resize(
+				application,
+				allow_style_mask_change=!fullscreen_transition,
+			)
+			if result != .Ok && result != .Suspended { return .Failure }
+			return .Handled
 		}
 	}
 	#partial switch event.type {
@@ -1177,6 +1228,7 @@ sdl3_webgpu_application_handle_event :: proc(
 		application.text_input.composition_owner = 0
 		pointer_button_state_clear(&application.pointer_buttons)
 		application.modifiers = {}
+		host_menus.native_menu_adapter_cancel_gesture(&application.menu_adapter)
 		if alicorn.hosted_runtime_focus_changed(&application.hosted, false) != .Ok { return .Failure }
 		sdl_accessibility.native_accessibility_focus_changed(&application.accessibility_host, false)
 		if !sdl3_webgpu_application_sync_text_input(application) { return .Failure }
@@ -1201,7 +1253,10 @@ sdl3_webgpu_application_handle_event :: proc(
 		if status := sdl3_webgpu_application_pointer(application, value); status != .Ok { return .Failure }
 		if application.diagnostics != nil {
 			if rt, status := alicorn.hosted_runtime_borrow(&application.hosted); status == .Ok {
-				sdl3_diagnostics_note_pointer(application.diagnostics, rt, value, true, true)
+				sdl3_diagnostics_note_pointer(
+					application.diagnostics, rt, value, true, true,
+					secondary=application.diagnostics_secondary,
+				)
 			}
 		}
 		if event.type == .MOUSE_BUTTON_DOWN && !sdl3_webgpu_application_sync_text_input(application) {
@@ -1243,6 +1298,10 @@ sdl3_webgpu_application_destroy :: proc(application: ^SDL3_WebGPU_Application) -
 		!sdl3_webgpu_application_sync_text_input(application) {
 		return false
 	}
+	// hosted_runtime_destroy invokes the application on_stop callback. Borrowed
+	// host services (dialogs, menus, appearance, accessibility) must remain
+	// alive until it returns, matching the native host contract.
+	if alicorn.hosted_runtime_destroy(&application.hosted) != .Ok { return false }
 	sdl_appearance.monitor_destroy(&application.appearance_monitor)
 	if application.accessibility_ready {
 		sdl_accessibility.native_accessibility_focus_changed(&application.accessibility_host, false)
@@ -1254,7 +1313,6 @@ sdl3_webgpu_application_destroy :: proc(application: ^SDL3_WebGPU_Application) -
 	}
 	host_menus.native_menu_adapter_destroy(&application.menu_adapter)
 	sdl3_cursor.destroy(&application.cursor)
-	if alicorn.hosted_runtime_destroy(&application.hosted) != .Ok { return false }
 	if application.dialog_bridge != nil {
 		sdl3_dialogs.native_dialog_bridge_release(application.dialog_bridge)
 	}

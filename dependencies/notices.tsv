@@ -1,0 +1,19 @@
+# Third-party notices for a native Alicorn application, read by tools/build.sh and
+# tools/build.ps1 for --print-config. Tab-separated: when, component, file name in
+# a package, root, path below that root. `when` is all, webgpu or windows. Roots:
+# alicorn (this directory), accesskit (the C release), binding, and odin (the SDK).
+all	Alicorn	Alicorn-LICENSE.txt	alicorn	LICENSE
+all	Runa	Runa-LICENSE.txt	alicorn	third_party/Runa/LICENSE
+all	Reicon	Reicon-LICENSE.txt	alicorn	assets/icons/reicon/LICENSE
+all	Atkinson Hyperlegible Next	Atkinson-Hyperlegible-Next-OFL.txt	alicorn	assets/fonts/OFL-Atkinson-Hyperlegible-Next.txt
+all	Atkinson Hyperlegible Mono	Atkinson-Hyperlegible-Mono-OFL.txt	alicorn	assets/fonts/OFL-Atkinson-Hyperlegible-Mono.txt
+windows	Windows caption geometry	Windows-Caption-LICENSE.txt	alicorn	third_party/windows_caption/LICENSE
+all	Odin	Odin-LICENSE.txt	odin	LICENSE
+all	SDL3	SDL-LICENSE.txt	odin	vendor/sdl3/LICENSE.txt
+all	AccessKit	AccessKit-LICENSE-APACHE.txt	accesskit	LICENSE-APACHE
+all	AccessKit	AccessKit-LICENSE-MIT.txt	accesskit	LICENSE-MIT
+all	AccessKit	AccessKit-LICENSE.chromium.txt	accesskit	LICENSE.chromium
+all	AccessKit	AccessKit-AUTHORS.txt	accesskit	AUTHORS
+all	odin-accesskit	odin-accesskit-LICENSE.txt	binding	LICENSE
+webgpu	wgpu-native	wgpu-native-LICENSE-APACHE.txt	alicorn	dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-APACHE.txt
+webgpu	wgpu-native	wgpu-native-LICENSE-MIT.txt	alicorn	dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-MIT.txt

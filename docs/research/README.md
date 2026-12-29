@@ -23,6 +23,7 @@ question.
 | [#307 consumer upgrade matrix](issue-307-consumer-upgrade-matrix.md) | Completed at `37c625e`; refreshed for v0.2.7. Refresh it for each release. |
 | [#310 appearance settings](issue-310-host-appearance.md) | GO. Native WebGPU still reports only light or dark. |
 | [#281 consumer archive](issue-281-consumer-distribution.md) and [AccessKit cache](issue-281-accesskit-cache.md) | GO. |
+| [Telling other build systems what Alicorn needs](build-contract.md) | GO for a [build contract](../build-contract.md) in JSON and an opt-in shared AccessKit cache. NO-GO for a shared wgpu-native cache and an `ob` example. |
 | [#206 fit-content panel](issue-206-fit-content-panel.md) | No layout defect. Deferred scopes must open where their children are described. |
 | [AliKit proposal](alicorn-kit.md) | GO as a separate, optional repository. |
 | [Breaking defaults after v0.2.7](breaking-defaults.md) | Audit, then outcome: ten ideal programs drove `ui.Program`, window contexts for callbacks and host services. Renderer selection, inline dialogs and a tree control are not done. |

@@ -25,6 +25,10 @@ SDL3_Diagnostics :: struct {
 	options:              diag.Options,
 	started:              time.Time,
 	recorder:             diag.Recorder,
+	// secondary_recorder holds the live secondary window's pointer-event
+	// timeline, mirroring native/sdl_gpu's secondary-timeline.json artifact.
+	// It is heap-allocated so SDL3_Diagnostics keeps its prior footprint.
+	secondary_recorder:   ^diag.Recorder,
 	cursor:               diag.Cursor,
 	timing:               diag.Timing,
 	telemetry:            diag.Text_Event_Telemetry,
@@ -91,6 +95,7 @@ sdl3_diagnostics_init :: proc(
 	}
 	diagnostics.hud_deadline_ns = 0
 	diagnostics.paint_commands = make([dynamic]alicorn.Paint_Command, 0, 4096, context.allocator)
+	diagnostics.secondary_recorder = new(diag.Recorder)
 	diagnostics.breadcrumbs = diag.breadcrumbs_start(diagnostics.options, sdl3_diagnostics_monotonic_now)
 	// Host diagnostics measure their own frame stages. Enabling the presenter's
 	// bounded CPU timing buffer keeps the HUD and captures truthful without
@@ -114,6 +119,10 @@ sdl3_diagnostics_destroy :: proc(diagnostics: ^SDL3_Diagnostics) {
 	delete(diagnostics.backend.name)
 	delete(diagnostics.backend.detail)
 	delete(diagnostics.paint_commands)
+	if diagnostics.secondary_recorder != nil {
+		free(diagnostics.secondary_recorder)
+		diagnostics.secondary_recorder = nil
+	}
 	diagnostics^ = {}
 }
 
@@ -149,15 +158,17 @@ sdl3_diagnostics_key :: proc(
 	key: sdl3.Keycode,
 	modifiers: sdl3.Keymod,
 	repeat: bool,
+	capture_only := false,
 ) -> bool {
 	if diagnostics == nil || repeat { return false }
 	switch key {
 	case sdl3.K_F10:
-		if input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT) { return false }
+		if capture_only || input_modifier_is_set(modifiers, sdl3.KMOD_SHIFT) { return false }
 		diag.hud_toggle(&diagnostics.hud)
 		sdl3_diagnostics_request_paint(diagnostics, "performance HUD toggled")
 		return true
 	case sdl3.K_F11:
+		if capture_only { return false }
 		diagnostics.debug_bounds = !diagnostics.debug_bounds
 		diagnostics.options.debug_bounds = diagnostics.debug_bounds
 		sdl3_diagnostics_request_paint(diagnostics, "retained bounds inspection toggled")
@@ -165,7 +176,9 @@ sdl3_diagnostics_key :: proc(
 		return false
 	case sdl3.K_F12:
 		diagnostics.options.capture_requested = true
-		sdl3_diagnostics_request_paint(diagnostics, "diagnostic capture requested")
+		if !capture_only {
+			sdl3_diagnostics_request_paint(diagnostics, "diagnostic capture requested")
+		}
 		fmt.println("alicorn_diagnostics", "capture_requested", "F12")
 		return false
 	case:
@@ -191,6 +204,7 @@ sdl3_diagnostics_note_pointer :: proc(
 	rt: ^alicorn.Runtime,
 	pointer: alicorn.Pointer_Event,
 	inside_application, dispatched: bool,
+	secondary := false,
 ) {
 	if diagnostics == nil || rt == nil { return }
 	sample := diag.Pointer_Sample{
@@ -215,7 +229,9 @@ sdl3_diagnostics_note_pointer :: proc(
 	if info, ok := alicorn.node_info(rt, sample.captured_after); ok {
 		sample.captured_after_kind, sample.captured_after_valid = info.kind, true
 	}
-	diag.pointer_record(&diagnostics.recorder, sample)
+	recorder := &diagnostics.recorder
+	if secondary && diagnostics.secondary_recorder != nil { recorder = diagnostics.secondary_recorder }
+	diag.pointer_record(recorder, sample)
 }
 
 @(private)
@@ -527,7 +543,9 @@ sdl3_diagnostics_capture :: proc(diagnostics: ^SDL3_Diagnostics, failure_reason:
 	} else {
 		fmt.println("alicorn_diagnostics", "screenshot_failed", screenshot_path)
 	}
-	if secondary.rt != nil { sdl3_diagnostics_capture_secondary(diagnostics.options.last_capture_dir, child, secondary.rt) }
+	if secondary.rt != nil {
+		sdl3_diagnostics_capture_secondary(diagnostics, diagnostics.options.last_capture_dir, child, secondary.rt)
+	}
 	if len(failure_reason) > 0 {
 		fmt.println("alicorn_diagnostics", "capture_on_failure", failure_reason)
 	}
@@ -560,7 +578,12 @@ sdl3_diagnostics_window_info :: proc(application: ^SDL3_WebGPU_Application) -> d
 // The second window has its own Runtime, so the primary's node tree and picture
 // say nothing about it.
 @(private)
-sdl3_diagnostics_capture_secondary :: proc(bundle_dir: string, child: ^SDL3_WebGPU_Application, rt: ^alicorn.Runtime) {
+sdl3_diagnostics_capture_secondary :: proc(
+	diagnostics: ^SDL3_Diagnostics,
+	bundle_dir: string,
+	child: ^SDL3_WebGPU_Application,
+	rt: ^alicorn.Runtime,
+) {
 	inspection := alicorn.inspect(rt)
 	defer delete(inspection)
 	inspection_path := fmt.aprintf("%s/secondary-inspector.txt", bundle_dir, allocator=context.allocator)
@@ -568,8 +591,18 @@ sdl3_diagnostics_capture_secondary :: proc(bundle_dir: string, child: ^SDL3_WebG
 	if os.write_entire_file(inspection_path, inspection) != nil {
 		fmt.println("alicorn_diagnostics", "secondary_inspector_failed", inspection_path)
 	}
+	if diagnostics != nil && diagnostics.secondary_recorder != nil {
+		timeline_path := fmt.aprintf("%s/secondary-timeline.json", bundle_dir, allocator=context.allocator)
+		defer delete(timeline_path, context.allocator)
+		if !diag.write_timeline(timeline_path, diagnostics.secondary_recorder, diagnostics.options.clock) {
+			fmt.println("alicorn_diagnostics", "secondary_timeline_failed", timeline_path)
+		}
+	}
 	screenshot_path := fmt.aprintf("%s/secondary-screenshot.ppm", bundle_dir, allocator=context.allocator)
 	defer delete(screenshot_path, context.allocator)
-	captured := presentation_host.hosted_surface_presenter_capture_ppm(&child.presenter, screenshot_path)
+	captured := false
+	if child.presenter.state != nil {
+		captured = presentation_host.hosted_surface_presenter_capture_ppm(&child.presenter, screenshot_path)
+	}
 	fmt.println("alicorn_diagnostics", "secondary_screenshot" if captured else "secondary_screenshot_failed", screenshot_path)
 }

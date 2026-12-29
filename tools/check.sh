@@ -42,7 +42,7 @@ cd "$REPO_ROOT"
 mkdir -p "$OUT_DIR"
 
 ACCESSKIT_BINDING_ROOT=$(alicorn_accesskit_binding_root)
-sh "$ACCESSKIT_BINDING_ROOT/tools/check.sh" --odin "$ODIN" --cache-root "$REPO_ROOT/.deps/accesskit"
+sh "$ACCESSKIT_BINDING_ROOT/tools/check.sh" --odin "$ODIN" --cache-root "$(alicorn_accesskit_cache_root)"
 
 sh "$SCRIPT_DIR/check_web_ui_package.sh" --odin "$ODIN"
 

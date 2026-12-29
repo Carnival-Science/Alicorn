@@ -33,6 +33,15 @@ A deliberate source break for applications. Read the
   [what to check](docs/migrations/v0.3.0.md#text-in-rows-and-columns).
 
 ### Added
+- **Build Alicorn from any build system.** `tools/build.sh --print-config` and
+  `tools/build.ps1 -PrintConfig` print the compiler arguments, libraries and notices
+  an application needs as JSON, from the code that `tools/build` runs. Use it in
+  place of sourcing files from `tools/`. See the [build contract](docs/build-contract.md).
+- **Your own linker flags.** `tools/build`, `run` and `test` accept
+  `-extra-linker-flags` and merge it with Alicorn's. Odin rejected the second one.
+- `ALICORN_CACHE_DIR` shares AccessKit between checkouts.
+- `package_macos.py --build-config` takes libraries and notices from the build
+  contract, and removes the development search paths of libraries it bundles.
 - `ui.dialog`, `ui.geometry_surface`, `ui.open_context_menu`, and `width`,
   `height` and `grow` on `ui.text`.
 - `testui.click` by accessible name and `testui.press_key`.

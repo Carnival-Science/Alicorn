@@ -192,6 +192,30 @@ def is_sdl_runtime_install_name(dependency: str) -> bool:
     return re.fullmatch(r"(?:lib)?SDL3(?:\.\d+)*\.dylib", pathlib.Path(dependency).name, re.IGNORECASE) is not None
 
 
+def otool_rpaths(path: pathlib.Path) -> list[str]:
+    lines = [line.strip() for line in run("otool", "-l", str(path), capture=True).splitlines()]
+    rpaths = []
+    for index, line in enumerate(lines):
+        if line == "cmd LC_RPATH":
+            rpaths.extend(
+                following.split(" (offset", 1)[0][5:]
+                for following in lines[index + 1 : index + 4]
+                if following.startswith("path ")
+            )
+    return rpaths
+
+
+def remove_bundled_library_rpaths(image: pathlib.Path, sources: list[pathlib.Path]) -> None:
+    """Drop the search paths a development build used for libraries now in the bundle.
+
+    Any other build-machine path stays, and the bundle audit rejects it.
+    """
+    directories = {str(source.resolve().parent) for source in sources}
+    for rpath in otool_rpaths(image):
+        if rpath.startswith("/") and str(pathlib.Path(rpath).resolve()) in directories:
+            run("install_name_tool", "-delete_rpath", rpath, str(image))
+
+
 def add_framework_rpath(path: pathlib.Path) -> None:
     load_commands = run("otool", "-l", str(path), capture=True)
     if "@executable_path/../Frameworks" not in load_commands:
@@ -266,15 +290,25 @@ def validate_bundle_rpath(
 
 
 
+def accesskit_locations(root: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path]:
+    """The AccessKit C cache and binding checkout that tools/accesskit.sh prepares."""
+    shared = os.environ.get("ALICORN_CACHE_DIR")
+    if shared:
+        pin = json.loads((root / "dependencies/odin-accesskit.json").read_text(encoding="utf-8"))
+        cache, binding = pathlib.Path(shared) / "accesskit", pathlib.Path(shared) / "odin-accesskit" / pin["commit"]
+    else:
+        cache, binding = root / ".deps/accesskit", root / ".deps/odin-accesskit"
+    return pathlib.Path(os.environ.get("ACCESSKIT_CACHE_ROOT", cache)), binding
+
+
 def accesskit_notice_inputs(
     args: argparse.Namespace,
     alicorn_root: pathlib.Path | None = None,
 ) -> dict[str, pathlib.Path]:
     """Resolve notices from the verified build cache, with explicit overrides."""
     root = (alicorn_root or getattr(args, "alicorn_root", pathlib.Path(__file__).resolve().parents[1])).resolve()
-    cache_root = pathlib.Path(os.environ.get("ACCESSKIT_CACHE_ROOT", root / ".deps/accesskit"))
+    cache_root, binding = accesskit_locations(root)
     distribution = cache_root / f"accesskit-c-{ACCESSKIT_VERSION}"
-    binding = root / ".deps/odin-accesskit"
     explicit = {
         "AccessKit-LICENSE-APACHE.txt": getattr(args, "accesskit_license_apache", None),
         "AccessKit-LICENSE-MIT.txt": getattr(args, "accesskit_license_mit", None),
@@ -390,7 +424,7 @@ def resolve_sdl_package_inputs(
 
 def accesskit_source_provenance(alicorn_root: pathlib.Path) -> dict[str, object] | None:
     """Record the retained archive and binding pin when package inputs came from this build."""
-    cache_root = pathlib.Path(os.environ.get("ACCESSKIT_CACHE_ROOT", alicorn_root / ".deps/accesskit"))
+    cache_root, _ = accesskit_locations(alicorn_root)
     archive = cache_root / f"accesskit-c-{ACCESSKIT_VERSION}.zip"
     pin_path = alicorn_root / "dependencies/odin-accesskit.json"
     if not archive.is_file() or not pin_path.is_file():
@@ -431,6 +465,43 @@ def wgpu_notice_inputs(args: argparse.Namespace, required: bool) -> dict[str, pa
     return {name: source.resolve(strict=True) for name, source in inputs.items() if source is not None}
 
 
+def apply_build_config(args: argparse.Namespace, config: dict[str, object]) -> list[dict[str, str]]:
+    """Fill the inputs a build contract names; explicit options win.
+
+    Returns the notices that have no option of their own, to copy as they are.
+    """
+    if config.get("schemaVersion") != 1:
+        raise ValueError(f"Unsupported build contract schemaVersion: {config.get('schemaVersion')!r}")
+    if args.linkage != "shared":
+        raise ValueError("--build-config describes shared SDL; use --linkage shared")
+    runtime_options = {"SDL3": "sdl_runtime", "wgpu-native": "wgpu_runtime"}
+    license_options = {
+        "SDL-LICENSE.txt": "sdl_license",
+        "AccessKit-LICENSE-APACHE.txt": "accesskit_license_apache",
+        "AccessKit-LICENSE-MIT.txt": "accesskit_license_mit",
+        "AccessKit-LICENSE.chromium.txt": "accesskit_license_chromium",
+        "AccessKit-AUTHORS.txt": "accesskit_authors",
+        "odin-accesskit-LICENSE.txt": "accesskit_binding_license",
+        "wgpu-native-LICENSE-APACHE.txt": "wgpu_license_apache",
+        "wgpu-native-LICENSE-MIT.txt": "wgpu_license_mit",
+    }
+    remaining = []
+    for option, entry in [
+        *((runtime_options[item["component"]], item) for item in config["runtimeFiles"]),
+        *((license_options.get(item["name"]), item) for item in config["licenses"]),
+    ]:
+        if option is not None and getattr(args, option, None) is not None:
+            continue
+        if entry["source"] is None:
+            raise ValueError(f"The build contract has no source for {entry['name']}; find it before packaging.")
+        if option is not None:
+            setattr(args, option, pathlib.Path(entry["source"]))
+        # package() always copies the icon notice itself.
+        elif entry["name"] != "Reicon-LICENSE.txt":
+            remaining.append(entry)
+    return remaining
+
+
 def package(args: argparse.Namespace) -> None:
     if sys.platform != "darwin":
         raise RuntimeError("macOS app packaging must run on macOS")
@@ -441,6 +512,9 @@ def package(args: argparse.Namespace) -> None:
     alicorn_root = pathlib.Path(__file__).resolve().parents[1]
     executable = args.executable.resolve(strict=True)
     metadata_path = args.metadata.resolve(strict=True)
+    extra_notices: list[dict[str, str]] = []
+    if getattr(args, "build_config", None) is not None:
+        extra_notices = apply_build_config(args, json.loads(args.build_config.read_text(encoding="utf-8")))
     license_path, args.sdl_runtime, args.sdl_runtime_provider, sdl_version = resolve_sdl_package_inputs(
         args,
         alicorn_root,
@@ -489,8 +563,12 @@ def package(args: argparse.Namespace) -> None:
     for name, source in wgpu_notices.items():
         shutil.copy2(source, resources / name)
 
+    for notice in extra_notices:
+        shutil.copy2(notice["source"], resources / notice["name"])
+
     source_dir = metadata_path.parent
     resource_names: set[str] = {"sdl-license.txt", "reicon-license.txt"}
+    resource_names.update(notice["name"].casefold() for notice in extra_notices)
     resource_names.update(name.casefold() for name in accesskit_notices)
     resource_names.update(name.casefold() for name in wgpu_notices)
 
@@ -561,6 +639,10 @@ def package(args: argparse.Namespace) -> None:
                 run("install_name_tool", "-change", dependency, "@rpath/SDL3.dylib", str(image))
             elif args.linkage == "static" and is_sdl_runtime_install_name(dependency):
                 raise RuntimeError(f"Static app still links SDL dynamically: {dependency}")
+        remove_bundled_library_rpaths(
+            image,
+            [source for source in (wgpu_runtime_source, args.sdl_runtime) if source is not None],
+        )
         add_framework_rpath(image)
 
     info = {
@@ -607,14 +689,8 @@ def package(args: argparse.Namespace) -> None:
             ):
                 raise RuntimeError(f"Static WebGPU app still depends on shared wgpu-native: {dependency}")
             resolve(image, dependency)
-        commands = run("otool", "-l", str(image), capture=True)
-        lines = commands.splitlines()
-        for index, line in enumerate(lines):
-            if line.strip() == "cmd LC_RPATH":
-                for path_line in lines[index + 1 : index + 4]:
-                    if path_line.strip().startswith("path "):
-                        rpath = path_line.strip().split(" (offset", 1)[0][5:]
-                        validate_bundle_rpath(rpath, image, contents, macos)
+        for rpath in otool_rpaths(image):
+            validate_bundle_rpath(rpath, image, contents, macos)
 
     if args.linkage == "shared" and "@rpath/SDL3.dylib" not in bundled_dependencies:
         raise RuntimeError("Shared SDL package does not resolve its bundled SDL3.dylib")
@@ -769,6 +845,11 @@ def main() -> None:
     parser.add_argument("--executable", type=pathlib.Path, required=True)
     parser.add_argument("--metadata", type=pathlib.Path, required=True)
     parser.add_argument("--linkage", choices=("static", "shared"), required=True)
+    parser.add_argument(
+        "--build-config",
+        type=pathlib.Path,
+        help="Output of tools/build.sh --print-config; supplies the runtime libraries and notices",
+    )
     parser.add_argument("--sdl-version", help="SDL major.minor.patch version (detected from shared runtime when omitted)")
     parser.add_argument("--sdl-license", type=pathlib.Path, help="SDL license; defaults to build environment/Homebrew")
     parser.add_argument("--accesskit-license-apache", type=pathlib.Path)

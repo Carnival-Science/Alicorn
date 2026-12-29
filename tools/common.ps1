@@ -265,6 +265,20 @@ ALIKIT_ROOT.
     return (Resolve-Path -LiteralPath $Default).Path
 }
 
+# Where downloaded dependencies live. The default is this checkout's .deps. Set
+# ALICORN_CACHE_DIR to an absolute directory to share one verified copy between
+# checkouts. Its entries are named by version or commit, so different Alicorn
+# revisions can use it at once and none of them upgrades another.
+function Get-AlicornCacheRoot {
+    if ([string]::IsNullOrWhiteSpace($env:ALICORN_CACHE_DIR)) {
+        return (Join-Path (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path '.deps')
+    }
+    if (-not [IO.Path]::IsPathRooted($env:ALICORN_CACHE_DIR)) {
+        throw "ALICORN_CACHE_DIR must be an absolute path: '$($env:ALICORN_CACHE_DIR)'."
+    }
+    return [IO.Path]::GetFullPath($env:ALICORN_CACHE_DIR).TrimEnd('\', '/')
+}
+
 function Get-AlicornAccessKitBinding {
     $ErrorActionPreference = 'Stop'
     $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
@@ -273,10 +287,10 @@ function Get-AlicornAccessKitBinding {
         throw 'dependencies/odin-accesskit.json must pin a full standalone commit SHA; PENDING_STANDALONE_SHA cannot be built.'
     }
     if ([string]::IsNullOrWhiteSpace($pin.repository)) { throw 'Missing odin-accesskit repository in dependency pin.' }
-    $depsRoot = Join-Path $repoRoot '.deps'
-    $checkout = Join-Path $depsRoot 'odin-accesskit'
-    New-Item -ItemType Directory -Path $depsRoot -Force | Out-Null
-    $lockPath = Join-Path $depsRoot 'odin-accesskit.checkout.lock'
+    $checkout = Join-Path (Get-AlicornCacheRoot) 'odin-accesskit'
+    if (-not [string]::IsNullOrWhiteSpace($env:ALICORN_CACHE_DIR)) { $checkout = Join-Path $checkout $pin.commit }
+    New-Item -ItemType Directory -Path (Split-Path -Parent $checkout) -Force | Out-Null
+    $lockPath = "$checkout.checkout.lock"
     $lock = $null
     $deadline = [DateTime]::UtcNow.AddMinutes(10)
     while (-not $lock) {
@@ -320,8 +334,7 @@ function Get-AlicornAccessKit {
     param([ValidateSet('Static', 'Shared')][string]$Linkage = 'Static')
     $ErrorActionPreference = 'Stop'
     $binding = Get-AlicornAccessKitBinding
-    $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
-    $native = & (Join-Path $binding.Root 'tools\bootstrap.ps1') -CacheRoot (Join-Path $repoRoot '.deps\accesskit') -Linkage $Linkage
+    $native = & (Join-Path $binding.Root 'tools\bootstrap.ps1') -CacheRoot (Join-Path (Get-AlicornCacheRoot) 'accesskit') -Linkage $Linkage
     if (-not $native -or -not $native.Root -or -not $native.Archive -or -not $native.Library -or
         -not $native.LibraryDirectory -or -not $native.CompilerArguments) {
         throw 'Standalone AccessKit bootstrap must return Root, Archive, Library, LibraryDirectory, LinkerFlags, and CompilerArguments.'
@@ -357,11 +370,19 @@ function Get-AlicornRendererName {
     throw "Unknown Alicorn renderer '$Value'. Use WebGPU (default) or SDL_GPU (explicit development override)."
 }
 
+# A package manager's shim is not beside Odin's libraries, so ask the compiler.
+function Get-AlicornOdinRoot {
+    param([Parameter(Mandatory)][string]$Odin)
+    $Root = (& $Odin root | Out-String).Trim()
+    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($Root)) { throw "Could not resolve the Odin root from '$Odin'." }
+    return [IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
+}
+
 function Assert-AlicornSdlRuntime {
     param(
         [Parameter(Mandatory)][string]$Odin
     )
-    $OdinRoot = Split-Path -Parent $Odin
+    $OdinRoot = Get-AlicornOdinRoot -Odin $Odin
     $SDL3 = Join-Path $OdinRoot 'vendor\sdl3\SDL3.dll'
     if (-not (Test-Path -LiteralPath $SDL3 -PathType Leaf)) {
         throw "SDL3.dll not found at '$SDL3'. Use an Odin distribution that includes vendor/sdl3."
@@ -396,13 +417,9 @@ function Test-AlicornWgpuShared {
     return $Selected -eq 'WebGPU'
 }
 
-function Stage-AlicornWgpuRuntime {
-    param(
-        [Parameter(Mandatory)][string]$Odin,
-        [Parameter(Mandatory)][string]$Executable
-    )
-    $OdinRoot = Split-Path -Parent $Odin
-    $Wgpu = Join-Path $OdinRoot 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
+function Assert-AlicornWgpuRuntime {
+    param([Parameter(Mandatory)][string]$Odin)
+    $Wgpu = Join-Path (Get-AlicornOdinRoot -Odin $Odin) 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
     if (-not (Test-Path -LiteralPath $Wgpu -PathType Leaf) -or (Get-Item -LiteralPath $Wgpu).Length -lt 100000) {
         throw "Shared wgpu-native DLL not found at '$Wgpu'. Install Odin's pinned WebGPU runtime used by PR #282."
     }
@@ -411,6 +428,15 @@ function Stage-AlicornWgpuRuntime {
     if ($ActualSha256 -ine $ExpectedSha256) {
         throw "Odin's wgpu-native DLL does not match the v29.0.1.1 artifact coordinated with PR #282. Expected $ExpectedSha256; got $ActualSha256."
     }
+    return $Wgpu
+}
+
+function Stage-AlicornWgpuRuntime {
+    param(
+        [Parameter(Mandatory)][string]$Odin,
+        [Parameter(Mandatory)][string]$Executable
+    )
+    $Wgpu = Assert-AlicornWgpuRuntime -Odin $Odin
     $ExecutableDirectory = Split-Path -Parent $Executable
     New-Item -ItemType Directory -Force -Path $ExecutableDirectory | Out-Null
     Copy-Item -LiteralPath $Wgpu -Destination (Join-Path $ExecutableDirectory 'wgpu_native.dll') -Force

@@ -239,13 +239,17 @@ jobs:
       - name: Validate public application entry points
         if: runner.os == 'macOS'
         shell: bash
-        run: python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
+        run: |
+          python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
+          python3 "$ALICORN_ROOT/tools/test_build_config.py" --odin "$(command -v odin)"
 
       - name: Validate public application entry points
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           python (Join-Path $env:ALICORN_ROOT 'tools/test_application_tools.py') --odin (Get-Command odin).Source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python (Join-Path $env:ALICORN_ROOT 'tools/test_build_config.py') --odin (Get-Command odin).Source
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Rebuild offline and check public optional packages
@@ -403,7 +407,9 @@ jobs:
 
       - name: Validate public application entry points
         shell: bash
-        run: python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
+        run: |
+          python3 "$ALICORN_ROOT/tools/test_application_tools.py" --odin "$(command -v odin)"
+          python3 "$ALICORN_ROOT/tools/test_build_config.py" --odin "$(command -v odin)"
 
       - name: Offline rebuild and public package tests
         shell: bash
