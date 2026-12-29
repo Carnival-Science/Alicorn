@@ -8,13 +8,15 @@ import "core:os"
 import "vendor:sdl3"
 import "vendor:wgpu"
 import alicorn "alicorn:runtime"
+import presentation_host "alicorn:host/presentation"
 
 // ALICORN_WEBGPU_TEST_D3D12_REMOVE_DEVICE enables the induced-backend-removal
 // rung of the device-loss ladder. It is a validation build define, never a
 // product feature: default builds compile every hook below to a no-op, and no
 // native-device access reaches a shipped binary. The test-only wgpu-native
 // export is resolved by name at run time so the production WebGPU binding and
-// its C surface stay untouched.
+// its C surface stay untouched. The same define prints GPU object counts around
+// each injected loss.
 //
 // Evidence: docs/validation/webgpu-native-backend-removal-windows-2026-11-19.md
 ALICORN_WEBGPU_TEST_D3D12_REMOVE_DEVICE :: #config(ALICORN_WEBGPU_TEST_D3D12_REMOVE_DEVICE, false)
@@ -42,24 +44,24 @@ when ALICORN_WEBGPU_TEST_D3D12_REMOVE_DEVICE {
 	@(private)
 	sdl3_webgpu_run_remove_d3d12_device_for_testing :: proc(state: ^SDL3_WebGPU_Run_State) -> bool {
 		if state == nil || state.device == nil || state.queue == nil { return false }
-		library, loaded := dynlib.load_library("wgpu_native.dll")
-		if !loaded {
-			fmt.eprintln("[alicorn-webgpu] test removal: could not load wgpu_native.dll:", dynlib.last_error())
-			return false
+		// Prefer the test-only export, which names the exact device. Without it,
+		// for example with the shipped library, reach the same device through
+		// D3D12's one-device-per-adapter rule.
+		remove_d3d12_device: proc "c" (device: wgpu.Device) -> b32
+		if library, loaded := dynlib.load_library("wgpu_native.dll"); loaded {
+			// The module is already resident and stays loaded for the process
+			// lifetime; the device, not the library, is what this probe discards.
+			if symbol, found := dynlib.symbol_address(library, "wgpuDeviceRemoveD3D12ForTesting"); found {
+				remove_d3d12_device = cast(proc "c" (device: wgpu.Device) -> b32)symbol
+			}
 		}
-		// The module is already resident and stays loaded for the process
-		// lifetime; the device, not the library, is what this probe discards.
-		symbol, found := dynlib.symbol_address(library, "wgpuDeviceRemoveD3D12ForTesting")
-		if !found {
-			fmt.eprintln(
-				"[alicorn-webgpu] test removal: wgpu_native.dll has no wgpuDeviceRemoveD3D12ForTesting;",
-				"rebuild it with dependencies/patches/wgpu-native-v29.0.1.1-test-remove-d3d12-device.patch",
-			)
-			return false
-		}
-		remove_d3d12_device := cast(proc "c" (device: wgpu.Device) -> b32)symbol
 		device_removal_issued_ns = u64(sdl3.GetTicksNS())
-		removed := remove_d3d12_device(state.device)
+		removed := false
+		if remove_d3d12_device != nil {
+			removed = bool(remove_d3d12_device(state.device))
+		} else {
+			removed = sdl3_webgpu_run_remove_adapter_d3d12_device(state.adapter)
+		}
 		fmt.printf(
 			"[alicorn-webgpu] test removal: ID3D12Device5::RemoveDevice issued=%v elapsed_ns=%d\n",
 			removed,
@@ -76,6 +78,36 @@ when ALICORN_WEBGPU_TEST_D3D12_REMOVE_DEVICE {
 		}
 		wgpu.CommandEncoderRelease(encoder)
 		return true
+	}
+
+	// sdl3_webgpu_run_test_report_lifetime counts what wgpu-native still holds a
+	// handle to, so a run shows whether a lost device's objects were released. The
+	// counts cover the whole instance: growth from one generation to the next is
+	// what an earlier generation left behind.
+	@(private)
+	sdl3_webgpu_run_test_report_lifetime :: proc(
+		state: ^SDL3_WebGPU_Run_State,
+		application: ^SDL3_WebGPU_Application,
+		label: string,
+	) {
+		if state == nil || state.instance == nil { return }
+		if !sdl3_webgpu_run_d3d12_removal_requested() && !sdl3_webgpu_run_loss_injection_requested() { return }
+		pending := u64(0)
+		if application != nil && application.presenter.state != nil {
+			if presenter, ok := presentation_host.hosted_surface_presenter_diagnostics(&application.presenter); ok {
+				pending = presenter.pending_completions
+			}
+		}
+		report := wgpu.GenerateReport(state.instance)
+		hub := report.hub
+		fmt.printf(
+			"[alicorn-webgpu] test lifetime: %s generation=%d devices=%d queues=%d surfaces=%d textures=%d views=%d buffers=%d bind_groups=%d pipelines=%d pending_completions=%d private_mib=%d\n",
+			label, state.device_generation,
+			hub.devices.numKeptFromUser, hub.queues.numKeptFromUser, report.surfaces.numKeptFromUser,
+			hub.textures.numKeptFromUser, hub.textureViews.numKeptFromUser, hub.buffers.numKeptFromUser,
+			hub.bindGroups.numKeptFromUser, hub.renderPipelines.numKeptFromUser,
+			pending, sdl3_webgpu_run_test_private_bytes()/(1024*1024),
+		)
 	}
 
 	@(private)
@@ -138,6 +170,9 @@ when ALICORN_WEBGPU_TEST_D3D12_REMOVE_DEVICE {
 	sdl3_webgpu_run_remove_d3d12_device_for_testing :: proc(_: ^SDL3_WebGPU_Run_State) -> bool {
 		return false
 	}
+
+	@(private)
+	sdl3_webgpu_run_test_report_lifetime :: proc(_: ^SDL3_WebGPU_Run_State, _: ^SDL3_WebGPU_Application, _: string) {}
 
 	@(private)
 	sdl3_webgpu_run_test_mark_removal_request :: proc() {}
