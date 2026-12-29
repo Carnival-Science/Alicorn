@@ -718,7 +718,15 @@ Most applications only need the new compiler. The
   `ui.motion_continuity` slides the direct children of a container from their old
   position when a description moves them without resizing them. Movement is paint
   only. `Tab_Bar_Options.layout_continuity` and `Virtual_List_Handle.content`
-  apply it to tabs and virtual rows.
+  apply it to tabs and virtual rows. `.Slide` also moves children that change size.
+- **Visible exits and entrances ([#142](https://github.com/Carnival-Science/Alicorn/issues/142)).**
+  `ui.motion_presence` lets a node fade and slide in when it is first described and
+  out when it no longer is. Input, focus, layout and accessibility drop it at once,
+  and the application keeps no state for it. `ui.motion_cut` marks a description
+  that shows something else, such as another tab. See the
+  [reference](docs/reference.md#presence).
+- **Captures can show a transition.** `--capture PATH --motion running` draws
+  motion where the last step left it instead of letting it finish.
 
 **Testing**
 

@@ -79,8 +79,8 @@ These follow from the composition rules and are not fixed:
 - Crossing items overlap, and the later sibling in the new order paints over
   the earlier one. There is no lifted or raised layer.
 - A sliding child can pass over a neighbour that resized and therefore snapped.
-- A removed child vanishes at once while survivors are still closing the gap;
-  there is no exit (#142 remains NO-GO).
+- A removed child vanishes at once while survivors are still closing the gap,
+  unless it declares `ui.motion_presence` (#142).
 - Items entering a scroll viewport from outside it are clipped by the viewport
   while sliding.
 - Backgrounds painted by the container, such as a connected-tab seam, do not
@@ -104,3 +104,22 @@ above comes from composition rules rather than observation; no Windows or
 Linux native run; no dogfood consumer yet. Scratchpad's tab reorder, which today
 drives its own translations, is the natural first adopter and the point to
 revisit the size-change rule.
+
+## Update, 2026-12-29: Punks as the consumer
+
+Punks uses continuity for the rows of its results, so a sample can be followed
+while a similarity ranking changes, and for the split between its folders and
+its results. That changed two things here:
+
+- **Size changes can opt in.** A pane that slides aside also changes width.
+  `ui.motion_continuity(ctx, container, .Slide)` paints it at its final size from
+  its old origin. Snapping stays the default, for the reasons above.
+- **A record leaked.** A child moved again before it settled kept its motion
+  record for good, because the second move was taken for another holder.
+  `test_continuity_retarget_preserves_presented_position_and_velocity` now checks it.
+
+In captured frames, rows without a surface of their own were unreadable where
+they crossed. Rows that can cross need an opaque one.
+
+Not covered: moving an element from one parent to another, such as a row into a
+header, and moving marks inside one drawing, such as the points of a map.

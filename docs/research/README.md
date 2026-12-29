@@ -82,9 +82,9 @@ question.
 | Record | Outcome |
 | --- | --- |
 | [#137 response math](issue-137-analytic-residual-motion.md) and [#138 ownership](issue-138-motion-ownership.md) | GO. The current motion contract. |
-| [#143 layout continuity](issue-143-layout-continuity.md) | GO for direct children that move without resizing. |
+| [#143 layout continuity](issue-143-layout-continuity.md) | GO for direct children that move; those that also resize can opt in. |
 | [#145 priority and clocks](issue-145-motion-qos.md) | NO-GO for both. |
-| [#142 visual exits](issue-142-bounded-visual-exits.md) | NO-GO until a real consumer needs one. |
+| [#142 visual exits](issue-142-bounded-visual-exits.md) | GO. The exit takes over what retirement would free. Punks is the consumer. |
 
 ## Rendering and hosts
 

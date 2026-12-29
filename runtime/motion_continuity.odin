@@ -26,7 +26,13 @@ Motion_Continuity_Anchor :: struct {
 	right_anchored: bool,
 }
 
+// Motion_Continuity_Resized is what a child does that changes size while it
+// moves. Snap goes to the new place at once. Slide paints the new size, which
+// layout has already solved, on its way from the old top left corner.
+Motion_Continuity_Resized :: enum u8 { Snap, Slide }
+
 Motion_Continuity_Scope :: struct {
+	resized: Motion_Continuity_Resized,
 	declared: bool,
 	source: Source_Site,
 }
@@ -41,7 +47,9 @@ Motion_Continuity_State :: struct {
 // layout continuity. Declare it each time the container is described;
 // describing the container without it ends the scope. A memoized subtree that
 // is not re-described keeps its previous declaration.
-motion_continuity_declare :: proc(rt: ^Runtime, scope: Node_ID, loc := #caller_location) -> Motion_Runtime_Status {
+motion_continuity_declare :: proc(
+	rt: ^Runtime, scope: Node_ID, resized := Motion_Continuity_Resized.Snap, loc := #caller_location,
+) -> Motion_Runtime_Status {
 	if rt == nil { return .Invalid_Runtime }
 	source := Source_Site{loc.file_path, int(loc.line), int(loc.column), "motion continuity"}
 	if !rt.frame_open {
@@ -63,7 +71,7 @@ motion_continuity_declare :: proc(rt: ^Runtime, scope: Node_ID, loc := #caller_l
 		state.viewport = rt.viewport
 		rt.motion_continuity = state
 	}
-	rt.motion_continuity.scopes[scope] = Motion_Continuity_Scope{declared=true, source=source}
+	rt.motion_continuity.scopes[scope] = Motion_Continuity_Scope{declared=true, resized=resized, source=source}
 	return .Ok
 }
 
@@ -142,7 +150,9 @@ motion_continuity_sync :: proc(rt: ^Runtime, commit: bool) {
 			}
 			scope.declared = false
 		}
-		motion_continuity_sync_scope(rt, node, scope.source, blocked)
+		stopped := blocked
+		if commit && stopped == .None && motion_is_cut(rt, scope_id) { stopped = .Continuity_Cut }
+		motion_continuity_sync_scope(rt, node, scope.source, stopped, scope.resized)
 	}
 	for scope_id in ended {
 		if node, found := rt.nodes[scope_id]; found && node != nil {
@@ -161,6 +171,7 @@ motion_continuity_sync_scope :: proc(
 	scope: ^Node,
 	source: Source_Site,
 	blocked: Motion_Diagnostic_Reason,
+	resize_policy: Motion_Continuity_Resized,
 ) {
 	state := rt.motion_continuity
 	right_anchored := layout_effective_writing_direction(rt, scope) == .Right_To_Left
@@ -195,8 +206,9 @@ motion_continuity_sync_scope :: proc(
 			continue
 		}
 		// A translation cannot truthfully represent changed content: wrapping,
-		// elision and surface shape already belong to the new size.
-		if resized {
+		// elision and surface shape already belong to the new size. Sliding is
+		// for scopes that say their children read well at the new size at once.
+		if resized && resize_policy == .Snap {
 			motion_continuity_snap(rt, child_id, .Continuity_Size_Changed, source, record=moved)
 			continue
 		}
@@ -231,6 +243,11 @@ motion_continuity_displace :: proc(rt: ^Runtime, child: ^Node, delta: [2]f32, so
 	// Owner_Limit records its own diagnostic and leaves the child at its target.
 	if _, status := motion_owner_begin(rt, child.id); status != .Ok { return }
 	owner := rt.motion_owners[child.id]
+	if existed {
+		// motion_owner_begin takes the record for a new holder. Moving it again
+		// does not change who releases it.
+		owner.continuity_owned, owner.presence_owned = existing.continuity_owned, existing.presence_owned
+	}
 	current := Motion_Translation_Sample{}
 	target := Motion_Vector2{}
 	if owner.has_translation {

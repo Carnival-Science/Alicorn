@@ -162,6 +162,8 @@ test_continuity_retarget_preserves_presented_position_and_velocity :: proc(t: ^t
 	next_velocity := motion_translation_sample(owner.translation, 40_000_000).velocity
 	testing.expectf(t, abs(next_visible-visible) < 0.001, "visible position jumped from %.4f to %.4f", visible, next_visible)
 	testing.expectf(t, abs(next_velocity.x-velocity.x) < 1e-9, "velocity changed from %v to %v", velocity.x, next_velocity.x)
+	_ = motion_tick(&rt, 5_000_000_000)
+	testing.expect(t, len(rt.motion_owners) == 0, "a movement that was turned holds no record once it settles")
 }
 
 @(test)

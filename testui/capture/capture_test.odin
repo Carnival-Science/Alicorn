@@ -215,6 +215,7 @@ test_arguments_are_checked_before_the_application_starts :: proc(t: ^testing.T) 
 		{{}, "--capture needs a path"},
 		{{"--size", "1x1"}, "--capture needs a path"},
 		{{"a", "--size", "wide"}, `"wide" is not a value for --size`},
+		{{"a", "--motion", "slow"}, `"slow" is not a value for --motion`},
 		{{"a", "--scale", "9"}, `"9" is not a value for --scale`},
 		{{"a", "--press", "Hyper+Tab"}, `"Hyper+Tab" is not a value for --press`},
 		{{"a", "--click"}, "--click needs a value"},

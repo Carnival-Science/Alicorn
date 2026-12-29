@@ -2402,6 +2402,9 @@ Runtime :: struct {
 	motion_intent_requests: [dynamic]Motion_Intent_Request,
 	motion_intent_request_indices: map[Node_ID]int,
 	motion_continuity: ^Motion_Continuity_State,
+	motion_presence: ^Motion_Presence_State,
+	// Containers whose children this description cuts; zero is the whole window.
+	motion_cuts: map[Node_ID]bool,
 	motion_runtime_identity: u64,
 	motion_generation_sequence: u64,
 	motion_time: Motion_Time,

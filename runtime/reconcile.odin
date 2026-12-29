@@ -1150,6 +1150,7 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 	issue248_gradient_forget_owner(rt, id)
 	motion_retire_owner(rt, id)
 	motion_continuity_retire_node(rt, id)
+	motion_presence_retire_node(rt, id)
 	restore_release_node(rt, id)
 	if rt.semantic_focus.owner == id {
 		_ = restore_cancel_pending(rt, .Semantic_Focus, id, .Target_Retired)
@@ -1314,6 +1315,8 @@ reconcile :: proc(rt: ^Runtime) {
 			}
 		}
 	}
+
+	if !structure_match { motion_presence_begin(rt, desired, reused_roots) }
 
 	// Explicit descriptions are the only nodes whose application-facing
 	// description is revisited. Descendants under a reuse marker are not
@@ -1627,6 +1630,7 @@ reconcile :: proc(rt: ^Runtime) {
 	// Continuity compares this solve with the previous one before explicit
 	// intents, which may then retarget from the displaced presentation.
 	motion_continuity_sync(rt, commit=true)
+	motion_presence_sync(rt)
 	// Declarative motion is applied only after the complete current subtree has
 	// been reconciled, so Reveal can enforce its decorative-only contract and
 	// initial presentation is included in this frame's paint output.
@@ -1706,6 +1710,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 }
 
 destroy_runtime :: proc(rt: ^Runtime) {
+	motion_presence_destroy(rt)
 	text_field_clipboard_cancel(rt)
 	text_history_destroy(rt)
 	if rt.drag_preview.ready { text_run_destroy(&rt.drag_preview.run) }

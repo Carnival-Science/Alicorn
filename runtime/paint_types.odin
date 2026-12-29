@@ -376,6 +376,8 @@ Text_Run_Source :: enum {
 	Tooltip,
 	Drag_Preview,
 	Host,
+	// Owned by a visible exit (motion_presence.odin).
+	Exit,
 }
 
 // A handle identifies one shaped text resource generation. Runtime resolvers
