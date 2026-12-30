@@ -329,8 +329,9 @@ GPU_Surface_Append_Payload :: proc(
 			case .Triangle:
 				if hi > len(payload.triangles) || len(vertices)+(hi-lo)*3 > alicorn.GPU_SURFACE_DRAWING_MAX_VERTICES { return false }
 				for triangle in payload.triangles[lo:hi] {
-					color := [4]f32{triangle.color.r, triangle.color.g, triangle.color.b, triangle.color.a*command.opacity}
-					for p in triangle.points {
+					for p, corner in triangle.points {
+						c := triangle.colors[corner]
+						color := [4]f32{c.r, c.g, c.b, c.a*command.opacity}
 						append(vertices, Vertex{{(bounds.x+p.x)*scale_x, (bounds.y+p.y)*scale_y, 0}, color, {0.5, 0.5}})
 					}
 				}

@@ -39,6 +39,8 @@ the same:
 | `--scale 2` | Physical pixels per logical pixel |
 | `--appearance light` | The system's `light` or `dark` setting, for an app that reads `ui.system_color_scheme` while it renders |
 | `--text-scale 1.5` | The system's text size setting |
+| `--contrast increased` | The system's request for more contrast |
+| `--transparency reduced` | The system's request for less transparency |
 | `--motion running` | Draw transitions where the last step left them, instead of letting them finish |
 | `--redact TARGET` | Leave this element's text and pixels out |
 

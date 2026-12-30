@@ -226,10 +226,11 @@ panel_begin :: proc(
 	backdrop_effect: alicorn.Backdrop_Effect = alicorn.BACKDROP_NONE,
 	corner_radii: Surface_Corner_Radii = {},
 	overflow: Overflow = .Default,
+	shadow: Surface_Shadow = {},
 ) -> (scope: Scope, ok: bool) {
 	if ctx == nil || ctx.runtime == nil { return }
 	id := panel_open(ctx, key, width, height, grow, padding, gap, align, justify, clip, fill, radius, stroke,
-		loc, label, sizing, shape, material, physical_height, backdrop_effect, corner_radii, overflow)
+		loc, label, sizing, shape, material, physical_height, backdrop_effect, corner_radii, overflow, shadow)
 	return scope_make(ctx, id, .Panel)
 }
 

@@ -1039,6 +1039,10 @@ update_paint :: proc(rt: ^Runtime) {
 						button_surface.semantic_surface_fill = true
 						append(&node.paint, button_surface)
 					}
+					if resolved_style.outline.width > 0 && !connected {
+						append(&node.paint, paint_surface_command(node.id, node.bounds, node.clip, Color{}, shape=resolved_style.shape,
+							stroke=resolved_style.outline, stroke_placement=.Inside))
+					}
 					if resolved_style.selected_indicator == .Underline && !visual_part_owner_has_role(rt, node.id, .Selected_Indicator) {
 						indicator_height := minf(2, node.bounds.h)
 						indicator := Rect{node.bounds.x, node.bounds.y+node.bounds.h-indicator_height, node.bounds.w, indicator_height}

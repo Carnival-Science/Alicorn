@@ -23,10 +23,11 @@ GPU_Surface_Drawing_Order :: struct {
 	index: int,
 }
 
-// Lines and circles that cross a clip edge become triangles.
+// Lines and circles that cross a clip edge become triangles, and so does all that
+// a gradient shades. The renderer blends between the corners.
 GPU_Surface_Filled_Triangle :: struct {
 	points: [3]GPU_Surface_Point,
-	color:  Color,
+	colors: [3]Color,
 }
 
 // Continuous fills one column for each physical pixel, or draws the samples
@@ -35,7 +36,7 @@ GPU_Surface_Filled_Triangle :: struct {
 GPU_Surface_Waveform_Style :: enum u32 { Continuous, Bars }
 
 @(private)
-GPU_Surface_Drawing_Command_Kind :: enum u32 { Rectangle, Line, Circle, Waveform }
+GPU_Surface_Drawing_Command_Kind :: enum u32 { Rectangle, Line, Circle, Waveform, Glow }
 
 // GPU_Surface_Drawing_Position is at*size + logical.
 @(private)
@@ -53,9 +54,10 @@ GPU_Surface_Drawing_Command :: struct {
 	peak_count:  i32,
 	color:       Color,
 	style:       GPU_Surface_Waveform_Style,
+	gradient:    i32, // as clip, into the drawing's gradients
 }
 
-#assert(size_of(GPU_Surface_Drawing_Command) == 76)
+#assert(size_of(GPU_Surface_Drawing_Command) == 80)
 
 // A clip cuts what its outer clip already cut. Insets make the intersection
 // depend on the size, so it is taken after layout.
@@ -65,12 +67,25 @@ GPU_Surface_Drawing_Clip :: struct {
 	a, b:  GPU_Surface_Drawing_Position,
 }
 
+GPU_SURFACE_DRAWING_GRADIENT_STOPS :: 4
+
+// A gradient multiplies the color of what is drawn under it. Its stops are evenly
+// spaced from a to b and hold beyond them.
+@(private)
+GPU_Surface_Drawing_Gradient :: struct {
+	outer: int, // as GPU_Surface_Drawing_Command.gradient
+	a, b:  GPU_Surface_Drawing_Position,
+	count: int,
+	stops: [GPU_SURFACE_DRAWING_GRADIENT_STOPS]Color,
+}
+
 // GPU_Surface_Drawing is what one canvas retains. Rectangles, lines and circles
 // built from it live in the node's ordinary geometry payload.
 @(private)
 GPU_Surface_Drawing :: struct {
 	commands:      [dynamic]GPU_Surface_Drawing_Command,
 	clips:         [dynamic]GPU_Surface_Drawing_Clip,
+	gradients:     [dynamic]GPU_Surface_Drawing_Gradient,
 	peaks:         [dynamic][2]i16,
 	order:         [dynamic]GPU_Surface_Drawing_Order,
 	triangles:     [dynamic]GPU_Surface_Filled_Triangle,
@@ -85,6 +100,7 @@ GPU_Surface_Pending_Drawing :: struct {
 	node: Node_ID,
 	first_command, command_count: int,
 	first_clip, clip_count: int,
+	first_gradient, gradient_count: int,
 	first_peak, peak_count: int,
 	// Every waveform so far has the peaks this canvas retains, so none was copied.
 	peaks_retained: bool,
@@ -101,6 +117,9 @@ GPU_Surface_Drawing_Recorder :: struct {
 	peaks:      [dynamic][2]i16,
 	clips:      [dynamic]GPU_Surface_Drawing_Clip,
 	open_clips: [dynamic]int,
+	gradients:  [dynamic]GPU_Surface_Drawing_Gradient,
+	// Indices as in a command. A level that does not shade repeats the one around it.
+	open_gradients: [dynamic]int,
 	transforms: [dynamic]GPU_Surface_Drawing_Transform,
 }
 
@@ -113,6 +132,8 @@ gpu_surface_drawing_init :: proc(rt: ^Runtime) {
 	r.peaks = make([dynamic][2]i16, 0, allocator=rt.persistent_allocator)
 	r.clips = make([dynamic]GPU_Surface_Drawing_Clip, 0, allocator=rt.persistent_allocator)
 	r.open_clips = make([dynamic]int, 0, allocator=rt.persistent_allocator)
+	r.gradients = make([dynamic]GPU_Surface_Drawing_Gradient, 0, allocator=rt.persistent_allocator)
+	r.open_gradients = make([dynamic]int, 0, allocator=rt.persistent_allocator)
 	r.transforms = make([dynamic]GPU_Surface_Drawing_Transform, 0, allocator=rt.persistent_allocator)
 }
 
@@ -120,6 +141,7 @@ gpu_surface_drawing_init :: proc(rt: ^Runtime) {
 drawing_free :: proc(rt: ^Runtime, drawing: ^GPU_Surface_Drawing) {
 	delete(drawing.commands)
 	delete(drawing.clips)
+	delete(drawing.gradients)
 	delete(drawing.peaks)
 	delete(drawing.order)
 	delete(drawing.triangles)
@@ -136,6 +158,8 @@ gpu_surface_drawing_shutdown :: proc(rt: ^Runtime) {
 	delete(r.peaks)
 	delete(r.clips)
 	delete(r.open_clips)
+	delete(r.gradients)
+	delete(r.open_gradients)
 	delete(r.transforms)
 }
 
@@ -158,6 +182,8 @@ gpu_surface_drawing_recorder_reset :: proc(rt: ^Runtime) {
 	clear(&r.peaks)
 	clear(&r.clips)
 	clear(&r.open_clips)
+	clear(&r.gradients)
+	clear(&r.open_gradients)
 	clear(&r.transforms)
 }
 
@@ -182,7 +208,7 @@ gpu_surface_drawing_begin :: proc(ui: ^UI, node: Node_ID) -> bool {
 		return false
 	}
 	r.open = true
-	append(&r.pending, GPU_Surface_Pending_Drawing{node=node, first_command=len(r.commands), first_clip=len(r.clips), first_peak=len(r.peaks), peaks_retained=true})
+	append(&r.pending, GPU_Surface_Pending_Drawing{node=node, first_command=len(r.commands), first_clip=len(r.clips), first_gradient=len(r.gradients), first_peak=len(r.peaks), peaks_retained=true})
 	append(&r.transforms, GPU_Surface_Drawing_Transform{scale={at={1, 1}}})
 	return true
 }
@@ -190,13 +216,15 @@ gpu_surface_drawing_begin :: proc(ui: ^UI, node: Node_ID) -> bool {
 gpu_surface_drawing_end :: proc(ui: ^UI) {
 	r, ok := drawing_recorder(ui)
 	if !ok { return }
-	if len(r.open_clips) != 0 || len(r.transforms) != 1 {
-		append_diagnostic(ui.runtime, "a canvas ended with an open clip or transform.\nSuggestion: match every push with a pop in the same canvas block.")
+	if len(r.open_clips) != 0 || len(r.open_gradients) != 0 || len(r.transforms) != 1 {
+		append_diagnostic(ui.runtime, "a canvas ended with an open clip, gradient or transform.\nSuggestion: match every push with a pop in the same canvas block.")
 	}
 	last := &r.pending[len(r.pending)-1]
 	last.command_count = len(r.commands)-last.first_command
 	last.clip_count = len(r.clips)-last.first_clip
+	last.gradient_count = len(r.gradients)-last.first_gradient
 	clear(&r.open_clips)
+	clear(&r.open_gradients)
 	clear(&r.transforms)
 	r.open = false
 }
@@ -242,6 +270,49 @@ gpu_surface_drawing_clip_pop :: proc(ui: ^UI) {
 	pop(&r.open_clips)
 }
 
+// gpu_surface_drawing_gradient_push shades what is drawn until it is popped: the
+// color of each point is multiplied by the stops' color there. A gradient inside
+// another multiplies with it. It is decoration, so the drawing keeps its own flat
+// colors where the person asked for more contrast, or for no transparency and a
+// stop has some.
+gpu_surface_drawing_gradient_push :: proc(ui: ^UI, from, to: GPU_Surface_Point, stops: []Color) {
+	r, ok := drawing_recorder(ui)
+	if !ok { return }
+	level := 0
+	if len(r.open_gradients) > 0 { level = r.open_gradients[len(r.open_gradients)-1] }
+	g := GPU_Surface_Drawing_Gradient{a=drawing_place(r, from), b=drawing_place(r, to), outer=level, count=len(stops)}
+	valid := len(stops) >= 2 && len(stops) <= GPU_SURFACE_DRAWING_GRADIENT_STOPS && drawing_position_valid(g.a) && drawing_position_valid(g.b)
+	see_through := false
+	if valid {
+		copy(g.stops[:], stops)
+		for stop in stops {
+			if !gpu_surface_geometry_color_valid(stop) { valid = false }
+			if stop.a < 1 { see_through = true }
+		}
+	}
+	if !valid {
+		append_diagnostic(ui.runtime, "a canvas gradient needs two to four valid colors and two valid positions; it was left out.")
+	} else if !drawing_is_plain(ui, see_through) {
+		append(&r.gradients, g)
+		level = len(r.gradients)-r.pending[len(r.pending)-1].first_gradient
+	}
+	append(&r.open_gradients, level)
+}
+
+gpu_surface_drawing_gradient_pop :: proc(ui: ^UI) {
+	r, ok := drawing_recorder(ui)
+	if !ok { return }
+	if len(r.open_gradients) == 0 { append_diagnostic(ui.runtime, "a canvas gradient was popped without a matching push."); return }
+	pop(&r.open_gradients)
+}
+
+// drawing_is_plain is whether decoration should be left out for the person.
+@(private="file")
+drawing_is_plain :: proc(ui: ^UI, see_through: bool) -> bool {
+	accessibility := ui.runtime.style_environment.accessibility
+	return accessibility.increased_contrast || see_through && accessibility.reduce_transparency
+}
+
 gpu_surface_drawing_transform_push :: proc(ui: ^UI, translation, scale: GPU_Surface_Point) {
 	r, ok := drawing_recorder(ui)
 	if !ok { return }
@@ -278,6 +349,7 @@ gpu_surface_drawing_transform_pop :: proc(ui: ^UI) {
 drawing_record :: proc(ui: ^UI, r: ^GPU_Surface_Drawing_Recorder, command: GPU_Surface_Drawing_Command) -> bool {
 	c := command
 	if len(r.open_clips) > 0 { c.clip = i32(r.open_clips[len(r.open_clips)-1]) }
+	if len(r.open_gradients) > 0 { c.gradient = i32(r.open_gradients[len(r.open_gradients)-1]) }
 	if !drawing_position_valid(c.a) || !drawing_position_valid(c.b) || !gpu_surface_geometry_scalar_valid(c.size) ||
 	   !gpu_surface_geometry_scalar_valid(c.range_start) || !gpu_surface_geometry_scalar_valid(c.range_span) ||
 	   !gpu_surface_geometry_color_valid(c.color) || (c.kind != .Rectangle && c.size <= 0) {
@@ -304,6 +376,14 @@ gpu_surface_drawing_rect :: proc(ui: ^UI, bounds: Rect, color: Color) {
 gpu_surface_drawing_circle :: proc(ui: ^UI, center: GPU_Surface_Point, radius: f32, color: Color) {
 	if r, ok := drawing_recorder(ui); ok {
 		drawing_record(ui, r, {kind=.Circle, a=drawing_place(r, center), size=radius, color=color})
+	}
+}
+
+// gpu_surface_drawing_glow is a round light that fades to nothing at radius. Like
+// a gradient it is left out for more contrast or less transparency.
+gpu_surface_drawing_glow :: proc(ui: ^UI, center: GPU_Surface_Point, radius: f32, color: Color) {
+	if r, ok := drawing_recorder(ui); ok && !drawing_is_plain(ui, true) {
+		drawing_record(ui, r, {kind=.Glow, a=drawing_place(r, center), size=radius, color=color})
 	}
 }
 
@@ -357,6 +437,7 @@ gpu_surface_drawings_commit :: proc(rt: ^Runtime) {
 		if !found || node == nil || !node.active || node.kind != .Custom_Surface || node.surface_kind != .Drawing { continue }
 		commands := r.commands[entry.first_command:][:entry.command_count]
 		clips := r.clips[entry.first_clip:][:entry.clip_count]
+		gradients := r.gradients[entry.first_gradient:][:entry.gradient_count]
 		drawing, exists := rt.gpu_surface_drawings[entry.node]
 		peaks: [][2]i16
 		if !entry.peaks_retained {
@@ -366,13 +447,14 @@ gpu_surface_drawings_commit :: proc(rt: ^Runtime) {
 			if !exists || entry.peak_count > len(drawing.peaks) { continue }
 			peaks = drawing.peaks[:entry.peak_count]
 		}
-		if exists && drawing_equal(drawing.commands[:], commands) && slice.equal(drawing.clips[:], clips) &&
+		if exists && drawing_equal(drawing.commands[:], commands) && slice.equal(drawing.clips[:], clips) && slice.equal(drawing.gradients[:], gradients) &&
 		   len(drawing.peaks) == len(peaks) && (entry.peaks_retained || slice.equal(drawing.peaks[:], peaks)) { continue }
-		if exists && rt.stale_probe != nil { drawing_note_stale(rt, node, drawing, commands, clips, peaks) }
+		if exists && rt.stale_probe != nil { drawing_note_stale(rt, node, drawing, commands, clips, gradients, peaks) }
 		if !exists {
 			drawing = new(GPU_Surface_Drawing, rt.persistent_allocator)
 			drawing.commands = make([dynamic]GPU_Surface_Drawing_Command, 0, len(commands), allocator=rt.persistent_allocator)
 			drawing.clips = make([dynamic]GPU_Surface_Drawing_Clip, 0, len(clips), allocator=rt.persistent_allocator)
+			drawing.gradients = make([dynamic]GPU_Surface_Drawing_Gradient, 0, len(gradients), allocator=rt.persistent_allocator)
 			drawing.peaks = make([dynamic][2]i16, 0, len(peaks), allocator=rt.persistent_allocator)
 			drawing.order = make([dynamic]GPU_Surface_Drawing_Order, 0, allocator=rt.persistent_allocator)
 			drawing.triangles = make([dynamic]GPU_Surface_Filled_Triangle, 0, allocator=rt.persistent_allocator)
@@ -382,6 +464,8 @@ gpu_surface_drawings_commit :: proc(rt: ^Runtime) {
 		append(&drawing.commands, ..commands)
 		clear(&drawing.clips)
 		append(&drawing.clips, ..clips)
+		clear(&drawing.gradients)
+		append(&drawing.gradients, ..gradients)
 		if entry.peaks_retained {
 			resize(&drawing.peaks, entry.peak_count)
 		} else {
@@ -396,7 +480,8 @@ gpu_surface_drawings_commit :: proc(rt: ^Runtime) {
 @(private="file")
 drawing_note_stale :: proc(
 	rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing,
-	commands: []GPU_Surface_Drawing_Command, clips: []GPU_Surface_Drawing_Clip, peaks: [][2]i16,
+	commands: []GPU_Surface_Drawing_Command, clips: []GPU_Surface_Drawing_Clip,
+	gradients: []GPU_Surface_Drawing_Gradient, peaks: [][2]i16,
 ) {
 	shared := min(len(drawing.commands), len(commands))
 	old_peak, new_peak := 0, 0
@@ -404,8 +489,10 @@ drawing_note_stale :: proc(
 		before, after := drawing.commands[i], commands[i]
 		old_peaks := drawing.peaks[old_peak:][:before.peak_count]
 		new_peaks := peaks[new_peak:][:after.peak_count]
-		if before != after || !drawing_clips_equal(drawing.clips[:], clips, int(before.clip), int(after.clip)) {
-			stale_probe_note_drawing(rt, node, i, drawing_describe(before, drawing.clips[:]), drawing_describe(after, clips))
+		if before != after || !drawing_clips_equal(drawing.clips[:], clips, int(before.clip), int(after.clip)) ||
+		   !drawing_gradients_equal(drawing.gradients[:], gradients, int(before.gradient), int(after.gradient)) {
+			stale_probe_note_drawing(rt, node, i,
+				drawing_describe(before, drawing.clips[:], drawing.gradients[:]), drawing_describe(after, clips, gradients))
 			return
 		}
 		for peak, j in old_peaks {
@@ -417,11 +504,11 @@ drawing_note_stale :: proc(
 		old_peak += int(before.peak_count)
 		new_peak += int(after.peak_count)
 	}
-	// Only a clip that cuts nothing differs.
+	// Only a clip or gradient over nothing differs.
 	if len(drawing.commands) == len(commands) { return }
 	before, after := "nothing", "nothing"
-	if shared < len(drawing.commands) { before = drawing_describe(drawing.commands[shared], drawing.clips[:]) }
-	if shared < len(commands) { after = drawing_describe(commands[shared], clips) }
+	if shared < len(drawing.commands) { before = drawing_describe(drawing.commands[shared], drawing.clips[:], drawing.gradients[:]) }
+	if shared < len(commands) { after = drawing_describe(commands[shared], clips, gradients) }
 	stale_probe_note_drawing(rt, node, shared, before, after)
 }
 
@@ -436,7 +523,18 @@ drawing_clips_equal :: proc(a, b: []GPU_Surface_Drawing_Clip, first_a, first_b: 
 }
 
 @(private="file")
-drawing_describe :: proc(c: GPU_Surface_Drawing_Command, clips: []GPU_Surface_Drawing_Clip) -> string {
+drawing_gradients_equal :: proc(a, b: []GPU_Surface_Drawing_Gradient, first_a, first_b: int) -> bool {
+	i, j := first_a, first_b
+	for i != 0 && j != 0 {
+		p, q := a[i-1], b[j-1]
+		if p.a != q.a || p.b != q.b || p.count != q.count || p.stops != q.stops { return false }
+		i, j = p.outer, q.outer
+	}
+	return i == 0 && j == 0
+}
+
+@(private="file")
+drawing_describe :: proc(c: GPU_Surface_Drawing_Command, clips: []GPU_Surface_Drawing_Clip, gradients: []GPU_Surface_Drawing_Gradient) -> string {
 	at :: proc(p: GPU_Surface_Drawing_Position) -> string {
 		if p.logical == {} { return fmt.tprintf("(%v, %v)", p.at.x, p.at.y) }
 		return fmt.tprintf("(%v%+vpx, %v%+vpx)", p.at.x, p.logical.x, p.at.y, p.logical.y)
@@ -446,12 +544,17 @@ drawing_describe :: proc(c: GPU_Surface_Drawing_Command, clips: []GPU_Surface_Dr
 	case .Line:      text = fmt.tprintf("line %s to %s thickness %v", at(c.a), at(c.b), c.size)
 	case .Rectangle: text = fmt.tprintf("rectangle %s to %s", at(c.a), at(c.b))
 	case .Circle:    text = fmt.tprintf("circle %s radius %v", at(c.a), c.size)
+	case .Glow:      text = fmt.tprintf("glow %s radius %v", at(c.a), c.size)
 	case .Waveform:  text = fmt.tprintf("%v waveform of %d peaks, range %v+%v, %s to %s thickness %v",
 		c.style, c.peak_count, c.range_start, c.range_span, at(c.a), at(c.b), c.size)
 	}
 	text = fmt.tprintf("%s color (%v, %v, %v, %v)", text, c.color.r, c.color.g, c.color.b, c.color.a)
 	for i := int(c.clip); i != 0; i = clips[i-1].outer {
 		text = fmt.tprintf("%s clip %s to %s", text, at(clips[i-1].a), at(clips[i-1].b))
+	}
+	for i := int(c.gradient); i != 0; i = gradients[i-1].outer {
+		g := &gradients[i-1]
+		text = fmt.tprintf("%s gradient %s to %s of %v", text, at(g.a), at(g.b), g.stops[:g.count])
 	}
 	return text
 }
@@ -488,7 +591,7 @@ drawing_report_dropped :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_
 		"Suggestion: draw only what is visible, use one waveform instead of many lines, or split the drawing across sibling canvases.",
 		node.label, node.site.file, node.site.line, drawing.requested_vertices, GPU_SURFACE_DRAWING_MAX_VERTICES,
 		drawing.dropped, drawing.first_dropped,
-		drawing_describe(drawing.commands[drawing.first_dropped], drawing.clips[:])))
+		drawing_describe(drawing.commands[drawing.first_dropped], drawing.clips[:], drawing.gradients[:])))
 }
 
 @(private="file")
@@ -497,6 +600,20 @@ Drawing_Builder :: struct {
 	drawing:  ^GPU_Surface_Drawing,
 	vertices: int, // kept
 	command:  int, // being built
+	// What shades the command being built, laid out.
+	shades:      [DRAWING_SHADES_MAX]Drawing_Shade,
+	shade_count: int,
+}
+
+// More gradients than this inside each other leave the outermost out.
+@(private="file")
+DRAWING_SHADES_MAX :: 4
+
+@(private="file")
+Drawing_Shade :: struct {
+	from, way: GPU_Surface_Point, // way is scaled so that its product with an offset is 0..1
+	count:     int,
+	stops:     [GPU_SURFACE_DRAWING_GRADIENT_STOPS]Color,
 }
 
 @(private="file")
@@ -519,13 +636,24 @@ drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, 
 			clip = rect_intersection(clip, drawing_corners(
 				drawing_resolve(drawing.clips[i-1].a, w, h), drawing_resolve(drawing.clips[i-1].b, w, h)))
 		}
+		b.shade_count = 0
+		for i := int(c.gradient); i != 0 && b.shade_count < DRAWING_SHADES_MAX; i = drawing.gradients[i-1].outer {
+			g := &drawing.gradients[i-1]
+			from, to := drawing_resolve(g.a, w, h), drawing_resolve(g.b, w, h)
+			way := GPU_Surface_Point{to.x-from.x, to.y-from.y}
+			length := way.x*way.x+way.y*way.y
+			// Without a direction it cannot shade. The canvas may just have no room yet.
+			if length <= 1e-6 { continue }
+			b.shades[b.shade_count] = {from, {way.x/length, way.y/length}, g.count, g.stops}
+			b.shade_count += 1
+		}
 		switch c.kind {
 		case .Rectangle:
 			bounds := drawing_corners(a, z)
 			if clipped { bounds = rect_intersection(bounds, clip) }
-			if bounds.w <= 0 || bounds.h <= 0 || !drawing_reserve(&b, GPU_SURFACE_RECTANGLE_VERTICES) { break }
-			append(&node.surface_rectangles, GPU_Surface_Filled_Rectangle{bounds, c.color})
-			append(&drawing.order, GPU_Surface_Drawing_Order{.Rectangle, len(node.surface_rectangles)-1})
+			drawing_build_rectangle(&b, bounds, c.color)
+		case .Glow:
+			drawing_build_glow(&b, a, c.size, c.color, clip)
 		case .Line:
 			drawing_build_line(&b, a, z, c.size, c.color, clip, clipped)
 		case .Circle:
@@ -563,15 +691,203 @@ drawing_reserve :: proc(b: ^Drawing_Builder, count: int) -> bool {
 }
 
 @(private="file")
+drawing_build_rectangle :: proc(b: ^Drawing_Builder, bounds: Rect, color: Color) {
+	if bounds.w <= 0 || bounds.h <= 0 { return }
+	if b.shade_count > 0 {
+		if drawing_build_shaded_cells(b, bounds, color) { return }
+		x, y := bounds.x+bounds.w, bounds.y+bounds.h
+		corners := [4]GPU_Surface_Point{{bounds.x, bounds.y}, {x, bounds.y}, {x, y}, {bounds.x, y}}
+		drawing_build_shaded(b, corners[:], color)
+		return
+	}
+	if !drawing_reserve(b, GPU_SURFACE_RECTANGLE_VERTICES) { return }
+	append(&b.node.surface_rectangles, GPU_Surface_Filled_Rectangle{bounds, color})
+	append(&b.drawing.order, GPU_Surface_Drawing_Order{.Rectangle, len(b.node.surface_rectangles)-1})
+}
+
+// drawing_build_shaded_cells is drawing_build_shaded for a rectangle under
+// gradients that run along its sides, which is what a waveform is made of.
+@(private="file")
+drawing_build_shaded_cells :: proc(b: ^Drawing_Builder, bounds: Rect, color: Color) -> bool {
+	CUTS :: 2+DRAWING_SHADES_MAX*GPU_SURFACE_DRAWING_GRADIENT_STOPS
+	Cuts :: struct { at: [CUTS]f32, count: int }
+	add :: proc(cuts: ^Cuts, at: f32) {
+		place := cuts.count
+		for place > 0 && cuts.at[place-1] > at { place -= 1 }
+		if place == 0 || place == cuts.count || cuts.at[place-1] == at { return } // outside, or there already
+		copy(cuts.at[place+1:cuts.count+1], cuts.at[place:cuts.count])
+		cuts.at[place] = at
+		cuts.count += 1
+	}
+	xs, ys: Cuts
+	xs.at[0], xs.at[1], xs.count = bounds.x, bounds.x+bounds.w, 2
+	ys.at[0], ys.at[1], ys.count = bounds.y, bounds.y+bounds.h, 2
+	for &s in b.shades[:b.shade_count] {
+		if s.way.x != 0 && s.way.y != 0 { return false }
+		for stop in 0..<s.count {
+			at := f32(stop)/f32(s.count-1)
+			if s.way.y == 0 { add(&xs, s.from.x+at/s.way.x) } else { add(&ys, s.from.y+at/s.way.y) }
+		}
+	}
+	if !drawing_reserve(b, (xs.count-1)*(ys.count-1)*6) { return true }
+	for row in 0..<ys.count-1 {
+		top, bottom := ys.at[row], ys.at[row+1]
+		p, q := GPU_Surface_Point{xs.at[0], top}, GPU_Surface_Point{xs.at[0], bottom}
+		cp, cq := drawing_shaded_color(b, p, color), drawing_shaded_color(b, q, color)
+		for x in xs.at[1:xs.count] {
+			r, s := GPU_Surface_Point{x, top}, GPU_Surface_Point{x, bottom}
+			cr, cs := drawing_shaded_color(b, r, color), drawing_shaded_color(b, s, color)
+			first := len(b.drawing.triangles)
+			append(&b.drawing.triangles, GPU_Surface_Filled_Triangle{{p, r, s}, {cp, cr, cs}}, GPU_Surface_Filled_Triangle{{p, s, q}, {cp, cs, cq}})
+			append(&b.drawing.order, GPU_Surface_Drawing_Order{.Triangle, first}, GPU_Surface_Drawing_Order{.Triangle, first+1})
+			p, q, cp, cq = r, s, cr, cs
+		}
+	}
+	return true
+}
+
+@(private="file")
+drawing_shade_at :: proc(s: ^Drawing_Shade, p: GPU_Surface_Point) -> f32 {
+	return (p.x-s.from.x)*s.way.x+(p.y-s.from.y)*s.way.y
+}
+
+@(private="file")
+drawing_shaded_color :: proc(b: ^Drawing_Builder, p: GPU_Surface_Point, color: Color) -> Color {
+	result := color
+	for &s in b.shades[:b.shade_count] {
+		at := clamp(drawing_shade_at(&s, p), 0, 1)*f32(s.count-1)
+		stop := min(int(at), s.count-2)
+		shade := color_mix(s.stops[stop], s.stops[stop+1], at-f32(stop))
+		result = {result.r*shade.r, result.g*shade.g, result.b*shade.b, result.a*shade.a}
+	}
+	return result
+}
+
+// Each cut adds at most one corner, and there is one cut for each stop.
+@(private="file")
+DRAWING_OUTLINE_MAX :: GPU_SURFACE_CIRCLE_SEGMENTS+4+DRAWING_SHADES_MAX*GPU_SURFACE_DRAWING_GRADIENT_STOPS
+
+// drawing_build_shaded cuts a convex outline at the stops, so that color changes
+// evenly inside each piece, and gives every corner its color.
+@(private="file")
+drawing_build_shaded :: proc(b: ^Drawing_Builder, outline: []GPU_Surface_Point, color: Color, shade := 0) {
+	if shade < b.shade_count {
+		s := &b.shades[shade]
+		rest: [DRAWING_OUTLINE_MAX]GPU_Surface_Point
+		count := copy(rest[:], outline)
+		for stop in 0..<s.count {
+			before, after: [DRAWING_OUTLINE_MAX]GPU_Surface_Point
+			low, high := 0, 0
+			limit := f32(stop)/f32(s.count-1)
+			for i in 0..<count {
+				p, q := rest[i], rest[(i+1)%count]
+				dp, dq := drawing_shade_at(s, p)-limit, drawing_shade_at(s, q)-limit
+				if dp <= 0 { before[low] = p; low += 1 }
+				if dp >= 0 { after[high] = p; high += 1 }
+				if dp < 0 && dq > 0 || dp > 0 && dq < 0 {
+					t := dp/(dp-dq)
+					cut := GPU_Surface_Point{p.x+(q.x-p.x)*t, p.y+(q.y-p.y)*t}
+					before[low], after[high] = cut, cut
+					low, high = low+1, high+1
+				}
+			}
+			// What only touches the line has no area on this side of it.
+			if low >= 3 && high >= 3 {
+				drawing_build_shaded(b, before[:low], color, shade+1)
+				rest, count = after, high
+			} else if high < 3 {
+				break
+			}
+		}
+		drawing_build_shaded(b, rest[:count], color, shade+1)
+		return
+	}
+	if len(outline) < 3 || !drawing_reserve(b, (len(outline)-2)*3) { return }
+	first := drawing_shaded_color(b, outline[0], color)
+	last := drawing_shaded_color(b, outline[1], color)
+	for i in 1..<len(outline)-1 {
+		next := drawing_shaded_color(b, outline[i+1], color)
+		append(&b.drawing.triangles, GPU_Surface_Filled_Triangle{{outline[0], outline[i], outline[i+1]}, {first, last, next}})
+		append(&b.drawing.order, GPU_Surface_Drawing_Order{.Triangle, len(b.drawing.triangles)-1})
+		last = next
+	}
+}
+
+// drawing_build_glow is rings around a center, each corner with the light there.
+// The light falls off quickly at first and reaches nothing without an edge.
+@(private="file")
+drawing_build_glow :: proc(b: ^Drawing_Builder, center: GPU_Surface_Point, radius: f32, color: Color, clip: Rect) {
+	SEGMENTS :: 32
+	RINGS :: 5
+	if center.x+radius <= clip.x || center.x-radius >= clip.x+clip.w || center.y+radius <= clip.y || center.y-radius >= clip.y+clip.h { return }
+	light :: proc(color: Color, ring: int) -> Color {
+		t := 1-f32(ring)/RINGS
+		return {color.r, color.g, color.b, color.a*t*t*(3-2*t)}
+	}
+	at :: proc(center: GPU_Surface_Point, radius: f32, segment: int) -> GPU_Surface_Point {
+		angle := f32(segment%SEGMENTS)*(math.TAU/SEGMENTS)
+		return {center.x+math.cos(angle)*radius, center.y+math.sin(angle)*radius}
+	}
+	for ring in 0..<RINGS {
+		near, far := radius*f32(ring)/RINGS, radius*f32(ring+1)/RINGS
+		inside, outside := light(color, ring), light(color, ring+1)
+		for segment in 0..<SEGMENTS {
+			outline := [4]GPU_Surface_Point{at(center, near, segment), at(center, far, segment), at(center, far, segment+1), at(center, near, segment+1)}
+			colors := [4]Color{inside, outside, outside, inside}
+			for corners in ([2][3]int{{0, 1, 2}, {0, 2, 3}}) {
+				if ring == 0 && corners[2] == 3 { continue } // the center is one point
+				drawing_build_lit(b, {outline[corners[0]], outline[corners[1]], outline[corners[2]]},
+					{colors[corners[0]], colors[corners[1]], colors[corners[2]]}, clip)
+			}
+		}
+	}
+}
+
+// drawing_build_lit adds a triangle whose corners have their colors, cut to clip.
+@(private="file")
+drawing_build_lit :: proc(b: ^Drawing_Builder, points: [3]GPU_Surface_Point, colors: [3]Color, clip: Rect) {
+	Corner :: struct { at: GPU_Surface_Point, color: Color }
+	buffers: [2][3+4]Corner
+	for p, i in points { buffers[0][i] = {p, colors[i]} }
+	count, source := 3, 0
+	for edge in 0..<4 {
+		from, to := &buffers[source], &buffers[1-source]
+		kept := 0
+		for i in 0..<count {
+			p, q := from[i], from[(i+1)%count]
+			dp, dq := drawing_edge_distance(p.at, clip, edge), drawing_edge_distance(q.at, clip, edge)
+			if dp >= 0 { to[kept] = p; kept += 1 }
+			if (dp >= 0) != (dq >= 0) {
+				t := dp/(dp-dq)
+				to[kept] = {{p.at.x+(q.at.x-p.at.x)*t, p.at.y+(q.at.y-p.at.y)*t}, color_mix(p.color, q.color, t)}
+				kept += 1
+			}
+		}
+		count, source = kept, 1-source
+		if count < 3 { return }
+	}
+	if !drawing_reserve(b, (count-2)*3) { return }
+	corners := buffers[source][:count]
+	for &corner in corners { corner.color = drawing_shaded_color(b, corner.at, corner.color) }
+	for i in 1..<count-1 {
+		append(&b.drawing.triangles, GPU_Surface_Filled_Triangle{
+			{corners[0].at, corners[i].at, corners[i+1].at}, {corners[0].color, corners[i].color, corners[i+1].color},
+		})
+		append(&b.drawing.order, GPU_Surface_Drawing_Order{.Triangle, len(b.drawing.triangles)-1})
+	}
+}
+
+@(private="file")
 drawing_build_line :: proc(b: ^Drawing_Builder, a, z: GPU_Surface_Point, thickness: f32, color: Color, clip: Rect, clipped: bool) {
 	dx, dy := z.x-a.x, z.y-a.y
 	length := math.sqrt(dx*dx+dy*dy)
 	// The mesh builder emits nothing for a shorter line.
 	if length <= 0.001 { return }
-	if clipped {
+	if clipped || b.shade_count > 0 {
 		nx, ny := -dy/length*thickness/2, dx/length*thickness/2
 		corners := [4]GPU_Surface_Point{{a.x-nx, a.y-ny}, {z.x-nx, z.y-ny}, {z.x+nx, z.y+ny}, {a.x+nx, a.y+ny}}
-		if !drawing_inside(corners[:], clip) { drawing_build_clipped(b, corners[:], color, clip); return }
+		if clipped && !drawing_inside(corners[:], clip) { drawing_build_clipped(b, corners[:], color, clip); return }
+		if b.shade_count > 0 { drawing_build_shaded(b, corners[:], color); return }
 	}
 	if !drawing_reserve(b, 6) { return }
 	append(&b.node.surface_segments, GPU_Surface_Line_Segment{a, z, thickness, color})
@@ -580,13 +896,14 @@ drawing_build_line :: proc(b: ^Drawing_Builder, a, z: GPU_Surface_Point, thickne
 
 @(private="file")
 drawing_build_circle :: proc(b: ^Drawing_Builder, center: GPU_Surface_Point, radius: f32, color: Color, clip: Rect, clipped: bool) {
-	if clipped {
+	if clipped || b.shade_count > 0 {
 		outline: [GPU_SURFACE_CIRCLE_SEGMENTS]GPU_Surface_Point
 		for &p, i in outline {
 			angle := f32(i)*6.283185307179586/f32(GPU_SURFACE_CIRCLE_SEGMENTS)
 			p = {center.x+math.cos(angle)*radius, center.y+math.sin(angle)*radius}
 		}
-		if !drawing_inside(outline[:], clip) { drawing_build_clipped(b, outline[:], color, clip); return }
+		if clipped && !drawing_inside(outline[:], clip) { drawing_build_clipped(b, outline[:], color, clip); return }
+		if b.shade_count > 0 { drawing_build_shaded(b, outline[:], color); return }
 	}
 	if !drawing_reserve(b, GPU_SURFACE_CIRCLE_SEGMENTS*3) { return }
 	append(&b.node.surface_circles, GPU_Surface_Filled_Circle{center, radius, color})
@@ -626,12 +943,7 @@ drawing_build_clipped :: proc(b: ^Drawing_Builder, outline: []GPU_Surface_Point,
 		source = 1-source
 		if count < 3 { return }
 	}
-	points := buffers[source][:count]
-	if !drawing_reserve(b, (count-2)*3) { return }
-	for i in 1..<count-1 {
-		append(&b.drawing.triangles, GPU_Surface_Filled_Triangle{{points[0], points[i], points[i+1]}, color})
-		append(&b.drawing.order, GPU_Surface_Drawing_Order{.Triangle, len(b.drawing.triangles)-1})
-	}
+	drawing_build_shaded(b, buffers[source][:count], color)
 }
 
 // drawing_edge_distance is positive inside the clip.
@@ -665,7 +977,10 @@ drawing_build_waveform :: proc(
 
 	pitch := max(1.5, 1.5*c.size)
 	if c.style == .Continuous { pitch = 1/scale }
-	columns := clamp(int(abs(width)/pitch+0.01), 1, GPU_SURFACE_DRAWING_WAVEFORM_COLUMNS)
+	most := GPU_SURFACE_DRAWING_WAVEFORM_COLUMNS
+	// A gradient that turns in the middle cuts every column in two.
+	if b.shade_count > 0 { most /= 2 }
+	columns := clamp(int(abs(width)/pitch+0.01), 1, most)
 
 	if c.style == .Continuous && last-first < columns && drawing_waveform_is_samples(peaks[first:last]) {
 		// Every pair is one sample, so what lies between two is a line. The samples
@@ -718,9 +1033,7 @@ drawing_build_waveform :: proc(
 		left, right := a.x+f32(column)*width/f32(columns), a.x+f32(column+1)*width/f32(columns)
 		bounds := drawing_corners({left, top}, {right, bottom})
 		if c.clip != 0 { bounds = rect_intersection(bounds, clip) }
-		if bounds.w <= 0 || bounds.h <= 0 || !drawing_reserve(b, GPU_SURFACE_RECTANGLE_VERTICES) { continue }
-		append(&b.node.surface_rectangles, GPU_Surface_Filled_Rectangle{bounds, c.color})
-		append(&b.drawing.order, GPU_Surface_Drawing_Order{.Rectangle, len(b.node.surface_rectangles)-1})
+		drawing_build_rectangle(b, bounds, c.color)
 	}
 }
 

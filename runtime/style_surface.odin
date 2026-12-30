@@ -26,6 +26,36 @@ Semantic_Surface_Gradient :: struct {
 
 SURFACE_GRADIENT_DISABLED :: Semantic_Surface_Gradient{}
 
+// Surface_Shadow is a soft shadow outside a surface, for something that floats
+// over what it covers. softness is the blur in logical units, 0.5 to 16; it
+// reaches about three times as far. A color without alpha casts none. The surface
+// must be a rectangle, rounded or not, with a fill. A shadow takes no space and no
+// input, and is left out with increased contrast or reduced transparency, so an
+// edge that has to be seen needs an outline as well.
+Surface_Shadow :: struct {
+	offset: [2]f32,
+	softness: f32,
+	color: Color,
+}
+
+@(private)
+surface_shadow_is_valid :: proc(shadow: Surface_Shadow, shape: Surface_Shape) -> bool {
+	if shadow == {} { return true }
+	#partial switch shape.kind {
+	case .Rectangle, .Rounded_Rectangle, .Rounded_Rectangle_Per_Corner:
+	case: return false
+	}
+	return issue248_surface_effect_stack_is_valid(surface_shadow_stack(shadow))
+}
+
+@(private)
+surface_shadow_stack :: proc(shadow: Surface_Shadow) -> (stack: Issue248_Surface_Effect_Stack) {
+	if shadow == {} { return }
+	stack.count = 1
+	stack.layers[0] = {kind=.Outer_Shadow, offset=shadow.offset, softness=shadow.softness, color=shadow.color, strength=1}
+	return
+}
+
 surface_gradient_to :: proc(
 	end_role: Semantic_Surface_Color_Role,
 	axis := Surface_Gradient_Axis.Vertical,
@@ -49,6 +79,7 @@ Semantic_Surface_Style :: struct {
 	material_group: Material_Group_ID,
 	backdrop_effect: Backdrop_Effect,
 	gradient: Semantic_Surface_Gradient,
+	shadow: Surface_Shadow,
 	// Optional retained visual above this surface. Only an abutting, visible
 	// visual can open the corresponding segment of the top material edge.
 	open_top_edge: Node_ID,
@@ -142,6 +173,7 @@ semantic_surface_style_is_valid :: proc(rt: ^Runtime, environment: Style_Environ
 	if style.physical_height != style.physical_height || abs(style.physical_height) > SURFACE_PHYSICAL_HEIGHT_LIMIT { return false }
 	if !surface_shape_is_valid(style.shape) { return false }
 	if !backdrop_effect_is_valid(style.backdrop_effect) { return false }
+	if !surface_shadow_is_valid(style.shadow, style.shape) { return false }
 	_, material_ok := style_material_resolve(rt, style.material)
 	if !material_ok { return false }
 	if surface_shape_requires_flat_material(style.shape.kind) {
@@ -219,6 +251,7 @@ semantic_surface_style_hash :: proc(style: Semantic_Surface_Style) -> u64 {
 	h = hash_mix(h, u64(style.backdrop_effect.kind))
 	h = hash_mix(h, u64(transmute(u32)style.backdrop_effect.sigma))
 	h = hash_mix(h, u64(style.backdrop_effect.fallback))
+	for value in transmute([7]u32)style.shadow { h = hash_mix(h, u64(value)) }
 	h = hash_mix(h, u64(style.gradient.axis))
 	switch gradient_role in style.gradient.end_role {
 	case Style_Color_Role:
@@ -251,6 +284,7 @@ surface_begin :: proc(
 	open_top_edge: Node_ID = 0,
 	backdrop_effect := BACKDROP_NONE,
 	gradient := SURFACE_GRADIENT_DISABLED,
+	shadow := Surface_Shadow{},
 ) -> Node_ID {
 	if ui == nil || ui.runtime == nil { return 0 }
 	rt := ui.runtime
@@ -268,9 +302,10 @@ surface_begin :: proc(
 		open_top_edge=open_top_edge,
 		backdrop_effect=backdrop_effect,
 		gradient=gradient,
+		shadow=shadow,
 	}
 	if !rt.frame_open || !semantic_surface_style_is_valid(rt, rt.style_environment, semantic_style) {
-		append_diagnostic(rt, "surface_begin requires an open frame, resolvable theme role, supported shape, bounded optical height, and registered material")
+		append_diagnostic(rt, "surface_begin requires an open frame, resolvable theme role, supported shape and shadow, bounded optical height, and registered material")
 		return 0
 	}
 	semantic_style.material = style_material_accessibility_variant(rt, rt.style_environment, semantic_style.material)

@@ -55,6 +55,23 @@ canvas_end :: proc(ctx: ^UI, _: string, _, _, _: f32, _: odin_runtime.Source_Cod
 	if c.open { alicorn.gpu_surface_drawing_end(ctx) }
 }
 
+// canvas_gradient_push shades everything drawn until the matching pop: each point
+// has its own color multiplied by that of the stops there, two to four of them,
+// evenly spaced between from and to. White leaves a color as it is, a grey darkens
+// it, and a stop with less alpha lets it fade, so one call makes a two-tone fill, a
+// fading stroke or a soft edge. Gradients inside each other multiply.
+//
+// It is decoration. With increased contrast, or reduced transparency where a stop
+// is see-through, the drawing keeps its own flat colors, so choose those to stand
+// without it.
+canvas_gradient_push :: proc(c: ^Canvas, from, to: Canvas_Point, stops: []Color) {
+	if c != nil && c.open { alicorn.gpu_surface_drawing_gradient_push(c.ctx, from, to, stops) }
+}
+
+canvas_gradient_pop :: proc(c: ^Canvas) {
+	if c != nil && c.open { alicorn.gpu_surface_drawing_gradient_pop(c.ctx) }
+}
+
 line :: proc(c: ^Canvas, start, end: Canvas_Point, color: Color, thickness: f32 = 1) {
 	if c == nil || !c.open { return }
 	alicorn.gpu_surface_drawing_line(c.ctx, start, end, thickness, color)
@@ -87,4 +104,11 @@ rectangle :: proc(c: ^Canvas, bounds: alicorn.Rect, color: Color) {
 circle :: proc(c: ^Canvas, center: Canvas_Point, radius: f32, color: Color) {
 	if c == nil || !c.open { return }
 	alicorn.gpu_surface_drawing_circle(c.ctx, center, radius, color)
+}
+
+// glow is a round light that fades to nothing at radius. It is decoration, and is
+// left out with increased contrast or reduced transparency.
+glow :: proc(c: ^Canvas, center: Canvas_Point, radius: f32, color: Color) {
+	if c == nil || !c.open { return }
+	alicorn.gpu_surface_drawing_glow(c.ctx, center, radius, color)
 }

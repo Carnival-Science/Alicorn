@@ -6,7 +6,7 @@ import "core:strings"
 import "core:testing"
 
 @(private="file")
-Mutation :: enum { None, Bar_Height, Peak, Color, Clip, Transform, Order, Added_Command, Hidden, Plain_Surface, Waveform_Style }
+Mutation :: enum { None, Bar_Height, Peak, Color, Clip, Transform, Order, Added_Command, Hidden, Plain_Surface, Waveform_Style, Gradient, Gradient_Outside, Glow }
 
 @(private="file")
 Scene :: struct {
@@ -50,7 +50,12 @@ draw_scene :: proc(s: ^Scene, ctx: ^UI) {
 	if !gpu_surface_drawing_begin(ctx, s.node) { return }
 	peaks := [4][2]i16{{-100, 100}, {-20000, 20000}, {-300, 300}, {-9000, 9000}}
 	if m == .Peak { peaks[2] = {-301, 300} }
+	gpu_surface_drawing_gradient_push(ctx, {0, 0}, {0, 1}, {WHITE, m == .Gradient_Outside ? {0.3, 0.3, 0.3, 1} : {0.4, 0.4, 0.4, 1}})
+	gpu_surface_drawing_gradient_push(ctx, {0, 0}, {m == .Gradient ? 0.9 : 1, 0}, {WHITE, {1, 1, 1, 0}})
 	gpu_surface_drawing_waveform(ctx, peaks[:], 0, 1, WHITE, 1, m == .Waveform_Style ? .Bars : .Continuous)
+	gpu_surface_drawing_gradient_pop(ctx)
+	gpu_surface_drawing_gradient_pop(ctx)
+	gpu_surface_drawing_glow(ctx, {0.5, 0.5}, m == .Glow ? 21 : 20, {1, 0.5, 0, 0.3})
 	gpu_surface_drawing_line(ctx, {0.5, 0}, {0.5, m == .Bar_Height ? 0.9 : 0.2}, 2, m == .Color ? {1, 0, 0, 1} : WHITE)
 	gpu_surface_drawing_clip_push(ctx, m == .Clip ? {0, 0, 0.4, 1} : {0, 0, 0.5, 1})
 	gpu_surface_drawing_transform_push(ctx, m == .Transform ? {0.2, 0} : {0.1, 0}, {0.5, 0.5})
@@ -90,7 +95,7 @@ check_scene :: proc(rt: ^Runtime, s: ^Scene) -> Stale_Description_Report {
 @(test)
 test_drawing_stale_check_finds_every_kind_of_change :: proc(t: ^testing.T) {
 	for region in ([2]bool{false, true}) {
-		for mutation in ([?]Mutation{.Bar_Height, .Peak, .Color, .Clip, .Transform, .Order, .Added_Command, .Waveform_Style}) {
+		for mutation in ([?]Mutation{.Bar_Height, .Peak, .Color, .Clip, .Transform, .Order, .Added_Command, .Waveform_Style, .Gradient, .Gradient_Outside, .Glow}) {
 			rt := new_runtime(Rect{0, 0, 200, 100})
 			defer destroy_runtime(&rt)
 			s := Scene{region=region}
@@ -129,7 +134,7 @@ test_drawing_stale_report_names_the_command :: proc(t: ^testing.T) {
 	report := check_scene(&rt, &s)
 	defer stale_description_report_destroy(&report)
 	if !testing.expect_value(t, len(report.findings), 1) { return }
-	testing.expect_value(t, report.findings[0].command_index, 1)
+	testing.expect_value(t, report.findings[0].command_index, 2)
 	text := stale_description_format(&report)
 	defer delete(text)
 	testing.expect(t, strings.contains(text, "canvas") && strings.contains(text, "(0.5, 0.2)") && strings.contains(text, "(0.5, 0.9)"), text)
@@ -500,4 +505,138 @@ test_drawing_memory_is_bounded :: proc(t: ^testing.T) {
 	}
 	testing.expectf(t, stats.persistent_requested_bytes_live <= early, "%d bytes after 1000 descriptions, %d after 6000",
 		early, stats.persistent_requested_bytes_live)
+}
+
+@(test)
+test_gradient_shades_by_position_and_keeps_the_area :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 200, 200})
+	defer destroy_runtime(&rt)
+	RED, BLUE :: Color{1, 0, 0, 1}, Color{0, 0, 1, 0.5}
+	id := one_canvas(&rt, proc(ctx: ^UI) {
+		gpu_surface_drawing_gradient_push(ctx, {0, 0.2}, {0, 0.8}, {RED, WHITE, BLUE})
+		gpu_surface_drawing_rect(ctx, {0.1, 0, 0.5, 1}, WHITE)
+		gpu_surface_drawing_line(ctx, {0.8, 0}, {0.8, 1}, 4, WHITE)
+		gpu_surface_drawing_circle(ctx, {0.5, 0.5}, 40, WHITE)
+		gpu_surface_drawing_gradient_pop(ctx)
+		gpu_surface_drawing_rect(ctx, {0, 0, 0.1, 0.1}, WHITE)
+	})
+	node, drawing := rt.nodes[id], rt.gpu_surface_drawings[id]
+	// Only what was drawn after the pop is flat.
+	testing.expect_value(t, len(node.surface_rectangles), 1)
+	testing.expect_value(t, len(node.surface_segments)+len(node.surface_circles), 0)
+	area: f32
+	for triangle in drawing.triangles {
+		p := triangle.points
+		area += abs((p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[2].x-p[0].x)*(p[1].y-p[0].y))/2
+		for q, i in p {
+			at := clamp((q.y-20)/60, 0, 1)*2
+			want := color_mix(RED, WHITE, at) if at <= 1 else color_mix(WHITE, BLUE, at-1)
+			got := triangle.colors[i]
+			testing.expectf(t, abs(got.r-want.r) < 0.001 && abs(got.g-want.g) < 0.001 && abs(got.b-want.b) < 0.001 && abs(got.a-want.a) < 0.001,
+				"at %v the color is %v and not %v", q, got, want)
+		}
+	}
+	circle := f32(GPU_SURFACE_CIRCLE_SEGMENTS)*0.5*1600*0.38268343 // a regular 16-gon
+	testing.expectf(t, abs(area-(5000+400+circle)) < 1, "shaded area is %v", area)
+}
+
+@(test)
+test_gradient_and_glow_give_way_to_accessibility :: proc(t: ^testing.T) {
+	Case :: struct { preferences: Accessibility_Appearance_Preferences, solid, faded, glow: bool }
+	for c in ([?]Case{
+		{{}, true, true, true},
+		{{reduce_transparency=true}, true, false, false},
+		{{increased_contrast=true}, false, false, false},
+	}) {
+		rt := new_runtime(Rect{0, 0, 200, 200})
+		defer destroy_runtime(&rt)
+		_ = style_root_accessibility_set(&rt, c.preferences)
+		solid := one_canvas(&rt, proc(ctx: ^UI) {
+			gpu_surface_drawing_gradient_push(ctx, {0, 0}, {1, 0}, {WHITE, {0.5, 0.5, 0.5, 1}})
+			gpu_surface_drawing_rect(ctx, {0, 0, 1, 1}, WHITE)
+			gpu_surface_drawing_gradient_pop(ctx)
+		})
+		testing.expect_value(t, len(rt.gpu_surface_drawings[solid].triangles) > 0, c.solid)
+		testing.expect_value(t, len(rt.nodes[solid].surface_rectangles) == 1, !c.solid)
+		faded := one_canvas(&rt, proc(ctx: ^UI) {
+			gpu_surface_drawing_gradient_push(ctx, {0, 0}, {1, 0}, {WHITE, {1, 1, 1, 0}})
+			gpu_surface_drawing_rect(ctx, {0, 0, 1, 1}, WHITE)
+			gpu_surface_drawing_gradient_pop(ctx)
+		})
+		testing.expect_value(t, len(rt.gpu_surface_drawings[faded].triangles) > 0, c.faded)
+		glow := one_canvas(&rt, proc(ctx: ^UI) { gpu_surface_drawing_glow(ctx, {0.5, 0.5}, 30, WHITE) })
+		testing.expect_value(t, len(rt.gpu_surface_drawings[glow].triangles) > 0, c.glow)
+	}
+}
+
+@(test)
+test_glow_is_cut_by_clips_and_canvas :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 200, 200})
+	defer destroy_runtime(&rt)
+	id := one_canvas(&rt, proc(ctx: ^UI) {
+		gpu_surface_drawing_clip_push(ctx, {0, 0, 0.5, 1})
+		gpu_surface_drawing_glow(ctx, {0.5, 0}, 40, WHITE)
+		gpu_surface_drawing_clip_pop(ctx)
+	})
+	drawing := rt.gpu_surface_drawings[id]
+	area: f32
+	for triangle in drawing.triangles {
+		p := triangle.points
+		area += abs((p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[2].x-p[0].x)*(p[1].y-p[0].y))/2
+		for q, i in p {
+			testing.expect(t, q.x <= 50.001 && q.y >= -0.001)
+			testing.expect(t, triangle.colors[i].a >= 0 && triangle.colors[i].a <= 1)
+		}
+	}
+	quarter := f32(8*0.5*1600*0.19509032) // of a regular 32-gon
+	testing.expectf(t, abs(area-quarter) < 0.5, "glow area is %v and not %v", area, quarter)
+}
+
+@(test)
+test_gradient_misuse_is_reported_and_draws_flat :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 200, 200})
+	defer destroy_runtime(&rt)
+	id := one_canvas(&rt, proc(ctx: ^UI) {
+		gpu_surface_drawing_gradient_push(ctx, {0, 0}, {1, 0}, {WHITE})
+		gpu_surface_drawing_rect(ctx, {0, 0, 1, 1}, WHITE)
+		gpu_surface_drawing_gradient_pop(ctx)
+		// No direction: flat, as before a canvas has its size.
+		gpu_surface_drawing_gradient_push(ctx, {0.5, 0.5}, {0.5, 0.5}, {WHITE, WHITE})
+		gpu_surface_drawing_rect(ctx, {0, 0, 1, 1}, WHITE)
+	})
+	testing.expect_value(t, len(rt.nodes[id].surface_rectangles), 2)
+	testing.expect(t, strings.contains(rt.diagnostic, "gradient"))
+	settled := one_canvas(&rt, proc(ctx: ^UI) { gpu_surface_drawing_rect(ctx, {0, 0, 1, 1}, WHITE) })
+	testing.expect_value(t, len(rt.nodes[settled].surface_rectangles), 1)
+}
+
+// The longest waveform fits its budget in a gradient that cuts each column.
+@(test)
+test_waveform_in_a_gradient_fits_at_every_width :: proc(t: ^testing.T) {
+	for width in ([?]f32{300, 3840, 9000}) {
+		rt := new_runtime(Rect{0, 0, width, 100})
+		defer destroy_runtime(&rt)
+		ctx, _ := begin_frame(&rt)
+		container_begin(&ctx, .Root, key="root", style=layout_style(.Column))
+		id := gpu_surface_drawing(&ctx, "wave", layout_style(width=width, height=100))
+		if gpu_surface_drawing_begin(&ctx, id) {
+			gpu_surface_drawing_gradient_push(&ctx, {0, 0}, {0, 1}, {WHITE, {0.5, 0.5, 0.5, 1}, WHITE})
+			gpu_surface_drawing_gradient_push(&ctx, {0, 0}, {0.02, 0}, {{1, 1, 1, 0}, WHITE})
+			peaks := make([][2]i16, 20_000, context.temp_allocator)
+			for &p in peaks { p = {-20_000, 20_000} }
+			gpu_surface_drawing_waveform(&ctx, peaks, 0, 1, WHITE, 1, .Continuous)
+			gpu_surface_drawing_gradient_pop(&ctx)
+			gpu_surface_drawing_gradient_pop(&ctx)
+			gpu_surface_drawing_end(&ctx)
+		}
+		container_end(&ctx)
+		end_frame(&ctx)
+		drawing := rt.gpu_surface_drawings[id]
+		testing.expectf(t, len(drawing.triangles) >= 4*min(int(width), 4096), "%v wide: %d triangles", width, len(drawing.triangles))
+		testing.expectf(t, len(rt.diagnostic) == 0, "%v wide: %s", width, rt.diagnostic)
+		// The edge fades in from nothing, and the middle is darker than the tips.
+		testing.expect(t, drawing.triangles[0].colors[0].a < 0.01)
+		last := drawing.triangles[len(drawing.triangles)-1]
+		testing.expect(t, last.colors[0].r < last.colors[2].r)
+	}
 }

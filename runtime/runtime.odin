@@ -875,6 +875,17 @@ Button_Variant :: enum u8 {
 	Quiet,
 	Tab,
 	Danger,
+	// Looks that belong to the application. Name them there, as in
+	// ROW :: alicorn.Button_Variant.Custom_1, and define their recipes in its theme.
+	// One without a recipe looks like .Default.
+	Custom_1,
+	Custom_2,
+	Custom_3,
+	Custom_4,
+	Custom_5,
+	Custom_6,
+	Custom_7,
+	Custom_8,
 	Count,
 }
 
@@ -907,6 +918,16 @@ Button_Surface_Treatment :: struct {
 	physical_height: f32,
 }
 
+// Button_Outline is a line inside the edge of a button, under its focus indicator.
+// A width of zero draws none. Selected and disabled buttons keep the ordinary role
+// where theirs is not set.
+Button_Outline :: struct {
+	width:    f32,
+	role:     Style_Color_Role,
+	selected: Maybe(Style_Color_Role),
+	disabled: Maybe(Style_Color_Role),
+}
+
 Button_Recipe :: struct {
 	defined:                bool,
 	shape:                  Surface_Shape,
@@ -930,6 +951,7 @@ Button_Recipe :: struct {
 	focused:                Style_Transform,
 	state_visuals:          Button_State_Visuals,
 	state_transitions:      Button_State_Transitions,
+	outline:                Button_Outline,
 }
 
 Button_Recipe_Set :: struct {
@@ -1007,6 +1029,7 @@ Button_Resolved_Style :: struct {
 	selected_indicator_color: Color,
 	focus_indicator_mode:    Focus_Indicator_Mode,
 	applied_transforms:      Style_Control_States,
+	outline: Paint_Stroke,
 }
 
 // Style_Provenance retains semantic inputs, not duplicated theme data. Token
@@ -1047,7 +1070,7 @@ Computed_Style :: struct {
 }
 
 DEFAULT_BUTTON_RECIPES :: Button_Recipe_Set{recipes={
-	Button_Recipe{
+	int(Button_Variant.Default) = {
 		defined=true, surface_role=.Subtle_Surface, text_role=.Text, surface_visible=true,
 		selected=Style_Transform{surface_role=.Accent, surface_mix=0.24},
 		// The neutral Surface and Subtle_Surface roles can be nearly identical
@@ -1059,7 +1082,7 @@ DEFAULT_BUTTON_RECIPES :: Button_Recipe_Set{recipes={
 		selected_indicator_role=.Text,
 		focus_role=.Focus, semantic_active_role=.Semantic_Focus,
 	},
-	Button_Recipe{
+	int(Button_Variant.Primary) = {
 		defined=true, surface_role=.Accent, text_role=.Accent_Text, surface_visible=true,
 		selected=Style_Transform{surface_role=.Accent_Hover, surface_mix=0.35},
 		hovered=Style_Transform{surface_role=.Accent_Hover, surface_mix=1},
@@ -1068,7 +1091,7 @@ DEFAULT_BUTTON_RECIPES :: Button_Recipe_Set{recipes={
 		selected_indicator_role=.Text,
 		focus_role=.Focus, semantic_active_role=.Semantic_Focus,
 	},
-	Button_Recipe{
+	int(Button_Variant.Toolbar) = {
 		defined=true, surface_role=.Surface, text_role=.Text, surface_visible=true,
 		selected=Style_Transform{surface_role=.Accent, surface_mix=0.22},
 		hovered=Style_Transform{surface_role=.Subtle_Surface, surface_mix=0.70},
@@ -1077,7 +1100,7 @@ DEFAULT_BUTTON_RECIPES :: Button_Recipe_Set{recipes={
 		selected_indicator_role=.Text,
 		focus_role=.Focus, semantic_active_role=.Semantic_Focus,
 	},
-	Button_Recipe{
+	int(Button_Variant.Quiet) = {
 		defined=true, surface_role=.Subtle_Surface, text_role=.Muted_Text, surface_visible=false,
 		selected=Style_Transform{surface_role=.Accent, surface_mix=0.18},
 		hovered=Style_Transform{surface_role=.Subtle_Surface, surface_mix=1, text_role=.Text, text_mix=0.45},
@@ -1086,7 +1109,7 @@ DEFAULT_BUTTON_RECIPES :: Button_Recipe_Set{recipes={
 		selected_indicator_role=.Text,
 		focus_role=.Focus, semantic_active_role=.Semantic_Focus,
 	},
-	Button_Recipe{
+	int(Button_Variant.Tab) = {
 		defined=true, surface_role=.Subtle_Surface, text_role=.Muted_Text, surface_visible=false,
 		selected=Style_Transform{surface_role=.Subtle_Surface, surface_mix=1, text_role=.Text, text_mix=1},
 		hovered=Style_Transform{surface_role=.Subtle_Surface, surface_mix=0.55, text_role=.Text, text_mix=0.45},
@@ -1097,7 +1120,7 @@ DEFAULT_BUTTON_RECIPES :: Button_Recipe_Set{recipes={
 		focus_indicator_mode=.Keyboard_Only,
 		focus_role=.Focus, semantic_active_role=.Semantic_Focus,
 	},
-	Button_Recipe{
+	int(Button_Variant.Danger) = {
 		defined=true, surface_role=.Danger, text_role=.Danger, surface_visible=false,
 		hovered=Style_Transform{surface_role=.Danger, surface_mix=0.3, text_role=.Accent_Text, text_mix=1},
 		pressed=Style_Transform{surface_role=.Danger, surface_mix=1, text_role=.Accent_Text, text_mix=1},

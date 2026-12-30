@@ -605,6 +605,7 @@ lexical_panel_end :: proc(
 	_backdrop_effect: alicorn.Backdrop_Effect,
 	_corner_radii: Surface_Corner_Radii,
 	_overflow: Overflow,
+	_shadow: Surface_Shadow,
 	opened: bool,
 ) {
 	if opened { alicorn.surface_end(ui) }
@@ -634,6 +635,7 @@ panel_open :: #force_inline proc(
 	backdrop_effect: alicorn.Backdrop_Effect,
 	corner_radii: Surface_Corner_Radii,
 	overflow: Overflow,
+	shadow: Surface_Shadow,
 ) -> Node_ID {
 	if clip && overflow == .Visible {
 		flow_overflow_error(ui, loc, "clip=true cannot be combined with overflow=.Visible")
@@ -661,6 +663,7 @@ panel_open :: #force_inline proc(
 		stroke=paint_stroke(stroke),
 		stroke_placement=stroke.placement,
 		backdrop_effect=backdrop_effect,
+		shadow=shadow,
 		label=label,
 		loc=loc,
 	)
@@ -712,9 +715,10 @@ panel :: proc(
 	backdrop_effect: alicorn.Backdrop_Effect = alicorn.BACKDROP_NONE,
 	corner_radii: Surface_Corner_Radii = {},
 	overflow: Overflow = .Default,
+	shadow: Surface_Shadow = {},
 ) -> bool {
 	return panel_open(ui, key, width, height, grow, padding, gap, align, justify, clip, fill, radius, stroke,
-		loc, label, sizing, shape, material, physical_height, backdrop_effect, corner_radii, overflow) != 0
+		loc, label, sizing, shape, material, physical_height, backdrop_effect, corner_radii, overflow, shadow) != 0
 }
 
 // box is a leaf surface. size sets both axes; an explicitly supplied width or
