@@ -132,6 +132,8 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 sh "$SCRIPT_DIR/test_composition_consumer.sh" --odin "$ODIN"
 # The build contract that other build systems read, used the way they use it.
 python3 "$SCRIPT_DIR/test_build_config.py" --odin "$ODIN"
+# The deterministic wgpu-native distribution pin, capability gate and generator.
+python3 "$SCRIPT_DIR/test_wgpu_native_distribution.py"
 "$ODIN" test theme
 "$ODIN" test renderer/cpu "-out:$OUT_DIR/alicorn_cpu_renderer_tests"
 "$ODIN" build tools/theme "-out:$OUT_DIR/alicorn_theme"

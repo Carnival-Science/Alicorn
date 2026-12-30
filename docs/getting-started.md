@@ -201,7 +201,12 @@ source components ship under `kit/`; import a package such as
 collection and do not require a second checkout or collection. Browse the
 [component catalog](../kit/docs/components.md). The first native build
 downloads the pinned AccessKit artifact and binding; subsequent builds use the
-verified local cache and can run offline.
+verified local cache and can run offline. A native WebGPU build or `--webgpu`
+build likewise resolves wgpu-native from `dependencies/wgpu-native-dist.json`
+(official release when its capability gate is satisfied, otherwise the pinned
+Alicorn overlay verified by archive and binary SHA-256) into `.deps/wgpu-native`
+or `ALICORN_CACHE_DIR`; it needs no Rust, Cargo or LLVM and subsequent builds
+work offline.
 
 ## Contributor setup
 

@@ -38,10 +38,17 @@ Build with the WebGPU option, which links the shared wgpu-native library:
 .\vendor\alicorn\tools\run.ps1 .\main.odin -WebGPU
 ```
 
-The library must match Odin's bindings. Windows uses the one in the Odin SDK. On
-Apple Silicon run `tools/setup_macos_wgpu_native.sh`, and on Linux x64
-`tools/setup_linux_wgpu_native.sh`, each with the absolute Odin root. Versions and
-hashes are in the
+The library must match Odin's bindings. Native WebGPU builds resolve it
+automatically from `dependencies/wgpu-native-dist.json`: an official release
+when the manifest capability gate says it contains the required fixes, otherwise
+the pinned Alicorn overlay verified by archive and binary SHA-256 and staged
+into Odin's `vendor/wgpu/lib` path. The verified package is cached under
+`.deps/wgpu-native` (or `ALICORN_CACHE_DIR/wgpu-native`) so offline rebuilds
+work; no Rust, Cargo or LLVM is needed. On Apple Silicon or Linux x64 you can
+also install/verify the same pin explicitly with
+`tools/setup_macos_wgpu_native.sh` or `tools/setup_linux_wgpu_native.sh` and the
+absolute Odin root. Versions, hashes, provenance and the complete notice files
+are in `--print-config`, packaging manifests and the
 [toolchain record](../dependencies/webgpu-toolchain.md).
 
 [Timeline Lab](../examples/19_timeline_lab/README.md) runs the same application on

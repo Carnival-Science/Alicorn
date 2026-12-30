@@ -146,6 +146,9 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # The build contract that other build systems read, used the way they use it.
 & python "$PSScriptRoot\test_build_config.py" --odin $Odin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# The deterministic wgpu-native distribution pin, capability gate and generator.
+& python "$PSScriptRoot\test_wgpu_native_distribution.py"
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test theme
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test renderer\cpu -out:out\alicorn_cpu_renderer_tests.exe

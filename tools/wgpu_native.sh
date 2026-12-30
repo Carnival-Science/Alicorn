@@ -234,6 +234,7 @@ $license"; else licenses="$license"; fi
 		done <<EOF
 $licenses
 EOF
+		write_sidecar "$destination"
 		printf '%s\n' "$destination"
 		return 0
 	fi

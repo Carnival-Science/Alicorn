@@ -118,6 +118,27 @@ def check_document(config: dict, webgpu: bool) -> None:
     notices = [item["name"] for item in config["licenses"]]
     expect(len(notices) == len(set(notices)), "two notices share a file name")
     expect(("wgpu-native-LICENSE-MIT.txt" in notices) == webgpu, "wgpu-native notices must follow the renderer")
+    expect(("wgpu-native-THIRD-PARTY-NOTICES.md" in notices) == webgpu, "complete wgpu-native notices must follow the renderer")
+    provenance = config.get("wgpuNative")
+    if webgpu:
+        expect(isinstance(provenance, dict), "webgpu config needs wgpuNative provenance")
+        expect(provenance["supplier"] in ("official", "alicorn-overlay"), "unexpected wgpu-native supplier")
+        expect(re.fullmatch(r"[0-9a-f]{40}", provenance["sourceRevision"]) is not None, "wgpu-native source revision must be a commit SHA")
+        expect(isinstance(provenance["patches"], list), "wgpu-native patches must be a list")
+        for patch in provenance["patches"]:
+            expect(set(patch) == {"file", "sha256"}, "unexpected patch provenance shape")
+            expect(re.fullmatch(r"[0-9a-f]{64}", patch["sha256"]) is not None, "patch hash must be pinned")
+        wgpu_runtime = next(item for item in config["runtimeFiles"] if "wgpu" in item["name"].lower())
+        expect(provenance["binarySha256"] == wgpu_runtime["sha256"], "provenance binary hash must match runtime file")
+        expect(provenance["binary"] == "lib/wgpu_native.dll", "unexpected wgpu-native binary path")
+        expect(provenance["archive"]["url"].startswith(("https://", "file://")), "unexpected wgpu-native archive URL")
+        expect(re.fullmatch(r"[0-9a-f]{64}", provenance["archive"]["sha256"]) is not None, "archive hash must be pinned")
+        if provenance["supplier"] == "official":
+            expect(provenance["patches"] == [], "official release must record no Alicorn patches")
+        else:
+            expect(len(provenance["patches"]) >= 1, "overlay must record its applied patches")
+    else:
+        expect(provenance is None, "sdl_gpu config must not report wgpuNative provenance")
     for item in config["licenses"]:
         if item["source"] is None:
             print(f"note: this machine has no {item['name']}")
@@ -240,10 +261,19 @@ def check_constants(config: dict) -> None:
     accesskit = next(item for item in config["dependencies"] if item["name"] == "AccessKit")
     expect(accesskit["version"] == package_macos.ACCESSKIT_VERSION, f"unexpected AccessKit version: {accesskit}")
     for line in (ROOT / "dependencies/notices.tsv").read_text(encoding="utf-8").splitlines():
-        if not line.startswith("#"):
-            fields = line.split("\t")
-            expect(len(fields) == 5, f"malformed notice: {line!r}")
-            expect(fields[3] != "alicorn" or (ROOT / fields[4]).is_file(), f"missing notice: {fields[4]}")
+        if line.startswith("#"):
+            continue
+        fields = line.split("\t")
+        expect(len(fields) == 5, f"malformed notice: {line!r}")
+        expect(fields[3] != "alicorn" or (ROOT / fields[4]).is_file(), f"missing notice: {fields[4]}")
+    manifest = json.loads((ROOT / "dependencies/wgpu-native-dist.json").read_text(encoding="utf-8"))
+    expect(manifest["upstream"]["tag"] == "v" + package_macos.WGPU_NATIVE_VERSION, "manifest upstream tag disagrees with packager")
+    expect(manifest["upstream"]["revision"] == package_macos.WGPU_NATIVE_SOURCE_REVISION, "manifest revision disagrees with packager")
+    for variant in ("baseline", "memory-hints"):
+        for patch in manifest["variants"][variant]["patches"]:
+            source = ROOT / "dependencies/patches" / patch["file"]
+            expect(source.is_file(), f"missing patch fixture {patch['file']}")
+            expect(hashlib.sha256(source.read_bytes()).hexdigest() == patch["sha256"], f"patch hash disagrees for {patch['file']}")
     print("PASS versions and notices agree with the packagers")
 
 

@@ -353,31 +353,137 @@ the changelog and sits on newer-master commits, including OpenHarmony API types
 absent from `v29.0.1.1`, so taking the whole PR branch file does not compile on
 this pin.
 
-## Alicorn-built wgpu-native distribution (prototype)
+## Alicorn-built wgpu-native distribution contract
 
-The Windows-feasible, three-platform CI recipe builds the official
-`v29.0.1.1` source plus the `#650` patch (optionally `#619`), pinned Rust
-`1.91.1`, and real bindgen with FFI headers. The generated package carries the
-libraries, headers, root licenses, all 135 crate notices and `SHA256SUMS.txt`,
-and is validated on a real GPU by `tools/validate_wgpu_distribution.ps1`
-(10-loss device loop, descriptor stress, memory probe). See the
-[distribution record](../docs/research/issue-292-wgpu-distribution-2026-12-29.md)
-for the measured results, maintenance-cost decision and the fallback contract:
+The temporary distribution contract is the checked-in pin manifest
+[`dependencies/wgpu-native-dist.json`](wgpu-native-dist.json). It is the single
+deterministic source of supplier, version, URL, SHA-256 and provenance data;
+builds never list or discover newer upstream releases.
 
-- official release is preferred as soon as it contains `#650` (and `#619` when
-  the host adopts memory hints) and matches Odin's bindings;
-- otherwise the bootstrap/build contract fetches the hash-pinned Alicorn release
-  archive, verifies its archive and binary SHA-256, stages it with the same
-  vendor-library install pattern, and includes the package notices in
-  `--print-config` and packaging;
-- after an official capable release passes the same regression, flip the pin to
-  official and remove the overlay download route. The overlay is temporary, not
-  a permanent fork.
+### Manifest schema
 
-A Windows build from the prototype package (`3F6FC4B466CC361E5511A1E76469BC7CF5993F84A37D2C8C9212F0474C886B41`)
-passes the 10-loss D3D12/Vulkan loop, descriptor stress and memory probes; CI
-builds the same package on Windows, Linux and macOS. The current
-`v29.0.1.1` official DLL remains the default until the release gate is wired.
+`schemaVersion: 1` with:
+
+- `upstream`: `repository`, `tag` (`v29.0.1.1`), `revision`
+  (`6aed50955d934ac36049ba8d002034841633ae02`).
+- `release`: the GitHub Release tag `wgpu-native-overlay-v1` carrying Alicorn's
+  published overlay assets under `Carnival-Science/Alicorn`.
+- `resolution`: `preference: official-when-capable`,
+  `requiredCapabilities: ["device-loss-650", "memory-usage"]`,
+  `preferredVariant: memory-hints`, and the test override environment variable
+  name `ALICORN_WGPU_NATIVE_MANIFEST`.
+- `official`: `tag: v29.0.1.1`, per-capability booleans (`device-loss-650` and
+  `memory-usage` are both `false` for this release), `noticeSource`, and per
+  platform (`windows-x86_64`, `linux-x86_64-gnu`, `macos-aarch64`) `asset`,
+  `url`, `archiveSha256`, `binary`, `binarySha256`, `sourceRevision`, `patches`,
+  and `licenses`.
+- `variants`: the patch-set variants:
+  - `baseline`: upstream `v29.0.1.1` + PR `#650`; provides `device-loss-650`;
+  - `memory-hints`: upstream `v29.0.1.1` + PR `#650` + PR `#619`; provides
+    `device-loss-650` and `memory-usage` (`WGPUMemoryHints_MemoryUsage`). This
+    is the preferred overlay variant, so the overlay advertises the
+    MemoryUsage capability without changing the host's default allocator policy
+    (that policy change remains its own reviewable commit).
+- Every variant/platform entry records `status` (`published` or
+  `pending-independent-verification`), `asset`, `url` (GitHub Release asset),
+  `archiveSha256`, `binary`, `binarySha256`, `sourceRevision`, `patches`
+  (`file` + `sha256`), `toolchain` (`rust`, `rustc`, `libclangSha256`),
+  `buildFlags`, `reproducibility`, and relative `licenses` references:
+  `licenses/LICENSE-APACHE.txt`, `licenses/LICENSE-MIT.txt`,
+  `licenses/THIRD-PARTY-NOTICES.md` (self-contained complete notice bundle with
+  every crate license text), and `licenses/notices.json`.
+
+`tools/wgpu_native_manifest.py` creates the scaffold, validates built archives
+and generates the release manifest/checksums; `tools/test_wgpu_native_distribution.py`
+checks its schema, patch pins and update behaviour.
+
+### Resolution and caching
+
+Both bootstrap paths read the manifest and never query GitHub for a newer
+release:
+
+- Windows: `Resolve-AlicornWgpuNative` in [`tools/common.ps1`](../tools/common.ps1),
+  used by `tools/build.ps1`, `tools/run.ps1`, `tools/test.ps1`,
+  `tools/build_examples.ps1`, packaging and `--print-config`.
+- macOS/Linux: `alicorn_wgpu_native_resolve` in
+  [`tools/wgpu_native.sh`](../tools/wgpu_native.sh), used by `tools/common.sh`,
+  the application helpers, `--print-config`, the packaging scripts and
+  `tools/setup_{linux,macos}_wgpu_native.sh`.
+
+Resolution order:
+
+1. If the manifest's `official.capabilities` satisfy every
+   `requiredCapabilities` entry (and the official platform pin is published),
+   select `official` and use its pinned upstream archive URL and SHA-256.
+2. Otherwise select the preferred `alicorn-overlay` variant and verify its
+   published GitHub Release archive by `archiveSha256` and the extracted binary
+   by `binarySha256`.
+3. Fail closed on any missing pin, pending platform, checksum mismatch or missing
+   notice. There is no silent fallback to an unverified binary or dynamic
+   discovery.
+
+Verified downloads/extractions are cached under `.deps/wgpu-native/<source>/<platform>/<archiveSha256>`
+(`source` is `official-v29.0.1.1` or `overlay-<variant>`), or under
+`ALICORN_CACHE_DIR/wgpu-native`. The package is staged into Odin's vendor path
+with the existing layout (`vendor/wgpu/lib/wgpu-windows-x86_64-msvc-release`,
+`.../wgpu-linux-x86_64-release`, `.../wgpu-macos-aarch64-release`) and writes
+`alicorn-resolution.json` beside the library. A matching vendor binary/notice
+set needs no network; a populated cache rebuilds offline with
+`ALICORN_OFFLINE=1` (which refuses network access and explains what to cache).
+Notices are propagated from the installed package into `--print-config` and
+packaging (`wgpu-native-LICENSE-APACHE.txt`, `wgpu-native-LICENSE-MIT.txt`,
+`wgpu-native-THIRD-PARTY-NOTICES.md`, `wgpu-native-notices.json`).
+
+Only `tools/build_wgpu_native.ps1` / `.sh` and the distribution workflow need
+Rust, Cargo and LLVM. Application developers need only Odin (plus SDL3 and the
+existing AccessKit bootstrap); the wgpu-native bootstrap uses git/curl/unzip,
+SHA-256 and POSIX awk/PowerShell.
+
+### Provenance
+
+`tools/build.ps1 -PrintConfig` and `tools/build.sh --print-config` emit a
+top-level `wgpuNative` object (or `null` for SDL_GPU-only builds):
+
+```json
+{
+  "supplier": "alicorn-overlay",
+  "variant": "memory-hints",
+  "release": "wgpu-native-overlay-v1",
+  "upstreamTag": "v29.0.1.1",
+  "sourceRevision": "6aed50955d934ac36049ba8d002034841633ae02",
+  "patches": [
+    {"file": "wgpu-native-v29.0.1.1-upstream-650.patch", "sha256": "..."},
+    {"file": "wgpu-native-v29.0.1.1-memory-hints.patch", "sha256": "..."}
+  ],
+  "binary": "lib/wgpu_native.dll",
+  "binarySha256": "...",
+  "archive": {"url": "https://github.com/...", "sha256": "..."},
+  "licenses": ["licenses/LICENSE-APACHE.txt", "licenses/LICENSE-MIT.txt",
+               "licenses/THIRD-PARTY-NOTICES.md", "licenses/notices.json"]
+}
+```
+
+`dependencies[]` entries gain `supplier` and `sourceRevision`; native packaging
+(`alicorn-package.json`) records the same supplier, variant, release, source
+revision, applied patches, binary SHA-256 and all shipped notices.
+
+### Publication and upstream migration
+
+`.github/workflows/wgpu-native-distribution.yml` builds both variants on
+Windows, Linux and macOS x86_64/aarch64, uploads per-platform archives with
+checksums and notices, and on `workflow_dispatch` with `publish_release=true`
+generates `wgpu-native-dist.json` from the built archives and publishes the
+`wgpu-native-overlay-v1` GitHub Release. Publication status and verification
+results are recorded in
+[docs/validation/issue-292-wgpu-distribution-contract-2026-12-30.md](../docs/validation/issue-292-wgpu-distribution-contract-2026-12-30.md).
+
+Route back to official releases (no application changes required): publish or
+point the official entry at a release whose capability gate covers
+`requiredCapabilities`, pin its archive and binary SHA-256 in
+`dependencies/wgpu-native-dist.json`, set `official.capabilities` to match, and
+run the same regression. The bootstrap switches supplier solely from the
+manifest; `ALICORN_WGPU_NATIVE_MANIFEST` with a hypothetical official entry is
+used by the migration rehearsal test. The overlay is temporary, not a fork.
 
 ## Reproducible local checks
 
