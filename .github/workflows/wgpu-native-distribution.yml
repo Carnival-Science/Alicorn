@@ -11,6 +11,14 @@ on:
         description: Run the two-clean-build reproducibility check where supported
         type: boolean
         default: false
+      release_only:
+        description: Skip builds and publish from an existing run's artifacts
+        type: boolean
+        default: false
+      release_run_id:
+        description: Run id whose wgpu-native-release-* artifacts should be published (with release_only)
+        type: string
+        default: ''
   push:
     branches:
       - master
@@ -52,6 +60,7 @@ env:
 jobs:
   build:
     name: ${{ matrix.platform.key }} / ${{ matrix.variant.key }}
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.release_only }}
     runs-on: ${{ matrix.platform.runner }}
     timeout-minutes: 120
     strategy:
@@ -198,11 +207,19 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Download built release assets
-        uses: actions/download-artifact@v4
-        with:
-          pattern: wgpu-native-release-*
-          path: release-output
-          merge-multiple: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source_run="${{ inputs.release_run_id }}"
+          if [ -z "$source_run" ]; then source_run="$GITHUB_RUN_ID"; fi
+          mkdir -p release-output
+          gh run download "$source_run" --pattern 'wgpu-native-release-*' --dir release-output
+          # gh keeps each artifact in its own named directory; flatten the files.
+          find release-output -mindepth 2 -type f -exec mv -f {} release-output/ \;
+          find release-output -mindepth 1 -type d -exec rm -rf {} +
+          ls -la release-output
 
       - name: Generate manifest and checksums
         shell: bash
