@@ -470,3 +470,34 @@ test_waveform_follows_the_display_scale :: proc(t: ^testing.T) {
 	before := node.surface_payload_revision
 	testing.expect_value(t, describe_wave(&rt, {peaks, 0, 1, 200, 2, .Continuous}).surface_payload_revision, before)
 }
+
+// A drawing that never stays the same for long must not hold on to more and more.
+@(test)
+test_drawing_memory_is_bounded :: proc(t: ^testing.T) {
+	stats: Runtime_Allocation_Stats
+	rt := new_runtime({0, 0, 100, 100}, config=Runtime_Config{allocation_stats=&stats})
+	defer destroy_runtime(&rt)
+	peaks: [512][2]i16
+	early: i64
+	for frame in 0..<6000 {
+		invalidate_root(&rt, "drawing memory")
+		ctx, build := begin_frame(&rt)
+		if !testing.expect(t, build) { return }
+		container_begin(&ctx, .Root, key="root", style=layout_style(.Column))
+		node := gpu_surface_drawing(&ctx, "canvas", layout_style(height=50))
+		if gpu_surface_drawing_begin(&ctx, node) {
+			for &p, i in peaks { v := i16((frame*31+i*97)%30000); p = {-v, v} }
+			gpu_surface_drawing_clip_push(&ctx, {0, 0, 0.5+f32(frame%50)/100, 1})
+			gpu_surface_drawing_waveform(&ctx, peaks[:1+frame%512], 0, 1, WHITE, 1)
+			for i in 0..<frame%100 { gpu_surface_drawing_circle(&ctx, {f32(i)/100, 0.5}, 3, WHITE) }
+			gpu_surface_drawing_clip_pop(&ctx)
+			gpu_surface_drawing_end(&ctx)
+		}
+		container_end(&ctx)
+		end_frame(&ctx)
+		free_all(context.temp_allocator)
+		if frame == 1000 { early = stats.persistent_requested_bytes_live }
+	}
+	testing.expectf(t, stats.persistent_requested_bytes_live <= early, "%d bytes after 1000 descriptions, %d after 6000",
+		early, stats.persistent_requested_bytes_live)
+}

@@ -140,6 +140,37 @@ counter increments, so a host can fall back to wx without a visual gap.
 | Geometry overflow is atomic and bounded; the old payload is retained | 1,366 / 10,000 / 100,000 rejected; revision and retained markers preserved; counter incremented. |
 | The visual marker remains presentation only; Audacity keeps hit testing, edits, audio state, undo | Unchanged: the marker primitive carries only center, diameter, and color; the host owns all sample-edit behavior. |
 
+## D3D12 GPU execution time (2026-12-30)
+
+NVIDIA GeForce RTX 2080 SUPER, driver 32.0.15.9597, Windows 10 22H2.
+`tools/validate_point_markers.ps1` prints it as `issue_201_gpu_time`. SDL_GPU has no
+timestamp queries, so the fixture takes two figures that do not depend on each other:
+
+- **GPU busy:** the running time that the Windows graphics scheduler charged to this
+  process's engines (`\GPU Engine(*)\Running Time`), divided by the frames drawn. It
+  has no CPU time or waiting in it. It is a mean over 23,040 frames.
+- **Fence slope:** submit-to-fence time of 512 copies of a frame less that of 64, per
+  extra copy, which cancels the cost of starting and finishing a submission. Its p95
+  is over 40 repeats.
+
+Range over three runs, 4 px markers, 1x:
+
+| Case | GPU busy mean | Fence p50 | Fence p95 |
+| --- | ---: | ---: | ---: |
+| No markers (clear and pass) | 5.1-6.2 µs | 4.8-5.6 µs | 6.2-8.1 µs |
+| 128 markers | 5.4-5.6 µs | 5.0-5.4 µs | 6.4-6.5 µs |
+| 512 markers | 6.0-6.1 µs | 5.6 µs | 6.6-7.1 µs |
+| 1,024 markers | 7.3-7.6 µs | 6.7-7.2 µs | 8.3-8.8 µs |
+| 1,365 markers (the cap) | 7.8-8.0 µs | 7.3-7.4 µs | 8.9-9.1 µs |
+| 427 markers + 426 lines, 1,280 px | 5.7-5.9 µs | 5.5 µs | 6.6-7.0 µs |
+| 640 markers + 639 lines, 1,920 px | 6.3-6.4 µs | 6.0 µs | 6.8-7.5 µs |
+
+The figures agree within about 12%. The largest batch costs about 2 µs more than an
+empty frame, so the GPU does not limit the marker count; the vertex budget does. This is a fast discrete GPU and
+work in large batches, so expect more on an integrated one: the M1 needs 105-115 µs for
+the 1,920 px case, one frame at a time. Raw output:
+[`raw/issue-201-gpu-time-d3d12-2026-12-30.txt`](raw/issue-201-gpu-time-d3d12-2026-12-30.txt).
+
 ## Acetate wx host attempt
 
 The strongest possible reference would be a bitmap captured from the Acetate
@@ -166,9 +197,9 @@ graphics-context antialiasing, remain outside this session.
 
 ## Remaining acceptance
 
-The Metal run, with GPU execution time, is now recorded in the
-[macOS record](issue-201-markers-macos-2026-12-07.md). The list below is as of
-this Windows session.
+Nothing is left. The Metal run is in the
+[macOS record](issue-201-markers-macos-2026-12-07.md) and D3D12 GPU time is above. The
+list below is as of the first Windows session.
 
 - Metal: not run here. The wx comparison and sweep are backend-independent at
   the readback/CPU level (both tested backends are byte-identical), but the

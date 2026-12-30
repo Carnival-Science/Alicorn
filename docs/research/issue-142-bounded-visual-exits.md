@@ -21,6 +21,17 @@ Punks, a sample browser, opens its similar sounds by sliding its folders away an
 
 **Evidence.** `runtime/motion_presence_test.odin` covers immediate loss of input, focus and accessibility; text and geometry that outlive their node; reversal in both directions; Reduced Motion, also midway; paint order; virtual lists; limits; agreement between incremental and full composition; and 400 updates of churn that end with nothing retained, under the leak-checking test runner. Punks' tests check that no description runs during the transition and that its playback deck does not move.
 
+**Lifecycle acceptance (2026-12-30).** The gates of the issue that were left:
+
+| Gate | Evidence |
+| --- | --- |
+| A window closes while something is leaving it | Its exits end with it, whether the output or its root goes first. The other window keeps what it shows. 50 rounds end with nothing retained and no frame requested |
+| A window with its own Runtime closes | The Runtime is destroyed with an exit under way, under the leak-checking runner |
+| A device is lost while something is leaving | The exit draws the same WebGPU pixels on a new device, then ends (`testui/capture/webgpu`, D3D12) |
+| No work after the last exit | No motion owner, resource or pending presentation |
+
+An exit that moves an element from one parent to another is outside this issue. It has [its own](https://github.com/Carnival-Science/Alicorn/issues/338).
+
 **Known limits.** An exit keeps its old colors if the theme changes under it. Content that replaces other content in the same place crossfades, and two texts on top of each other are hard to read for that moment; use `ui.motion_cut` there. An element cannot travel from one parent to another.
 
 ## Summary

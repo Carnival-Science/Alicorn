@@ -2,6 +2,7 @@
 package capture_webgpu
 
 import "core:testing"
+import "core:time"
 import alicorn "alicorn:runtime"
 import renderer "alicorn:renderer/webgpu"
 import "alicorn:testui"
@@ -68,4 +69,47 @@ test_canvas_playback_uploads_only_cursor :: proc(t: ^testing.T) {
 		testing.expect_value(t, s.vertex_upload_count, u64(i+2))
 		testing.expect_value(t, s.mesh_cache_hits, u64(i))
 	}
+}
+
+Leaving :: struct { shown: bool }
+
+draw_leaving :: proc(app: ^Leaving, ctx: ^ui.UI) {
+	if ui.column(ctx, key="page", width=200, height=120) {
+		if !app.shown { return }
+		if ui.panel(ctx, key="card", width=120, height=80, padding=8, fill={0.1, 0.3, 0.8, 1}) {
+			_ = ui.motion_presence(ctx, ui.current_container(ctx))
+			ui.text(ctx, "Leaving", key="label", size=18, color={1, 1, 1, 1})
+			if c := ui.canvas(ctx, "mark", width=80, height=20); c.open { ui.circle(&c, {0.5, 0.5}, 8, {1, 0, 0, 1}) }
+		}
+	}
+}
+
+// What is leaving owns its text and drawing, so a device that is lost in the
+// middle of it costs nothing (#142).
+@(test)
+test_exit_survives_a_recreated_device :: proc(t: ^testing.T) {
+	app := Leaving{shown=true}
+	h, status := testui.open(&app, alicorn.Program(Leaving){render=draw_leaving}, width=200, height=120)
+	defer testui.close(&h)
+	if !testing.expect_value(t, status, testui.Status.Ok) { return }
+	use()
+	defer capture.set_renderer(nil)
+	_ = testui.advance_time(&h, 16*time.Millisecond)
+	app.shown = false
+	alicorn.invalidate_root(h.runtime, "leave")
+	_ = testui.advance_time(&h, 48*time.Millisecond)
+	if !testing.expect(t, alicorn.motion_exit_stats(h.runtime).active == 1, "the card is on its way out") { return }
+	a, problem := capture.draw(&h)
+	defer capture.image_destroy(&a)
+	if !testing.expect(t, problem == "", problem) { return }
+	b, again := capture.draw(&h) // a new device
+	defer capture.image_destroy(&b)
+	if !testing.expect(t, again == "", again) { return }
+	testing.expect(t, string(a.pixels) == string(b.pixels))
+	at := (70*a.width+110)*4
+	empty := (110*a.width+190)*4
+	testing.expect(t, a.pixels[at+2] != a.pixels[empty+2], "and still visible")
+	for _ in 0..<60 { _ = testui.advance_time(&h, 16*time.Millisecond) }
+	stats := alicorn.motion_exit_stats(h.runtime)
+	testing.expect(t, stats.active == 0 && stats.resources == 0, "then gone")
 }

@@ -473,3 +473,57 @@ test_continuity_slides_a_resized_child_where_the_scope_allows_it :: proc(t: ^tes
 		testing.expect_value(t, continuity_test_offset(&rt, main), [2]f32{80, 0} if resized == .Slide else [2]f32{})
 	}
 }
+
+// A window that closes takes what was leaving it along. The other window keeps
+// what it is showing, and neither asks for another frame once that has ended.
+@(test)
+test_presence_ends_with_its_window :: proc(t: ^testing.T) {
+	rt := continuity_test_runtime()
+	defer destroy_runtime(&rt)
+	build :: proc(rt: ^Runtime, window, tip, sidebar: bool) -> (root: Node_ID) {
+		invalidate_root(rt, "two windows")
+		ui, ready := begin_frame(rt)
+		if !ready { return }
+		leaf :: proc(ui: ^UI, rt: ^Runtime, key: string) {
+			id := surface_begin(ui, surface_core_color_role(.Accent), key=key_string(key),
+				style=layout_style(.Row, width=40, height=40), fill=Color{0.2, 0.3, 0.2, 1})
+			_ = motion_presence_declare(rt, id)
+			surface_end(ui)
+		}
+		container_begin_simple(&ui, .Root, key="first", style=layout_style(.Row, width=100, height=100))
+		if sidebar { leaf(&ui, rt, "sidebar") }
+		container_end(&ui)
+		if window {
+			root = container_begin_simple(&ui, .Root, key="second", style=layout_style(.Row, width=100, height=100))
+			if tip { leaf(&ui, rt, "tip") }
+			container_end(&ui)
+		}
+		end_frame(&ui)
+		return
+	}
+	for round in 0..<50 {
+		root := build(&rt, true, true, true)
+		output, status := presentation_output_register(&rt)
+		if !testing.expect_value(t, status, Presentation_Output_Status.Ok) { return }
+		testing.expect_value(t, presentation_output_bind_root(&rt, output, root), Presentation_Output_Status.Ok)
+		presence_test_settle(t, &rt)
+		_ = build(&rt, true, false, false)
+		if !testing.expect_value(t, motion_exit_stats(&rt).active, 2) { return }
+		if round%2 == 0 {
+			testing.expect_value(t, presentation_output_unregister(&rt, output), Presentation_Output_Status.Ok)
+			_ = build(&rt, false, false, false)
+		} else {
+			_ = build(&rt, false, false, false)
+			_ = presentation_output_unregister(&rt, output)
+		}
+		if !testing.expect_value(t, motion_exit_stats(&rt).active, 1) { return }
+		for command in rt.display {
+			resource := motion_exit_resource(&rt, command.owner)
+			testing.expect(t, resource == nil || command.bounds.y < 100, "nothing of the closed window is drawn")
+		}
+		presence_test_settle(t, &rt)
+		stats := motion_exit_stats(&rt)
+		if !testing.expect(t, stats.active == 0 && stats.resources == 0 && stats.bytes == 0, "nothing is kept") { return }
+		testing.expect(t, motion_tick(&rt, rt.motion_time+16_000_000).active_owners == 0 && !rt.presentation_pending, "nothing asks for a frame")
+	}
+}

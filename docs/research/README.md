@@ -94,12 +94,12 @@ question.
 | [#168–#171 native presentation](issue-168-native-presentation.md) | GO for one render pass and merged glyph draws. NO-GO for per-owner meshes and damage repaint in SDL_GPU. |
 | [#169 mesh locality](issue-169-native-mesh-locality.md) | GO. Text meshes survive unrelated selection changes. |
 | [#162 host-owned presentation](issue-162-host-owned-presentation.md) | GO. WebGPU follows the same contract. |
-| [#164 canvas](issue-164-gpu-canvas.md) | Described drawing works in Punks and an equalizer with no redraw code; `ui.canvas` is experimental. The original NO-GO for an app-owned GPU callback remains valid. |
+| [#164 canvas](issue-164-gpu-canvas.md) | Closed. Described drawing works in Punks and an equalizer with no redraw code; `ui.canvas` is experimental. The original NO-GO for an app-owned GPU callback remains valid. |
 | [#196 host loop integration](issue-196-host-loop-integration.md) | GO. Became the [hosted runtime](../hosted-runtime.md). |
 | [#205 multiple surfaces](issue-205-multisurface-presentation.md) | GO. |
 | [AccessKit scroll position and paging](accesskit-scroll-upstream.md) | Propose the Windows Scroll pattern upstream. No Alicorn workaround. |
 | [#167 Linux AccessKit/AT-SPI bridge](issue-167-linux-accesskit.md) | GO for an experimental Linux AT-SPI adapter with automated contract evidence; NO-GO for physical Orca acceptance until the session and upstream Unix limits are addressed. |
-| [#201 point markers](issue-201-dense-retained-markers.md) | GO on D3D12, Vulkan and Metal. |
+| [#201 point markers](issue-201-dense-retained-markers.md) | GO on D3D12, Vulkan and Metal, with GPU time on D3D12 and Metal. |
 | [#292 wgpu memory hints](issue-292-wgpu-memory-hints.md) | Adopt with conditions. Saves about 180 MiB; nothing shipped yet. |
 | [#292 wgpu-native distribution](issue-292-wgpu-distribution-2026-12-29.md) | GO for the hybrid: official release preferred when it contains #650 (and #619 when adopted), hash-pinned Alicorn overlay while it does not. Windows prototype built, checksummed, license-complete and regression-validated; CI covers Windows/Linux/macOS. NO-GO for a permanent default fork. |
 | [#337 repeated device losses](issue-337-device-loss.md) | GO for releasing every handle after a loss. Hold #337 for a wgpu-native release with [#650](https://github.com/gfx-rs/wgpu-native/pull/650); the shipped library aborts at the first real loss. |
