@@ -66,6 +66,7 @@ question.
 
 | Record | Outcome |
 | --- | --- |
+| [#243 styling foundation](issue-243-styling-foundation-2026-12-29.md) | Foundation research for the expressive-styling pillar: inventory, consumer cost measurements (Kit/Scratchpad/Punks), gap analysis, and #244/#246 experiment design. Color is centralized; geometry/typography/motion remain per-component. |
 | [#244 and #246 styling foundation](issue-244-246-styling-foundation.md) | Typed properties and named parts, piloted in AliKit. |
 | [#245 composable styles](issue-245-composable-styles.md) | NO-GO for a public API. |
 | [#249 visual-state transitions](visual-state-transitions.md) | GO for buttons. |
