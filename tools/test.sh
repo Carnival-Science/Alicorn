@@ -96,6 +96,10 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 # oracle for the recorded GO/NO-GO.
 "$ODIN" test tests/fixtures/observed_regions "-collection:alicorn=$REPO_ROOT" \
 	"-out:$OUT_DIR/observed_regions_tests"
+# What ui.canvas draws, measured against exact coverage. Optimized, or the
+# reference it computes takes minutes.
+alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
+	test tests/fixtures/canvas_quality "-collection:alicorn=$REPO_ROOT" -o:speed "-out:$OUT_DIR/canvas_quality_tests"
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 	test ui "-collection:alicorn=$REPO_ROOT" -define:ALICORN_VERIFY_SKIPPED_FRAMES=true "-out:$OUT_DIR/alicorn_ui_tests"
 for example in 02_form 18_composable_select_parts 20_responsive_overlays 22_state_and_reuse 23_equalizer; do

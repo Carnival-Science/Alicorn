@@ -425,22 +425,38 @@ if c := ui.canvas(ctx, "waveform", height=66); c.open {
 }
 ```
 
+- You describe shapes; Alicorn draws them as faithfully as the screen allows. Edges
+  are smooth at every angle and display scale, and there is no quality to choose: no
+  antialiasing switch, segment count or tolerance.
 - Positions run from 0 to 1 on both axes and are resolved after layout, so a
   resize is right in its first frame and asks for no extra description.
 - Line thickness and circle radius are logical units. `ui.canvas_inset_push` adds
   a margin in logical units that holds at every size.
-- `ui.line`, `ui.polyline`, `ui.rectangle`, `ui.circle` and `ui.canvas_waveform`
-  paint in the order you call them. `ui.canvas_clip_push` and
+- `ui.line`, `ui.polyline`, `ui.rectangle`, `ui.circle`, `ui.ring`, `ui.arc` and
+  `ui.canvas_waveform` paint in the order you call them. `ui.canvas_clip_push` and
   `ui.canvas_transform_push` nest and need a matching pop.
+- `ui.polyline` is one stroke. Its pieces meet without a gap or an overlap, sharp
+  turns are rounded, and it closes when its last point equals its first.
+- `ui.ring(&c, center, radius, color, thickness)` and `ui.arc(&c, center, radius,
+  start, sweep, color, thickness)` run along the middle of their thickness. Angles are
+  radians, clockwise from the right.
+- What is level or upright is sharp: rectangles, clips, bars, and lines and paths that
+  only run along the axes are put on whole physical pixels, at least one thick. What
+  slopes or curves is put exactly where you say, so it moves smoothly in steps smaller
+  than a pixel. For a small round mark that moves, use `ui.circle` and not a rectangle.
 - `ui.canvas_waveform` takes min/max pairs and fills one column for each physical
   pixel of the final width, up to 8,192. No pair is skipped, so a single loud sample
   shows at every size. A pair whose ends are equal is one sample; where samples are
   further apart than pixels, a line joins them. Other pairs stay an envelope, because
-  what lies between them is not known. `style=.Bars` draws separate bars 1.5
-  thicknesses apart, for thumbnails. Prefer it to one `ui.line` per peak: a line costs about 12 ns every time you
-  describe, even when nothing changed.
-- One canvas holds `GPU_SURFACE_DRAWING_MAX_VERTICES` (65,536) vertices: about 10,900
-  lines or rectangles, or 1,365 circles. What does not fit is not drawn, and the
+  what lies between them is not known. The outline of an envelope is smooth and its
+  peaks keep their exact height. `style=.Bars` draws separate bars for thumbnails, all
+  equally wide and equally far apart, about half a bar. Silence, where both ends are
+  zero, has no bar; put a `ui.line` along the middle to show it. Prefer this style to
+  one `ui.line` per peak: a line costs about 12 ns every time you describe, even when
+  nothing changed.
+- One canvas holds `GPU_SURFACE_DRAWING_MAX_VERTICES` (262,144) vertices: about 43,000
+  rectangles or circles of up to 7 physical pixels in radius, 6,000 sloping lines, or
+  450 rings of 18. What does not fit is not drawn, and the
   description records a hard error with the canvas, its source line, the first dropped
   command and the number dropped. `testui` returns `.Hard_Error` for that turn. A test
   that expects it checks for that status.
@@ -453,9 +469,12 @@ if c := ui.canvas(ctx, "waveform", height=66); c.open {
   fades to nothing.
 - Gradients and glows are decoration. With increased contrast, or reduced
   transparency where they are see-through, the flat colors are drawn, so choose those
-  to stand alone. In a gradient a waveform has at most 4,096 columns.
-- There is no arc and no filled polygon. The
-  [#247 trial](research/issue-247-canvas-shapes/main.odin) has a ten-line helper for each.
+  to stand alone. A gradient on a line or curve cuts it in at least
+  eight, so it takes more vertices.
+- There is no filled polygon. The
+  [#247 trial](research/issue-247-canvas-shapes/main.odin) has a ten-line helper.
+- How this is drawn, checked and what it costs is in the
+  [quality record](research/canvas-rendering-quality.md).
 - Direct updates (`ui.geometry_update`) to a canvas are refused. Use
   `ui.geometry_surface` for data that changes without a description, such as a
   meter fed by an audio thread. Alicorn cannot tell when that data is stale.

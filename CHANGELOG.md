@@ -46,9 +46,15 @@ A deliberate source break for applications. Read the
 - `--contrast increased` and `--transparency reduced` for headless captures.
 - `ui.set_primary_window_always_on_top` keeps an application's own window above others.
   `ui.set_window_always_on_top` still acts only on a secondary window.
+- **Smooth drawing on `ui.canvas`, always.** Lines, polylines, circles and waveforms
+  have smooth edges and even thickness at every angle and scale, and a polyline is one
+  connected stroke. Level and upright shapes sit on whole pixels. `ui.ring` and `ui.arc`
+  are new; use them in place of rings built from lines. Nothing needs to be turned on.
+  A canvas holds four times as many vertices, and a small circle takes 6 of them in
+  place of 48. See the [quality record](docs/research/canvas-rendering-quality.md).
 - **`ui.canvas_waveform` is continuous.** It drew at most 512 separate bars, which came
   apart on wide windows. It now fills every physical pixel and draws the samples
-  themselves when zoomed in. `style=.Bars` keeps the previous look.
+  themselves when zoomed in. `style=.Bars` draws separate bars, evenly spaced, and none where it is silent.
 - **Experimental: `ui.canvas`.** Describe lines, rectangles, circles and waveforms
   where you describe controls. Alicorn detects changes, keeps the geometry, resolves
   it at the final size, and reports a stale drawing. A drawing too large to show

@@ -1477,12 +1477,16 @@ level_meter :: proc(ctx: ^ui.UI, levels: []f32, color: ui.Color) {
 ```
 
 Positions run from 0 to 1 across the canvas, y downward; thickness is in logical
-units. Three habits keep it simple:
+units. Say what the shape is and leave how it is drawn to Alicorn: lines, circles,
+`ui.ring` and `ui.arc` are smooth at every size and display scale, and level or upright
+lines are sharp. Do not build a circle from lines or round positions yourself.
+
+Three habits keep it simple:
 
 - Use `ui.canvas_waveform` for audio, at any file length. It picks what the width can
   show.
 - Put what moves on its own canvas over what does not, in one `grid` cell. A playhead
-  then leaves a large waveform alone.
+  then leaves a large waveform alone, and a selection leaves the points under it.
 - Pair the canvas with the control that owns the interaction, such as a slider. A
   canvas takes no input and says nothing to a screen reader.
 

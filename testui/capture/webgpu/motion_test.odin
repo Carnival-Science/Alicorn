@@ -47,7 +47,6 @@ draw_moving :: proc(app: ^Moving, ctx: ^ui.UI) {
 	}
 }
 
-@(private="file")
 capture_write :: proc(img: capture.Image, path: string) {
 	source := image.Image{width=img.width, height=img.height, channels=4, depth=8}
 	append(&source.pixels, ..img.pixels)

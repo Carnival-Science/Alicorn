@@ -163,9 +163,9 @@ GPU_Surface_Update_Revision :: distinct u64
 // point marker uses six vertices and a filled circle uses 16 fan triangles
 // (48 vertices).
 GPU_SURFACE_MAX_VERTICES :: 8192
-// A described drawing has a larger budget, because the runtime builds it and
-// reports what does not fit.
-GPU_SURFACE_DRAWING_MAX_VERTICES :: 65536
+// A described drawing has a larger budget, because the runtime builds it, smooth
+// edges included, and reports what does not fit.
+GPU_SURFACE_DRAWING_MAX_VERTICES :: 262144
 GPU_SURFACE_CIRCLE_SEGMENTS :: 16
 GPU_SURFACE_RECTANGLE_VERTICES :: 6
 GPU_SURFACE_POINT_MARKER_VERTICES :: 6
@@ -202,9 +202,8 @@ GPU_Surface_Payload_View :: struct {
 	circles:  []GPU_Surface_Filled_Circle,
 	point_markers: []GPU_Surface_Point_Marker,
 	rectangles: []GPU_Surface_Filled_Rectangle,
-	// A described drawing lists its primitives in paint order.
-	triangles: []GPU_Surface_Filled_Triangle,
-	drawing_order: []GPU_Surface_Drawing_Order,
+	// A described drawing is triangles in paint order, and nothing of the above.
+	drawing: []GPU_Surface_Drawing_Vertex,
 }
 
 Layout_Direction :: enum u8 { Row, Column }

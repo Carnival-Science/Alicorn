@@ -5,6 +5,8 @@ import odin_runtime "base:runtime"
 
 // Experimental (#164). The recorder is valid only in the block that opens it.
 // Positions are normalized to the canvas. Stroke widths and radii are logical.
+// Describe the shape and Alicorn draws it as faithfully as the display allows:
+// slanted and round edges are smooth, level and upright ones are on whole pixels.
 Canvas :: struct {
 	open: bool,
 	node: Node_ID,
@@ -77,9 +79,11 @@ line :: proc(c: ^Canvas, start, end: Canvas_Point, color: Color, thickness: f32 
 	alicorn.gpu_surface_drawing_line(c.ctx, start, end, thickness, color)
 }
 
+// polyline is one stroke through all its points: even and without gaps at the
+// corners. It closes when it ends where it began.
 polyline :: proc(c: ^Canvas, points: []Canvas_Point, color: Color, thickness: f32 = 1) {
-	if len(points) < 2 { return }
-	for i in 1..<len(points) { line(c, points[i-1], points[i], color, thickness) }
+	if c == nil || !c.open { return }
+	alicorn.gpu_surface_drawing_polyline(c.ctx, points, thickness, color)
 }
 
 Canvas_Waveform_Style :: alicorn.GPU_Surface_Waveform_Style
@@ -87,7 +91,8 @@ Canvas_Waveform_Style :: alicorn.GPU_Surface_Waveform_Style
 // The runtime copies min/max pairs now and chooses columns after layout, one for
 // each physical pixel. Give one pair per sample, both ends equal, where the
 // samples are known: those are joined by a line when there is room for them.
-// thickness is that of the line, of a silent stretch, and of a bar in .Bars.
+// thickness is that of the line, of a silent stretch, and of a bar in .Bars, where
+// silence has no bar.
 canvas_waveform :: proc(
 	c: ^Canvas, peaks: [][2]i16, range_start, range_span: f32, color: Color, thickness: f32 = 1,
 	style := Canvas_Waveform_Style.Continuous,
@@ -104,6 +109,18 @@ rectangle :: proc(c: ^Canvas, bounds: alicorn.Rect, color: Color) {
 circle :: proc(c: ^Canvas, center: Canvas_Point, radius: f32, color: Color) {
 	if c == nil || !c.open { return }
 	alicorn.gpu_surface_drawing_circle(c.ctx, center, radius, color)
+}
+
+// ring is the outline of a circle. radius is to the middle of its thickness.
+ring :: proc(c: ^Canvas, center: Canvas_Point, radius: f32, color: Color, thickness: f32 = 1) {
+	if c == nil || !c.open { return }
+	alicorn.gpu_surface_drawing_ring(c.ctx, center, radius, color, thickness)
+}
+
+// arc is a part of a ring. Angles are in radians, from the right and clockwise.
+arc :: proc(c: ^Canvas, center: Canvas_Point, radius, start, sweep: f32, color: Color, thickness: f32 = 1) {
+	if c == nil || !c.open { return }
+	alicorn.gpu_surface_drawing_arc(c.ctx, center, radius, start, sweep, color, thickness)
 }
 
 // glow is a round light that fades to nothing at radius. It is decoration, and is

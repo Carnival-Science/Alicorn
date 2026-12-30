@@ -142,7 +142,7 @@ Surface_Create :: proc(device: wgpu.Device, queue: wgpu.Queue, format: wgpu.Text
 		label="Alicorn WebGPU custom surface marker mask",
 		usage={.TextureBinding, .CopyDst},
 		dimension=._2D,
-		size={width=u32(cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE), height=u32(cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE), depthOrArrayLayers=1},
+		size={width=u32(alicorn.GPU_SURFACE_MASK_SIZE), height=u32(alicorn.GPU_SURFACE_MASK_SIZE), depthOrArrayLayers=1},
 		format=.RGBA8Unorm,
 		mipLevelCount=1,
 		sampleCount=1,
@@ -156,16 +156,16 @@ Surface_Create :: proc(device: wgpu.Device, queue: wgpu.Queue, format: wgpu.Text
 		lodMinClamp=0, lodMaxClamp=1, maxAnisotropy=1,
 	})
 	if renderer.marker_sampler == nil { return }
-	marker_bytes := make([]u8, cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE*cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE*4, allocator=context.temp_allocator)
-	if !cpu_renderer.GPU_Surface_Marker_Mask_RGBA8(marker_bytes) { return }
+	marker_bytes := make([]u8, cpu_renderer.GPU_SURFACE_MASK_BYTES, allocator=context.temp_allocator)
+	if !cpu_renderer.GPU_Surface_Mask_RGBA8(marker_bytes) { return }
 	marker_layout := wgpu.TexelCopyBufferLayout{
-		bytesPerRow=u32(cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE*4),
-		rowsPerImage=u32(cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE),
+		bytesPerRow=u32(alicorn.GPU_SURFACE_MASK_SIZE*4),
+		rowsPerImage=u32(alicorn.GPU_SURFACE_MASK_SIZE),
 	}
 	marker_destination := wgpu.TexelCopyTextureInfo{texture=renderer.marker_texture, aspect=.All}
 	marker_extent := wgpu.Extent3D{
-		width=u32(cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE),
-		height=u32(cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE),
+		width=u32(alicorn.GPU_SURFACE_MASK_SIZE),
+		height=u32(alicorn.GPU_SURFACE_MASK_SIZE),
 		depthOrArrayLayers=1,
 	}
 	wgpu.QueueWriteTexture(queue, &marker_destination, raw_data(marker_bytes), uint(len(marker_bytes)), &marker_layout, &marker_extent)
@@ -298,10 +298,14 @@ Surface_Prepare :: proc(
 		}
 		renderer.lru_clock += 1
 		renderer.resources[resource_index].lru_stamp = renderer.lru_clock
+		origin := [2]f32{command.bounds.x+command.translation[0], command.bounds.y+command.translation[1]}
+		if len(payload.drawing) > 0 {
+			origin = {cpu_renderer.GPU_Surface_Drawing_Origin(origin.x, scale_x), cpu_renderer.GPU_Surface_Drawing_Origin(origin.y, scale_y)}
+		} else {
+			origin *= {scale_x, scale_y}
+		}
 		instance := Surface_Instance{
-			scale_origin={scale_x, scale_y,
-				(command.bounds.x+command.translation[0])*scale_x,
-				(command.bounds.y+command.translation[1])*scale_y},
+			scale_origin={scale_x, scale_y, origin.x, origin.y},
 			opacity=command.opacity,
 		}
 		instance_index := len(renderer.instances)

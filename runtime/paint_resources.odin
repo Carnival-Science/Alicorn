@@ -96,8 +96,7 @@ gpu_surface_payload_resolve :: proc(rt: ^Runtime, handle: Geometry_Handle) -> (p
 	payload.stroke_path = gpu_surface_stroke_path_resolve(rt, handle.resource)
 	payload.point_markers = gpu_surface_point_markers_resolve(rt, handle.resource)
 	if drawing, drawn := rt.gpu_surface_drawings[handle.resource]; drawn {
-		payload.triangles = drawing.triangles[:]
-		payload.drawing_order = drawing.order[:]
+		payload.drawing = drawing.vertices[:]
 	}
 	return payload, true
 }

@@ -6,8 +6,6 @@ import cpu_renderer "../../renderer/cpu"
 import "vendor:sdl3"
 
 MAX_SURFACE_VERTICES :: alicorn.GPU_SURFACE_MAX_VERTICES
-NATIVE_SURFACE_MARKER_MASK_SIZE :: cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE
-NATIVE_SURFACE_MARKER_MASK_SAMPLES :: cpu_renderer.GPU_SURFACE_MARKER_MASK_SAMPLES
 
 Native_Surface_Renderer :: struct {
 	device: ^sdl3.GPUDevice,
@@ -91,10 +89,6 @@ native_surface_append_geometry :: proc(
 	)
 }
 
-native_surface_marker_mask_alpha :: proc(x, y: int) -> u8 {
-	return cpu_renderer.GPU_Surface_Marker_Mask_Alpha(x, y)
-}
-
 // The shared surface shader multiplies sampled RGBA by vertex color. Keeping
 // RGB white makes this texture a solid-fill mask at the center UV while the
 // alpha channel supplies an antialiased circle for point-marker UVs.
@@ -113,14 +107,9 @@ native_surface_marker_mask_prepare :: proc(
 	mapped := sdl3.MapGPUTransferBuffer(renderer.device, renderer.shape_mask_transfer, true)
 	if mapped == nil { return false }
 	destination := cast([^]u8)mapped
-	for y in 0..<NATIVE_SURFACE_MARKER_MASK_SIZE {
-		for x in 0..<NATIVE_SURFACE_MARKER_MASK_SIZE {
-			index := (y*NATIVE_SURFACE_MARKER_MASK_SIZE + x)*4
-			destination[index+0] = 255
-			destination[index+1] = 255
-			destination[index+2] = 255
-			destination[index+3] = native_surface_marker_mask_alpha(x, y)
-		}
+	if !cpu_renderer.GPU_Surface_Mask_RGBA8(destination[:cpu_renderer.GPU_SURFACE_MASK_BYTES]) {
+		sdl3.UnmapGPUTransferBuffer(renderer.device, renderer.shape_mask_transfer)
+		return false
 	}
 	sdl3.UnmapGPUTransferBuffer(renderer.device, renderer.shape_mask_transfer)
 	copy_pass := sdl3.BeginGPUCopyPass(command)
@@ -128,13 +117,13 @@ native_surface_marker_mask_prepare :: proc(
 	source := sdl3.GPUTextureTransferInfo{
 		transfer_buffer=renderer.shape_mask_transfer,
 		offset=0,
-		pixels_per_row=NATIVE_SURFACE_MARKER_MASK_SIZE,
-		rows_per_layer=NATIVE_SURFACE_MARKER_MASK_SIZE,
+		pixels_per_row=alicorn.GPU_SURFACE_MASK_SIZE,
+		rows_per_layer=alicorn.GPU_SURFACE_MASK_SIZE,
 	}
 	destination_region := sdl3.GPUTextureRegion{
 		texture=renderer.shape_mask_texture,
-		w=NATIVE_SURFACE_MARKER_MASK_SIZE,
-		h=NATIVE_SURFACE_MARKER_MASK_SIZE,
+		w=alicorn.GPU_SURFACE_MASK_SIZE,
+		h=alicorn.GPU_SURFACE_MASK_SIZE,
 		d=1,
 	}
 	sdl3.UploadToGPUTexture(copy_pass, source, destination_region, true)
@@ -177,8 +166,8 @@ native_surface_geometry_self_test :: proc() -> Native_Validation_Result {
 	marker_vertex := 6 + alicorn.GPU_SURFACE_CIRCLE_SEGMENTS*3
 	marker_top_left := [3]f32{256, 120, 0}
 	marker_bottom_right := [3]f32{264, 128, 0}
-	marker_uv_top_left := [2]f32{0, 0}
-	marker_uv_bottom_right := [2]f32{1, 1}
+	marker_uv_top_left := [2]f32{cpu_renderer.GPU_SURFACE_MARKER_UV_LOW, cpu_renderer.GPU_SURFACE_MARKER_UV_LOW}
+	marker_uv_bottom_right := [2]f32{cpu_renderer.GPU_SURFACE_MARKER_UV_HIGH, cpu_renderer.GPU_SURFACE_MARKER_UV_HIGH}
 	if vertices[marker_vertex].position != marker_top_left ||
 		vertices[marker_vertex+2].position != marker_bottom_right ||
 		vertices[marker_vertex].uv != marker_uv_top_left || vertices[marker_vertex+2].uv != marker_uv_bottom_right ||
@@ -187,7 +176,7 @@ native_surface_geometry_self_test :: proc() -> Native_Validation_Result {
 	}
 
 	clear(&vertices)
-	for _ in 0..<alicorn.GPU_SURFACE_DRAWING_MAX_VERTICES-47 { append(&vertices, Native_Text_Vertex{}) }
+	for _ in 0..<alicorn.GPU_SURFACE_MAX_VERTICES-47 { append(&vertices, Native_Text_Vertex{}) }
 	previous_len := len(vertices)
 	if native_surface_append_circle(&vertices, 0, 0, 1, 1, 1, native_surface_color(1, 1, 1, 1)) { return native_validation_failed() }
 	if len(vertices) != previous_len { return native_validation_failed() } // no partial primitive on overflow
@@ -304,12 +293,12 @@ native_surface_make :: proc(device: ^sdl3.GPUDevice, swapchain_format: sdl3.GPUT
 	renderer.shape_mask_texture = sdl3.CreateGPUTexture(device, sdl3.GPUTextureCreateInfo{
 		type=.D2, format=.R8G8B8A8_UNORM,
 		usage=sdl3.GPUTextureUsageFlags{.SAMPLER},
-		width=NATIVE_SURFACE_MARKER_MASK_SIZE, height=NATIVE_SURFACE_MARKER_MASK_SIZE,
+		width=alicorn.GPU_SURFACE_MASK_SIZE, height=alicorn.GPU_SURFACE_MASK_SIZE,
 		layer_count_or_depth=1, num_levels=1, sample_count=._1,
 	})
 	renderer.shape_mask_transfer = sdl3.CreateGPUTransferBuffer(device, sdl3.GPUTransferBufferCreateInfo{
 		usage=.UPLOAD,
-		size=sdl3.Uint32(NATIVE_SURFACE_MARKER_MASK_SIZE*NATIVE_SURFACE_MARKER_MASK_SIZE*4),
+		size=cpu_renderer.GPU_SURFACE_MASK_BYTES,
 	})
 	renderer.vertex_buffer = sdl3.CreateGPUBuffer(device, sdl3.GPUBufferCreateInfo{usage=sdl3.GPUBufferUsageFlags{.VERTEX}, size=sdl3.Uint32(MAX_SURFACE_VERTICES * size_of(Native_Text_Vertex))})
 	renderer.vertex_transfer = sdl3.CreateGPUTransferBuffer(device, sdl3.GPUTransferBufferCreateInfo{usage=.UPLOAD, size=sdl3.Uint32(MAX_SURFACE_VERTICES * size_of(Native_Text_Vertex))})
