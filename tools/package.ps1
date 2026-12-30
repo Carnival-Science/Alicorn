@@ -47,21 +47,25 @@ $PackageParameters = @{
     SmokeTest = $SmokeTest
 }
 if ($EffectiveRenderer -eq 'WebGPU') {
-    $OdinRoot = Split-Path -Parent $Odin
-    $WgpuArtifact = Join-Path $OdinRoot 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
+    $WgpuResolution = Resolve-AlicornWgpuNative -Odin $Odin
+    $WgpuArtifact = $WgpuResolution.BinaryPath
     if (-not (Test-Path -LiteralPath $WgpuArtifact -PathType Leaf) -or (Get-Item -LiteralPath $WgpuArtifact).Length -lt 100000) {
-        throw "Shared wgpu-native DLL not found at '$WgpuArtifact'. Install the pinned Windows x86-64 WebGPU runtime."
+        throw "Shared wgpu-native DLL not resolved from the pinned manifest at '$WgpuArtifact'."
     }
-    $ExpectedWgpuSha256 = '5E26249C40DCDAC43F5ADCA3195FCF40E4EC6C67472B38510165F411FCC198E7'
-    $ActualWgpuSha256 = (Get-FileHash -LiteralPath $WgpuArtifact -Algorithm SHA256).Hash
-    if ($ActualWgpuSha256 -ine $ExpectedWgpuSha256) {
-        throw "The Odin wgpu-native DLL does not match the pinned v29.0.1.1 artifact. Expected $ExpectedWgpuSha256; got $ActualWgpuSha256."
-    }
-    $WgpuLicenseRoot = Join-Path $AlicornRoot 'dependencies\licenses\wgpu-native-v29.0.1.1'
+    $WgpuLicenseRoot = Join-Path $WgpuResolution.PackageRoot 'licenses'
     $PackageParameters['WgpuLinkage'] = 'Shared'
     $PackageParameters['WgpuArtifact'] = $WgpuArtifact
     $PackageParameters['WgpuLicenseApache'] = Join-Path $WgpuLicenseRoot 'LICENSE-APACHE.txt'
     $PackageParameters['WgpuLicenseMIT'] = Join-Path $WgpuLicenseRoot 'LICENSE-MIT.txt'
+    if (Test-Path -LiteralPath (Join-Path $WgpuLicenseRoot 'THIRD-PARTY-NOTICES.md') -PathType Leaf) {
+        $PackageParameters['WgpuNoticesDirectory'] = $WgpuLicenseRoot
+    }
+    $PackageParameters['WgpuSupplier'] = $WgpuResolution.Supplier
+    $PackageParameters['WgpuVariant'] = $WgpuResolution.Variant
+    $PackageParameters['WgpuRelease'] = $WgpuResolution.Release
+    $PackageParameters['WgpuSourceRevision'] = $WgpuResolution.SourceRevision
+    $PackageParameters['WgpuPatches'] = @($WgpuResolution.Patches)
+    $PackageParameters['WgpuBinarySha256'] = $WgpuResolution.BinarySha256
     $PackageParameters['PrivateLibraryPaths'] = @($WgpuArtifact)
 }
 & (Join-Path $PSScriptRoot 'package_app.ps1') @PackageParameters
