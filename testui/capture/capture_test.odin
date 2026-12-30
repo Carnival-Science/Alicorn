@@ -171,6 +171,16 @@ test_command_opens_a_dialog_and_types_without_leaking_a_redacted_field :: proc(t
 }
 
 @(test)
+test_command_reads_the_visual_preferences :: proc(t: ^testing.T) {
+	request, usage := parse({"x", "--contrast", "increased", "--transparency", "reduced"}, 320, 240, context.temp_allocator)
+	testing.expect_value(t, usage, "")
+	testing.expect(t, request.has_appearance && request.appearance.preferences.increased_contrast && request.appearance.preferences.reduce_transparency)
+	testing.expect(t, request.appearance.known >= {.Increased_Contrast, .Reduce_Transparency})
+	_, usage = parse({"x", "--contrast", "more"}, 320, 240, context.temp_allocator)
+	testing.expect_value(t, usage, `"more" is not a value for --contrast`)
+}
+
+@(test)
 test_command_reports_a_missing_target_and_keeps_the_frame :: proc(t: ^testing.T) {
 	app: Files
 	path := test_path("missing-target")

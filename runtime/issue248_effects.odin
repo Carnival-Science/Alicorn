@@ -1,7 +1,8 @@
 package alicorn
 
-// This file is a research-only retained-paint integration for issue #248.
-// It deliberately lives below ui and is not a stable effect-stack contract.
+// The retained paint of effects around a surface, from issue #248. Surface_Shadow
+// is its public face; the stack of layers below it is for research and carries no
+// contract.
 
 ISSUE248_SURFACE_EFFECT_MAX_LAYERS :: 4
 ISSUE248_SURFACE_SHADOW_SOFTNESS_MIN :: 0.5
@@ -141,6 +142,10 @@ issue248_surface_effect_stack_set :: proc(
 	if rt == nil || owner == 0 || !issue248_surface_effect_stack_is_valid(stack) { return false }
 	described, examined := issue248_surface_effect_owner_is_described(rt, owner)
 	if !described { return false }
+	return issue248_surface_effect_stack_store(rt, owner, stack, examined)
+}
+
+issue248_surface_effect_stack_store :: proc(rt: ^Runtime, owner: Node_ID, stack: Issue248_Surface_Effect_Stack, examined: u64 = 0) -> bool {
 	state := issue248_surface_effect_state(rt, stack.count > 0)
 	if state == nil { return true }
 	state.stats.pending_descriptions_examined += examined
@@ -296,6 +301,16 @@ issue248_surface_effect_geometry_build :: proc(
 	entry.stack = stack
 	entry.geometry_valid = true
 	return true
+}
+
+// A visible exit keeps the shadow of what it draws under an owner of its own.
+issue248_surface_effect_rekey :: proc(rt: ^Runtime, from, to: Node_ID) {
+	state := issue248_surface_effect_state(rt)
+	if state == nil { return }
+	if entry, found := state.entries[from]; found {
+		state.entries[to] = entry
+		delete_key(&state.entries, from)
+	}
 }
 
 issue248_surface_effect_forget_owner :: proc(rt: ^Runtime, owner: Node_ID) {

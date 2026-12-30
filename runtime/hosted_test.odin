@@ -324,6 +324,10 @@ test_hosted_window_service_optional_and_forwards :: proc(t: ^testing.T) {
 		"the service forwards an accepted child-window description")
 	testing.expect(t, hosted_window_set_always_on_top(service, true) && state.topped == 1 && state.last_topmost,
 		"the service forwards always-on-top changes")
+	testing.expect(t, !hosted_window_set_primary_always_on_top(service, true), "a host without primary pinning refuses it")
+	service.set_primary_always_on_top = hosted_test_window_topmost
+	testing.expect(t, hosted_window_set_primary_always_on_top(service, false) && state.topped == 2 && !state.last_topmost,
+		"the service forwards primary always-on-top changes")
 	testing.expect(t, hosted_window_set_title(service, "renamed") && state.titled == 1 && state.last_title == "renamed",
 		"the service forwards title changes")
 	hosted_window_close(service)

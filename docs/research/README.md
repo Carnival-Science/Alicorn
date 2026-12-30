@@ -66,14 +66,15 @@ question.
 
 | Record | Outcome |
 | --- | --- |
+| [#243 styling foundation](issue-243-styling-foundation-2026-12-29.md) | Foundation research for the expressive-styling pillar: inventory, consumer cost measurements (Kit/Scratchpad/Punks), gap analysis, and #244/#246 experiment design. Color is centralized; geometry/typography/motion remain per-component. |
 | [#244 and #246 styling foundation](issue-244-246-styling-foundation.md) | Typed properties and named parts, piloted in AliKit. |
-| [#245 composable styles](issue-245-composable-styles.md) | NO-GO for a public API. |
+| [#245 composable styles](issue-245-composable-styles.md) | GO for application button looks and outlines, from a design system built in Punks. NO-GO for a style language. |
 | [#249 visual-state transitions](visual-state-transitions.md) | GO for buttons. |
 | [#252 style reload and inspection](issue-252-typed-style-reload-inspection.md) | GO as developer tooling. |
 | [#110 shapes](issue-110-shape-primitives.md) | GO. Circle, arc and cubic Bezier. |
-| [#247 compound shapes](issue-247-compound-shapes.md) | NO-GO. |
+| [#247 compound shapes](issue-247-compound-shapes.md) | NO-GO, again after drawing the named shapes with `ui.canvas`. |
 | [#119 two-stop gradients](issue-119-two-stop-gradients.md) and [#273 curved surfaces](issue-273-curved-surface-styling.md) | GO. Gradients on rectangles and filled circles. |
-| [#248 effects](issue-248-effects.md): [linear](issue-248-gpu-gradients.md), [radial](issue-248-radial-gradients.md), [shadows](issue-248-independent-shadows.md), [M1 capture](issue-248-physical-m1-2026-11-30.md) | Private renderer capability. No public API until a consumer needs one. |
+| [#248 effects](issue-248-effects.md): [linear](issue-248-gpu-gradients.md), [radial](issue-248-radial-gradients.md), [shadows](issue-248-independent-shadows.md), [M1 capture](issue-248-physical-m1-2026-11-30.md) | GO, experimental, for canvas gradients, glows and panel shadows, after a flat comparison in Punks. Other effects stay private. |
 | [#111 retained effects](retained-effects-issue-111.md) | GO for bounded backdrop blur. |
 | [#105 scene lighting](issue-105-lighting.md) | NO-GO. |
 
@@ -93,12 +94,12 @@ question.
 | [#168–#171 native presentation](issue-168-native-presentation.md) | GO for one render pass and merged glyph draws. NO-GO for per-owner meshes and damage repaint in SDL_GPU. |
 | [#169 mesh locality](issue-169-native-mesh-locality.md) | GO. Text meshes survive unrelated selection changes. |
 | [#162 host-owned presentation](issue-162-host-owned-presentation.md) | GO. WebGPU follows the same contract. |
-| [#164 canvas](issue-164-gpu-canvas.md) | Described drawing works in Punks and an equalizer with no redraw code; `ui.canvas` is experimental. The original NO-GO for an app-owned GPU callback remains valid. |
+| [#164 canvas](issue-164-gpu-canvas.md) | Closed. Described drawing works in Punks and an equalizer with no redraw code; `ui.canvas` is experimental. The original NO-GO for an app-owned GPU callback remains valid. |
 | [#196 host loop integration](issue-196-host-loop-integration.md) | GO. Became the [hosted runtime](../hosted-runtime.md). |
 | [#205 multiple surfaces](issue-205-multisurface-presentation.md) | GO. |
 | [AccessKit scroll position and paging](accesskit-scroll-upstream.md) | Propose the Windows Scroll pattern upstream. No Alicorn workaround. |
 | [#167 Linux AccessKit/AT-SPI bridge](issue-167-linux-accesskit.md) | GO for an experimental Linux AT-SPI adapter with automated contract evidence; NO-GO for physical Orca acceptance until the session and upstream Unix limits are addressed. |
-| [#201 point markers](issue-201-dense-retained-markers.md) | GO on D3D12, Vulkan and Metal. |
+| [#201 point markers](issue-201-dense-retained-markers.md) | GO on D3D12, Vulkan and Metal, with GPU time on D3D12 and Metal. |
 | [#292 wgpu memory hints](issue-292-wgpu-memory-hints.md) | Adopt with conditions. Saves about 180 MiB; nothing shipped yet. |
 | [#292 wgpu-native distribution](issue-292-wgpu-distribution-2026-12-29.md) | GO for the hybrid: official release preferred when it contains #650 (and #619 when adopted), hash-pinned Alicorn overlay while it does not. Windows prototype built, checksummed, license-complete and regression-validated; CI covers Windows/Linux/macOS. NO-GO for a permanent default fork. |
 | [#337 repeated device losses](issue-337-device-loss.md) | GO for releasing every handle after a loss. Hold #337 for a wgpu-native release with [#650](https://github.com/gfx-rs/wgpu-native/pull/650); the shipped library aborts at the first real loss. |

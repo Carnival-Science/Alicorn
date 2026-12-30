@@ -26,6 +26,8 @@ options
   --scale 2              physical pixels per logical pixel
   --appearance light     light or dark
   --text-scale 1.5       the user's text size
+  --contrast increased   the user's request for more contrast
+  --transparency reduced the user's request for less transparency
   --motion running       draw transitions where they are; settled lets them finish
   --redact TARGET        leave this element's text and pixels out
 steps
@@ -139,6 +141,16 @@ parse :: proc(arguments: []string, width, height: int, allocator := context.allo
 			request.appearance.text_scale, ok = strconv.parse_f32(value)
 			request.appearance.text_scale_known = true
 			ok = ok && request.appearance.text_scale >= 0.5 && request.appearance.text_scale <= 4
+		case "--contrast":
+			request.has_appearance = true
+			ok = value == "increased"
+			request.appearance.preferences.increased_contrast = true
+			request.appearance.known += {.Increased_Contrast}
+		case "--transparency":
+			request.has_appearance = true
+			ok = value == "reduced"
+			request.appearance.preferences.reduce_transparency = true
+			request.appearance.known += {.Reduce_Transparency}
 		case "--motion":
 			request.motion_running = value == "running"
 			ok = request.motion_running || value == "settled"

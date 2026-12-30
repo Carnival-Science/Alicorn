@@ -386,6 +386,7 @@ service returns `false` or does nothing.
 | `ui.quit` | Finish a deferred close and let the host tear down. |
 | `ui.open_window` | Open a secondary window. |
 | `ui.close_window`, `ui.set_window_title`, `ui.set_window_always_on_top` | Close or change the open secondary window, from either window. They never act on the primary window; `ui.quit` closes that. |
+| `ui.set_primary_window_always_on_top` | Keep the primary window above others, or stop. Returns whether the window is now as asked: `false` leaves it as it was, so show that and not the request. The browser host always returns `false`. |
 | `ui.open_file_dialog` | Submit a `ui.UI_File_Dialog_Request`; `on_dialog` receives the result. The browser host has no dialogs. |
 | `ui.clipboard_get`, `ui.clipboard_set` | Synchronous text clipboard, where the host has one. |
 | `ui.clipboard_read`, `ui.clipboard_write` | Asynchronous clipboard; works in a browser. |
@@ -431,8 +432,12 @@ if c := ui.canvas(ctx, "waveform", height=66); c.open {
 - `ui.line`, `ui.polyline`, `ui.rectangle`, `ui.circle` and `ui.canvas_waveform`
   paint in the order you call them. `ui.canvas_clip_push` and
   `ui.canvas_transform_push` nest and need a matching pop.
-- `ui.canvas_waveform` takes min/max pairs and picks its column count from the final
-  width. Prefer it to one `ui.line` per peak: a line costs about 12 ns every time you
+- `ui.canvas_waveform` takes min/max pairs and fills one column for each physical
+  pixel of the final width, up to 8,192. No pair is skipped, so a single loud sample
+  shows at every size. A pair whose ends are equal is one sample; where samples are
+  further apart than pixels, a line joins them. Other pairs stay an envelope, because
+  what lies between them is not known. `style=.Bars` draws separate bars 1.5
+  thicknesses apart, for thumbnails. Prefer it to one `ui.line` per peak: a line costs about 12 ns every time you
   describe, even when nothing changed.
 - One canvas holds `GPU_SURFACE_DRAWING_MAX_VERTICES` (65,536) vertices: about 10,900
   lines or rectangles, or 1,365 circles. What does not fit is not drawn, and the
@@ -441,6 +446,16 @@ if c := ui.canvas(ctx, "waveform", height=66); c.open {
   that expects it checks for that status.
 - A canvas is inert to the pointer and to assistive technology. Pair it with the
   control that owns the interaction.
+- `ui.canvas_gradient_push(&c, from, to, stops)` multiplies the color of what is
+  drawn until the matching pop by two to four evenly spaced stops. One call makes a
+  two-tone fill, a stroke that changes color, or, with a stop without alpha, a soft
+  edge. Up to four nest. `ui.glow(&c, center, radius, color)` is a round light that
+  fades to nothing.
+- Gradients and glows are decoration. With increased contrast, or reduced
+  transparency where they are see-through, the flat colors are drawn, so choose those
+  to stand alone. In a gradient a waveform has at most 4,096 columns.
+- There is no arc and no filled polygon. The
+  [#247 trial](research/issue-247-canvas-shapes/main.odin) has a ten-line helper for each.
 - Direct updates (`ui.geometry_update`) to a canvas are refused. Use
   `ui.geometry_surface` for data that changes without a description, such as a
   meter fed by an audio thread. Alicorn cannot tell when that data is stale.
@@ -1581,6 +1596,13 @@ value takes precedence when both are supplied. Existing named
 valid; migrate positional shape literals to
 `surface_shape_uniform_corner_radius(radius)`.
 
+`ui.panel`, `ui.panel_begin` and `alicorn.surface_begin` take a `shadow`, for what
+floats over other content: `shadow={offset={0, 4}, softness=9, color={0, 0, 0, 0.6}}`.
+`softness` is the blur in logical units, 0.5 to 16. The surface must be a rectangle,
+rounded or not, with a fill. A shadow takes no space or input and leaves with its
+surface. Increased contrast and reduced transparency omit it, so give an edge that
+must be seen a stroke too. A shadow hardly shows on a near-black background.
+
 ### Button variants and recipes
 
 Buttons use one recipe family with explicit intent rather than inferring their
@@ -1613,6 +1635,24 @@ An immutable `Style_Theme` may override any variant in its
 recipe for that intent, resolved against the active palette. Theme registration
 validates transform roles and blend amounts. `Button_State.quiet` remains as a
 compatibility spelling for `.Quiet`; new call sites should use `variant`.
+
+`.Custom_1` to `.Custom_8` are for looks of your own. Name them where you define
+their recipes, and every state is mixed as for the built-in ones:
+
+```odin
+ROW :: alicorn.Button_Variant.Custom_1
+
+row := &theme.button_recipes.recipes[int(ROW)]
+row^ = {defined=true, surface_visible=true, surface_role=.Editor_Background, text_role=.Text,
+	selected={surface_role=.Accent, surface_mix=0.14}, hovered={surface_role=.Text, surface_mix=0.11},
+	focus_role=.Focus, semantic_active_role=.Semantic_Focus}
+```
+
+One without a recipe looks like `.Default`. Prefer a variant to a second theme pushed
+around some buttons: a theme also changes whatever opens from inside it, such as a
+context menu. `Button_Recipe.outline` draws a line inside the edge, under the focus
+indicator, with its own role when selected or disabled. `alicorn.style_button_resolve`
+returns the colors of a look for content you draw yourself.
 
 `button_begin` also accepts `presentation=.Custom` for compound controls that
 need Button's hit testing, keyboard focus, disabled behavior, and accessibility

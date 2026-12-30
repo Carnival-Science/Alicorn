@@ -206,6 +206,7 @@ motion_exit_free :: proc(rt: ^Runtime, exit: ^Motion_Exit) {
 	for owner in exit.owners {
 		delete_key(&rt.semantic_surfaces, owner)
 		delete_key(&rt.computed_styles, owner)
+		issue248_surface_effect_forget_owner(rt, owner)
 		gpu_surface_point_markers_destroy(rt, owner)
 		gpu_surface_stroke_path_destroy(rt, owner)
 		gpu_surface_drawing_destroy(rt, owner)
@@ -402,7 +403,7 @@ motion_exit_capture :: proc(rt: ^Runtime, id: Node_ID, offset: [2]f32, desired: 
 		// A focus outline would say that something here still has the focus.
 		if at >= node.focus_paint_first && at < node.focus_paint_first+node.focus_paint_count { continue }
 		if at >= len(node.paint) && (node.kind == .Button || rt.focused == node.id) { continue }
-		if command.issue248_effect_layer_index > 0 || paint_command_is_effects_boundary(command^) { return false }
+		if paint_command_is_effects_boundary(command^) { return false }
 		#partial switch payload in command.payload {
 		case Surface_Paint:
 			if payload.material_group != MATERIAL_GROUP_NONE { return false }
@@ -516,6 +517,7 @@ motion_exit_take :: proc(rt: ^Runtime, exit: ^Motion_Exit, node: ^Node, rounded:
 	node.surface_samples, node.surface_segments, node.surface_circles, node.surface_rectangles = nil, nil, nil, nil
 	motion_exit_rekey(&rt.semantic_surfaces, node.id, owner)
 	motion_exit_rekey(&rt.computed_styles, node.id, owner)
+	issue248_surface_effect_rekey(rt, node.id, owner)
 	motion_exit_rekey(&rt.gpu_surface_point_markers, node.id, owner)
 	motion_exit_rekey(&rt.gpu_surface_stroke_paths, node.id, owner)
 	motion_exit_rekey(&rt.gpu_surface_drawings, node.id, owner)

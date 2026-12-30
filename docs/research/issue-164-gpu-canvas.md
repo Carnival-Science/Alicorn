@@ -297,6 +297,18 @@ The playhead is a description too, because Punks already describes on each posit
 event. An application that moves a cursor without describing should keep a
 `ui.geometry_surface` for it.
 
+**Final comparison (2026-12-30).** Both versions of Punks against the same current
+Alicorn, nine alternating runs of 600 descriptions each, one 65,536-peak waveform and
+40 thumbnails: 204.5 us described, 193.3 us with application-managed redraws (medians
+of p50). That is 5.8%, or 11 us of a 16.7 ms frame, so **the 5% target is missed for the
+largest waveform** and met for a small one. About 7 us of it is comparing 256 KB of
+peaks, which is what finds a changed sound at the same size. The alternative is a
+revision number that the application must remember to raise, which is the bookkeeping
+this removed. It stays as it is.
+
+A canvas whose drawing changes on each of 6,000 descriptions holds the same memory at
+the end as after the first 1,000 (`test_drawing_memory_is_bounded`).
+
 **Second consumer.** [Equalizer](../../examples/23_equalizer/README.md) draws a curve,
 grid and markers with a zoom transform and a clip.
 
@@ -308,7 +320,7 @@ grid and markers with a zoom transform and a clip.
 | Theme color change | Runtime test; Punks themes were not switched live |
 | Zoom and pan; headless capture | Punks tests and its 29 capture scenes |
 | Rapid selection in a real library | Not run; only the generated fixture library was used |
-| Memory over a long session | Not measured |
+| Memory over a long session | Bounded by test over 6,000 changing drawings; no hours-long session |
 
 **Not built:** text and images on a canvas. Neither consumer needed them, and both
 overlay controls instead.
@@ -323,3 +335,11 @@ canvas, its source line, the first dropped command and the number dropped. Every
   way, so batches would add draw calls and ordering rules without drawing more.
 - Direct updates keep the 8,192 limit. They already return `false` when they do not fit.
 - Thousands of markers still need the compact points of #201.
+
+**Closed (2026-12-30).** The question is answered and `ui.canvas` stays experimental.
+What is left are separate questions, each with its own issue: [interactive
+regions](https://github.com/Carnival-Science/Alicorn/issues/339), [motion inside a
+canvas](https://github.com/Carnival-Science/Alicorn/issues/340), and [text and
+images](https://github.com/Carnival-Science/Alicorn/issues/341) once a consumer cannot
+overlay controls. Waveforms at display resolution were delivered in `b2a1dae5`; what
+remains of that is [its own issue](https://github.com/Carnival-Science/Alicorn/issues/342).

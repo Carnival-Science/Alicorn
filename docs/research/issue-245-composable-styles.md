@@ -1,7 +1,9 @@
 # Composable styles: recipe, fragments, and explicit contexts
 
 Updated November 27, 2026 · External AliKit consumer and workload pilot complete.
-Decision: **NO-GO for a public Alicorn style-composition API**; keep the
+Update of December 30: **GO for application button looks and outlines**, see the
+[last section](#reopened-december-30-2026-a-real-design-system-in-punks). Decision then:
+**NO-GO for a public Alicorn style-composition API**; keep the
 experiment in ordinary Odin and revisit only when another real consumer shows
 that the added authoring model removes work.
 
@@ -127,3 +129,54 @@ No stylesheet or style language is proposed.
 
 These are research follow-ups, not prerequisites to use the existing typed
 theme, layout, paint, and visual-part APIs.
+
+## Reopened December 30, 2026: a real design system in Punks
+
+**GO for two small additions to button recipes. Still NO-GO for a style type, fragments,
+patches or selectors.**
+
+The missing evidence was a second real consumer. Punks' interface was first rewritten in
+ordinary Odin, as one table of text voices, one key, one segmented control and one link
+row ([`styles.odin`](https://github.com/samanshaiza004/punks/blob/main/punks-standalone/odin/styles.odin),
+about 150 lines), and what still repeated was then counted.
+
+| In Punks, without tests | Before | After |
+| --- | --- | --- |
+| Inline `Text_Style` values | 38 | 4 |
+| Direct `ui.text` calls | 62 | 4 |
+| Layout styles written out | 68 | 23 |
+| Hand-made outlines of key groups | 7 | 1 |
+| Themes | 3 | 2 |
+| Lines, with the new file | 5,198 | 5,149 |
+
+So most repetition was typography and layout around it, and a table with a procedure
+removes it. Alicorn has nothing to add there: what a voice is belongs to the application.
+
+What a procedure could not remove was button *states*. They live in recipes, there were
+only six variants, and all had a meaning. Applications worked around that in three ways:
+
+- Punks pushed a whole theme around its rows to change one selected color. A context menu
+  opened from a row inherited it and had a different highlight from the same menu opened
+  elsewhere. It also shared `.Toolbar` between rows and keys, so keys had square corners
+  inside a rounded outline.
+- Scratchpad registers further themes and loops over the built-in variants, and the Gallery
+  gives them other recipes.
+- Eight AliKit components use `presentation=.Custom` and mix hover, press, selection and
+  focus themselves.
+
+Hence `Custom_1` to `Custom_8`, which an application names, and `Button_Recipe.outline`.
+Punks' six looks are one base recipe and the differences from it. Hover, press, chosen,
+disabled, focus and transitions are written once. Its rows, keys, symbols and links share
+them, and high contrast applies to all.
+
+All 54 review captures were compared with the version before. What changed was meant:
+rounded key corners, the thicker bottom edge of keys left out, a slightly warmer
+chosen row, and one menu highlight. Comparing also caught two mistakes, a missing outline and
+a lost focus ring.
+
+`ui.button(ctx, "Find similar", style=theme.primary)` was not added. `variant=LIT` already
+reads that way, stays one byte in retained state, and keeps the states in the theme, where
+a change of theme reaches them. Revisit a value-typed style if an application needs more
+than eight looks or must make them while running. AliKit has not been moved to outlines or
+app variants; a kit cannot claim numbers an application uses, which is the case to study
+if its components are to share looks.

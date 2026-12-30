@@ -72,6 +72,15 @@ set_window_always_on_top_window :: proc(window: Application_Context, value: bool
 	return service.set_always_on_top != nil && service.set_always_on_top(service.data, value)
 }
 
+// set_primary_window_always_on_top keeps the application's own window above
+// others. False means nothing changed, because the host cannot do it or the
+// system refused. The browser host cannot.
+set_primary_window_always_on_top :: proc{set_primary_window_always_on_top_ui, set_primary_window_always_on_top_window}
+set_primary_window_always_on_top_ui :: proc(ctx: ^UI, value: bool) -> bool { return set_primary_window_always_on_top_window(window_of(ctx), value) }
+set_primary_window_always_on_top_window :: proc(window: Application_Context, value: bool) -> bool {
+	return alicorn.hosted_window_set_primary_always_on_top(services_of(window).windows, value)
+}
+
 // clipboard_get and clipboard_set are the synchronous native clipboard. Browser
 // windows have none; use clipboard_read and clipboard_write there.
 clipboard_get :: proc{clipboard_get_ui, clipboard_get_window}

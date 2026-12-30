@@ -3,6 +3,9 @@
 November 29, 2026 · Source review at Alicorn `767ede0`; Punks `main` at
 `530392134b0d85eaac93a3ef2a1168eb70bb0a2c`.
 
+Tried again on December 30, 2026 with `ui.canvas`, with the same result: see the
+[last section](#reopened-december-30-2026-the-same-shapes-on-uicanvas).
+
 ## Decision
 
 **NO-GO for a general compound-shape or boolean-geometry API now.** Existing
@@ -113,3 +116,33 @@ Until then, use existing primitives and keep shape, clip, and hit-region
 contracts explicit. Do not add generic CSG, SVG/path parsing, arbitrary SDFs,
 or a universal compound-component framework to satisfy hypothetical future
 controls.
+
+## Reopened December 30, 2026: the same shapes on `ui.canvas`
+
+**Still NO-GO.** `ui.canvas` did not exist when this was decided. The shapes the issue
+now names were drawn with it and nothing else, in
+[about 200 lines](issue-247-canvas-shapes/main.odin):
+
+![Gain, playback progress, meter, selection handles, transport, region and drag preview](assets/issue-247-canvas-shapes.png)
+
+| Shape | Needs beyond `ui.canvas` | In Punks |
+| --- | --- | --- |
+| Rotary gain, circular progress | an arc: 8 lines around `ui.polyline` | a slider and a waveform do these |
+| Segmented meter | nothing | no meter |
+| Selection handles | a filled triangle | no selection in a waveform |
+| Connected transport | filled polygons | real buttons in one outline, which bring focus and names |
+| Region of the map | a filled polygon, and a hit test of 6 lines | see #339 |
+| Drag preview | nothing | the system draws it |
+
+Nothing here is a union, a cutout or a boolean. The two missing pieces are ordinary
+primitives, an arc and a convex fill, each a helper of about ten lines.
+
+Speed gives no reason either. Forty arc gauges that all change every frame take 124 µs on
+canvases (48 lines an arc, three runs of 500 frames: 123.8 to 130.4) and 85 µs as the
+existing arc surfaces (84.4 to 86.3). Knobs should stay surfaces, as in the Gallery.
+
+Add a convex `ui.polygon` when an application ships a shape that needs one: a
+filled triangle is the commonest gap above, and the row-by-row helper cannot smooth its
+edges. It costs a third point in every command (80 to 96 bytes) or a side list. Large
+circles show their sides at 2x; more segments for large radii would fix that without a
+new primitive.

@@ -319,6 +319,7 @@ run_native_window_services :: proc(data: rawptr, services: host.Application_Serv
 				close=run_native_window_close,
 				set_always_on_top=run_native_window_set_always_on_top,
 				set_title=run_native_window_set_title,
+				set_primary_always_on_top=run_native_window_set_primary_always_on_top,
 			},
 			dialogs=services.dialogs,
 			quit=services.quit,
@@ -433,6 +434,13 @@ run_native_window_set_always_on_top :: proc(data: rawptr, always_on_top: bool) -
 }
 
 @(private)
+run_native_window_set_primary_always_on_top :: proc(data: rawptr, always_on_top: bool) -> bool {
+	ctx := cast(^Run_Native_Window_Service_Context)data
+	return ctx != nil && ctx.windows.set_primary_always_on_top != nil &&
+		ctx.windows.set_primary_always_on_top(ctx.windows.data, always_on_top)
+}
+
+@(private)
 run_native_window_set_title :: proc(data: rawptr, title: string) -> bool {
 	ctx := cast(^Run_Native_Window_Service_Context)data
 	return ctx != nil && ctx.windows.set_title != nil &&
@@ -491,6 +499,7 @@ run_application :: proc(
 				close=run_native_window_close,
 				set_always_on_top=run_native_window_set_always_on_top,
 				set_title=run_native_window_set_title,
+				set_primary_always_on_top=run_native_window_set_primary_always_on_top,
 			}
 		}
 	}

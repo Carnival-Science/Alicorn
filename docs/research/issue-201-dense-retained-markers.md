@@ -1,6 +1,6 @@
 # Alicorn #201 — Dense retained point markers
 
-**Status:** Dense marker readback and cost validation passed on hosted Metal and D3D12 at `979e64b`. The wxWidgets 3.2 MSW ellipse comparison and the isolated marker-path timing sweep were added on Windows in [issue-201-markers-windows-2026-11-20.md](../validation/issue-201-markers-windows-2026-11-20.md). #201 remains open for a Metal run of the sweep and a supported GPU execution timing source.
+**Status:** complete. Readback, wxWidgets comparison, cost and GPU execution time are recorded on [Windows](../validation/issue-201-markers-windows-2026-11-20.md) (D3D12, Vulkan) and [macOS](../validation/issue-201-markers-macos-2026-12-07.md) (Metal). The last item, D3D12 GPU execution time, was measured on 2026-12-30: 640 markers with 639 lines take about 6.4 µs of an RTX 2080 SUPER.
 
 Issue: [#201 — Support dense retained point markers within the geometry budget](https://github.com/samanshaiza004/alicorn/issues/201)
 
@@ -58,7 +58,7 @@ The wx reference comparison is now recorded: 16 wxWidgets 3.2.11 (MSW) captures 
 
 The isolated marker sweep (128/512/1,024/1,365 markers, no connected lines) reports CPU update/encode p95, submit-to-fence wall p95, upload bytes, allocations, and idle state on D3D12 and Vulkan. It confirms the 1,365-marker cap and atomic 1,366/10k/100k rejection.
 
-Still open: the sweep has not run on Metal (no macOS hardware in the recording session), and no isolated GPU execution p95 exists because the current SDL3 Odin binding does not expose timestamp queries. Keep #201 open for those two items.
+Both items that kept #201 open are done. The sweep ran on [Metal](../validation/issue-201-markers-macos-2026-12-07.md), and [D3D12 GPU execution time](../validation/issue-201-markers-windows-2026-11-20.md#d3d12-gpu-execution-time-2026-12-30) comes from the graphics scheduler's own accounting, because SDL_GPU has no timestamp queries.
 
 ## Ownership boundary
 

@@ -65,7 +65,7 @@ run :: proc(count: int, mode: Mode) {
 		a.presentation_frame_consumed(&rt)
 	}
 	for id in ids[:count] {
-		assert(len(rt.nodes[id].surface_segments) > 0)
+		assert(len(rt.nodes[id].surface_segments)+len(rt.nodes[id].surface_rectangles) > 0)
 		assert(u64(rt.nodes[id].surface_payload_revision) == 1)
 	}
 	start := time.tick_now()

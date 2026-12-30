@@ -417,7 +417,8 @@ semantic_surface_role_changed :: proc(previous, next: Semantic_Surface_Style) ->
 	   previous.gradient.end_role != next.gradient.end_role ||
 	   !color_equal(previous.stroke.color, next.stroke.color) ||
 	   previous.stroke.width != next.stroke.width ||
-	   previous.stroke_placement != next.stroke_placement {
+	   previous.stroke_placement != next.stroke_placement ||
+	   previous.shadow != next.shadow {
 		return true
 	}
 	switch previous_role in previous.role {
@@ -606,6 +607,9 @@ copy_node_description :: proc(
 		delete_key(&rt.semantic_surfaces, node.id)
 	}
 	node.has_semantic_surface = semantic_surface_style.defined
+	if previous_surface_style.shadow != semantic_surface_style.shadow {
+		_ = issue248_surface_effect_stack_store(rt, node.id, surface_shadow_stack(semantic_surface_style.shadow))
+	}
 	motion_surface_color_reconcile(rt, node.id)
 	if semantic_surface_style.defined && semantic_surface_style.open_top_edge != 0 {
 		rt.surface_top_edge_links[node.id] = semantic_surface_style.open_top_edge
@@ -829,7 +833,7 @@ semantic_surface_style_equal :: proc(a, b: Semantic_Surface_Style) -> bool {
 	if a.fill_override_set != b.fill_override_set || !color_equal(a.fill_override, b.fill_override) { return false }
 	if a.stroke != b.stroke || a.stroke_placement != b.stroke_placement || a.shape != b.shape { return false }
 	if a.material != b.material || a.physical_height != b.physical_height || a.material_group != b.material_group { return false }
-	if a.backdrop_effect != b.backdrop_effect { return false }
+	if a.backdrop_effect != b.backdrop_effect || a.shadow != b.shadow { return false }
 	if a.gradient.axis != b.gradient.axis ||
 	   !semantic_surface_color_role_equal(a.gradient.end_role, b.gradient.end_role) { return false }
 	return a.open_top_edge == b.open_top_edge

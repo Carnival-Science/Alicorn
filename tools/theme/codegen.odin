@@ -136,7 +136,7 @@ theme_cli_codegen_odin :: proc(
 
 theme_cli_codegen_emit_button_recipe_diffs :: proc(builder: ^strings.Builder, recipes: alicorn.Button_Recipe_Set) {
 	defaults := alicorn.DEFAULT_STYLE_THEME.button_recipes
-	for index in 0..<alicorn.BUTTON_VARIANT_COUNT {
+	for index in 0..<int(alicorn.Button_Variant.Custom_1) {
 		current := recipes.recipes[index]
 		base := defaults.recipes[index]
 		prefix := fmt.tprintf("    result.button_recipes.recipes[{:d}]", index)

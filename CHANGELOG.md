@@ -36,6 +36,19 @@ A deliberate source break for applications. Read the
   [what to check](docs/migrations/v0.3.0.md#text-in-rows-and-columns).
 
 ### Added
+- **Your own button looks.** `Button_Variant.Custom_1` to `.Custom_8` take a recipe in
+  your theme, and `Button_Recipe.outline` draws an outline that follows selected and
+  disabled. Both replace pushing a second theme or drawing the states by hand. See
+  [button variants](docs/reference.md#button-variants-and-recipes).
+- **Experimental: gradients and glows on `ui.canvas`,** with `ui.canvas_gradient_push`
+  and `ui.glow`, and a `shadow` on `ui.panel`. All give way to flat colors for increased
+  contrast and reduced transparency.
+- `--contrast increased` and `--transparency reduced` for headless captures.
+- `ui.set_primary_window_always_on_top` keeps an application's own window above others.
+  `ui.set_window_always_on_top` still acts only on a secondary window.
+- **`ui.canvas_waveform` is continuous.** It drew at most 512 separate bars, which came
+  apart on wide windows. It now fills every physical pixel and draws the samples
+  themselves when zoomed in. `style=.Bars` keeps the previous look.
 - **Experimental: `ui.canvas`.** Describe lines, rectangles, circles and waveforms
   where you describe controls. Alicorn detects changes, keeps the geometry, resolves
   it at the final size, and reports a stale drawing. A drawing too large to show
@@ -96,6 +109,11 @@ A deliberate source break for applications. Read the
   application API is designed against.
 
 ### Fixed
+- WebGPU: a panel's shadow follows the panel while it moves. Its softness was
+  measured where the panel had been laid out, so a drawer slid in with a gap
+  beside it.
+- Reduced transparency no longer turns a fill without any alpha into a solid one, which
+  painted white behind outlines.
 - ~~**A lost WebGPU device no longer keeps its memory.** The renderer abandoned its
   GPU handles after a device loss, which kept the old device and everything on it:
   about 380 MiB per loss in a scene with 1,024 images. It now releases them, on the

@@ -416,3 +416,25 @@ test_virtualized_list_scrolls_during_a_held_drag :: proc(t: ^testing.T) {
 	testing.expect_value(t, advance_time(&h, 1_000_000_000), Status.Ok)
 	testing.expect_value(t, app.first, scrolled)
 }
+
+@(private="file")
+Pinned :: struct { pinned, answered: bool }
+
+@(test)
+test_primary_window_is_pinned_only_when_the_host_agrees :: proc(t: ^testing.T) {
+	program := ui.Program(Pinned){render=proc(p: ^Pinned, ctx: ^ui.UI) {
+		if ui.button(ctx, "Pin") {
+			p.answered = ui.set_primary_window_always_on_top(ctx, !p.pinned)
+			if p.answered { p.pinned = !p.pinned }
+		}
+	}}
+	p: Pinned
+	h, status := open(&p, program, width=200, height=100)
+	if !testing.expect_value(t, status, Status.Ok) { return }
+	defer close(&h)
+	testing.expect_value(t, click(&h, "Pin"), Status.Ok)
+	testing.expect(t, p.pinned && always_on_top(&h), "the window is above others")
+	refuse_always_on_top(&h)
+	testing.expect_value(t, click(&h, "Pin"), Status.Ok)
+	testing.expect(t, !p.answered && p.pinned && always_on_top(&h), "a refusal changes nothing")
+}

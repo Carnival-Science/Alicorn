@@ -47,6 +47,7 @@ Drag_Tracking_Options :: alicorn.Drag_Tracking_Options
 Drop_Target_Mode :: alicorn.Drop_Target_Mode
 Semantic_ID :: alicorn.Semantic_ID
 Image_Handle :: alicorn.Image_Handle
+Surface_Shadow :: alicorn.Surface_Shadow
 Text_Paint_Span :: alicorn.Text_Paint_Span
 Text_Style_Span :: alicorn.Text_Style_Span
 

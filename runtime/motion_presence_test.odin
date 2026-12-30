@@ -13,6 +13,7 @@ Presence_Fixture :: struct {
 	label: string,
 	rows: []u64,
 	main_x: f32,
+	shadow: Surface_Shadow, // of the sidebar
 }
 
 Presence_Nodes :: struct { sidebar, button, chart, main, popup: Node_ID, list: Virtual_List_Handle }
@@ -33,7 +34,7 @@ presence_test_build :: proc(rt: ^Runtime, fixture: Presence_Fixture) -> (nodes: 
 	pane := container_begin_simple(&ui, .Container, key="presence-pane", style=layout_style(.Row, width=280, height=200))
 	if fixture.sidebar {
 		nodes.sidebar = surface_begin(&ui, surface_core_color_role(.Accent), key=key_string("presence-sidebar"),
-			style=layout_style(.Column, width=100, height=200, clip=true), fill=Color{0.2, 0.3, 0.4, 1})
+			style=layout_style(.Column, width=100, height=200, clip=true), fill=Color{0.2, 0.3, 0.4, 1}, shadow=fixture.shadow)
 		if !fixture.undeclared { _ = motion_presence_declare(rt, nodes.sidebar, fixture.offset, delay_ns=fixture.delay_ns) }
 		label := fixture.label if len(fixture.label) > 0 else "Folder"
 		_ = button(&ui, label, key=key_string("presence-button"), style=layout_style(width=90, height=30))
@@ -472,4 +473,102 @@ test_continuity_slides_a_resized_child_where_the_scope_allows_it :: proc(t: ^tes
 		testing.expect_value(t, rt.nodes[main].bounds, Rect{20, 0, 280, 50})
 		testing.expect_value(t, continuity_test_offset(&rt, main), [2]f32{80, 0} if resized == .Slide else [2]f32{})
 	}
+}
+
+// A window that closes takes what was leaving it along. The other window keeps
+// what it is showing, and neither asks for another frame once that has ended.
+@(test)
+test_presence_ends_with_its_window :: proc(t: ^testing.T) {
+	rt := continuity_test_runtime()
+	defer destroy_runtime(&rt)
+	build :: proc(rt: ^Runtime, window, tip, sidebar: bool) -> (root: Node_ID) {
+		invalidate_root(rt, "two windows")
+		ui, ready := begin_frame(rt)
+		if !ready { return }
+		leaf :: proc(ui: ^UI, rt: ^Runtime, key: string) {
+			id := surface_begin(ui, surface_core_color_role(.Accent), key=key_string(key),
+				style=layout_style(.Row, width=40, height=40), fill=Color{0.2, 0.3, 0.2, 1})
+			_ = motion_presence_declare(rt, id)
+			surface_end(ui)
+		}
+		container_begin_simple(&ui, .Root, key="first", style=layout_style(.Row, width=100, height=100))
+		if sidebar { leaf(&ui, rt, "sidebar") }
+		container_end(&ui)
+		if window {
+			root = container_begin_simple(&ui, .Root, key="second", style=layout_style(.Row, width=100, height=100))
+			if tip { leaf(&ui, rt, "tip") }
+			container_end(&ui)
+		}
+		end_frame(&ui)
+		return
+	}
+	for round in 0..<50 {
+		root := build(&rt, true, true, true)
+		output, status := presentation_output_register(&rt)
+		if !testing.expect_value(t, status, Presentation_Output_Status.Ok) { return }
+		testing.expect_value(t, presentation_output_bind_root(&rt, output, root), Presentation_Output_Status.Ok)
+		presence_test_settle(t, &rt)
+		_ = build(&rt, true, false, false)
+		if !testing.expect_value(t, motion_exit_stats(&rt).active, 2) { return }
+		if round%2 == 0 {
+			testing.expect_value(t, presentation_output_unregister(&rt, output), Presentation_Output_Status.Ok)
+			_ = build(&rt, false, false, false)
+		} else {
+			_ = build(&rt, false, false, false)
+			_ = presentation_output_unregister(&rt, output)
+		}
+		if !testing.expect_value(t, motion_exit_stats(&rt).active, 1) { return }
+		for command in rt.display {
+			resource := motion_exit_resource(&rt, command.owner)
+			testing.expect(t, resource == nil || command.bounds.y < 100, "nothing of the closed window is drawn")
+		}
+		presence_test_settle(t, &rt)
+		stats := motion_exit_stats(&rt)
+		if !testing.expect(t, stats.active == 0 && stats.resources == 0 && stats.bytes == 0, "nothing is kept") { return }
+		testing.expect(t, motion_tick(&rt, rt.motion_time+16_000_000).active_owners == 0 && !rt.presentation_pending, "nothing asks for a frame")
+	}
+}
+
+// A shadow is part of the surface: it is described with it, changes and goes with
+// the description, and leaves with a visible exit.
+@(test)
+test_surface_shadow_follows_its_description_and_its_exit :: proc(t: ^testing.T) {
+	rt := presence_test_runtime(t)
+	defer destroy_runtime(&rt)
+	shadows :: proc(rt: ^Runtime) -> (count: int, last: Paint_Command) {
+		for command in rt.display_target {
+			if command.issue248_effect_layer_index > 0 { count += 1; last = command }
+		}
+		return
+	}
+	fixture := Presence_Fixture{sidebar=true, offset={-100, 0}, shadow={offset={3, 0}, softness=8, color={0, 0, 0, 0.5}}}
+	nodes := presence_test_build(&rt, fixture)
+	presence_test_settle(t, &rt)
+	count, command := shadows(&rt)
+	testing.expect_value(t, count, 1)
+	testing.expect_value(t, command.bounds, Rect{3-24, -24, 100+48, 200+48})
+
+	fixture.shadow.offset = {0, 5}
+	_ = presence_test_build(&rt, fixture)
+	_, command = shadows(&rt)
+	testing.expect_value(t, command.bounds.y, f32(5-24))
+	fixture.shadow = {}
+	_ = presence_test_build(&rt, fixture)
+	count, _ = shadows(&rt)
+	testing.expect_value(t, count, 0)
+
+	fixture.shadow = {softness=8, color={0, 0, 0, 0.5}}
+	_ = presence_test_build(&rt, fixture)
+	presence_test_settle(t, &rt)
+	fixture.sidebar = false
+	_ = presence_test_build(&rt, fixture)
+	count, command = shadows(&rt)
+	testing.expect_value(t, count, 1)
+	testing.expect(t, command.owner != nodes.sidebar)
+	_, _, resolved := issue248_surface_effect_layer_resolve(&rt, command.owner, command.issue248_effect_layer_index)
+	testing.expect(t, resolved, "the shadow of an exit has lost its geometry")
+	presence_test_settle(t, &rt)
+	count, _ = shadows(&rt)
+	testing.expect_value(t, count, 0)
+	testing.expect_value(t, len(rt.issue248_surface_effects.entries), 0)
 }

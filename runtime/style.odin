@@ -275,6 +275,10 @@ style_button_recipe_is_valid :: proc(recipe: Button_Recipe) -> bool {
 	for treatment in ([?]Button_Surface_Treatment{recipe.rest_surface, recipe.pressed_surface}) {
 		if treatment.defined && !(treatment.physical_height >= -SURFACE_PHYSICAL_HEIGHT_LIMIT && treatment.physical_height <= SURFACE_PHYSICAL_HEIGHT_LIMIT) { return false }
 	}
+	outline := recipe.outline
+	if !number_is_finite(outline.width) || outline.width < 0 || outline.width > 16 ||
+	   !style_color_role_is_valid(outline.role) || !style_color_role_is_valid(outline.selected.? or_else outline.role) ||
+	   !style_color_role_is_valid(outline.disabled.? or_else outline.role) { return false }
 	return style_color_role_is_valid(recipe.surface_role) &&
 	       style_color_role_is_valid(recipe.text_role) &&
 	       style_color_role_is_valid(recipe.selected_indicator_role) &&
@@ -786,7 +790,8 @@ style_contrast_fallback :: proc(color, background: Color, minimum_ratio: f32) ->
 
 style_accessibility_color :: proc(environment: Style_Environment, color: Color) -> Color {
 	result := color
-	if environment.accessibility.reduce_transparency { result.a = 1 }
+	// A color without any alpha is no color, as in the fill of an outline.
+	if environment.accessibility.reduce_transparency && color.a > 0 { result.a = 1 }
 	return result
 }
 
@@ -851,17 +856,18 @@ style_environment_with_accessibility :: proc(
 style_button_recipe :: proc(rt: ^Runtime, environment: Style_Environment, variant: Button_Variant) -> Button_Recipe {
 	index := int(variant)
 	if index < 0 || index >= BUTTON_VARIANT_COUNT { index = int(Button_Variant.Default) }
-	theme := DEFAULT_STYLE_THEME
+	defaults := DEFAULT_BUTTON_RECIPES
+	recipes := &defaults
 	if rt != nil {
 		id := u64(u32(environment.theme))
-		if id > 0 && id <= u64(len(rt.style_themes)) { theme = rt.style_themes[id-1] }
+		if id > 0 && id <= u64(len(rt.style_themes)) { recipes = &rt.style_themes[id-1].button_recipes }
 	}
-	recipe := theme.button_recipes.recipes[index]
-	if !recipe.defined {
-		fallbacks := DEFAULT_BUTTON_RECIPES
-		recipe = fallbacks.recipes[index]
+	if recipes.recipes[index].defined { return recipes.recipes[index] }
+	if index >= int(Button_Variant.Custom_1) {
+		index = int(Button_Variant.Default)
+		if recipes.recipes[index].defined { return recipes.recipes[index] }
 	}
-	return recipe
+	return defaults.recipes[index]
 }
 
 style_button_variant_is_valid :: proc(variant: Button_Variant) -> bool {
@@ -915,6 +921,11 @@ style_button_resolve :: proc(
 		focus_indicator_mode=recipe.focus_indicator_mode,
 	}
 	if !recipe.surface_visible { style.surface.a = 0 }
+	if recipe.outline.width > 0 {
+		role := recipe.outline.role
+		if state.disabled { role = recipe.outline.disabled.? or_else role } else if state.selected { role = recipe.outline.selected.? or_else role }
+		style.outline = {color=style_environment_color(rt, environment, role), width=recipe.outline.width}
+	}
 	treatment := recipe.rest_surface
 	if state.pressed && !state.disabled && recipe.pressed_surface.defined { treatment = recipe.pressed_surface }
 	if treatment.defined {
@@ -954,6 +965,7 @@ style_button_resolve :: proc(
 	if environment.accessibility.increased_contrast {
 		style.text = style_contrast_fallback(style.text, style.surface, 4.5)
 		style.focus = style_contrast_fallback(style.focus, style.surface, 3)
+		style.outline.color = style_contrast_fallback(style.outline.color, style.surface, 3)
 		style.selected_indicator_color = style_contrast_fallback(style.selected_indicator_color, style.surface, 3)
 	}
 	return style
@@ -967,6 +979,14 @@ button_variant_name :: proc(variant: Button_Variant) -> string {
 	case .Quiet: return "quiet"
 	case .Tab: return "tab"
 	case .Danger: return "danger"
+	case .Custom_1: return "custom-1"
+	case .Custom_2: return "custom-2"
+	case .Custom_3: return "custom-3"
+	case .Custom_4: return "custom-4"
+	case .Custom_5: return "custom-5"
+	case .Custom_6: return "custom-6"
+	case .Custom_7: return "custom-7"
+	case .Custom_8: return "custom-8"
 	case .Count: return "invalid"
 	}
 	return "invalid"

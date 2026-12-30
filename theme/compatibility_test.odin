@@ -148,6 +148,10 @@ test_scratchpad_theme_compatibility_fixtures_have_frozen_resolutions :: proc(t: 
 			continue
 		}
 		runtime_signature := theme_test_resolved_theme_signature(runtime_theme, materials)
+		for recipe, slot in runtime_theme.button_recipes.recipes {
+			testing.expect(t, recipe.outline == {} && (slot < int(alicorn.Button_Variant.Custom_1) || !recipe.defined),
+				"a theme file must not gain outlines or application looks")
+		}
 		expected_compiled := THEME_COMPAT_SCRATCHPAD_WARM_COMPILED
 		expected_resolved := THEME_COMPAT_SCRATCHPAD_WARM_RESOLVED
 		if index == 1 {
@@ -241,6 +245,8 @@ theme_test_resolved_theme_signature :: proc(value: alicorn.Style_Theme, material
 		h = theme_hash_u64(h, u64(binding.token))
 	}
 	for recipe, index in value.button_recipes.recipes {
+		// These belong to applications and are not part of the contract.
+		if index >= int(alicorn.Button_Variant.Custom_1) { break }
 		h = theme_hash_u64(h, u64(index+1))
 		h = theme_hash_u64(h, u64(recipe.defined))
 		h = theme_hash_u64(h, u64(recipe.surface_role))

@@ -1,0 +1,28 @@
+tools/validate_point_markers.ps1 -Driver direct3d12, three runs
+# run
+issue_201_backend driver direct3d12 format B8G8R8A8_UNORM gpu_timestamps not exposed by SDL_GPU marker_mapping Gdi
+issue_201_gpu_time markers 0 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 6013 fence_p50_ns 5597 fence_p95_ns 7095
+issue_201_gpu_time markers 128 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 5620 fence_p50_ns 5375 fence_p95_ns 6469
+issue_201_gpu_time markers 512 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 5979 fence_p50_ns 5582 fence_p95_ns 6601
+issue_201_gpu_time markers 1024 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 7546 fence_p50_ns 7246 fence_p95_ns 8491
+issue_201_gpu_time markers 1365 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 7833 fence_p50_ns 7306 fence_p95_ns 9063
+issue_201_gpu_time markers 427 connected_segments 426 width 1280 copies 23040 gpu_busy_mean_ns 5673 fence_p50_ns 5467 fence_p95_ns 6593
+issue_201_gpu_time markers 640 connected_segments 639 width 1920 copies 23040 gpu_busy_mean_ns 6346 fence_p50_ns 6031 fence_p95_ns 6781
+# run
+issue_201_backend driver direct3d12 format B8G8R8A8_UNORM gpu_timestamps not exposed by SDL_GPU marker_mapping Gdi
+issue_201_gpu_time markers 0 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 6157 fence_p50_ns 5475 fence_p95_ns 8111
+issue_201_gpu_time markers 128 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 5551 fence_p50_ns 5155 fence_p95_ns 6390
+issue_201_gpu_time markers 512 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 6091 fence_p50_ns 5624 fence_p95_ns 6735
+issue_201_gpu_time markers 1024 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 7627 fence_p50_ns 7216 fence_p95_ns 8764
+issue_201_gpu_time markers 1365 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 7982 fence_p50_ns 7384 fence_p95_ns 8884
+issue_201_gpu_time markers 427 connected_segments 426 width 1280 copies 23040 gpu_busy_mean_ns 5906 fence_p50_ns 5496 fence_p95_ns 6979
+issue_201_gpu_time markers 640 connected_segments 639 width 1920 copies 23040 gpu_busy_mean_ns 6401 fence_p50_ns 6015 fence_p95_ns 7470
+# run
+issue_201_backend driver direct3d12 format B8G8R8A8_UNORM gpu_timestamps not exposed by SDL_GPU marker_mapping Gdi
+issue_201_gpu_time markers 0 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 5097 fence_p50_ns 4770 fence_p95_ns 6171
+issue_201_gpu_time markers 128 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 5449 fence_p50_ns 4964 fence_p95_ns 6444
+issue_201_gpu_time markers 512 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 6008 fence_p50_ns 5600 fence_p95_ns 7125
+issue_201_gpu_time markers 1024 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 7297 fence_p50_ns 6702 fence_p95_ns 8345
+issue_201_gpu_time markers 1365 connected_segments 0 width 1920 copies 23040 gpu_busy_mean_ns 7886 fence_p50_ns 7357 fence_p95_ns 9065
+issue_201_gpu_time markers 427 connected_segments 426 width 1280 copies 23040 gpu_busy_mean_ns 5901 fence_p50_ns 5451 fence_p95_ns 6920
+issue_201_gpu_time markers 640 connected_segments 639 width 1920 copies 23040 gpu_busy_mean_ns 6402 fence_p50_ns 6006 fence_p95_ns 7305

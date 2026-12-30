@@ -685,6 +685,93 @@ point_marker_validation_marker_cost_sweep :: proc(device: ^sdl3.GPUDevice, forma
 		"rejected", "1366,10000,100000", "retained_payload", "preserved", "status", "PASS")
 }
 
+// point_marker_validation_gpu_time measures how long the GPU itself works on
+// one frame of markers. Many copies of a frame go into one submission, so that
+// starting and finishing it does not count. Two independent figures come out:
+//
+// - gpu_busy: what the graphics scheduler charged this process, per copy.
+// - fence: submit-to-fence time of a large batch less that of a small one, per
+//   extra copy. Its p95 is over the repeats.
+//
+// The case without markers holds the clear and the render pass. Take it off to
+// get what the markers cost.
+point_marker_validation_gpu_time :: proc(device: ^sdl3.GPUDevice, format: sdl3.GPUTextureFormat) {
+	Case :: struct { markers, width: int, lines: bool }
+	SMALL :: 64
+	LARGE :: 512
+	REPEATS :: 40
+	cases := [?]Case{{0, 1920, false}, {128, 1920, false}, {512, 1920, false}, {1024, 1920, false},
+		{1365, 1920, false}, {427, 1280, true}, {640, 1920, true}}
+	for entry in cases {
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, f32(entry.width), POINT_MARKER_VALIDATION_HEIGHT})
+		defer alicorn.destroy_runtime(&rt)
+		surface, ok := point_marker_validation_create_runtime(&rt, entry.width, .Four)
+		if !ok { point_marker_validation_fail("GPU timing fixture failed") }
+		renderers, renderer_ok := native_validation_renderers_make(device, format, &rt)
+		if !renderer_ok { point_marker_validation_fail("GPU timing renderer initialization failed") }
+		defer native_validation_renderers_destroy(&renderers)
+		target := sdl3.CreateGPUTexture(device, sdl3.GPUTextureCreateInfo{
+			type=.D2, format=format, usage={.COLOR_TARGET}, width=sdl3.Uint32(entry.width),
+			height=POINT_MARKER_VALIDATION_HEIGHT, layer_count_or_depth=1, num_levels=1, sample_count=._1,
+		})
+		if target == nil { point_marker_validation_fail("GPU timing target creation failed") }
+		defer sdl3.ReleaseGPUTexture(device, target)
+		markers := make([]alicorn.GPU_Surface_Point_Marker, entry.markers, allocator=context.temp_allocator)
+		spacing := f32(3) if entry.lines else f32(entry.width-2)/f32(max(entry.markers, 1))
+		for &marker, i in markers { marker = {center={1+f32(i)*spacing, 16}, diameter=4, color={1, 1, 1, 1}} }
+		segments: []alicorn.GPU_Surface_Line_Segment
+		if entry.lines { segments = make_dense_marker_segments(entry.markers) }
+		if !alicorn.gpu_surface_update_geometry_with_markers(&rt, surface, segments, nil, markers) {
+			point_marker_validation_fail("GPU timing payload rejected")
+		}
+		// The first frame uploads the mesh. The batches only draw it.
+		width := sdl3.Uint32(entry.width)
+		if _, _, drawn := native_validation_frame(&rt, &renderers, device, target, width, POINT_MARKER_VALIDATION_HEIGHT, 1); !drawn {
+			point_marker_validation_fail("GPU timing upload frame failed")
+		}
+		view, view_ok := alicorn.paint_display_list(&rt)
+		if !view_ok { point_marker_validation_fail("GPU timing display list failed") }
+		sizes := [2]int{SMALL, LARGE}
+		fence_ns: [2][REPEATS]i64
+		counter_start: i64
+		counted: bool
+		for round in -5..<REPEATS {
+			if round == 0 { counter_start, counted = process_gpu_time_ns() }
+			for size, at in sizes {
+				command := sdl3.AcquireGPUCommandBuffer(device)
+				if command == nil { point_marker_validation_fail("GPU timing command buffer failed") }
+				for _ in 0..<size {
+					clear := make_color_target(target, sdl3.FColor{0, 0, 0, 0}, false)
+					sdl3.EndGPURenderPass(sdl3.BeginGPURenderPass(command, &clear, 1, nil))
+					if !draw_display_list(command, target, width, POINT_MARKER_VALIDATION_HEIGHT,
+						&renderers.text, &renderers.geometry, &renderers.solid, view.commands, 1, 1, clear_background=false) {
+						point_marker_validation_fail("GPU timing frame failed")
+					}
+				}
+				started := time.tick_now()
+				fence := sdl3.SubmitGPUCommandBufferAndAcquireFence(command)
+				if fence == nil { point_marker_validation_fail("GPU timing submission failed") }
+				fences := [1]^sdl3.GPUFence{fence}
+				if !sdl3.WaitForGPUFences(device, true, &fences[0], 1) { point_marker_validation_fail("GPU timing fence failed") }
+				if round >= 0 { fence_ns[at][round] = time.duration_nanoseconds(time.tick_since(started)) }
+				sdl3.ReleaseGPUFence(device, fence)
+				native_text_commit_submission(&renderers.text)
+				native_surface_commit_submission(&renderers.geometry)
+				native_solid_commit_submission(&renderers.solid)
+			}
+		}
+		counter_end, still_counted := process_gpu_time_ns()
+		slopes: [REPEATS]i64
+		for &slope, i in slopes { slope = (fence_ns[1][i]-fence_ns[0][i])/(LARGE-SMALL) }
+		busy := i64(-1)
+		if counted && still_counted { busy = (counter_end-counter_start)/(REPEATS*(SMALL+LARGE)) }
+		fmt.println("issue_201_gpu_time", "markers", entry.markers, "connected_segments", len(segments), "width", entry.width,
+			"copies", REPEATS*(SMALL+LARGE), "gpu_busy_mean_ns", busy,
+			"fence_p50_ns", point_marker_validation_percentile(slopes[:], 0.50),
+			"fence_p95_ns", point_marker_validation_percentile(slopes[:], 0.95))
+	}
+}
+
 RunPointMarkerValidation :: proc() {
 	driver: cstring = nil
 	when ODIN_OS == .Darwin { driver = "metal" }
@@ -756,4 +843,5 @@ RunPointMarkerValidation :: proc() {
 	fmt.println("issue_201_validation", "status", "PASS", "readback", "analytic 3x3/4x4 ellipse coverage",
 		"native_wx_bitmap_reference", "compared" if wx_dir != "" else "not supplied")
 	point_marker_validation_marker_cost_sweep(device, format)
+	point_marker_validation_gpu_time(device, format)
 }
