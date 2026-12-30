@@ -356,7 +356,7 @@ function Get-AlicornWgpuNativeProvenance {
         patches = $patches
         binary = $Resolution.BinaryRelative.Replace('\', '/')
         binarySha256 = $Resolution.BinarySha256
-        archive = [ordered]@{ url = $Resolution.Url; sha256 = $Resolution.ArchiveSha256 }
+        archive = [ordered]@{ url = $Resolution.ArchiveUrl; sha256 = $Resolution.ArchiveSha256 }
         licenses = @($Resolution.Licenses)
     }
 }
