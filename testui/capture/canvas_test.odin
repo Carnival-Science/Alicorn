@@ -91,18 +91,16 @@ test_exit_survives_a_recreated_device :: proc(t: ^testing.T) {
 	h, status := testui.open(&app, alicorn.Program(Leaving){render=draw_leaving}, width=200, height=120)
 	defer testui.close(&h)
 	if !testing.expect_value(t, status, testui.Status.Ok) { return }
-	use()
-	defer capture.set_renderer(nil)
 	_ = testui.advance_time(&h, 16*time.Millisecond)
 	app.shown = false
 	alicorn.invalidate_root(h.runtime, "leave")
 	_ = testui.advance_time(&h, 48*time.Millisecond)
 	if !testing.expect(t, alicorn.motion_exit_stats(h.runtime).active == 1, "the card is on its way out") { return }
-	a, problem := capture.draw(&h)
-	defer capture.image_destroy(&a)
+	a, problem := draw(&h)
+	defer image_destroy(&a)
 	if !testing.expect(t, problem == "", problem) { return }
-	b, again := capture.draw(&h) // a new device
-	defer capture.image_destroy(&b)
+	b, again := draw(&h) // a new device
+	defer image_destroy(&b)
 	if !testing.expect(t, again == "", again) { return }
 	testing.expect(t, string(a.pixels) == string(b.pixels))
 	at := (70*a.width+110)*4
