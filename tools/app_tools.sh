@@ -166,6 +166,11 @@ EOF
 		return 1
 	fi
 	ALICORN_APP_COLLECTION_ARGS=("-collection:alicorn=$ALICORN_APP_ROOT")
+	if [ "$ALICORN_APP_WEBGPU" = 1 ]; then
+		local alicorn_wgpu_odin_root
+		alicorn_wgpu_odin_root=$("$ALICORN_APP_ODIN" root) || return $?
+		alicorn_wgpu_native_resolve "${alicorn_wgpu_odin_root%/}" >/dev/null || return $?
+	fi
 	if [ "$ALICORN_APP_RELEASE" -eq 1 ]; then
 		local has_optimization_argument=0 argument
 		for argument in "${ALICORN_APP_ODIN_ARGS[@]}"; do

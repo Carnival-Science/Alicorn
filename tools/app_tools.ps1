@@ -109,16 +109,11 @@ function Test-AlicornWgpuShared {
 
 function Assert-AlicornWgpuRuntime {
     param([Parameter(Mandatory)][string]$Odin)
-    $Wgpu = Join-Path (Get-AlicornOdinRoot -Odin $Odin) 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
-    if (-not (Test-Path -LiteralPath $Wgpu -PathType Leaf) -or (Get-Item -LiteralPath $Wgpu).Length -lt 100000) {
-        throw "Shared wgpu-native DLL not found at '$Wgpu'. Install Odin's pinned WebGPU runtime used by PR #282."
+    $Resolution = Resolve-AlicornWgpuNative -Odin $Odin
+    if (-not (Test-Path -LiteralPath $Resolution.BinaryPath -PathType Leaf) -or (Get-Item -LiteralPath $Resolution.BinaryPath).Length -lt 100000) {
+        throw "Shared wgpu-native DLL not resolved from the pinned manifest at '$($Resolution.BinaryPath)'."
     }
-    $ExpectedSha256 = '5E26249C40DCDAC43F5ADCA3195FCF40E4EC6C67472B38510165F411FCC198E7'
-    $ActualSha256 = (Get-FileHash -LiteralPath $Wgpu -Algorithm SHA256).Hash
-    if ($ActualSha256 -ine $ExpectedSha256) {
-        throw "Odin's wgpu-native DLL does not match the v29.0.1.1 artifact coordinated with PR #282. Expected $ExpectedSha256; got $ActualSha256."
-    }
-    return $Wgpu
+    return $Resolution.BinaryPath
 }
 
 function Stage-AlicornWgpuRuntime {
@@ -126,7 +121,8 @@ function Stage-AlicornWgpuRuntime {
         [Parameter(Mandatory)][string]$Odin,
         [Parameter(Mandatory)][string]$Executable
     )
-    $Wgpu = Assert-AlicornWgpuRuntime -Odin $Odin
+    $Resolution = Resolve-AlicornWgpuNative -Odin $Odin
+    $Wgpu = $Resolution.BinaryPath
     $ExecutableDirectory = Split-Path -Parent $Executable
     New-Item -ItemType Directory -Force -Path $ExecutableDirectory | Out-Null
     Copy-Item -LiteralPath $Wgpu -Destination (Join-Path $ExecutableDirectory 'wgpu_native.dll') -Force

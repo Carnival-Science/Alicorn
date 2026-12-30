@@ -143,6 +143,7 @@ def main() -> int:
     rows = []
     missing = []
     fallback_crates = []
+    license_texts = []
     spdx_dir = Path(args.spdx_dir)
     total_files = 0
     for package_id in sorted(
@@ -155,18 +156,33 @@ def main() -> int:
             # The root crate's license texts are copied to licenses/ by the
             # build scripts, matching upstream's LICENSE.APACHE/LICENSE.MIT.
             files = ["LICENSE-APACHE.txt", "LICENSE-MIT.txt"]
-            destination = out
+            copy_destination = out
+            file_directory = out
         else:
-            destination = crates_dir
-            files = copy_license_files(package, destination)
+            copy_destination = crates_dir
+            file_directory = crates_dir / f"{package['name']}-{package['version']}"
+            files = copy_license_files(package, copy_destination)
             if not files:
-                fallback = copy_spdx_fallbacks(package, destination, spdx_dir)
+                fallback = copy_spdx_fallbacks(package, copy_destination, spdx_dir)
                 if fallback:
                     fallback_crates.append((package["name"], package["version"], license_id))
                     files = [f"{name} (canonical SPDX text)" for name in fallback]
                 else:
                     missing.append((package["name"], package["version"], license_id))
             total_files += len(files)
+        for display_name in files:
+            actual_name = display_name.removesuffix(" (canonical SPDX text)")
+            source = file_directory / actual_name
+            if source.is_file():
+                license_texts.append(
+                    (
+                        package["name"],
+                        package["version"],
+                        license_id,
+                        actual_name,
+                        source.read_text(encoding="utf-8", errors="replace"),
+                    )
+                )
         display = (
             "; ".join(f"crates/{package['name']}-{package['version']}/{name}" for name in files)
             if not is_root
@@ -234,6 +250,26 @@ def main() -> int:
         ]
         for name, version, license_id in missing:
             lines.append(f"- `{name}` {version}: {license_id}")
+    lines += [
+        "",
+        "## Complete license texts",
+        "",
+        "Every license text listed above is reproduced below, so this file is a",
+        "self-contained notice bundle for the distributed binary. The same texts are",
+        "also kept under `licenses/crates/<name>-<version>/` beside it.",
+        "",
+    ]
+    for name, version, license_id, filename, text in license_texts:
+        lines += [
+            f"### {name} {version} - {filename}",
+            "",
+            f"SPDX: {license_id}",
+            "",
+            "````text",
+            text.rstrip("\n"),
+            "````",
+            "",
+        ]
     lines.append("")
     (out / "THIRD-PARTY-NOTICES.md").write_text("\n".join(lines), encoding="utf-8")
 

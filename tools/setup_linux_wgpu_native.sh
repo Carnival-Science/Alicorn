@@ -21,36 +21,16 @@ if [ ! -f "$odin_root/vendor/wgpu/wgpu.odin" ]; then
 	exit 1
 fi
 
-release=v29.0.1.1
-archive=wgpu-linux-x86_64-release.zip
-sha=95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a
-url="https://github.com/gfx-rs/wgpu-native/releases/download/$release/$archive"
-stage=$(mktemp -d "${TMPDIR:-/tmp}/alicorn-wgpu-native.XXXXXX")
-trap 'rm -rf "$stage"' 0
-trap 'exit 1' 1 2 15
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+REPO_ROOT=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd -P)
+. "$SCRIPT_DIR/common.sh"
 
-echo "Downloading pinned wgpu-native $release for Linux x86_64"
-curl --fail --location --silent --show-error --retry 3 "$url" -o "$stage/$archive"
-actual_sha=$(sha256sum "$stage/$archive" | awk '{print $1}')
-if [ "$actual_sha" != "$sha" ]; then
-	echo "wgpu-native archive SHA-256 mismatch. Expected $sha; got $actual_sha." >&2
+# Deterministic resolution from dependencies/wgpu-native-dist.json. Official
+# upstream releases win when the manifest capability gate says they contain the
+# required fixes; otherwise the pinned Alicorn overlay is verified and staged.
+destination=$(alicorn_wgpu_native_resolve "$odin_root" linux-x86_64-gnu)
+if [ ! -f "$destination/lib/libwgpu_native.a" ] && [ ! -f "$destination/lib/libwgpu_native.so" ]; then
+	echo 'Could not install libwgpu_native.so into Odin vendor:wgpu.' >&2
 	exit 1
 fi
-echo "Verified SHA-256: $sha"
-
-mkdir "$stage/extracted"
-unzip -q "$stage/$archive" -d "$stage/extracted"
-library=$(find "$stage/extracted" -type f -name libwgpu_native.a -print -quit)
-if [ -z "$library" ]; then
-	echo 'Pinned wgpu-native archive is missing libwgpu_native.a.' >&2
-	exit 1
-fi
-package=$(dirname -- "$(dirname -- "$library")")
-destination="$odin_root/vendor/wgpu/lib/wgpu-linux-x86_64-release"
-mkdir -p "$destination"
-cp -R "$package/." "$destination/"
-if [ ! -f "$destination/lib/libwgpu_native.a" ]; then
-	echo 'Could not install libwgpu_native.a into Odin vendor:wgpu.' >&2
-	exit 1
-fi
-echo "Installed verified wgpu-native $release at $destination"
+echo "Installed verified wgpu-native at $destination"

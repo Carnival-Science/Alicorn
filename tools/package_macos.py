@@ -441,15 +441,19 @@ def accesskit_source_provenance(alicorn_root: pathlib.Path) -> dict[str, object]
 def wgpu_notice_inputs(args: argparse.Namespace, required: bool) -> dict[str, pathlib.Path]:
     apache = getattr(args, "wgpu_license_apache", None)
     mit = getattr(args, "wgpu_license_mit", None)
+    third_party = getattr(args, "wgpu_third_party_notices", None)
+    notices_json = getattr(args, "wgpu_notices_json", None)
     if (apache is None) != (mit is None):
         raise ValueError("wgpu-native distribution requires both Apache and MIT license files")
     if required and apache is None:
         raise ValueError("WebGPU packaging requires the pinned wgpu-native Apache and MIT licenses")
-    if not required and apache is not None:
+    if not required and any(item is not None for item in (apache, mit, third_party, notices_json)):
         raise ValueError("wgpu-native license inputs require a WebGPU package")
     inputs = {
         "wgpu-native-LICENSE-APACHE.txt": apache,
         "wgpu-native-LICENSE-MIT.txt": mit,
+        "wgpu-native-THIRD-PARTY-NOTICES.md": third_party,
+        "wgpu-native-notices.json": notices_json,
     }
     return {name: source.resolve(strict=True) for name, source in inputs.items() if source is not None}
 
@@ -473,6 +477,8 @@ def apply_build_config(args: argparse.Namespace, config: dict[str, object]) -> l
         "odin-accesskit-LICENSE.txt": "accesskit_binding_license",
         "wgpu-native-LICENSE-APACHE.txt": "wgpu_license_apache",
         "wgpu-native-LICENSE-MIT.txt": "wgpu_license_mit",
+        "wgpu-native-THIRD-PARTY-NOTICES.md": "wgpu_third_party_notices",
+        "wgpu-native-notices.json": "wgpu_notices_json",
     }
     remaining = []
     for option, entry in [
@@ -488,6 +494,23 @@ def apply_build_config(args: argparse.Namespace, config: dict[str, object]) -> l
         # package() always copies the icon notice itself.
         elif entry["name"] != "Reicon-LICENSE.txt":
             remaining.append(entry)
+    provenance = config.get("wgpuNative")
+    if isinstance(provenance, dict):
+        for attribute, field in (
+            ("wgpu_supplier", "supplier"),
+            ("wgpu_variant", "variant"),
+            ("wgpu_release", "release"),
+            ("wgpu_source_revision", "sourceRevision"),
+            ("wgpu_binary_sha256", "binarySha256"),
+        ):
+            if getattr(args, attribute, None) is None and provenance.get(field) is not None:
+                setattr(args, attribute, provenance[field])
+        if getattr(args, "wgpu_patch", None) is None and isinstance(provenance.get("patches"), list):
+            setattr(args, "wgpu_patch", [
+                f"{patch['file']}={patch['sha256']}"
+                for patch in provenance["patches"]
+                if isinstance(patch, dict) and patch.get("file") and patch.get("sha256")
+            ])
     return remaining
 
 
@@ -686,15 +709,29 @@ def package(args: argparse.Namespace) -> None:
     if wgpu_runtime_source is not None and "@rpath/libwgpu_native.dylib" not in bundled_dependencies:
         raise RuntimeError("WebGPU package does not resolve its bundled libwgpu_native.dylib")
 
+    parsed_patches = []
+    for raw_patch in (getattr(args, "wgpu_patch", None) or []):
+        name, _, digest = str(raw_patch).partition("=")
+        if not name or not digest:
+            raise ValueError(f"wgpu patch pin must use file=sha256 form: {raw_patch!r}")
+        parsed_patches.append({"file": name, "sha256": digest.lower()})
+    wgpu_provenance = {
+        "supplier": getattr(args, "wgpu_supplier", None) or "official",
+        "variant": getattr(args, "wgpu_variant", None) or "official",
+        "release": getattr(args, "wgpu_release", None),
+        "sourceRevision": getattr(args, "wgpu_source_revision", None) or WGPU_NATIVE_SOURCE_REVISION,
+        "patches": parsed_patches,
+    }
     wgpu_runtime_manifest: dict[str, object] = {}
     if wgpu_runtime_source is not None:
         bundled_wgpu = frameworks / "libwgpu_native.dylib"
         wgpu_runtime_manifest["wgpuNative"] = {
             "version": WGPU_NATIVE_VERSION,
-            "sourceRevision": WGPU_NATIVE_SOURCE_REVISION,
+            **wgpu_provenance,
             "linkage": "shared",
             "path": str(bundled_wgpu.relative_to(app)),
             "sha256": sha256(bundled_wgpu),
+            "binarySha256": getattr(args, "wgpu_binary_sha256", None) or sha256(bundled_wgpu),
             "licenses": [
                 {"path": f"Contents/Resources/{name}", "sha256": sha256(resources / name)}
                 for name in wgpu_notices
@@ -703,10 +740,11 @@ def package(args: argparse.Namespace) -> None:
     elif wgpu_static_library_source is not None:
         wgpu_runtime_manifest["wgpuNative"] = {
             "version": WGPU_NATIVE_VERSION,
-            "sourceRevision": WGPU_NATIVE_SOURCE_REVISION,
+            **wgpu_provenance,
             "linkage": "static",
             "library": wgpu_static_library_source.name,
             "sha256": sha256(wgpu_static_library_source),
+            "binarySha256": getattr(args, "wgpu_binary_sha256", None) or sha256(wgpu_static_library_source),
             "licenses": [
                 {"path": f"Contents/Resources/{name}", "sha256": sha256(resources / name)}
                 for name in wgpu_notices
@@ -850,6 +888,14 @@ def main() -> None:
     parser.add_argument("--wgpu-static-library", type=pathlib.Path)
     parser.add_argument("--wgpu-license-apache", type=pathlib.Path)
     parser.add_argument("--wgpu-license-mit", type=pathlib.Path)
+    parser.add_argument("--wgpu-third-party-notices", type=pathlib.Path)
+    parser.add_argument("--wgpu-notices-json", type=pathlib.Path)
+    parser.add_argument("--wgpu-supplier")
+    parser.add_argument("--wgpu-variant")
+    parser.add_argument("--wgpu-release")
+    parser.add_argument("--wgpu-source-revision")
+    parser.add_argument("--wgpu-patch", action="append")
+    parser.add_argument("--wgpu-binary-sha256")
     parser.add_argument(
         "--smoke-validation",
         choices=("sdl-first-frame", "webgpu-first-present"),

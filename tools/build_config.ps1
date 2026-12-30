@@ -64,8 +64,12 @@ function Get-AlicornBuildConfig {
 
     $SDL3 = Assert-AlicornSdlRuntime -Odin $Odin
     $RuntimeFiles = @(New-AlicornRuntimeFile 'SDL3' 'SDL3.dll' $SDL3)
+    $WgpuResolution = $null
+    $WgpuProvenance = $null
     if ($WgpuShared) {
-        $RuntimeFiles += New-AlicornRuntimeFile 'wgpu-native' 'wgpu_native.dll' (Assert-AlicornWgpuRuntime -Odin $Odin)
+        $WgpuResolution = Resolve-AlicornWgpuNative -Odin $Odin
+        $WgpuProvenance = Get-AlicornWgpuNativeProvenance -Resolution $WgpuResolution
+        $RuntimeFiles += New-AlicornRuntimeFile 'wgpu-native' 'wgpu_native.dll' $WgpuResolution.BinaryPath
         $VCRuntime = Find-AlicornVCRuntime
         if (-not $VCRuntime) {
             [Console]::Error.WriteLine("warning: the redistributable vcruntime140.dll was not found; install Visual Studio's C++ build tools before you ship the application.")
@@ -90,13 +94,34 @@ function Get-AlicornBuildConfig {
         }
         $Licenses += [ordered]@{ component = $Component; name = $Name; source = $Source }
     }
+    if ($WgpuResolution) {
+        foreach ($RelativeLicense in @($WgpuResolution.Licenses)) {
+            $NoticePath = Join-Path $WgpuResolution.PackageRoot ($RelativeLicense.Replace('/', '\'))
+            $NoticeSource = $null
+            if (Test-Path -LiteralPath $NoticePath -PathType Leaf) { $NoticeSource = (Resolve-Path -LiteralPath $NoticePath).Path }
+            else { [Console]::Error.WriteLine("warning: the wgpu-native notice was not found at $NoticePath; find it before you ship the application.") }
+            $Licenses += [ordered]@{
+                component = 'wgpu-native'
+                name = (Get-AlicornWgpuNoticeName -RelativeLicensePath $RelativeLicense)
+                source = $NoticeSource
+            }
+        }
+    }
 
     $SDLVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($SDL3)
     $Dependencies = @(
         [ordered]@{ name = 'SDL3'; version = ('{0}.{1}.{2}' -f $SDLVersion.ProductMajorPart, $SDLVersion.ProductMinorPart, $SDLVersion.ProductBuildPart); linkage = 'shared' }
         [ordered]@{ name = 'AccessKit'; version = ((Split-Path -Leaf $AccessKit.Root) -replace '^accesskit-c-', ''); linkage = 'static' }
     )
-    if ($WgpuShared) { $Dependencies += [ordered]@{ name = 'wgpu-native'; version = $AlicornWgpuNativeVersion; linkage = 'shared' } }
+    if ($WgpuShared) {
+        $Dependencies += [ordered]@{
+            name = 'wgpu-native'
+            version = $AlicornWgpuNativeVersion
+            linkage = 'shared'
+            supplier = $WgpuResolution.Supplier
+            sourceRevision = $WgpuResolution.SourceRevision
+        }
+    }
 
     return [ordered]@{
         schemaVersion = 1
@@ -116,5 +141,6 @@ function Get-AlicornBuildConfig {
         runtimeFiles = @($RuntimeFiles)
         licenses = @($Licenses)
         dependencies = @($Dependencies)
+        wgpuNative = $WgpuProvenance
     }
 }

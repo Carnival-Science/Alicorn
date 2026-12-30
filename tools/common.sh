@@ -150,10 +150,15 @@ alicorn_with_odin_arguments() {
 		esac
 		set -- "$@" "$alicorn_argument"
 	done
+	alicorn_requested_wgpu_shared=$alicorn_has_wgpu_shared
 	alicorn_os=$(uname -s)
 	if [ "$alicorn_os" = Linux ] || { [ "$alicorn_os" = Darwin ] && [ -z "${ALICORN_DARWIN_STATIC_WGPU:-}" ]; }; then
 		if [ "$alicorn_has_wgpu_shared" -eq 0 ]; then
 			set -- "$@" -define:WGPU_SHARED=true
+		fi
+		if [ "$alicorn_requested_wgpu_shared" -eq 1 ] || [ "${ALICORN_APP_WEBGPU:-0}" = 1 ]; then
+			alicorn_wgpu_odin_root=$("$alicorn_odin_executable" root) || return $?
+			alicorn_wgpu_native_resolve "${alicorn_wgpu_odin_root%/}" >/dev/null || return $?
 		fi
 		alicorn_wgpu_shared_flags=$(alicorn_shared_wgpu_flags "$alicorn_odin_executable") || return $?
 		alicorn_linker_flags="$alicorn_linker_flags${alicorn_wgpu_shared_flags:+ $alicorn_wgpu_shared_flags}"
@@ -200,4 +205,5 @@ else
 	_alicorn_common_tools_dir=$(CDPATH='' cd -- "$(dirname -- "${BASH_SOURCE:-$0}")" && pwd -P)
 fi
 . "$_alicorn_common_tools_dir/accesskit.sh"
+. "$_alicorn_common_tools_dir/wgpu_native.sh"
 unset _alicorn_common_tools_dir

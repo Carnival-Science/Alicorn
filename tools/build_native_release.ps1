@@ -21,27 +21,25 @@ $AppPackage = Join-Path $RepoRoot ([string]$App.odinPackage)
 $OutRoot = Join-Path $RepoRoot 'out\native-package'
 New-Item -ItemType Directory -Force -Path $OutRoot | Out-Null
 $WgpuRuntime = $null
+$WgpuResolution = $null
 $AccessKitRuntime = $null
 $AccessKitBuildArguments = $null
 if ($WebGPU) {
-    $WgpuLibraryDirectory = Join-Path (Split-Path -Parent $Odin) 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib'
+    $WgpuResolution = Resolve-AlicornWgpuNative -Odin $Odin
+    $WgpuLibraryDirectory = Split-Path -Parent $WgpuResolution.BinaryPath
     if ($WgpuLinkage -eq 'Shared') {
-        $WgpuRuntime = Join-Path $WgpuLibraryDirectory 'wgpu_native.dll'
-        if (-not (Test-Path -LiteralPath $WgpuRuntime -PathType Leaf) -or (Get-Item -LiteralPath $WgpuRuntime).Length -lt 100000) {
-            throw "Shared wgpu-native DLL not found at '$WgpuRuntime'. Install the pinned Windows x86-64 WebGPU runtime with Odin."
-        }
-        $ExpectedWgpuSha256 = '5E26249C40DCDAC43F5ADCA3195FCF40E4EC6C67472B38510165F411FCC198E7'
+        $WgpuRuntime = $WgpuResolution.BinaryPath
         $WgpuArtifact = $WgpuRuntime
     } else {
         $WgpuArtifact = Join-Path $WgpuLibraryDirectory 'wgpu_native.lib'
         if (-not (Test-Path -LiteralPath $WgpuArtifact -PathType Leaf) -or (Get-Item -LiteralPath $WgpuArtifact).Length -lt 1000000) {
             throw "Static wgpu-native library not found at '$WgpuArtifact'. Install the pinned Windows x86-64 WebGPU runtime with Odin."
         }
-        $ExpectedWgpuSha256 = 'C47ED51546823C02C6D33E24A58E62E0535442CA1897A17D2305B2E55DF35729'
-    }
-    $ActualWgpuSha256 = (Get-FileHash -LiteralPath $WgpuArtifact -Algorithm SHA256).Hash
-    if ($ActualWgpuSha256 -ine $ExpectedWgpuSha256) {
-        throw "The Odin wgpu-native $WgpuLinkage artifact does not match the pinned v29.0.1.1 artifact. Expected $ExpectedWgpuSha256; got $ActualWgpuSha256."
+        $ExpectedStaticSha256 = 'C47ED51546823C02C6D33E24A58E62E0535442CA1897A17D2305B2E55DF35729'
+        $ActualStaticSha256 = (Get-FileHash -LiteralPath $WgpuArtifact -Algorithm SHA256).Hash
+        if ($ActualStaticSha256 -ine $ExpectedStaticSha256) {
+            throw "The Odin wgpu-native static artifact does not match the pinned official v29.0.1.1 library. Expected $ExpectedStaticSha256; got $ActualStaticSha256."
+        }
     }
     if ($WgpuLinkage -eq 'Static' -and $AccessKitLinkage -eq 'Static') {
         throw 'Static wgpu-native and static AccessKit both define Rust runtime symbols. Use -AccessKitLinkage Shared for a static WebGPU package.'
@@ -126,11 +124,20 @@ try {
             AccessKitBindingLicense = $AccessKitBindingLicense
         }
         if ($WebGPU) {
-            $WgpuLicenseRoot = Join-Path $RepoRoot 'dependencies\licenses\wgpu-native-v29.0.1.1'
+            $WgpuNotices = Join-Path $WgpuResolution.PackageRoot 'licenses'
             $PackageArgs['WgpuLinkage'] = $WgpuLinkage
             $PackageArgs['WgpuArtifact'] = $WgpuArtifact
-            $PackageArgs['WgpuLicenseApache'] = Join-Path $WgpuLicenseRoot 'LICENSE-APACHE.txt'
-            $PackageArgs['WgpuLicenseMIT'] = Join-Path $WgpuLicenseRoot 'LICENSE-MIT.txt'
+            $PackageArgs['WgpuLicenseApache'] = Join-Path $WgpuNotices 'LICENSE-APACHE.txt'
+            $PackageArgs['WgpuLicenseMIT'] = Join-Path $WgpuNotices 'LICENSE-MIT.txt'
+            if (Test-Path -LiteralPath (Join-Path $WgpuNotices 'THIRD-PARTY-NOTICES.md') -PathType Leaf) {
+                $PackageArgs['WgpuNoticesDirectory'] = $WgpuNotices
+            }
+            $PackageArgs['WgpuSupplier'] = $WgpuResolution.Supplier
+            $PackageArgs['WgpuVariant'] = $WgpuResolution.Variant
+            $PackageArgs['WgpuRelease'] = $WgpuResolution.Release
+            $PackageArgs['WgpuSourceRevision'] = $WgpuResolution.SourceRevision
+            $PackageArgs['WgpuPatches'] = @($WgpuResolution.Patches)
+            $PackageArgs['WgpuBinarySha256'] = $WgpuResolution.BinarySha256
         }
         if ($SDLRuntime) { $PackageArgs['SDLRuntime'] = $SDLRuntime }
         $PrivateLibraryPaths = @($WgpuRuntime, $AccessKitRuntime) | Where-Object { $_ }

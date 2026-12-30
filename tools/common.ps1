@@ -198,6 +198,371 @@ function Get-AlicornAccessKitBinding {
     } finally { $lock.Dispose() }
 }
 
+function Get-AlicornWgpuNativePlatform {
+    param([string]$Platform)
+    if ($Platform) {
+        if ($Platform -in @('windows-x86_64', 'linux-x86_64-gnu', 'macos-aarch64')) { return $Platform }
+        throw "Unsupported wgpu-native platform key '$Platform'. Expected windows-x86_64, linux-x86_64-gnu or macos-aarch64."
+    }
+    if ($env:OS -eq 'Windows_NT') { return 'windows-x86_64' }
+    throw 'The PowerShell wgpu-native bootstrap supports Windows x86_64; use tools/wgpu_native.sh on macOS and Linux.'
+}
+
+function Get-AlicornWgpuNativeManifestPath {
+    $override = $env:ALICORN_WGPU_NATIVE_MANIFEST
+    if (-not [string]::IsNullOrWhiteSpace($override)) {
+        if (-not [IO.Path]::IsPathRooted($override)) {
+            throw "ALICORN_WGPU_NATIVE_MANIFEST must be an absolute path: '$override'."
+        }
+        if (-not (Test-Path -LiteralPath $override -PathType Leaf)) {
+            throw "ALICORN_WGPU_NATIVE_MANIFEST does not exist: '$override'."
+        }
+        return (Resolve-Path -LiteralPath $override).Path
+    }
+    $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+    $manifest = Join-Path $repoRoot 'dependencies\wgpu-native-dist.json'
+    if (-not (Test-Path -LiteralPath $manifest -PathType Leaf)) { throw "wgpu-native distribution manifest is missing: '$manifest'." }
+    return $manifest
+}
+
+function Assert-AlicornWgpuPin {
+    param([string]$Value, [string]$Label)
+    if ($Value -cnotmatch '^[0-9a-fA-F]{64}$') { throw "$Label must be a 64-digit SHA-256 pin; got '$Value'." }
+    if ($Value -cnotmatch '^[0-9a-f]{64}$') {
+        # The manifest pins lowercase hashes; reject uppercase edits rather than
+        # silently accepting a different pin representation.
+        if ($Value -cne $Value.ToLowerInvariant()) { throw "$Label must use lowercase hexadecimal in dependencies/wgpu-native-dist.json." }
+    }
+    return $Value.ToLowerInvariant()
+}
+
+function Test-AlicornWgpuCapabilities {
+    param($Capabilities, [string[]]$Required)
+    foreach ($Capability in @($Required)) {
+        $Property = $null
+        if ($null -ne $Capabilities) { $Property = $Capabilities.PSObject.Properties[$Capability] }
+        if ($null -eq $Property -or $Property.Value -ne $true) { return $false }
+    }
+    return $true
+}
+
+# Deterministic supplier selection from the checked-in pin manifest. No GitHub
+# API or release listing is consulted: the manifest alone names the supplier,
+# version, URL and hashes.
+function Get-AlicornWgpuNativeSelection {
+    param(
+        [string]$Platform,
+        [string]$ManifestPath
+    )
+    if (-not $Platform) { $Platform = Get-AlicornWgpuNativePlatform }
+    if (-not $ManifestPath) { $ManifestPath = Get-AlicornWgpuNativeManifestPath }
+    $manifest = Get-Content -LiteralPath $ManifestPath -Raw | ConvertFrom-Json
+    if ($manifest.schemaVersion -ne 1) { throw "Unsupported wgpu-native manifest schemaVersion '$($manifest.schemaVersion)'." }
+    if ($manifest.resolution.preference -ne 'official-when-capable') {
+        throw "Unsupported wgpu-native resolution preference '$($manifest.resolution.preference)'."
+    }
+    $required = @($manifest.resolution.requiredCapabilities)
+    if ($required.Count -eq 0) { throw 'wgpu-native manifest lists no requiredCapabilities.' }
+    $officialCapable = Test-AlicornWgpuCapabilities -Capabilities $manifest.official.capabilities -Required $required
+    $supplier = $null
+    $variant = 'official'
+    $entry = $null
+    if ($officialCapable) {
+        $supplier = 'official'
+        $entry = $manifest.official.platforms.PSObject.Properties[$Platform]
+        if ($null -eq $entry) { throw "Official wgpu-native release is marked capable but pins no $Platform asset." }
+        $entry = $entry.Value
+    } else {
+        $supplier = 'alicorn-overlay'
+        $variant = [string]$manifest.resolution.preferredVariant
+        if ([string]::IsNullOrWhiteSpace($variant)) { throw 'wgpu-native manifest does not name a preferredVariant.' }
+        $variantProperty = $manifest.variants.PSObject.Properties[$variant]
+        if ($null -eq $variantProperty) { throw "wgpu-native manifest has no variant '$variant'." }
+        $variantEntry = $variantProperty.Value
+        if (-not (Test-AlicornWgpuCapabilities -Capabilities $variantEntry.capabilities -Required $required)) {
+            throw "wgpu-native variant '$variant' does not provide the required capabilities: $($required -join ', ')."
+        }
+        $platformProperty = $variantEntry.platforms.PSObject.Properties[$Platform]
+        if ($null -eq $platformProperty) { throw "wgpu-native variant '$variant' has no platform '$Platform'." }
+        $entry = $platformProperty.Value
+        if ($entry.status -ne 'published' -or [string]::IsNullOrWhiteSpace([string]$entry.archiveSha256) -or [string]::IsNullOrWhiteSpace([string]$entry.binarySha256)) {
+            throw "wgpu-native overlay variant '$variant' for $Platform is pending independent verification in ${ManifestPath}. A published release asset and pinned SHA-256 pins are required; no dynamic upstream lookup is permitted."
+        }
+    }
+    if ($entry.status -ne 'published') { throw "Selected wgpu-native platform '$Platform' is not published in ${ManifestPath}." }
+    $archiveSha = Assert-AlicornWgpuPin -Value ([string]$entry.archiveSha256) -Label 'archiveSha256'
+    $binarySha = Assert-AlicornWgpuPin -Value ([string]$entry.binarySha256) -Label 'binarySha256'
+    if ([string]::IsNullOrWhiteSpace([string]$entry.url)) { throw "Selected wgpu-native platform '$Platform' has no archive URL." }
+    if ([string]::IsNullOrWhiteSpace([string]$entry.binary)) { throw "Selected wgpu-native platform '$Platform' has no binary path." }
+    $patches = @()
+    foreach ($patch in @($entry.patches)) {
+        if ($null -eq $patch) { continue }
+        $patches += [pscustomobject]@{ file = [string]$patch.file; sha256 = Assert-AlicornWgpuPin -Value ([string]$patch.sha256) -Label "patch $($patch.file)" }
+    }
+    $licenses = @()
+    foreach ($license in @($entry.licenses)) { if ($license) { $licenses += [string]$license } }
+    return [pscustomobject]@{
+        Supplier = $supplier
+        Variant = $variant
+        Release = $(if ($supplier -eq 'official') { [string]$manifest.official.tag } else { [string]$manifest.release })
+        UpstreamTag = [string]$manifest.upstream.tag
+        SourceRevision = [string]$entry.sourceRevision
+        Url = [string]$entry.url
+        ArchiveSha256 = $archiveSha
+        BinaryRelative = ([string]$entry.binary).Replace('/' , '\')
+        BinarySha256 = $binarySha
+        Patches = $patches
+        Licenses = $licenses
+        Toolchain = $entry.toolchain
+        ManifestPath = $ManifestPath
+        Platform = $Platform
+        OfficialNoticeSource = $(if ($manifest.official.noticeSource) { [string]$manifest.official.noticeSource } else { $null })
+    }
+}
+
+function Get-AlicornWgpuNativeVendorRelativePath {
+    param([string]$Platform)
+    switch ($Platform) {
+        'windows-x86_64' { return 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release' }
+        'linux-x86_64-gnu' { return 'vendor\wgpu\lib\wgpu-linux-x86_64-release' }
+        'macos-aarch64' { return 'vendor\wgpu\lib\wgpu-macos-aarch64-release' }
+        default { throw "Unsupported wgpu-native platform '$Platform'." }
+    }
+}
+
+function Get-AlicornWgpuNoticeName {
+    param([string]$RelativeLicensePath)
+    $leaf = Split-Path -Leaf $RelativeLicensePath
+    switch -CaseSensitive ($leaf) {
+        'LICENSE-APACHE.txt' { return 'wgpu-native-LICENSE-APACHE.txt' }
+        'LICENSE-MIT.txt' { return 'wgpu-native-LICENSE-MIT.txt' }
+        'THIRD-PARTY-NOTICES.md' { return 'wgpu-native-THIRD-PARTY-NOTICES.md' }
+        'notices.json' { return 'wgpu-native-notices.json' }
+        default { return ('wgpu-native-' + $leaf) }
+    }
+}
+
+function Get-AlicornWgpuNativeProvenance {
+    param([Parameter(Mandatory)]$Resolution)
+    $patches = @(foreach ($patch in @($Resolution.Patches)) {
+            [ordered]@{ file = $patch.file; sha256 = $patch.sha256 }
+        })
+    return [ordered]@{
+        supplier = $Resolution.Supplier
+        variant = $Resolution.Variant
+        release = $Resolution.Release
+        upstreamTag = $Resolution.UpstreamTag
+        sourceRevision = $Resolution.SourceRevision
+        patches = $patches
+        binary = $Resolution.BinaryRelative.Replace('\', '/')
+        binarySha256 = $Resolution.BinarySha256
+        archive = [ordered]@{ url = $Resolution.Url; sha256 = $Resolution.ArchiveSha256 }
+        licenses = @($Resolution.Licenses)
+    }
+}
+
+function Test-AlicornFileSha256 {
+    param([string]$Path, [string]$Expected)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) { return $false }
+    $Actual = (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+    return $Actual -ceq $Expected.ToLowerInvariant()
+}
+
+function Find-AlicornPackageRoot {
+    param([string]$ExtractRoot, [string]$BinaryRelative)
+    $binaryNormalized = $BinaryRelative.Replace('\', '/').TrimStart('/')
+    $candidates = @($ExtractRoot)
+    $direct = Join-Path $ExtractRoot $BinaryRelative
+    if (Test-Path -LiteralPath $direct -PathType Leaf) { return (Resolve-Path -LiteralPath $ExtractRoot).Path }
+    $matches = @()
+    foreach ($File in Get-ChildItem -LiteralPath $ExtractRoot -Recurse -File -ErrorAction SilentlyContinue) {
+        $full = $File.FullName.Replace('\', '/')
+        if ($full.EndsWith('/' + $binaryNormalized, [StringComparison]::OrdinalIgnoreCase)) {
+            $root = $File.FullName
+            foreach ($segment in $binaryNormalized.Split('/')) { $root = Split-Path -Parent $root }
+            $matches += $root
+        }
+    }
+    $matches = @($matches | Select-Object -Unique)
+    if ($matches.Count -ne 1) { throw "Archive does not contain exactly one package root with '$BinaryRelative' (found $($matches.Count))." }
+    return (Resolve-Path -LiteralPath $matches[0]).Path
+}
+
+function Resolve-AlicornWgpuNative {
+    param(
+        [string]$Odin,
+        [string]$OdinRoot,
+        [string]$Platform,
+        [string]$ManifestPath
+    )
+    $Selection = Get-AlicornWgpuNativeSelection -Platform $Platform -ManifestPath $ManifestPath
+    if (-not $OdinRoot) {
+        if (-not $Odin) { throw 'Resolve-AlicornWgpuNative needs -Odin or -OdinRoot.' }
+        $OdinRoot = (& $Odin root | Out-String).Trim()
+        if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($OdinRoot)) { throw "Could not resolve the Odin root from '$Odin'." }
+    }
+    $OdinRoot = [IO.Path]::GetFullPath($OdinRoot).TrimEnd('\', '/')
+    if (-not (Test-Path -LiteralPath (Join-Path $OdinRoot 'vendor\wgpu\wgpu.odin') -PathType Leaf)) {
+        throw "Odin vendor:wgpu package not found under '$OdinRoot'."
+    }
+    $destination = Join-Path $OdinRoot (Get-AlicornWgpuNativeVendorRelativePath -Platform $Selection.Platform)
+    $destinationBinary = Join-Path $destination $Selection.BinaryRelative
+    $sidecarPath = Join-Path $destination 'alicorn-resolution.json'
+
+    $returnObject = {
+        param($PackageRoot, $BinaryPath)
+        return [pscustomobject]@{
+            Supplier = $Selection.Supplier
+            Variant = $Selection.Variant
+            Release = $Selection.Release
+            UpstreamTag = $Selection.UpstreamTag
+            SourceRevision = $Selection.SourceRevision
+            Patches = $Selection.Patches
+            ArchiveUrl = $Selection.Url
+            ArchiveSha256 = $Selection.ArchiveSha256
+            BinaryRelative = $Selection.BinaryRelative.Replace('\', '/')
+            BinarySha256 = $Selection.BinarySha256
+            BinaryPath = $BinaryPath
+            PackageRoot = $PackageRoot
+            LicenseDirectory = (Join-Path $PackageRoot 'licenses')
+            SidecarPath = $sidecarPath
+            Licenses = $Selection.Licenses
+            ManifestPath = $Selection.ManifestPath
+            Platform = $Selection.Platform
+        }
+    }
+
+    if (Test-AlicornFileSha256 -Path $destinationBinary -Expected $Selection.BinarySha256) {
+        foreach ($license in @($Selection.Licenses)) {
+            $licensePath = Join-Path $destination ($license.Replace('/', '\'))
+            if (-not (Test-Path -LiteralPath $licensePath -PathType Leaf)) {
+                throw "Installed wgpu-native package at '$destination' is missing pinned notice '$license'."
+            }
+        }
+        return (& $returnObject $destination $destinationBinary)
+    }
+
+    $cacheKeyLabel = if ($Selection.Supplier -eq 'official') { 'official-' + $Selection.UpstreamTag } else { 'overlay-' + $Selection.Variant }
+    $cacheEntry = Join-Path (Join-Path (Join-Path (Get-AlicornCacheRoot) 'wgpu-native') $cacheKeyLabel) (Join-Path $Selection.Platform $Selection.ArchiveSha256)
+    $archivePath = Join-Path $cacheEntry 'archive.zip'
+    $packagePath = Join-Path $cacheEntry 'package'
+    $offline = $env:ALICORN_OFFLINE -eq '1'
+    $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+
+    if (-not (Test-AlicornFileSha256 -Path $archivePath -Expected $Selection.ArchiveSha256)) {
+        if (Test-Path -LiteralPath $archivePath -PathType Leaf) {
+            if ($offline) { throw "Cached wgpu-native archive failed its pinned SHA-256 check while offline: '$archivePath'." }
+            Remove-Item -LiteralPath $archivePath -Force
+        }
+        New-Item -ItemType Directory -Force -Path $cacheEntry | Out-Null
+        $tempArchive = $archivePath + '.download-' + [guid]::NewGuid().ToString('N')
+        try {
+            if ($Selection.Url -match '^file://') {
+                $local = ([Uri]$Selection.Url).LocalPath
+                if (-not (Test-Path -LiteralPath $local -PathType Leaf)) { throw "Local wgpu-native archive not found: '$local'." }
+                Copy-Item -LiteralPath $local -Destination $tempArchive -Force
+            } elseif ($Selection.Url -match '^[A-Za-z]:[\\/]' -or $Selection.Url.StartsWith('\\')) {
+                if (-not (Test-Path -LiteralPath $Selection.Url -PathType Leaf)) { throw "Local wgpu-native archive not found: '$($Selection.Url)'." }
+                Copy-Item -LiteralPath $Selection.Url -Destination $tempArchive -Force
+            } else {
+                if ($offline) {
+                    throw "wgpu-native archive is not cached and ALICORN_OFFLINE=1 forbids network access: $($Selection.Url). Populate `.deps/wgpu-native` (or ALICORN_CACHE_DIR) from a previous online run. See docs/consumer.md for the offline contract."
+                }
+                if ($Selection.Url -notmatch '^https://') { throw "Unsupported wgpu-native archive URL '$($Selection.Url)'; expected https:// or a local file path." }
+                try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
+                Invoke-WebRequest -Uri $Selection.Url -OutFile $tempArchive -UseBasicParsing
+            }
+            if (-not (Test-AlicornFileSha256 -Path $tempArchive -Expected $Selection.ArchiveSha256)) {
+                $actual = if (Test-Path -LiteralPath $tempArchive) { (Get-FileHash -LiteralPath $tempArchive -Algorithm SHA256).Hash.ToLowerInvariant() } else { 'missing' }
+                throw "wgpu-native archive SHA-256 mismatch for '$($Selection.Url)'. Expected $($Selection.ArchiveSha256); got $actual."
+            }
+            Move-Item -LiteralPath $tempArchive -Destination $archivePath -Force
+        } finally {
+            if (Test-Path -LiteralPath $tempArchive) { Remove-Item -LiteralPath $tempArchive -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
+    $cachedBinary = Join-Path $packagePath $Selection.BinaryRelative
+    if (-not (Test-AlicornFileSha256 -Path $cachedBinary -Expected $Selection.BinarySha256)) {
+        if (Test-Path -LiteralPath $packagePath) { Remove-Item -LiteralPath $packagePath -Recurse -Force }
+        $extractRoot = Join-Path $cacheEntry ('extract-' + [guid]::NewGuid().ToString('N'))
+        try {
+            New-Item -ItemType Directory -Force -Path $extractRoot | Out-Null
+            Expand-Archive -LiteralPath $archivePath -DestinationPath $extractRoot -Force
+            $packageRoot = Find-AlicornPackageRoot -ExtractRoot $extractRoot -BinaryRelative $Selection.BinaryRelative
+            $extractedBinary = Join-Path $packageRoot $Selection.BinaryRelative
+            if (-not (Test-AlicornFileSha256 -Path $extractedBinary -Expected $Selection.BinarySha256)) {
+                $actual = if (Test-Path -LiteralPath $extractedBinary) { (Get-FileHash -LiteralPath $extractedBinary -Algorithm SHA256).Hash.ToLowerInvariant() } else { 'missing' }
+                throw "wgpu-native binary SHA-256 mismatch after extraction. Expected $($Selection.BinarySha256); got $actual."
+            }
+            if ($Selection.Supplier -eq 'official') {
+                $noticeSource = Join-Path $repoRoot $Selection.OfficialNoticeSource
+                foreach ($license in @($Selection.Licenses)) {
+                    $target = Join-Path $packageRoot ($license.Replace('/', '\'))
+                    if (-not (Test-Path -LiteralPath $target -PathType Leaf)) {
+                        $source = Join-Path $noticeSource (Split-Path -Leaf $license)
+                        if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Official wgpu-native notice '$license' is missing from both the archive and '$noticeSource'." }
+                        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+                        Copy-Item -LiteralPath $source -Destination $target -Force
+                    }
+                }
+            }
+            foreach ($license in @($Selection.Licenses)) {
+                $target = Join-Path $packageRoot ($license.Replace('/', '\'))
+                if (-not (Test-Path -LiteralPath $target -PathType Leaf) -or (Get-Item -LiteralPath $target).Length -le 0) {
+                    throw "wgpu-native package is missing required notice '$license'."
+                }
+            }
+            Move-Item -LiteralPath $packageRoot -Destination $packagePath
+        } finally {
+            if (Test-Path -LiteralPath $extractRoot) { Remove-Item -LiteralPath $extractRoot -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+    }
+
+    $parent = Split-Path -Parent $destination
+    New-Item -ItemType Directory -Force -Path $parent | Out-Null
+    $stage = $destination + '.alicorn-install-' + [guid]::NewGuid().ToString('N')
+    New-Item -ItemType Directory -Force -Path $stage | Out-Null
+    $backup = $null
+    try {
+        Get-ChildItem -LiteralPath $packagePath -Force | ForEach-Object {
+            Copy-Item -LiteralPath $_.FullName -Destination $stage -Recurse -Force
+        }
+        $provenance = Get-AlicornWgpuNativeProvenance -Resolution $Selection
+        $sidecar = [ordered]@{
+            schemaVersion = 1
+            supplier = $provenance.supplier
+            variant = $provenance.variant
+            release = $provenance.release
+            upstreamTag = $provenance.upstreamTag
+            sourceRevision = $provenance.sourceRevision
+            patches = $provenance.patches
+            archive = $provenance.archive
+            binary = [ordered]@{ path = $provenance.binary; sha256 = $provenance.binarySha256 }
+            licenseDirectory = 'licenses'
+            licenses = @($Selection.Licenses)
+        }
+        $sidecar | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $stage 'alicorn-resolution.json') -Encoding utf8
+        if (Test-Path -LiteralPath $destination) {
+            $backup = $destination + '.alicorn-backup-' + [guid]::NewGuid().ToString('N')
+            Move-Item -LiteralPath $destination -Destination $backup
+        }
+        try {
+            Move-Item -LiteralPath $stage -Destination $destination
+        } catch {
+            if ($backup -and (Test-Path -LiteralPath $backup)) { Move-Item -LiteralPath $backup -Destination $destination }
+            throw
+        }
+        if ($backup -and (Test-Path -LiteralPath $backup)) { Remove-Item -LiteralPath $backup -Recurse -Force -ErrorAction SilentlyContinue }
+    } finally {
+        if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    if (-not (Test-AlicornFileSha256 -Path $destinationBinary -Expected $Selection.BinarySha256)) {
+        throw "Installed wgpu-native binary failed its pinned SHA-256 check at '$destinationBinary'."
+    }
+    return (& $returnObject $destination $destinationBinary)
+}
+
 # Static (the default) links AccessKit into the executable. Shared links the
 # DLL import library; RuntimeLibrary is the accesskit.dll to ship beside the
 # executable, and CompilerArguments carry -define:ACCESSKIT_SHARED=true.

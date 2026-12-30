@@ -31,15 +31,12 @@ try {
 		if ($UsesSharedWebGPU) {
 			$OdinRoot = Split-Path -Parent $Odin
 			$SDL3Dll = Join-Path $OdinRoot 'vendor\sdl3\SDL3.dll'
-			$WgpuDll = Join-Path $OdinRoot 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
 			if (-not (Test-Path -LiteralPath $SDL3Dll -PathType Leaf) -or (Get-Item -LiteralPath $SDL3Dll).Length -lt 100000) {
 				throw "Valid SDL3.dll not found at '$SDL3Dll'."
 			}
-			if (-not (Test-Path -LiteralPath $WgpuDll -PathType Leaf) -or (Get-Item -LiteralPath $WgpuDll).Length -lt 100000) {
-				throw "Shared wgpu-native DLL not found at '$WgpuDll'."
-			}
+			$WgpuResolution = Resolve-AlicornWgpuNative -Odin $Odin
 			Copy-Item -LiteralPath $SDL3Dll -Destination $OutputRoot -Force
-			Copy-Item -LiteralPath $WgpuDll -Destination $OutputRoot -Force
+			Copy-Item -LiteralPath $WgpuResolution.BinaryPath -Destination $OutputRoot -Force
 		}
 	}
 }
