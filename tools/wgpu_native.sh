@@ -19,6 +19,7 @@ alicorn_wgpu_native_platform() {
 	case "$(uname -s):$(uname -m)" in
 		Linux:x86_64) printf '%s\n' linux-x86_64-gnu ;;
 		Darwin:arm64) printf '%s\n' macos-aarch64 ;;
+		MINGW*:x86_64|MSYS*:x86_64|CYGWIN*:x86_64) printf '%s\n' windows-x86_64 ;;
 		*) echo "Unsupported wgpu-native platform $(uname -s) $(uname -m)." >&2; return 1 ;;
 	esac
 }
@@ -51,6 +52,7 @@ alicorn_wgpu_native_cache_root() {
 
 alicorn_wgpu_native_vendor_relative() {
 	case "$1" in
+		windows-x86_64) printf '%s\n' vendor/wgpu/lib/wgpu-windows-x86_64-msvc-release ;;
 		linux-x86_64-gnu) printf '%s\n' vendor/wgpu/lib/wgpu-linux-x86_64-release ;;
 		macos-aarch64) printf '%s\n' vendor/wgpu/lib/wgpu-macos-aarch64-release ;;
 		*) echo "Unsupported wgpu-native platform '$1'." >&2; return 1 ;;

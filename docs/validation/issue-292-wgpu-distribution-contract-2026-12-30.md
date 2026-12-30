@@ -156,6 +156,34 @@ launch smoke.
    PowerShell 5.1 `Get-FileHash`/CNG initialization failure
    (`Provider DLL failed to initialize correctly`) in this local environment.
 
-## #337 integration
+## #337 integration (experimental/webgpu-default)
 
-See [the appended integration record](#337-webgpu-default-integration) below.
+After the distribution contract was verified on the master line, commit
+`af009d1e` (containing master `7e9e07c5` plus the contract series) was merged
+into `experimental/webgpu-default`. Conflicts in `tools/build_config.*`,
+`tools/app_tools.*`, `tools/build_examples.ps1`,
+`tools/build_native_release.*`, `tools/validate_webgpu_device_loss_loop.ps1`
+and the build/consumer/migration docs were resolved by keeping the #337
+WebGPU-default renderer selection and the distribution resolver/provenance/
+complete-notice integration together; `tools/package.ps1` was also switched
+from its old hard-coded official DLL hash to the resolver. `#337` was not
+merged to master.
+
+Verification on the integrated branch (Windows x64, real RTX 2080 SUPER;
+Odin `dev-2026-12-nightly:709b1cf` for Scratchpad, `C:\odin` for the repository
+suites):
+
+| Check | Result |
+| --- | --- |
+| `tools/test.ps1` full suite | PASS (build-contract, distribution manifest/generator tests, foundation, Kit, native, device-loss and WASM compile checks) |
+| `tools/build_examples.ps1` (default WebGPU) | PASS, all examples built; `out/examples/wgpu_native.dll` = dashed release binary `7b1d68…02c5` |
+| Example `01_hello` run through default WebGPU | PASS (idle-validation exit 0, D3D12 RTX 2080 SUPER) |
+| `tools/validate_capture.ps1` | PASS, 0 of 243,000 pixels differ |
+| `tools/validate_webgpu_device_loss_loop.ps1 -Losses 10` | PASS, 10/10 recovered, 10 lifetime reports, 0 leaked counters |
+| `tools/package.ps1 examples/01_hello -SmokeTest` | PASS; package carries `wgpu_native.dll` `7b1d68…02c5` plus all four wgpu-native notices and overlay provenance |
+| `kit/tools/validate_external_consumer.ps1` | PASS for package-import and source-copy consumers on the default WebGPU host with the distributed binary |
+| Scratchpad (`origin/main` `5438b83`, lock Alicorn `4cc0fcd`, temporary copy) | Build PASS unchanged via `--alicorn-root`; staged `wgpu_native.dll` = `7b1d68…02c5`; session `smoke` PASS clean and recovery legs (`publication_rendered`, `wake_observed`, `ordered_shutdown`, `session_restore` all true). `test`: Go/type/bridge stages passed; frontend 330 tests reproduced only the documented pre-existing failure `main.test_deleting_the_focused_workspace_row_moves_focus_to_its_folder` (`notes/one.md should be listed`). |
+
+Consumer checks therefore ran against the exact distributed binary published in
+`wgpu-native-overlay-v1` (overlay `memory-hints` variant, Windows binary SHA-256
+`7b1d68a0c0908411ee5d852d4eebc766c55354b97a8f9a8b0486896edfdb02c5`).
