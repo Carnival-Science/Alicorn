@@ -6,7 +6,7 @@ import "core:strings"
 import "core:testing"
 
 @(private="file")
-Mutation :: enum { None, Bar_Height, Peak, Color, Clip, Transform, Order, Added_Command, Hidden, Plain_Surface }
+Mutation :: enum { None, Bar_Height, Peak, Color, Clip, Transform, Order, Added_Command, Hidden, Plain_Surface, Waveform_Style }
 
 @(private="file")
 Scene :: struct {
@@ -50,7 +50,7 @@ draw_scene :: proc(s: ^Scene, ctx: ^UI) {
 	if !gpu_surface_drawing_begin(ctx, s.node) { return }
 	peaks := [4][2]i16{{-100, 100}, {-20000, 20000}, {-300, 300}, {-9000, 9000}}
 	if m == .Peak { peaks[2] = {-301, 300} }
-	gpu_surface_drawing_waveform(ctx, peaks[:], 0, 1, WHITE, 1)
+	gpu_surface_drawing_waveform(ctx, peaks[:], 0, 1, WHITE, 1, m == .Waveform_Style ? .Bars : .Continuous)
 	gpu_surface_drawing_line(ctx, {0.5, 0}, {0.5, m == .Bar_Height ? 0.9 : 0.2}, 2, m == .Color ? {1, 0, 0, 1} : WHITE)
 	gpu_surface_drawing_clip_push(ctx, m == .Clip ? {0, 0, 0.4, 1} : {0, 0, 0.5, 1})
 	gpu_surface_drawing_transform_push(ctx, m == .Transform ? {0.2, 0} : {0.1, 0}, {0.5, 0.5})
@@ -90,7 +90,7 @@ check_scene :: proc(rt: ^Runtime, s: ^Scene) -> Stale_Description_Report {
 @(test)
 test_drawing_stale_check_finds_every_kind_of_change :: proc(t: ^testing.T) {
 	for region in ([2]bool{false, true}) {
-		for mutation in ([?]Mutation{.Bar_Height, .Peak, .Color, .Clip, .Transform, .Order, .Added_Command}) {
+		for mutation in ([?]Mutation{.Bar_Height, .Peak, .Color, .Clip, .Transform, .Order, .Added_Command, .Waveform_Style}) {
 			rt := new_runtime(Rect{0, 0, 200, 100})
 			defer destroy_runtime(&rt)
 			s := Scene{region=region}
@@ -366,4 +366,107 @@ test_drawing_inset_keeps_its_margin_at_every_size :: proc(t: ^testing.T) {
 	_ = describe(&rt)
 	testing.expect_value(t, rt.nodes[id].surface_rectangles[0].bounds, Rect{200, 4, 192, 42})
 	testing.expect(t, !rt.hard_error, rt.diagnostic)
+}
+
+@(private="file")
+Wave :: struct { peaks: [][2]i16, start, span, width, scale: f32, style: GPU_Surface_Waveform_Style }
+
+@(private="file")
+describe_wave :: proc(rt: ^Runtime, w: Wave) -> ^Node {
+	invalidate_root(rt, "test")
+	ctx, _ := begin_frame(rt)
+	container_begin(&ctx, .Root, key="root", style=layout_style(.Column))
+	id := gpu_surface_drawing(&ctx, "wave", layout_style(width=w.width, height=100), w.scale)
+	if gpu_surface_drawing_begin(&ctx, id) {
+		gpu_surface_drawing_waveform(&ctx, w.peaks, w.start, w.span, WHITE, 1, w.style)
+		gpu_surface_drawing_end(&ctx)
+	}
+	container_end(&ctx)
+	end_frame(&ctx)
+	return rt.nodes[id]
+}
+
+// At every width and display scale there is a column for each physical pixel,
+// each begins where the last ended, and a single loud sample is in one of them.
+@(test)
+test_waveform_fills_every_physical_pixel :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 4000, 200})
+	defer destroy_runtime(&rt)
+	peaks := make([][2]i16, 65_536)
+	defer delete(peaks)
+	peaks[40_001] = {-32767, 32767}
+	for width in ([?]f32{360, 1280, 1920, 3840}) {
+		for scale in ([?]f32{1, 1.25, 1.5, 2}) {
+			node := describe_wave(&rt, {peaks, 0, 1, width, scale, .Continuous})
+			testing.expectf(t, len(node.surface_rectangles) == int(width*scale+0.01), "%v at %v: %d columns", width, scale, len(node.surface_rectangles))
+			loud := 0
+			for column, i in node.surface_rectangles {
+				if i > 0 {
+					last := node.surface_rectangles[i-1].bounds
+					testing.expectf(t, abs(column.bounds.x-last.x-last.w) < 0.001, "%v at %v: a gap before column %d", width, scale, i)
+				}
+				if column.bounds.y < 0.01 && column.bounds.h > 99.9 { loud += 1 }
+			}
+			testing.expectf(t, loud == 1, "%v at %v: %d loud columns", width, scale, loud)
+			testing.expect(t, !rt.hard_error, rt.diagnostic)
+		}
+	}
+}
+
+@(test)
+test_waveform_columns_meet_where_the_signal_jumps :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 400, 200})
+	defer destroy_runtime(&rt)
+	peaks := make([][2]i16, 4000)
+	defer delete(peaks)
+	for &p, i in peaks { p = {8000, 9000} if (i/40)%2 == 0 else {-9000, -8000} }
+	node := describe_wave(&rt, {peaks, 0, 1, 200, 1, .Continuous})
+	for i in 1..<len(node.surface_rectangles) {
+		a, b := node.surface_rectangles[i-1].bounds, node.surface_rectangles[i].bounds
+		testing.expectf(t, a.y <= b.y+b.h+0.01 && b.y <= a.y+a.h+0.01, "columns %d and %d are apart: %v %v", i-1, i, a, b)
+	}
+	// Positive and negative are kept apart: this one never goes below the middle.
+	first := node.surface_rectangles[0].bounds
+	testing.expect(t, first.y+first.h < 50, "the first column is above the middle")
+}
+
+@(test)
+test_waveform_joins_samples_but_not_an_envelope :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 400, 200})
+	defer destroy_runtime(&rt)
+	samples: [8][2]i16
+	for &s, i in samples { v := i16(i*4000-16000); s = {v, v} }
+	node := describe_wave(&rt, {samples[:], 0, 1, 320, 1, .Continuous})
+	testing.expect_value(t, len(node.surface_rectangles), 0)
+	if testing.expect_value(t, len(node.surface_segments), 7) {
+		testing.expect(t, abs(node.surface_segments[0].start.x-20) < 0.01, "a sample is in the middle of its share")
+	}
+	// Part of the way through, the line runs on to both edges.
+	node = describe_wave(&rt, {samples[:], 0.25, 0.5, 320, 1, .Continuous})
+	from, to := f32(1000), f32(-1000)
+	for s in node.surface_segments { from, to = min(from, s.start.x), max(to, s.end.x) }
+	for triangle in rt.gpu_surface_drawings[node.id].triangles { for p in triangle.points { from, to = min(from, p.x), max(to, p.x) } }
+	testing.expectf(t, abs(from) < 0.01 && abs(to-320) < 0.01, "it runs from %v to %v", from, to)
+
+	samples[3] = {-20000, 20000}
+	node = describe_wave(&rt, {samples[:], 0, 1, 320, 1, .Continuous})
+	testing.expect_value(t, len(node.surface_segments), 0)
+	testing.expect_value(t, len(node.surface_rectangles), 320)
+
+	node = describe_wave(&rt, {samples[:], 0, 1, 320, 1, .Bars})
+	testing.expect_value(t, len(node.surface_segments), 8)
+}
+
+// Moving a window to a denser display changes nothing but the scale.
+@(test)
+test_waveform_follows_the_display_scale :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 400, 200})
+	defer destroy_runtime(&rt)
+	peaks := make([][2]i16, 4000)
+	defer delete(peaks)
+	testing.expect_value(t, len(describe_wave(&rt, {peaks, 0, 1, 200, 1, .Continuous}).surface_rectangles), 200)
+	node := describe_wave(&rt, {peaks, 0, 1, 200, 2, .Continuous})
+	testing.expect_value(t, len(node.surface_rectangles), 400)
+	before := node.surface_payload_revision
+	testing.expect_value(t, describe_wave(&rt, {peaks, 0, 1, 200, 2, .Continuous}).surface_payload_revision, before)
 }

@@ -36,6 +36,11 @@ A deliberate source break for applications. Read the
   [what to check](docs/migrations/v0.3.0.md#text-in-rows-and-columns).
 
 ### Added
+- `ui.set_primary_window_always_on_top` keeps an application's own window above others.
+  `ui.set_window_always_on_top` still acts only on a secondary window.
+- **`ui.canvas_waveform` is continuous.** It drew at most 512 separate bars, which came
+  apart on wide windows. It now fills every physical pixel and draws the samples
+  themselves when zoomed in. `style=.Bars` keeps the previous look.
 - **Experimental: `ui.canvas`.** Describe lines, rectangles, circles and waveforms
   where you describe controls. Alicorn detects changes, keeps the geometry, resolves
   it at the final size, and reports a stale drawing. A drawing too large to show

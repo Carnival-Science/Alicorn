@@ -70,6 +70,7 @@ sdl3_webgpu_window_service :: proc(manager: ^SDL3_WebGPU_Window_Manager) -> alic
 		close=sdl3_webgpu_window_close_request,
 		set_always_on_top=sdl3_webgpu_window_set_always_on_top,
 		set_title=sdl3_webgpu_window_set_title,
+		set_primary_always_on_top=sdl3_webgpu_window_set_primary_always_on_top,
 	}
 }
 
@@ -105,11 +106,21 @@ sdl3_webgpu_window_close_request :: proc(data: rawptr) {
 @(private)
 sdl3_webgpu_window_set_always_on_top :: proc(data: rawptr, always_on_top: bool) -> bool {
 	manager := cast(^SDL3_WebGPU_Window_Manager)data
-	if manager == nil || manager.child == nil || manager.child.window == nil { return false }
-	flags := sdl3.GetWindowFlags(manager.child.window)
-	current := (flags & sdl3.WindowFlags{.ALWAYS_ON_TOP}) != sdl3.WindowFlags{}
-	if current == always_on_top { return true }
-	return sdl3.SetWindowAlwaysOnTop(manager.child.window, always_on_top)
+	if manager == nil || manager.child == nil { return false }
+	return sdl3_window_set_always_on_top(manager.child.window, always_on_top)
+}
+
+@(private)
+sdl3_webgpu_window_set_primary_always_on_top :: proc(data: rawptr, always_on_top: bool) -> bool {
+	manager := cast(^SDL3_WebGPU_Window_Manager)data
+	return manager != nil && sdl3_window_set_always_on_top(manager.primary_window, always_on_top)
+}
+
+@(private)
+sdl3_window_set_always_on_top :: proc(window: ^sdl3.Window, always_on_top: bool) -> bool {
+	if window == nil { return false }
+	if (.ALWAYS_ON_TOP in sdl3.GetWindowFlags(window)) == always_on_top { return true }
+	return sdl3.SetWindowAlwaysOnTop(window, always_on_top)
 }
 
 @(private)

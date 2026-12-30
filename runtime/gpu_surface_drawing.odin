@@ -29,6 +29,11 @@ GPU_Surface_Filled_Triangle :: struct {
 	color:  Color,
 }
 
+// Continuous fills one column for each physical pixel, or draws the samples
+// themselves where there is room for them. Bars leaves gaps between thicker
+// columns, for small pictures of a sound.
+GPU_Surface_Waveform_Style :: enum u32 { Continuous, Bars }
+
 @(private)
 GPU_Surface_Drawing_Command_Kind :: enum u32 { Rectangle, Line, Circle, Waveform }
 
@@ -47,9 +52,10 @@ GPU_Surface_Drawing_Command :: struct {
 	range_span:  f32,
 	peak_count:  i32,
 	color:       Color,
+	style:       GPU_Surface_Waveform_Style,
 }
 
-#assert(size_of(GPU_Surface_Drawing_Command) == 72)
+#assert(size_of(GPU_Surface_Drawing_Command) == 76)
 
 // A clip cuts what its outer clip already cut. Insets make the intersection
 // depend on the size, so it is taken after layout.
@@ -68,7 +74,7 @@ GPU_Surface_Drawing :: struct {
 	peaks:         [dynamic][2]i16,
 	order:         [dynamic]GPU_Surface_Drawing_Order,
 	triangles:     [dynamic]GPU_Surface_Filled_Triangle,
-	width, height: f32, // the size the geometry was built for
+	width, height, scale: f32, // what the geometry was built for
 	// What the budget left out, or zero dropped primitives.
 	requested_vertices, dropped, first_dropped: int,
 	resolved:      bool,
@@ -306,12 +312,13 @@ gpu_surface_drawing_circle :: proc(ui: ^UI, center: GPU_Surface_Point, radius: f
 // range_start and range_span select a part of peaks, from 0 to 1.
 gpu_surface_drawing_waveform :: proc(
 	ui: ^UI, peaks: [][2]i16, range_start, range_span: f32, color: Color, thickness: f32,
+	style := GPU_Surface_Waveform_Style.Continuous,
 ) {
 	r, ok := drawing_recorder(ui)
 	if !ok || len(peaks) == 0 { return }
 	if drawing_record(ui, r, {
 		kind=.Waveform, a=drawing_place(r, {0, 0}), b=drawing_place(r, {1, 1}), size=thickness, color=color,
-		range_start=range_start, range_span=range_span, peak_count=i32(len(peaks)),
+		range_start=range_start, range_span=range_span, peak_count=i32(len(peaks)), style=style,
 	}) { drawing_record_peaks(ui.runtime, r, peaks) }
 }
 
@@ -439,8 +446,8 @@ drawing_describe :: proc(c: GPU_Surface_Drawing_Command, clips: []GPU_Surface_Dr
 	case .Line:      text = fmt.tprintf("line %s to %s thickness %v", at(c.a), at(c.b), c.size)
 	case .Rectangle: text = fmt.tprintf("rectangle %s to %s", at(c.a), at(c.b))
 	case .Circle:    text = fmt.tprintf("circle %s radius %v", at(c.a), c.size)
-	case .Waveform:  text = fmt.tprintf("waveform of %d peaks, range %v+%v, %s to %s thickness %v",
-		c.peak_count, c.range_start, c.range_span, at(c.a), at(c.b), c.size)
+	case .Waveform:  text = fmt.tprintf("%v waveform of %d peaks, range %v+%v, %s to %s thickness %v",
+		c.style, c.peak_count, c.range_start, c.range_span, at(c.a), at(c.b), c.size)
 	}
 	text = fmt.tprintf("%s color (%v, %v, %v, %v)", text, c.color.r, c.color.g, c.color.b, c.color.a)
 	for i := int(c.clip); i != 0; i = clips[i-1].outer {
@@ -459,14 +466,14 @@ gpu_surface_drawings_resolve :: proc(rt: ^Runtime, described: bool) {
 		node, found := rt.nodes[id]
 		if !found || node == nil || !node.active { continue }
 		w, h := node.bounds.w, node.bounds.h
-		if drawing.resolved && drawing.width == w && drawing.height == h {
+		if drawing.resolved && drawing.width == w && drawing.height == h && drawing.scale == node.surface_dpi_scale {
 			if described { drawing_report_dropped(rt, node, drawing) }
 			continue
 		}
 		revision, ok := gpu_surface_next_payload_revision(node.surface_payload_revision)
 		if !ok { continue }
 		drawing_build(rt, node, drawing, w, h)
-		drawing.width, drawing.height, drawing.resolved = w, h, true
+		drawing.width, drawing.height, drawing.scale, drawing.resolved = w, h, node.surface_dpi_scale, true
 		gpu_surface_note_payload_commit(rt, id, revision, "described drawing changed", true)
 		drawing_report_dropped(rt, node, drawing)
 	}
@@ -638,35 +645,89 @@ drawing_edge_distance :: proc(p: GPU_Surface_Point, clip: Rect, edge: int) -> f3
 	return clip.y+clip.h-p.y
 }
 
-GPU_SURFACE_DRAWING_WAVEFORM_COLUMNS :: 512
+// One canvas can hold this many columns and still have room for more.
+GPU_SURFACE_DRAWING_WAVEFORM_COLUMNS :: 8192
 
 @(private="file")
 drawing_build_waveform :: proc(
 	b: ^Drawing_Builder, peaks: [][2]i16, c: GPU_Surface_Drawing_Command, a, z: GPU_Surface_Point, clip: Rect,
 ) {
+	total := len(peaks)
 	start := clamp(c.range_start, 0, 1)
 	end := clamp(c.range_start+c.range_span, start, 1)
-	total := len(peaks)
-	first := min(total-1, int(f32(total)*start))
-	last := clamp(int(f32(total)*end+0.999), first+1, total)
-	visible := last-first
-	// Columns closer than 1.5 units blur into each other.
-	columns := min(visible, GPU_SURFACE_DRAWING_WAVEFORM_COLUMNS, max(1, int(abs(z.x-a.x)/1.5)))
+	from, span := f64(start)*f64(total), f64(end-start)*f64(total)
+	first := min(total-1, int(from))
+	last := clamp(int(math.ceil(from+span)), first+1, total)
+	width := z.x-a.x
 	middle, half := (a.y+z.y)/2, (z.y-a.y)/2
+	scale := max(b.node.surface_dpi_scale, 0.01)
+	level :: proc(value: i16, middle, half: f32) -> f32 { return middle-max(f32(value)/32767, -1)*half }
+
+	pitch := max(1.5, 1.5*c.size)
+	if c.style == .Continuous { pitch = 1/scale }
+	columns := clamp(int(abs(width)/pitch+0.01), 1, GPU_SURFACE_DRAWING_WAVEFORM_COLUMNS)
+
+	if c.style == .Continuous && last-first < columns && drawing_waveform_is_samples(peaks[first:last]) {
+		// Every pair is one sample, so what lies between two is a line. The samples
+		// just outside the range keep it going to the edges.
+		area := rect_intersection(clip, {min(a.x, z.x), min(a.y, z.y)-c.size, abs(width), abs(z.y-a.y)+2*c.size})
+		place := [2]f32{a.x-f32((from-0.5)/span)*width, f32(1/span)*width}
+		if span <= 0 { return }
+		if total == 1 { y := level(peaks[0][0], middle, half); drawing_build_line(b, {a.x, y}, {z.x, y}, c.size, c.color, area, true); return }
+		for i in max(1, first)..<min(total, last+1) {
+			p := GPU_Surface_Point{place[0]+f32(i-1)*place[1], level(peaks[i-1][0], middle, half)}
+			q := GPU_Surface_Point{place[0]+f32(i)*place[1], level(peaks[i][0], middle, half)}
+			drawing_build_line(b, p, q, c.size, c.color, area, true)
+		}
+		return
+	}
+
+	if c.style == .Bars { columns = min(columns, last-first) }
+	least := c.size if c.style == .Bars else max(c.size, 1/scale)
+	before_low, before_high := max(i16), min(i16)
+	next := first
 	for column in 0..<columns {
-		lo_index := first+column*visible/columns
-		hi_index := max(lo_index+1, first+(column+1)*visible/columns)
+		lo_index := min(next, last-1)
+		next = last if column == columns-1 else clamp(int(from+span*f64(column+1)/f64(columns)), next, last)
 		low, high := max(i16), min(i16)
-		for peak in peaks[lo_index:hi_index] {
+		for peak in peaks[lo_index:max(next, lo_index+1)] {
 			low = min(low, peak[0], peak[1])
 			high = max(high, peak[0], peak[1])
 		}
-		x := a.x+(f32(column)+0.5)*(z.x-a.x)/f32(columns)
-		top := middle-max(f32(high)/32767, -1)*half
-		bottom := middle-max(f32(low)/32767, -1)*half
-		// Silence is still a line, and a solid one: every quiet column starts on the
-		// same row instead of straddling two.
-		if abs(bottom-top) < 1 { bottom = top+1 }
-		drawing_build_line(b, {x, top}, {x, bottom}, c.size, c.color, clip, c.clip != 0)
+		if c.style == .Bars {
+			x := a.x+(f32(column)+0.5)*width/f32(columns)
+			top, bottom := level(high, middle, half), level(low, middle, half)
+			// Silence is still a line, and a solid one: every quiet column starts on
+			// the same row instead of straddling two.
+			if abs(bottom-top) < 1 { bottom = top+1 }
+			drawing_build_line(b, {x, top}, {x, bottom}, c.size, c.color, clip, c.clip != 0)
+			continue
+		}
+		// A steep signal can leave one column where the next has not begun. The sound
+		// passed through what is between them.
+		reach_low, reach_high := low, high
+		if column > 0 { reach_low, reach_high = min(low, before_high), max(high, before_low) }
+		before_low, before_high = low, high
+		top, bottom := level(reach_high, middle, half), level(reach_low, middle, half)
+		if short := least-abs(bottom-top); short > 0 {
+			way := f32(1) if bottom >= top else -1
+			top -= way*short/2
+			bottom += way*short/2
+		}
+		// Neighbours share an edge, so there is no gap at any scale.
+		left, right := a.x+f32(column)*width/f32(columns), a.x+f32(column+1)*width/f32(columns)
+		bounds := drawing_corners({left, top}, {right, bottom})
+		if c.clip != 0 { bounds = rect_intersection(bounds, clip) }
+		if bounds.w <= 0 || bounds.h <= 0 || !drawing_reserve(b, GPU_SURFACE_RECTANGLE_VERTICES) { continue }
+		append(&b.node.surface_rectangles, GPU_Surface_Filled_Rectangle{bounds, c.color})
+		append(&b.drawing.order, GPU_Surface_Drawing_Order{.Rectangle, len(b.node.surface_rectangles)-1})
 	}
+}
+
+// A pair with two different ends stands for many samples. What happened between
+// its neighbours is not known, so only pairs without any are joined by a line.
+@(private="file")
+drawing_waveform_is_samples :: proc(peaks: [][2]i16) -> bool {
+	for peak in peaks { if peak[0] != peak[1] { return false } }
+	return true
 }

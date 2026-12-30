@@ -131,6 +131,8 @@ Hosted_Window_Service :: struct {
 	close: Hosted_Window_Close_Proc,
 	set_always_on_top: Hosted_Window_Topmost_Proc,
 	set_title: Hosted_Window_Set_Title_Proc,
+	// The others act on the secondary window; this one on the primary window.
+	set_primary_always_on_top: Hosted_Window_Topmost_Proc,
 }
 
 // Hosted_Quit_Service lets an application complete a close request it deferred
@@ -204,6 +206,10 @@ hosted_window_close :: proc(service: Hosted_Window_Service) {
 
 hosted_window_set_always_on_top :: proc(service: Hosted_Window_Service, always_on_top: bool) -> bool {
 	return service.set_always_on_top != nil && service.set_always_on_top(service.data, always_on_top)
+}
+
+hosted_window_set_primary_always_on_top :: proc(service: Hosted_Window_Service, always_on_top: bool) -> bool {
+	return service.set_primary_always_on_top != nil && service.set_primary_always_on_top(service.data, always_on_top)
 }
 
 hosted_window_set_title :: proc(service: Hosted_Window_Service, title: string) -> bool {

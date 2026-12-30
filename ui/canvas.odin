@@ -65,10 +65,18 @@ polyline :: proc(c: ^Canvas, points: []Canvas_Point, color: Color, thickness: f3
 	for i in 1..<len(points) { line(c, points[i-1], points[i], color, thickness) }
 }
 
-// The runtime copies min/max pairs now and chooses columns after layout.
-canvas_waveform :: proc(c: ^Canvas, peaks: [][2]i16, range_start, range_span: f32, color: Color, thickness: f32 = 1) {
+Canvas_Waveform_Style :: alicorn.GPU_Surface_Waveform_Style
+
+// The runtime copies min/max pairs now and chooses columns after layout, one for
+// each physical pixel. Give one pair per sample, both ends equal, where the
+// samples are known: those are joined by a line when there is room for them.
+// thickness is that of the line, of a silent stretch, and of a bar in .Bars.
+canvas_waveform :: proc(
+	c: ^Canvas, peaks: [][2]i16, range_start, range_span: f32, color: Color, thickness: f32 = 1,
+	style := Canvas_Waveform_Style.Continuous,
+) {
 	if c == nil || !c.open { return }
-	alicorn.gpu_surface_drawing_waveform(c.ctx, peaks, range_start, range_span, color, thickness)
+	alicorn.gpu_surface_drawing_waveform(c.ctx, peaks, range_start, range_span, color, thickness, style)
 }
 
 rectangle :: proc(c: ^Canvas, bounds: alicorn.Rect, color: Color) {

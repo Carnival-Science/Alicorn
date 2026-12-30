@@ -53,6 +53,7 @@ Headless_Window :: struct {
 	config:  alicorn.Hosted_Runtime_Config,
 	title:         string,
 	always_on_top: bool,
+	always_on_top_refused: bool,
 	wake_posted:    bool,
 	quit_requested: bool,
 	dialog:         alicorn.File_Dialog_Request,
@@ -157,6 +158,17 @@ headless_hard_error :: proc(data: rawptr, text: string) {
 	}
 }
 
+// always_on_top is whether the application's window is kept above others.
+always_on_top :: proc(handle: ^Test_Handle($T)) -> bool {
+	return handle != nil && handle.window != nil && handle.window.always_on_top
+}
+
+// refuse_always_on_top makes ui.set_primary_window_always_on_top fail from here
+// on, as a host that cannot pin a window does.
+refuse_always_on_top :: proc(handle: ^Test_Handle($T), refuse := true) {
+	if handle != nil && handle.window != nil { handle.window.always_on_top_refused = refuse }
+}
+
 // ---------------------------------------------------------------------------
 // Platform services
 
@@ -181,6 +193,12 @@ headless_services :: proc(window: ^Headless_Window) -> alicorn.Hosted_Host_Servi
 				if app.child == nil { return false }
 				delete(app.child.title, app.allocator)
 				app.child.title = strings.clone(title, app.allocator)
+				return true
+			},
+			set_primary_always_on_top=proc(data: rawptr, always_on_top: bool) -> bool {
+				window := (cast(^Headless_App)data).primary
+				if window.always_on_top_refused { return false }
+				window.always_on_top = always_on_top
 				return true
 			},
 		},

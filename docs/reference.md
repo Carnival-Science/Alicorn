@@ -386,6 +386,7 @@ service returns `false` or does nothing.
 | `ui.quit` | Finish a deferred close and let the host tear down. |
 | `ui.open_window` | Open a secondary window. |
 | `ui.close_window`, `ui.set_window_title`, `ui.set_window_always_on_top` | Close or change the open secondary window, from either window. They never act on the primary window; `ui.quit` closes that. |
+| `ui.set_primary_window_always_on_top` | Keep the primary window above others, or stop. Returns whether the window is now as asked: `false` leaves it as it was, so show that and not the request. The browser host always returns `false`. |
 | `ui.open_file_dialog` | Submit a `ui.UI_File_Dialog_Request`; `on_dialog` receives the result. The browser host has no dialogs. |
 | `ui.clipboard_get`, `ui.clipboard_set` | Synchronous text clipboard, where the host has one. |
 | `ui.clipboard_read`, `ui.clipboard_write` | Asynchronous clipboard; works in a browser. |
@@ -431,8 +432,12 @@ if c := ui.canvas(ctx, "waveform", height=66); c.open {
 - `ui.line`, `ui.polyline`, `ui.rectangle`, `ui.circle` and `ui.canvas_waveform`
   paint in the order you call them. `ui.canvas_clip_push` and
   `ui.canvas_transform_push` nest and need a matching pop.
-- `ui.canvas_waveform` takes min/max pairs and picks its column count from the final
-  width. Prefer it to one `ui.line` per peak: a line costs about 12 ns every time you
+- `ui.canvas_waveform` takes min/max pairs and fills one column for each physical
+  pixel of the final width, up to 8,192. No pair is skipped, so a single loud sample
+  shows at every size. A pair whose ends are equal is one sample; where samples are
+  further apart than pixels, a line joins them. Other pairs stay an envelope, because
+  what lies between them is not known. `style=.Bars` draws separate bars 1.5
+  thicknesses apart, for thumbnails. Prefer it to one `ui.line` per peak: a line costs about 12 ns every time you
   describe, even when nothing changed.
 - One canvas holds `GPU_SURFACE_DRAWING_MAX_VERTICES` (65,536) vertices: about 10,900
   lines or rectangles, or 1,365 circles. What does not fit is not drawn, and the

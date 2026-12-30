@@ -174,6 +174,7 @@ run_application_loop :: proc(
 				close=native_secondary_window_close_request,
 				set_always_on_top=native_secondary_window_set_always_on_top,
 				set_title=native_secondary_window_set_title,
+				set_primary_always_on_top=native_primary_window_set_always_on_top,
 			},
 			rebind=Application_Rebind_Request{data=rawptr(&rebind_state), request=native_application_request_rebind},
 		})

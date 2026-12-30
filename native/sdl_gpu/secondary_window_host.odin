@@ -133,6 +133,13 @@ native_secondary_window_set_always_on_top :: proc(data: rawptr, always_on_top: b
 	return sdl3.SetWindowAlwaysOnTop(manager.child.window, always_on_top)
 }
 
+native_primary_window_set_always_on_top :: proc(data: rawptr, always_on_top: bool) -> bool {
+	manager := cast(^Native_Secondary_Window_Manager)data
+	if manager == nil || manager.primary_window == nil { return false }
+	if native_secondary_window_topmost_matches(sdl3.GetWindowFlags(manager.primary_window), always_on_top) { return true }
+	return sdl3.SetWindowAlwaysOnTop(manager.primary_window, always_on_top)
+}
+
 native_secondary_window_set_title :: proc(data: rawptr, title: string) -> bool {
 	manager := cast(^Native_Secondary_Window_Manager)data
 	if manager == nil || manager.child == nil || !manager.child.callbacks_started || manager.child.window == nil { return false }
@@ -346,6 +353,7 @@ native_secondary_window_create :: proc(manager: ^Native_Secondary_Window_Manager
 				close=native_secondary_window_close_request,
 				set_always_on_top=native_secondary_window_set_always_on_top,
 				set_title=native_secondary_window_set_title,
+				set_primary_always_on_top=native_primary_window_set_always_on_top,
 			},
 			rebind=Application_Rebind_Request{data=rawptr(&child.rebind), request=native_application_request_rebind},
 		})

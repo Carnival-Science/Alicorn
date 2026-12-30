@@ -271,6 +271,7 @@ Application_Window_Service :: struct {
 	close: Application_Window_Close_Proc,
 	set_always_on_top: Application_Window_Topmost_Proc,
 	set_title: Application_Window_Set_Title_Proc,
+	set_primary_always_on_top: Application_Window_Topmost_Proc,
 }
 
 application_open_window :: proc(service: Application_Window_Service, description: Application_Window_Description) -> bool {
