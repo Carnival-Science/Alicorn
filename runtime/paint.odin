@@ -709,6 +709,7 @@ compose_presented_subtree :: proc(
 			child_stationary_clip = rect_intersection(child_stationary_clip, local_clip)
 		}
 	}
+	if !in_place { motion_exits_compose(rt, node, 0, presentation.translation) }
 	for child in node.children {
 		if in_place {
 			next := motion_compose_subtree(rt, child, presentation.translation, presentation.opacity, presentation.translating)
@@ -719,6 +720,7 @@ compose_presented_subtree :: proc(
 		}
 		compose_subtree(rt, child, presentation.translation, presentation.opacity,
 			child_stationary_clip, child_translated_clip, clip_follow, presentation.translating)
+		motion_exits_compose(rt, node, child, presentation.translation)
 	}
 	if in_place { return }
 	// Scrollbars and the focus outline are local retained chrome: they paint
@@ -758,8 +760,10 @@ paint_rect_translate :: proc(rect: Rect, translation: [2]f32) -> Rect {
 rebuild_display :: proc(rt: ^Runtime) {
 	clear(&rt.display_target)
 	rt.focus_overlay_owner = 0
+	motion_exits_compose(rt, nil, 0, {})
 	for id in rt.top_level {
 		compose_subtree(rt, id, {}, 1, rt.viewport, rt.viewport, false, false)
+		motion_exits_compose(rt, nil, id, {})
 	}
 	rt.transient_overlay_kind = .None
 	append_drag_preview(rt)

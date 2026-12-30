@@ -17,16 +17,20 @@ See [platform requirements](getting-started.md#install-the-prerequisites).
 The first native build checks out the `odin-accesskit` revision in
 `dependencies/odin-accesskit.json`.
 
-The default application path uses the shared WebGPU host, so the Odin SDK must
-contain the pinned wgpu-native library matched to its `vendor:wgpu` bindings.
-On Windows the supported Odin distribution already ships it. On macOS arm64 and
-Linux x64 run the archive's `tools/setup_macos_wgpu_native.sh "$(odin root)"` or
-`tools/setup_linux_wgpu_native.sh "$(odin root)"` once. SDL_GPU remains
-available as an explicit development override (`--renderer=sdl-gpu` or
-`--sdl-gpu`, `-Renderer SDL_GPU` in PowerShell, or
-`-define:ALICORN_RENDERER=sdl_gpu`); it does not import or link the shared
-wgpu-native library, though Odin's `vendor:wgpu` package files remain installed.
-AccessKit C 0.23.1 downloads as a 66,960,659
+The default application path uses the shared WebGPU host. Builds resolve
+wgpu-native deterministically from `dependencies/wgpu-native-dist.json`: an
+official release when its capability gate is satisfied, otherwise the pinned
+Alicorn overlay verified by archive and binary SHA-256 and staged into Odin's
+`vendor/wgpu/lib` path. The verified package is cached under `.deps/wgpu-native`
+(or `ALICORN_CACHE_DIR/wgpu-native`) so rebuilds work offline;
+`ALICORN_OFFLINE=1` forbids network access explicitly. No Rust, Cargo or LLVM is
+required. On macOS arm64 and Linux x64 you can also install or verify the same
+pin explicitly with `tools/setup_macos_wgpu_native.sh "$(odin root)"` or
+`tools/setup_linux_wgpu_native.sh "$(odin root)"`. SDL_GPU remains available as
+an explicit development override (`--renderer=sdl-gpu` or `--sdl-gpu`,
+`-Renderer SDL_GPU` in PowerShell, or `-define:ALICORN_RENDERER=sdl_gpu`); it does
+not import or link the shared wgpu-native library, though Odin's `vendor:wgpu`
+package files remain installed. AccessKit C 0.23.1 downloads as a 66,960,659
 byte ZIP and the bootstrap verifies the SHA-256 of the complete archive before
 extracting files. It retains that ZIP for offline rebuilds and expands only the
 current platform library, `include/accesskit.h` for the dependency ABI checks,
@@ -68,11 +72,17 @@ arguments in `-AppArgs @(...)`. The executable goes under `build/` for an
 external app and `out/apps/` for an Alicorn repository target. `run` starts it
 with the application's package directory as the working directory. Windows
 stages the SDK's `SDL3.dll` beside every executable and, for the default WebGPU
-path, Odin's pinned `wgpu_native.dll`; the helper checks the v29.0.1.1 SHA-256
-recorded in `dependencies/webgpu-toolchain.md`. The SDL_GPU override does not
-require or copy the shared wgpu-native runtime. Relative `--output` paths are
-resolved from the command's working directory. The older `build_consumer`
-helpers remain as compatibility wrappers.
+path, the verified pinned `wgpu_native.dll` resolved from
+`dependencies/wgpu-native-dist.json` (official release when its capability gate
+is satisfied, otherwise the pinned Alicorn overlay verified by archive and
+binary SHA-256), staged into Odin's `vendor/wgpu/lib` path and copied beside the
+executable on Windows. The verified package stays cached under
+`.deps/wgpu-native` (or `ALICORN_CACHE_DIR/wgpu-native`) so rebuilds work
+offline; `ALICORN_OFFLINE=1` forbids network access explicitly. No Rust, Cargo
+or LLVM is required. The SDL_GPU override does not require or copy the shared
+wgpu-native runtime. Relative `--output` paths are resolved from the command's
+working directory. The older `build_consumer` helpers remain as compatibility
+wrappers.
 
 To build with Cargo, Make, `ob` or a script of your own, ask Alicorn for the
 [build contract](build-contract.md): compiler arguments, libraries and notices as

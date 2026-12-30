@@ -6,11 +6,12 @@ package dialog
 // instead of asking every application to rebuild them.
 //
 // Alicorn's runtime confines pointer, wheel, and focus traversal to the active
-// modal overlay and blocks covered background activation. It does NOT bind
-// Escape, decide whether a backdrop click dismisses, move focus into a newly
-// opened overlay, or restore focus to the opener. Those policies belong to this
-// component. Nested dialogs rely on Alicorn's stacked top-level overlays: the
-// most recently described overlay owns input and focus.
+// modal overlay, blocks covered background activation, places initial focus
+// with ui.initial_focus, and restores focus when the overlay closes. This
+// component owns Escape and backdrop policy, configured focus placement, the
+// parts, and the Alert live-region announcement. Nested dialogs rely on
+// Alicorn's stacked top-level overlays: the most recently described overlay
+// owns input and focus.
 //
 // Parts: surface (the panel), title, description, content slot, action row
 // (primary / cancel / custom actions), and an optional close affordance.
@@ -117,7 +118,6 @@ State :: struct {
 	instance_id: u64,
 
 	focus_pending:          bool,
-	restore_pending:        bool,
 	after_frame_registered: bool,
 	key_scope_open:         bool,
 }
@@ -249,7 +249,6 @@ open :: proc(state: ^State, rt: ^alicorn.Runtime) -> bool {
 	state.opener = alicorn.focused_node(rt)
 	state.open = true
 	state.focus_pending = true
-	state.restore_pending = false
 	return true
 }
 
@@ -260,14 +259,13 @@ open_from_node :: proc(state: ^State, rt: ^alicorn.Runtime, opener: alicorn.Node
 	state.opener = opener
 	state.open = true
 	state.focus_pending = true
-	state.restore_pending = false
 	return true
 }
 
-// close marks the dialog closed and schedules focus restoration to the opener.
+// close marks the dialog closed. Alicorn restores modal focus when the next
+// description omits the overlay.
 close :: proc(state: ^State, reason := Close_Reason.Programmatic) {
 	if state == nil { return }
-	if state.open { state.restore_pending = true }
 	state.open = false
 	_ = reason
 }
@@ -279,15 +277,12 @@ dismiss :: proc(ctx: ^ui.UI, state: ^State, reason := Close_Reason.Programmatic)
 	close(state, reason)
 	if ctx != nil && ctx.runtime != nil {
 		alicorn.invalidate_root(ctx.runtime, "dialog dismissed")
-		if ui.after_frame(ctx, state, dialog_after_frame) {
-			state.after_frame_registered = true
-		}
 	}
 }
 
 @(private)
 schedule_after_frame :: proc(ctx: ^ui.UI, state: ^State) {
-	if ctx == nil || ctx.runtime == nil || state == nil || state.after_frame_registered { return }
+	if ctx == nil || ctx.runtime == nil || state == nil || !state.focus_pending || state.after_frame_registered { return }
 	if ui.after_frame(ctx, state, dialog_after_frame) { state.after_frame_registered = true }
 }
 
@@ -307,25 +302,11 @@ dialog_after_frame :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 			state.focus_pending = false
 		}
 	}
-	if state.restore_pending && !state.open {
-		if state.opener != 0 && alicorn.focus(rt, state.opener) {
-			state.restore_pending = false
-			alicorn.focus_indicator_set(rt, true)
-		} else if state.opener != 0 && !alinode_active(rt, state.opener) {
-			state.restore_pending = false
-		}
-	}
-	if state.focus_pending || state.restore_pending {
+	if state.focus_pending {
 		if alicorn.interaction_after_frame_register(rt, rawptr(state), dialog_after_frame) {
 			state.after_frame_registered = true
 		}
 	}
-}
-
-@(private)
-alinode_active :: proc(rt: ^alicorn.Runtime, id: alicorn.Node_ID) -> bool {
-	info, ok := alicorn.node_info(rt, id)
-	return ok && info.active
 }
 
 @(private)
@@ -347,6 +328,25 @@ resolve_focus :: proc(state: ^State, rt: ^alicorn.Runtime, options: Options) -> 
 	case .Panel, .Default:
 	}
 	return target
+}
+
+@(private)
+key_equal :: proc(a, b: ui.UI_Key) -> bool {
+	switch av in a {
+	case alicorn.UI_Unkeyed:
+		_, b_unkeyed := b.(alicorn.UI_Unkeyed)
+		return b_unkeyed
+	case u64:
+		bv, ok := b.(u64)
+		return ok && av == bv
+	case alicorn.UI_Key_Pair:
+		bv, ok := b.(alicorn.UI_Key_Pair)
+		return ok && av == bv
+	case string:
+		bv, ok := b.(string)
+		return ok && av == bv
+	}
+	return false
 }
 
 @(private)
@@ -392,6 +392,7 @@ begin :: proc(
 	resolved_style := style_resolve(style)
 	rt := ctx.runtime
 	state.instance_id = instance_id
+	if resolved.focus != .Configured { state.focus_pending = false }
 
 	// Refresh authored panel geometry before deciding whether a pointer event
 	// landed on the backdrop. A first-open frame has no retained panel bounds
@@ -472,6 +473,9 @@ begin :: proc(
 	}
 	height := resolved.height
 	if height <= 0 { height = alicorn.LAYOUT_SIZE_FIT_CONTENT }
+	// A focusable themed container is the panel: dialogue focus placement
+	// needs a focusable owner, and the container measures arbitrary fit-content
+	// children through the #240 content-height composition path.
 	state.panel_node = alicorn.container_begin(
 		ctx,
 		.Container,
@@ -483,6 +487,9 @@ begin :: proc(
 		color=panel_color,
 		focusable=true,
 	)
+	if state.panel_node != 0 && (resolved.focus == .Panel || resolved.focus == .Default) {
+		_ = ui.initial_focus(ctx, state.panel_node)
+	}
 	if state.panel_node == 0 {
 		alicorn.modal_overlay_end(ctx)
 		if state.key_scope_open { alicorn.key_scope_end(ctx); state.key_scope_open = false }
@@ -493,18 +500,7 @@ begin :: proc(
 		description=resolved.description)
 	_ = alicorn.semantic_bind(ctx, dialog_semantic_id(instance_id))
 	if resolved.variant == .Alert_Dialog {
-		// The pinned public annotation path exposes live regions through
-		// Semantic_Node_Description, not semantic_description. Publish a live
-		// Alert companion entity so opening an alert is announced.
-		_ = alicorn.semantic_node_set(rt, alicorn.Semantic_Node_Description{
-			id=alert_semantic_id(instance_id),
-			role=.Alert,
-			label=title_text if title_text != "" else "Alert",
-			description=resolved.description,
-			live=.Assertive,
-			live_atomic=true,
-			visual_node=state.panel_node,
-		})
+		_ = alicorn.semantic_live_region(ctx, .Assertive, atomic=true)
 	}
 	state.first_action_node = 0
 	state.configured_focus_node = 0
@@ -595,7 +591,20 @@ action :: proc(
 		variant=variant,
 	)
 	if owner == 0 { return false }
-	if state.first_action_node == 0 { state.first_action_node = owner }
+	is_first := state.first_action_node == 0
+	if is_first { state.first_action_node = owner }
+	switch state.focus_options.focus {
+	case .First_Action:
+		if is_first { _ = ui.initial_focus(ctx, owner) }
+	case .Primary:
+		if alicorn.ui_key_is_explicit(state.focus_options.primary_key) &&
+		   key_equal(key, state.focus_options.primary_key) {
+			_ = ui.initial_focus(ctx, owner)
+		} else if !alicorn.ui_key_is_explicit(state.focus_options.primary_key) && is_first {
+			_ = ui.initial_focus(ctx, owner)
+		}
+	case .Configured, .Panel, .Default:
+	}
 	alicorn.button_end(ctx)
 	return activated
 }

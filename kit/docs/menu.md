@@ -13,7 +13,7 @@ It is deliberately distinct from Alicorn's runtime context menu:
 | Owner | Runtime popup state | Caller-owned component state |
 | Use | Native integration, application target, native menu commands | In-app composed controls |
 | Contents | Runtime items and separators | Caller-owned item parts and custom rows |
-| Semantics | Runtime menu popup | `Menu` group + `Menu_Item` (and ad-hoc nested groups) |
+| Semantics | Runtime menu popup | `Menu` collection + `Menu_Item` (and nested Menu groups) |
 
 ## Preview
 
@@ -91,7 +91,8 @@ The default wrapper draws this shape:
 ```text
 trigger            -> Button with Expanded/Collapse semantics
 popup_begin        -> transparent modal overlay, panel, Menu group, row scroll
-  group_begin      -> optional ad-hoc nested Menu group (not a collection)
+  popup Menu collection -> actionable Menu_Item rows; separators are visual-only
+  group_begin      -> optional nested Menu section identity
     item_begin     -> one Menu_Item Button owner; Checked/Disabled/Current
       row_surface  -> optional default row background and active fill
         check      -> optional default check slot
@@ -207,13 +208,12 @@ parts author can share the same resolved geometry as `popup_begin`.
 
 ### Groups
 
-`group_begin(ctx, &state, "Danger", key=...)` opens an optional ad-hoc semantic
-`Menu` group around a section of rows; `group_end` closes it. Groups do not
-change row indexes, do not add a focus stop, and are not composite collections.
-Alicorn’s current `semantic_collection_begin` still rejects `.Menu`, so the
-popup publishes a flat `Menu` group with `Menu_Item` children and groups add
-nested `Menu` semantics without a logical count or selected identity. This is
-the recorded #241 gap, not a second semantic model.
+`group_begin(ctx, &state, "Danger", key=...)` opens an optional nested semantic
+`Menu` section around a group of rows inside the popup collection; `group_end`
+closes it. Groups do not change row indexes, do not add a focus stop, and are
+not a second collection. Alicorn accepts `.Menu` collections (#241 closed): the
+popup publishes one `Menu` collection whose logical count is the number of
+actionable items, and rows are collected by and parented to that collection.
 
 ### Submenus
 
@@ -249,11 +249,11 @@ overlay focus presentation.
 | `State` | Open/anchor/panel/scroll nodes, active roving identity, focus requests, and the pending chosen key. |
 | `MenuItem` | Per-description row context. |
 | `trigger` | Stock anchored Button trigger. |
-| `popup_begin` | Open the overlay, panel, `Menu` group, and row scroll; returns `(visible, chosen_key)`. |
+| `popup_begin` | Open the overlay, panel, `Menu` collection, and row scroll; returns `(visible, chosen_key)`. |
 | `item_begin` / `item_end` | Open/close one `Menu_Item` Button owner; `item_end` returns activation. |
 | `row_surface`, `check`, `label`, `shortcut`, `detail` | Optional default row visuals. |
 | `separator` | Visual separator part. |
-| `group_begin` / `group_end` | Optional ad-hoc nested Menu group. |
+| `group_begin` / `group_end` | Optional nested Menu section group. |
 | `item` | Convenience default row built from the parts. |
 | `popup_end` | Close the panel, overlay, and key scope. |
 | `open_from_node`, `close`, `take_chosen` | Custom trigger, programmatic close, and pending-key consumption. |
@@ -275,11 +275,12 @@ the semantic description; `shortcut` is visual. `MAX_ITEMS` is 128.
   activation returns `true` from `item`/`item_end`.
 - **Escape** and a pointer down outside the panel close the menu and restore
   trigger focus.
-- The popup publishes one `Menu` with the accessible label and each actionable
-  row as `Menu_Item` with label, value, description, Checked/Disabled/Current
-  states, and Focus/Select/Press actions when enabled.
-- Not claimed: submenus, type-ahead, multi-select, composite menu collection
-  count/position, or native menu integration.
+- The popup publishes one `Menu` collection with the accessible label, actionable
+  item count, and current item identity; each actionable row is a `Menu_Item`
+  with label, value, description, Checked/Disabled/Current states, and
+  Focus/Select/Press actions when enabled.
+- Not claimed: submenus, type-ahead, multi-select, separator entries in the
+  collection logical count, or native menu integration.
 
 `menu/menu_test.odin` covers the wrapper: identities, theme contract, trigger
 semantics, checked/disabled states, Down skipping separators/disabled rows,
@@ -289,7 +290,8 @@ outside-click dismissal, placement flip, and viewport containment.
 
 - custom rows preserve `Menu_Item` semantics, detail descriptions, checked and
   disabled states, and action presence;
-- group parts publish ad-hoc nested `Menu` semantics without a collection;
+- the popup publishes a `Menu` collection with the actionable item count and
+  item parenting; group parts publish nested `Menu` sections;
 - keyboard navigation skips separators and disabled custom rows and chooses the
   same stable key as the wrapper;
 - pointer, Escape, and outside dismissal use the same focus restoration;
@@ -308,10 +310,12 @@ drive assertions are used.
 ## Limits
 
 - Headless tests do not prove a physical screen-reader menu session or pixels.
-- Long menus scroll inside the popup but do not use a composite collection.
+- Long menus scroll inside the popup; the popup is one `Menu` collection over
+  actionable items and separators are visual-only.
 - Submenus are application-composed from a second menu `State`; they are not a
   package feature.
-- Menu groups are ad-hoc nested Menu semantics, not a counted collection.
+- Menu groups are nested `Menu` sections inside the popup collection, not a
+  second counted collection.
 - The application owns command identity, dispatch, checked state, and any
   application-specific row content.
 

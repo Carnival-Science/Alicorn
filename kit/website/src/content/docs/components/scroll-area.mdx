@@ -1,15 +1,16 @@
 ---
 title: Scroll Area
-description: Bounded or intrinsic retained scrolling with keyboard navigation, Scroll View semantics, and scrollbar part geometry.
+description: Bounded or intrinsic retained scrolling with runtime keyboard navigation, Scroll View semantics, and scrollbar part geometry.
 ---
 
 import ReferencePreview from '../../../components/ReferencePreview.astro';
 
 <div class="lede">
-<code>alicorn:kit/scroll_area</code> wraps Alicorn's retained scroll region with a caller-owned state,
-content-derived sizing, a single keyboard focus stop, and a public scrollbar geometry snapshot.
-The application owns the content, logical extent, theme registration, and commands that reveal
-content. AliKit owns the keyboard policy and <code>Scroll_View</code> semantics.
+<code>alicorn:kit/scroll_area</code> wraps Alicorn's retained scroll region with caller-owned state,
+content-derived sizing, a focusable single region owner, Scroll View semantics, and a public
+scrollbar geometry snapshot. The application owns content, logical extent, theme registration, and
+commands that reveal content. Alicorn owns wheel and keyboard scrolling, scrollbar geometry and
+paint, offset retention, and semantic scroll actions.
 </div>
 
 ## Runnable example
@@ -28,14 +29,30 @@ Scroll Area packages.
   href="https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/scroll_area/main.odin"
 />
 
-## Sizing and ownership
+## Responsibility split
+
+| Layer | Responsibility |
+| --- | --- |
+| **Alicorn** | Retained Scroll_Region, wheel/scrollbar input, runtime-focused line/page/Home/End key behavior, per-region scrollbar thumb role, Scroll_View scroll position and paging actions, offset retention, clipping, and theme scrollbar recipe. |
+| **`scroll_area`** | Viewport bound or content-sized cap, line-to-content sizing helpers, single focus owner, focus request, Scroll_View semantics and identity, bar-part geometry, theme contract. |
+| **Application** | Content, logical line count or measured extent, theme registration, commands that reveal content. |
+
+`State` is caller-owned; no init/destroy is required. Offsets are retained by the runtime across
+rebuilds and mirrored into `State` for command helpers and overlays.
+
+## Package example and source-copy recipe
+
+Production source closure: `scroll_area/scroll_area.odin`, `theme_contract/contract.odin`. The
+complete recipe is in [`components.json`](https://github.com/Carnival-Science/Alicorn/blob/master/kit/components.json);
+place copied files in sibling packages and apply its `importRewrites`. The copied source uses local
+package imports instead of `alicorn:kit/...`.
 
 ```odin
 import ui "alicorn:ui"
-import scroll "alicorn:kit/scroll_area"
+import scroll_area "alicorn:kit/scroll_area"
 
-if scroll.begin(ctx, &app.log,
-	 scroll.Options{
+if scroll_area.begin(ctx, &app.log,
+	scroll_area.Options{
 		accessible_label="Build log",
 		line_count=40,
 		line_height=24,
@@ -43,55 +60,115 @@ if scroll.begin(ctx, &app.log,
 		max_height=320,
 		axes=.Vertical,
 	},
-	key=ui.key_string("build-log"),
-	instance_id=1,
-) {
-	if ui.column(ctx, key=ui.key_string("build-log-lines"), width=-1) {
-		for line in app.lines {
-			_ = ui.text(ctx, line, style=ui.layout_style(height=24), decorative=true)
-		}
+	key=ui.key_string("log"), instance_id=1, recipe=app.recipe) {
+	if ui.column(ctx, key=ui.key_string("log-lines")) {
+		for line in 0..<40 { /* ui.text(... height=24) */ }
 	}
-	scroll.end(ctx, &app.log)
+	scroll_area.end(ctx, &app.log)
 }
 ```
 
-Use `viewport_height` for a fixed viewport, or `fit_content=true` with `max_height` to grow with
-the content until it reaches a cap. Supply `content_height` directly or use `line_count` and
-`line_height`; the extent must describe the actual content. This component does not virtualize.
-Use `alicorn:runtime` or `alicorn:ui` virtual-list APIs for large repeated data, or `alicorn:kit/data_grid`
-for interactive rows and cells.
+## Parts and identities
 
-The component does not expose corner-radius or stroke-width options. Those fields previously
-appeared in a `Style` type but had no effect on Alicorn's scroll-region output, so the no-op API
-was removed.
+| Part | Identity | Notes |
+| --- | --- | --- |
+| Region | `scroll_area_semantic_id(instance_id)` | One `Scroll_View`, one focusable region owner. |
+| Bar track/thumb | `bar_geometry(state)` | Track and thumb rects computed from the resolved viewport for tests and application overlays. |
+| Frame | `Recipe.frame_surface_role` | Optional themed region background. |
+| Theme bars | `theme_scrollbar_recipe(recipe)` | Maps core track/thumb/corner roles into the theme-level scrollbar recipe. |
+| Per-region thumb | `Recipe.scrollbar_thumb_role` | Optional namespaced extension role forwarded to `scroll_region_begin`. |
 
-## Keyboard and accessibility
+## Styling, motion, and theme
 
-- The region is one Tab stop unless `non_focusable` is set.
-- Up/Down scroll one line; Page Up/Down scroll one viewport; Home/End go to the content bounds.
-- Wheel scrolling and scrollbar dragging remain Alicorn runtime behavior.
-- The region publishes `Scroll_View` with an accessible name and description. Platform
-  screen-reader scroll actions are not claimed in this Alicorn revision.
-- Horizontal keyboard scrolling is not provided. `axis_behavior` controls runtime wheel handling.
+`Recipe` has an optional `frame_surface_role`, core `track_role`, `thumb_role`, and `corner_role`,
+and an optional per-region `scrollbar_thumb_role`. Theme-level scrollbar colors are installed once
+at setup:
 
-## Verification and limits
+```odin
+import alicorn "alicorn:runtime"
+theme := alicorn.DEFAULT_STYLE_THEME
+theme.scrollbar_recipe = scroll_area.theme_scrollbar_recipe(app.recipe)
+id := alicorn.style_theme_register(rt, theme)
+```
 
-The package tests check bounded and fit-content sizing, keyboard and wheel offsets, semantic
-identity, scrollbar geometry, visible retained text, and width adaptation after resize. TestUI
-checks logical bounds and shaped paint output; it does not verify GPU pixels, physical DPI, or
-operating-system screen-reader behavior.
+`Options` carries axes, explicit or fit viewport sizes, min/max height, content extent or line
+count, line metrics, padding, bar policy, axis behavior, and focusability. The component does not
+expose per-instance corner or stroke settings because Alicorn's scroll-region API does not apply
+those values. There is no component motion.
 
-The component computes a fit-content viewport because the current runtime does not resolve a
-nonzero `Scroll_Region` fit height inside a Column. Scrollbar colors are configured through the
-theme-level recipe, not per region.
+The component computes the bounded fit-content viewport from content + max height so it sizes
+inside a fixed Column as well as a content-sized parent. The runtime's native `FIT_CONTENT`
+Scroll_Region path applies inside an explicit fit-content boundary; the component's declared
+`Options.content_height` remains the authoritative logical extent.
+
+## Keyboard and accessibility contract
+
+- The region is one Tab stop by default (`Options.non_focusable` opts out); `request_focus` moves
+  focus to it after layout.
+- **Up/Down** and **Left/Right** move by one line/column on scrollable axes; **Page Up/Down** move
+  by one viewport; **Home/End** jump to the content bounds. These keys are handled by the focused
+  Scroll_Region in the runtime, not by a second AliKit key scope.
+- **Wheel** and scrollbar interaction are runtime-owned.
+- `Scroll_View` publishes the accessible name and short description. While content overflows, the
+  runtime publishes semantic scroll geometry and `Scroll_Forward`/`Scroll_Backward` paging actions;
+  `Scroll_Into_View` is inherited by controls inside the region.
+- Platform adapter limits for physical scroll position and paging remain documented in the
+  Alicorn reference; headless tests do not claim a physical screen-reader scrolling session.
+
+## Conformance tests
+
+`scroll_area/scroll_area_test.odin` covers:
+
+- identity, recipe-to-theme mapping, per-region thumb role configuration, role validation, and
+  sizing helpers;
+- `Scroll_View` semantics, explicit viewport height, focus, runtime Up/Down/Page/Home/End
+  scrolling, runtime paging action publication, wheel parity, and thumb/track part geometry;
+- intrinsic fit sizing and max-height bounding;
+- command helpers (`scroll_to`, `scroll_to_line`, `scroll_page`) and clamping;
+- visible retained text, containment, and width adaptation after resizing from 520×420 to 360×300
+  logical pixels.
+
+```powershell
+odin test kit/scroll_area -define:ODIN_TEST_THREADS=1 -collection:alicorn=<alicorn>
+./out/scroll_area_example.exe --smoke
+```
+
+## API reference
+
+| Declaration | Notes |
+| --- | --- |
+| `Options` | Accessible label, axes, explicit/fit viewport sizing, min/max height, content extent/line count, line metrics, padding, bar policy, axis behavior, non-focusable opt-out. |
+| `Recipe` | Optional frame and per-region scrollbar thumb extension roles; core track/thumb/corner roles for the theme recipe. |
+| `State` | Region identity, resolved viewport/content geometry, retained offsets, bar visibility, focus request. |
+| `Bar_Geometry` | Track/thumb rects and visibility for the vertical bar. |
+| `begin` / `end` | Open/close the scroll area. |
+| `request_focus` | Focus the region after layout. |
+| `scroll_to`, `scroll_to_line`, `scroll_page` | Application command helpers with runtime clamping. |
+| `bar_geometry`, `thumb_parts` | Compute bar-part geometry. |
+| `content_height_from_lines`, `content_height_from_measure` | Sizing helpers for declared extents. |
+| `theme_scrollbar_recipe` | Map core part roles into `Scrollbar_Recipe`. |
+| `theme_contract_default`, `theme_contract_check`, `theme_contract_satisfied`, `theme_contract_missing_required` | Setup-time role validation. |
+| `scroll_area_semantic_id` | Stable Scroll_View semantic identity. |
+
+## Limits
+
+- Does not virtualize; use `virtual_list_begin` or Data Grid for large repeated data.
+- Horizontal keyboard scrolling exists only through runtime Scroll_Region arrow handling on
+  horizontal assets; the component's command helpers are vertical.
+- AliKit does not draw custom thumb/track pixels: the runtime paints its retained bars with the
+  supplied theme recipe or per-region thumb role. `bar_geometry` exposes part rects for inspection
+  and application overlays.
+- Headless tests do not prove physical screen-reader scrolling, native scroll-bar pixels, or DPI
+  captures.
+
+## Compatibility
+
+This component ships in the same Alicorn checkout under `kit/` and resolves through the one `alicorn` collection. See [Compatibility and component maturity](../../compatibility/) for the unified distribution and source-copy policy.
 
 ## Source map
 
-- **Source revision:** this component and its tests are maintained in the same
-  Alicorn checkout. Use a release tag when your application needs a reproducible
-  source snapshot.
 - [Component guide](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/scroll-area.md)
 - [Package](https://github.com/Carnival-Science/Alicorn/blob/master/kit/scroll_area/scroll_area.odin)
 - [Tests](https://github.com/Carnival-Science/Alicorn/blob/master/kit/scroll_area/scroll_area_test.odin)
 - [Example](https://github.com/Carnival-Science/Alicorn/blob/master/kit/examples/scroll_area/main.odin)
-- [Layout cookbook](https://github.com/Carnival-Science/Alicorn/blob/master/kit/docs/layout-cookbook.md)
+- [Layout cookbook](../../authoring/layout-cookbook/)

@@ -1,0 +1,8 @@
+# Rust toolchain used to build Alicorn's wgpu-native distributions.
+#
+# Pinned separately from upstream's rust-toolchain.toml so an upstream branch
+# bump cannot silently change the compiler. Updated only together with a new
+# upstream pin and a full regression pass.
+[toolchain]
+channel = "1.91.1"
+profile = "minimal"

@@ -13,6 +13,7 @@ New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
 $AccessKit = Get-AlicornAccessKit
 $RendererArguments = Get-AlicornRendererArguments -Renderer $Renderer
 $WgpuShared = Test-AlicornWgpuShared -Arguments $RendererArguments -Renderer $Renderer
+if ($WgpuShared) { $null = Resolve-AlicornWgpuNative -Odin $Odin }
 
 Push-Location $RepoRoot
 try {

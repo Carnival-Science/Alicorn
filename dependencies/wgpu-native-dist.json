@@ -1,0 +1,318 @@
+{
+  "buildInstructions": "dependencies/webgpu-toolchain.md",
+  "official": {
+    "capabilities": {
+      "device-loss-650": false,
+      "memory-usage": false
+    },
+    "noticeSource": "dependencies/licenses/wgpu-native-v29.0.1.1",
+    "platforms": {
+      "linux-x86_64-gnu": {
+        "archiveSha256": "95a4d90c071005a98d03eab348beaa6b07e16eb00d1dcdb9f8348f75eb97ec5a",
+        "asset": "wgpu-linux-x86_64-release.zip",
+        "binary": "lib/libwgpu_native.so",
+        "binarySha256": "be0d8270dd9d78e1039eeb413ee21be8a89776a752e56d6b0f57eefbbc2d749c",
+        "licenses": [
+          "licenses/LICENSE-APACHE.txt",
+          "licenses/LICENSE-MIT.txt"
+        ],
+        "patches": [],
+        "sourceRevision": "6aed50955d934ac36049ba8d002034841633ae02",
+        "status": "published",
+        "url": "https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-linux-x86_64-release.zip"
+      },
+      "macos-aarch64": {
+        "archiveSha256": "a5797a37b1adf720bcd5dcffb291edbbd5b7b14be0a3874c28e6393a655a7a3e",
+        "asset": "wgpu-macos-aarch64-release.zip",
+        "binary": "lib/libwgpu_native.dylib",
+        "binarySha256": "e72e8f1777dd0315bfee91c6b7e7b105234d5c1cc1621db4cf92ffee2ac2ae32",
+        "licenses": [
+          "licenses/LICENSE-APACHE.txt",
+          "licenses/LICENSE-MIT.txt"
+        ],
+        "patches": [],
+        "sourceRevision": "6aed50955d934ac36049ba8d002034841633ae02",
+        "status": "published",
+        "url": "https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-macos-aarch64-release.zip"
+      },
+      "windows-x86_64": {
+        "archiveSha256": "7e67d7445c42aeb85e30f88930fd8d7d83ee769e3390aeb1ada75ebf3cf78132",
+        "asset": "wgpu-windows-x86_64-msvc-release.zip",
+        "binary": "lib/wgpu_native.dll",
+        "binarySha256": "5e26249c40dcdac43f5adca3195fcf40e4ec6c67472b38510165f411fcc198e7",
+        "licenses": [
+          "licenses/LICENSE-APACHE.txt",
+          "licenses/LICENSE-MIT.txt"
+        ],
+        "patches": [],
+        "sourceRevision": "6aed50955d934ac36049ba8d002034841633ae02",
+        "status": "published",
+        "url": "https://github.com/gfx-rs/wgpu-native/releases/download/v29.0.1.1/wgpu-windows-x86_64-msvc-release.zip"
+      }
+    },
+    "tag": "v29.0.1.1"
+  },
+  "release": "wgpu-native-overlay-v1",
+  "repository": "https://github.com/Carnival-Science/Alicorn",
+  "resolution": {
+    "manifestOverrideEnv": "ALICORN_WGPU_NATIVE_MANIFEST",
+    "preference": "official-when-capable",
+    "preferredVariant": "memory-hints",
+    "requiredCapabilities": [
+      "device-loss-650",
+      "memory-usage"
+    ]
+  },
+  "schemaVersion": 1,
+  "upstream": {
+    "repository": "https://github.com/gfx-rs/wgpu-native",
+    "revision": "6aed50955d934ac36049ba8d002034841633ae02",
+    "tag": "v29.0.1.1"
+  },
+  "variants": {
+    "baseline": {
+      "capabilities": {
+        "device-loss-650": true,
+        "memory-usage": false
+      },
+      "description": "Upstream v29.0.1.1 plus PR #650 device-loss fixes (#650).",
+      "patches": [
+        {
+          "file": "wgpu-native-v29.0.1.1-upstream-650.patch",
+          "sha256": "f35a15407fb7cbe8aa405e536dae3ae1efe7c0411bc51def742beb76bdf18ca2"
+        }
+      ],
+      "platforms": {
+        "linux-x86_64-gnu": {
+          "archiveSha256": "5266cc7692a8f4d29e30ecfcb3b37d56886d0c6704d32db9d486da05fe70e093",
+          "asset": "wgpu-native-alicorn-v29.0.1.1-baseline-linux-x86_64-gnu.zip",
+          "binary": "lib/libwgpu_native.so",
+          "binarySha256": "8997d10f1d8cfb71e071d89c7bc7eba5185076479ade9fca63cedb0a877e08b7",
+          "buildFlags": [],
+          "licenses": [
+            "licenses/LICENSE-APACHE.txt",
+            "licenses/LICENSE-MIT.txt",
+            "licenses/THIRD-PARTY-NOTICES.md",
+            "licenses/notices.json"
+          ],
+          "patches": [
+            {
+              "file": "wgpu-native-v29.0.1.1-upstream-650.patch",
+              "sha256": "f35a15407fb7cbe8aa405e536dae3ae1efe7c0411bc51def742beb76bdf18ca2"
+            }
+          ],
+          "reproducibility": {
+            "sha256": null,
+            "status": "not-run"
+          },
+          "sourceRevision": "6aed50955d934ac36049ba8d002034841633ae02",
+          "status": "published",
+          "toolchain": {
+            "libclangSha256": "430d2d993c3b7c8663a14c68400c68001c7f303ab4a207fa8a7349785d122b4b",
+            "rust": "1.91.1",
+            "rustc": "rustc 1.91.1 (ed61e7d7e 2025-11-07)"
+          },
+          "url": "https://github.com/Carnival-Science/Alicorn/releases/download/wgpu-native-overlay-v1/wgpu-native-alicorn-v29.0.1.1-baseline-linux-x86_64-gnu.zip"
+        },
+        "macos-aarch64": {
+          "archiveSha256": "2620448cc05ab7762ad890e7390ce09aa1b11e094fa9de6b7dbb40c62718f464",
+          "asset": "wgpu-native-alicorn-v29.0.1.1-baseline-macos-aarch64.zip",
+          "binary": "lib/libwgpu_native.dylib",
+          "binarySha256": "45a60fea53a8da25741b27c5fe8f56ca123d46ffb92cba317aa5cdcc729b2df2",
+          "buildFlags": [],
+          "licenses": [
+            "licenses/LICENSE-APACHE.txt",
+            "licenses/LICENSE-MIT.txt",
+            "licenses/THIRD-PARTY-NOTICES.md",
+            "licenses/notices.json"
+          ],
+          "patches": [
+            {
+              "file": "wgpu-native-v29.0.1.1-upstream-650.patch",
+              "sha256": "f35a15407fb7cbe8aa405e536dae3ae1efe7c0411bc51def742beb76bdf18ca2"
+            }
+          ],
+          "reproducibility": {
+            "sha256": null,
+            "status": "not-run"
+          },
+          "sourceRevision": "6aed50955d934ac36049ba8d002034841633ae02",
+          "status": "published",
+          "toolchain": {
+            "libclangSha256": "15f53e7977bd4f184a08baab0ab1f429cbfc8968c6e93b5728a7c776b6c4cd0e",
+            "rust": "1.91.1",
+            "rustc": "rustc 1.91.1 (ed61e7d7e 2025-11-07)"
+          },
+          "url": "https://github.com/Carnival-Science/Alicorn/releases/download/wgpu-native-overlay-v1/wgpu-native-alicorn-v29.0.1.1-baseline-macos-aarch64.zip"
+        },
+        "windows-x86_64": {
+          "archiveSha256": "be9d69fadd72186b54615336e33fd08772362ac01a0ce2a6e4ef11e7a47eed46",
+          "asset": "wgpu-native-alicorn-v29.0.1.1-baseline-windows-x86_64.zip",
+          "binary": "lib/wgpu_native.dll",
+          "binarySha256": "d02efe02045a936085c8a21491597d2eaf20c37f096586dfde4b6c29257c9221",
+          "buildFlags": [
+            "rustc link-arg=/Brepro"
+          ],
+          "licenses": [
+            "licenses/LICENSE-APACHE.txt",
+            "licenses/LICENSE-MIT.txt",
+            "licenses/THIRD-PARTY-NOTICES.md",
+            "licenses/notices.json"
+          ],
+          "patches": [
+            {
+              "file": "wgpu-native-v29.0.1.1-upstream-650.patch",
+              "sha256": "f35a15407fb7cbe8aa405e536dae3ae1efe7c0411bc51def742beb76bdf18ca2"
+            }
+          ],
+          "reproducibility": {
+            "sha256": null,
+            "status": "not-run"
+          },
+          "sourceRevision": "6aed50955d934ac36049ba8d002034841633ae02",
+          "status": "published",
+          "toolchain": {
+            "libclangSha256": "609a83110f085c9aa2e53e838a6eda17a832f17dcfc909e9f17e953e7ecb8ab3",
+            "rust": "1.91.1",
+            "rustc": "rustc 1.91.1 (ed61e7d7e 2025-11-07)"
+          },
+          "url": "https://github.com/Carnival-Science/Alicorn/releases/download/wgpu-native-overlay-v1/wgpu-native-alicorn-v29.0.1.1-baseline-windows-x86_64.zip"
+        }
+      },
+      "toolchain": {
+        "rust": "1.91.1",
+        "rustc": "rustc 1.91.1 (ed61e7d7e 2025-11-07)"
+      }
+    },
+    "memory-hints": {
+      "capabilities": {
+        "device-loss-650": true,
+        "memory-usage": true
+      },
+      "description": "Upstream v29.0.1.1 plus PR #650 and PR #619 memory hints (WGPUMemoryHints_MemoryUsage).",
+      "patches": [
+        {
+          "file": "wgpu-native-v29.0.1.1-upstream-650.patch",
+          "sha256": "f35a15407fb7cbe8aa405e536dae3ae1efe7c0411bc51def742beb76bdf18ca2"
+        },
+        {
+          "file": "wgpu-native-v29.0.1.1-memory-hints.patch",
+          "sha256": "ee666a1aa04bfc32d9d640a1ecfd95dc06546686df8117f6f78289e4a88ee5f7"
+        }
+      ],
+      "platforms": {
+        "linux-x86_64-gnu": {
+          "archiveSha256": "421adad1e20359f3dee700ffb1906078807eb50781f4630315d4157f7c23eaf7",
+          "asset": "wgpu-native-alicorn-v29.0.1.1-memory-hints-linux-x86_64-gnu.zip",
+          "binary": "lib/libwgpu_native.so",
+          "binarySha256": "a779bcb87a6e2b59205d2849c5040095602e0e0febfd2cd3d9e941a494f156e8",
+          "buildFlags": [],
+          "licenses": [
+            "licenses/LICENSE-APACHE.txt",
+            "licenses/LICENSE-MIT.txt",
+            "licenses/THIRD-PARTY-NOTICES.md",
+            "licenses/notices.json"
+          ],
+          "patches": [
+            {
+              "file": "wgpu-native-v29.0.1.1-upstream-650.patch",
+              "sha256": "f35a15407fb7cbe8aa405e536dae3ae1efe7c0411bc51def742beb76bdf18ca2"
+            },
+            {
+              "file": "wgpu-native-v29.0.1.1-memory-hints.patch",
+              "sha256": "ee666a1aa04bfc32d9d640a1ecfd95dc06546686df8117f6f78289e4a88ee5f7"
+            }
+          ],
+          "reproducibility": {
+            "sha256": null,
+            "status": "not-run"
+          },
+          "sourceRevision": "6aed50955d934ac36049ba8d002034841633ae02",
+          "status": "published",
+          "toolchain": {
+            "libclangSha256": "430d2d993c3b7c8663a14c68400c68001c7f303ab4a207fa8a7349785d122b4b",
+            "rust": "1.91.1",
+            "rustc": "rustc 1.91.1 (ed61e7d7e 2025-11-07)"
+          },
+          "url": "https://github.com/Carnival-Science/Alicorn/releases/download/wgpu-native-overlay-v1/wgpu-native-alicorn-v29.0.1.1-memory-hints-linux-x86_64-gnu.zip"
+        },
+        "macos-aarch64": {
+          "archiveSha256": "2cd1be4e0e71684a38b26c9fee7722c87c9ad782bb39fb7078bd7a8856cea9ac",
+          "asset": "wgpu-native-alicorn-v29.0.1.1-memory-hints-macos-aarch64.zip",
+          "binary": "lib/libwgpu_native.dylib",
+          "binarySha256": "b0266d9a2945d645cf70aaa8fee79e410f6f6ef8af590420160de013cab13146",
+          "buildFlags": [],
+          "licenses": [
+            "licenses/LICENSE-APACHE.txt",
+            "licenses/LICENSE-MIT.txt",
+            "licenses/THIRD-PARTY-NOTICES.md",
+            "licenses/notices.json"
+          ],
+          "patches": [
+            {
+              "file": "wgpu-native-v29.0.1.1-upstream-650.patch",
+              "sha256": "f35a15407fb7cbe8aa405e536dae3ae1efe7c0411bc51def742beb76bdf18ca2"
+            },
+            {
+              "file": "wgpu-native-v29.0.1.1-memory-hints.patch",
+              "sha256": "ee666a1aa04bfc32d9d640a1ecfd95dc06546686df8117f6f78289e4a88ee5f7"
+            }
+          ],
+          "reproducibility": {
+            "sha256": null,
+            "status": "not-run"
+          },
+          "sourceRevision": "6aed50955d934ac36049ba8d002034841633ae02",
+          "status": "published",
+          "toolchain": {
+            "libclangSha256": "15f53e7977bd4f184a08baab0ab1f429cbfc8968c6e93b5728a7c776b6c4cd0e",
+            "rust": "1.91.1",
+            "rustc": "rustc 1.91.1 (ed61e7d7e 2025-11-07)"
+          },
+          "url": "https://github.com/Carnival-Science/Alicorn/releases/download/wgpu-native-overlay-v1/wgpu-native-alicorn-v29.0.1.1-memory-hints-macos-aarch64.zip"
+        },
+        "windows-x86_64": {
+          "archiveSha256": "a612ba333e0c860a4255726cbcae353667deee921a365f2fa7c592ef6bb715ec",
+          "asset": "wgpu-native-alicorn-v29.0.1.1-memory-hints-windows-x86_64.zip",
+          "binary": "lib/wgpu_native.dll",
+          "binarySha256": "7b1d68a0c0908411ee5d852d4eebc766c55354b97a8f9a8b0486896edfdb02c5",
+          "buildFlags": [
+            "rustc link-arg=/Brepro"
+          ],
+          "licenses": [
+            "licenses/LICENSE-APACHE.txt",
+            "licenses/LICENSE-MIT.txt",
+            "licenses/THIRD-PARTY-NOTICES.md",
+            "licenses/notices.json"
+          ],
+          "patches": [
+            {
+              "file": "wgpu-native-v29.0.1.1-upstream-650.patch",
+              "sha256": "f35a15407fb7cbe8aa405e536dae3ae1efe7c0411bc51def742beb76bdf18ca2"
+            },
+            {
+              "file": "wgpu-native-v29.0.1.1-memory-hints.patch",
+              "sha256": "ee666a1aa04bfc32d9d640a1ecfd95dc06546686df8117f6f78289e4a88ee5f7"
+            }
+          ],
+          "reproducibility": {
+            "sha256": null,
+            "status": "not-run"
+          },
+          "sourceRevision": "6aed50955d934ac36049ba8d002034841633ae02",
+          "status": "published",
+          "toolchain": {
+            "libclangSha256": "609a83110f085c9aa2e53e838a6eda17a832f17dcfc909e9f17e953e7ecb8ab3",
+            "rust": "1.91.1",
+            "rustc": "rustc 1.91.1 (ed61e7d7e 2025-11-07)"
+          },
+          "url": "https://github.com/Carnival-Science/Alicorn/releases/download/wgpu-native-overlay-v1/wgpu-native-alicorn-v29.0.1.1-memory-hints-windows-x86_64.zip"
+        }
+      },
+      "toolchain": {
+        "rust": "1.91.1",
+        "rustc": "rustc 1.91.1 (ed61e7d7e 2025-11-07)"
+      }
+    }
+  }
+}

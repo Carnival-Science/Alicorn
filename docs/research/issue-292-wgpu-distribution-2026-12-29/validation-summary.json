@@ -1,0 +1,67 @@
+﻿{
+    "package":  "out/wgpu-native-dist/package",
+    "binary":  "lib/wgpu_native.dll",
+    "binarySha256":  "3F6FC4B466CC361E5511A1E76469BC7CF5993F84A37D2C8C9212F0474C886B41",
+    "upstreamCommit":  "6aed50955d934ac36049ba8d002034841633ae02",
+    "memoryHints":  false,
+    "checksummedFiles":  271,
+    "checks":  {
+                   "device_loss_d3d12":  "PASS",
+                   "device_loss_vulkan":  "PASS",
+                   "descriptor_stress":  "PASS",
+                   "memory_probe":  [
+                                        {
+                                            "scene":  "empty",
+                                            "backend":  "d3d12",
+                                            "result":  {
+                                                           "ExitCode":  null,
+                                                           "Backend":  "D3D12",
+                                                           "Adapter":  "NVIDIA GeForce RTX 2080 SUPER description=",
+                                                           "PrivateMiB":  302.1,
+                                                           "GpuDedicatedMiB":  0,
+                                                           "GpuSharedMiB":  0,
+                                                           "GpuCommittedMiB":  0
+                                                       }
+                                        },
+                                        {
+                                            "scene":  "empty",
+                                            "backend":  "vulkan",
+                                            "result":  {
+                                                           "ExitCode":  null,
+                                                           "Backend":  "Vulkan",
+                                                           "Adapter":  "NVIDIA GeForce RTX 2080 SUPER description=595.97",
+                                                           "PrivateMiB":  347.7,
+                                                           "GpuDedicatedMiB":  16.8,
+                                                           "GpuSharedMiB":  24,
+                                                           "GpuCommittedMiB":  40.9
+                                                       }
+                                        },
+                                        {
+                                            "scene":  "scratchpad",
+                                            "backend":  "d3d12",
+                                            "result":  {
+                                                           "ExitCode":  null,
+                                                           "Backend":  "D3D12",
+                                                           "Adapter":  "NVIDIA GeForce RTX 2080 SUPER description=",
+                                                           "PrivateMiB":  307,
+                                                           "GpuDedicatedMiB":  10.2,
+                                                           "GpuSharedMiB":  10.7,
+                                                           "GpuCommittedMiB":  20.9
+                                                       }
+                                        },
+                                        {
+                                            "scene":  "scratchpad",
+                                            "backend":  "vulkan",
+                                            "result":  {
+                                                           "ExitCode":  null,
+                                                           "Backend":  "Vulkan",
+                                                           "Adapter":  "NVIDIA GeForce RTX 2080 SUPER description=595.97",
+                                                           "PrivateMiB":  355,
+                                                           "GpuDedicatedMiB":  16.8,
+                                                           "GpuSharedMiB":  24,
+                                                           "GpuCommittedMiB":  40.9
+                                                       }
+                                        }
+                                    ]
+               }
+}

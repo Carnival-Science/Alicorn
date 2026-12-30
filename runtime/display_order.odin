@@ -29,7 +29,8 @@ display_collect_run :: proc(rt: ^Runtime, id: Node_ID, first, cursor, remaining:
 display_permute_siblings :: proc(rt: ^Runtime, old, next: []Node_ID) -> bool {
 	when #config(ALICORN_FORCE_FULL_DISPLAY, false) { return false }
 	if len(old) != len(next) || len(rt.display) != len(rt.display_target) ||
-		rt.lighting_marker_present || rt.transient_overlay_kind != .None || rt.drag.phase == .Dragging { return false }
+		rt.lighting_marker_present || rt.transient_overlay_kind != .None || rt.drag.phase == .Dragging ||
+		motion_exits_active(rt) { return false }
 	lo, hi := 0, len(old)
 	for lo < hi && old[lo] == next[lo] { lo += 1 }
 	for hi > lo && old[hi-1] == next[hi-1] { hi -= 1 }

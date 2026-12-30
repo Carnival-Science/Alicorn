@@ -192,6 +192,11 @@ EOF
 		return 1
 	fi
 	ALICORN_APP_COLLECTION_ARGS=("-collection:alicorn=$ALICORN_APP_ROOT")
+	if [ "$ALICORN_APP_WEBGPU" = 1 ]; then
+		local alicorn_wgpu_odin_root
+		alicorn_wgpu_odin_root=$("$ALICORN_APP_ODIN" root) || return $?
+		alicorn_wgpu_native_resolve "${alicorn_wgpu_odin_root%/}" >/dev/null || return $?
+	fi
 	if [ "$ALICORN_APP_RELEASE" -eq 1 ]; then
 		local has_optimization_argument=0 argument
 		for argument in "${ALICORN_APP_ODIN_ARGS[@]}"; do
@@ -235,20 +240,11 @@ alicorn_app_stage_sdl() {
 			mkdir -p "$1"
 			cp -f "$sdl" "$1/SDL3.dll"
 			if [ "$ALICORN_APP_WEBGPU" = 1 ]; then
-				local wgpu expected actual
+				local wgpu
+				alicorn_wgpu_native_resolve "$odin_root" windows-x86_64 >/dev/null || return $?
 				wgpu=$odin_root/vendor/wgpu/lib/wgpu-windows-x86_64-msvc-release/lib/wgpu_native.dll
-				[ -s "$wgpu" ] || { echo "Shared wgpu-native DLL not found at '$wgpu'. Install Odin's pinned WebGPU runtime used by PR #282." >&2; return 1; }
+				[ -s "$wgpu" ] || { echo "Shared wgpu-native DLL not found at '$wgpu'." >&2; return 1; }
 				[ "$(wc -c < "$wgpu")" -gt 100000 ] || { echo "wgpu_native.dll at '$wgpu' appears incomplete." >&2; return 1; }
-				expected=5e26249c40dcdac43f5adca3195fcf40e4ec6c67472b38510165f411fcc198e7
-				if command -v sha256sum >/dev/null 2>&1; then
-					actual=$(sha256sum "$wgpu" | awk '{print $1}')
-				elif command -v shasum >/dev/null 2>&1; then
-					actual=$(shasum -a 256 "$wgpu" | awk '{print $1}')
-				else
-					echo 'A SHA-256 utility is required to stage the pinned wgpu-native runtime.' >&2
-					return 1
-				fi
-				[ "$actual" = "$expected" ] || { echo "wgpu_native.dll does not match Odin's pinned v29.0.1.1 artifact ($actual)." >&2; return 1; }
 				cp -f "$wgpu" "$1/wgpu_native.dll"
 			fi
 			;;

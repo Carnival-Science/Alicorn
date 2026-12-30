@@ -17,6 +17,13 @@ param(
     [string]$WgpuArtifact,
     [string]$WgpuLicenseApache,
     [string]$WgpuLicenseMIT,
+    [string]$WgpuNoticesDirectory,
+    [string]$WgpuSupplier,
+    [string]$WgpuVariant,
+    [string]$WgpuRelease,
+    [string]$WgpuSourceRevision,
+    [object[]]$WgpuPatches = @(),
+    [string]$WgpuBinarySha256,
     [switch]$SmokeTest
 )
 
@@ -30,6 +37,7 @@ $WgpuNativeVersion = '29.0.1.1'
 $WgpuNativeRevision = '6aed50955d934ac36049ba8d002034841633ae02'
 $WgpuLicenseApachePath = $null
 $WgpuLicenseMITPath = $null
+$WgpuNoticeSources = [ordered]@{}
 if (-not [string]::IsNullOrWhiteSpace($WgpuLinkage)) {
     if ([string]::IsNullOrWhiteSpace($WgpuArtifact)) { throw 'WebGPU packaging requires -WgpuArtifact.' }
     $WgpuArtifact = (Resolve-Path -LiteralPath $WgpuArtifact).Path
@@ -42,10 +50,25 @@ if (-not [string]::IsNullOrWhiteSpace($WgpuLinkage)) {
     }
     $WgpuLicenseApachePath = (Resolve-Path -LiteralPath $WgpuLicenseApache).Path
     $WgpuLicenseMITPath = (Resolve-Path -LiteralPath $WgpuLicenseMIT).Path
+    $WgpuNoticeSources['wgpu-native-LICENSE-APACHE.txt'] = $WgpuLicenseApachePath
+    $WgpuNoticeSources['wgpu-native-LICENSE-MIT.txt'] = $WgpuLicenseMITPath
+    if (-not [string]::IsNullOrWhiteSpace($WgpuNoticesDirectory)) {
+        $WgpuNoticesDirectory = (Resolve-Path -LiteralPath $WgpuNoticesDirectory).Path
+        foreach ($Pair in @(
+                @('THIRD-PARTY-NOTICES.md', 'wgpu-native-THIRD-PARTY-NOTICES.md'),
+                @('notices.json', 'wgpu-native-notices.json')
+            )) {
+            $SourceNotice = Join-Path $WgpuNoticesDirectory $Pair[0]
+            if (Test-Path -LiteralPath $SourceNotice -PathType Leaf) {
+                $WgpuNoticeSources[$Pair[1]] = (Resolve-Path -LiteralPath $SourceNotice).Path
+            }
+        }
+    }
 } elseif (
     -not [string]::IsNullOrWhiteSpace($WgpuArtifact) -or
     -not [string]::IsNullOrWhiteSpace($WgpuLicenseApache) -or
-    -not [string]::IsNullOrWhiteSpace($WgpuLicenseMIT)
+    -not [string]::IsNullOrWhiteSpace($WgpuLicenseMIT) -or
+    -not [string]::IsNullOrWhiteSpace($WgpuNoticesDirectory)
 ) {
     throw 'Pass wgpu-native artifact and license inputs only for a WebGPU package.'
 }
@@ -186,8 +209,9 @@ Copy-PackageFile $SDLLicense (Join-Path $PackageRoot 'SDL-LICENSE.txt')
 Copy-PackageFile (Join-Path $RepoRoot 'assets/icons/reicon/LICENSE') (Join-Path $PackageRoot 'Reicon-LICENSE.txt')
 Copy-PackageFile (Join-Path $RepoRoot 'third_party/windows_caption/LICENSE') (Join-Path $PackageRoot 'Windows-Caption-LICENSE.txt')
 if (-not [string]::IsNullOrWhiteSpace($WgpuLinkage)) {
-    Copy-PackageFile $WgpuLicenseApachePath (Join-Path $PackageRoot 'wgpu-native-LICENSE-APACHE.txt')
-    Copy-PackageFile $WgpuLicenseMITPath (Join-Path $PackageRoot 'wgpu-native-LICENSE-MIT.txt')
+    foreach ($NoticeName in @($WgpuNoticeSources.Keys)) {
+        Copy-PackageFile $WgpuNoticeSources[$NoticeName] (Join-Path $PackageRoot $NoticeName)
+    }
 }
 if (-not [string]::IsNullOrWhiteSpace($AccessKitLicenseApache)) {
     Copy-PackageFile $AccessKitLicenseApache (Join-Path $PackageRoot 'AccessKit-LICENSE-APACHE.txt')
@@ -420,25 +444,34 @@ if ($AlicornRevision -eq 'unknown') {
 }
 $WgpuNativeManifest = $null
 if (-not [string]::IsNullOrWhiteSpace($WgpuLinkage)) {
+    $ArtifactSha = (Get-FileHash -LiteralPath $WgpuArtifact -Algorithm SHA256).Hash.ToLowerInvariant()
+    $ManifestPatches = @(foreach ($Patch in @($WgpuPatches)) {
+        if ($null -eq $Patch) { continue }
+        [ordered]@{ file = [string]$Patch.file; sha256 = ([string]$Patch.sha256).ToLowerInvariant() }
+    })
     $WgpuNativeManifest = [ordered]@{
         version = $WgpuNativeVersion
-        sourceRevision = $WgpuNativeRevision
+        supplier = $(if ([string]::IsNullOrWhiteSpace($WgpuSupplier)) { 'official' } else { $WgpuSupplier })
+        variant = $(if ([string]::IsNullOrWhiteSpace($WgpuVariant)) { 'official' } else { $WgpuVariant })
+        release = $(if ([string]::IsNullOrWhiteSpace($WgpuRelease)) { $null } else { $WgpuRelease })
+        sourceRevision = $(if ([string]::IsNullOrWhiteSpace($WgpuSourceRevision)) { $WgpuNativeRevision } else { $WgpuSourceRevision })
+        patches = $ManifestPatches
         linkage = $WgpuLinkage.ToLowerInvariant()
-        licenses = @(
-            [ordered]@{ path='wgpu-native-LICENSE-APACHE.txt'; sha256=(Get-FileHash -LiteralPath (Join-Path $PackageRoot 'wgpu-native-LICENSE-APACHE.txt') -Algorithm SHA256).Hash.ToLowerInvariant() },
-            [ordered]@{ path='wgpu-native-LICENSE-MIT.txt'; sha256=(Get-FileHash -LiteralPath (Join-Path $PackageRoot 'wgpu-native-LICENSE-MIT.txt') -Algorithm SHA256).Hash.ToLowerInvariant() }
-        )
+        licenses = @(foreach ($NoticeName in @($WgpuNoticeSources.Keys)) {
+            [ordered]@{ path = $NoticeName; sha256 = (Get-FileHash -LiteralPath (Join-Path $PackageRoot $NoticeName) -Algorithm SHA256).Hash.ToLowerInvariant() }
+        })
     }
     if ($WgpuLinkage -eq 'Shared') {
         $WgpuNativeManifest.path = 'wgpu_native.dll'
-        $WgpuNativeManifest.sha256 = (Get-FileHash -LiteralPath $WgpuArtifact -Algorithm SHA256).Hash.ToLowerInvariant()
+        $WgpuNativeManifest.sha256 = $ArtifactSha
         if (-not (Test-Path -LiteralPath (Join-Path $PackageRoot 'wgpu_native.dll') -PathType Leaf)) {
             throw 'Shared WebGPU package does not contain wgpu_native.dll.'
         }
     } else {
         $WgpuNativeManifest.library = 'wgpu_native.lib'
-        $WgpuNativeManifest.sha256 = (Get-FileHash -LiteralPath $WgpuArtifact -Algorithm SHA256).Hash.ToLowerInvariant()
+        $WgpuNativeManifest.sha256 = $ArtifactSha
     }
+    $WgpuNativeManifest.binarySha256 = $(if ([string]::IsNullOrWhiteSpace($WgpuBinarySha256)) { $ArtifactSha } else { $WgpuBinarySha256.ToLowerInvariant() })
 }
 $AccessKitArchivePath = Join-Path $AccessKitCacheRoot 'accesskit-c-0.23.1.zip'
 $AccessKitArchiveSha256 = $null

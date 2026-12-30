@@ -1,7 +1,7 @@
 # Data Grid
 
 `alicorn:kit/data_grid` is the interactive dataset grid split out of the P0 table.
-It owns one Tab stop, roving cell focus, row reveal, accepted-selection
+It owns roving cell focus, row reveal, accepted-selection
 publication, and cell activation proposals. The application owns columns, rows,
 stable keys, sorting, filtering, and the accepted selection.
 
@@ -86,7 +86,7 @@ case .Sort_Proposed:
 }
 ```
 
-Call `data_grid.request_focus(&state)` to focus the single Tab stop.
+Call `data_grid.request_focus(&state)` to focus the active cell, or the grid root while the active row is unrealized.
 
 For virtualized rows, drain Alicorn's semantic request queue from the
 application and dispatch each request to its owner. The reference app also
@@ -182,6 +182,8 @@ claimed as a pattern.
 `data_grid/data_grid_test.odin` covers:
 
 - identities, column tracks, and theme diagnostics;
+- the `.Data_Grid` `testui.pattern_check` positive run over focused-cell
+  navigation, disabled-row skipping, reveal, and activation/selection parity;
 - `Table` logical count, nested row/cell collections, row-header cells,
   selected/current coordinates;
 - Up skipping a disabled row, Down, Home/End columns, Return activation, and
@@ -199,9 +201,11 @@ claimed as a pattern.
   760 × 640;
 - the runnable example build against the Alicorn checkout and its standard native build setup.
 
-There is no `testui` data-grid pattern in the current TestUI API; `.Roving_List`
-and `.Roving_Grid` require a `List_Box` container. Explicit drive assertions are
-used until the `.Data_Grid` pattern addition lands.
+The `.Data_Grid` `testui.pattern_check` (from #238) is wired into
+`data_grid/data_grid_test.odin` over a fully realized headerless fixture, because
+the checker requires every logical row realized and uses the Table-role carrier.
+Existing explicit assertions cover headered grids, virtualization, and sortable
+headers.
 
 ## Limits
 

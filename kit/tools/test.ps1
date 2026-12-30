@@ -3,7 +3,7 @@ param([string]$Odin)
 $ErrorActionPreference = 'Stop'
 $KitRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $KitRoot '..')).Path
-. (Join-Path $RepoRoot 'tools\common.ps1')
+. (Join-Path $RepoRoot 'tools\app_tools.ps1')
 $Odin = Resolve-AlicornOdin -Requested $Odin
 $AccessKit = Get-AlicornAccessKit
 $PythonCommand = $null

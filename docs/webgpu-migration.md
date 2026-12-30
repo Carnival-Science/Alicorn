@@ -37,10 +37,17 @@ ui.run(&app, render, title="My application", width=720, height=480)
 ```
 
 Build helpers use the WebGPU host by default and link the shared wgpu-native
-library. The pinned library must match Odin's bindings: Windows uses the one in
-the Odin SDK; on Apple Silicon run `tools/setup_macos_wgpu_native.sh "$(odin root)"`
-and on Linux x64 `tools/setup_linux_wgpu_native.sh "$(odin root)"`. Versions and
-hashes are in the [toolchain record](../dependencies/webgpu-toolchain.md).
+library. Native WebGPU builds resolve it automatically from
+`dependencies/wgpu-native-dist.json`: an official release when the manifest
+capability gate says it contains the required fixes, otherwise the pinned
+Alicorn overlay verified by archive and binary SHA-256 and staged into Odin's
+`vendor/wgpu/lib` path. The verified package is cached under `.deps/wgpu-native`
+(or `ALICORN_CACHE_DIR/wgpu-native`) so offline rebuilds work; no Rust, Cargo or
+LLVM is needed. On Apple Silicon or Linux x64 you can also install/verify the
+same pin explicitly with `tools/setup_macos_wgpu_native.sh` or
+`tools/setup_linux_wgpu_native.sh` and the absolute Odin root. Versions, hashes,
+provenance and the complete notice files are in `--print-config`, packaging
+manifests and the [toolchain record](../dependencies/webgpu-toolchain.md).
 `--webgpu` / `-WebGPU` remain accepted compatibility spellings.
 
 **SDL_GPU override.** Select the reference host explicitly with
@@ -87,9 +94,15 @@ and disk-pressure startup on both D3D12 and Vulkan. The two previously
 unexplained results are fixed: the DPI fixture's retirement timeout counted poll
 iterations instead of wall time (the host path was healthy), and D3D12 live
 resize queued duplicate same-geometry frames before swapchain reconfiguration
-(DWM/DXGI then held the reconfigure). Startup still probes every DXGI adapter
-through `D3D12CreateDevice`; that stall is disk-bound and needs a wgpu-native
-filter (mitigations and measurements are in the record).
+(DWM/DXGI then held the reconfigure). The
+[Vulkan live-resize memory follow-up](validation/issue-292-vulkan-resize-2026-12-29.md)
+shows the Vulkan process GPU-dedicated counter growth is a Windows counter
+overcount after swapchain replacement (NVML driver total flat); the two Vulkan
+frames over 16.7 ms are configure synchronization, and private growth during
+the drag is a backend-neutral fixture temporary-arena cost that stops at settle.
+Startup still probes every DXGI adapter through `D3D12CreateDevice`; that stall
+is disk-bound and needs a wgpu-native filter (mitigations and measurements are
+in the record).
 
 ## What native WebGPU still lacks
 

@@ -137,8 +137,8 @@ accepts it. Nonvirtualized tables need no reveal routing.
 
 ## Keyboard and accessibility contract
 
-- The table is one ordinary focusable container. There is **no** cell
-  navigation, no roving focus, and no Tab stop per cell.
+- The static table is a document structure with **no** managed focus owner, no
+  cell navigation, no roving focus, and no Tab stop per cell.
 - Arrow keys are not consumed by this component. Wrapping the table in
   `alicorn:kit/scroll_area` gives the region its keyboard scrolling contract.
 - Header cells publish `Table_Column_Header`; the first body column publishes
@@ -156,7 +156,8 @@ accepts it. Nonvirtualized tables need no reveal routing.
 
 ## Conformance tests
 
-`table/table_test.odin` covers:
+`table/table_test.odin` covers the `.Table` `testui.pattern_check` positive run,
+plus:
 
 - stable table/row/cell identities and column track mapping;
 - the theme contract and missing-role diagnostics;
@@ -166,8 +167,8 @@ accepts it. Nonvirtualized tables need no reveal routing.
 - optional fixed-row virtualization and wheel reveal of the last logical row;
 - an idle smoke path through `examples/table` on real SDL_GPU D3D12.
 
-There is no `testui` static-table pattern in the current TestUI API. Explicit
-drive assertions cover the contract.
+The `.Table` `testui.pattern_check` covers the static contract; explicit drive
+assertions cover wrapping, virtualization, and wheel reveal.
 
 ## Limits
 

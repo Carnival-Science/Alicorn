@@ -3,7 +3,25 @@
 **Research date:** 2026-12-02
 
 **Source revision:** [`718de61b`](https://github.com/Carnival-Science/Alicorn/commit/718de61b06057dbdb48aed1adbba40ad2000b557) (`master`)
-**Decision:** NO-GO for a general implementation now. Keep #142 open as a conditional experiment; revisit when a real consumer demonstrates that an exit animation materially improves the application and removes application code.
+**Decision:** GO, 2026-12-29. The first decision, on 2026-12-02, was NO-GO until a real consumer needed exits. The research below is kept as written then.
+
+## Update: implemented for Punks
+
+Punks, a sample browser, opens its similar sounds by sliding its folders away and bringing a map and a comparison in. It did this with its own animation state: it described both ends of the change, laid out the panes for every frame and kept controls alive that no longer applied. With `ui.motion_presence` and [layout continuity](issue-143-layout-continuity.md) that state is gone.
+
+**What made it small.** The blocker was that paint commands borrow text, geometry and appearance from the node being destroyed. Every option in the table below copies or leases them. There is another: retirement is about to free exactly those resources, so the exit takes ownership of them. They move to a new owner from an identity range that nodes do not use, with a new generation, and the commands are rewritten to it. Nothing is cloned, nothing refers to the retired node, and its identity can be described again in the same update. Everything stays on the CPU, so submissions in flight and device loss need no special care.
+
+**How it runs** (`runtime/motion_presence.odin`):
+
+- Before reconciliation changes anything, each declared node that is about to be retired gives up its contiguous range of the display list, as last presented. Retirement then runs as always.
+- Composition draws an exit after the sibling it used to follow, inside its parent's clip and moving with its parent. It belongs to its parent's output.
+- Opacity and translation use the motion kernel, clock and scheduling that live nodes use. When no exit is left there is no activity and nothing is retained.
+- If the node returns first, the exit ends and the entrance starts from its opacity, position and velocity. This differs from item 4 of the contract below: the live node is new, but what is seen does not jump.
+- It fails closed. Limits, Reduced Motion, a missing clock, a new viewport, a retiring parent, a drag, and content that depends on more than its own subtree (backdrops, lighting, material groups, layered effects) drop the exit whole and count it.
+
+**Evidence.** `runtime/motion_presence_test.odin` covers immediate loss of input, focus and accessibility; text and geometry that outlive their node; reversal in both directions; Reduced Motion, also midway; paint order; virtual lists; limits; agreement between incremental and full composition; and 400 updates of churn that end with nothing retained, under the leak-checking test runner. Punks' tests check that no description runs during the transition and that its playback deck does not move.
+
+**Known limits.** An exit keeps its old colors if the theme changes under it. Content that replaces other content in the same place crossfades, and two texts on top of each other are hard to read for that moment; use `ui.motion_cut` there. An element cannot travel from one parent to another.
 
 ## Summary
 

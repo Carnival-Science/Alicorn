@@ -3,6 +3,7 @@ package ui
 import "core:fmt"
 import "core:mem"
 import "core:math"
+import "core:time"
 import alicorn "alicorn:runtime"
 import odin_runtime "base:runtime"
 
@@ -165,9 +166,32 @@ motion :: proc(
 // accessibility use the new position immediately. Declare it each time the
 // container is described. Resizes, new children, retained-only layout, viewport
 // changes, active splitter, slider or scrollbar drags and reduced motion snap.
-motion_continuity :: proc(ctx: ^UI, container: Node_ID, loc := #caller_location) -> Motion_Runtime_Status {
+motion_continuity :: proc(
+	ctx: ^UI, container: Node_ID, resized := alicorn.Motion_Continuity_Resized.Snap, loc := #caller_location,
+) -> Motion_Runtime_Status {
 	if ctx == nil || ctx.runtime == nil { return .Invalid_Runtime }
-	return alicorn.motion_continuity_declare(ctx.runtime, container, loc=loc)
+	return alicorn.motion_continuity_declare(ctx.runtime, container, resized, loc=loc)
+}
+
+// motion_presence lets a node enter and leave visibly. When a description adds
+// it under a parent that was already there, it fades in from `offset`; when one
+// leaves it out, it fades out towards `offset`. The node itself is gone at once:
+// layout, input, focus and accessibility never see an exit, and the application
+// keeps nothing for it. Described again before the exit ends, it turns back from
+// where it is. Declare it each time the node is described. Reduced motion, a
+// new viewport size and scrolling a virtual list do without. delay keeps an
+// entering node unseen for that long, so that siblings can clear its place.
+motion_presence :: proc(ctx: ^UI, node: Node_ID, offset: [2]f32 = {}, loc := #caller_location, delay: time.Duration = 0) -> Motion_Runtime_Status {
+	if ctx == nil || ctx.runtime == nil { return .Invalid_Runtime }
+	return alicorn.motion_presence_declare(ctx.runtime, node, offset, loc=loc, delay_ns=u64(max(0, i64(delay))))
+}
+
+// motion_cut makes this description a cut for the children of a container, or
+// for the whole window: another document, tab or list in the same place, not a
+// change of the one shown. None of them enters, leaves or slides because of it.
+motion_cut :: proc(ctx: ^UI, container: Node_ID = 0, loc := #caller_location) -> Motion_Runtime_Status {
+	if ctx == nil || ctx.runtime == nil { return .Invalid_Runtime }
+	return alicorn.motion_cut_declare(ctx.runtime, container, loc=loc)
 }
 
 // motion_owner_release cancels an owner's motion and releases its sparse

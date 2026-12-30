@@ -15,5 +15,6 @@ all	AccessKit	AccessKit-LICENSE-MIT.txt	accesskit	LICENSE-MIT
 all	AccessKit	AccessKit-LICENSE.chromium.txt	accesskit	LICENSE.chromium
 all	AccessKit	AccessKit-AUTHORS.txt	accesskit	AUTHORS
 all	odin-accesskit	odin-accesskit-LICENSE.txt	binding	LICENSE
-webgpu	wgpu-native	wgpu-native-LICENSE-APACHE.txt	alicorn	dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-APACHE.txt
-webgpu	wgpu-native	wgpu-native-LICENSE-MIT.txt	alicorn	dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-MIT.txt
+# wgpu-native notices are supplied by the resolved pinned distribution package
+# (root licenses plus complete crate notices) so build_config.* lists the exact
+# notices of the selected official or overlay binary.

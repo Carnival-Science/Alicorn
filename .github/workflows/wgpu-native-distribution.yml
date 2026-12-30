@@ -1,0 +1,270 @@
+name: wgpu-native distribution
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish the built artifacts to the pinned GitHub Release
+        type: boolean
+        default: false
+      reproducible:
+        description: Run the two-clean-build reproducibility check where supported
+        type: boolean
+        default: false
+      release_only:
+        description: Skip builds and publish from an existing run's artifacts
+        type: boolean
+        default: false
+      release_run_id:
+        description: Run id whose wgpu-native-release-* artifacts should be published (with release_only)
+        type: string
+        default: ''
+  push:
+    branches:
+      - master
+      - research/issue-292-wgpu-distribution
+      - feat/issue-292-distribution-contract
+    paths:
+      - '.github/workflows/wgpu-native-distribution.yml'
+      - 'dependencies/patches/wgpu-native-v29.0.1.1-upstream-650.patch'
+      - 'dependencies/patches/wgpu-native-v29.0.1.1-memory-hints.patch'
+      - 'dependencies/wgpu-native/rust-toolchain.toml'
+      - 'dependencies/wgpu-native-dist.json'
+      - 'tools/build_wgpu_native.ps1'
+      - 'tools/build_wgpu_native.sh'
+      - 'tools/wgpu_native_notices.py'
+      - 'tools/wgpu_native_package.py'
+      - 'tools/wgpu_native_manifest.py'
+  pull_request:
+    paths:
+      - '.github/workflows/wgpu-native-distribution.yml'
+      - 'dependencies/patches/wgpu-native-v29.0.1.1-upstream-650.patch'
+      - 'dependencies/patches/wgpu-native-v29.0.1.1-memory-hints.patch'
+      - 'dependencies/wgpu-native/rust-toolchain.toml'
+      - 'dependencies/wgpu-native-dist.json'
+      - 'tools/build_wgpu_native.ps1'
+      - 'tools/build_wgpu_native.sh'
+      - 'tools/wgpu_native_notices.py'
+      - 'tools/wgpu_native_package.py'
+      - 'tools/wgpu_native_manifest.py'
+
+permissions:
+  contents: read
+
+env:
+  WGPU_UPSTREAM_TAG: v29.0.1.1
+  WGPU_RELEASE_TAG: wgpu-native-overlay-v1
+  LLVM_URL: https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/clang+llvm-23.1.5-x86_64-pc-windows-msvc.tar.zst
+  LLVM_SHA256: B2BE33385DDC86E83511417A060DE927AE8B09D1F3017CC3CDCE5C73CD5029D7
+
+jobs:
+  build:
+    name: ${{ matrix.platform.key }} / ${{ matrix.variant.key }}
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.release_only }}
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - key: windows-x86_64
+            runner: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+          - key: linux-x86_64-gnu
+            runner: ubuntu-latest
+            rust_target: x86_64-unknown-linux-gnu
+          - key: macos-aarch64
+            runner: macos-latest
+            rust_target: aarch64-apple-darwin
+        variant:
+          - key: baseline
+            memory_hints: false
+          - key: memory-hints
+            memory_hints: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.91.1 --profile minimal --target "${{ matrix.platform.rust_target }}"
+          rustc +1.91.1 --version
+
+      - name: Install Linux libclang
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y llvm-dev libclang-dev clang
+          libdir=$(llvm-config --libdir 2>/dev/null || true)
+          if [ -z "$libdir" ] || [ ! -e "$libdir/libclang.so" ]; then
+            library=$(find /usr/lib -name libclang.so -print -quit)
+            [ -n "$library" ] || { echo 'libclang.so not found after apt install' >&2; exit 1; }
+            libdir=$(dirname "$library")
+          fi
+          echo "LIBCLANG_PATH=$libdir" >> "$GITHUB_ENV"
+          echo "libclang: $libdir"
+
+      - name: Install macOS libclang
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          brew install llvm
+          llvm_prefix=$(brew --prefix llvm)
+          echo "LIBCLANG_PATH=$llvm_prefix/lib" >> "$GITHUB_ENV"
+          echo "libclang: $llvm_prefix/lib"
+          ls "$llvm_prefix/lib"/libclang*.dylib
+
+      - name: Install pinned Windows LLVM 23.1.5 libclang
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          llvm_root="$RUNNER_TEMP/llvm-23.1.5"
+          mkdir -p "$llvm_root"
+          archive="$RUNNER_TEMP/llvm-23.1.5.tar.zst"
+          curl --fail --location --silent --show-error --retry 3 "$LLVM_URL" -o "$archive"
+          echo "$LLVM_SHA256 *$archive" | sha256sum -c -
+          zstd -d -f --long=31 "$archive" -o "$RUNNER_TEMP/llvm-23.1.5.tar"
+          posix_tmp=$(cygpath -u "$RUNNER_TEMP")
+          posix_llvm_root=$(cygpath -u "$llvm_root")
+          tar -xf "$posix_tmp/llvm-23.1.5.tar" -C "$posix_llvm_root" \
+            'clang+llvm-23.1.5-x86_64-pc-windows-msvc/bin/libclang.dll' \
+            'clang+llvm-23.1.5-x86_64-pc-windows-msvc/lib/clang/23/include'
+          rm -f "$posix_tmp/llvm-23.1.5.tar" "$posix_tmp/llvm-23.1.5.tar.zst"
+          echo "LLVM_DIR=$llvm_root/clang+llvm-23.1.5-x86_64-pc-windows-msvc" >> "$GITHUB_ENV"
+          ls "$posix_llvm_root/clang+llvm-23.1.5-x86_64-pc-windows-msvc/bin/libclang.dll"
+
+      - name: Build distribution on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $buildArguments = @{ LlvmDir = $env:LLVM_DIR }
+          if ('${{ matrix.variant.memory_hints }}' -eq 'true') { $buildArguments.MemoryHints = $true }
+          if ('${{ inputs.reproducible }}' -eq 'true') { $buildArguments.Reproducible = $true }
+          & .\tools\build_wgpu_native.ps1 @buildArguments
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build distribution on Linux or macOS
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          arguments=(--target "${{ matrix.platform.rust_target }}")
+          if [ '${{ matrix.variant.memory_hints }}' = 'true' ]; then arguments+=(--memory-hints); fi
+          if [ '${{ inputs.reproducible }}' = 'true' ]; then arguments+=(--reproducible); fi
+          sh tools/build_wgpu_native.sh "${arguments[@]}"
+
+      - name: Prepare release assets (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $name = "wgpu-native-alicorn-$env:WGPU_UPSTREAM_TAG-${{ matrix.variant.key }}-${{ matrix.platform.key }}"
+          $release = Join-Path $PWD 'out\release'
+          New-Item -ItemType Directory -Force -Path $release | Out-Null
+          $archive = Join-Path $release "$name.zip"
+          Compress-Archive -Path 'out\wgpu-native-dist\package\*' -DestinationPath $archive -Force
+          $hash = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name.zip" | Set-Content -LiteralPath (Join-Path $release "$name.zip.sha256") -Encoding ascii
+          Copy-Item -LiteralPath 'out\wgpu-native-dist\package\licenses\THIRD-PARTY-NOTICES.md' -Destination (Join-Path $release "$name-THIRD-PARTY-NOTICES.md") -Force
+          Copy-Item -LiteralPath 'out\wgpu-native-dist\package\licenses\notices.json' -Destination (Join-Path $release "$name-notices.json") -Force
+          Get-ChildItem $release | Select-Object Name,Length
+
+      - name: Prepare release assets (Unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="wgpu-native-alicorn-$WGPU_UPSTREAM_TAG-${{ matrix.variant.key }}-${{ matrix.platform.key }}"
+          release="$PWD/out/release"
+          mkdir -p "$release"
+          archive="$release/$name.zip"
+          (cd out/wgpu-native-dist/package && zip -qr "$archive" .)
+          (cd "$release" && sha256sum "$name.zip" > "$name.zip.sha256")
+          cp out/wgpu-native-dist/package/licenses/THIRD-PARTY-NOTICES.md "$release/$name-THIRD-PARTY-NOTICES.md"
+          cp out/wgpu-native-dist/package/licenses/notices.json "$release/$name-notices.json"
+          ls -l "$release"
+
+      - name: Upload distribution package
+        uses: actions/upload-artifact@v4
+        with:
+          name: wgpu-native-release-${{ matrix.variant.key }}-${{ matrix.platform.key }}
+          path: out/release/*
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: publish pinned GitHub release
+    needs: build
+    if: ${{ always() && github.event_name == 'workflow_dispatch' && inputs.publish_release }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download built release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source_run="${{ inputs.release_run_id }}"
+          if [ -z "$source_run" ]; then source_run="$GITHUB_RUN_ID"; fi
+          mkdir -p release-output
+          gh run download "$source_run" --pattern 'wgpu-native-release-*' --dir release-output
+          # gh keeps each artifact in its own named directory; flatten the files.
+          find release-output -mindepth 2 -type f -exec mv -f {} release-output/ \;
+          find release-output -mindepth 1 -type d -exec rm -rf {} +
+          ls -la release-output
+
+      - name: Generate manifest and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 tools/wgpu_native_manifest.py \
+            --manifest dependencies/wgpu-native-dist.json \
+            --assets release-output \
+            --release-tag "$WGPU_RELEASE_TAG" \
+            --output release-output/wgpu-native-dist.json \
+            --checksums release-output/SHA256SUMS.txt
+          ls -la release-output
+          cat release-output/SHA256SUMS.txt
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes="$RUNNER_TEMP/release-notes.md"
+          cat > "$notes" <<'EOF'
+          Alicorn's temporary wgpu-native overlay distribution.
+
+          Built from pinned upstream wgpu-native `v29.0.1.1`
+          (`6aed50955d934ac36049ba8d002034841633ae02`) plus:
+
+          - upstream PR #650 (device-loss fixes) in the `baseline` variant;
+          - upstream PR #619 (memory hints / `WGPUMemoryHints_MemoryUsage`) in the `memory-hints` variant.
+
+          Every archive carries the libraries, headers, upstream licenses, complete
+          third-party crate notices (`THIRD-PARTY-NOTICES.md`, `notices.json` and
+          `licenses/crates/`) and `SHA256SUMS.txt`. `wgpu-native-dist.json` pins each
+          archive and binary by SHA-256 and records the source revision, patch list,
+          toolchain and notices. Official upstream releases replace this overlay as
+          soon as they pass the same capability gate and regression.
+
+          See `docs/research/issue-292-wgpu-distribution-2026-12-29.md` and
+          `dependencies/webgpu-toolchain.md`.
+          EOF
+          if ! gh release view "$WGPU_RELEASE_TAG" >/dev/null 2>&1; then
+            gh release create "$WGPU_RELEASE_TAG" \
+              --title "wgpu-native overlay v1 (v29.0.1.1 + #650 + #619)" \
+              --latest=false \
+              --notes-file "$notes"
+          fi
+          gh release upload "$WGPU_RELEASE_TAG" release-output/* --clobber
+          gh release view "$WGPU_RELEASE_TAG" --json name,url,assets

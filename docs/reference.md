@@ -3340,8 +3340,7 @@ system file drops or arbitrary MIME payloads.
 
   ```odin
   if ui.row(ctx, height=32, gap=8) {
-      row := ctx.runtime.stack[len(ctx.runtime.stack)-1]
-      ui.motion_continuity(ctx, row)
+      ui.motion_continuity(ctx, ui.current_container(ctx))
       for document in documents {
           ui.button(ctx, document.name, key=ui.key_u64(document.id), width=120)
       }
@@ -3361,9 +3360,53 @@ system file drops or arbitrary MIME payloads.
   active splitter, slider or scrollbar drag, Reduced Motion, a disabled child,
   and a runtime without a motion clock. Each is recorded as a
   `Continuity_Snap` diagnostic where it drops movement. Crossing siblings
-  overlap in ordinary paint order, and nothing animates a removed child. The
-  supported class and its known defects are in the
+  overlap in ordinary paint order, so give rows that can cross an opaque
+  surface. `ui.motion_continuity(ctx, container, .Slide)` lets a child that also
+  changed size move: it is painted at its new size, on its way from its old top
+  left corner. Use it for panes whose content reads well at the new size at
+  once; nothing is scaled or laid out again on the way. The supported class and its known defects are in the
   [#143 record](research/issue-143-layout-continuity.md).
+- <a id="presence"></a>`ui.motion_presence(ctx, node, offset={x, y})` lets a node
+  enter and leave visibly. Declare it each time the node is described. When a
+  description adds the node under a parent that was already there, it fades in
+  from `offset`. When a description leaves it out, it fades out towards
+  `offset`. The application changes its state at once and keeps nothing for the
+  transition:
+
+  ```odin
+  if app.sidebar_open {
+      if ui.panel(ctx, key="sidebar", width=230) {
+          ui.motion_presence(ctx, ui.current_container(ctx), {-230, 0})
+          render_sidebar(app, ctx)
+      }
+  }
+  ```
+
+  A node that leaves is retired in that same description: layout, focus,
+  pointer capture, hit testing, actions and accessibility never see it again.
+  What fades is the picture it last presented, drawn in its old place among its
+  siblings, inside its parent's clip, moving along if the parent moves. Focus
+  outlines are left out. Described again before the exit ends, the node starts
+  from the opacity, position and speed the exit had, with its new content.
+  A node that enters can be used immediately. `delay` holds an entrance back,
+  for example until rows that slide have cleared the place a new row takes:
+  `ui.motion_presence(ctx, row, delay=120*time.Millisecond)`.
+
+  Exits use the theme's motion policy and end after 600 ms at the latest. At
+  most 64 exits, 4,096 paint commands and 4 MiB run at once. Over a limit, with
+  Reduced Motion, without a motion clock, when the viewport changes, when the
+  parent goes too, during a drag, and for a whole window or content with backdrops,
+  lighting, materials or layered effects, the node just disappears.
+  `alicorn.motion_exit_stats(rt)` counts what runs, what it holds and what was
+  dropped. In a virtual list, rows enter and leave when the items change, not
+  when it scrolls, and a list with no row in common with the last one is
+  replaced whole. The [#142 record](research/issue-142-bounded-visual-exits.md)
+  has the design and its limits.
+- `ui.motion_cut(ctx)` makes the description in progress a cut: it shows another
+  document or tab in the same place, not a change of the one shown. Nothing
+  enters, leaves or slides because of it, and running exits end.
+  `ui.motion_cut(ctx, container)` cuts only the children of one container, such
+  as the rows of a list that now lists something else while its pane slides.
 - `Style_Theme.motion_policy` controls default settling responses separately
   for translation, opacity, and semantic-surface color. An unset policy
   resolves to the library default without animating any node implicitly;

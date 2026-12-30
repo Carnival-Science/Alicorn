@@ -61,6 +61,30 @@ focus_candidate_is_valid :: proc(rt: ^Runtime, id: Node_ID) -> bool {
 		visual_part_is_visible(rt, id) && node_is_in_modal_overlay(rt, id, modal_overlay_root(rt))
 }
 
+// hit_covered is whether a positioned child described after the target, and not
+// within owner, has a control over it at that point. Only positioned children
+// lie over other content; what flow layout puts side by side never covers.
+@(private)
+hit_covered :: proc(rt: ^Runtime, owner: Node_ID, order_index: int, x, y: f32) -> bool {
+	modal_root := modal_overlay_root(rt)
+	for i := len(rt.order)-1; i > order_index; i -= 1 {
+		id := rt.order[i]
+		node, ok := rt.nodes[id]
+		if !ok || node.disabled || node.kind != .Button && node.kind != .Checkbox && node.kind != .Slider &&
+			node.kind != .Text_Field && !(node.kind == .Custom_Surface && node.surface_interaction == .Pointer) { continue }
+		geometry := layout_node_finalized_geometry(rt, id)
+		if !rect_contains(geometry.bounds, x, y) || !rect_contains(geometry.clip, x, y) ||
+			!node_is_presentation_active(rt, id) || !visual_part_hit_test_visible(rt, id) ||
+			!node_is_in_modal_overlay(rt, id, modal_root) || !rounded_clip_hit(rt, id, x, y) { continue }
+		if node_is_within(rt, id, owner) { continue }
+		for current := node; current != nil; current = rt.nodes[current.parent] {
+			if positioned_placement_is_valid(current.placement) && !node_is_within(rt, owner, current.id) { return true }
+			if current.parent == 0 { break }
+		}
+	}
+	return false
+}
+
 scrollbar_hit_test :: proc(rt: ^Runtime, x, y: f32) -> Scrollbar_Hit {
 	modal_root := modal_overlay_root(rt)
 	for i := len(rt.order)-1; i >= 0; i -= 1 {
@@ -70,9 +94,11 @@ scrollbar_hit_test :: proc(rt: ^Runtime, x, y: f32) -> Scrollbar_Hit {
 			!node_is_in_modal_overlay(rt, id, modal_root) || !rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) ||
 			!rounded_clip_hit(rt, id, x, y, true) { continue }
 		if node.scrollbar_vertical_visible && rect_contains(layout_finalize_rect(node.scrollbar_vertical_track, rt.presentation_scale_x, rt.presentation_scale_y), x, y) {
+			if hit_covered(rt, id, i, x, y) { continue }
 			return Scrollbar_Hit{id, .Vertical, rect_contains(layout_finalize_rect(node.scrollbar_vertical_thumb, rt.presentation_scale_x, rt.presentation_scale_y), x, y)}
 		}
 		if node.scrollbar_horizontal_visible && rect_contains(layout_finalize_rect(node.scrollbar_horizontal_track, rt.presentation_scale_x, rt.presentation_scale_y), x, y) {
+			if hit_covered(rt, id, i, x, y) { continue }
 			return Scrollbar_Hit{id, .Horizontal, rect_contains(layout_finalize_rect(node.scrollbar_horizontal_thumb, rt.presentation_scale_x, rt.presentation_scale_y), x, y)}
 		}
 	}
@@ -214,7 +240,8 @@ hit_test :: proc(rt: ^Runtime, x, y: f32, include_reveal_targets := false) -> No
 		if node, ok := rt.nodes[id]; ok && node.kind == .Split_Handle && node_is_presentation_active(rt, id) &&
 			node_is_in_modal_overlay(rt, id, modal_root) &&
 			rect_contains(layout_node_finalized_geometry(rt, id).hit_bounds, x, y) &&
-			rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) && rounded_clip_hit(rt, id, x, y) {
+			rect_contains(layout_node_finalized_geometry(rt, id).clip, x, y) && rounded_clip_hit(rt, id, x, y) &&
+			!hit_covered(rt, node.parent, i, x, y) {
 			return id
 		}
 	}

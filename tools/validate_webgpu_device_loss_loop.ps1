@@ -2,7 +2,8 @@ param(
     [string]$Odin = 'C:\odin\odin.exe',
     [int]$Losses = 10,
     [ValidateSet('d3d12', 'vulkan')][string]$Backend = 'd3d12',
-    [string]$OutputDir = 'out\webgpu-device-loss-loop'
+    [string]$OutputDir = 'out\webgpu-device-loss-loop',
+    [string]$WgpuNativeDll = ''
 )
 
 # Repeated in-process device-loss regression.
@@ -40,7 +41,16 @@ try {
     if ($buildExit -ne 0) { throw "Device-loss loop fixture build failed: $buildExit" }
 
     Stage-AlicornSdlRuntime -Odin $Odin -Executable $executable
-    Stage-AlicornWgpuRuntime -Odin $Odin -Executable $executable
+    if ($WgpuNativeDll) {
+        $dll = if ([System.IO.Path]::IsPathRooted($WgpuNativeDll)) { $WgpuNativeDll } else { Join-Path $root $WgpuNativeDll }
+        if (-not (Test-Path -LiteralPath $dll -PathType Leaf) -or (Get-Item -LiteralPath $dll).Length -lt 100000) {
+            throw "wgpu-native DLL not found or incomplete at '$dll'."
+        }
+        Copy-Item -LiteralPath $dll -Destination (Join-Path (Split-Path -Parent $executable) 'wgpu_native.dll') -Force
+        Write-Host ("Staged wgpu-native DLL {0} SHA-256 {1}" -f $dll, (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash)
+    } else {
+        Stage-AlicornWgpuRuntime -Odin $Odin -Executable $executable
+    }
 
     $arguments = @(
         '--mode=animate', "--seconds=$seconds", '--cycles=4', "--backend=$Backend",

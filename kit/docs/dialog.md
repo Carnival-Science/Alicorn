@@ -8,18 +8,19 @@ component for why AliKit exists: a complete copyable implementation, not a new
 runtime.
 
 Alicorn confines pointer, wheel, focus traversal, and semantic activation to the
-active modal overlay and blocks covered background activation. It does **not**
-bind Escape, decide backdrop policy, move focus into a new overlay, or restore
-the opener. Those are this component's contracts. Nested dialogs rely on
-Alicorn's stacked top-level overlays: the most recently described overlay owns
-input and focus.
+active modal overlay, blocks covered background activation, moves focus into a
+newly opened overlay using `ui.initial_focus`, and restores focus when the
+overlay closes. This component owns Escape/backdrop policy, configured focus
+placement, the parts, Dialog semantics, and the Alert live-region annotation.
+Nested dialogs rely on Alicorn's stacked top-level overlays: the most recently
+described overlay owns input and focus.
 
 ## Responsibility split
 
 | Layer | Responsibility |
 | --- | --- |
-| Alicorn | Modal overlay containment, pointer/wheel/focus confinement, focus semantics, semantic node storage, overlay stacking, layout. |
-| `dialog` | Escape/backdrop policy, initial focus target, focus restoration, Alert live companion, parts (surface, title, description, content, actions, close), nested usage guidance, theme contract. |
+| Alicorn | Modal overlay containment, pointer/wheel/focus confinement, modal focus entry and restoration, live-region annotations, overlay stacking, layout, theme roles. |
+| `dialog` | Escape/backdrop policy, initial-focus nomination (`ui.initial_focus`), configured-focus fallback, Dialog semantics and Alert live annotation, parts (panel, title, description, content, actions, close), theme contract. |
 | Application | When to open/close, action meaning and dispatch, content slot, dialog copy, whether an action resolves the dialog. |
 
 `State` is caller-owned and needs no init/destroy. Use `open` (or
@@ -52,9 +53,6 @@ focused-node and retained-output assertions. The target uses 40 px actions;
 The example uses 40 px component actions and calls `dialog.dismiss` to resolve
 the state transition. Ordinary `ui.button` controls remain available when an
 application needs a different button anatomy.
-
-Compatibility and fit-content notes here reflect the Alicorn revision pinned
-by this repository: `665b3d5b5a4bab4655fca2c9f131544d185720df`.
 
 ```odin
 import ui "alicorn:ui"
@@ -107,12 +105,13 @@ if app.dialog.open {
 | Action row | `action_row_begin/action_row_end` | Right-aligned row; may be omitted. |
 | Actions | `action(ctx, state, label, kind, key, width, height)` | Primary/Danger/Cancel/Custom Button owners; 32 px default height; returns activation. |
 | Close affordance | `close_affordance(ctx, state, key)` | Optional corner control. |
-| Alert companion | `alert_semantic_id(instance_id)` | Live assertive `Alert` entity for Alert_Dialog. |
+| Alert annotation | `dialog_semantic_id(instance_id)` | `Alert_Dialog` annotates the Dialog semantic node as assertive live. |
 
 Parts are ordinary calls between `begin` and `end`; omit or replace any of them.
-The panel is a themed `.Container` rather than a rounded surface because the
-runtime's surface fit-content path does not measure arbitrary children.
-Rounded dialog frames are a recorded core gap.
+The panel is a focusable themed container: focus placement needs a focusable
+owner, and the container measures arbitrary fit-content children through the
+content-height composition path. The public surface helper does not accept a
+`focusable` parameter, so rounded panel frames remain a follow-up.
 
 ## Styling, motion, and theme
 
@@ -133,20 +132,22 @@ a color alpha, not an animated scrim.
   default. Both can be overridden with `Options.escape`.
 - **Backdrop pointer down** dismisses a `Dialog` by default and is ignored by
   `Alert_Dialog`. Override with `Options.backdrop`.
-- **Initial focus** defaults to Primary when `Options.primary_key` names an
-  action, otherwise the first action; `Alert_Dialog` defaults to the panel.
-  Explicit targets: `Panel`, `Primary`, `First_Action`, `Configured`
-  (`focus_key` + `focus_kind`).
+- **Initial focus** is nominated through `ui.initial_focus`: Primary when
+  `Options.primary_key` names an action, otherwise the first action;
+  `Alert_Dialog` defaults to the panel. Explicit targets: `Panel`, `Primary`,
+  `First_Action`, and `Configured` (`focus_key` + `focus_kind`, resolved by the
+  after-frame fallback because a configured caller-owned node is not known until
+  it is described).
 - The reference example configures `Cancel` as initial focus for its destructive
   confirmation. This avoids making Enter delete data immediately after opening;
   the component's general-purpose default remains unchanged.
-- **Focus restoration** returns to the recorded opener on Escape, backdrop, or
+- **Focus restoration** is runtime-owned: closing the modal returns focus to the
+  opener through nested and replaced overlays on Escape, backdrop, or
   `close`/`dismiss`.
 - **Tab** traversal is contained and wraps within the modal subtree by Alicorn.
   Panel content controls are reachable in description order.
-- The panel publishes `Dialog` with the title/description. An Alert additionally
-  publishes a live assertive `Alert` companion (the pinned public annotation
-  path exposes live regions through `Semantic_Node_Description`).
+- The panel publishes `Dialog` with the title/description. An Alert Dialog adds
+  an assertive live-region policy to that semantic node via `semantic_live_region`.
 - Not claimed: automatic focus to the first content control without a
   configured key; a native window-modal session; pixel rendering of rounded
   panel frames.
@@ -159,7 +160,7 @@ a color alpha, not an animated scrim.
 - `testui` `Modal_Dialog` pattern conformance: pointer opening, focus
   containment, Tab wrap, Escape dismissal, opener restoration, background
   rejection, and primary activation parity (pointer/keyboard/semantic);
-- Alert backdrop and Escape prevention plus the live Alerts entity;
+- Alert backdrop and Escape prevention plus the assertive live Dialog annotation;
 - Dialog backdrop dismissal and focus restoration;
 - primary and configured focus placement;
 - the authoring reference's wrapping, panel/action containment, shared action
@@ -177,10 +178,12 @@ These are headless scale checks, not physical-DPI captures.
 
 - Headless tests do not prove a physical screen-reader dialog announcement,
   native modal window behavior, or pixels.
-- Focus to a content-slot control requires `Configured`; the public query API
-  cannot enumerate descendants generically.
-- The panel uses a themed container rather than a rounded surface; see the
-  research record's core gaps.
+- Focus to a content-slot control requires `Configured`; the after-frame node
+  lookup resolves a caller-owned key after it is described.
+- The panel uses a focusable themed container rather than a rounded surface
+  because the public surface helper has no `focusable` parameter.
+- `alert_semantic_id` remains exported for compatibility with earlier callers;
+  current announcements use the Dialog node's live-region annotation.
 
 ## Source map
 

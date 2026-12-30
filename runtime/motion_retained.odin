@@ -70,6 +70,8 @@ Motion_Diagnostic_Kind :: enum {
 	Failure,
 	Continuity_Shift,
 	Continuity_Snap,
+	Presence_Entered,
+	Exit_Started,
 }
 
 Motion_Diagnostic_Reason :: enum {
@@ -88,6 +90,7 @@ Motion_Diagnostic_Reason :: enum {
 	Continuity_Disabled,
 	Continuity_Reidentified,
 	Continuity_Scope_Ended,
+	Continuity_Cut,
 }
 
 Motion_Property_Snapshot :: struct {
@@ -269,6 +272,8 @@ Motion_Retained_Owner :: struct {
 	continuity: bool,
 	continuity_owned: bool,
 	continuity_clip_policy: Motion_Clip_Policy,
+	// An entrance (motion_presence.odin) that has not come to rest yet.
+	presence, presence_owned: bool,
 }
 
 // Motion_Intent_Request keeps the ordinary UI wrapper declarative: a request
@@ -627,6 +632,7 @@ motion_diagnostic_record :: proc(
 	case .Failure: diagnostics.stats.failures += 1
 	case .Continuity_Shift: diagnostics.stats.continuity_shifts += 1
 	case .Continuity_Snap: diagnostics.stats.continuity_snaps += 1
+	case .Presence_Entered, .Exit_Started: // counted by motion_exit_stats
 	}
 }
 
@@ -808,8 +814,8 @@ motion_owner_begin :: proc(rt: ^Runtime, owner: Node_ID, loc := #caller_location
 	}
 	if current, found := rt.motion_owners[owner]; found {
 		// Another caller now holds this record, so continuity must not release it.
-		if current.continuity_owned {
-			current.continuity_owned = false
+		if current.continuity_owned || current.presence_owned {
+			current.continuity_owned, current.presence_owned = false, false
 			rt.motion_owners[owner] = current
 		}
 		return Motion_Owner_Handle{rt.motion_runtime_identity, owner, current.generation}, .Ok
@@ -1598,7 +1604,9 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 	if rt.motion_owners == nil {
 		rt.motion_time = at
 		rt.motion_clock_initialized = true
-		return Motion_Tick_Result{status=.Ok}
+		result := Motion_Tick_Result{status=.Ok}
+		motion_exits_tick(rt, at, &result)
+		return result
 	}
 	if rt.motion_diagnostics != nil {
 		rt.motion_diagnostics.stats.sample_ticks += 1
@@ -1734,6 +1742,11 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 				released_count += 1
 			}
 		}
+		if state.presence && motion_presence_conclude(&state) {
+			changed = true
+			released[released_count] = owner
+			released_count += 1
+		}
 		if changed {
 			motion_queue_composition(rt, owner)
 			result.changed_owners += 1
@@ -1745,6 +1758,7 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 	if result.changed_owners > 0 {
 		motion_request_presentation(rt, "retained motion presentation sampled")
 	}
+	motion_exits_tick(rt, at, &result)
 	return result
 }
 
@@ -1782,6 +1796,7 @@ motion_activity :: proc(rt: ^Runtime) -> Motion_Activity {
 		if owner_active { result.active_owners += 1 }
 	}
 	}
+	motion_exits_activity(rt, &result.active_owners, &result.active_properties)
 	return result
 }
 
@@ -1883,6 +1898,11 @@ motion_snap_unestablished :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_
 				released[released_count] = owner
 				released_count += 1
 			}
+		}
+		if state.presence && motion_presence_conclude(&state) {
+			changed = true
+			released[released_count] = owner
+			released_count += 1
 		}
 		if changed {
 			motion_queue_composition(rt, owner)

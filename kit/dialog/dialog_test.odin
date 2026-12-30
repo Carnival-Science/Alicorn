@@ -485,10 +485,10 @@ test_dialog_alert_backdrop_and_escape_policy :: proc(t: ^testing.T) {
 	testing.expect(t, app.state.open, "the alert should open")
 	_ = testui.describe_once(&handle)
 
-	// The live Alert companion is published for an assertive announcement.
-	alert_node, alert_found := alicorn.semantic_node_lookup(handle.runtime, alert_semantic_id(9501))
-	testing.expect(t, alert_found && alert_node.role == .Alert && alert_node.live == .Assertive,
-		"an alert should publish a live assertive Alert entity")
+	// The Alert Dialog annotates its Dialog semantic node as assertive live.
+	alert_node, alert_found := alicorn.semantic_node_lookup(handle.runtime, dialog_semantic_id(9501))
+	testing.expect(t, alert_found && alert_node.role == .Dialog && alert_node.live == .Assertive && alert_node.live_atomic,
+		"an alert should publish one assertive live Dialog entity")
 
 	alicorn.invalidate_root(handle.runtime, "fixture forced settled dialog geometry")
 	_ = testui.describe_once(&handle)

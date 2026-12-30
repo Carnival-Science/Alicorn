@@ -26,6 +26,7 @@ options
   --scale 2              physical pixels per logical pixel
   --appearance light     light or dark
   --text-scale 1.5       the user's text size
+  --motion running       draw transitions where they are; settled lets them finish
   --redact TARGET        leave this element's text and pixels out
 steps
   --click TARGET         click an element
@@ -95,6 +96,7 @@ Request :: struct {
 	scale: f32,
 	appearance: alicorn.Accessibility_Appearance_Observation,
 	has_appearance: bool,
+	motion_running: bool,
 	redact: [dynamic]string,
 	redact_if_present: []string,
 	steps: [dynamic]Step,
@@ -137,6 +139,9 @@ parse :: proc(arguments: []string, width, height: int, allocator := context.allo
 			request.appearance.text_scale, ok = strconv.parse_f32(value)
 			request.appearance.text_scale_known = true
 			ok = ok && request.appearance.text_scale >= 0.5 && request.appearance.text_scale <= 4
+		case "--motion":
+			request.motion_running = value == "running"
+			ok = request.motion_running || value == "settled"
 		case "--redact": append(&request.redact, value)
 		case "--press":
 			_, _, ok = parse_key(value)
@@ -202,9 +207,10 @@ run :: proc(state: ^$T, program: alicorn.Program(T), request: ^Request) -> (prob
 		if problem == "" && testui.closed(&h) { return fmt.tprintf("%s %q closed the application, so there is nothing to capture", step.action, step.value) }
 	}
 	if testui.closed(&h) { return problem }
-	// The clock is the application's own, so a transition ends at once. One that
-	// never ends, such as a spinner, is reported as motion_active.
-	for elapsed := u64(0); elapsed < SETTLE_LIMIT_NS && alicorn.motion_activity(h.runtime).active_owners > 0; elapsed += 16_000_000 {
+	// The clock is the application's own, so a transition ends at once, unless
+	// the request is to see it running. One that never ends, such as a spinner,
+	// is reported as motion_active.
+	for elapsed := u64(0); !request.motion_running && elapsed < SETTLE_LIMIT_NS && alicorn.motion_activity(h.runtime).active_owners > 0; elapsed += 16_000_000 {
 		if status = testui.advance_time(&h, 16_000_000); status != .Ok {
 			if problem == "" { problem = turn_problem(&h, "settling", status) }
 			break

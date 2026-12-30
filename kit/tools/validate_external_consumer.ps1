@@ -11,7 +11,7 @@ $FixtureRoot = Join-Path $RepoRoot 'tests\external_consumer'
 
 if (-not $AlicornRoot) { $AlicornRoot = Split-Path -Parent $RepoRoot }
 $AlicornRoot = (Resolve-Path -LiteralPath $AlicornRoot).Path
-. (Join-Path $AlicornRoot 'tools\common.ps1')
+. (Join-Path $AlicornRoot 'tools\app_tools.ps1')
 if (-not $ConsumerRoot) {
     $ConsumerRoot = Join-Path ([IO.Path]::GetTempPath()) "alicorn-kit-external-consumer-$PID"
 } elseif (-not [IO.Path]::IsPathRooted($ConsumerRoot)) {

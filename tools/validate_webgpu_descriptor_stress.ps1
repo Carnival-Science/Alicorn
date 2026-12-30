@@ -1,7 +1,8 @@
 param(
     [string]$Odin,
     [switch]$IncludeVulkan,
-    [string]$OutputDir = 'out\validation\webgpu-descriptor-stress'
+    [string]$OutputDir = 'out\validation\webgpu-descriptor-stress',
+    [string]$WgpuNativeDll = ''
 )
 
 # Issue #292 P1: exercise the default restricted-backend/16,384-binding WebGPU
@@ -29,8 +30,17 @@ if ($buildExit -ne 0) { exit $buildExit }
 
 $odinRoot = Split-Path -Parent $Odin
 Copy-Item (Join-Path $odinRoot 'vendor\sdl3\SDL3.dll') (Join-Path $OutputDir 'SDL3.dll') -Force
-Copy-Item (Join-Path $odinRoot 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll') `
-    (Join-Path $OutputDir 'wgpu_native.dll') -Force
+if ($WgpuNativeDll) {
+    $dll = if ([System.IO.Path]::IsPathRooted($WgpuNativeDll)) { $WgpuNativeDll } else { Join-Path $RepoRoot $WgpuNativeDll }
+    if (-not (Test-Path -LiteralPath $dll -PathType Leaf) -or (Get-Item -LiteralPath $dll).Length -lt 100000) {
+        throw "wgpu-native DLL not found or incomplete at '$dll'."
+    }
+    Copy-Item -LiteralPath $dll -Destination (Join-Path $OutputDir 'wgpu_native.dll') -Force
+    Write-Host ("Staged wgpu-native DLL {0} SHA-256 {1}" -f $dll, (Get-FileHash -LiteralPath $dll -Algorithm SHA256).Hash)
+} else {
+    Copy-Item (Join-Path $odinRoot 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll') `
+        (Join-Path $OutputDir 'wgpu_native.dll') -Force
+}
 
 function Invoke-StressArguments {
     param([string]$Name, [string[]]$Arguments, [string]$ExpectedPattern, [switch]$ExpectFailure)
@@ -81,7 +91,8 @@ $allPassed = (Invoke-StressArguments -Name 'capacity-two-instances' `
     -ExpectedPattern 'capacity PASS configured=16384 per_instance=8192 instances=2 created_total=16384') -and $allPassed
 $allPassed = (Invoke-StressArguments -Name 'capacity-negative-control' `
     -Arguments @('--mode=capacity', '--wgpu-max-bindings=64', '--per-instance=80') `
-    -ExpectedPattern 'Validation Error(?s).*Not enough memory left' -ExpectFailure) -and $allPassed
+    -ExpectedPattern '(Validation Error(?s).*Not enough memory left)|(capacity device lost .*Out of memory)' `
+    -ExpectFailure) -and $allPassed
 
 if ($allPassed) {
     Write-Host 'WebGPU descriptor stress PASS'

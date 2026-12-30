@@ -136,7 +136,7 @@ test_table_semantics_headers_coordinates_and_navigation :: proc(t: ^testing.T) {
 	if !testing.expect(t, grid_node.match == .Unique, "the grid should publish one Table") { return }
 	testing.expect(t, grid_node.element.is_collection && grid_node.element.logical_count == 7,
 		"the grid should publish a header plus six rows")
-	testing.expect_value(t, grid_node.element.collection_selected_id, row_semantic_id(9101, 103))
+	testing.expect_value(t, grid_node.element.collection_selected_id, cell_semantic_id(9101, 103, 20))
 
 	for label, index in ([3]string{"Name", "Size", "Kind"}) {
 		header := find_role(&handle, .Table_Column_Header, label)
@@ -151,7 +151,8 @@ test_table_semantics_headers_coordinates_and_navigation :: proc(t: ^testing.T) {
 	if !testing.expect(t, delta.match == .Unique, "the delta row should be realized") { return }
 	testing.expectf(t, !delta.element.is_virtual_item, "the active row should be realized (window=%d..%d)",
 		app.state.last_first, app.state.last_last)
-	testing.expect(t, delta.element.collection_selected, "the selected row should publish Selected")
+	testing.expect(t, alicorn.semantic_states_has(delta.element.states, .Selected),
+		"the selected row should publish Selected")
 	testing.expect(t, delta.element.collection_current, "the active row should publish Current")
 	testing.expect_value(t, delta.element.position_in_set, u64(4))
 	testui.destroy_find_result(&delta)
@@ -367,8 +368,7 @@ probe_header_identity :: proc(
 	probe.surface = header_row.element.visual_node
 	probe.header_semantic = header_row.element.semantic_id
 	testui.destroy_find_result(&header_row)
-	probe.focus_owner, _ = alicorn.node_by_key(handle.runtime,
-		ui.key_string("alikit-data-grid-root"), .Container)
+	probe.focus_owner = alicorn.focused_node(handle.runtime)
 
 	name_header := find_role(handle, .Table_Column_Header, "Name")
 	if !testing.expect(t, name_header.match == .Unique, "the Name header should stay published") {
@@ -409,8 +409,8 @@ test_header_identity_survives_scrollbar_gutter_transitions :: proc(t: ^testing.T
 
 	before, before_ok := probe_header_identity(t, &handle)
 	if !before_ok { return }
-	if !testing.expect(t, alicorn.focused_node(handle.runtime) == before.focus_owner,
-		"the Data Grid should begin with focus on its stable root owner") { return }
+	if !testing.expect(t, before.focus_owner != 0 && alicorn.focused_node(handle.runtime) == before.focus_owner,
+		"the Data Grid should begin with focus on its active cell owner") { return }
 	before_grid_info, before_grid_found := alicorn.node_info(handle.runtime, before.grid)
 	_, gutter_present := alicorn.node_by_key(handle.runtime,
 		ui.key_string("alikit-table-header-scrollbar-gutter"), .Container)
@@ -626,6 +626,68 @@ static_name :: proc(index: int) -> string {
 	}
 	if index < 0 || index >= len(names) { return "Row" }
 	return names[index]
+}
+
+Pattern_App :: struct {
+	state:     State,
+	columns:   [3]Column,
+	rows:      [6]Row,
+	cells:     [6][3]Cell,
+	selection: Selection,
+}
+
+pattern_render :: proc(app: ^Pattern_App, ctx: ^ui.UI) {
+	event := data_grid(ctx, &app.state, app.columns[:], app.rows[:], app.selection,
+		Options{accessible_label="Grid pattern", hide_header=true, max_visible_rows=6},
+		key=alicorn.key_string("grid-pattern"), instance_id=9103)
+	if event.kind == .Activated {
+		app.selection = Selection{row_key=event.row_key, column_key=event.column_key}
+	}
+}
+
+@(test)
+test_data_grid_pattern_conformance :: proc(t: ^testing.T) {
+	app := Pattern_App{}
+	app.columns = fixture_columns()
+	app.cells = [6][3]Cell{
+		{{text="alpha"}, {text="12 KB"}, {text="file"}},
+		{{text="beta"}, {text="3 MB"}, {text="file"}},
+		{{text="gamma"}, {text="0 B"}, {text="folder"}},
+		{{text="delta"}, {text="8 KB"}, {text="file"}},
+		{{text="epsilon"}, {text="1 MB"}, {text="folder"}},
+		{{text="zeta"}, {text="5 KB"}, {text="file"}},
+	}
+	for index in 0..<6 {
+		app.rows[index] = Row{key=u64(200+index), cells=app.cells[index][:]}
+	}
+	app.rows[2].disabled = true
+	app.selection = Selection{row_key=203, column_key=20}
+	_ = request_focus(&app.state)
+	handle, status := testui.open(&app, pattern_render, width=620, height=360)
+	if !testing.expectf(t, status == .Ok, "the pattern fixture should open: %v %s",
+		status, testui.last_turn_diagnostic(&handle)) {
+		if handle.runtime != nil { testui.close(&handle) }
+		return
+	}
+	defer testui.close(&handle)
+
+	parts := []testui.Pattern_Part{
+		{id=.Table, query=testui.Query{role=.Table, name="Grid pattern", match_role=true, match_name=true}},
+		{id=.Cell, query=testui.Query{role=.Table_Cell, name="3 MB", match_role=true, match_name=true}},
+	}
+	report := testui.pattern_check(&handle, testui.Pattern_Config{
+		kind=.Data_Grid,
+		parts=parts,
+		grid=testui.Pattern_Grid_Config{
+			columns=3,
+			wrap=false,
+			row_bounded=true,
+			home_end_row=true,
+			expect_reveal=true,
+			selection=.Cell,
+		},
+	})
+	testing.expect(t, report.ok, testui.pattern_failure_diagnostic(&report.failure))
 }
 
 @(test)

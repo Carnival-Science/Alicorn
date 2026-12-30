@@ -164,6 +164,7 @@ State :: struct {
 	using active: sel.State,
 
 	root_node:             alicorn.Node_ID,
+	active_node:           alicorn.Node_ID,
 	focus_pending:         bool,
 	after_frame_registered: bool,
 
@@ -262,8 +263,9 @@ instance_from_key :: proc(key: ui.UI_Key) -> u64 {
 	return 0
 }
 
-// request_focus asks the next description to focus the group's single Tab
-// stop after layout. Safe to call from ordinary application input handling.
+// request_focus asks the next description to focus the active radio, the
+// group's single Tab stop, after layout. Safe to call from ordinary application
+// input handling.
 request_focus :: proc(state: ^State) -> bool {
 	if state == nil { return false }
 	state.focus_pending = true
@@ -422,6 +424,7 @@ apply_key :: proc(
 	view := radio_view(&ctx, options, !resolved.no_wrap)
 	if index := alicorn.roving_propose(view, state.active_index, move); index >= 0 {
 		set_active(state, options, index)
+		state.focus_pending = true
 		if value, ok := sel.propose_focus(selection, index, resolved.selection_mode); ok {
 			propose(state, value)
 		}
@@ -442,8 +445,8 @@ radio_after_frame :: proc(data: rawptr, rt: ^alicorn.Runtime) {
 	state := cast(^State)data
 	if state == nil || rt == nil { return }
 	state.after_frame_registered = false
-	if state.focus_pending && state.root_node != 0 {
-		if alicorn.focus(rt, state.root_node) {
+	if state.focus_pending && state.active_node != 0 {
+		if alicorn.focus(rt, state.active_node) {
 			state.focus_pending = false
 			alicorn.focus_indicator_set(rt, true)
 		}
@@ -472,7 +475,8 @@ surface_or_fallback :: proc(
 		style=style, shape=shape, stroke=stroke, label=label)
 }
 
-// group_begin opens the group's single focus scope and Radio_Group collection.
+// group_begin opens the group's Radio_Group collection and arrow-key scope.
+// The active radio owner is the single Tab stop and receives retained focus.
 // options is the caller-owned keyed option slice; selected_value is the
 // application-owned selection. label overrides the accessible label when
 // nonempty. When instance_id is zero, a stable identity is derived from key.
@@ -504,6 +508,20 @@ group_begin :: proc(
 	if !ui.key_scope(ctx, key) { return }
 
 	reconcile_active(state, options, selected_value)
+	// A semantic Focus action can focus any active radio owner. Keep the
+	// roving identity aligned with the retained focus before describing rows.
+	if !state.focus_pending {
+		if focused := alicorn.focused_node(ctx.runtime); focused != 0 {
+			if info, found := alicorn.node_info(ctx.runtime, focused); found && info.semantic_id.namespace != 0 {
+				for option, index in options {
+					if option_semantic_id(resolved_instance, option.value) == info.semantic_id {
+						set_active(state, options, index)
+						break
+					}
+				}
+			}
+		}
+	}
 	group = Group{
 		ctx=ctx,
 		state=state,
@@ -529,10 +547,11 @@ group_begin :: proc(
 		key=alicorn.key_string("alikit-radio-group"),
 		style=ui.layout_style(direction, width=-1, height=alicorn.LAYOUT_SIZE_FIT_CONTENT,
 			gap=resolved.item_gap, align=align),
-		focusable=true,
+		focusable=false,
 	)
 	if root == 0 { return }
 	state.root_node = root
+	state.active_node = 0
 	group.root = root
 
 	selected_id := option_semantic_id(resolved_instance, selected_value)
@@ -597,7 +616,7 @@ item_begin :: proc(
 	state := group.state
 	checked := option.value != 0 && option.value == group.selected_value
 	active := index == state.active_index
-	root_focused := state.root_node != 0 && alicorn.focused_node(ctx.runtime) == state.root_node
+	owner_focusable := active && !option.disabled
 	style := item_style
 	if style == (ui.Layout_Style{}) {
 		style = ui.layout_style(.Row,
@@ -612,9 +631,11 @@ item_begin :: proc(
 		style=style,
 		state=alicorn.Button_State{selected=checked, disabled=option.disabled},
 		presentation=.Custom,
-		focusable=false,
+		focusable=owner_focusable,
 	)
 	if owner == 0 { return }
+	if active { state.active_node = owner }
+	owner_focused := alicorn.focused_node(ctx.runtime) == owner
 
 	states := alicorn.Semantic_States{}
 	actions := alicorn.Semantic_Actions{}
@@ -626,7 +647,7 @@ item_begin :: proc(
 	if active { states = alicorn.semantic_states_add(states, .Current) }
 	if !option.disabled {
 		actions = alicorn.semantic_actions_add(actions, .Press)
-		actions = alicorn.semantic_actions_add(actions, .Focus)
+		if active { actions = alicorn.semantic_actions_add(actions, .Focus) }
 	}
 	_ = alicorn.semantic_collection_item(ctx, group.collection, u64(index), alicorn.Semantic_Node_Description{
 		id=option_semantic_id(group.instance_id, option.value),
@@ -647,7 +668,7 @@ item_begin :: proc(
 		owner=owner,
 		checked=checked,
 		focused=active,
-		focus_visible=active && root_focused,
+		focus_visible=owner_focused,
 		disabled=option.disabled,
 		visible=true,
 		activated=activated,

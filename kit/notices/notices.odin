@@ -6,12 +6,11 @@ package notices
 // deadlines. This package adds notice construction, action/deadline helpers,
 // and copyable card/stack parts for application-hosted banners or snackbars.
 //
-// The built-in toast overlay is intentionally not re-implemented. At the pinned
-// Alicorn revision the runtime owns the complete toast card and application
-// code cannot supply card parts or motion to it; see
-// docs/research/issue-004-v03-components.md for that core gap. Use `post`/
-// `emit` for real toasts and use `card`/`stack` for inline banners or an
-// application-owned presentation surface.
+// Alicorn owns the toast overlay, queue, deadlines, action validation, and
+// live-region announcements. `set_presentation` exposes the runtime's
+// Notice_Presentation_Proc hook for replacing toast card contents; `post`/
+// `emit` remain the queue entry points and `card`/`stack` provide copyable
+// inline banner or application-hosted snackbar parts.
 
 import "core:math"
 import alicorn "alicorn:runtime"
@@ -25,6 +24,9 @@ Action :: alicorn.Notice_Action
 Action_Event :: alicorn.Notice_Action_Event
 Notice :: alicorn.Notice
 Handle :: alicorn.Notice_Handle
+Presentation_Event :: alicorn.Notice_Presentation_Event
+Presentation_View :: alicorn.Notice_Presentation_View
+Presentation_Proc :: alicorn.Notice_Presentation_Proc
 
 CARD_KEY :: u64(0xA11C_4A10)
 
@@ -76,6 +78,24 @@ dismiss_handle :: proc(rt: ^alicorn.Runtime, handle: Handle) -> bool {
 // then updates or dismisses the notice.
 take_action :: proc(rt: ^alicorn.Runtime) -> (event: Action_Event, found: bool) {
 	return alicorn.notice_take_action(rt)
+}
+
+// set_presentation installs the runtime's optional toast content presenter.
+// Passing nil restores the built-in card. The callback replaces only card
+// contents; overlay placement, expiry, actions, and live-region semantics stay
+// with the runtime.
+set_presentation :: proc(
+	rt: ^alicorn.Runtime,
+	state: rawptr,
+	callback: Presentation_Proc,
+) -> bool {
+	return alicorn.notice_set_presentation(rt, state, callback)
+}
+
+// now returns the host monotonic timestamp exposed by the runtime for notice
+// posting and deadline comparisons.
+now :: proc(rt: ^alicorn.Runtime) -> u64 {
+	return alicorn.runtime_monotonic_now_ns(rt)
 }
 
 // next_deadline exposes the single earliest transient expiry. A host waits
@@ -298,6 +318,7 @@ card :: proc(
 	if card == 0 { return }
 	_ = alicorn.semantic_description(ctx, semantic_role(item.severity), item.title,
 		description=item.details, value=item.message)
+	_ = alicorn.semantic_live_region(ctx, .Assertive if item.severity == .Error else .Polite, atomic=true)
 	handle, motion_status := alicorn.motion_owner_begin(ctx.runtime, card)
 	state.last_motion_status = motion_status
 	state.motion_handle = handle

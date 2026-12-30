@@ -204,6 +204,26 @@ test_radio_parts_custom_cards_keep_semantics_keyboard_and_parity :: proc(t: ^tes
 }
 
 @(test)
+test_radio_group_pattern_conformance :: proc(t: ^testing.T) {
+	app := Test_App{}
+	handle, ok := fixture_open(&app, t)
+	if !ok { return }
+	defer testui.close(&handle)
+
+	parts := []testui.Pattern_Part{
+		{id=.Group, query=testui.Query{role=.Radio_Group, name="Text size", match_role=true, match_name=true}},
+		{id=.Target_Option, query=testui.Query{role=.Radio_Button, name="Large", match_role=true, match_name=true}},
+		{id=.Disabled_Option, query=testui.Query{role=.Radio_Button, name="Medium", match_role=true, match_name=true}},
+	}
+	report := testui.pattern_check(&handle, testui.Pattern_Config{
+		kind=.Radio_Group,
+		parts=parts,
+		radio=testui.Pattern_Radio_Config{wrap=true, require_initial_selection=true},
+	})
+	testing.expect(t, report.ok, testui.pattern_failure_diagnostic(&report.failure))
+}
+
+@(test)
 test_radio_parts_default_indicator_is_present_and_omissible :: proc(t: ^testing.T) {
 	app := Test_App{}
 	handle, ok := fixture_open(&app, t)

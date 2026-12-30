@@ -94,12 +94,18 @@ The [status page](../webgpu-migration.md) says what these add up to.
 
 **Current candidate**
 
+- [SDL_GPU validation mirrors (#212)](issue-212-webgpu-mirrors-2026-12-29.md) —
+  348-case blend matrix, 9 Gaussian effects and cache/budget probes, 24 icon and
+  48 image readbacks through WebGPU D3D12; remaining unmirrored suites listed.
 - [Wave 2 host parity — Windows](wave2-host-parity-2026-12-28.md) —
   menus/titlebar, secondary windows, device loss, tab detach/reattach/cancel,
   accessibility and diagnostics on D3D12 and Vulkan, with macOS/Linux residual
   checks.
 - [Windows WebGPU reliability matrix](webgpu-reliability-windows-2026-12-27.md) —
   `tools/validate_webgpu_reliability.ps1`, P0 root causes, stress matrix and residual risks.
+- [Vulkan live-resize memory growth (#292 P0)](issue-292-vulkan-resize-2026-12-29.md) —
+  75 s + 180 s real drags at 1x/2x on D3D12/Vulkan; Windows GPU counter overcount
+  vs flat NVML driver total; configure-bound over-budget frames; no Vulkan leak.
 - [Footprint: binary size and startup distributions (#292 P1)](issue-292-footprint-startup-2026-12-08.md)
 - [Stock WebGPU backend/descriptor limits (#292 P1)](issue-292-wgpu-limits-2026-12-08.md)
 - [PR #282 integration, Windows](webgpu-integration-pr282-2026-12-08.md)

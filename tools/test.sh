@@ -34,6 +34,9 @@ cd "$REPO_ROOT"
 mkdir -p "$OUT_DIR"
 ACCESSKIT_LINK_FLAGS=$(alicorn_accesskit_linker_flags)
 ACCESSKIT_BINDING_ROOT=$(alicorn_accesskit_binding_root)
+# The full foundation suite compiles WebGPU modules, which need the pinned
+# vendor libraries; targeted package tests resolve only when they opt in.
+alicorn_wgpu_native_resolve "$("$ODIN" root)" >/dev/null
 sh "$ACCESSKIT_BINDING_ROOT/tools/check.sh" --odin "$ODIN" --cache-root "$(alicorn_accesskit_cache_root)"
 
 # Odin dev-2026-12 errors when `odin test` has no active @(test) procedures.
@@ -132,6 +135,8 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 sh "$SCRIPT_DIR/test_composition_consumer.sh" --odin "$ODIN"
 # The build contract that other build systems read, used the way they use it.
 python3 "$SCRIPT_DIR/test_build_config.py" --odin "$ODIN"
+# The deterministic wgpu-native distribution pin, capability gate and generator.
+python3 "$SCRIPT_DIR/test_wgpu_native_distribution.py"
 "$ODIN" test theme
 "$ODIN" test renderer/cpu "-out:$OUT_DIR/alicorn_cpu_renderer_tests"
 "$ODIN" build tools/theme "-out:$OUT_DIR/alicorn_theme"

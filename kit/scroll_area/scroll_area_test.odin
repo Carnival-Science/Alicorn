@@ -126,6 +126,9 @@ test_scroll_area_semantics_keyboard_and_wheel :: proc(t: ^testing.T) {
 	testing.expect_value(t, area.element.description, "Scrollable content")
 	testing.expect(t, area.element.has_bounds && area.element.bounds.h == 120,
 		"the explicit viewport height should be retained")
+	testing.expect(t, alicorn.semantic_actions_has(area.element.actions, .Scroll_Forward) &&
+		alicorn.semantic_actions_has(area.element.actions, .Scroll_Backward),
+		"a scrolling Scroll_View should publish runtime-owned paging actions")
 	area_bounds := area.element.bounds
 	testui.destroy_find_result(&area)
 
