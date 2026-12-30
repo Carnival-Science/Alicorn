@@ -12,6 +12,7 @@ $AlicornRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $Resolved = Resolve-AlicornAppTarget -Target $Target -File:$File -AlicornRoot $AlicornRoot
 $Odin = Resolve-AlicornOdin -Requested $Odin
 $AccessKit = Get-AlicornAccessKit
+if (Test-AlicornWgpuShared -Arguments $OdinArgs -WebGPU:$WebGPU) { $null = Resolve-AlicornWgpuNative -Odin $Odin }
 $Collections = Get-AlicornAppCollections -PackageRoot $Resolved.PackageRoot -AlicornRoot $AlicornRoot
 $RendererArgs = Get-AlicornRendererArguments -Arguments $OdinArgs -WebGPU:$WebGPU
 # Odin's check command validates source and collections but does not link, so

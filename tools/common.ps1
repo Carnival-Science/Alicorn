@@ -347,6 +347,7 @@ function Get-AlicornWgpuNativeProvenance {
     $patches = @(foreach ($patch in @($Resolution.Patches)) {
             [ordered]@{ file = $patch.file; sha256 = $patch.sha256 }
         })
+    $archiveUrl = if ($null -ne $Resolution.PSObject.Properties['ArchiveUrl']) { $Resolution.ArchiveUrl } else { $Resolution.Url }
     return [ordered]@{
         supplier = $Resolution.Supplier
         variant = $Resolution.Variant
@@ -356,7 +357,7 @@ function Get-AlicornWgpuNativeProvenance {
         patches = $patches
         binary = $Resolution.BinaryRelative.Replace('\', '/')
         binarySha256 = $Resolution.BinarySha256
-        archive = [ordered]@{ url = $Resolution.ArchiveUrl; sha256 = $Resolution.ArchiveSha256 }
+        archive = [ordered]@{ url = $archiveUrl; sha256 = $Resolution.ArchiveSha256 }
         licenses = @($Resolution.Licenses)
     }
 }
@@ -439,7 +440,23 @@ function Resolve-AlicornWgpuNative {
                 throw "Installed wgpu-native package at '$destination' is missing pinned notice '$license'."
             }
         }
-        return (& $returnObject $destination $destinationBinary)
+        $existing = & $returnObject $destination $destinationBinary
+        $existingProvenance = Get-AlicornWgpuNativeProvenance -Resolution $existing
+        $existingSidecar = [ordered]@{
+            schemaVersion = 1
+            supplier = $existingProvenance.supplier
+            variant = $existingProvenance.variant
+            release = $existingProvenance.release
+            upstreamTag = $existingProvenance.upstreamTag
+            sourceRevision = $existingProvenance.sourceRevision
+            patches = $existingProvenance.patches
+            archive = $existingProvenance.archive
+            binary = [ordered]@{ path = $existingProvenance.binary; sha256 = $existingProvenance.binarySha256 }
+            licenseDirectory = 'licenses'
+            licenses = @($Selection.Licenses)
+        }
+        try { $existingSidecar | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $sidecarPath -Encoding utf8 } catch { }
+        return $existing
     }
 
     $cacheKeyLabel = if ($Selection.Supplier -eq 'official') { 'official-' + $Selection.UpstreamTag } else { 'overlay-' + $Selection.Variant }
@@ -528,7 +545,8 @@ function Resolve-AlicornWgpuNative {
         Get-ChildItem -LiteralPath $packagePath -Force | ForEach-Object {
             Copy-Item -LiteralPath $_.FullName -Destination $stage -Recurse -Force
         }
-        $provenance = Get-AlicornWgpuNativeProvenance -Resolution $Selection
+        $installed = & $returnObject $destination $destinationBinary
+        $provenance = Get-AlicornWgpuNativeProvenance -Resolution $installed
         $sidecar = [ordered]@{
             schemaVersion = 1
             supplier = $provenance.supplier

@@ -330,3 +330,11 @@ sh tools/build_wgpu_native.sh --target aarch64-apple-darwin
 Raw build manifest and validation summary live in the package under
 `wgpu-native-meta/build-manifest.json`; this record's committed evidence is
 `docs/research/issue-292-wgpu-distribution-2026-12-29/validation-summary.json`.
+
+## Follow-up: published contract (2026-12-30)
+
+The checks above were wired into the checked-in distribution contract:
+`dependencies/wgpu-native-dist.json` plus the resolver/provenance integration,
+the `wgpu-native-overlay-v1` GitHub Release (Windows, Linux and macOS, baseline
+and memory-hints variants) and the validation results are recorded in
+[the distribution contract validation record](../validation/issue-292-wgpu-distribution-contract-2026-12-30.md).

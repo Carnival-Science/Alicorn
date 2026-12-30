@@ -8,6 +8,7 @@ $ExampleRoot = Join-Path $RepoRoot 'examples'
 $OutputRoot = Join-Path $RepoRoot 'out\examples'
 New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
 $AccessKit = Get-AlicornAccessKit
+$null = Resolve-AlicornWgpuNative -Odin $Odin
 
 Push-Location $RepoRoot
 try {

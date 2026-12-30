@@ -34,6 +34,9 @@ cd "$REPO_ROOT"
 mkdir -p "$OUT_DIR"
 ACCESSKIT_LINK_FLAGS=$(alicorn_accesskit_linker_flags)
 ACCESSKIT_BINDING_ROOT=$(alicorn_accesskit_binding_root)
+# The full foundation suite compiles WebGPU modules, which need the pinned
+# vendor libraries; targeted package tests resolve only when they opt in.
+alicorn_wgpu_native_resolve "$("$ODIN" root)" >/dev/null
 sh "$ACCESSKIT_BINDING_ROOT/tools/check.sh" --odin "$ODIN" --cache-root "$(alicorn_accesskit_cache_root)"
 
 # Odin dev-2026-12 errors when `odin test` has no active @(test) procedures.

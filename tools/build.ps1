@@ -27,9 +27,10 @@ if ($PrintConfig) {
     . "$PSScriptRoot\build_config.ps1"
     $Config = Get-AlicornBuildConfig -AlicornRoot $AlicornRoot -Odin $Odin -AccessKit $AccessKit -Arguments $Arguments -WgpuShared:$WgpuShared
     # Through the pipeline, so that a script can also assign the result.
-    ConvertTo-Json -InputObject $Config -Depth 6
+    ConvertTo-Json -InputObject $Config -Depth 8
     exit 0
 }
+if ($WgpuShared) { $null = Resolve-AlicornWgpuNative -Odin $Odin }
 $CompilerArgs = @('build') + @($Resolved.OdinTarget) + $Arguments + @("-out:$($Resolved.Executable)")
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Resolved.Executable) | Out-Null
 & $Odin @CompilerArgs

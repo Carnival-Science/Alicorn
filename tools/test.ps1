@@ -27,6 +27,7 @@ $Odin = Resolve-AlicornOdin -Requested $Odin
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 New-Item -ItemType Directory -Force -Path 'out' | Out-Null
 $AccessKit = Get-AlicornAccessKit
+$null = Resolve-AlicornWgpuNative -Odin $Odin
 
 & (Join-Path $AccessKit.BindingRoot 'tools\check.ps1') -Odin $Odin -CacheRoot (Join-Path (Get-AlicornCacheRoot) 'accesskit')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
