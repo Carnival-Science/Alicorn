@@ -2,6 +2,9 @@
 
 Research started November 27, 2026. The latest retained-paint integration is a research-branch prototype, not a shipping recommendation or a stable API. The current issue asks whether a surface can retain ordered effects without making flat scenes pay for unused effects or giving every widget a custom material implementation. [Alicorn #248](https://github.com/Carnival-Science/Alicorn/issues/248)
 
+**Update, December 30:** canvas gradients, glows and panel shadows are public and
+experimental; see the [last section](#reopened-december-30-2026-consumer-gate-in-punks).
+
 ## Current finding — status snapshot, 2026-11-29
 
 The retained-paint foundation for bounded inset fills and layered strokes was
@@ -330,3 +333,34 @@ The bounded research question in #248 is complete. This closure records the capa
 - Consumer dogfooding, live accessibility appearance, OS DPI acceptance, and sustained physical-GPU distributions remain follow-up work in [#257](https://github.com/Carnival-Science/Alicorn/issues/257), coordinated with [#211](https://github.com/Carnival-Science/Alicorn/issues/211).
 
 #248 is closed as a completed research issue with explicit GO/NO-GO decisions. The renderer foundation remains private; closing this issue is not a production or public-API approval.
+
+## Reopened December 30, 2026: consumer gate in Punks
+
+**GO, experimental, for three public pieces:** `ui.canvas_gradient_push`, `ui.glow` and
+`shadow` on a panel. The missing evidence was a consumer. Each treatment was put into
+Punks and captured without a window beside the flat version, at 1x and 2x, and again with
+increased contrast and with reduced transparency.
+
+![Flat on the left, with effects on the right](assets/issue-248-punks-gate.png)
+
+| Treatment | Verdict |
+| --- | --- |
+| Ends of a zoomed waveform fade where the sound goes on | Kept. It says something the flat one does not. |
+| Tint of the heard part, strongest at the playhead | Kept |
+| Line from A to B, white to orange like their rings | Kept |
+| Glow around reference A on the map | Kept, faint |
+| Shadow of the settings over the list | Kept. The flat edge cut waveforms off with nothing between. |
+| Waveform colored by amplitude | **Rejected.** Quiet sounds, all near the middle, became dim and dull. |
+| Shadow under the zoom keys on the map | **Rejected.** Hardly visible on near-black; the outline does the work. |
+| Layered fills for the chosen row and the transport | Not built. A flat shade and the outline of a button look (#245) were enough. |
+
+The kept ones are about 20 lines in Punks, and none draws its own geometry. In both
+preference modes they fall back to the flat colors, and nothing is lost.
+
+The gate found one defect in Alicorn: reduced transparency made a fill without any alpha
+solid, which painted white inside outlines. Fixed.
+
+Limits: canvas gradients are colors at the corners of triangles, cut at each stop, so there
+are at most four stops and four nested gradients. They were compared on WebGPU D3D12
+at 1x and 2x. Masks are only gradients with see-through stops. Blur, backdrop effects and
+gradients on text are not offered.
