@@ -75,12 +75,12 @@ def audit_package(
     distribution_manifest_path: pathlib.Path | None = None,
 ) -> dict:
     manifest_path = manifest_path_from_environment(distribution_manifest_path)
-    distribution = json.loads(manifest_path.read_text(encoding="utf-8"))
+    distribution = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     supplier, variant, entry = selected_entry(distribution, platform)
     expected = {packaged_notice_name(reference) for reference in entry["licenses"]}
 
     package_manifest_path = package_manifest_path.resolve(strict=True)
-    package_manifest = json.loads(package_manifest_path.read_text(encoding="utf-8"))
+    package_manifest = json.loads(package_manifest_path.read_text(encoding="utf-8-sig"))
     wgpu = (package_manifest.get("host") or {}).get("wgpuNative")
     if not isinstance(wgpu, dict):
         raise ValueError("Package manifest has no host.wgpuNative provenance entry")

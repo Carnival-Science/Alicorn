@@ -220,7 +220,7 @@ class DistributionManifestTests(unittest.TestCase):
                     "variant": variant,
                     "licenses": licenses,
                 }}
-            }), encoding="utf-8")
+            }), encoding="utf-8-sig")
             return package_manifest, package
 
         all_overlay_names = [
