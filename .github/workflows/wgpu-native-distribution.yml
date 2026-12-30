@@ -53,7 +53,7 @@ permissions:
 
 env:
   WGPU_UPSTREAM_TAG: v29.0.1.1
-  WGPU_RELEASE_TAG: wgpu-native-overlay-v1
+  WGPU_RELEASE_TAG: wgpu-native-overlay-v2
   LLVM_URL: https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/clang+llvm-23.1.5-x86_64-pc-windows-msvc.tar.zst
   LLVM_SHA256: B2BE33385DDC86E83511417A060DE927AE8B09D1F3017CC3CDCE5C73CD5029D7
 
@@ -158,6 +158,21 @@ jobs:
           if [ '${{ inputs.reproducible }}' = 'true' ]; then arguments+=(--reproducible); fi
           sh tools/build_wgpu_native.sh "${arguments[@]}"
 
+      - name: Verify macOS dylib relocatability
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -euo pipefail
+          . tools/wgpu_native_macos.sh
+          library=out/wgpu-native-dist/package/lib/libwgpu_native.dylib
+          alicorn_wgpu_macos_dylib_audit "$library"
+          otool -l "$library" | awk '
+            $1 == "cmd" && $2 == "LC_ID_DYLIB" { id = 1; next }
+            id && $1 == "name" { print "install name: " $2; id = 0 }
+            $1 == "cmd" && $2 == "LC_RPATH" { rpath = 1; next }
+            rpath && $1 == "path" { print "rpath: " $2; rpath = 0 }
+          '
+
       - name: Prepare release assets (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -260,9 +275,17 @@ jobs:
           See `docs/research/issue-292-wgpu-distribution-2026-12-29.md` and
           `dependencies/webgpu-toolchain.md`.
           EOF
+          cat >> "$notes" <<'EOF'
+
+          Overlay v2 fixes macOS dylib relocatability: the distributed
+          `libwgpu_native.dylib` has install name `@rpath/libwgpu_native.dylib`
+          with no build-directory LC_RPATH entries or absolute dependencies, and
+          is ad-hoc signed after relocation. Overlay v1 remains available
+          unchanged for existing pins.
+          EOF
           if ! gh release view "$WGPU_RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$WGPU_RELEASE_TAG" \
-              --title "wgpu-native overlay v1 (v29.0.1.1 + #650 + #619)" \
+              --title "wgpu-native overlay v2 (v29.0.1.1 + #650 + #619)" \
               --latest=false \
               --notes-file "$notes"
           fi

@@ -14,6 +14,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 import wgpu_native_manifest as manifest_tool
+import wgpu_native_license_audit as audit_tool
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -202,6 +203,98 @@ class DistributionManifestTests(unittest.TestCase):
         self.assertEqual(entry["url"], manifest["official"]["platforms"]["windows-x86_64"]["url"])
         self.assertEqual(entry["patches"], [])
         self.assertEqual(entry["sourceRevision"], manifest_tool.UPSTREAM_REVISION)
+
+    def test_license_audit_follows_manifest_inventory_and_preserves_official_gate(self) -> None:
+        def write_package(root: pathlib.Path, supplier: str, variant: str, names: list[str]) -> tuple[pathlib.Path, pathlib.Path]:
+            package = root / "package"
+            package.mkdir(parents=True, exist_ok=True)
+            licenses = []
+            for name in names:
+                data = f"notice {name}".encode("utf-8")
+                (package / name).write_bytes(data)
+                licenses.append({"path": name, "sha256": sha256_bytes(data)})
+            package_manifest = package / "alicorn-package.json"
+            package_manifest.write_text(json.dumps({
+                "host": {"wgpuNative": {
+                    "supplier": supplier,
+                    "variant": variant,
+                    "licenses": licenses,
+                }}
+            }), encoding="utf-8")
+            return package_manifest, package
+
+        all_overlay_names = [
+            "wgpu-native-LICENSE-APACHE.txt",
+            "wgpu-native-LICENSE-MIT.txt",
+            "wgpu-native-THIRD-PARTY-NOTICES.md",
+            "wgpu-native-notices.json",
+        ]
+        official_names = all_overlay_names[:2]
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            overlay_manifest = root / "overlay.json"
+            overlay_manifest.write_text(json.dumps(self.manifest), encoding="utf-8")
+            package_manifest, package = write_package(
+                root, "alicorn-overlay", "memory-hints", all_overlay_names
+            )
+            result = audit_tool.audit_package(package_manifest, package, "windows-x86_64", overlay_manifest)
+            self.assertEqual(result["supplier"], "alicorn-overlay")
+            self.assertEqual(result["licenses"], all_overlay_names)
+
+            # An overlay package missing its declared complete notices fails.
+            short_manifest, short_package = write_package(root / "short", "alicorn-overlay", "memory-hints", official_names)
+            with self.assertRaisesRegex(ValueError, "do not match the manifest's declared references"):
+                audit_tool.audit_package(short_manifest, short_package, "windows-x86_64", overlay_manifest)
+
+            # Flip the capability gate: the official inventory is two notices,
+            # four overlay notices fail, and two official notices pass.
+            official = json.loads(json.dumps(self.manifest))
+            official["official"]["capabilities"] = {
+                capability: True for capability in official["resolution"]["requiredCapabilities"]
+            }
+            official_manifest = root / "official.json"
+            official_manifest.write_text(json.dumps(official), encoding="utf-8")
+            official_package_manifest, official_package = write_package(
+                root / "official", "official", "official", official_names
+            )
+            result = audit_tool.audit_package(
+                official_package_manifest, official_package, "windows-x86_64", official_manifest
+            )
+            self.assertEqual(result["supplier"], "official")
+            self.assertEqual(result["licenses"], official_names)
+
+            overlay_name_at_official_gate, overlay_package_at_official_gate = write_package(
+                root / "overlay-official", "official", "official", all_overlay_names
+            )
+            with self.assertRaisesRegex(ValueError, "do not match the manifest's declared references"):
+                audit_tool.audit_package(
+                    overlay_name_at_official_gate,
+                    overlay_package_at_official_gate,
+                    "windows-x86_64",
+                    official_manifest,
+                )
+
+            # A notice whose packaged hash differs from the package manifest fails.
+            tampered_manifest, tampered_package = write_package(
+                root / "tampered", "official", "official", official_names
+            )
+            (tampered_package / official_names[0]).write_text("tampered", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "notice hash mismatch"):
+                audit_tool.audit_package(tampered_manifest, tampered_package, "windows-x86_64", official_manifest)
+
+    def test_macos_dylib_relocatability_is_normalized_and_audited(self) -> None:
+        helper = (ROOT / "tools/wgpu_native_macos.sh").read_text(encoding="utf-8")
+        builder = (ROOT / "tools/build_wgpu_native.sh").read_text(encoding="utf-8")
+        setup = (ROOT / "tools/setup_macos_wgpu_native.sh").read_text(encoding="utf-8")
+        workflow = (ROOT / ".github/workflows/wgpu-native-distribution.yml").read_text(encoding="utf-8")
+        self.assertIn("@rpath/libwgpu_native.dylib", helper)
+        self.assertIn("LC_ID_DYLIB", helper)
+        self.assertIn("LC_RPATH", helper)
+        self.assertIn("codesign --force --sign - --timestamp=none", helper)
+        self.assertIn("alicorn_wgpu_macos_dylib_normalize", builder)
+        self.assertIn("alicorn_wgpu_macos_dylib_audit", builder)
+        self.assertIn("alicorn_wgpu_macos_dylib_audit", setup)
+        self.assertIn("Verify macOS dylib relocatability", workflow)
 
     def test_notice_generator_emits_self_contained_bundle(self) -> None:
         source = (ROOT / "tools/wgpu_native_notices.py").read_text(encoding="utf-8")

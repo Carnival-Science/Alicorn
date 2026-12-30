@@ -10,7 +10,7 @@ releases at build time.
 Usage:
   python tools/wgpu_native_manifest.py --init --output dependencies/wgpu-native-dist.json
   python tools/wgpu_native_manifest.py --manifest dependencies/wgpu-native-dist.json \
-      --assets release-output --release-tag wgpu-native-overlay-v1 \
+      --assets release-output --release-tag wgpu-native-overlay-v2 \
       --output release-output/wgpu-native-dist.json \
       --checksums release-output/SHA256SUMS.txt
 """
@@ -27,7 +27,7 @@ import zipfile
 UPSTREAM_REPOSITORY = "https://github.com/gfx-rs/wgpu-native"
 UPSTREAM_TAG = "v29.0.1.1"
 UPSTREAM_REVISION = "6aed50955d934ac36049ba8d002034841633ae02"
-RELEASE_TAG = "wgpu-native-overlay-v1"
+RELEASE_TAG = "wgpu-native-overlay-v2"
 REPOSITORY = "Carnival-Science/Alicorn"
 REPOSITORY_URL = f"https://github.com/{REPOSITORY}"
 

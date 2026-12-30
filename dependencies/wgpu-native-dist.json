@@ -52,7 +52,7 @@
     },
     "tag": "v29.0.1.1"
   },
-  "release": "wgpu-native-overlay-v1",
+  "release": "wgpu-native-overlay-v2",
   "repository": "https://github.com/Carnival-Science/Alicorn",
   "resolution": {
     "manifestOverrideEnv": "ALICORN_WGPU_NATIVE_MANIFEST",

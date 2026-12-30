@@ -25,6 +25,7 @@ fi
 SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
 REPO_ROOT=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd -P)
 . "$SCRIPT_DIR/common.sh"
+. "$SCRIPT_DIR/wgpu_native_macos.sh"
 
 # Deterministic resolution from dependencies/wgpu-native-dist.json. Official
 # upstream releases win when the manifest capability gate says they contain the
@@ -34,4 +35,7 @@ if [ ! -f "$destination/lib/libwgpu_native.a" ] || [ ! -f "$destination/lib/libw
 	echo 'Pinned wgpu-native archive is missing libwgpu_native.a or libwgpu_native.dylib required for shared WebGPU packaging.' >&2
 	exit 1
 fi
+# The shared dylib must be relocatable: @rpath install name and no absolute
+# build-directory search paths. Reject a broken pin before a consumer links it.
+alicorn_wgpu_macos_dylib_audit "$destination/lib/libwgpu_native.dylib"
 echo "Installed verified wgpu-native at $destination"

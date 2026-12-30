@@ -86,19 +86,11 @@ jobs:
               $wgpu.sourceRevision -ne '6aed50955d934ac36049ba8d002034841633ae02') {
             throw 'The WebGPU package manifest omitted the pinned static wgpu-native provenance.'
           }
-          $licenseNames = @($wgpu.licenses | ForEach-Object { $_.path })
-          if ($licenseNames.Count -ne 2 -or
-              $licenseNames -notcontains 'wgpu-native-LICENSE-APACHE.txt' -or
-              $licenseNames -notcontains 'wgpu-native-LICENSE-MIT.txt') {
-            throw 'The package manifest must identify both pinned wgpu-native license notices.'
-          }
-          foreach ($license in @($wgpu.licenses)) {
-            $licensePath = Join-Path $packageRoot $license.path
-            if (-not (Test-Path $licensePath)) { throw "Missing WebGPU license $($license.path)." }
-            if ((Get-FileHash $licensePath -Algorithm SHA256).Hash.ToLowerInvariant() -ne $license.sha256) {
-              throw "WebGPU license hash mismatch for $($license.path)."
-            }
-          }
+          python tools\wgpu_native_license_audit.py `
+            --platform windows-x86_64 `
+            --package-manifest (Join-Path $packageRoot 'alicorn-package.json') `
+            --base-dir $packageRoot
+          if ($LASTEXITCODE -ne 0) { throw 'The WebGPU package notice inventory failed its distribution-manifest audit.' }
           if ($bundled -contains 'wgpu_native.dll' -or (Test-Path (Join-Path $packageRoot 'wgpu_native.dll'))) {
             throw 'Static WebGPU package unexpectedly contains wgpu_native.dll.'
           }
@@ -196,18 +188,11 @@ jobs:
               raise SystemExit("The macOS package manifest omitted pinned static wgpu-native provenance")
           if wgpu.get("sourceRevision") != "6aed50955d934ac36049ba8d002034841633ae02":
               raise SystemExit("The macOS package manifest has the wrong wgpu-native source revision")
-          expected = {"wgpu-native-LICENSE-APACHE.txt", "wgpu-native-LICENSE-MIT.txt"}
-          licenses = wgpu.get("licenses", [])
-          if {Path(item["path"]).name for item in licenses} != expected or len(licenses) != 2:
-              raise SystemExit("The macOS package manifest must identify both wgpu-native license notices")
-          for item in licenses:
-              path = (app / item["path"]).resolve()
-              if app not in path.parents or not path.is_file():
-                  raise SystemExit(f"Missing or out-of-bundle wgpu-native notice: {item['path']}")
-              digest = hashlib.sha256(path.read_bytes()).hexdigest()
-              if digest != item["sha256"]:
-                  raise SystemExit(f"wgpu-native notice hash mismatch: {item['path']}")
-          print("macOS wgpu-native manifest provenance and license notices: PASS")
+          import sys
+          sys.path.insert(0, str(Path.cwd() / "tools"))
+          import wgpu_native_license_audit
+          result = wgpu_native_license_audit.audit_package(manifest_path, app, "macos-aarch64")
+          print(f"macOS wgpu-native manifest provenance and license notices: PASS ({result['licenses']})")
           PY
       - name: Test macOS package audits and desktop acceptance helpers
         run: |
