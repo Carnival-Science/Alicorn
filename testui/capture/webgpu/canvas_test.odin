@@ -33,14 +33,12 @@ test_canvas_order_and_recreated_device :: proc(t: ^testing.T) {
 		h, status := testui.open(&app, alicorn.Program(Graph){render=draw_graph}, width=200, height=120, scale=scale)
 		defer testui.close(&h)
 		if !testing.expect_value(t, status, testui.Status.Ok) { return }
-		use()
-		defer capture.set_renderer(nil)
-		a, problem := capture.draw(&h)
+		a, ok := picture(t, &h, true)
 		defer capture.image_destroy(&a)
-		if !testing.expect(t, problem == "", problem) { return }
-		b, again := capture.draw(&h) // capture creates a new device for each draw
+		if !ok { return }
+		b, again := picture(t, &h, true) // capture creates a new device for each draw
 		defer capture.image_destroy(&b)
-		if !testing.expect(t, again == "", again) { return }
+		if !again { return }
 		testing.expect(t, string(a.pixels) == string(b.pixels))
 		at := (int(50*scale)*a.width+int(100*scale))*4
 		testing.expect(t, a.pixels[at+1] > 240 && a.pixels[at] < 10, "selection covers marker")
@@ -92,19 +90,17 @@ test_exit_survives_a_recreated_device :: proc(t: ^testing.T) {
 	h, status := testui.open(&app, alicorn.Program(Leaving){render=draw_leaving}, width=200, height=120)
 	defer testui.close(&h)
 	if !testing.expect_value(t, status, testui.Status.Ok) { return }
-	use()
-	defer capture.set_renderer(nil)
 	_ = testui.advance_time(&h, 16*time.Millisecond)
 	app.shown = false
 	alicorn.invalidate_root(h.runtime, "leave")
 	_ = testui.advance_time(&h, 48*time.Millisecond)
 	if !testing.expect(t, alicorn.motion_exit_stats(h.runtime).active == 1, "the card is on its way out") { return }
-	a, problem := capture.draw(&h)
+	a, ok := picture(t, &h, true)
 	defer capture.image_destroy(&a)
-	if !testing.expect(t, problem == "", problem) { return }
-	b, again := capture.draw(&h) // a new device
+	if !ok { return }
+	b, again := picture(t, &h, true) // a new device
 	defer capture.image_destroy(&b)
-	if !testing.expect(t, again == "", again) { return }
+	if !again { return }
 	testing.expect(t, string(a.pixels) == string(b.pixels))
 	at := (70*a.width+110)*4
 	empty := (110*a.width+190)*4

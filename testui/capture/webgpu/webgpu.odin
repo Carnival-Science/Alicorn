@@ -123,7 +123,7 @@ mapped :: proc "c" (status: wgpu.MapAsyncStatus, message: wgpu.StringView, userd
 	state.status, state.done = status, true
 }
 
-@(private="file")
+@(private)
 render :: proc(
 	rt: ^alicorn.Runtime, display: alicorn.Paint_Display_List_View, width, height: u32, scale: f32, allocator: mem.Allocator,
 ) -> (pixels: []u8, renderer, problem: string) {

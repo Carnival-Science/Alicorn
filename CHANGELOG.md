@@ -109,6 +109,9 @@ A deliberate source break for applications. Read the
   application API is designed against.
 
 ### Fixed
+- WebGPU: a panel's shadow follows the panel while it moves. Its softness was
+  measured where the panel had been laid out, so a drawer slid in with a gap
+  beside it.
 - Reduced transparency no longer turns a fill without any alpha into a solid one, which
   painted white behind outlines.
 - **A lost WebGPU device no longer keeps its memory.** The renderer abandoned its
