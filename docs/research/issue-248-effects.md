@@ -364,3 +364,24 @@ Limits: canvas gradients are colors at the corners of triangles, cut at each sto
 are at most four stops and four nested gradients. They were compared on WebGPU D3D12
 at 1x and 2x. Masks are only gradients with see-through stops. Blur, backdrop effects and
 gradients on text are not offered.
+
+### Presentation motion, December 30, 2026
+
+Punks' settings drawer slid in with a gap between it and its shadow. The runtime
+gave the shadow the same translation as the panel, and the WebGPU quad moved with
+it. The fragment shader, however, compared that moved position with the bounds in
+the shadow record, which hold no translation so that motion uploads no records.
+SDL_GPU and the CPU reference put the translation into both and were right.
+
+The shader now measures in the laid-out position. `testui/capture/webgpu/motion_test.odin`
+states what must hold for everything a surface owns:
+
+- A surface moved by whole pixels draws exactly what one laid out there draws. The
+  fixture has a shadow, border, rounded clip, text, focus ring, a child with its
+  own shadow and clip, and a canvas with a gradient and a glow, at scales 1, 1.25,
+  1.5 and 2, on both native renderers.
+- The distance from a drawer's edge to its shadow's edge stays within a pixel while
+  it leaves, turns back, leaves and enters, and with reduced motion.
+
+Both fail with the previous shader. Only the shadow was wrong. Backdrop effects are
+not part of the fixture.

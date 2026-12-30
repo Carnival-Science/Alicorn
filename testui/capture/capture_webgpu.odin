@@ -196,4 +196,20 @@ render_webgpu :: proc(
 	return pixels, renderer, ""
 }
 
+// Render_WebGPU is the explicit offscreen WebGPU entry used by tests that
+// compare both capture renderers without changing the process selection.
+Render_WebGPU :: proc(
+	rt: ^alicorn.Runtime, display: alicorn.Paint_Display_List_View, width, height: u32, scale: f32, allocator: mem.Allocator,
+) -> (pixels: []u8, renderer, problem: string) {
+	return render_webgpu(rt, display, width, height, scale, allocator)
+}
+
+}
+
+when SDL_GPU_RENDERER {
+Render_WebGPU :: proc(
+	rt: ^alicorn.Runtime, display: alicorn.Paint_Display_List_View, width, height: u32, scale: f32, allocator: mem.Allocator,
+) -> (pixels: []u8, renderer, problem: string) {
+	return nil, "", "WebGPU capture is not compiled in an SDL_GPU override build"
+}
 }

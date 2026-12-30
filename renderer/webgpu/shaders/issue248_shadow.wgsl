@@ -31,11 +31,12 @@ struct Vertex_Output {
 
 @vertex fn vs_main(input: Vertex_Input) -> Vertex_Output {
 	var output: Vertex_Output;
-	let field_position = input.position.xy + input.translation;
-	let clip_position = field_position - view.origin_px;
+	let clip_position = input.position.xy + input.translation - view.origin_px;
 	let top_left_ndc = clip_position / view.physical_size * 2.0 - vec2<f32>(1.0, 1.0);
 	output.position = vec4<f32>(top_left_ndc.x, -top_left_ndc.y, input.position.z, 1.0);
-	output.field_position = field_position;
+	// The records do not hold the translation, so that a moving surface uploads none.
+	// Measure where the surface was laid out.
+	output.field_position = input.position.xy;
 	output.shadow_index = u32(input.uv.y);
 	return output;
 }

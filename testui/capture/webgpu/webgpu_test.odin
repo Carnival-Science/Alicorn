@@ -6,6 +6,7 @@ import "core:os"
 import "core:strings"
 import "core:testing"
 import alicorn "alicorn:runtime"
+import sdl_gpu "alicorn:native/sdl_gpu"
 import "alicorn:testui"
 import "alicorn:testui/capture"
 import capture_sdl_gpu "alicorn:testui/capture/sdl_gpu"
@@ -50,7 +51,7 @@ scene_render :: proc(app: ^Scene, ctx: ^ui.UI) {
 	}
 }
 
-@(private="file")
+@(private)
 differing :: proc(a, b: capture.Image) -> (count, worst: int) {
 	for at := 0; at < len(a.pixels); at += 4 {
 		delta := 0
@@ -126,4 +127,20 @@ test_capture_default_is_webgpu :: proc(t: ^testing.T) {
 	if !testing.expect(t, problem == "", problem) { return }
 	testing.expect(t, strings.has_prefix(img.renderer, "WebGPU "), img.renderer)
 	}
+}
+
+// picture draws with one renderer without selecting it for the process: tests
+// run at the same time, and only the one above may change the selection.
+@(private)
+picture :: proc(t: ^testing.T, h: ^testui.Test_Handle($T), gpu: bool) -> (img: capture.Image, ok: bool) {
+	display, described := testui.presentation(h)
+	if !testing.expect(t, described) { return }
+	img = {width=int(f32(h.viewport_width)*h.scale+0.5), height=int(f32(h.viewport_height)*h.scale+0.5), scale=h.scale}
+	problem: string
+	if gpu {
+		img.pixels, img.renderer, problem = capture.Render_WebGPU(h.runtime, display, u32(img.width), u32(img.height), h.scale, context.allocator)
+	} else {
+		img.pixels, img.renderer, problem = sdl_gpu.Render_Offscreen(h.runtime, display.commands, u32(img.width), u32(img.height), h.scale, context.allocator)
+	}
+	return img, testing.expect(t, problem == "", problem)
 }
