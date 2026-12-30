@@ -40,7 +40,7 @@ alicorn_wgpu_macos_dylib_audit() {
 			return 1
 		fi
 	fi
-	dependencies=$(otool -L "$library" | tail -n +2 | sed 's/ (compatibility version.*//')
+	dependencies=$(otool -L "$library" | tail -n +2 | sed -e 's/^[[:space:]]*//' -e 's/ (compatibility version.*//')
 	if [ -n "$dependencies" ]; then
 		bad=$(printf '%s\n' "$dependencies" | grep -Ev '^(@rpath|@executable_path|@loader_path|/usr/lib|/System/Library)(/|$)' || true)
 		if [ -n "$bad" ]; then
