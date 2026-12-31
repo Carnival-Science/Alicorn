@@ -39,6 +39,12 @@ Style_Theme_ID :: alicorn.Style_Theme_ID
 Button_State :: alicorn.Button_State
 Button_Content_Style :: alicorn.Button_Content_Style
 Button_Variant :: alicorn.Button_Variant
+Button_Recipe :: alicorn.Button_Recipe
+Button_Look :: alicorn.Button_Look
+Button_Look_Override :: alicorn.Button_Look_Override
+button_look :: alicorn.button_look
+button_override :: alicorn.button_override
+default_button_recipe :: alicorn.default_button_recipe
 Style_Color_Role :: alicorn.Style_Color_Role
 Style_Extension_Color_Role_ID :: alicorn.Style_Extension_Color_Role_ID
 Icon_ID :: alicorn.Icon_ID
@@ -1004,8 +1010,9 @@ icon_button :: proc(
 	disabled: bool = false,
 	selected: bool = false,
 	loc := #caller_location,
+	look: alicorn.Button_Look = {},
 ) -> bool {
-	_, clicked := alicorn.icon_button(ui, accessible_label, id, key=key, style=style, variant=variant, disabled=disabled, selected=selected, loc=loc)
+	_, clicked := alicorn.icon_button(ui, accessible_label, id, key=key, style=style, variant=variant, disabled=disabled, selected=selected, loc=loc, look=look)
 	return clicked
 }
 
@@ -1022,10 +1029,11 @@ button :: proc(
 	width: f32 = -1,
 	height: f32 = -1,
 	grow: f32 = -1,
+	look: alicorn.Button_Look = {},
 ) -> bool {
 	effective_style := control_style(style, width, height, grow)
 	return alicorn.button(ui, label, key=key, style=effective_style, state=state, loc=loc,
-		text_style=text_style, content_style=content_style, variant=variant)
+		text_style=text_style, content_style=content_style, variant=variant, look=look)
 }
 
 @(private)

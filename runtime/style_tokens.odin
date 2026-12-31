@@ -46,7 +46,7 @@ Style_Extension_Length_Role_Provenance :: struct {
 	name: string,
 }
 
-style_extension_role_hash :: proc(namespace, name: string, type_tag: u64) -> u64 {
+style_extension_role_hash :: proc "contextless" (namespace, name: string, type_tag: u64) -> u64 {
 	if len(namespace) == 0 || len(name) == 0 { return 0 }
 	h := hash_mix(1469598103934665603, type_tag)
 	for index := 0; index < len(namespace); index += 1 { h = hash_mix(h, u64(namespace[index])) }

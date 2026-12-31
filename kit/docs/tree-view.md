@@ -33,7 +33,10 @@ application-specific label color; `row_hook_proc` may attach Alicorn drag/drop b
 `label_paint_proc` receives the realized label node for decorations such as an
 active-file underline. Callbacks run synchronously during `build`; they must not
 retain the borrowed item, node, or UI context. Set `hide_disclosure` when the application uses its own folder icons
-to communicate expanded state. Set `semantic_namespace` to preserve an
+to communicate expanded state. A row's background, selection, hover and keyboard focus ring
+are the look `tree_view.ROW` (`kit.tree_view.row`), which a theme can
+[replace](../../docs/reference.md#looks-of-your-own). Set `hide_row_surface` when
+`row_hook_proc` draws them. Set `semantic_namespace` to preserve an
 application's existing stable semantic identities during migration; otherwise
 AliKit derives a namespace from the retained tree root.
 

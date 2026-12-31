@@ -46,9 +46,19 @@ Selection :: palette.Selection
 
 PALETTE_PARTS_NAMESPACE :: u64(0x50414C5041525453)
 RESULTS_ROW_KEY :: u64(0xA11C_9A01)
-ROW_HOVER_KEY  :: u64(0xA11C_9A06)
-ROW_PRESSED_KEY :: u64(0xA11C_9A07)
-ROW_VISUAL_PADDING :: f32(8)
+
+// ROW is how a result row looks: its fill at rest, selected, hovered, pressed and
+// disabled. An application replaces it with ui.button_override in its theme.
+ROW := ui.button_look("kit.palette.row", ui.Button_Recipe{
+	shape={kind=.Rounded_Rectangle, corner_radius=5},
+	surface_role=.Surface, surface_visible=true, text_role=.Text,
+	selected={surface_role=.Selection, surface_mix=1},
+	hovered={surface_role=.Accent_Hover, surface_mix=0.22},
+	pressed={surface_role=.Accent_Pressed, surface_mix=0.58},
+	disabled={surface_role=.Surface, surface_mix=1, text_role=.Muted_Text, text_mix=1},
+	selected_indicator_role=.Text, focus_role=.Focus, semantic_active_role=.Semantic_Focus,
+	focus_indicator_mode=.Keyboard_Only,
+})
 
 Event_Kind :: enum { None, Activated }
 
@@ -451,7 +461,8 @@ group_end :: proc(ctx: ^ui.UI, group: ^Group) {
 // match slice. It returns visible=false for an invalid list, a match or item
 // that is out of range, a zero item ID, or a failed Button owner; in that case
 // the author must skip the visual subtree and not call item_end.
-item_begin :: proc(ctx: ^ui.UI, list: ^List, index: int) -> (row: Row, visible: bool) {
+// presentation=.Custom is for a row that draws its own background.
+item_begin :: proc(ctx: ^ui.UI, list: ^List, index: int, presentation := alicorn.Button_Presentation.Surface) -> (row: Row, visible: bool) {
 	if ctx == nil || ctx.runtime == nil || list == nil || !list.opened { return }
 	if index < 0 || index >= len(list.visible) { return }
 	match := list.visible[index]
@@ -465,7 +476,8 @@ item_begin :: proc(ctx: ^ui.UI, list: ^List, index: int) -> (row: Row, visible: 
 		key=row_key(item.id),
 		style=ui.layout_style(.Row, height=list.options.row_height),
 		state=alicorn.Button_State{selected=selected, disabled=item.disabled},
-		presentation=.Custom,
+		look=ROW,
+		presentation=presentation,
 		focusable=false,
 	)
 	if owner == 0 { return }
@@ -504,56 +516,12 @@ item_begin :: proc(ctx: ^ui.UI, list: ^List, index: int) -> (row: Row, visible: 
 	return row, true
 }
 
-// row_surface draws the default rounded row background and selected fill.
-// Close it with alicorn.surface_end after the row parts or custom content.
+// row_surface lays out the default row content over the row's look, ROW. Close it
+// with alicorn.surface_end after the row parts or custom content.
 row_surface :: proc(ctx: ^ui.UI, row: Row) -> alicorn.Node_ID {
 	if ctx == nil || ctx.runtime == nil || !row.visible || row.list == nil { return 0 }
-	row_fill := alicorn.style_color(ctx, .Surface)
-	if row.selected { row_fill = alicorn.style_color(ctx, .Selection) }
-	surface := alicorn.surface_begin(
-		ctx,
-		alicorn.surface_core_color_role(.Surface),
-		key=ui.key_u64(1),
-		style=ui.layout_style(.Row, width=-1, height=row.list.options.row_height-2, grow=1,
-			padding=8, gap=8, align=.Center),
-		shape=alicorn.Surface_Shape{kind=.Rounded_Rectangle, corner_radius=5},
-		fill=row_fill,
-		label="palette-parts-row",
-	)
-	if surface != 0 && !row.disabled {
-		row_state_part(ctx, row, ROW_HOVER_KEY, .Accent_Hover, 0.22, .Owner_Hovered, "palette-parts-row-hover")
-		row_state_part(ctx, row, ROW_PRESSED_KEY, .Accent_Pressed, 0.58, .Owner_Pressed, "palette-parts-row-pressed")
-	}
-	return surface
-}
-
-@(private)
-row_state_part :: proc(
-	ctx: ^ui.UI,
-	row: Row,
-	key: u64,
-	role: alicorn.Style_Color_Role,
-	alpha: f32,
-	visibility: alicorn.Visual_Part_Visibility,
-	label: string,
-) {
-	wash := alicorn.style_color(ctx, role)
-	wash.a *= alpha
-	part := alicorn.surface_begin(
-		ctx,
-		alicorn.surface_core_color_role(.Subtle_Surface),
-		key=ui.key_pair(key, u64(row.item.id)),
-		style=ui.layout_style(width=-1, height=row.list.options.row_height-2),
-		shape=alicorn.Surface_Shape{kind=.Rounded_Rectangle, corner_radius=5},
-		fill=wash,
-		label=label,
-	)
-	if part == 0 { return }
-	alicorn.surface_end(ctx)
-	_ = alicorn.position_child(ctx, part,
-		alicorn.positioned(-ROW_VISUAL_PADDING, -ROW_VISUAL_PADDING, width_mode=.Fill_Available))
-	_ = alicorn.visual_part_attach(ctx, part, row.owner,
-		alicorn.visual_part_core(.Overlay), visibility)
+	return alicorn.container_begin(ctx, .Container, key=ui.key_u64(1), label="palette-parts-row",
+		style=ui.layout_style(.Row, width=-1, height=row.list.options.row_height, grow=1, padding=8, gap=8, align=.Center))
 }
 
 // icon draws the default leading accent box. It is optional.

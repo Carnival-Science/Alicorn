@@ -2,13 +2,13 @@ package alicorn
 import "core:mem"
 import "core:strings"
 
-hash_mix :: proc(h, value: u64) -> u64 {
+hash_mix :: proc "contextless" (h, value: u64) -> u64 {
 	result := h ~ value
 	result *= 1099511628211
 	return result
 }
 
-hash_string :: proc(value: string) -> u64 {
+hash_string :: proc "contextless" (value: string) -> u64 {
 	h: u64 = 1469598103934665603
 	for i := 0; i < len(value); i += 1 {
 		h = hash_mix(h, u64(value[i]))

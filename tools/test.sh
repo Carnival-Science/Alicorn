@@ -96,6 +96,9 @@ alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
 # oracle for the recorded GO/NO-GO.
 "$ODIN" test tests/fixtures/observed_regions "-collection:alicorn=$REPO_ROOT" \
 	"-out:$OUT_DIR/observed_regions_tests"
+# Issue #347: Kit, independent components and an application with looks of their own.
+alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \
+	test tests/fixtures/button_looks "-collection:alicorn=$REPO_ROOT" "-out:$OUT_DIR/button_looks_tests"
 # What ui.canvas draws, measured against exact coverage. Optimized, or the
 # reference it computes takes minutes.
 alicorn_odin_with_linker_flags "$ODIN" "$ACCESSKIT_LINK_FLAGS" \

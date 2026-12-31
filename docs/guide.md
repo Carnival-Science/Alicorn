@@ -1405,7 +1405,9 @@ alicorn.button_end(&ui)
 if activated { app.selected_commit = commit.id }
 ```
 
-`button_begin` / `button_end` preserve Button focus and activation. With
+`button_begin` / `button_end` preserve Button focus and activation. Use
+`presentation=.Surface` with a [look](reference.md#looks-of-your-own) when only the
+content is yours: Alicorn then paints the background, selection and focus. With
 `presentation=.Custom`, the label remains the accessible name but Alicorn omits
 all Button-owned paint and label measurement. The component supplies its own
 visible focus cue; visual parts tagged `.Owner_Focus_Visible` track keyboard

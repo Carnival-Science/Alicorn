@@ -115,6 +115,11 @@ write_node :: proc(sb: ^strings.Builder, rt: ^alicorn.Runtime, node: ^alicorn.No
 	}
 	if node.label != "" { strings.write_string(sb, ", \"label\": "); write_string(sb, REDACTED if redact else node.label) }
 	if node.semantic_id != {} { strings.write_string(sb, ", \"semantic\": "); write_semantic_id(sb, node.semantic_id) }
+	if look, overridden, ok := alicorn.node_button_look(rt, node.id); ok {
+		strings.write_string(sb, ", \"look\": ")
+		write_string(sb, look)
+		fmt.sbprintf(sb, ", \"look_source\": \"%s\"", "theme" if overridden else "component")
+	}
 	geometry := alicorn.layout_node_finalized_geometry(rt, node.id)
 	write_rect(sb, "bounds", geometry.bounds)
 	write_rect(sb, "clip", geometry.clip)

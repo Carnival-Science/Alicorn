@@ -77,11 +77,13 @@ style_button_provenance :: proc(
 	variant: Button_Variant,
 	state: Button_Visual_State,
 	drop_target_on: bool,
+	look := Button_Look_Index(0),
 ) -> Style_Provenance {
 	return Style_Provenance{
 		theme=environment.theme,
 		accent=environment.accent,
 		variant=u8(variant),
+		look=look,
 		state_bits=style_button_state_bits(state),
 		accessibility_bits=style_accessibility_state_bits(environment),
 		drop_target_on=drop_target_on,
@@ -126,7 +128,7 @@ style_context_menu_button_feedback :: proc(
 	state: Button_Visual_State,
 	resolved: Button_Resolved_Style,
 ) -> Button_Resolved_Style {
-	if rt == nil || node == nil || node.button_variant != .Quiet {
+	if rt == nil || node == nil || node.button_variant != .Quiet || node.button_look != 0 {
 		return resolved
 	}
 	result := resolved
@@ -252,9 +254,9 @@ style_button_resolve_retained :: proc(
 	if rt == nil || node == nil {
 		return style_button_resolve(rt, DEFAULT_STYLE_ENVIRONMENT, .Default, state, drop_target_on)
 	}
-	provenance := style_button_provenance(node.style_environment, node.button_variant, state, drop_target_on)
+	provenance := style_button_provenance(node.style_environment, node.button_variant, state, drop_target_on, node.button_look)
 	dependencies := BUTTON_STYLE_DEPENDENCIES
-	recipe := style_button_recipe(rt, node.style_environment, node.button_variant)
+	recipe := style_button_recipe(rt, node.style_environment, node.button_variant, node.button_look)
 	if recipe.rest_surface.defined || recipe.pressed_surface.defined { dependencies += {.Material} }
 	if style_computed_cache_matches(rt, node, .Button, provenance, dependencies) {
 		style_computed_cache_record_hit(rt)
@@ -262,7 +264,7 @@ style_button_resolve_retained :: proc(
 		return style_context_menu_button_feedback(rt, node, state, computed.payload.(Button_Resolved_Style))
 	}
 	style_computed_cache_record_resolution(rt)
-	resolved := style_button_resolve(rt, node.style_environment, node.button_variant, state, drop_target_on)
+	resolved := style_button_resolve(rt, node.style_environment, node.button_variant, state, drop_target_on, node.button_look)
 	style_computed_cache_store(rt, node, Computed_Style{
 		family=.Button,
 		payload=resolved,

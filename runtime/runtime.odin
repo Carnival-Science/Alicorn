@@ -866,7 +866,7 @@ STYLE_COLOR_ROLE_COUNT :: int(Style_Color_Role.Count)
 
 // Button variants express component intent. They all resolve through one
 // recipe family so themes do not need a separate state table per product
-// control.
+// control. A component or application appearance is a Button_Look instead.
 Button_Variant :: enum u8 {
 	Default,
 	Primary,
@@ -874,25 +874,19 @@ Button_Variant :: enum u8 {
 	Quiet,
 	Tab,
 	Danger,
-	// Looks that belong to the application. Name them there, as in
-	// ROW :: alicorn.Button_Variant.Custom_1, and define their recipes in its theme.
-	// One without a recipe looks like .Default.
-	Custom_1,
-	Custom_2,
-	Custom_3,
-	Custom_4,
-	Custom_5,
-	Custom_6,
-	Custom_7,
-	Custom_8,
 	Count,
 }
 
-// Button_Presentation selects whether a Button paints its built-in recipe or
-// only supplies the interaction and semantic owner for caller-authored visuals.
+// Button_Presentation selects how much of a Button its recipe paints. In every
+// one of them the Button keeps its interaction, semantics and accessible name.
 Button_Presentation :: enum u8 {
+	// The recipe's surface, and the label.
 	Default,
+	// Nothing. The children are the whole visual, and the variant or look is unused.
 	Custom,
+	// The recipe's surface, outline, indicator and focus ring in every state. The
+	// children are the content and the label is only the accessible name.
+	Surface,
 }
 
 BUTTON_VARIANT_COUNT :: int(Button_Variant.Count)
@@ -1039,6 +1033,7 @@ Style_Provenance :: struct {
 	theme:          Style_Theme_ID,
 	accent:         Style_Accent,
 	variant:        u8,
+	look:           Button_Look_Index,
 	state_bits:     u8,
 	accessibility_bits: u8,
 	drop_target_on: bool,
@@ -1163,6 +1158,9 @@ Style_Theme :: struct {
 	colors:                 [STYLE_COLOR_ROLE_COUNT]Color,
 	font_families:          [Font_Role]Font_Family_ID,
 	button_recipes:         Button_Recipe_Set,
+	// Recipes for looks that components and the application own. A look without
+	// an entry keeps the recipe it was declared with.
+	button_looks:           []Button_Look_Override,
 	checkbox_recipe:        Checkbox_Recipe,
 	slider_recipe:          Slider_Recipe,
 	text_field_recipe:      Text_Field_Recipe,
@@ -1492,6 +1490,7 @@ Description :: struct {
 	button_content_style: Button_Content_Style,
 	button_variant: Button_Variant,
 	button_presentation: Button_Presentation,
+	button_look: Button_Look_Index,
 	style:       Layout_Style,
 	grid_row: u16,
 	grid_column: u16,
@@ -1651,6 +1650,7 @@ Node :: struct {
 	button_content_style: Button_Content_Style,
 	button_variant: Button_Variant,
 	button_presentation: Button_Presentation,
+	button_look: Button_Look_Index,
 	style:       Layout_Style,
 	grid_configuration_hash: u64,
 	grid_columns: [dynamic]Grid_Track,
@@ -2589,6 +2589,8 @@ Runtime :: struct {
 	root_text_scale_known: bool,
 	root_color_scheme: Color_Scheme,
 	style_themes: [dynamic]Style_Theme,
+	button_looks: [dynamic]Runtime_Button_Look,
+	button_look_index: map[Button_Look_ID]Button_Look_Index,
 	style_theme_appearance_generations: [dynamic]u64,
 	style_materials: [dynamic]Style_Material,
 	style_scope_stack: [dynamic]Style_Environment_Scope,

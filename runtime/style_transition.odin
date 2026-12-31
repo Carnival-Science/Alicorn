@@ -81,6 +81,7 @@ Style_Transition_Owner :: struct {
 	environment: Style_Environment,
 	generations: Style_Generations,
 	variant: Button_Variant,
+	look: Button_Look_Index,
 	visual_state: Button_Visual_State,
 	resolved_style: Button_Resolved_Style,
 	opacity_target: f64,
@@ -873,7 +874,7 @@ style_transition_button_update :: proc(
 	drop_target_on := false,
 ) -> Color {
 	if rt == nil || node == nil { return resolved.surface }
-	recipe := style_button_recipe(rt, node.style_environment, node.button_variant)
+	recipe := style_button_recipe(rt, node.style_environment, node.button_variant, node.button_look)
 	if !style_transition_button_needs_owner(recipe) {
 		style_transition_owner_cancel(rt, node.id)
 		return resolved.surface
@@ -886,7 +887,7 @@ style_transition_button_update :: proc(
 	style := style_storage^
 	opacity_target, translation_target, has_opacity, has_translation := style_transition_visual_targets(recipe, visual_state)
 	key_changed := !style.initialized || style.environment != node.style_environment ||
-		style.generations != node.style_generations || style.variant != node.button_variant
+		style.generations != node.style_generations || style.variant != node.button_variant || style.look != node.button_look
 	state_change := .None if key_changed else style_transition_state_change(style.visual_state, visual_state)
 	previous_state := style.visual_state
 	surface_policy := style_transition_policy_for_property(recipe, previous_state, visual_state, .Surface)
@@ -921,6 +922,7 @@ style_transition_button_update :: proc(
 			environment=node.style_environment,
 			generations=node.style_generations,
 			variant=node.button_variant,
+			look=node.button_look,
 			visual_state=visual_state,
 			resolved_style=resolved,
 			opacity_target=opacity_target,

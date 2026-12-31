@@ -539,8 +539,9 @@ Button_Scope :: struct {
 }
 
 // button_begin keeps Button's focus and activation while the application
-// describes the button's contents. With presentation=.Custom the button paints
-// nothing of its own and label stays the accessible name.
+// describes the button's contents. With presentation=.Surface the button paints
+// its look under those contents, with .Custom nothing. In both, label is only the
+// accessible name.
 button_begin :: proc(
 	ctx: ^UI,
 	label: string,
@@ -554,11 +555,12 @@ button_begin :: proc(
 	presentation: Button_Presentation = .Default,
 	pointer_hit_shape: Pointer_Hit_Shape = .Bounds,
 	loc := #caller_location,
+	look: Button_Look = {},
 ) -> (button: Button_Scope, ok: bool) {
 	if ctx == nil || ctx.runtime == nil { return }
 	id, activated := alicorn.button_begin(ctx, label, key=key, style=style, state=state, loc=loc,
 		text_style=text_style, content_style=content_style, variant=variant, focusable=focusable,
-		presentation=presentation, pointer_hit_shape=pointer_hit_shape)
+		presentation=presentation, pointer_hit_shape=pointer_hit_shape, look=look)
 	scope, opened := scope_make(ctx, id, .Button)
 	if !opened { return }
 	return Button_Scope{scope=scope, activated=activated}, true

@@ -152,7 +152,7 @@ pending array, node map, the mutable style environment or the text engine.
 | Helper | Additional options |
 | --- | --- |
 | `ui.text` | `style: Layout_Style`, `font: Font_Role`, `text_style: Text_Style`, `decorative: bool`. Informational text is semantic by default; `decorative=true` opts it out. A positive `size` overrides only `text_style.font_size`; otherwise the supplied typography is preserved. |
-| `ui.button` | `style: Layout_Style`, `state: Button_State`, `text_style: Text_Style`, `content_style: Button_Content_Style`, `variant: Button_Variant`. Nonnegative `width`, `height`, and `grow` override those style fields; their `-1` defaults leave the style unchanged. |
+| `ui.button` | `style: Layout_Style`, `state: Button_State`, `text_style: Text_Style`, `content_style: Button_Content_Style`, `variant: Button_Variant`, `look: Button_Look`. Nonnegative `width`, `height`, and `grow` override those style fields; their `-1` defaults leave the style unchanged. |
 | `ui.text_field` | Draws a visible label and a controlled `ui.Text_Buffer`; the semantic field retains its name, current value, selection, and edit actions. |
 | `ui.checkbox` | Takes `^bool` and adopts only a real activation into application state. |
 | `ui.slider_f32` | Takes `^f32` plus `minimum`, `maximum`, and optional `step`; adopts only user-produced values, not initial range normalization. |
@@ -1235,6 +1235,7 @@ described.
 | `style_token_color` / `style_token_length` | Resolve a typed token against its registered theme ID. |
 | `Style_Extension_*_Role_ID` / `style_extension_*` | Resolve namespaced app/vendor roles during setup, then retain the typed token ID. |
 | `Button_Variant` / `Button_Recipe` | Select an explicit button recipe such as `.Toolbar`, `.Primary`, `.Quiet`, `.Tab`, or `.Danger`. |
+| `Button_Look` / `button_look` / `button_override` | An appearance a component or application owns, and its replacement in a theme. See [looks of your own](#looks-of-your-own). |
 | `Checkbox_Recipe` / `Slider_Recipe` | Theme independent control-part roles and their selected/hovered/pressed/disabled transforms. |
 
 `text_field` owns its pointer-selection gesture from primary down through
@@ -1653,25 +1654,67 @@ recipe for that intent, resolved against the active palette. Theme registration
 validates transform roles and blend amounts. `Button_State.quiet` remains as a
 compatibility spelling for `.Quiet`; new call sites should use `variant`.
 
-`.Custom_1` to `.Custom_8` are for looks of your own. Name them where you define
-their recipes, and every state is mixed as for the built-in ones:
+#### Looks of your own
+
+An appearance that belongs to your application or component is a `ui.Button_Look`: a
+name and a recipe. Declare it once at package scope and pass it to `ui.button`,
+`ui.button_begin` or `ui.icon_button`:
 
 ```odin
-ROW :: alicorn.Button_Variant.Custom_1
+PLAY := ui.button_look("app.transport.play", ui.Button_Recipe{
+	surface_visible=true, surface_role=.Accent, text_role=.Accent_Text,
+	hovered={surface_role=.Accent_Hover, surface_mix=1},
+	pressed={surface_role=.Accent_Pressed, surface_mix=1},
+	focus_role=.Focus, semantic_active_role=.Semantic_Focus,
+})
 
-row := &theme.button_recipes.recipes[int(ROW)]
-row^ = {defined=true, surface_visible=true, surface_role=.Editor_Background, text_role=.Text,
-	selected={surface_role=.Accent, surface_mix=0.14}, hovered={surface_role=.Text, surface_mix=0.11},
-	focus_role=.Focus, semantic_active_role=.Semantic_Focus}
+if ui.button(ctx, "Play", look=PLAY) { play(app) }
 ```
 
-One without a recipe looks like `.Default`. Prefer a variant to a second theme pushed
-around some buttons: a theme also changes whatever opens from inside it, such as a
-context menu. `Button_Recipe.outline` draws a line inside the edge, under the focus
-indicator, with its own role when selected or disabled. `alicorn.style_button_resolve`
-returns the colors of a look for content you draw yourself.
+Nothing is registered. `look` is the appearance and `style` is the layout. Every state
+is mixed as for the built-in variants, and increased contrast and reduced motion apply.
 
-`button_begin` also accepts `presentation=.Custom` for compound controls that
+- **The name needs a namespace,** as in `kit.palette.row`. Two packages can then use the
+  same last word. Use color roles in the recipe so that it follows every theme.
+- **Derive with procedures.** `ui.default_button_recipe(PLAY)`, or of a variant such as
+  `alicorn.Button_Variant.Toolbar`, returns a copy to change. A procedure called from a
+  package-scope declaration must be `"contextless"`; that is an Odin rule.
+- **A theme replaces the whole recipe,** and a look without an entry keeps its own:
+
+```odin
+theme.button_looks = []ui.Button_Look_Override{
+	ui.button_override(palette_parts.ROW, my_row_recipe),
+}
+```
+
+`style_theme_register` and `style_theme_replace` copy the entries. Until then the slice is
+yours: a procedure that returns the theme must not return a slice literal of its own. They reject two entries
+for one look and invalid recipes, and the theme before stays in force.
+
+A button reports a hard error, and draws, in these cases:
+
+| Case | Draws |
+| --- | --- |
+| A name without a namespace, an invalid recipe, or a material this Runtime lacks | `.Default` |
+| The same name declared with two recipes | The first |
+| Two names with one ID | The first; the second is `.Default` |
+| Both `look` and `variant` | The look |
+| More than `BUTTON_LOOK_LIMIT` (1024) looks, which means names are made up at run time | `.Default` for the rest |
+
+Prefer a look to a second theme pushed around some buttons: a theme also changes whatever
+opens from inside it, such as a context menu. `Button_Recipe.outline` draws a line inside
+the edge, under the focus indicator, with its own role when selected or disabled. The
+inspector and `testui` captures name the look and say whether the component or the theme
+supplied its recipe; `alicorn.node_button_look` returns the same.
+
+#### Buttons with content of your own
+
+`button_begin(presentation=.Surface)` paints the look (surface, outline, selected marker
+and focus indicator, in every state) and leaves the content to the children you describe.
+The label is only the accessible name, and the owner needs an explicit size. Use it for
+rows and cells. `palette_parts` and `tree_view` do.
+
+`presentation=.Custom` is for compound controls that
 need Button's hit testing, keyboard focus, disabled behavior, and accessibility
 identity while supplying every visible part themselves. In this mode Alicorn
 does not paint the Button recipe, label, selected marker, icon, or focus outline,

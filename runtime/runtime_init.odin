@@ -101,6 +101,8 @@ new_runtime :: proc(viewport: Rect, config := Runtime_Config{}) -> Runtime {
 	rt.identity_key_pair = make([dynamic]UI_Key_Pair, 0, allocator=rt.persistent_allocator)
 	rt.style_themes = make([dynamic]Style_Theme, 0, allocator=rt.persistent_allocator)
 	append(&rt.style_themes, DEFAULT_STYLE_THEME)
+	rt.button_looks = make([dynamic]Runtime_Button_Look, 0, allocator=rt.persistent_allocator)
+	rt.button_look_index = make(map[Button_Look_ID]Button_Look_Index, allocator=rt.persistent_allocator)
 	rt.style_theme_appearance_generations = make([dynamic]u64, 0, allocator=rt.persistent_allocator)
 	append(&rt.style_theme_appearance_generations, 1)
 	rt.style_materials = make([dynamic]Style_Material, 0, allocator=rt.persistent_allocator)

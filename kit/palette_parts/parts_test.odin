@@ -395,60 +395,33 @@ test_palette_part_rows_show_hover_and_pressed_feedback_but_not_for_disabled_rows
 		testui.destroy_find_result(&charlie)
 		return
 	}
-	alpha_owner, alpha_owner_found := alicorn.node_by_key(handle.runtime, row_key(Item_ID(1)), .Button)
-	hover_part, hover_found := alicorn.node_by_key(handle.runtime,
-		ui.key_pair(ROW_HOVER_KEY, u64(Item_ID(1))), .Container)
-	pressed_part, pressed_found := alicorn.node_by_key(handle.runtime,
-		ui.key_pair(ROW_PRESSED_KEY, u64(Item_ID(1))), .Container)
-	_, disabled_hover_found := alicorn.node_by_key(handle.runtime,
-		ui.key_pair(ROW_HOVER_KEY, u64(Item_ID(3))), .Container)
-	_, disabled_pressed_found := alicorn.node_by_key(handle.runtime,
-		ui.key_pair(ROW_PRESSED_KEY, u64(Item_ID(3))), .Container)
-	if !testing.expectf(t, alpha_owner_found && hover_found && pressed_found &&
-		!disabled_hover_found && !disabled_pressed_found,
-		"enabled rows should retain two state layers while disabled rows omit them (owner=%t hover=%t pressed=%t disabled-hover=%t disabled-pressed=%t)",
-		alpha_owner_found, hover_found, pressed_found, disabled_hover_found, disabled_pressed_found) {
-		testui.destroy_find_result(&alpha)
-		testui.destroy_find_result(&charlie)
-		return
+	fill :: proc(handle: ^testui.Test_Handle(Test_App), id: u64) -> alicorn.Color {
+		owner, _ := alicorn.node_by_key(handle.runtime, row_key(Item_ID(id)), .Button)
+		for command in handle.runtime.nodes[owner].paint {
+			if surface, ok := command.payload.(alicorn.Surface_Paint); ok { return surface.fill }
+		}
+		return {}
 	}
-	testing.expect(t, alicorn.visual_part_owner_has_role(handle.runtime, alpha_owner, .Overlay),
-		"the state washes should remain attached to the Button interaction owner")
-	testing.expect(t, !alicorn.visual_part_is_visible(handle.runtime, hover_part) &&
-		!alicorn.visual_part_is_visible(handle.runtime, pressed_part),
-		"resting rows should hide both interaction washes")
-
-	x := alpha.element.bounds.x+alpha.element.bounds.w*0.5
-	y := alpha.element.bounds.y+alpha.element.bounds.h*0.5
-	move := testui.step(&handle, testui.Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=.Move, x=x, y=y}})
-	if !testing.expectf(t, move == .Ok && alicorn.visual_part_is_visible(handle.runtime, hover_part) &&
-		!alicorn.visual_part_is_visible(handle.runtime, pressed_part),
-		"pointer hover should show only the subtle row wash: %v", move) {
-		testui.destroy_find_result(&alpha)
-		testui.destroy_find_result(&charlie)
-		return
+	point :: proc(handle: ^testui.Test_Handle(Test_App), kind: alicorn.Pointer_Kind, row: testui.Element) {
+		event := alicorn.Pointer_Event{kind=kind, x=row.bounds.x+row.bounds.w*0.5, y=row.bounds.y+row.bounds.h*0.5}
+		if kind != .Move { event.button = alicorn.POINTER_BUTTON_PRIMARY }
+		_ = testui.step(handle, testui.Input{kind=.Pointer, pointer=event})
 	}
-	down := testui.step(&handle, testui.Input{kind=.Pointer, pointer=alicorn.Pointer_Event{
-		kind=.Down, button=alicorn.POINTER_BUTTON_PRIMARY, x=x, y=y,
-	}})
-	testing.expectf(t, down == .Ok && alicorn.visual_part_is_visible(handle.runtime, pressed_part),
-		"pressing an enabled row should show stronger feedback: %v", down)
-	up := testui.step(&handle, testui.Input{kind=.Pointer, pointer=alicorn.Pointer_Event{
-		kind=.Up, button=alicorn.POINTER_BUTTON_PRIMARY, x=x, y=y,
-	}})
-	testing.expectf(t, up == .Ok && !alicorn.visual_part_is_visible(handle.runtime, pressed_part),
-		"release should remove the pressed wash: %v", up)
+	rest, disabled := fill(&handle, 1), fill(&handle, 3)
+	testing.expect_value(t, rest, alicorn.style_theme_color(handle.runtime, alicorn.DEFAULT_STYLE_THEME_ID, .Selection))
+	point(&handle, .Move, alpha.element)
+	hovered := fill(&handle, 1)
+	testing.expect(t, hovered != rest, "hover should tint the row")
+	point(&handle, .Down, alpha.element)
+	pressed := fill(&handle, 1)
+	testing.expect(t, pressed != rest && pressed != hovered, "a press should be stronger than hover")
+	point(&handle, .Up, alpha.element)
+	testing.expect(t, fill(&handle, 1) != pressed, "release should remove the pressed tint")
 
 	testui.destroy_find_result(&charlie)
 	charlie = find_option(&handle, "Charlie")
-	charlie_x := charlie.element.bounds.x+charlie.element.bounds.w*0.5
-	charlie_y := charlie.element.bounds.y+charlie.element.bounds.h*0.5
-	_ = testui.step(&handle, testui.Input{kind=.Pointer, pointer=alicorn.Pointer_Event{
-		kind=.Move, x=charlie_x, y=charlie_y,
-	}})
-	testing.expect(t, !alicorn.visual_part_is_visible(handle.runtime, hover_part) &&
-		!alicorn.visual_part_is_visible(handle.runtime, pressed_part),
-		"disabled rows must not leave an enabled-row hover or pressed wash visible")
+	point(&handle, .Move, charlie.element)
+	testing.expect_value(t, fill(&handle, 3), disabled)
 	testui.destroy_find_result(&alpha)
 	alpha = find_option(&handle, "Alpha")
 	testing.expect(t, alpha.match == .Unique && alpha.element.collection_selected,

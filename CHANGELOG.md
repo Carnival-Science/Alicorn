@@ -34,12 +34,24 @@ A deliberate source break for applications. Read the
   Both now place the text's own box. Labels in existing windows move; `.Stretch` and
   authored sizes do not change, and long text wraps where it did. See
   [what to check](docs/migrations/v0.3.0.md#text-in-rows-and-columns).
+- **Tree View rows show hover, selection and keyboard focus.** They drew no background
+  at all. Set `Options.hide_row_surface` if your `row_hook_proc` draws one, or replace
+  `tree_view.ROW` in your theme.
+- **Palette rows take their appearance from `palette_parts.ROW`,** and the highlight fills
+  the row where it stopped 2 units short. `ROW_HOVER_KEY`, `ROW_PRESSED_KEY` and
+  `ROW_VISUAL_PADDING` are gone. Pass `presentation=.Custom` to `item_begin` for a row
+  that draws its own background.
 
 ### Added
-- **Your own button looks.** `Button_Variant.Custom_1` to `.Custom_8` take a recipe in
-  your theme, and `Button_Recipe.outline` draws an outline that follows selected and
-  disabled. Both replace pushing a second theme or drawing the states by hand. See
-  [button variants](docs/reference.md#button-variants-and-recipes).
+- **Your own button looks.** `ui.button_look("app.play", recipe)` declares an appearance,
+  and `look=` uses it. There is nothing to register and no limit to share. A component
+  brings its default and `Style_Theme.button_looks` replaces it. `Button_Recipe.outline`
+  draws an outline that follows selected and disabled. This replaces
+  `Button_Variant.Custom_1` to `.Custom_8`, which were on master but in no release;
+  [move them](docs/migrations/v0.3.0.md#button-looks). See
+  [looks of your own](docs/reference.md#looks-of-your-own).
+- `presentation=.Surface` on `ui.button_begin` paints a button's look under content you
+  describe.
 - **Experimental: gradients and glows on `ui.canvas`,** with `ui.canvas_gradient_push`
   and `ui.glow`, and a `shadow` on `ui.panel`. All give way to flat colors for increased
   contrast and reduced transparency.

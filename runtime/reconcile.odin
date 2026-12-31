@@ -125,6 +125,7 @@ description_hash :: proc(
 	if d.kind == .Button {
 		h = hash_mix(h, hash_button_content_style(d.button_content_style))
 		h = hash_mix(h, u64(d.button_variant))
+		h = hash_mix(h, u64(d.button_look))
 		h = hash_mix(h, u64(d.button_presentation))
 	}
 	if node_has_text_product(d.kind, d.button_presentation) {
@@ -195,7 +196,7 @@ measure_input_hash_base :: proc(d: Description) -> (u64, bool) {
 	h = hash_mix(h, u64(d.kind))
 	#partial switch d.kind {
 	case .Button:
-		if d.button_presentation == .Custom { return h, false }
+		if d.button_presentation != .Default { return h, false }
 		h = hash_mix(h, hash_string(d.label))
 	case .Checkbox, .Slider:
 		h = hash_mix(h, hash_string(d.label))
@@ -596,6 +597,7 @@ copy_node_description :: proc(
 	node.adaptive_min_width = d.adaptive_min_width
 	node.button_content_style = d.button_content_style
 	node.button_variant = d.button_variant
+	node.button_look = d.button_look
 	node.button_presentation = d.button_presentation
 	node.color = d.color
 	node.color_theme_resolved = d.color_theme_resolved
@@ -892,6 +894,7 @@ description_matches_retained :: proc(
 	   node.adaptive_min_width != d.adaptive_min_width { return false }
 	if node.button_content_style != d.button_content_style ||
 	   node.button_variant != d.button_variant ||
+	   node.button_look != d.button_look ||
 	   node.button_presentation != d.button_presentation { return false }
 	if node.region_revision != d.region_revision || node.region != d.region { return false }
 	if node.text_input_target != d.text_input_target { return false }
@@ -1835,6 +1838,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 		style_theme_owned_destroy(&theme, rt.persistent_allocator)
 	}
 	delete(rt.style_themes)
+	button_looks_destroy(rt)
 	delete(rt.style_theme_appearance_generations)
 	delete(rt.style_materials)
 	delete(rt.style_scope_stack)
