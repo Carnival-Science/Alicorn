@@ -97,6 +97,7 @@ question.
 | [#169 mesh locality](issue-169-native-mesh-locality.md) | GO. Text meshes survive unrelated selection changes. |
 | [#162 host-owned presentation](issue-162-host-owned-presentation.md) | GO. WebGPU follows the same contract. |
 | [#164 canvas](issue-164-gpu-canvas.md) | Closed. Described drawing works in Punks and an equalizer with no redraw code; `ui.canvas` is experimental. The original NO-GO for an app-owned GPU callback remains valid. |
+| [#344 level meter](issue-344-level-meter.md) | NO-GO on a new value: `ui.motion_follow` shows a held peak that falls, and loses none at any rate. |
 | [#345 canvas area](issue-345-canvas-area.md) | GO, experimental. A rectangle or outline selects targets with nothing described until it is finished. Punks is the consumer. |
 | [#340 canvas motion](issue-340-canvas-motion.md) | GO, experimental. Parts of a canvas go to new places on the graphics card: one upload for a change of 5,000 marks. Punks is the consumer. |
 | [#339 canvas targets](issue-339-canvas-targets.md) | GO, experimental. Hit testing, dragging, keys and accessibility for what a canvas draws; 100,000 targets in one node. Punks and the equalizer are the consumers. |

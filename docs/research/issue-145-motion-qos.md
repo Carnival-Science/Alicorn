@@ -50,6 +50,7 @@ What the application has to get right:
 
 **Meters** remain as described below: the producer publishes time stamps and the
 peak hold is a function of them. Punks has no meter, so nothing was built for one.
+Later `ui.motion_follow` turned out to do for them: see [#344](issue-344-level-meter.md).
 
 ## Method
 

@@ -3680,6 +3680,22 @@ system file drops or arbitrary MIME payloads.
   dragged never lags. It goes on with Reduced Motion, because it is information. For text made from the same source use
   `alicorn.motion_source_value(source)`, described as often as the text should
   change. The [#145 record](research/issue-145-motion-qos.md) has the measurements.
+- <a id="meter"></a>A level meter is a followed value too: a peak that is held and
+  then falls is a place and a rate that has not begun yet. Put a bar as wide as the
+  meter to the left of it in a clipped box, and let it come in:
+
+  ```odin
+  now := i64(alicorn.runtime_monotonic_now_ns(ctx.runtime))
+  level := ui.Motion_Source{position=peak.db, age_ns=now-peak.heard_ns-HOLD_NS,
+      rate=-FALL_DB, playing=peak.db > FLOOR_DB, first=FLOOR_DB, last=peak.db}
+  alicorn.position_child(ctx, bar, alicorn.positioned(-METER_WIDTH, 0))
+  ui.motion_follow(ctx, bar, level, FLOOR_DB, 0)
+  ```
+
+  Look at every block, but keep and describe one only when it is louder than the bar
+  would be by then. No peak is lost at any frame rate, and nothing is scheduled once the
+  bar is at the floor. `testui/level_meter_test.odin` has all of it, and the
+  [#344 record](research/issue-344-level-meter.md) why there is no value of its own.
 - <a id="travel"></a>`ui.motion_travel(ctx, canvas, identity)` (experimental) shows
   that what a canvas shows was somewhere else a moment ago. `identity` is your
   number for it. When a canvas appears, or gets another number, in the description
