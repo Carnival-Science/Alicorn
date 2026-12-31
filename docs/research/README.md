@@ -84,7 +84,9 @@ question.
 | --- | --- |
 | [#137 response math](issue-137-analytic-residual-motion.md) and [#138 ownership](issue-138-motion-ownership.md) | GO. The current motion contract. |
 | [#143 layout continuity](issue-143-layout-continuity.md) | GO for direct children that move; those that also resize can opt in. |
-| [#145 priority and clocks](issue-145-motion-qos.md) | NO-GO for both. |
+| [#145 priority and clocks](issue-145-motion-qos.md) | NO-GO for both. GO for a value that follows the application's clock, `ui.motion_follow`. |
+| [#328 presentation continuity](issue-328-presentation-continuity.md) | GO, experimental, for canvases: `ui.motion_travel`. NO-GO for moving live nodes between parents. |
+| [#173 and #221 precise and two-axis input](issue-173-221-precise-and-two-axis-input.md) | GO, as AliKit components. |
 | [#142 visual exits](issue-142-bounded-visual-exits.md) | GO. The exit takes over what retirement would free. Punks is the consumer. |
 
 ## Rendering and hosts

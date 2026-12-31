@@ -26,6 +26,8 @@ describes the packages available in the current checkout.
 | `alicorn:kit/dialog` | Composable Dialog / Alert_Dialog parts with Escape and backdrop policy, initial focus, focus restoration, Alert live semantics, and nested overlays | The application owns when to open, action meaning, content, and dispatch. AliKit owns dismissal/focus policy. |
 | `alicorn:kit/menu` | An anchored component-level dropdown with Menu/Menu_Item semantics, checked/disabled/separator rows, roving navigation, Escape/outside dismissal, and reveal | The application owns items, command identity, checked state, and dispatch. The runtime context menu remains the native-integration path. |
 | `alicorn:kit/scroll_area` | A focusable, bounded or intrinsic scroll container with keyboard/wheel scrolling, Scroll_View semantics, and bar-part geometry | The application owns content extents/lines and theme registration. Alicorn owns the retained scroll region and bars. |
+| `alicorn:kit/number_field` | A number that is dragged, stepped or typed: a drag threshold, fine and coarse steps, units and sums in the entry, Escape to take back, and one event for each step to undo | The application owns the value, its unit and range, and what it does. The component owns the gesture and the text being typed. |
+| `alicorn:kit/xy_pad` | Two values set together by one point on a plane, each also a number field of its own for the keyboard and assistive technology | The application owns both values, their meaning, and what follows from a change. |
 | `alicorn:kit/table_core` | Shared presentation for Table and Data Grid: column/cell/row shapes, tracks, header parts, and cell semantic scaffolding | Components own their interaction layers; applications own data and policy. The shared package owns no focus, selection, or activation. |
 | `alicorn:kit/theme_contract` | Bounded setup-time validation for namespaced component theme roles | Components own their role names and core fallbacks; applications register and validate a theme once. |
 
@@ -111,7 +113,7 @@ indeterminate progress with a published numeric range and linear/ring parts,
 second consumer and its moving indicator, [the notices guide](notices.md) for runtime
 toast helpers and copyable inline card parts, [the sidebar guide](sidebar.md)
 for the flat navigation rail and its collapsed presentation, and
-[the table guide](table.md) for the static presentation table, [the data grid guide](data-grid.md) for the interactive dataset grid, [the dialog guide](dialog.md) for modal contracts, [the menu guide](menu.md) for anchored dropdowns, and [the scroll area guide](scroll-area.md) for bounded scrolling. The measured stock-vs-parts comparison,
+[the table guide](table.md) for the static presentation table, [the data grid guide](data-grid.md) for the interactive dataset grid, [the dialog guide](dialog.md) for modal contracts, [the menu guide](menu.md) for anchored dropdowns, [the scroll area guide](scroll-area.md) for bounded scrolling, [the number field guide](number-field.md) for precise values, and [the XY pad guide](xy-pad.md) for two values at once. The measured stock-vs-parts comparison,
 contract coverage, and core-requirement list live in
 [the issue 3 research record](research/issue-003-parts-pilot.md) and\n[the issue 5 shared-behavior record](research/issue-005-selection-and-shared-behaviors.md).
 

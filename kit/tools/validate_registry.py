@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 
-EXPECTED_COMPONENT_COUNT = 14
+EXPECTED_COMPONENT_COUNT = 16
 PACKAGE_PREFIX = "alicorn:kit/"
 IMPORT_RE = re.compile(
     r'^\s*import\s+(?:(?:[A-Za-z_][A-Za-z0-9_]*)\s+)?"([^"]+)"'

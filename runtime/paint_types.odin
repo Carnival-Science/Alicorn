@@ -418,6 +418,9 @@ Image_Paint :: struct {
 
 Geometry_Paint :: struct {
 	geometry: Geometry_Handle,
+	// How much larger it is drawn than it is laid out, from its top left corner.
+	// Zero is as laid out. The SDL_GPU renderer moves it and does not stretch it.
+	stretch: [2]f32,
 }
 
 paint_surface_command :: proc(
@@ -503,7 +506,7 @@ paint_geometry_command :: proc(
 		clip=clip,
 		opacity=opacity,
 		translation=translation,
-		payload=Geometry_Paint{geometry},
+		payload=Geometry_Paint{geometry=geometry},
 	}
 }
 

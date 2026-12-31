@@ -194,6 +194,29 @@ motion_cut :: proc(ctx: ^UI, container: Node_ID = 0, loc := #caller_location) ->
 	return alicorn.motion_cut_declare(ctx.runtime, container, loc=loc)
 }
 
+Motion_Source :: alicorn.Motion_Source
+
+// motion_follow places a node by a value that goes on by itself, such as where a
+// sound is that plays. Say where it was, how long ago and how fast it goes, and
+// Alicorn shows it in each frame with no further description. The node moves to the
+// right by its own width, less inset on each side, as the source goes from `from` to
+// `to`. Declare it each time the node is described. See Motion_Source.
+motion_follow :: proc(ctx: ^UI, node: Node_ID, source: Motion_Source, from, to: f64, inset: f32 = 0, loc := #caller_location) -> Motion_Runtime_Status {
+	if ctx == nil || ctx.runtime == nil { return .Invalid_Runtime }
+	return alicorn.motion_follow_declare(ctx.runtime, node, source, from, to, inset, loc=loc)
+}
+
+// motion_travel shows that what a canvas shows was somewhere else a moment ago: it
+// starts at the place and size it had there, and goes to its own.
+// identity is the application's number for what is shown. Declare it for both, each
+// time they are described. Input, focus and accessibility are at the new place from
+// the start. Nothing travels with reduced motion, while the other one stays, or when
+// it could not be seen.
+motion_travel :: proc(ctx: ^UI, canvas: Node_ID, identity: u64, loc := #caller_location) -> Motion_Runtime_Status {
+	if ctx == nil || ctx.runtime == nil { return .Invalid_Runtime }
+	return alicorn.motion_travel_declare(ctx.runtime, canvas, identity, loc=loc)
+}
+
 // motion_owner_release cancels an owner's motion and releases its sparse
 // sidecar record. The retained node remains; its motion presentation resets to
 // the neutral transform and opacity on the next composition.

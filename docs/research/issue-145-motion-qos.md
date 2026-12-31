@@ -5,6 +5,52 @@
 second clock in Alicorn. Keep one coalesced per-window presentation schedule.
 One coalescing defect found by the experiment is fixed.
 
+## Update, 2026-12-30: a value driven by a clock of the application
+
+The NO-GO for priority classes and for a second clock in the runtime stands. The
+sentence "media transport scrubbing has no consumer and is not designed" does not:
+Punks plays sounds, and described its whole window for each step of a playhead.
+
+**Question.** Must an application keep updating its state to show a value that can
+be worked out from the time?
+
+**Before.** One 12 s sound playing in a release build, 10 s measured, 60 Hz
+display, two runs each (`punks --measure-playback`):
+
+| Each second | Published state, described for it | `ui.motion_follow` |
+| --- | ---: | ---: |
+| States published by the engine | 30.0, 29.9 | 0.0, 0.0 |
+| Descriptions | 29.3, 29.9 | 19.4, 19.4 |
+| Presentations | 87.8, 92.6 | 60.0, 59.8 |
+| CPU time for the 10 s | 0.69 s, 0.78 s | 0.47 s, 0.44 s |
+| Playhead moves | 30 | every frame |
+
+The descriptions that are left are for the time in figures, which changes 20 times
+a second; the playheads need none. Presentations probably fell because each publication
+used to add frames beside the display's.
+
+**What was added.** `ui.motion_follow` takes where the value was, how long ago, and
+its rate, and places a node from that in each frame. It is a value on the runtime's
+one clock: the application turns its own time stamp into an age, so the runtime
+learns nothing of audio and gets no second clock. There is no priority class.
+
+What the application has to get right:
+
+- The audio callback notes what each buffer starts with and when it will be heard,
+  with the latency the device reports, in a lock-free cell.
+- A note is published only when the last one no longer foretells it within 20 ms:
+  start, seek, pause, a loop changed, an underrun, or drift. A steady sound is
+  published once.
+- The offset between the two clocks is read at a publication and kept. A
+  description that reads a live clock says something else each time; `testui`
+  found this as a stale description.
+- Figures are state, sampled at a timer. Only followed nodes use the live time.
+- A dragged playhead is a source that does not play. It is at the pointer in the
+  same turn and no correction is spread.
+
+**Meters** remain as described below: the producer publishes time stamps and the
+peak hold is a function of them. Punks has no meter, so nothing was built for one.
+
 ## Method
 
 `benchmarks/motion_qos` (headless, UI-thread CPU only):
@@ -88,7 +134,7 @@ class repairs it. The fix belongs to the application:
 The three clocks stay separate without new API: the host's monotonic time drives
 retained motion; a signal carries its own timestamps and the application maps
 them to the host's time; a gesture is a `Direct` target with no residual. Media
-transport scrubbing has no consumer and is not designed.
+transport scrubbing had no consumer then; see the update above.
 
 The 14-of-14 result and the cadence independence follow from the construction
 (the hold outlasts a frame interval). The fixture demonstrates the contrast, it

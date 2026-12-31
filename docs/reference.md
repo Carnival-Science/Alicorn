@@ -3459,6 +3459,39 @@ system file drops or arbitrary MIME payloads.
   when it scrolls, and a list with no row in common with the last one is
   replaced whole. The [#142 record](research/issue-142-bounded-visual-exits.md)
   has the design and its limits.
+- <a id="follow"></a>`ui.motion_follow(ctx, node, source, from, to)` places a node
+  by a value that can be worked out from the time, such as the playhead of a sound,
+  on the application's own clock. `ui.Motion_Source` says where the value was, how
+  long ago (`age_ns`), its `rate` a second, and where it ends or `loops`. As the value goes from `from` to `to`, the node goes to
+  the right by its own width less `inset` on each side. Nothing is described or
+  drawn again for it:
+
+  ```odin
+  source := ui.Motion_Source{position=heard.seconds, age_ns=clock_now()-heard.at,
+      rate=1, playing=true, last=duration}
+  ui.motion_follow(ctx, playhead.node, source, view_start, view_start+view_length)
+  ```
+
+  Publish a new position when the old one no longer foretells the truth: at a
+  start, a pause or a seek, or when the clocks have drifted apart. A difference of
+  up to 50 ms is spread over 200 ms and a larger one shows at once. With
+  `playing=false` the node is at `position` in the same turn, so a playhead that is
+  dragged never lags. It goes on with Reduced Motion, because it is information. For text made from the same source use
+  `alicorn.motion_source_value(source)`, described as often as the text should
+  change. The [#145 record](research/issue-145-motion-qos.md) has the measurements.
+- <a id="travel"></a>`ui.motion_travel(ctx, canvas, identity)` (experimental) shows
+  that what a canvas shows was somewhere else a moment ago. `identity` is your
+  number for it. When a canvas appears, or gets another number, in the description
+  in which the canvas that had this number leaves or gets another, it starts at the
+  place and size that one had and goes to its own. Nothing is moved from one parent
+  to another: the new node has its place, input, focus and accessibility from its
+  first description, and only its painting is on the way, above everything else so
+  that no pane cuts it off. Nothing travels while the other canvas stays, when
+  several had the number, when less than half of it was in view, when the viewport
+  changes, after `ui.motion_cut(ctx)`, or with Reduced Motion. At most 16 travel at once.
+  Only canvases can: text is not scaled. The SDL_GPU host moves the drawing but
+  shows it at its new size throughout. See the
+  [#328 record](research/issue-328-presentation-continuity.md).
 - `ui.motion_cut(ctx)` makes the description in progress a cut: it shows another
   document or tab in the same place, not a change of the one shown. Nothing
   enters, leaves or slides because of it, and running exits end.

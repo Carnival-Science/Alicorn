@@ -304,8 +304,9 @@ Surface_Prepare :: proc(
 		} else {
 			origin *= {scale_x, scale_y}
 		}
+		stretch := geometry.stretch if geometry.stretch != {} else [2]f32{1, 1}
 		instance := Surface_Instance{
-			scale_origin={scale_x, scale_y, origin.x, origin.y},
+			scale_origin={scale_x*stretch.x, scale_y*stretch.y, origin.x, origin.y},
 			opacity=command.opacity,
 		}
 		instance_index := len(renderer.instances)
@@ -439,6 +440,10 @@ surface_geometry_scissor :: proc(command: alicorn.Paint_Command, scale_x, scale_
 	bounds := command.bounds
 	bounds.x += command.translation[0]
 	bounds.y += command.translation[1]
+	if geometry, ok := command.payload.(alicorn.Geometry_Paint); ok && geometry.stretch != {} {
+		bounds.w *= geometry.stretch.x
+		bounds.h *= geometry.stretch.y
+	}
 	left := max(command.clip.x, bounds.x)
 	top := max(command.clip.y, bounds.y)
 	right := min(command.clip.x+command.clip.w, bounds.x+bounds.w)

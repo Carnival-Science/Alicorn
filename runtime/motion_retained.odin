@@ -952,11 +952,13 @@ motion_mode_valid :: proc(mode: Motion_Mode) -> bool {
 
 motion_composition_values :: proc(rt: ^Runtime, owner: Node_ID) -> Motion_Composition_Values {
 	result := Motion_Composition_Values{opacity=1}
-	if rt == nil || rt.motion_owners == nil { return result }
+	if rt == nil { return result }
+	if rt.motion_follow != nil { result.translation[0] = rt.motion_follow.follows[owner].offset }
+	if rt.motion_owners == nil { return result }
 	state, found := rt.motion_owners[owner]
 	if !found { return result }
 	if state.has_translation {
-		result.translation = state.presented_translation
+		result.translation += state.presented_translation
 		result.translating = state.translation_active
 	}
 	if state.has_opacity { result.opacity = state.presented_opacity }
@@ -1605,6 +1607,8 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 		rt.motion_time = at
 		rt.motion_clock_initialized = true
 		result := Motion_Tick_Result{status=.Ok}
+		motion_follow_tick(rt, at, &result)
+		motion_travel_tick(rt, at, &result)
 		motion_exits_tick(rt, at, &result)
 		return result
 	}
@@ -1758,6 +1762,8 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 	if result.changed_owners > 0 {
 		motion_request_presentation(rt, "retained motion presentation sampled")
 	}
+	motion_follow_tick(rt, at, &result)
+	motion_travel_tick(rt, at, &result)
 	motion_exits_tick(rt, at, &result)
 	return result
 }
@@ -1797,6 +1803,8 @@ motion_activity :: proc(rt: ^Runtime) -> Motion_Activity {
 	}
 	}
 	motion_exits_activity(rt, &result.active_owners, &result.active_properties)
+	motion_follow_activity(rt, &result)
+	motion_travel_activity(rt, &result)
 	return result
 }
 

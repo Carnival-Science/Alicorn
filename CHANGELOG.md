@@ -100,6 +100,23 @@ A deliberate source break for applications. Read the
   `capture_webgpu.use()` from `alicorn:testui/capture/webgpu` to be captured by
   the renderer its window uses; a test holds the two renderers' pixels together
   ([#332](https://github.com/Carnival-Science/Alicorn/issues/332)).
+- **Follow a clock of your own.** `ui.motion_follow` places a playhead or anything
+  else that moves steadily by a value and the time it was true. A sound can play
+  without a single description or publication. See
+  [motion_follow](docs/reference.md#follow)
+  ([#145](https://github.com/Carnival-Science/Alicorn/issues/145)).
+- **A drawing travels to where it is shown next (experimental).**
+  `ui.motion_travel` starts a canvas at the place and size of the one that showed
+  the same thing before, in another part of the window. See
+  [motion_travel](docs/reference.md#travel)
+  ([#328](https://github.com/Carnival-Science/Alicorn/issues/328)).
+- **Number Field and XY Pad in AliKit.** `alicorn:kit/number_field` is dragged,
+  stepped or typed with units, and gives one event for each step to undo.
+  `alicorn:kit/xy_pad` sets two values with one point, and each also as a number,
+  for the keyboard and assistive technology. See the
+  [number field](kit/docs/number-field.md) and [XY pad](kit/docs/xy-pad.md) guides
+  ([#173](https://github.com/Carnival-Science/Alicorn/issues/173),
+  [#221](https://github.com/Carnival-Science/Alicorn/issues/221)).
 - **A list keeps its current row in view.** Pass
   `current=ui.current_row(selected, query)` to `ui.virtual_list`: it scrolls when the
   row or the search text changes and lets the person scroll away in between. Do not

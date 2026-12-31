@@ -55,7 +55,8 @@ $Packages = @(
     'radio_group', 'progress', 'segmented', 'examples/selection_styles',
     'notices', 'sidebar', 'table', 'examples/table', 'data_grid',
     'examples/data_grid', 'scroll_area', 'menu', 'dialog',
-    'command_palette', 'tree_view', 'palette_parts', 'icon_picker'
+    'command_palette', 'tree_view', 'palette_parts', 'icon_picker',
+    'number_field', 'xy_pad'
 )
 
 Push-Location $RepoRoot
