@@ -1,10 +1,15 @@
 # WebGPU: status, testing and migration
 
 Alicorn is moving to one renderer. WebGPU draws every browser application and,
-on the experimental `experimental/webgpu-default` branch, is the default native
-renderer for `ui.run` and headless `testui/capture`. SDL_GPU remains available
-for comparison and rollback through an explicit development override. SDL3 is
-not going away: it stays the native window, input and platform layer.
+on `master`, is the default native renderer for `ui.run` and headless
+`testui/capture`. SDL_GPU remains available for comparison and rollback through
+an explicit development override. SDL3 is not going away: it stays the native
+window, input and platform layer.
+
+The experimental default flip merged into `master` on 2026-12-30 through
+[PR #337](https://github.com/Carnival-Science/Alicorn/pull/337) after the full
+CI matrix passed. The founder's remaining sequence is physical platform
+acceptance, real device loss, a stabilization period, and then SDL_GPU removal.
 
 | Release | Native default | What happens |
 | --- | --- | --- |
@@ -15,11 +20,15 @@ not going away: it stays the native window, input and platform layer.
 The [experimental default flip](research/webgpu-default-experimental-2026-12-28.md)
 keeps SDL_GPU behind explicit switches so the two hosts can still be compared;
 its discovered migration backlog is recorded there. The
+[final integration record](validation/issue-337-webgpu-default-integration-2026-12-30.md)
+records the macOS dylib relocatability fix and manifest-driven package notice
+audits, together with the overlay v2 publication and the merge results. The
 [#337 device-loss record](research/issue-337-device-loss.md) records the repeated
 D3D12 device-loss investigation: the host now releases every GPU handle after a
 loss and matches late loss callbacks to device generations, surviving ten real
-D3D12 removals with wgpu-native #650; the shipped/patched v29.0.1.1 library still
-aborts on its own until a release contains #650.
+D3D12 removals with wgpu-native #650. The distributed overlay now contains #650
+(and optional #619 memory hints); upstream v29.0.1.1 itself still aborts until
+an official release contains #650.
 
 ## Try WebGPU
 
@@ -133,7 +142,9 @@ reported the same preference states, changed their analytic material bevel from
 
 ## Gates
 
-**Before WebGPU becomes the default** ([#211](https://github.com/Carnival-Science/Alicorn/issues/211)):
+**WebGPU default acceptance** ([#211](https://github.com/Carnival-Science/Alicorn/issues/211)):
+the default flip is merged to `master`. These are the remaining physical and
+release gates on the accepted default:
 
 - ~~Report the same appearance and accessibility preferences as SDL_GPU, from
   shared host code.~~ Done: both hosts consume `host/sdl3/appearance`.
@@ -146,13 +157,16 @@ reported the same preference states, changed their analytic material bevel from
   experimental default branch: WebGPU is the capture default and
   `capture_webgpu.use()` is a no-op; `testui/capture/sdl_gpu` is the explicit
   comparison opt-out.
-- Run the physical sessions for [macOS](validation/hardware-validation-macos.md),
+- **Remaining — physical platform acceptance.** Run the physical sessions for
+  [macOS](validation/hardware-validation-macos.md),
   [Linux](validation/hardware-validation-linux.md) and
-  [Windows mixed DPI](validation/hardware-validation-windows-highdpi.md).
-- Install and launch a packaged application on a clean machine.
-- Recover from a device loss caused by the operating system or driver.
-- Use Scratchpad, Punks, and representative Kit components on it for a
-  sustained period.
+  [Windows mixed DPI](validation/hardware-validation-windows-highdpi.md), and
+  install and launch a packaged application on a clean physical machine.
+- **Remaining — real device loss.** Recover from a device loss caused by the
+  operating system or driver on physical hardware, not only simulated or forced
+  removals.
+- **Remaining — stabilization period.** Use Scratchpad, Punks, and representative
+  Kit components on the default WebGPU host for a sustained period.
 - Freeze a final SDL_GPU and WebGPU baseline: pixels, CPU and GPU time, startup,
   memory, binary size and idle work. It is much harder to reproduce once SDL_GPU
   is gone. Use the [#168 measurements](research/issue-168-native-presentation.md#metal-follow-up)
@@ -161,6 +175,8 @@ reported the same preference states, changed their analytic material bevel from
   performance and footprint parts.
 
 **Before SDL_GPU is removed** ([#212](https://github.com/Carnival-Science/Alicorn/issues/212)):
+removal follows the founder's sequence after the default merge — physical
+platform acceptance, real device loss, and the stabilization period first:
 
 - Wave 2 host parity is recorded in the
   [2026-12-28 Windows validation record](validation/wave2-host-parity-2026-12-28.md):
@@ -186,8 +202,8 @@ reported the same preference states, changed their analytic material bevel from
 | 1. Separate renderer from host | Done | [Presenter contract](hosted-runtime.md) |
 | 2. Core paint parity | Done for the supported paint subset | [Workload matrix](validation/webgpu-vs-sdlgpu-workload-matrix-windows-2026-11-19.md) |
 | 3. GPU lifetime and recovery | Done, except a real driver or OS device loss | [Induced removal](validation/webgpu-native-backend-removal-windows-2026-11-19.md) |
-| 4. Desktop acceptance | In progress; experimental native default branch exists | [#211](https://github.com/Carnival-Science/Alicorn/issues/211) |
-| 5. Remove SDL_GPU | Not started | [#212](https://github.com/Carnival-Science/Alicorn/issues/212) |
+| 4. Desktop acceptance | WebGPU is the merged native default on `master`; physical platform acceptance, real device loss and stabilization remain | [#211](https://github.com/Carnival-Science/Alicorn/issues/211) |
+| 5. Remove SDL_GPU | Not started; follows physical acceptance, real device loss and stabilization | [#212](https://github.com/Carnival-Science/Alicorn/issues/212) |
 | 6. Browser maturity | In progress: other engines, physical input methods, clipboard prompts, screen readers | [#210](https://github.com/Carnival-Science/Alicorn/issues/210) |
 | 7. Release readiness | In progress | v0.3.0, together with [correctness by default](research/correctness-by-default.md#acceptance-for-v030) |
 
@@ -213,6 +229,9 @@ The [decision log](webgpu-architecture-decisions.md) explains why.
 
 ## Evidence
 
+- [WebGPU-default final integration and merge](validation/issue-337-webgpu-default-integration-2026-12-30.md)
+  — macOS dylib relocatability, overlay v2, manifest-driven license audits, CI
+  matrix, and the `master` merge.
 - [Experimental WebGPU-default branch: discovered backlog](research/webgpu-default-experimental-2026-12-28.md)
   – the default flip, per-example and consumer results, and every migration gap
   found while validating it.

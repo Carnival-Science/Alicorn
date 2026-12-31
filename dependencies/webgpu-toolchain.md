@@ -376,8 +376,10 @@ builds never list or discover newer upstream releases.
 
 - `upstream`: `repository`, `tag` (`v29.0.1.1`), `revision`
   (`6aed50955d934ac36049ba8d002034841633ae02`).
-- `release`: the GitHub Release tag `wgpu-native-overlay-v1` carrying Alicorn's
-  published overlay assets under `Carnival-Science/Alicorn`.
+- `release`: the GitHub Release tag `wgpu-native-overlay-v2` carrying Alicorn's
+  published overlay assets under `Carnival-Science/Alicorn`. Overlay v2 adds the
+  relocatable macOS dylib contract; the earlier `wgpu-native-overlay-v1` release
+  remains published unchanged for existing pins.
 - `resolution`: `preference: official-when-capable`,
   `requiredCapabilities: ["device-loss-650", "memory-usage"]`,
   `preferredVariant: memory-hints`, and the test override environment variable
@@ -442,7 +444,17 @@ set needs no network; a populated cache rebuilds offline with
 `ALICORN_OFFLINE=1` (which refuses network access and explains what to cache).
 Notices are propagated from the installed package into `--print-config` and
 packaging (`wgpu-native-LICENSE-APACHE.txt`, `wgpu-native-LICENSE-MIT.txt`,
-`wgpu-native-THIRD-PARTY-NOTICES.md`, `wgpu-native-notices.json`).
+`wgpu-native-THIRD-PARTY-NOTICES.md`, `wgpu-native-notices.json`). Package
+notice audits (`tools/wgpu_native_license_audit.py`) derive the expected
+inventory from the selected manifest entry's `licenses[]` references, so the
+overlay's four notices and the official release's two notices each pass their
+own validation path without hard-coded lists.
+
+On macOS the distributed `libwgpu_native.dylib` is relocatable: publication
+rewrites `LC_ID_DYLIB` to `@rpath/libwgpu_native.dylib`, removes any build-root
+`LC_RPATH`, fails fast on non-standard `LC_RPATH` or absolute dependencies, and
+re-signs the ad-hoc Mach-O. `tools/wgpu_native_macos.sh` is shared by the
+builder, `tools/setup_macos_wgpu_native.sh`, and the distribution workflow audit.
 
 Only `tools/build_wgpu_native.ps1` / `.sh` and the distribution workflow need
 Rust, Cargo and LLVM. Application developers need only Odin (plus SDL3 and the
@@ -458,7 +470,7 @@ top-level `wgpuNative` object (or `null` for SDL_GPU-only builds):
 {
   "supplier": "alicorn-overlay",
   "variant": "memory-hints",
-  "release": "wgpu-native-overlay-v1",
+  "release": "wgpu-native-overlay-v2",
   "upstreamTag": "v29.0.1.1",
   "sourceRevision": "6aed50955d934ac36049ba8d002034841633ae02",
   "patches": [
@@ -483,9 +495,10 @@ revision, applied patches, binary SHA-256 and all shipped notices.
 Windows, Linux and macOS x86_64/aarch64, uploads per-platform archives with
 checksums and notices, and on `workflow_dispatch` with `publish_release=true`
 generates `wgpu-native-dist.json` from the built archives and publishes the
-`wgpu-native-overlay-v1` GitHub Release. Publication status and verification
+`wgpu-native-overlay-v2` GitHub Release. Publication status and verification
 results are recorded in
-[docs/validation/issue-292-wgpu-distribution-contract-2026-12-30.md](../docs/validation/issue-292-wgpu-distribution-contract-2026-12-30.md).
+[docs/validation/issue-292-wgpu-distribution-contract-2026-12-30.md](../docs/validation/issue-292-wgpu-distribution-contract-2026-12-30.md)
+and [docs/validation/issue-337-webgpu-default-integration-2026-12-30.md](../docs/validation/issue-337-webgpu-default-integration-2026-12-30.md).
 
 Route back to official releases (no application changes required): publish or
 point the official entry at a release whose capability gate covers

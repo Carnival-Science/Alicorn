@@ -1,10 +1,13 @@
 # Experimental WebGPU-default branch: discovered migration backlog
 
-Status: experimental, reconciled with master on 2026-12-29. Branch
-`experimental/webgpu-default`; the original flip was based on `origin/master` at
-`4cc0fcd` and has since integrated master through the Wave 2 host parity, #164,
-#292, Kit consolidation and device-loss changes (through `50ab6bdd`). Date:
-2026-12-28; reconciliation update: 2026-12-29.
+Status: merged to `master` through PR #337 on 2026-12-30 (default now WebGPU;
+SDL_GPU remains behind the explicit override). Before merge, the experimental
+branch was reconciled with master on 2026-12-29 and integrated master through
+the styling/effects/described-canvas work (`97203df4`) and the panel-shadow fix
+(`a041c64d`). The original flip was based on `origin/master` at `4cc0fcd` and
+had integrated Wave 2 host parity, #164, #292, Kit consolidation and device-loss
+changes through `50ab6bdd`. Date: 2026-12-28; final integration update:
+2026-12-30.
 
 The founder-authorized experiment flips the native default to WebGPU without
 deleting SDL_GPU, then exercises ordinary developer workflows to record every
@@ -375,15 +378,54 @@ failure; the rows below record the successful job evidence and the retry state.
 | Consumer source distribution — macOS external consumer | PASS with runner retry | `030286e` PR #337 (run 52382592397, attempt 3): clean archive build, check, package, and empty-directory smoke |
 | Overflow M5b platform acceptance | PASS | `a0ceeb6` run 52364824767: `native (ubuntu-26.04)` and `native (macos-latest)` |
 
+## Final integration and merge (2026-12-30)
+
+The founder-approved integration slice fixed the three failures on
+`def7d161` and merged the branch to `master`; the detailed evidence is in the
+[final integration record](../validation/issue-337-webgpu-default-integration-2026-12-30.md).
+
+- **macOS relocatable dylib (overlay v2).** The published overlay-v1
+  `libwgpu_native.dylib` recorded its CI build-tree path as `LC_ID_DYLIB`, so
+  macOS consumers failed outside that path. `tools/wgpu_native_macos.sh` now
+  normalizes the install name to `@rpath/libwgpu_native.dylib`, removes build-root
+  `LC_RPATH`s, fails fast on non-standard `LC_RPATH` or absolute dependencies,
+  and re-signs ad-hoc after `install_name_tool`; the builder, macOS setup script
+  and distribution workflow all audit it. New release
+  `wgpu-native-overlay-v2` was published through the existing workflow while
+  preserving overlay-v1; all manifest pins were updated to v2.
+- **Manifest-driven package license audits.** Windows and macOS packaging no
+  longer hard-code two wgpu-native notices. `tools/wgpu_native_license_audit.py`
+  applies the manifest's capability gate and checks the package's declared
+  notices, hashes and supplier/variant against the selected manifest entry
+  (`licenses[]` references): four notices for the overlay, still exactly two
+  when the gate selects an official release.
+- **Master integration.** Master commits `97203df4` and `a041c64d` were merged
+  preserving the WebGPU default; the new shadow/motion capture tests were
+  adapted to the branch's default-WebGPU capture package
+  (`capture.Render_WebGPU`), and the merged leaving-surface test uses
+  `capture.draw`. No new changelog slice entry was added.
+- **CI and local verification.** The fixed branch passed the complete hosted CI
+  matrix (foundation Windows/macOS, native packaging Windows/macOS with the new
+  notice audits, icon reproducibility, WebGPU browser/Linux/macOS, consumer
+  source distribution, AliKit components) before the merge; master CI was
+  verified after the merge. Locally the full `tools/test.ps1` suite,
+  `tools/validate_capture.ps1` (0 of 243,000 pixels differ),
+  `tools/test_sdl_gpu_without_wgpu_native.ps1` (SDL_GPU override still builds and
+  smokes without wgpu-native), package smoke and an overlay-v2 Windows
+  detached-path load passed.
+- **Remaining founder items:** physical platform acceptance sessions (macOS,
+  Linux, Windows mixed DPI) and clean-machine install, real OS/driver device loss
+  on physical hardware, a stabilization period with Scratchpad/Punks/Kit, then
+  SDL_GPU removal in the founder's sequence. Overlay v2 supplies wgpu-native
+  #650 (and #619), so the remaining device-loss gate is physical-hardware
+  acceptance rather than waiting for an upstream release.
+
 ## Recommendation
 
-The experimental default is viable for continued dogfooding: all examples,
+The default is merged and viable for the stabilization period: all examples,
 headless capture (including SDL_GPU override capture without wgpu-native), the
 native/browser compile suites, the shared-Kit suite and external consumer, the
-hosted CI matrix, and both package paths pass. Before merging to `master`,
-resolve the remaining parity items 4–6, 8 and 10, add WebGPU equivalents for the
-remaining SDL_GPU validation scripts, complete the existing physical
-desktop/clean-machine gates on [the WebGPU status page](../webgpu-migration.md),
-and wait for a wgpu-native release with #650 for real repeated D3D12 device-loss
-survival (item 25). Items 20–21 are Scratchpad consumer cleanups outside this
-repository.
+hosted CI matrix, and both package paths pass. Do not remove SDL_GPU until the
+physical platform acceptance, real device-loss, and stabilization gates on
+[the WebGPU status page](../webgpu-migration.md) are satisfied. Items 20–21
+remain Scratchpad consumer cleanups outside this repository.
