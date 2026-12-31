@@ -117,6 +117,7 @@ test_a_deck_that_moves_by_one_pixel_is_found :: proc(t: ^testing.T) {
 	testing.expect_value(t, click(&h, "Open"), Status.Ok)
 	failures := make([dynamic]string)
 	defer { for text in failures { delete(text) }; delete(failures) }
+	errors_before := t.error_count
 	reported := context.logger
 	context.logger = {data=&failures, lowest_level=.Debug, procedure=proc(data: rawptr, level: log.Level, text: string, options: log.Options, loc := #caller_location) {
 		append((^[dynamic]string)(data), strings.clone(text, (^[dynamic]string)(data).allocator))
@@ -125,6 +126,9 @@ test_a_deck_that_moves_by_one_pixel_is_found :: proc(t: ^testing.T) {
 	still := expect_still(t, &h, "deck", during=300*time.Millisecond)
 	unknown := expect_still(t, &h, "dekc")
 	context.logger = reported
+	// These three failures were intentional and captured for inspection; the
+	// current Odin test runner counts them even when the logger is replaced.
+	t.error_count = errors_before
 	testing.expect(t, !still && !settled && !unknown)
 	if !testing.expect_value(t, len(failures), 3) { return }
 	testing.expect(t, strings.has_prefix(failures[1], "deck: moved (0.0, ") && strings.has_suffix(failures[1], " ms"), failures[1])
