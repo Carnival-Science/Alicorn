@@ -30,6 +30,7 @@ Surface_Instance :: struct {
 	scale_origin: [4]f32,
 	opacity: f32,
 	_padding: f32,
+	shifted: [2]f32, // see GPU_Surface_Payload_View
 }
 
 Surface_GPU_Resource :: struct {
@@ -39,6 +40,7 @@ Surface_GPU_Resource :: struct {
 	mesh_width, mesh_height: f32,
 	vertex_buffer: wgpu.Buffer,
 	vertex_count: int,
+	shifts: bool, // the buffer has one for each vertex, after them
 	byte_size: u64,
 	last_use_serial: u64,
 	lru_stamp: u64,
@@ -63,6 +65,7 @@ Surface_Renderer :: struct {
 	marker_layout: wgpu.BindGroupLayout,
 	pipeline_layout: wgpu.PipelineLayout,
 	pipeline: wgpu.RenderPipeline,
+	shifting_pipeline: wgpu.RenderPipeline, // for a drawing whose parts are on their way
 	view_buffer: wgpu.Buffer,
 	view_bind_group: wgpu.BindGroup,
 	marker_texture: wgpu.Texture,
@@ -142,7 +145,7 @@ Surface_Create :: proc(device: wgpu.Device, queue: wgpu.Queue, format: wgpu.Text
 		label="Alicorn WebGPU custom surface marker mask",
 		usage={.TextureBinding, .CopyDst},
 		dimension=._2D,
-		size={width=u32(cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE), height=u32(cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE), depthOrArrayLayers=1},
+		size={width=u32(alicorn.GPU_SURFACE_MASK_SIZE), height=u32(alicorn.GPU_SURFACE_MASK_SIZE), depthOrArrayLayers=1},
 		format=.RGBA8Unorm,
 		mipLevelCount=1,
 		sampleCount=1,
@@ -156,16 +159,16 @@ Surface_Create :: proc(device: wgpu.Device, queue: wgpu.Queue, format: wgpu.Text
 		lodMinClamp=0, lodMaxClamp=1, maxAnisotropy=1,
 	})
 	if renderer.marker_sampler == nil { return }
-	marker_bytes := make([]u8, cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE*cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE*4, allocator=context.temp_allocator)
-	if !cpu_renderer.GPU_Surface_Marker_Mask_RGBA8(marker_bytes) { return }
+	marker_bytes := make([]u8, cpu_renderer.GPU_SURFACE_MASK_BYTES, allocator=context.temp_allocator)
+	if !cpu_renderer.GPU_Surface_Mask_RGBA8(marker_bytes) { return }
 	marker_layout := wgpu.TexelCopyBufferLayout{
-		bytesPerRow=u32(cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE*4),
-		rowsPerImage=u32(cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE),
+		bytesPerRow=u32(alicorn.GPU_SURFACE_MASK_SIZE*4),
+		rowsPerImage=u32(alicorn.GPU_SURFACE_MASK_SIZE),
 	}
 	marker_destination := wgpu.TexelCopyTextureInfo{texture=renderer.marker_texture, aspect=.All}
 	marker_extent := wgpu.Extent3D{
-		width=u32(cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE),
-		height=u32(cpu_renderer.GPU_SURFACE_MARKER_MASK_SIZE),
+		width=u32(alicorn.GPU_SURFACE_MASK_SIZE),
+		height=u32(alicorn.GPU_SURFACE_MASK_SIZE),
 		depthOrArrayLayers=1,
 	}
 	wgpu.QueueWriteTexture(queue, &marker_destination, raw_data(marker_bytes), uint(len(marker_bytes)), &marker_layout, &marker_extent)
@@ -198,11 +201,13 @@ Surface_Create :: proc(device: wgpu.Device, queue: wgpu.Queue, format: wgpu.Text
 		{format=.Float32x4, offset=u64(offset_of(cpu_renderer.Vertex, color)), shaderLocation=1},
 		{format=.Float32x2, offset=u64(offset_of(cpu_renderer.Vertex, uv)), shaderLocation=2},
 	}
-	instance_attrs := [2]wgpu.VertexAttribute{
+	instance_attrs := [3]wgpu.VertexAttribute{
 		{format=.Float32x4, offset=u64(offset_of(Surface_Instance, scale_origin)), shaderLocation=3},
 		{format=.Float32, offset=u64(offset_of(Surface_Instance, opacity)), shaderLocation=4},
+		{format=.Float32x2, offset=u64(offset_of(Surface_Instance, shifted)), shaderLocation=5},
 	}
-	vertex_layouts := [2]wgpu.VertexBufferLayout{
+	shift_attr := wgpu.VertexAttribute{format=.Float32x4, shaderLocation=6}
+	vertex_layouts := [3]wgpu.VertexBufferLayout{
 		{
 		stepMode=.Vertex,
 		arrayStride=u64(size_of(cpu_renderer.Vertex)),
@@ -215,6 +220,7 @@ Surface_Create :: proc(device: wgpu.Device, queue: wgpu.Queue, format: wgpu.Text
 		attributeCount=uint(len(instance_attrs)),
 		attributes=&instance_attrs[0],
 		},
+		{stepMode=.Vertex, arrayStride=size_of([4]f32), attributeCount=1, attributes=&shift_attr},
 	}
 	blend := wgpu.BlendState{
 		color={operation=.Add, srcFactor=.SrcAlpha, dstFactor=.OneMinusSrcAlpha},
@@ -222,15 +228,20 @@ Surface_Create :: proc(device: wgpu.Device, queue: wgpu.Queue, format: wgpu.Text
 	}
 	target := wgpu.ColorTargetState{format=format, blend=&blend, writeMask=wgpu.ColorWriteMaskFlags_All}
 	fragment := wgpu.FragmentState{module=renderer.shader, entryPoint="fs_main", targetCount=1, targets=&target}
-	renderer.pipeline = wgpu.DeviceCreateRenderPipeline(device, &wgpu.RenderPipelineDescriptor{
+	pipeline := wgpu.RenderPipelineDescriptor{
 		label="Alicorn WebGPU custom surface pipeline",
 		layout=renderer.pipeline_layout,
-		vertex={module=renderer.shader, entryPoint="vs_main", bufferCount=uint(len(vertex_layouts)), buffers=&vertex_layouts[0]},
+		vertex={module=renderer.shader, entryPoint="vs_main", bufferCount=2, buffers=&vertex_layouts[0]},
 		primitive={topology=.TriangleList, frontFace=.CCW, cullMode=.None},
 		multisample={count=1, mask=0xFFFFFFFF},
 		fragment=&fragment,
-	})
+	}
+	renderer.pipeline = wgpu.DeviceCreateRenderPipeline(device, &pipeline)
 	if renderer.pipeline == nil { return }
+	pipeline.label = "Alicorn WebGPU custom surface pipeline for moving parts"
+	pipeline.vertex.entryPoint, pipeline.vertex.bufferCount = "vs_shifting", 3
+	renderer.shifting_pipeline = wgpu.DeviceCreateRenderPipeline(device, &pipeline)
+	if renderer.shifting_pipeline == nil { return }
 	ok = true
 	return
 }
@@ -285,11 +296,13 @@ Surface_Prepare :: proc(
 			local_command.bounds = alicorn.Rect{0, 0, command.bounds.w, command.bounds.h}
 			local_command.translation = {}
 			local_command.opacity = 1
-			if !cpu_renderer.GPU_Surface_Append_Payload(&vertices, local_command, payload, 1, 1) || len(vertices) != vertex_count {
+			local_payload := payload
+			local_payload.shifts = nil // the vertex shader adds them
+			if !cpu_renderer.GPU_Surface_Append_Payload(&vertices, local_command, local_payload, 1, 1) || len(vertices) != vertex_count {
 				return .Resource_Failure
 			}
 			resource_index = surface_resource_prepare(renderer, rt, geometry.geometry, payload.revision,
-				command.bounds.w, command.bounds.h, vertices[:], resource_index)
+				command.bounds.w, command.bounds.h, vertices[:], payload.shifts, resource_index)
 			if resource_index < 0 { return .Resource_Failure }
 			renderer.mesh_rebuild_count += 1
 		} else {
@@ -298,11 +311,16 @@ Surface_Prepare :: proc(
 		}
 		renderer.lru_clock += 1
 		renderer.resources[resource_index].lru_stamp = renderer.lru_clock
+		origin := [2]f32{command.bounds.x+command.translation[0], command.bounds.y+command.translation[1]}
+		if len(payload.drawing) > 0 {
+			origin = {cpu_renderer.GPU_Surface_Drawing_Origin(origin.x, scale_x), cpu_renderer.GPU_Surface_Drawing_Origin(origin.y, scale_y)}
+		} else {
+			origin *= {scale_x, scale_y}
+		}
+		stretch := geometry.stretch if geometry.stretch != {} else [2]f32{1, 1}
 		instance := Surface_Instance{
-			scale_origin={scale_x, scale_y,
-				(command.bounds.x+command.translation[0])*scale_x,
-				(command.bounds.y+command.translation[1])*scale_y},
-			opacity=command.opacity,
+			scale_origin={scale_x*stretch.x, scale_y*stretch.y, origin.x, origin.y},
+			opacity=command.opacity, shifted=payload.shifted,
 		}
 		instance_index := len(renderer.instances)
 		if instance_index < 0 || instance_index > bits.INT_MAX { return .Resource_Failure }
@@ -363,10 +381,14 @@ Surface_Draw_Command :: proc(
 	if scissor.w <= 0 || scissor.h <= 0 { return .Ok }
 	resource := renderer.resources[draw.resource_index]
 	if resource.vertex_buffer == nil || resource.vertex_count <= 0 { return .Resource_Failure }
-	wgpu.RenderPassEncoderSetPipeline(pass, renderer.pipeline)
+	wgpu.RenderPassEncoderSetPipeline(pass, renderer.shifting_pipeline if resource.shifts else renderer.pipeline)
 	if !webgpu_view_bind_group_set(pass, 0, renderer.view_bind_group, view_slot) { return .Invalid_Input }
 	wgpu.RenderPassEncoderSetBindGroup(pass, 1, renderer.marker_bind_group)
 	wgpu.RenderPassEncoderSetVertexBuffer(pass, 0, resource.vertex_buffer, 0, resource.byte_size)
+	if resource.shifts {
+		from := u64(resource.vertex_count)*size_of(cpu_renderer.Vertex)
+		wgpu.RenderPassEncoderSetVertexBuffer(pass, 2, resource.vertex_buffer, from, u64(resource.vertex_count)*size_of([4]f32))
+	}
 	wgpu.RenderPassEncoderSetVertexBuffer(pass, 1, renderer.instance_buffer, 0, renderer.instance_buffer_bytes)
 	wgpu.RenderPassEncoderSetScissorRect(pass, u32(scissor.x), u32(scissor.y), u32(scissor.w), u32(scissor.h))
 	wgpu.RenderPassEncoderDraw(pass, draw.vertex_count, 1, 0, draw.instance_index)
@@ -417,6 +439,7 @@ Surface_Destroy :: proc(renderer: ^Surface_Renderer) {
 	if renderer.marker_sampler != nil { wgpu.SamplerRelease(renderer.marker_sampler) }
 	if renderer.view_bind_group != nil { wgpu.BindGroupRelease(renderer.view_bind_group) }
 	if renderer.pipeline != nil { wgpu.RenderPipelineRelease(renderer.pipeline) }
+	if renderer.shifting_pipeline != nil { wgpu.RenderPipelineRelease(renderer.shifting_pipeline) }
 	if renderer.shader != nil { wgpu.ShaderModuleRelease(renderer.shader) }
 	if renderer.pipeline_layout != nil { wgpu.PipelineLayoutRelease(renderer.pipeline_layout) }
 	if renderer.marker_layout != nil { wgpu.BindGroupLayoutRelease(renderer.marker_layout) }
@@ -435,6 +458,10 @@ surface_geometry_scissor :: proc(command: alicorn.Paint_Command, scale_x, scale_
 	bounds := command.bounds
 	bounds.x += command.translation[0]
 	bounds.y += command.translation[1]
+	if geometry, ok := command.payload.(alicorn.Geometry_Paint); ok && geometry.stretch != {} {
+		bounds.w *= geometry.stretch.x
+		bounds.h *= geometry.stretch.y
+	}
 	left := max(command.clip.x, bounds.x)
 	top := max(command.clip.y, bounds.y)
 	right := min(command.clip.x+command.clip.w, bounds.x+bounds.w)
@@ -479,15 +506,18 @@ surface_resource_prepare :: proc(
 	revision: alicorn.GPU_Surface_Update_Revision,
 	width, height: f32,
 	vertices: []cpu_renderer.Vertex,
+	shifts: [][4]f32,
 	resource_index: int,
 ) -> int {
 	if renderer == nil || rt == nil || len(vertices) <= 0 || len(vertices) > alicorn.GPU_SURFACE_DRAWING_MAX_VERTICES { return -1 }
 	if len(vertices) > bits.INT_MAX/size_of(cpu_renderer.Vertex) { return -1 }
+	if len(shifts) != 0 && len(shifts) != len(vertices) { return -1 }
 	result_index := resource_index
+	vertex_bytes, shift_bytes := len(vertices)*size_of(cpu_renderer.Vertex), len(shifts)*size_of([4]f32)
 	if result_index < 0 {
 		capacity := surface_vertex_capacity(len(vertices))
 		if capacity <= 0 { return -1 }
-		byte_size := u64(capacity)*u64(size_of(cpu_renderer.Vertex))
+		byte_size := u64(capacity)*u64(size_of(cpu_renderer.Vertex))+u64(shift_bytes)
 		if !surface_cache_make_room(renderer, byte_size) { return -1 }
 		buffer := wgpu.DeviceCreateBuffer(renderer.device, &wgpu.BufferDescriptor{
 			label="Alicorn WebGPU retained custom geometry",
@@ -503,6 +533,7 @@ surface_resource_prepare :: proc(
 			mesh_height=height,
 			vertex_buffer=buffer,
 			vertex_count=len(vertices),
+			shifts=len(shifts) > 0,
 			byte_size=byte_size,
 			live_in_frame=true,
 		}
@@ -512,11 +543,11 @@ surface_resource_prepare :: proc(
 	} else {
 		if result_index >= len(renderer.resources) { return -1 }
 		renderer.resources[result_index].live_in_frame = true
-		required_bytes := u64(len(vertices))*u64(size_of(cpu_renderer.Vertex))
+		required_bytes := u64(vertex_bytes+shift_bytes)
 		if required_bytes > renderer.resources[result_index].byte_size {
 			capacity := surface_vertex_capacity(len(vertices))
 			if capacity <= 0 { return -1 }
-			new_byte_size := u64(capacity)*u64(size_of(cpu_renderer.Vertex))
+			new_byte_size := u64(capacity)*u64(size_of(cpu_renderer.Vertex))+u64(shift_bytes)
 			if !surface_cache_make_room(renderer, new_byte_size) { return -1 }
 			buffer := wgpu.DeviceCreateBuffer(renderer.device, &wgpu.BufferDescriptor{
 				label="Alicorn WebGPU retained custom geometry",
@@ -537,12 +568,13 @@ surface_resource_prepare :: proc(
 		}
 		renderer.resources[result_index].payload_revision = u64(revision)
 		renderer.resources[result_index].vertex_count = len(vertices)
+		renderer.resources[result_index].shifts = len(shifts) > 0
 	}
 	resource := &renderer.resources[result_index]
-	upload_bytes := len(vertices)*size_of(cpu_renderer.Vertex)
-	wgpu.QueueWriteBuffer(renderer.queue, resource.vertex_buffer, 0, raw_data(vertices), uint(upload_bytes))
+	wgpu.QueueWriteBuffer(renderer.queue, resource.vertex_buffer, 0, raw_data(vertices), uint(vertex_bytes))
+	if shift_bytes > 0 { wgpu.QueueWriteBuffer(renderer.queue, resource.vertex_buffer, u64(vertex_bytes), raw_data(shifts), uint(shift_bytes)) }
 	renderer.vertex_upload_count += 1
-	renderer.vertex_upload_bytes += u64(upload_bytes)
+	renderer.vertex_upload_bytes += u64(vertex_bytes+shift_bytes)
 	return result_index
 }
 

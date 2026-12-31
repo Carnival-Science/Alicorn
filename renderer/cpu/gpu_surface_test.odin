@@ -28,7 +28,7 @@ test_gpu_surface_geometry_uses_shared_scaled_retained_mesh :: proc(t: ^testing.T
 		"rectangle coordinates should include command translation, independent pixel scales, and opacity")
 	marker_index := expected-alicorn.GPU_SURFACE_POINT_MARKER_VERTICES
 	testing.expect(t,
-		vertices[marker_index].uv == [2]f32{0, 0} && vertices[marker_index+2].uv == [2]f32{1, 1} &&
+		vertices[marker_index].uv == GPU_SURFACE_MARKER_UV_LOW && vertices[marker_index+2].uv == GPU_SURFACE_MARKER_UV_HIGH &&
 			vertices[marker_index].color[3] == 0.25,
 		"compact markers should preserve their mask UVs and multiply source alpha by command opacity")
 }
@@ -75,12 +75,12 @@ test_gpu_surface_mesh_keeps_primitives_before_waveform_samples :: proc(t: ^testi
 
 @(test)
 test_gpu_surface_marker_mask_is_shared_and_antialiased :: proc(t: ^testing.T) {
-	pixels := make([]u8, GPU_SURFACE_MARKER_MASK_SIZE*GPU_SURFACE_MARKER_MASK_SIZE*4, allocator=context.temp_allocator)
-	testing.expect(t, GPU_Surface_Marker_Mask_RGBA8(pixels), "the shared marker texture should fill an exact RGBA8 image")
-	center := (GPU_SURFACE_MARKER_MASK_SIZE/2*GPU_SURFACE_MARKER_MASK_SIZE+GPU_SURFACE_MARKER_MASK_SIZE/2)*4
+	pixels := make([]u8, GPU_SURFACE_MASK_BYTES, allocator=context.temp_allocator)
+	testing.expect(t, GPU_Surface_Mask_RGBA8(pixels), "the shared marker texture should fill an exact RGBA8 image")
+	center := (alicorn.GPU_SURFACE_MASK_SIZE/2*alicorn.GPU_SURFACE_MASK_SIZE+alicorn.GPU_SURFACE_MASK_SIZE/2)*4
 	corner := 0
 	testing.expect(t, pixels[center] == 255 && pixels[center+3] == 255 && pixels[corner] == 255 && pixels[corner+3] == 0,
 		"marker texture RGB should stay neutral white while center/corner alpha define the circle")
-	testing.expect(t, !GPU_Surface_Marker_Mask_RGBA8(pixels[:len(pixels)-1]),
+	testing.expect(t, !GPU_Surface_Mask_RGBA8(pixels[:len(pixels)-1]),
 		"mask generation should reject a truncated image instead of writing out of bounds")
 }

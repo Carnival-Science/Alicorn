@@ -21,7 +21,8 @@ SAMPLES := [?]Sample{
 	{"Transport", transport}, {"Region", region}, {"Drag preview", drag_preview},
 }
 
-// The two helpers the canvas lacks. Angles are turns, clockwise from the top.
+// The two helpers the canvas lacked. It has ui.arc now, in radians from the right;
+// this trial is kept as it was. Angles are turns, clockwise from the top.
 arc :: proc(c: ^ui.Canvas, center: ui.Canvas_Point, radius, from, to: f32, color: ui.Color, thickness: f32) {
 	points: [49]ui.Canvas_Point
 	for &p, i in points {

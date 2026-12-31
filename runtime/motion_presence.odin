@@ -493,7 +493,7 @@ motion_exit_resource_bytes :: proc(rt: ^Runtime, node: ^Node) -> int {
 		cap(node.surface_samples)*size_of(f32)+cap(node.surface_segments)*size_of(GPU_Surface_Line_Segment)+
 		cap(node.surface_circles)*size_of(GPU_Surface_Filled_Circle)+cap(node.surface_rectangles)*size_of(GPU_Surface_Filled_Rectangle)
 	if drawing, found := rt.gpu_surface_drawings[node.id]; found {
-		bytes += cap(drawing.triangles)*size_of(type_of(drawing.triangles[0]))+cap(drawing.order)*size_of(type_of(drawing.order[0]))
+		bytes += cap(drawing.vertices)*size_of(GPU_Surface_Drawing_Vertex)
 	}
 	return bytes
 }

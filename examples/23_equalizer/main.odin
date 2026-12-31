@@ -4,6 +4,7 @@ package main
 //
 // The curve, grid and markers are described from the same gains the sliders
 // change. Nothing here keeps geometry, compares old values or asks for a redraw.
+// The markers can be dragged: ui.canvas_target says where each one is.
 
 import "core:fmt"
 import "core:math"
@@ -11,6 +12,7 @@ import ui "alicorn:ui"
 
 MAX_DB :: 18
 CURVE_POINTS :: 128
+HEIGHT, MARGIN :: f32(220), f32(10)
 MIN_HZ, MAX_HZ :: f32(20), f32(20_000)
 
 Band :: struct { name: string, hz, gain: f32 }
@@ -19,6 +21,8 @@ App :: struct {
 	bands:  [4]Band,
 	bypass: bool,
 	detail: bool, // show 200 Hz to 5 kHz only
+	band:   int, // the current one, from 0
+	pressed_gain: f32,
 }
 
 app_make :: proc() -> App {
@@ -46,10 +50,27 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 response :: proc(app: ^App, ctx: ^ui.UI) {
 	line := ui.style_color(ctx, .Muted_Text if app.bypass else .Accent)
 	grid := ui.style_color(ctx, .Border)
-	if c := ui.canvas(ctx, "response", height=220); c.open {
+	if c := ui.canvas(ctx, "response", height=HEIGHT); c.open {
+		// A target is known by a number other than 0; here a band's place and one.
+		state := ui.canvas_targets(&c, {label="Bands", description="Drag a band up or down, or use its slider",
+			current=ui.Canvas_Target_ID(app.band+1), reach=12, disabled=app.bypass})
+		for event in ui.canvas_event_next(&c) {
+			if event.target == 0 { continue }
+			band := &app.bands[int(event.target)-1]
+			#partial switch event.kind {
+			case .Press:
+				if event.click_count == 2 { band.gain = 0 }
+				app.band, app.pressed_gain = int(event.target)-1, band.gain
+			case .Drag:
+				db := app.pressed_gain+(event.from.y-event.at.y)/(HEIGHT-2*MARGIN)*2*MAX_DB
+				band.gain = clamp(math.round(db*2)/2, -MAX_DB, MAX_DB)
+			case .Cancel: if event.dragged { band.gain = app.pressed_gain }
+			case .Current: app.band = int(event.target)-1
+			}
+		}
 		ui.rectangle(&c, {0, 0, 1, 1}, ui.style_color(ctx, .Surface))
 		// The margin keeps the markers inside at every window size.
-		ui.canvas_inset_push(&c, 10, 10)
+		ui.canvas_inset_push(&c, MARGIN, MARGIN)
 		ui.canvas_clip_push(&c, {0, 0, 1, 1})
 		if app.detail {
 			left, right := hz_to_x(200), hz_to_x(5000)
@@ -68,9 +89,12 @@ response :: proc(app: ^App, ctx: ^ui.UI) {
 			point = {x, db_to_y(gain_at(app, x))}
 		}
 		ui.polyline(&c, points[:], line, 2)
-		for band in app.bands {
-			x := hz_to_x(band.hz)
-			ui.circle(&c, {x, db_to_y(gain_at(app, x))}, 5, line)
+		for band, i in app.bands {
+			x, id := hz_to_x(band.hz), ui.Canvas_Target_ID(i+1)
+			at := ui.Canvas_Point{x, db_to_y(gain_at(app, x))}
+			ui.circle(&c, at, 7 if id == state.hovered || id == state.held else 5, line)
+			if state.focused && i == app.band { ui.ring(&c, at, 10, line, 1.5) }
+			ui.canvas_target(&c, id, at, 5, fmt.tprintf("%s, %+.1f dB", band.name, band.gain))
 		}
 		ui.canvas_transform_pop(&c)
 		ui.canvas_clip_pop(&c)

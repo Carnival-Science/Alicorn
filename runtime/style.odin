@@ -346,6 +346,7 @@ style_theme_is_valid :: proc(theme: Style_Theme) -> bool {
 	for recipe in theme.button_recipes.recipes {
 		if !style_button_recipe_is_valid(recipe) { return false }
 	}
+	if style_theme_button_looks_problem(nil, theme) != "" { return false }
 	if !style_checkbox_recipe_is_valid(theme.checkbox_recipe) { return false }
 	if !style_slider_recipe_is_valid(theme.slider_recipe) { return false }
 	if !style_text_field_recipe_is_valid(theme.text_field_recipe) { return false }
@@ -403,8 +404,11 @@ style_theme_owned_copy :: proc(theme: Style_Theme, allocator: mem.Allocator) -> 
 	registered.length_token_provenance = nil
 	registered.extension_color_role_provenance = nil
 	registered.extension_length_role_provenance = nil
+	registered.button_looks = nil
 	registered.color_tokens, ok = style_theme_slice_copy(Color, theme.color_tokens, allocator)
 	if !ok { return {}, false }
+	registered.button_looks, ok = style_theme_slice_copy(Button_Look_Override, theme.button_looks, allocator)
+	if !ok { style_theme_owned_destroy(&registered, allocator); return {}, false }
 	registered.length_tokens, ok = style_theme_slice_copy(Style_Length, theme.length_tokens, allocator)
 	if !ok { style_theme_owned_destroy(&registered, allocator); return {}, false }
 	registered.extension_color_roles, ok = style_theme_slice_copy(Style_Extension_Color_Role_Binding, theme.extension_color_roles, allocator)
@@ -458,6 +462,7 @@ style_theme_owned_destroy :: proc(theme: ^Style_Theme, allocator: mem.Allocator)
 	if theme == nil { return }
 	delete(theme.color_tokens, allocator)
 	delete(theme.length_tokens, allocator)
+	delete(theme.button_looks, allocator)
 	delete(theme.extension_color_roles, allocator)
 	delete(theme.extension_length_roles, allocator)
 	for provenance in theme.color_token_provenance {
@@ -514,6 +519,7 @@ style_theme_change_domains :: proc(previous, next: Style_Theme) -> Style_Domains
 	changed: Style_Domains = {}
 	paint_changed := previous.colors != next.colors ||
 		previous.button_recipes != next.button_recipes ||
+		!style_theme_slice_equal(Button_Look_Override, previous.button_looks, next.button_looks) ||
 		previous.checkbox_recipe != next.checkbox_recipe ||
 		previous.slider_recipe != next.slider_recipe ||
 		previous.text_field_recipe != next.text_field_recipe ||
@@ -553,11 +559,18 @@ style_theme_font_families_valid :: proc(rt: ^Runtime, theme: Style_Theme) -> boo
 
 style_theme_material_references_valid :: proc(rt: ^Runtime, theme: Style_Theme) -> bool {
 	for recipe in theme.button_recipes.recipes {
-		if !recipe.defined { continue }
-		for treatment in ([?]Button_Surface_Treatment{recipe.rest_surface, recipe.pressed_surface}) {
-			if !treatment.defined { continue }
-			if _, ok := style_material_resolve(rt, treatment.material); !ok { return false }
-		}
+		if recipe.defined && !style_button_recipe_materials_valid(rt, recipe) { return false }
+	}
+	for override in theme.button_looks {
+		if !style_button_recipe_materials_valid(rt, override.recipe) { return false }
+	}
+	return true
+}
+
+style_button_recipe_materials_valid :: proc(rt: ^Runtime, recipe: Button_Recipe) -> bool {
+	for treatment in ([?]Button_Surface_Treatment{recipe.rest_surface, recipe.pressed_surface}) {
+		if !treatment.defined { continue }
+		if _, ok := style_material_resolve(rt, treatment.material); !ok { return false }
 	}
 	return true
 }
@@ -567,7 +580,11 @@ style_theme_material_references_valid :: proc(rt: ^Runtime, theme: Style_Theme) 
 // a non-default snapshot in place.
 style_theme_register :: proc(rt: ^Runtime, theme: Style_Theme) -> Style_Theme_ID {
 	if rt == nil || !style_theme_is_valid(theme) {
-		if rt != nil { append_diagnostic(rt, "style theme contains invalid colors, token bindings, logical lengths, or control recipes") }
+		if rt != nil {
+			problem := style_theme_button_looks_problem(rt, theme)
+			if problem == "" { problem = "style theme contains invalid colors, token bindings, logical lengths, or control recipes" }
+			append_diagnostic(rt, problem)
+		}
 		return 0
 	}
 	if !style_theme_font_families_valid(rt, theme) {
@@ -618,6 +635,13 @@ style_theme_replace_prepare :: proc(
 	id: Style_Theme_ID,
 	theme: Style_Theme,
 ) -> (prepared: Style_Theme_Prepared_Replacement, result: Style_Theme_Replace_Prepare_Result) {
+	if rt != nil {
+		if problem := style_theme_button_looks_problem(rt, theme); problem != "" {
+			// The last valid theme stays, so this is not an error of the frame.
+			record_trace(rt, .Reconcile, 0, problem)
+			return {}, .Rejected
+		}
+	}
 	if rt == nil || rt.frame_open || id == 0 || id == DEFAULT_STYLE_THEME_ID || !style_theme_is_valid(theme) || !style_theme_font_families_valid(rt, theme) ||
 		!style_theme_material_references_valid(rt, theme) { return {}, .Rejected }
 	index := int(u32(id))-1
@@ -853,21 +877,22 @@ style_environment_with_accessibility :: proc(
 	}
 }
 
-style_button_recipe :: proc(rt: ^Runtime, environment: Style_Environment, variant: Button_Variant) -> Button_Recipe {
+// style_button_recipe is the recipe a button has in one environment. look comes
+// from a retained button, and then variant is not used.
+style_button_recipe :: proc(rt: ^Runtime, environment: Style_Environment, variant: Button_Variant, look := Button_Look_Index(0)) -> Button_Recipe {
+	if rt != nil && look > 0 && int(look) <= len(rt.button_looks) {
+		recipe, _ := button_look_recipe(rt, environment.theme, look)
+		return recipe
+	}
 	index := int(variant)
 	if index < 0 || index >= BUTTON_VARIANT_COUNT { index = int(Button_Variant.Default) }
-	defaults := DEFAULT_BUTTON_RECIPES
-	recipes := &defaults
+	recipes := &button_recipe_defaults
 	if rt != nil {
 		id := u64(u32(environment.theme))
 		if id > 0 && id <= u64(len(rt.style_themes)) { recipes = &rt.style_themes[id-1].button_recipes }
 	}
 	if recipes.recipes[index].defined { return recipes.recipes[index] }
-	if index >= int(Button_Variant.Custom_1) {
-		index = int(Button_Variant.Default)
-		if recipes.recipes[index].defined { return recipes.recipes[index] }
-	}
-	return defaults.recipes[index]
+	return button_recipe_defaults.recipes[index]
 }
 
 style_button_variant_is_valid :: proc(variant: Button_Variant) -> bool {
@@ -908,8 +933,9 @@ style_button_resolve :: proc(
 	variant: Button_Variant,
 	state: Button_Visual_State,
 	drop_target_on := false,
+	look := Button_Look_Index(0),
 ) -> Button_Resolved_Style {
-	recipe := style_button_recipe(rt, environment, variant)
+	recipe := style_button_recipe(rt, environment, variant, look)
 	style := Button_Resolved_Style{
 		shape=recipe.shape,
 		surface=style_environment_color(rt, environment, recipe.surface_role),
@@ -979,14 +1005,6 @@ button_variant_name :: proc(variant: Button_Variant) -> string {
 	case .Quiet: return "quiet"
 	case .Tab: return "tab"
 	case .Danger: return "danger"
-	case .Custom_1: return "custom-1"
-	case .Custom_2: return "custom-2"
-	case .Custom_3: return "custom-3"
-	case .Custom_4: return "custom-4"
-	case .Custom_5: return "custom-5"
-	case .Custom_6: return "custom-6"
-	case .Custom_7: return "custom-7"
-	case .Custom_8: return "custom-8"
 	case .Count: return "invalid"
 	}
 	return "invalid"

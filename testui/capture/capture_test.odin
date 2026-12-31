@@ -238,3 +238,53 @@ test_arguments_are_checked_before_the_application_starts :: proc(t: ^testing.T) 
 	key, modifiers, ok := parse_key("primary+shift+tab")
 	testing.expect(t, ok && key == .Tab && modifiers == {.Primary, .Shift})
 }
+
+@(private="file")
+Drawer :: struct { open: bool }
+
+@(private="file")
+drawer_render :: proc(app: ^Drawer, ctx: ^ui.UI) {
+	if ui.column(ctx, padding=10, gap=10) {
+		if ui.button(ctx, "Toggle", key="toggle") { app.open = !app.open }
+		if app.open {
+			panel := ui.text(ctx, "Panel", key="panel")
+			ui.motion_presence(ctx, panel, offset={60, 0})
+		}
+	}
+}
+
+@(test)
+test_frames_of_one_run_say_what_moved_and_what_stayed :: proc(t: ^testing.T) {
+	app: Drawer
+	path := test_path("series")
+	request, usage := parse({path, "--click", "Toggle", "--frames", "0,50,100", "--watch", "toggle"}, 200, 100, context.temp_allocator)
+	testing.expect_value(t, usage, "")
+	problem := run(&app, alicorn.Program(Drawer){render=drawer_render}, &request)
+	if !testing.expect(t, problem == "", problem) { return }
+	for name in ([]string{"-0.png", "-50.json", "-100.png", "-rest.png", ".png"}) { testing.expect(t, os.exists(fmt.tprintf("%s%s", path, name)), name) }
+	series := read_tree(t, path)
+	frames, _ := series["frames"].(json.Array)
+	changes, _ := series["changes"].(json.Array)
+	testing.expect_value(t, len(frames), 4)
+	if !testing.expect_value(t, len(changes), 4) { return }
+	has :: proc(change: json.Value, start: string) -> bool {
+		object, _ := change.(json.Object)
+		lines, _ := object["lines"].(json.Array)
+		for line in lines { if text, ok := line.(json.String); ok && strings.has_prefix(text, start) { return true } }
+		return false
+	}
+	testing.expect(t, has(changes[0], "panel: appeared"))
+	testing.expect(t, has(changes[1], "panel: moved (-"))
+	testing.expect(t, has(changes[2], "toggle: unchanged"))
+	last, _ := frames[3].(json.Object)
+	moving, _ := last["moving"].(json.Array)
+	testing.expect_value(t, len(moving), 0)
+	first, _ := frames[0].(json.Object)
+	unseen, _ := first["unseen_but_reachable"].(json.Array)
+	testing.expect_value(t, len(unseen), 0)
+	step, _ := series["largest_step"].(json.Object)
+	part, _ := step["part"].(json.String)
+	testing.expect_value(t, part, "panel")
+	_, usage = parse({"x", "--frames", "50,20"}, 1, 1, context.temp_allocator)
+	testing.expect_value(t, usage, `"50,20" is not a value for --frames`)
+}

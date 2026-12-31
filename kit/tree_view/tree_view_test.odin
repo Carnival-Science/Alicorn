@@ -261,3 +261,26 @@ tree_view_test_describe_window :: proc(rt: ^alicorn.Runtime, state: ^State, wind
 	alicorn.end_frame(&ctx)
 	return event
 }
+
+@(test)
+test_tree_view_rows_show_selection_and_can_leave_it_to_the_application :: proc(t: ^testing.T) {
+	for hidden in ([]bool{false, true}) {
+		rt := alicorn.new_runtime(alicorn.Rect{0, 0, 480, 320})
+		state := State{semantic_namespace=u64(0x5452_4545)}
+		state.model.selected_id = Item_ID(102)
+		state.model.focused_id = Item_ID(102)
+		items := tree_view_test_items
+		_ = tree_view_test_describe(&rt, &state, items[:], Options{selection_enabled=true, hide_row_surface=hidden})
+		fills: [2]alicorn.Color
+		for id, index in ([]Item_ID{101, 102}) {
+			node, found := alicorn.node_by_key(&rt, alicorn.key_pair(0xA11C_7E11, u64(id)), .Button)
+			testing.expect(t, found)
+			for command in rt.nodes[node].paint {
+				if surface, ok := command.payload.(alicorn.Surface_Paint); ok { fills[index] = surface.fill }
+			}
+		}
+		selection := alicorn.style_theme_color(&rt, alicorn.DEFAULT_STYLE_THEME_ID, .Selection)
+		testing.expect(t, fills[0].a == 0 && (fills[1] == {} if hidden else fills[1] == selection), "only the selected row has a background")
+		alicorn.destroy_runtime(&rt)
+	}
+}

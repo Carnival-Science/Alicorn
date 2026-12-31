@@ -32,6 +32,8 @@ audit coverage and remaining validation limits are recorded in the
 | [`alicorn:kit/data_grid`](data-grid/) | An interactive dataset grid with one Tab stop, roving cell focus, selection publication, sort proposals, and essential virtualization. | [Data Grid](data-grid/) |
 | [`alicorn:kit/dialog`](dialog/) | Composable Dialog and Alert Dialog parts with dismissal policy, initial focus, focus restoration, and nested overlays. | [Dialog](dialog/) |
 | [`alicorn:kit/scroll_area`](scroll-area/) | Bounded or intrinsic retained scrolling with keyboard navigation, Scroll View semantics, and scrollbar part geometry. | [Scroll Area](scroll-area/) |
+| [`alicorn:kit/number_field`](number-field/) | A number that is dragged, stepped or typed, with fine and coarse steps, units, and one event for each step to undo. | [Number Field](number-field/) |
+| [`alicorn:kit/xy_pad`](xy-pad/) | Two values set together by one point on a plane, each of them also a number of its own. | [XY Pad](xy-pad/) |
 | [`alicorn:kit/table_core`](../manifest/) | Shared presentation for Table and Data Grid: column/cell/row shapes, tracks, headers, and cell semantics. | Support package |
 | [`alicorn:kit/palette_model`](../manifest/) | Filtering and navigating a caller-owned list without UI dependencies. | Model package |
 | [`alicorn:kit/tree_model`](../manifest/) | UI-independent tree-row validation, keyboard navigation, stable focus/selection, and paged-window reconciliation. | Model package |

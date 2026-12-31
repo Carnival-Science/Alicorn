@@ -4,6 +4,7 @@ import "core:math"
 import "core:testing"
 import "vendor:sdl3"
 import alicorn "../../runtime"
+import cpu_renderer "../../renderer/cpu"
 
 surface_test_near :: proc(a, b: f32, epsilon: f32 = 0.001) -> bool {
 	delta := a - b
@@ -48,17 +49,20 @@ test_surface_point_marker_uses_six_vertices_and_circle_mask :: proc(t: ^testing.
 	if len(vertices) != 6 { return }
 	top_left := [3]f32{36, 42, 0}
 	bottom_right := [3]f32{44, 48, 0}
-	uv_top_left := [2]f32{0, 0}
-	uv_top_right := [2]f32{1, 0}
-	uv_bottom_right := [2]f32{1, 1}
+	uv_top_left := [2]f32{cpu_renderer.GPU_SURFACE_MARKER_UV_LOW, cpu_renderer.GPU_SURFACE_MARKER_UV_LOW}
+	uv_top_right := [2]f32{cpu_renderer.GPU_SURFACE_MARKER_UV_HIGH, cpu_renderer.GPU_SURFACE_MARKER_UV_LOW}
+	uv_bottom_right := [2]f32{cpu_renderer.GPU_SURFACE_MARKER_UV_HIGH, cpu_renderer.GPU_SURFACE_MARKER_UV_HIGH}
 	testing.expect(t,
 		vertices[0].position == top_left && vertices[2].position == bottom_right &&
 			vertices[0].uv == uv_top_left && vertices[1].uv == uv_top_right &&
 			vertices[2].uv == uv_bottom_right && vertices[0].color == color,
 		"marker quad should scale its logical bounds and map the circle-mask texture")
-	testing.expect(t,
-		native_surface_marker_mask_alpha(NATIVE_SURFACE_MARKER_MASK_SIZE/2, NATIVE_SURFACE_MARKER_MASK_SIZE/2) == 255 &&
-			native_surface_marker_mask_alpha(0, 0) == 0,
+	mask := make([]u8, cpu_renderer.GPU_SURFACE_MASK_BYTES, context.temp_allocator)
+	testing.expect(t, cpu_renderer.GPU_Surface_Mask_RGBA8(mask))
+	at :: proc(mask: []u8, x, y: f32) -> u8 {
+		return mask[(int(y*alicorn.GPU_SURFACE_MASK_SIZE)*alicorn.GPU_SURFACE_MASK_SIZE+int(x*alicorn.GPU_SURFACE_MASK_SIZE))*4+3]
+	}
+	testing.expect(t, at(mask, 0.5, 0.5) == 255 && at(mask, uv_top_left.x+0.001, uv_top_left.y+0.001) == 0,
 		"circle mask should be opaque at its center and transparent at the corner")
 }
 
@@ -172,7 +176,7 @@ test_dense_sample_marker_mesh_fits_retained_budget :: proc(t: ^testing.T) {
 		"427 markers and 426 sample segments should use 5,118 vertices under the 8,192 budget")
 	if len(renderer.vertices) > 0 {
 		last_marker_first_vertex := 426*6 + 426*6
-		testing.expect(t, renderer.vertices[last_marker_first_vertex].uv == [2]f32{0, 0},
+		testing.expect(t, renderer.vertices[last_marker_first_vertex].uv == [2]f32{cpu_renderer.GPU_SURFACE_MARKER_UV_LOW, cpu_renderer.GPU_SURFACE_MARKER_UV_LOW},
 			"marker quads should follow connecting segments so sample points remain visually prominent")
 	}
 }
@@ -223,7 +227,7 @@ test_1920px_dense_sample_marker_mesh_fits_retained_budget :: proc(t: ^testing.T)
 		"the 1,920px viewport should expand to 7,674 of the 8,192 permitted vertices")
 	if len(renderer.vertices) > 0 {
 		last_marker_first_vertex := 639*6 + 639*6
-		testing.expect(t, renderer.vertices[last_marker_first_vertex].uv == [2]f32{0, 0},
+		testing.expect(t, renderer.vertices[last_marker_first_vertex].uv == [2]f32{cpu_renderer.GPU_SURFACE_MARKER_UV_LOW, cpu_renderer.GPU_SURFACE_MARKER_UV_LOW},
 			"the final compact marker should follow all connecting segments in paint order")
 	}
 	testing.expect(t, native_surface_rebuild_mesh(&renderer, command, 1.25, 1.25),

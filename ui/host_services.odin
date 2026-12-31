@@ -120,8 +120,34 @@ start_file_drag :: proc{start_file_drag_ui, start_file_drag_window}
 start_file_drag_ui :: proc(ctx: ^UI, path: string) -> bool { return start_file_drag_window(window_of(ctx), path) }
 start_file_drag_window :: proc(window: Application_Context, path: string) -> bool {
 	service := services_of(window).file_drag
-	return service.start != nil && service.start(service.data, path)
+	return alicorn.application_file_drag_start(service, path)
 }
+
+File_Drag_Outcome :: alicorn.File_Drag_Outcome
+
+// drag_file makes the control, picture or panel just described one that files are
+// dragged from, into another application. Call it after the control, as tooltip:
+//
+//	if ui.button(ctx, sample.name) { audition(app, sample) }
+//	if ui.drag_file(ctx, sample.path) == .Copied { remember_export(app, sample) }
+//
+// A press that moves about five units becomes a drag, and then no longer activates
+// the control; one that does not still does. The answer is how a drag from here
+// ended, once, and .None otherwise. A host that cannot do it answers .Unavailable;
+// ask can_drag_files before you promise it in a tip. Give the same files each time
+// they are described: they must exist when the press comes, so make one first if
+// there is none, and describe the source once it is there.
+//
+// On a canvas with targets, pass the target that the files belong to, usually the
+// one under the pointer. A drag from another part stays the canvas's own.
+//
+// The keyboard and assistive technology cannot drag. Offer a Copy command as well.
+drag_file :: proc(ctx: ^UI, paths: ..string, target: Canvas_Target_ID = 0) -> File_Drag_Outcome {
+	return alicorn.drag_file(ctx, paths, target)
+}
+
+// can_drag_files is whether this host can drag files into other applications.
+can_drag_files :: proc(ctx: ^UI) -> bool { return services_of(window_of(ctx)).file_drag.start != nil }
 
 // schedule_after arms this window's one replaceable deadline of a class. The
 // Program's on_scheduled_wake receives it.

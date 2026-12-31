@@ -34,6 +34,8 @@ Headless_App :: struct {
 	// active has the keyboard. It is nil while another application does.
 	active:    ^Headless_Window,
 	clipboard: string,
+	dragged:      [dynamic]string, // the files of the last drag out of a window
+	drag_outcome: alicorn.File_Drag_Outcome,
 	pending_window:     alicorn.Hosted_Window_Description,
 	has_pending_window: bool,
 	close_child:        bool,
@@ -140,6 +142,8 @@ headless_app_destroy :: proc(app: ^Headless_App) {
 	}
 	delete(app.handles)
 	delete(app.clipboard, allocator)
+	for path in app.dragged { delete(path, allocator) }
+	delete(app.dragged)
 	free(app, allocator)
 }
 
@@ -218,7 +222,18 @@ headless_services :: proc(window: ^Headless_Window) -> alicorn.Hosted_Host_Servi
 				return true
 			},
 		},
+		file_drag={data=rawptr(window.app), start=headless_file_drag},
 	}
+}
+
+@(private="file")
+headless_file_drag :: proc(data: rawptr, paths: []string) -> alicorn.File_Drag_Outcome {
+	app := cast(^Headless_App)data
+	for path in app.dragged { delete(path, app.allocator) }
+	clear(&app.dragged)
+	app.dragged.allocator = app.allocator
+	for path in paths { append(&app.dragged, strings.clone(path, app.allocator)) }
+	return app.drag_outcome if app.drag_outcome != .None else .Copied
 }
 
 @(private)

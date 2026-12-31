@@ -70,8 +70,8 @@ run_hosted_config_test_clipboard_text_set :: proc(_data: rawptr, _text: string) 
 	return true
 }
 
-run_hosted_config_test_file_drag_start :: proc(_data: rawptr, path: string) -> bool {
-	return path == "C:/alicorn/drag.txt"
+run_hosted_config_test_file_drag_start :: proc(_data: rawptr, paths: []string) -> alicorn.File_Drag_Outcome {
+	return .Copied if paths[0] == "C:/alicorn/drag.txt" else .Failed
 }
 
 run_hosted_config_test_clipboard_read :: proc(	_data: rawptr,

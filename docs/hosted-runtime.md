@@ -367,7 +367,8 @@ callback only.
   browser permission flow remains unverified.
 - `file_drag` is the native drag-out capability and has exactly the
   `Application_Services.file_drag` shape: `File_Drag_Service` with
-  `application_file_drag_start(service, path)`. The Windows SDL3 host installs
+  `application_file_drag_start(service, path)`. Its `start` takes the paths and returns
+  a `File_Drag_Outcome`. The Windows SDL3 host installs
   the shared OLE `CF_HDROP` source from `alicorn:host/sdl3/file_drag`; hosts
   without a native source publish an empty service and the call returns false.
   File drops *into* a window remain a separate host input path delivered through
@@ -424,7 +425,7 @@ compares the full Started/Target_Changed/Dropped sequence against
 **Drag out.** `File_Drag_Service` is a UI-thread-only
 `application_file_drag_start(service, path)` call. The shared Windows
 implementation is a minimal OLE `IDataObject`/`IDropSource` pair that advertises
-one `CF_HDROP` path and answers `DROPEFFECT_COPY`; `native/sdl_gpu` delegates its
+the paths as one `CF_HDROP` and answers `DROPEFFECT_COPY`; `native/sdl_gpu` delegates its
 `Application_Services.file_drag` to the same package the hosted SDL3/WebGPU host
 publishes. DoDragDrop is modal: it re-enters the owning thread's Windows message
 loop and does not return until the user drops or cancels. While it runs, the
@@ -432,8 +433,9 @@ shared source marks itself active and both hosts suppress live-resize/expose
 presentation (`sdl3_file_drag.is_active`). This is the drag equivalent of the
 Stage C live-resize guard: the application is suspended inside its own pointer
 callback, so rebuilding its retained description from a timer would re-enter
-application state. The application must initiate the drag from its pointer
-callback, exactly as the reference host requires.
+application state. The Runtime starts the drag of a node described with
+`ui.drag_file` from the pointer event that makes it one, after it gave up the press.
+An application that calls the service itself must do so from its pointer callback.
 
 The OLE source is Windows-only. Other platforms publish an empty service; the
 call returns false and applications keep internal drag/drop and file drops.

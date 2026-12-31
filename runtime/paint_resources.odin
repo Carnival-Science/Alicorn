@@ -79,6 +79,10 @@ paint_geometry_handle_for_node :: proc(node: ^Node) -> Geometry_Handle {
 // must come from the paint command, never be recovered from the owner node.
 gpu_surface_payload_resolve :: proc(rt: ^Runtime, handle: Geometry_Handle) -> (payload: GPU_Surface_Payload_View, ok: bool) {
 	if rt == nil || handle.resource == 0 || handle.generation == 0 { return }
+	if handle.resource == CANVAS_AREA_OWNER {
+		if rt.canvas_area.drawing == nil { return }
+		return {revision=rt.canvas_area.revision, drawing=rt.canvas_area.drawing.vertices[:]}, true
+	}
 	if exiting := motion_exit_resource(rt, handle.resource); exiting != nil {
 		if exiting.generation != handle.generation { return }
 		payload = GPU_Surface_Payload_View{
@@ -96,8 +100,8 @@ gpu_surface_payload_resolve :: proc(rt: ^Runtime, handle: Geometry_Handle) -> (p
 	payload.stroke_path = gpu_surface_stroke_path_resolve(rt, handle.resource)
 	payload.point_markers = gpu_surface_point_markers_resolve(rt, handle.resource)
 	if drawing, drawn := rt.gpu_surface_drawings[handle.resource]; drawn {
-		payload.triangles = drawing.triangles[:]
-		payload.drawing_order = drawing.order[:]
+		payload.drawing = drawing.vertices[:]
+		payload.shifts, payload.shifted = drawing.shifts[:], drawing.motion.now
 	}
 	return payload, true
 }

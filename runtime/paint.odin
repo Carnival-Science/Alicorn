@@ -765,6 +765,8 @@ rebuild_display :: proc(rt: ^Runtime) {
 		compose_subtree(rt, id, {}, 1, rt.viewport, rt.viewport, false, false)
 		motion_exits_compose(rt, nil, id, {})
 	}
+	motion_travels_compose(rt)
+	canvas_area_compose(rt)
 	rt.transient_overlay_kind = .None
 	append_drag_preview(rt)
 	append_tooltip_overlay(rt)
@@ -794,6 +796,7 @@ update_paint :: proc(rt: ^Runtime) {
 	when #config(ALICORN_FORCE_FULL_DISPLAY, false) {
 		rt.composition_rebuild = true
 	}
+	if motion_travels_active(rt) || canvas_area_active(rt) != 0 { rt.composition_rebuild = true }
 	issue248_effects_enabled := rt.issue248_surface_effects != nil
 	semantic_surface_refresh_top_edge_gaps(rt)
 	// A sparse range splice walks the changed node's ancestor chain and
@@ -966,7 +969,7 @@ update_paint :: proc(rt: ^Runtime) {
 				if node.icon_id != .None {
 					append(&node.paint, paint_icon_command(node.id, node.bounds, node.clip, node.icon_id, node.color))
 				}
-			} else if node.kind == .Button && node.button_presentation == .Default {
+			} else if node.kind == .Button && node.button_presentation != .Custom {
 				padding_x := maxf(node.button_content_style.padding_x, 0)
 				content_bounds := button_content_bounds(node)
 				text_bounds := node_text_box(node)
@@ -1064,7 +1067,7 @@ update_paint :: proc(rt: ^Runtime) {
 						node.focus_paint_count = len(node.paint)-node.focus_paint_first
 					}
 				}
-				if len(node.label) > 0 {
+				if len(node.label) > 0 && node.button_presentation == .Default {
 					append(&node.paint, paint_text_command(node.id, text_bounds, text_clip, paint_text_handle_for_node(node), text_color))
 				}
 				if node.icon_id != .None && close_tab == nil {

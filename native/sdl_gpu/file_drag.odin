@@ -8,6 +8,7 @@ import sdl3_file_drag "alicorn:host/sdl3/file_drag"
 // These aliases preserve the native Application-facing names. The platform
 // implementation is shared in alicorn:host/sdl3/file_drag; this host delegates.
 File_Drag_Start_Proc :: alicorn.File_Drag_Start_Proc
+File_Drag_Outcome :: alicorn.File_Drag_Outcome
 
 // File_Drag_Service is a UI-thread-only bridge for exporting a filesystem item
 // to another native application. Importing dropped files remains available on
@@ -15,6 +16,7 @@ File_Drag_Start_Proc :: alicorn.File_Drag_Start_Proc
 File_Drag_Service :: alicorn.File_Drag_Service
 
 application_file_drag_start :: alicorn.application_file_drag_start
+application_file_drag_run :: alicorn.application_file_drag_run
 
 native_file_drag_service :: proc() -> File_Drag_Service {
 	return sdl3_file_drag.service()

@@ -194,7 +194,9 @@ cancel_pointer_capture :: proc(rt: ^Runtime) -> bool {
 	drag_candidate := rt.drag.phase != .Idle
 	selection_drag := rt.text_field_selection_owner != 0
 	scoped_capture := rt.scoped_pointer_capture_owner != 0 || interaction_pointer_capture_pending(rt)
-	if captured == 0 && !dragging && !drag_candidate && !selection_drag && !scoped_capture { return false }
+	file_drag_pressed := rt.file_drag.pressed != 0
+	rt.file_drag.pressed = 0
+	if captured == 0 && !dragging && !drag_candidate && !selection_drag && !scoped_capture && !file_drag_pressed { return false }
 	if drag_candidate { drag_cancel_session(rt) }
 	if dragging {
 		invalidate_interaction_paint(rt, rt.scrollbar_drag_node, "scrollbar thumb drag canceled")
@@ -687,6 +689,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 		return rt.scrollbar_drag_node if rt.scrollbar_drag_node != 0 else rt.captured_node
 	}
 	target := hit_test(rt, event.x, event.y, include_reveal_targets=event.kind == .Move)
+	if event.kind == .Move || event.kind == .Up { canvas_pointer_moved(rt, target, event.x, event.y) }
 	if event.kind == .Move {
 		tooltip_pointer_update(rt, target, event.timestamp_ns)
 	}
@@ -790,6 +793,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 			// the old and new hover targets.
 		}
 	} else if event.kind == .Down {
+		file_drag_press(rt, target, {event.x, event.y})
 		if target != 0 {
 			if event.button == 0 || event.button == POINTER_BUTTON_PRIMARY {
 				if _, target_found := rt.nodes[target]; target_found {
@@ -876,6 +880,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 			}
 		}
 	} else if event.kind == .Up {
+		rt.file_drag.pressed = 0
 		if rt.text_field_selection_owner != 0 {
 			_ = text_field_pointer_selection_update(rt, rt.text_field_selection_owner, event.x, event.y)
 		}

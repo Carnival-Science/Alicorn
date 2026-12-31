@@ -30,6 +30,10 @@ options
   --transparency reduced the user's request for less transparency
   --motion running       draw transitions where they are; settled lets them finish
   --redact TARGET        leave this element's text and pixels out
+  --frames 0,50,100,200  after the steps, draw these moments in ms, and then the end:
+                         PATH-0.png ... PATH-rest.png, all of them side by side in
+                         PATH.png, and what changed between them in PATH.json
+  --watch KEY            with --frames, say where this part went even if it stayed
 steps
   --click TARGET         click an element
   --hover TARGET         move the pointer over an element
@@ -102,6 +106,8 @@ Request :: struct {
 	redact: [dynamic]string,
 	redact_if_present: []string,
 	steps: [dynamic]Step,
+	frames: [dynamic]u64,
+	watch: [dynamic]string,
 }
 
 @(private)
@@ -109,6 +115,8 @@ parse :: proc(arguments: []string, width, height: int, allocator := context.allo
 	request = {width=width, height=height, scale=1}
 	request.redact = make([dynamic]string, allocator)
 	request.steps = make([dynamic]Step, allocator)
+	request.frames = make([dynamic]u64, allocator)
+	request.watch = make([dynamic]string, allocator)
 	if len(arguments) == 0 || strings.has_prefix(arguments[0], "--") { return request, "--capture needs a path" }
 	request.path = arguments[0]
 	for index := 1; index < len(arguments); index += 2 {
@@ -155,6 +163,13 @@ parse :: proc(arguments: []string, width, height: int, allocator := context.allo
 			request.motion_running = value == "running"
 			ok = request.motion_running || value == "settled"
 		case "--redact": append(&request.redact, value)
+		case "--watch": append(&request.watch, value)
+		case "--frames":
+			for part in strings.split(value, ",", context.temp_allocator) {
+				at, number := parse_u64(part)
+				ok = ok && number && at <= 10_000 && len(request.frames) < 24 && (len(request.frames) == 0 || at > request.frames[len(request.frames)-1])
+				append(&request.frames, at)
+			}
 		case "--press":
 			_, _, ok = parse_key(value)
 			append(&request.steps, Step{name, value})
@@ -213,12 +228,21 @@ run :: proc(state: ^$T, program: alicorn.Program(T), request: ^Request) -> (prob
 	if problem == "" && request.has_appearance {
 		if status = testui.set_appearance(&h, request.appearance); status != .Ok { problem = turn_problem(&h, "--appearance", status) }
 	}
+	before: testui.Moment
+	defer testui.moment_destroy(&before)
 	for step in request.steps {
 		if problem != "" { break }
+		if len(request.frames) > 0 {
+			now := testui.moment(&h)
+			testui.moment_remember(&now, before)
+			testui.moment_destroy(&before)
+			before = now
+		}
 		problem = perform(&h, step)
 		if problem == "" && testui.closed(&h) { return fmt.tprintf("%s %q closed the application, so there is nothing to capture", step.action, step.value) }
 	}
 	if testui.closed(&h) { return problem }
+	if len(request.frames) > 0 && problem == "" { return take_series(&h, request, before) }
 	// The clock is the application's own, so a transition ends at once, unless
 	// the request is to see it running. One that never ends, such as a spinner,
 	// is reported as motion_active.

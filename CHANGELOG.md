@@ -34,21 +34,65 @@ A deliberate source break for applications. Read the
   Both now place the text's own box. Labels in existing windows move; `.Stretch` and
   authored sizes do not change, and long text wraps where it did. See
   [what to check](docs/migrations/v0.3.0.md#text-in-rows-and-columns).
+- **Tree View rows show hover, selection and keyboard focus.** They drew no background
+  at all. Set `Options.hide_row_surface` if your `row_hook_proc` draws one, or replace
+  `tree_view.ROW` in your theme.
+- **Palette rows take their appearance from `palette_parts.ROW`,** and the highlight fills
+  the row where it stopped 2 units short. `ROW_HOVER_KEY`, `ROW_PRESSED_KEY` and
+  `ROW_VISUAL_PADDING` are gone. Pass `presentation=.Custom` to `item_begin` for a row
+  that draws its own background.
 
 ### Added
-- **Your own button looks.** `Button_Variant.Custom_1` to `.Custom_8` take a recipe in
-  your theme, and `Button_Recipe.outline` draws an outline that follows selected and
-  disabled. Both replace pushing a second theme or drawing the states by hand. See
-  [button variants](docs/reference.md#button-variants-and-recipes).
+- **Motion can be inspected without a window.** `testui.moment` is where everything is
+  drawn right now, and `moment_compare` tells two of them apart in words. `expect_still`,
+  `expect_settled` and `expect_no_jump` check it frame by frame. A captured application
+  takes `--frames 0,50,100,200` for a strip of one change and what moved, and `--watch KEY`
+  ([#346](https://github.com/Carnival-Science/Alicorn/issues/346)). See
+  [TestUI](testui/README.md#motion).
+- **Your own button looks.** `ui.button_look("app.play", recipe)` declares an appearance,
+  and `look=` uses it. There is nothing to register and no limit to share. A component
+  brings its default and `Style_Theme.button_looks` replaces it. `Button_Recipe.outline`
+  draws an outline that follows selected and disabled. This replaces
+  `Button_Variant.Custom_1` to `.Custom_8`, which were on master but in no release;
+  [move them](docs/migrations/v0.3.0.md#button-looks). See
+  [looks of your own](docs/reference.md#looks-of-your-own).
+- `presentation=.Surface` on `ui.button_begin` paints a button's look under content you
+  describe.
+- **Experimental: drag files out of what they are described on.** `ui.drag_file(ctx, path)`
+  after a row, picture, panel or canvas makes it a source, tells a drag from a press, and
+  returns how the drag ended. `ui.can_drag_files` says whether the host can. Windows only.
+  A host with its own `File_Drag_Service` changes `start` to take `paths: []string` and
+  return a `File_Drag_Outcome`; calls to `ui.start_file_drag` stay as they are. See
+  [dragging files out](docs/reference.md#dragging-files-out).
+- **Experimental: point at what a canvas draws.** `ui.canvas_targets` and
+  `ui.canvas_target` make markers, clips or handles something to hover, press, drag and
+  reach by arrow keys and screen reader, with one retained node for all of them. See
+  [targets](docs/reference.md#canvas-targets).
+- **Experimental: select the targets in an area of a canvas**, by a rectangle or a free
+  outline, with `area` in `ui.canvas_targets`. Alicorn draws the outline, and describes
+  nothing until it is finished
+  ([#345](https://github.com/Carnival-Science/Alicorn/issues/345)). See
+  [an area](docs/reference.md#canvas-area). `testui.drag_through` drags along a path.
+- **Experimental: parts of a canvas go to their new places.** Draw each under a number with
+  `ui.canvas_part_push`, and when it is described somewhere else it is shown on its way,
+  with no description and no upload for the frames between
+  ([#340](https://github.com/Carnival-Science/Alicorn/issues/340)). Lines can join two
+  parts and names can follow one. See [parts](docs/reference.md#canvas-parts).
 - **Experimental: gradients and glows on `ui.canvas`,** with `ui.canvas_gradient_push`
   and `ui.glow`, and a `shadow` on `ui.panel`. All give way to flat colors for increased
   contrast and reduced transparency.
 - `--contrast increased` and `--transparency reduced` for headless captures.
 - `ui.set_primary_window_always_on_top` keeps an application's own window above others.
   `ui.set_window_always_on_top` still acts only on a secondary window.
+- **Smooth drawing on `ui.canvas`, always.** Lines, polylines, circles and waveforms
+  have smooth edges and even thickness at every angle and scale, and a polyline is one
+  connected stroke. Level and upright shapes sit on whole pixels. `ui.ring` and `ui.arc`
+  are new; use them in place of rings built from lines. Nothing needs to be turned on.
+  A canvas holds four times as many vertices, and a small circle takes 6 of them in
+  place of 48. See the [quality record](docs/research/canvas-rendering-quality.md).
 - **`ui.canvas_waveform` is continuous.** It drew at most 512 separate bars, which came
   apart on wide windows. It now fills every physical pixel and draws the samples
-  themselves when zoomed in. `style=.Bars` keeps the previous look.
+  themselves when zoomed in. `style=.Bars` draws separate bars, evenly spaced, and none where it is silent.
 - **Experimental: `ui.canvas`.** Describe lines, rectangles, circles and waveforms
   where you describe controls. Alicorn detects changes, keeps the geometry, resolves
   it at the final size, and reports a stale drawing. A drawing too large to show
@@ -94,6 +138,23 @@ A deliberate source break for applications. Read the
   `capture_webgpu.use()` from `alicorn:testui/capture/webgpu` to be captured by
   the renderer its window uses; a test holds the two renderers' pixels together
   ([#332](https://github.com/Carnival-Science/Alicorn/issues/332)).
+- **Follow a clock of your own.** `ui.motion_follow` places a playhead or anything
+  else that moves steadily by a value and the time it was true. A sound can play
+  without a single description or publication. See
+  [motion_follow](docs/reference.md#follow)
+  ([#145](https://github.com/Carnival-Science/Alicorn/issues/145)).
+- **A drawing travels to where it is shown next (experimental).**
+  `ui.motion_travel` starts a canvas at the place and size of the one that showed
+  the same thing before, in another part of the window. See
+  [motion_travel](docs/reference.md#travel)
+  ([#328](https://github.com/Carnival-Science/Alicorn/issues/328)).
+- **Number Field and XY Pad in AliKit.** `alicorn:kit/number_field` is dragged,
+  stepped or typed with units, and gives one event for each step to undo.
+  `alicorn:kit/xy_pad` sets two values with one point, and each also as a number,
+  for the keyboard and assistive technology. See the
+  [number field](kit/docs/number-field.md) and [XY pad](kit/docs/xy-pad.md) guides
+  ([#173](https://github.com/Carnival-Science/Alicorn/issues/173),
+  [#221](https://github.com/Carnival-Science/Alicorn/issues/221)).
 - **A list keeps its current row in view.** Pass
   `current=ui.current_row(selected, query)` to `ui.virtual_list`: it scrolls when the
   row or the search text changes and lets the person scroll away in between. Do not
@@ -109,6 +170,10 @@ A deliberate source break for applications. Read the
   application API is designed against.
 
 ### Fixed
+- **The press that activates a window now acts on Windows and Linux,** as in other
+  programs. It was dropped, so nothing could be dragged out of a window while another
+  program was active, and a button needed two clicks. `SDL_MOUSE_FOCUS_CLICKTHROUGH=0` in
+  the environment brings the old behavior back.
 - WebGPU: a panel's shadow follows the panel while it moves. Its softness was
   measured where the panel had been laid out, so a drawer slid in with a gap
   beside it.

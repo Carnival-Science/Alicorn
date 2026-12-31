@@ -125,6 +125,7 @@ description_hash :: proc(
 	if d.kind == .Button {
 		h = hash_mix(h, hash_button_content_style(d.button_content_style))
 		h = hash_mix(h, u64(d.button_variant))
+		h = hash_mix(h, u64(d.button_look))
 		h = hash_mix(h, u64(d.button_presentation))
 	}
 	if node_has_text_product(d.kind, d.button_presentation) {
@@ -195,7 +196,7 @@ measure_input_hash_base :: proc(d: Description) -> (u64, bool) {
 	h = hash_mix(h, u64(d.kind))
 	#partial switch d.kind {
 	case .Button:
-		if d.button_presentation == .Custom { return h, false }
+		if d.button_presentation != .Default { return h, false }
 		h = hash_mix(h, hash_string(d.label))
 	case .Checkbox, .Slider:
 		h = hash_mix(h, hash_string(d.label))
@@ -524,6 +525,7 @@ copy_node_description :: proc(
 	replace_owned(&node.label, d.label, rt.persistent_allocator)
 	replace_owned(&node.text, d.text, rt.persistent_allocator)
 	replace_owned(&node.tooltip_text, d.tooltip_text, rt.persistent_allocator)
+	file_drag_source_set(rt, node.id, {d.file_drag_paths, d.file_drag_target})
 	node.tooltip_delay_ms = d.tooltip_delay_ms
 	if tooltip_changed && rt.tooltip.target == node.id { tooltip_dismiss(rt) }
 	effective_count := 0
@@ -596,6 +598,7 @@ copy_node_description :: proc(
 	node.adaptive_min_width = d.adaptive_min_width
 	node.button_content_style = d.button_content_style
 	node.button_variant = d.button_variant
+	node.button_look = d.button_look
 	node.button_presentation = d.button_presentation
 	node.color = d.color
 	node.color_theme_resolved = d.color_theme_resolved
@@ -757,6 +760,7 @@ copy_node_description :: proc(
 		node.pressed = false
 		node.control_pending = false
 		if rt.drag.phase == .Candidate && rt.drag.source_node == node.id { rt.drag = {} }
+		file_drag_forget(rt, node.id)
 		if rt.focused == node.id { rt.focused = 0 }
 		if rt.captured_node == node.id { rt.captured_node = 0 }
 		if rt.text_field_selection_owner == node.id { text_field_pointer_selection_cancel(rt) }
@@ -892,6 +896,7 @@ description_matches_retained :: proc(
 	   node.adaptive_min_width != d.adaptive_min_width { return false }
 	if node.button_content_style != d.button_content_style ||
 	   node.button_variant != d.button_variant ||
+	   node.button_look != d.button_look ||
 	   node.button_presentation != d.button_presentation { return false }
 	if node.region_revision != d.region_revision || node.region != d.region { return false }
 	if node.text_input_target != d.text_input_target { return false }
@@ -906,6 +911,7 @@ description_matches_retained :: proc(
 	if node.drag_source_type != d.drag_source_type || node.drag_source_id != d.drag_source_id ||
 	   node.drop_target_type != d.drop_target_type || node.drop_target_id != d.drop_target_id ||
 	   node.drop_target_mode != d.drop_target_mode { return false }
+	if !file_drag_source_is(rt, node.id, {d.file_drag_paths, d.file_drag_target}) { return false }
 	if node.grid_row != d.grid_row || node.grid_column != d.grid_column ||
 	   node.grid_row_span != d.grid_row_span || node.grid_column_span != d.grid_column_span ||
 	   node.grid_item != d.grid_item ||
@@ -968,7 +974,7 @@ description_matches_retained :: proc(
 	// A disabled copy path also clears runtime interaction ownership.
 	if d.disabled {
 		if node.hovered || node.pressed || node.control_pending { return false }
-		if rt.drag.phase == .Candidate && rt.drag.source_node == node.id { return false }
+		if rt.drag.phase == .Candidate && rt.drag.source_node == node.id || rt.file_drag.pressed == node.id { return false }
 		if rt.focused == node.id || rt.captured_node == node.id ||
 		   rt.text_field_selection_owner == node.id || rt.activation_node == node.id { return false }
 	}
@@ -1154,6 +1160,8 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 	issue248_gradient_forget_owner(rt, id)
 	motion_retire_owner(rt, id)
 	motion_continuity_retire_node(rt, id)
+	motion_follow_retire_node(rt, id)
+	if len(rt.canvas_followers) > 0 { delete_key(&rt.canvas_followers, id) }
 	motion_presence_retire_node(rt, id)
 	restore_release_node(rt, id)
 	if rt.semantic_focus.owner == id {
@@ -1182,6 +1190,8 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 		retire_subtree(rt, child, desired)
 	}
 	if id == rt.activation_node { rt.activation_node = 0 }
+	file_drag_forget(rt, id)
+	file_drag_source_set(rt, id, {})
 	if id == rt.focused { rt.focused = 0 }
 	if id == rt.last_hovered {
 		rt.last_hovered = 0
@@ -1320,7 +1330,10 @@ reconcile :: proc(rt: ^Runtime) {
 		}
 	}
 
-	if !structure_match { motion_presence_begin(rt, desired, reused_roots) }
+	if !structure_match {
+		motion_presence_begin(rt, desired, reused_roots)
+	}
+	motion_travel_begin(rt, desired, reused_roots, structure_match)
 
 	// Explicit descriptions are the only nodes whose application-facing
 	// description is revisited. Descendants under a reuse marker are not
@@ -1622,6 +1635,7 @@ reconcile :: proc(rt: ^Runtime) {
 	refresh_semantic_focus_realization(rt)
 	semantic_keyboard_focus_refresh(rt)
 	semantic_prune_touched_collections(rt)
+	canvas_targets_commit(rt)
 	semantic_commit(rt)
 	// A pass that changed no publication resolved every parent under one
 	// publication state; the next structure-matching pass may rely on it.
@@ -1634,13 +1648,17 @@ reconcile :: proc(rt: ^Runtime) {
 	// Continuity compares this solve with the previous one before explicit
 	// intents, which may then retarget from the displaced presentation.
 	motion_continuity_sync(rt, commit=true)
+	motion_travel_sync(rt) // reads the cuts that presence clears
+	gpu_surface_drawings_note_cuts(rt) // likewise
 	motion_presence_sync(rt)
 	// Declarative motion is applied only after the complete current subtree has
 	// been reconciled, so Reveal can enforce its decorative-only contract and
 	// initial presentation is included in this frame's paint output.
 	motion_intent_requests_apply(rt)
+	motion_follow_sync(rt, commit=true)
 	gpu_surface_drawings_commit(rt)
 	gpu_surface_drawings_resolve(rt, described=true)
+	canvas_followers_sync(rt, commit=true)
 	update_paint(rt)
 	clear(&rt.scroll_visibility_requests)
 	rt.frame_open = false
@@ -1682,6 +1700,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 		layout_mark := perf_mark_begin()
 		layout_tree(rt)
 		motion_continuity_sync(rt, commit=false)
+		motion_follow_sync(rt, commit=false)
 		perf_add_mark(rt, .Layout, layout_mark)
 	}
 	// Retained layout can change the selected adaptive branch. Publish those
@@ -1692,6 +1711,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 	semantic_commit(rt)
 	perf_add_mark(rt, .Semantic_Sync, semantic_mark)
 	gpu_surface_drawings_resolve(rt, described=false)
+	canvas_followers_sync(rt, commit=false)
 	update_paint(rt)
 	rt.frame_open = false
 	rt.invalidated = rt.virtual_viewport_changed || rt.geometry_surface_bounds_changed
@@ -1715,6 +1735,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 
 destroy_runtime :: proc(rt: ^Runtime) {
 	motion_presence_destroy(rt)
+	motion_travel_destroy(rt)
 	text_field_clipboard_cancel(rt)
 	text_history_destroy(rt)
 	if rt.drag_preview.ready { text_run_destroy(&rt.drag_preview.run) }
@@ -1748,6 +1769,8 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	host_text_runs_destroy(rt)
 	delete(rt.drag_preview_modes)
 	delete(rt.drag_tracking_options)
+	for _, source in rt.file_drag_sources { delete(source.paths, rt.persistent_allocator) }
+	delete(rt.file_drag_sources)
 	if rt.motion_owners != nil {
 		for _, owner in rt.motion_owners {
 			if owner.style_transition != nil {
@@ -1810,6 +1833,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	delete(rt.motion_intent_requests)
 	delete(rt.motion_intent_request_indices)
 	motion_continuity_destroy(rt)
+	motion_follow_destroy(rt)
 	delete(rt.scroll_visibility_requests)
 	delete(rt.seen)
 	delete(rt.identity_scopes)
@@ -1826,6 +1850,7 @@ destroy_runtime :: proc(rt: ^Runtime) {
 		style_theme_owned_destroy(&theme, rt.persistent_allocator)
 	}
 	delete(rt.style_themes)
+	button_looks_destroy(rt)
 	delete(rt.style_theme_appearance_generations)
 	delete(rt.style_materials)
 	delete(rt.style_scope_stack)
@@ -1957,7 +1982,11 @@ end_frame :: proc(ui: ^UI) -> (laid_out: bool) {
 	}
 	// An unconsumed activation expires with this application description. This
 	// also covers controls that disappeared before their event could be read.
-	if !ui.runtime.description_turn.withheld { ui.runtime.activation_node = 0 }
+	// How a file drag ended is the same kind of event.
+	if !ui.runtime.description_turn.withheld {
+		ui.runtime.activation_node = 0
+		ui.runtime.file_drag.ended, ui.runtime.file_drag.outcome = 0, .None
+	}
 	if ui.runtime.context_menu.dismissed {
 		if node, ok := ui.runtime.nodes[ui.runtime.context_menu.overlay]; !ok || !node_is_presentation_active(ui.runtime, ui.runtime.context_menu.overlay) {
 			ui.runtime.context_menu.dismissed = false

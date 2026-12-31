@@ -7,6 +7,7 @@ package sdl3_file_drag
 // IDataObject/IDropSource vtables exactly as a drop target would and checks the
 // CF_HDROP payload, format negotiation, enumeration, and drag-cancel policy.
 
+import "core:strings"
 import "core:testing"
 import alicorn "alicorn:runtime"
 import win "core:sys/windows"
@@ -30,7 +31,7 @@ test_windows_file_drag_data_object_exposes_one_cf_hdrop :: proc(t: ^testing.T) {
 	defer OleUninitialize()
 
 	path := "C:\\alicorn\\dräge me.txt"
-	object, created := windows_file_drag_object_create(path)
+	object, created := windows_file_drag_object_create({path})
 	if !created || object == nil {
 		testing.expect(t, false, "the drag object should allocate for a unicode path")
 		return
@@ -101,7 +102,7 @@ test_windows_file_drag_data_object_exposes_one_cf_hdrop :: proc(t: ^testing.T) {
 	}
 
 	// Directory paths use the same CF_HDROP contract.
-	directory, directory_created := windows_file_drag_object_create("C:\\alicorn\\folder")
+	directory, directory_created := windows_file_drag_object_create({"C:\\alicorn\\folder"})
 	if directory_created {
 		directory_data := &directory.data_object
 		directory_vtable := cast(^Win32_IDataObject_VTable)directory_data.vtable
@@ -158,7 +159,7 @@ test_windows_file_drag_data_object_exposes_one_cf_hdrop :: proc(t: ^testing.T) {
 
 @(test)
 test_windows_file_drag_drop_source_cancels_escapes_and_drops_on_release :: proc(t: ^testing.T) {
-	object, created := windows_file_drag_object_create("C:\\alicorn\\drop-source.txt")
+	object, created := windows_file_drag_object_create({"C:\\alicorn\\drop-source.txt"})
 	if !created || object == nil {
 		testing.expect(t, false, "the drop source object should allocate")
 		return
@@ -186,4 +187,44 @@ test_windows_file_drag_start_rejects_unsupported_paths :: proc(t: ^testing.T) {
 	testing.expect(t, !alicorn.application_file_drag_start(service, ""), "an empty path is rejected before OLE")
 	testing.expect(t, !alicorn.application_file_drag_start(service, "C:\\bad\\zero\x00byte.txt"),
 		"an embedded NUL is rejected before OLE")
+}
+
+@(test)
+test_windows_file_drag_offers_several_files_and_tells_how_it_ended :: proc(t: ^testing.T) {
+	object, created := windows_file_drag_object_create({"C:/a/kick.wav", "C:\\a\\snäre.wav"})
+	if !testing.expect(t, created && object != nil) { return }
+	defer _ = win32_file_drag_release(rawptr(&object.data_object))
+	format := Win32_Format_Etc{cf_format=u16(win.CF_HDROP), dw_aspect=WIN32_DVASPECT_CONTENT, lindex=-1, tymed=WIN32_TYMED_HGLOBAL}
+	medium: Win32_Stg_Medium
+	vtable := cast(^Win32_IDataObject_VTable)object.data_object.vtable
+	if !testing.expect(t, vtable.get_data(rawptr(&object.data_object), &format, &medium) == WIN32_S_OK) { return }
+	defer _ = win.GlobalFree(cast(win.LPVOID)medium.contents.h_global)
+	if locked := win.GlobalLock(medium.contents.h_global); testing.expect(t, locked != nil) {
+		wide := cast([^]u16)(cast(uintptr)(locked)+uintptr(size_of(Win32_Drop_Files)))
+		testing.expect_value(t, file_drag_test_wide_path(t, wide), "C:\\a\\kick.wav")
+		next := wide[len("C:\\a\\kick.wav")+1:]
+		testing.expect_value(t, file_drag_test_wide_path(t, next), "C:\\a\\snäre.wav")
+		testing.expect(t, next[len("C:\\a\\snare.wav")+1] == 0, "an empty name ends the list")
+		_ = win.GlobalUnlock(medium.contents.h_global)
+	}
+	testing.expect_value(t, windows_file_drag_outcome(WIN32_DRAGDROP_S_DROP, WIN32_DROPEFFECT_COPY), alicorn.File_Drag_Outcome.Copied)
+	testing.expect_value(t, windows_file_drag_outcome(WIN32_DRAGDROP_S_DROP, 0), alicorn.File_Drag_Outcome.Refused)
+	testing.expect_value(t, windows_file_drag_outcome(WIN32_DRAGDROP_S_CANCEL, 0), alicorn.File_Drag_Outcome.Cancelled)
+	testing.expect_value(t, windows_file_drag_outcome(WIN32_E_OUTOFMEMORY, 0), alicorn.File_Drag_Outcome.Failed)
+	testing.expect_value(t, alicorn.application_file_drag_run(service(), {"C:\\alicorn\\no such file.wav"}), alicorn.File_Drag_Outcome.Failed)
+}
+
+@(test)
+test_windows_file_drag_offers_paths_as_targets_take_them :: proc(t: ^testing.T) {
+	long := strings.concatenate({`\\?\C:\`, strings.repeat("a", 300, context.temp_allocator)}, context.temp_allocator)
+	for pair in ([][2]string{
+		{"C:/a/kick.wav", `C:\a\kick.wav`},
+		{`\\?\C:\a\kick.wav`, `C:\a\kick.wav`},
+		{`\\?\UNC\server\share\kick.wav`, `\\server\share\kick.wav`},
+		{`\\?\Volume{1}\kick.wav`, `\\?\Volume{1}\kick.wav`},
+		{`\\server\share\kick.wav`, `\\server\share\kick.wav`},
+		{long, long},
+	}) {
+		testing.expect_value(t, windows_file_drag_plain_path(pair[0], context.temp_allocator), pair[1])
+	}
 }

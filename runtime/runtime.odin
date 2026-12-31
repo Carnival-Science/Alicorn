@@ -163,9 +163,9 @@ GPU_Surface_Update_Revision :: distinct u64
 // point marker uses six vertices and a filled circle uses 16 fan triangles
 // (48 vertices).
 GPU_SURFACE_MAX_VERTICES :: 8192
-// A described drawing has a larger budget, because the runtime builds it and
-// reports what does not fit.
-GPU_SURFACE_DRAWING_MAX_VERTICES :: 65536
+// A described drawing has a larger budget, because the runtime builds it, smooth
+// edges included, and reports what does not fit.
+GPU_SURFACE_DRAWING_MAX_VERTICES :: 262144
 GPU_SURFACE_CIRCLE_SEGMENTS :: 16
 GPU_SURFACE_RECTANGLE_VERTICES :: 6
 GPU_SURFACE_POINT_MARKER_VERTICES :: 6
@@ -202,9 +202,12 @@ GPU_Surface_Payload_View :: struct {
 	circles:  []GPU_Surface_Filled_Circle,
 	point_markers: []GPU_Surface_Point_Marker,
 	rectangles: []GPU_Surface_Filled_Rectangle,
-	// A described drawing lists its primitives in paint order.
-	triangles: []GPU_Surface_Filled_Triangle,
-	drawing_order: []GPU_Surface_Drawing_Order,
+	// A described drawing is triangles in paint order, and nothing of the above.
+	drawing: []GPU_Surface_Drawing_Vertex,
+	// Of each of those, how far it is from there: shift.xy*shifted.x+shift.zw*shifted.y.
+	// Empty where nothing moves. It changes with the revision; shifted does not.
+	shifts: [][4]f32,
+	shifted: [2]f32,
 }
 
 Layout_Direction :: enum u8 { Row, Column }
@@ -867,7 +870,7 @@ STYLE_COLOR_ROLE_COUNT :: int(Style_Color_Role.Count)
 
 // Button variants express component intent. They all resolve through one
 // recipe family so themes do not need a separate state table per product
-// control.
+// control. A component or application appearance is a Button_Look instead.
 Button_Variant :: enum u8 {
 	Default,
 	Primary,
@@ -875,25 +878,19 @@ Button_Variant :: enum u8 {
 	Quiet,
 	Tab,
 	Danger,
-	// Looks that belong to the application. Name them there, as in
-	// ROW :: alicorn.Button_Variant.Custom_1, and define their recipes in its theme.
-	// One without a recipe looks like .Default.
-	Custom_1,
-	Custom_2,
-	Custom_3,
-	Custom_4,
-	Custom_5,
-	Custom_6,
-	Custom_7,
-	Custom_8,
 	Count,
 }
 
-// Button_Presentation selects whether a Button paints its built-in recipe or
-// only supplies the interaction and semantic owner for caller-authored visuals.
+// Button_Presentation selects how much of a Button its recipe paints. In every
+// one of them the Button keeps its interaction, semantics and accessible name.
 Button_Presentation :: enum u8 {
+	// The recipe's surface, and the label.
 	Default,
+	// Nothing. The children are the whole visual, and the variant or look is unused.
 	Custom,
+	// The recipe's surface, outline, indicator and focus ring in every state. The
+	// children are the content and the label is only the accessible name.
+	Surface,
 }
 
 BUTTON_VARIANT_COUNT :: int(Button_Variant.Count)
@@ -1040,6 +1037,7 @@ Style_Provenance :: struct {
 	theme:          Style_Theme_ID,
 	accent:         Style_Accent,
 	variant:        u8,
+	look:           Button_Look_Index,
 	state_bits:     u8,
 	accessibility_bits: u8,
 	drop_target_on: bool,
@@ -1164,6 +1162,9 @@ Style_Theme :: struct {
 	colors:                 [STYLE_COLOR_ROLE_COUNT]Color,
 	font_families:          [Font_Role]Font_Family_ID,
 	button_recipes:         Button_Recipe_Set,
+	// Recipes for looks that components and the application own. A look without
+	// an entry keeps the recipe it was declared with.
+	button_looks:           []Button_Look_Override,
 	checkbox_recipe:        Checkbox_Recipe,
 	slider_recipe:          Slider_Recipe,
 	text_field_recipe:      Text_Field_Recipe,
@@ -1493,6 +1494,7 @@ Description :: struct {
 	button_content_style: Button_Content_Style,
 	button_variant: Button_Variant,
 	button_presentation: Button_Presentation,
+	button_look: Button_Look_Index,
 	style:       Layout_Style,
 	grid_row: u16,
 	grid_column: u16,
@@ -1535,6 +1537,8 @@ Description :: struct {
 	drop_target_type: Drag_Type,
 	drop_target_id: Semantic_ID,
 	drop_target_mode: Drop_Target_Mode,
+	file_drag_paths: string, // joined by zero bytes; see drag_file
+	file_drag_target: Canvas_Target_ID,
 	disabled:    bool,
 	identity_key: string,
 	identity_key_u64: u64,
@@ -1652,6 +1656,7 @@ Node :: struct {
 	button_content_style: Button_Content_Style,
 	button_variant: Button_Variant,
 	button_presentation: Button_Presentation,
+	button_look: Button_Look_Index,
 	style:       Layout_Style,
 	grid_configuration_hash: u64,
 	grid_columns: [dynamic]Grid_Track,
@@ -2089,6 +2094,7 @@ Tooltip_State :: struct {
 	run: Text_Run,
 	run_ready: bool,
 	run_generation: u64,
+	part: Canvas_Target_ID, // of a canvas
 }
 
 Transient_Overlay_Kind :: enum {
@@ -2425,6 +2431,8 @@ Runtime :: struct {
 	motion_intent_requests: [dynamic]Motion_Intent_Request,
 	motion_intent_request_indices: map[Node_ID]int,
 	motion_continuity: ^Motion_Continuity_State,
+	motion_follow: ^Motion_Follow_State,
+	motion_travel: ^Motion_Travel_State,
 	motion_presence: ^Motion_Presence_State,
 	// Containers whose children this description cuts; zero is the whole window.
 	motion_cuts: map[Node_ID]bool,
@@ -2588,6 +2596,8 @@ Runtime :: struct {
 	root_text_scale_known: bool,
 	root_color_scheme: Color_Scheme,
 	style_themes: [dynamic]Style_Theme,
+	button_looks: [dynamic]Runtime_Button_Look,
+	button_look_index: map[Button_Look_ID]Button_Look_Index,
 	style_theme_appearance_generations: [dynamic]u64,
 	style_materials: [dynamic]Style_Material,
 	style_scope_stack: [dynamic]Style_Environment_Scope,
@@ -2642,6 +2652,8 @@ Runtime :: struct {
 	drag_tracking_options: map[Node_ID]Drag_Tracking_Options,
 	drag_event: Drag_Event,
 	drag_event_pending: bool,
+	file_drag: File_Drag_State,
+	file_drag_sources: map[Node_ID]File_Drag_Source,
 	scrollbar_drag_node: Node_ID,
 	scrollbar_drag_axis: Scroll_Axis,
 	scrollbar_drag_pointer_origin: f32,
@@ -2753,6 +2765,11 @@ Runtime :: struct {
 	gpu_surface_point_markers: map[Node_ID][dynamic]GPU_Surface_Point_Marker,
 	gpu_surface_stroke_paths: map[Node_ID]GPU_Surface_Retained_Stroke_Path,
 	gpu_surface_drawings: map[Node_ID]^GPU_Surface_Drawing,
+	canvas_targets: map[Node_ID]^Canvas_Targets,
+	canvas_followers: map[Node_ID]Canvas_Follower,
+	canvas_area: Canvas_Area,
+	canvas_hover: Canvas_Hover,
+	canvas_requests: [dynamic]Canvas_Request,
 	drawing_recorder: GPU_Surface_Drawing_Recorder,
 	text_engine: Text_Engine,
 	text_font_generation_seen: u64,

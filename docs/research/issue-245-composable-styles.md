@@ -174,6 +174,9 @@ rounded key corners, the thicker bottom edge of keys left out, a slightly warmer
 chosen row, and one menu highlight. Comparing also caught two mistakes, a missing outline and
 a lost focus ring.
 
+**Replaced.** Eight numbers shared by every package could not be used by Kit, and Punks ran
+all of them. [#347](issue-347-button-looks.md) gives each look a name and its owner's recipe.
+
 `ui.button(ctx, "Find similar", style=theme.primary)` was not added. `variant=LIT` already
 reads that way, stays one byte in retained state, and keeps the states in the theme, where
 a change of theme reaches them. Revisit a value-typed style if an application needs more

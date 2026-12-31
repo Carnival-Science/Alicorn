@@ -226,16 +226,16 @@ style_node_inspection_button_target :: proc(
 	state: Button_Visual_State,
 	drop_target_on: bool,
 ) -> Computed_Style {
-	recipe := style_button_recipe(rt, node.style_environment, node.button_variant)
+	recipe := style_button_recipe(rt, node.style_environment, node.button_variant, node.button_look)
 	dependencies := BUTTON_STYLE_DEPENDENCIES
 	if recipe.rest_surface.defined || recipe.pressed_surface.defined { dependencies += {.Material} }
-	resolved := style_button_resolve(rt, node.style_environment, node.button_variant, state, drop_target_on)
+	resolved := style_button_resolve(rt, node.style_environment, node.button_variant, state, drop_target_on, node.button_look)
 	return Computed_Style{
 		family=.Button,
 		payload=resolved,
 		dependencies=dependencies,
 		generations=style_generations_snapshot(node.style_generations, dependencies),
-		provenance=style_button_provenance(node.style_environment, node.button_variant, state, drop_target_on),
+		provenance=style_button_provenance(node.style_environment, node.button_variant, state, drop_target_on, node.button_look),
 		valid=true,
 	}
 }
@@ -306,7 +306,7 @@ style_node_inspection_button_transition :: proc(
 	style := motion_owner.style_transition^
 	if !style.initialized { return {} }
 	resolved := target.payload.(Button_Resolved_Style)
-	recipe := style_button_recipe(rt, node.style_environment, node.button_variant)
+	recipe := style_button_recipe(rt, node.style_environment, node.button_variant, node.button_look)
 	opacity_target, translation_target, has_opacity, has_translation := style_transition_visual_targets(recipe, state)
 	transition := Style_Inspection_Transition{valid=true}
 	transition.surface_presented = resolved.surface

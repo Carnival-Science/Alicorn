@@ -114,7 +114,7 @@ never derived from the children, even inside a content-width owner, so state
 
 `ui.tooltip`, `ui.select`, `ui.tab_bar`, `ui.image`, `ui.gpu_surface`,
 `ui.text_paint_spans`, `ui.text_style_spans`, `ui.visual_row_background`,
-`ui.drag_source` and `ui.drop_target` are the matching single calls.
+`ui.drag_source`, `ui.drop_target` and `ui.drag_file` are the matching single calls.
 
 A boolean control such as `ui.button` or `ui.icon_button` does not return its
 node. `ui.last_node(ctx)` returns the node described last under the current
@@ -152,7 +152,7 @@ pending array, node map, the mutable style environment or the text engine.
 | Helper | Additional options |
 | --- | --- |
 | `ui.text` | `style: Layout_Style`, `font: Font_Role`, `text_style: Text_Style`, `decorative: bool`. Informational text is semantic by default; `decorative=true` opts it out. A positive `size` overrides only `text_style.font_size`; otherwise the supplied typography is preserved. |
-| `ui.button` | `style: Layout_Style`, `state: Button_State`, `text_style: Text_Style`, `content_style: Button_Content_Style`, `variant: Button_Variant`. Nonnegative `width`, `height`, and `grow` override those style fields; their `-1` defaults leave the style unchanged. |
+| `ui.button` | `style: Layout_Style`, `state: Button_State`, `text_style: Text_Style`, `content_style: Button_Content_Style`, `variant: Button_Variant`, `look: Button_Look`. Nonnegative `width`, `height`, and `grow` override those style fields; their `-1` defaults leave the style unchanged. |
 | `ui.text_field` | Draws a visible label and a controlled `ui.Text_Buffer`; the semantic field retains its name, current value, selection, and edit actions. |
 | `ui.checkbox` | Takes `^bool` and adopts only a real activation into application state. |
 | `ui.slider_f32` | Takes `^f32` plus `minimum`, `maximum`, and optional `step`; adopts only user-produced values, not initial range normalization. |
@@ -390,7 +390,8 @@ service returns `false` or does nothing.
 | `ui.open_file_dialog` | Submit a `ui.UI_File_Dialog_Request`; `on_dialog` receives the result. The browser host has no dialogs. |
 | `ui.clipboard_get`, `ui.clipboard_set` | Synchronous text clipboard, where the host has one. |
 | `ui.clipboard_read`, `ui.clipboard_write` | Asynchronous clipboard; works in a browser. |
-| `ui.start_file_drag` | Start an operating-system file drag. |
+| `ui.drag_file`, `ui.can_drag_files` | Drag files out from a described control, into another application. See [dragging files out](#dragging-files-out). |
+| `ui.start_file_drag` | Start an operating-system file drag yourself, from a pointer callback. |
 | `ui.schedule_after`, `ui.cancel_scheduled_wake`, `ui.scheduler_stats` | One-shot deadlines delivered to `on_scheduled_wake`. Each class holds one, and a new call replaces it. Call it from a handler or a callback, not on every description: the wake describes again, so the window may never sleep. |
 | `ui.rebind_shortcuts` | Re-read `bindings` and menus after the application changed them. |
 | `ui.waker` | The thread-safe waker for this window. |
@@ -425,27 +426,44 @@ if c := ui.canvas(ctx, "waveform", height=66); c.open {
 }
 ```
 
+- You describe shapes; Alicorn draws them as faithfully as the screen allows. Edges
+  are smooth at every angle and display scale, and there is no quality to choose: no
+  antialiasing switch, segment count or tolerance.
 - Positions run from 0 to 1 on both axes and are resolved after layout, so a
   resize is right in its first frame and asks for no extra description.
 - Line thickness and circle radius are logical units. `ui.canvas_inset_push` adds
   a margin in logical units that holds at every size.
-- `ui.line`, `ui.polyline`, `ui.rectangle`, `ui.circle` and `ui.canvas_waveform`
-  paint in the order you call them. `ui.canvas_clip_push` and
+- `ui.line`, `ui.polyline`, `ui.rectangle`, `ui.circle`, `ui.ring`, `ui.arc` and
+  `ui.canvas_waveform` paint in the order you call them. `ui.canvas_clip_push` and
   `ui.canvas_transform_push` nest and need a matching pop.
+- `ui.polyline` is one stroke. Its pieces meet without a gap or an overlap, sharp
+  turns are rounded, and it closes when its last point equals its first.
+- `ui.ring(&c, center, radius, color, thickness)` and `ui.arc(&c, center, radius,
+  start, sweep, color, thickness)` run along the middle of their thickness. Angles are
+  radians, clockwise from the right.
+- What is level or upright is sharp: rectangles, clips, bars, and lines and paths that
+  only run along the axes are put on whole physical pixels, at least one thick. What
+  slopes or curves is put exactly where you say, so it moves smoothly in steps smaller
+  than a pixel. For a small round mark that moves, use `ui.circle` and not a rectangle.
 - `ui.canvas_waveform` takes min/max pairs and fills one column for each physical
   pixel of the final width, up to 8,192. No pair is skipped, so a single loud sample
   shows at every size. A pair whose ends are equal is one sample; where samples are
   further apart than pixels, a line joins them. Other pairs stay an envelope, because
-  what lies between them is not known. `style=.Bars` draws separate bars 1.5
-  thicknesses apart, for thumbnails. Prefer it to one `ui.line` per peak: a line costs about 12 ns every time you
-  describe, even when nothing changed.
-- One canvas holds `GPU_SURFACE_DRAWING_MAX_VERTICES` (65,536) vertices: about 10,900
-  lines or rectangles, or 1,365 circles. What does not fit is not drawn, and the
+  what lies between them is not known. The outline of an envelope is smooth and its
+  peaks keep their exact height. `style=.Bars` draws separate bars for thumbnails, all
+  equally wide and equally far apart, about half a bar. Silence, where both ends are
+  zero, has no bar; put a `ui.line` along the middle to show it. Prefer this style to
+  one `ui.line` per peak: a line costs about 12 ns every time you describe, even when
+  nothing changed.
+- One canvas holds `GPU_SURFACE_DRAWING_MAX_VERTICES` (262,144) vertices: about 43,000
+  rectangles or circles of up to 7 physical pixels in radius, 6,000 sloping lines, or
+  450 rings of 18. What does not fit is not drawn, and the
   description records a hard error with the canvas, its source line, the first dropped
   command and the number dropped. `testui` returns `.Hard_Error` for that turn. A test
   that expects it checks for that status.
-- A canvas is inert to the pointer and to assistive technology. Pair it with the
-  control that owns the interaction.
+- A canvas is inert to the pointer and to assistive technology until you give it
+  [targets](#canvas-targets). Otherwise pair it with the control that owns the
+  interaction.
 - `ui.canvas_gradient_push(&c, from, to, stops)` multiplies the color of what is
   drawn until the matching pop by two to four evenly spaced stops. One call makes a
   two-tone fill, a stroke that changes color, or, with a stop without alpha, a soft
@@ -453,13 +471,125 @@ if c := ui.canvas(ctx, "waveform", height=66); c.open {
   fades to nothing.
 - Gradients and glows are decoration. With increased contrast, or reduced
   transparency where they are see-through, the flat colors are drawn, so choose those
-  to stand alone. In a gradient a waveform has at most 4,096 columns.
-- There is no arc and no filled polygon. The
-  [#247 trial](research/issue-247-canvas-shapes/main.odin) has a ten-line helper for each.
+  to stand alone. A gradient on a line or curve cuts it in at least
+  eight, so it takes more vertices.
+- There is no filled polygon. The
+  [#247 trial](research/issue-247-canvas-shapes/main.odin) has a ten-line helper.
+- How this is drawn, checked and what it costs is in the
+  [quality record](research/canvas-rendering-quality.md).
 - Direct updates (`ui.geometry_update`) to a canvas are refused. Use
   `ui.geometry_surface` for data that changes without a description, such as a
   meter fed by an audio thread. Alicorn cannot tell when that data is stale.
 - Text and images are not drawn on a canvas yet. Overlay ordinary controls.
+
+<a id="canvas-targets"></a>**Targets** make parts of a drawing something to point at,
+press and reach by keyboard, without a control for each:
+
+```odin
+if c := ui.canvas(ctx, "map", grow=1); c.open {
+	state := ui.canvas_targets(&c, {label="Sounds", current=app.current, reach=12})
+	for event in ui.canvas_event_next(&c) {
+		#partial switch event.kind {
+		case .Press, .Current: if event.target != 0 { app.current = event.target }
+		case .Activate: play(app, event.target)
+		}
+	}
+	for sound in app.sounds {
+		ui.circle(&c, sound.at, 5, HOVER if sound.id == state.hovered else INK)
+		ui.canvas_target(&c, sound.id, sound.at, 5, sound.name)
+	}
+}
+```
+
+- Call `ui.canvas_targets` first, then read `ui.canvas_event_next` until there is
+  none, then draw. What an event changes is then in the same drawing.
+- `id` is your own number for a thing, not 0, and stays the same in whatever order you
+  describe it. Hover and a press go by it.
+- `ui.canvas_target` is a disc, `ui.canvas_target_area` a rectangle and
+  `ui.canvas_target_line` a line. Their places are under the transforms, insets and
+  clips that are open, like that of a drawing.
+- The nearest target within `reach` is meant. Where several lie under the pointer, it
+  is of discs the one with the nearest center, then the one of the highest `layer`,
+  then the last described. Target 0 is the ground between them.
+- A press keeps the pointer until it is let go. `.Drag` starts after 4 units and says
+  where the pointer is (`at`) and where it was pressed (`from`), in logical units from
+  the canvas's corner. Escape or a lost pointer is `.Cancel`: put back what you moved.
+- `current` is yours, like a selection. The arrow keys propose the nearest target in
+  that direction, Home and End the first and last, Page Up and Page Down the one before
+  and after, each as `.Current`; Return and Space are `.Activate`. The canvas is one
+  Tab stop. Draw something for `state.focused`.
+- Assistive technology gets a list with the label, the number of targets, and the
+  current one with eight on each side, by name and place. A target that is
+  `pointer_only` is left out for it and for the keyboard, so offer what it does in
+  another way.
+- `tooltips=true` shows the name of the target under the pointer.
+- A target can be a file to [drag out](#dragging-files-out). Its press then ends with
+  `.Cancel`, so do what a plain press does on `.Release` when `dragged` is false.
+- The canvas is described again when another target is pointed at, not for each
+  movement. With tens of thousands of targets, put the canvas in a `region` and draw
+  what the pointer changes on a second canvas over it, from `ui.canvas_hovered(ctx)`.
+  See [what it costs](research/issue-339-canvas-targets.md).
+
+<a id="canvas-area"></a>**An area** selects several targets at once (experimental). Say so
+with the targets, and take the event:
+
+```odin
+_ = ui.canvas_targets(&c, {label="Sounds", area={shape=.Outline, with_modifier=true}})
+for event in ui.canvas_event_next(&c) {
+	if event.kind == .Area && event.done {
+		inside := ui.canvas_area_targets(&c)
+		// event.operation is .Replace, .Add (Shift) or .Remove (Ctrl or Cmd)
+	}
+}
+```
+
+- A press on the ground that moves draws a `.Rectangle` or a free `.Outline`. Alicorn paints it
+  over the canvas in the focus colour, or `color`, and describes nothing for its movements. The
+  application gets one event when it is finished. Escape takes it back, and gives `.Cancel`.
+- `with_modifier` leaves a plain drag to the application, as for a ground that pans, and
+  lets an area begin on a target too. A press with a modifier that goes nowhere is a click:
+  its `.Press` and `.Release` come together.
+- `live` also gives an event, with `done` false, each time other targets are inside.
+- A target is inside when its middle is, by where it is seen. The pointer may leave the canvas,
+  but what cannot be seen is not selected. Targets for the pointer only are among them.
+- What is selected, how it looks, undo, and saying the count once in a
+  `ui.semantic_live_region` are the application's.
+- An area needs a pointer. Offer another way as well:
+  `ui.canvas_targets_within(ctx, canvas, id, distance)` is what lies within a distance
+  of a target, for a number that a person can type.
+- In `testui`, `drag_through(&h, points, modifiers)` makes the gesture. See
+  [what it costs](research/issue-345-canvas-area.md).
+
+<a id="canvas-parts"></a>**Parts** go from one place to another (experimental). Draw what
+belongs to one thing between a push and a pop, under your own number for it:
+
+```odin
+ui.canvas_part_push(&c, sound.id, sound.at)
+ui.circle(&c, sound.at, 5, color)
+ui.canvas_target(&c, sound.id, sound.at, 5, sound.name)
+ui.canvas_part_pop(&c)
+```
+
+- Always draw it where it belongs. When a later description has the part somewhere
+  else, Alicorn shows it going there from where it was seen. Nothing is described for
+  the frames between, and the drawing is uploaded once. A third place in the middle of
+  that goes on from where the part is, as fast as it is.
+- The pointer goes by what is seen: a press on a part on its way means that part.
+  The keyboard, assistive technology and the stale check go by where parts end.
+- A part that is new is at its place, and one that is no longer described is gone.
+  `moves=false` puts a part there without a way, as under a hand that pans or a wheel;
+  what it still had to go it keeps. Reduced Motion, `ui.motion_cut(ctx)` and another size
+  of the canvas put everything in its place at once.
+- `ui.canvas_part_between_push(&c, a, b)` lets a line, a gradient or a target line begin
+  with one part and end with another; 0 is the ground. Say where both are with
+  `ui.canvas_part` first. Such a canvas is built again for each frame of a
+  movement, so join a few things on a small canvas over the many, and call
+  `ui.canvas_parts_with(&c, below.node)` there. Its parts are then where the canvas below
+  shows them.
+- `ui.motion_with_part(ctx, node, canvas, part)` keeps an ordinary control, such as a
+  name, beside a part. `ui.canvas_part(..., with=mark)` starts a new name where its mark is.
+- Parts are moved, not scaled or faded. A clip pushed around one cuts it where it ends.
+  See the [#340 record](research/issue-340-canvas-motion.md).
 
 ### Ownership and lifetime by target
 
@@ -929,11 +1059,13 @@ event. The path is borrowed only for the callback; copy it before retaining it
 or passing it to asynchronous work. File-drop events are also copied when the
 host queues input for a secondary window.
 
-`Application_Services.file_drag` can start a native drag that offers one
-filesystem path to another application. `File_Drag_Service` is defined in
+`Application_Services.file_drag` can start a native drag that offers filesystem
+paths to another application; describe a source with
+[`ui.drag_file`](#dragging-files-out) and Alicorn calls it for you. `File_Drag_Service` is defined in
 `alicorn:runtime`; the Windows implementation in `alicorn:host/sdl3/file_drag`
 is shared by the reference SDL_GPU host and the hosted SDL3/WebGPU host, so the
 same `application_file_drag_start(service, path)` call works on both renderers.
+`application_file_drag_run(service, paths)` takes several and says how it ended.
 It uses OLE as a `CF_HDROP` file transfer. The drag operation runs synchronously
 inside the initiating UI-thread pointer callback and ends when the user drops or
 cancels it; while it runs, hosts defer nested retained presentation. Hosts
@@ -1218,6 +1350,7 @@ described.
 | `style_token_color` / `style_token_length` | Resolve a typed token against its registered theme ID. |
 | `Style_Extension_*_Role_ID` / `style_extension_*` | Resolve namespaced app/vendor roles during setup, then retain the typed token ID. |
 | `Button_Variant` / `Button_Recipe` | Select an explicit button recipe such as `.Toolbar`, `.Primary`, `.Quiet`, `.Tab`, or `.Danger`. |
+| `Button_Look` / `button_look` / `button_override` | An appearance a component or application owns, and its replacement in a theme. See [looks of your own](#looks-of-your-own). |
 | `Checkbox_Recipe` / `Slider_Recipe` | Theme independent control-part roles and their selected/hovered/pressed/disabled transforms. |
 
 `text_field` owns its pointer-selection gesture from primary down through
@@ -1636,25 +1769,67 @@ recipe for that intent, resolved against the active palette. Theme registration
 validates transform roles and blend amounts. `Button_State.quiet` remains as a
 compatibility spelling for `.Quiet`; new call sites should use `variant`.
 
-`.Custom_1` to `.Custom_8` are for looks of your own. Name them where you define
-their recipes, and every state is mixed as for the built-in ones:
+#### Looks of your own
+
+An appearance that belongs to your application or component is a `ui.Button_Look`: a
+name and a recipe. Declare it once at package scope and pass it to `ui.button`,
+`ui.button_begin` or `ui.icon_button`:
 
 ```odin
-ROW :: alicorn.Button_Variant.Custom_1
+PLAY := ui.button_look("app.transport.play", ui.Button_Recipe{
+	surface_visible=true, surface_role=.Accent, text_role=.Accent_Text,
+	hovered={surface_role=.Accent_Hover, surface_mix=1},
+	pressed={surface_role=.Accent_Pressed, surface_mix=1},
+	focus_role=.Focus, semantic_active_role=.Semantic_Focus,
+})
 
-row := &theme.button_recipes.recipes[int(ROW)]
-row^ = {defined=true, surface_visible=true, surface_role=.Editor_Background, text_role=.Text,
-	selected={surface_role=.Accent, surface_mix=0.14}, hovered={surface_role=.Text, surface_mix=0.11},
-	focus_role=.Focus, semantic_active_role=.Semantic_Focus}
+if ui.button(ctx, "Play", look=PLAY) { play(app) }
 ```
 
-One without a recipe looks like `.Default`. Prefer a variant to a second theme pushed
-around some buttons: a theme also changes whatever opens from inside it, such as a
-context menu. `Button_Recipe.outline` draws a line inside the edge, under the focus
-indicator, with its own role when selected or disabled. `alicorn.style_button_resolve`
-returns the colors of a look for content you draw yourself.
+Nothing is registered. `look` is the appearance and `style` is the layout. Every state
+is mixed as for the built-in variants, and increased contrast and reduced motion apply.
 
-`button_begin` also accepts `presentation=.Custom` for compound controls that
+- **The name needs a namespace,** as in `kit.palette.row`. Two packages can then use the
+  same last word. Use color roles in the recipe so that it follows every theme.
+- **Derive with procedures.** `ui.default_button_recipe(PLAY)`, or of a variant such as
+  `alicorn.Button_Variant.Toolbar`, returns a copy to change. A procedure called from a
+  package-scope declaration must be `"contextless"`; that is an Odin rule.
+- **A theme replaces the whole recipe,** and a look without an entry keeps its own:
+
+```odin
+theme.button_looks = []ui.Button_Look_Override{
+	ui.button_override(palette_parts.ROW, my_row_recipe),
+}
+```
+
+`style_theme_register` and `style_theme_replace` copy the entries. Until then the slice is
+yours: a procedure that returns the theme must not return a slice literal of its own. They reject two entries
+for one look and invalid recipes, and the theme before stays in force.
+
+A button reports a hard error, and draws, in these cases:
+
+| Case | Draws |
+| --- | --- |
+| A name without a namespace, an invalid recipe, or a material this Runtime lacks | `.Default` |
+| The same name declared with two recipes | The first |
+| Two names with one ID | The first; the second is `.Default` |
+| Both `look` and `variant` | The look |
+| More than `BUTTON_LOOK_LIMIT` (1024) looks, which means names are made up at run time | `.Default` for the rest |
+
+Prefer a look to a second theme pushed around some buttons: a theme also changes whatever
+opens from inside it, such as a context menu. `Button_Recipe.outline` draws a line inside
+the edge, under the focus indicator, with its own role when selected or disabled. The
+inspector and `testui` captures name the look and say whether the component or the theme
+supplied its recipe; `alicorn.node_button_look` returns the same.
+
+#### Buttons with content of your own
+
+`button_begin(presentation=.Surface)` paints the look (surface, outline, selected marker
+and focus indicator, in every state) and leaves the content to the children you describe.
+The label is only the accessible name, and the owner needs an explicit size. Use it for
+rows and cells. `palette_parts` and `tree_view` do.
+
+`presentation=.Custom` is for compound controls that
 need Button's hit testing, keyboard focus, disabled behavior, and accessibility
 identity while supplying every visible part themselves. In this mode Alicorn
 does not paint the Button recipe, label, selected marker, icon, or focus outline,
@@ -2817,7 +2992,7 @@ with [`.Repeating_Wake`](../testui/README.md#a-wake-that-repeats).
 hosts drive, with the clock, clipboard, file panel, window system and event queue
 replaced. `choose_menu`, `pending_dialog`, `accept_dialog`, `cancel_dialog`,
 `fail_dialog`, `request_close`, `closed`, `secondary_window`, `activate`,
-`deactivate`, `drop_file`, `wake_pending`, `clipboard_text` and
+`deactivate`, `drop_file`, `dragged_files`, `wake_pending`, `clipboard_text` and
 `set_clipboard_text` stand for the platform. Time moves only through
 `advance_time(&h, 530*time.Millisecond)`, and `scheduled_work(&h)` names what is
 waiting for it. See
@@ -3206,6 +3381,51 @@ operation. Run that operation, then update or dismiss the notice as
 appropriate. Posting, dismissing, and expiring notices invalidate presentation
 but never alter the application's ordinary layout tree.
 
+### Dragging files out
+
+`ui.drag_file` (experimental) makes the control, picture or panel just described one
+that files are dragged from, into Explorer or another application:
+
+```odin
+if ui.button(ctx, sample.name) { audition(app, sample) }
+if ui.drag_file(ctx, sample.path) == .Copied { remember_export(app, sample) }
+```
+
+- A press that moves about five units is a drag. It does not activate the control, and
+  one that moves less still does. No pointer callback is needed.
+- The answer is how a drag from here ended, once: `.Copied`, `.Refused` (let go where
+  nothing takes files), `.Cancelled` (Escape), `.Unavailable` (this host cannot) or
+  `.Failed` (a file is not there, or the platform would not begin). It is `.None`
+  otherwise. Some targets do not say that they took a file, so do not delete anything
+  because of an answer.
+- Whatever the answer, nothing stays pressed or captured. If the control went away
+  meanwhile, nobody is told.
+- Pass several paths to drag them together: `ui.drag_file(ctx, ..paths)`.
+- The files must exist when the press comes, because the platform takes the pointer at
+  once. Make a rendered file first and describe the source when it is there.
+- On a panel, a press on its headings, pictures and ground drags. The buttons and fields
+  in it keep their own press.
+- A node with `ui.drag_source` is dragged inside the window and not out of it. Give a
+  row that is reordered a separate grip for the files.
+- For what a [canvas](#canvas-targets) draws, call it right after `ui.canvas` with the
+  part under the pointer:
+  `ui.drag_file(ctx, path, target=hovered)`, where `hovered` is from
+  `ui.canvas_hovered(ctx)`. Other parts, and the ground, are dragged as before.
+- Windows targets get an ordinary path with backslashes, also for a canonical `\\?\` one,
+  which not every program opens.
+- The press that activates a window can start a drag on Windows and Linux. On macOS the
+  window has to be active first.
+- Only Windows has a native source today. `ui.can_drag_files(ctx)` says whether the host
+  can, so a tip does not promise what will not work.
+- A keyboard and a screen reader cannot drag. Offer a Copy command beside it.
+
+A drag runs the platform's own loop inside the pointer event: the application's window
+is not described again until it ends.
+
+In a test, `testui.dragged_files(&h)` is what was dragged out,
+`testui.set_file_drag_outcome(&h, .Refused)` says how it ends, and
+`testui.refuse_file_drags(&h)` is a host that cannot.
+
 ### Local drag and drop
 
 `drag_source(ui, drag_type, semantic_id)` and
@@ -3442,6 +3662,55 @@ system file drops or arbitrary MIME payloads.
   when it scrolls, and a list with no row in common with the last one is
   replaced whole. The [#142 record](research/issue-142-bounded-visual-exits.md)
   has the design and its limits.
+- <a id="follow"></a>`ui.motion_follow(ctx, node, source, from, to)` places a node
+  by a value that can be worked out from the time, such as the playhead of a sound,
+  on the application's own clock. `ui.Motion_Source` says where the value was, how
+  long ago (`age_ns`), its `rate` a second, and where it ends or `loops`. As the value goes from `from` to `to`, the node goes to
+  the right by its own width less `inset` on each side. Nothing is described or
+  drawn again for it:
+
+  ```odin
+  source := ui.Motion_Source{position=heard.seconds, age_ns=clock_now()-heard.at,
+      rate=1, playing=true, last=duration}
+  ui.motion_follow(ctx, playhead.node, source, view_start, view_start+view_length)
+  ```
+
+  Publish a new position when the old one no longer foretells the truth: at a
+  start, a pause or a seek, or when the clocks have drifted apart. A difference of
+  up to 50 ms is spread over 200 ms and a larger one shows at once. With
+  `playing=false` the node is at `position` in the same turn, so a playhead that is
+  dragged never lags. It goes on with Reduced Motion, because it is information. For text made from the same source use
+  `alicorn.motion_source_value(source)`, described as often as the text should
+  change. The [#145 record](research/issue-145-motion-qos.md) has the measurements.
+- <a id="meter"></a>A level meter is a followed value too: a peak that is held and
+  then falls is a place and a rate that has not begun yet. Put a bar as wide as the
+  meter to the left of it in a clipped box, and let it come in:
+
+  ```odin
+  now := i64(alicorn.runtime_monotonic_now_ns(ctx.runtime))
+  level := ui.Motion_Source{position=peak.db, age_ns=now-peak.heard_ns-HOLD_NS,
+      rate=-FALL_DB, playing=peak.db > FLOOR_DB, first=FLOOR_DB, last=peak.db}
+  alicorn.position_child(ctx, bar, alicorn.positioned(-METER_WIDTH, 0))
+  ui.motion_follow(ctx, bar, level, FLOOR_DB, 0)
+  ```
+
+  Look at every block, but keep and describe one only when it is louder than the bar
+  would be by then. No peak is lost at any frame rate, and nothing is scheduled once the
+  bar is at the floor. `testui/level_meter_test.odin` has all of it, and the
+  [#344 record](research/issue-344-level-meter.md) why there is no value of its own.
+- <a id="travel"></a>`ui.motion_travel(ctx, canvas, identity)` (experimental) shows
+  that what a canvas shows was somewhere else a moment ago. `identity` is your
+  number for it. When a canvas appears, or gets another number, in the description
+  in which the canvas that had this number leaves or gets another, it starts at the
+  place and size that one had and goes to its own. Nothing is moved from one parent
+  to another: the new node has its place, input, focus and accessibility from its
+  first description, and only its painting is on the way, above everything else so
+  that no pane cuts it off. Nothing travels while the other canvas stays, when
+  several had the number, when less than half of it was in view, when the viewport
+  changes, after `ui.motion_cut(ctx)`, or with Reduced Motion. At most 16 travel at once.
+  Only canvases can: text is not scaled. The SDL_GPU host moves the drawing but
+  shows it at its new size throughout. See the
+  [#328 record](research/issue-328-presentation-continuity.md).
 - `ui.motion_cut(ctx)` makes the description in progress a cut: it shows another
   document or tab in the same place, not a change of the one shown. Nothing
   enters, leaves or slides because of it, and running exits end.

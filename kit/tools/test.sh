@@ -49,6 +49,8 @@ command_palette
 tree_view
 palette_parts
 icon_picker
+number_field
+xy_pad
 '
 
 for package in $packages; do

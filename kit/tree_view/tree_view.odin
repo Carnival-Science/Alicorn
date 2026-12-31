@@ -15,6 +15,20 @@ Label_Color_Proc :: proc(data: rawptr, ctx: ^ui.UI, item: Item) -> alicorn.Color
 Row_Hook_Proc :: proc(data: rawptr, ctx: ^ui.UI, item: Item, semantic: alicorn.Semantic_ID)
 Label_Paint_Proc :: proc(data: rawptr, ctx: ^ui.UI, item: Item, label_node: alicorn.Node_ID)
 
+// ROW is how a tree row looks in every state. An application replaces it with
+// ui.button_override in its theme.
+ROW := ui.button_look("kit.tree_view.row", ui.Button_Recipe{
+	shape={kind=.Rounded_Rectangle, corner_radius=4},
+	// Clear at rest; the role is what a hover fades in from.
+	surface_role=.Accent_Hover, text_role=.Text,
+	selected={surface_role=.Selection, surface_mix=1},
+	hovered={surface_role=.Accent_Hover, surface_mix=0.22},
+	pressed={surface_role=.Accent_Pressed, surface_mix=0.58},
+	disabled={text_role=.Muted_Text, text_mix=1},
+	selected_indicator_role=.Text, focus_role=.Focus, semantic_active_role=.Semantic_Focus,
+	focus_indicator_mode=.Keyboard_Only,
+})
+
 State :: struct {
 	model:              model.State,
 	tree_node:          alicorn.Node_ID,
@@ -42,6 +56,9 @@ Options :: struct {
 	label_paint_proc:   Label_Paint_Proc,
 	callback_data:      rawptr,
 	hide_disclosure:    bool,
+	// hide_row_surface leaves the background, selection and focus ring of a row
+	// to row_hook_proc.
+	hide_row_surface:   bool,
 	selection_enabled:  bool,
 	select_on_focus:    bool,
 	context_menu_enabled: bool,
@@ -236,8 +253,8 @@ row_build :: proc(ctx: ^ui.UI, state: ^State, item: Item, index: int, options: O
 		state=alicorn.Button_State{selected=selected || focused, disabled=item.disabled},
 		text_style=alicorn.Text_Style{overflow=.Ellipsis},
 		content_style=alicorn.button_content_style(horizontal=.Start, vertical=.Center, padding_x=6, padding_y=2),
-		variant=.Quiet,
-		presentation=.Custom,
+		look=ROW,
+		presentation=.Custom if options.hide_row_surface else .Surface,
 	)
 	if button == 0 { return {} }
 	states := alicorn.Semantic_States{}

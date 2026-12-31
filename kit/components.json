@@ -1507,6 +1507,154 @@
         "collectionRequired": false,
         "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
       }
+    },
+    {
+      "id": "number-field",
+      "name": "Number Field",
+      "package": "alicorn:kit/number_field",
+      "kind": "component",
+      "status": "stable",
+      "purpose": "A number that is dragged, stepped or typed, with fine and coarse steps, units, and one event for each step to undo.",
+      "page": "/components/number-field/",
+      "source": [
+        "number_field/number_field.odin",
+        "number_field/parse.odin"
+      ],
+      "tests": [
+        "number_field/number_field_test.odin"
+      ],
+      "example": "examples/number_field/main.odin",
+      "dependencies": [
+        "alicorn:runtime",
+        "alicorn:ui"
+      ],
+      "ownedState": "State (a drag under way, or the text being typed)",
+      "applicationOwns": [
+        "the value",
+        "its unit, range and meaning",
+        "the undo history"
+      ],
+      "parts": [
+        "begin/end (behaviour, with the caller's own drawing)",
+        "number_field (stock appearance)",
+        "the text entry, while it is open"
+      ],
+      "keyboard": [
+        "Arrows step; Shift ten times finer, Ctrl ten times coarser",
+        "Page Up/Page Down take a coarse step",
+        "Home/End go to the limits",
+        "Return, Space or a double press open it for typing; Return takes the entry",
+        "Escape takes back a drag or an entry"
+      ],
+      "accessibility": [
+        "Slider role with numeric range and value text",
+        "Increment, Decrement, Set Value and Press actions",
+        "an entry that is not understood stays open as Invalid"
+      ],
+      "api": [
+        "Options",
+        "Unit",
+        "State",
+        "Event",
+        "Event_Kind",
+        "Field",
+        "begin",
+        "end",
+        "number_field",
+        "destroy",
+        "parse",
+        "parse_explanation",
+        "format_value",
+        "step_of",
+        "modified_step",
+        "settle"
+      ],
+      "limits": [
+        "The pointer is not hidden or wrapped at the edge of the screen during a drag",
+        "A typed sum has numbers, units, + - * / and parentheses, no variables",
+        "Headless tests do not prove a physical screen-reader session"
+      ],
+      "copy": {
+        "sources": [
+          "number_field/number_field.odin",
+          "number_field/parse.odin"
+        ],
+        "importRewrites": {},
+        "collectionRequired": false,
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
+      }
+    },
+    {
+      "id": "xy-pad",
+      "name": "XY Pad",
+      "package": "alicorn:kit/xy_pad",
+      "kind": "component",
+      "status": "stable",
+      "purpose": "Two values set together by one point on a plane, each of them also a number of its own.",
+      "page": "/components/xy-pad/",
+      "source": [
+        "xy_pad/xy_pad.odin"
+      ],
+      "tests": [
+        "xy_pad/xy_pad_test.odin"
+      ],
+      "example": "examples/xy_pad/main.odin",
+      "dependencies": [
+        "alicorn:kit/number_field",
+        "alicorn:runtime",
+        "alicorn:ui"
+      ],
+      "ownedState": "State (the gesture under way and the two number fields)",
+      "applicationOwns": [
+        "both values",
+        "the meaning, range and names of the axes",
+        "what follows from a change"
+      ],
+      "parts": [
+        "plane_begin/plane_end (behaviour, with the caller's own drawing)",
+        "axis_field (one value as a number)",
+        "xy_pad (stock appearance)"
+      ],
+      "keyboard": [
+        "All four arrows move the point; Shift finer, Ctrl coarser",
+        "Home or a double press goes to the resting place",
+        "Escape takes back a drag",
+        "Tab goes on to a number field for each axis"
+      ],
+      "accessibility": [
+        "the plane is a named Group whose description says both values",
+        "each axis is a Slider with its own range, value and actions"
+      ],
+      "api": [
+        "Axis",
+        "State",
+        "Event",
+        "Event_Kind",
+        "Plane",
+        "plane_begin",
+        "plane_end",
+        "axis_field",
+        "xy_pad",
+        "describe",
+        "place",
+        "destroy"
+      ],
+      "limits": [
+        "No standard role has two values, so assistive technology changes them one at a time in the fields",
+        "Headless tests do not prove a physical screen-reader session"
+      ],
+      "copy": {
+        "sources": [
+          "xy_pad/xy_pad.odin",
+          "number_field/number_field.odin",
+          "number_field/parse.odin"
+        ],
+        "importRewrites": {
+          "alicorn:kit/number_field": "../number_field"
+        },
+        "collectionRequired": false,
+        "note": "Copy the complete declared source closure and apply the import rewrites. The copied source uses the application-local packages and needs only the alicorn collection."
+      }
     }
   ],
   "supportingPackages": [

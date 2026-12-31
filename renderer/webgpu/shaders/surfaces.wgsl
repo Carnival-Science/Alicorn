@@ -13,6 +13,7 @@ struct Vertex_Input {
 	@location(2) uv: vec2<f32>,
 	@location(3) scale_origin: vec4<f32>,
 	@location(4) opacity: f32,
+	@location(5) shifted: vec2<f32>,
 };
 struct Vertex_Output {
 	@builtin(position) position: vec4<f32>,
@@ -21,8 +22,18 @@ struct Vertex_Output {
 };
 
 @vertex fn vs_main(input: Vertex_Input) -> Vertex_Output {
+	return place(input, vec2<f32>(0.0, 0.0));
+}
+
+// A part of a drawing on its way: how far it had to go and how fast it went, each times
+// what is left of it now.
+@vertex fn vs_shifting(input: Vertex_Input, @location(6) shift: vec4<f32>) -> Vertex_Output {
+	return place(input, shift.xy * input.shifted.x + shift.zw * input.shifted.y);
+}
+
+fn place(input: Vertex_Input, away: vec2<f32>) -> Vertex_Output {
 	var output: Vertex_Output;
-	let physical = input.position.xy * input.scale_origin.xy + input.scale_origin.zw - view.origin_px;
+	let physical = (input.position.xy + away) * input.scale_origin.xy + input.scale_origin.zw - view.origin_px;
 	let top_left_ndc = physical / view.physical_size * 2.0 - vec2<f32>(1.0, 1.0);
 	output.position = vec4<f32>(top_left_ndc.x, -top_left_ndc.y, input.position.z, 1.0);
 	output.color = input.color;

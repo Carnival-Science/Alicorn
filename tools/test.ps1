@@ -110,6 +110,13 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # Issue #191/#192 research fixture: userland dependency ledger, no runtime API.
 & $Odin test tests\fixtures\observed_regions "-collection:alicorn=$RepoRoot" -out:out\observed_regions_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# Issue #347: Kit, independent components and an application with looks of their own.
+& $Odin test tests\fixtures\button_looks "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) -out:out\button_looks_tests.exe
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# What ui.canvas draws, measured against exact coverage. Optimized, or the
+# reference it computes takes minutes.
+& $Odin test tests\fixtures\canvas_quality "-collection:alicorn=$RepoRoot" -o:speed @($AccessKit.CompilerArguments) -out:out\canvas_quality_tests.exe
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test ui "-collection:alicorn=$RepoRoot" "-define:ALICORN_VERIFY_SKIPPED_FRAMES=true" "-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments) -out:out\alicorn_ui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 foreach ($Example in @('02_form', '18_composable_select_parts', '20_responsive_overlays', '22_state_and_reuse', '23_equalizer')) {

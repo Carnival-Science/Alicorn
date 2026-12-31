@@ -210,7 +210,7 @@ presentation_content_hash :: proc(rt: ^Runtime) -> u64 {
 			h = hash_mix(h, u64(view.width) if ok else 2)
 		case Geometry_Paint:
 			view, ok := gpu_surface_payload_resolve(rt, payload.geometry)
-			payload_text := fmt.aprint(view.revision, ok, allocator=context.allocator)
+			payload_text := fmt.aprint(view.revision, view.shifted, ok, allocator=context.allocator)
 			h = hash_mix(h, hash_string(payload_text))
 			delete(payload_text)
 		case Surface_Paint:

@@ -132,9 +132,19 @@ if !opened {
 `owner`, and `visible`. Any ordinary Alicorn layout is allowed between
 `item_begin` and `item_end`. The parts own identity, navigation, focus,
 semantics, and activation; omitting a visual part changes only the visual tree.
-`row_surface` also supplies theme-local hover and pressed washes for enabled
-rows. The selected row keeps its persistent `Selection` fill, and disabled
-rows receive no interaction wash.
+
+The row's background is the look `palette_parts.ROW` (`kit.palette.row`): the
+`Selection` fill, and hover and pressed tints on enabled rows. Replace it in your
+theme:
+
+```odin
+row := ui.default_button_recipe(palette_parts.ROW)
+row.shape.corner_radius = 0
+theme.button_looks = []ui.Button_Look_Override{ui.button_override(palette_parts.ROW, row)}
+```
+
+`row_surface` lays out the default content over it. Pass `presentation=.Custom` to
+`item_begin` for a row that draws its own background.
 
 ### Groups
 
@@ -146,7 +156,7 @@ result-complete lists. Groups are single-level.
 
 ## Semantics
 
-Each realized row is a `button_begin(presentation=.Custom)` owner with a
+Each realized row is a `button_begin(presentation=.Surface)` owner with a
 `List_Box_Option` semantic record. The scroll region owns the `List_Box`
 collection with a logical count, realized range, and selected/current identity.
 Rows expose `Selected`, `Current`, `Disabled`, and `Select`/`Focus` actions.

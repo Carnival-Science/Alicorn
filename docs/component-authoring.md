@@ -84,7 +84,9 @@ template](#documentation-template-for-component-pages) encodes this list.
    allow per-instance overrides without forking the component. Selection must
    remain apparent without relying on color alone. Motion uses `ui.motion`,
    retargets from the current presentation, honors reduced motion, and settles
-   to idle. The [custom segmented
+   to idle. If the component is a Button or a row of them, declare its appearance as
+   a [`ui.Button_Look`](reference.md#looks-of-your-own) instead of mixing hover, press,
+   selection and focus by hand; an application's theme can replace it. The [custom segmented
    control](../examples/12_custom_segmented_control/README.md) and the
    [Mode Rail](../examples/11_third_party_component/README.md) are the
    references.

@@ -43,6 +43,8 @@ export default defineConfig({
             { slug: 'components/data-grid' },
             { slug: 'components/dialog' },
             { slug: 'components/scroll-area' },
+            { slug: 'components/number-field' },
+            { slug: 'components/xy-pad' },
           ],
         },
         { label: 'Reference', items: [{ slug: 'authoring/layout-cookbook' }, { slug: 'manifest' }, { slug: 'compatibility' }] },

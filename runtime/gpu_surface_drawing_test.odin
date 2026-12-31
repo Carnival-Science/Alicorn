@@ -1,12 +1,13 @@
 #+build !js
 package alicorn
 
+import "core:math"
 import "core:slice"
 import "core:strings"
 import "core:testing"
 
 @(private="file")
-Mutation :: enum { None, Bar_Height, Peak, Color, Clip, Transform, Order, Added_Command, Hidden, Plain_Surface, Waveform_Style, Gradient, Gradient_Outside, Glow }
+Mutation :: enum { None, Bar_Height, Peak, Color, Clip, Transform, Order, Added_Command, Hidden, Plain_Surface, Waveform_Style, Gradient, Gradient_Outside, Glow, Corner, Arc }
 
 @(private="file")
 Scene :: struct {
@@ -68,6 +69,8 @@ draw_scene :: proc(s: ^Scene, ctx: ^UI) {
 	}
 	gpu_surface_drawing_transform_pop(ctx)
 	gpu_surface_drawing_clip_pop(ctx)
+	gpu_surface_drawing_polyline(ctx, {{0.8, 0.1}, {0.9, m == .Corner ? 0.6 : 0.5}, {0.8, 0.9}}, 1, WHITE)
+	gpu_surface_drawing_arc(ctx, {0.8, 0.5}, 9, 0, m == .Arc ? 2.1 : 2, WHITE, 1)
 	if m == .Added_Command { gpu_surface_drawing_line(ctx, {0, 0}, {1, 1}, 1, WHITE) }
 	gpu_surface_drawing_end(ctx)
 }
@@ -95,7 +98,7 @@ check_scene :: proc(rt: ^Runtime, s: ^Scene) -> Stale_Description_Report {
 @(test)
 test_drawing_stale_check_finds_every_kind_of_change :: proc(t: ^testing.T) {
 	for region in ([2]bool{false, true}) {
-		for mutation in ([?]Mutation{.Bar_Height, .Peak, .Color, .Clip, .Transform, .Order, .Added_Command, .Waveform_Style, .Gradient, .Gradient_Outside, .Glow}) {
+		for mutation in ([?]Mutation{.Bar_Height, .Peak, .Color, .Clip, .Transform, .Order, .Added_Command, .Waveform_Style, .Gradient, .Gradient_Outside, .Glow, .Corner, .Arc}) {
 			rt := new_runtime(Rect{0, 0, 200, 100})
 			defer destroy_runtime(&rt)
 			s := Scene{region=region}
@@ -140,6 +143,36 @@ test_drawing_stale_report_names_the_command :: proc(t: ^testing.T) {
 	testing.expect(t, strings.contains(text, "canvas") && strings.contains(text, "(0.5, 0.2)") && strings.contains(text, "(0.5, 0.9)"), text)
 }
 
+@(private="file")
+has_corner :: proc(rt: ^Runtime, id: Node_ID, x, y: f32) -> bool {
+	for v in rt.gpu_surface_drawings[id].vertices { if abs(v.position.x-x) < 0.01 && abs(v.position.y-y) < 0.01 { return true } }
+	return false
+}
+
+// extent is the rectangle around all that a canvas draws.
+@(private="file")
+extent :: proc(rt: ^Runtime, id: Node_ID) -> Rect {
+	low, high := [2]f32{1e9, 1e9}, [2]f32{-1e9, -1e9}
+	for v in rt.gpu_surface_drawings[id].vertices {
+		low = {min(low.x, v.position.x), min(low.y, v.position.y)}
+		high = {max(high.x, v.position.x), max(high.y, v.position.y)}
+	}
+	return {low.x, low.y, high.x-low.x, high.y-low.y}
+}
+
+// weight is how much the triangles cover, less where they fade. Dots, whose
+// coverage is in a texture, are left out.
+@(private="file")
+weight :: proc(vertices: []GPU_Surface_Drawing_Vertex) -> (sum: f32) {
+	for i := 0; i < len(vertices); i += 3 {
+		a, b, c := vertices[i], vertices[i+1], vertices[i+2]
+		if a.uv != {0.5, 0.5} { continue }
+		p, q := b.position-a.position, c.position-a.position
+		sum += abs(p.x*q.y-q.x*p.y)/2*(a.color.a+b.color.a+c.color.a)/3
+	}
+	return
+}
+
 @(test)
 test_drawing_unchanged_description_builds_nothing :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 200, 100})
@@ -166,8 +199,7 @@ test_drawing_resizes_in_the_same_frame_without_another_description :: proc(t: ^t
 	settle(&rt, &s)
 	testing.expect_value(t, rt.nodes[s.node].bounds.w, 400)
 	// The marked line sits in the middle of whatever width was laid out.
-	segments := rt.nodes[s.node].surface_segments
-	testing.expect_value(t, segments[len(segments)-1].start.x, 200)
+	testing.expect(t, has_corner(&rt, s.node, 199, 0) && has_corner(&rt, s.node, 201, 0), "the line is not in the middle")
 	testing.expectf(t, s.builds-builds <= 1, "resize described %d times", s.builds-builds)
 }
 
@@ -188,8 +220,7 @@ test_drawing_removed_hidden_and_retyped :: proc(t: ^testing.T) {
 	s.mutation = .Bar_Height
 	invalidate_root(&rt, "show")
 	settle(&rt, &s)
-	segments := rt.nodes[s.node].surface_segments
-	testing.expect_value(t, segments[len(segments)-1].end.y, 45)
+	testing.expect(t, has_corner(&rt, s.node, 99, 45), "the line has its old length")
 	// A plain surface under the same key keeps nothing of the drawing.
 	s.mutation = .Plain_Surface
 	invalidate_root(&rt, "retype")
@@ -239,20 +270,15 @@ test_drawing_clip_cuts_every_primitive :: proc(t: ^testing.T) {
 		gpu_surface_drawing_line(ctx, {0, 0.1}, {1, 0.1}, 2, WHITE)  // outside
 		gpu_surface_drawing_clip_pop(ctx)
 	})
-	node, drawing := rt.nodes[id], rt.gpu_surface_drawings[id]
-	testing.expect_value(t, len(node.surface_segments), 0)
-	testing.expect_value(t, len(node.surface_circles), 1)
-	testing.expect_value(t, node.surface_rectangles[0].bounds, Rect{25, 25, 25, 25})
-	testing.expect(t, len(drawing.triangles) > 4)
-	area: f32
-	for triangle in drawing.triangles {
-		p := triangle.points
-		area += abs((p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[2].x-p[0].x)*(p[1].y-p[0].y))/2
-		for q in p { testing.expect(t, q.x >= 24.999 && q.x <= 75.001 && q.y >= 24.999 && q.y <= 75.001, "drew outside its clip") }
+	for v in rt.gpu_surface_drawings[id].vertices {
+		p := v.position
+		testing.expect(t, p.x >= 24.999 && p.x <= 75.001 && p.y >= 24.999 && p.y <= 75.001, "drew outside its clip")
 	}
-	// A 6-wide diagonal through a 50 square loses a corner at each end; half a
-	// 16-sided circle of radius 10 is 153.
-	testing.expectf(t, abs(area-(6*70.7107-18+153.07)) < 0.5, "clipped area is %v", area)
+	// A 6-wide diagonal through a 50 square loses a corner at each end. Half of a
+	// circle of radius 10, and a quarter of the square.
+	want := f32(6*70.7107-18+157.08+625)
+	area := weight(rt.gpu_surface_drawings[id].vertices[:])
+	testing.expectf(t, abs(area-want) < 2, "clipped area is %v and not %v", area, want)
 }
 
 @(test)
@@ -263,13 +289,13 @@ test_drawing_overflow_and_invalid_values :: proc(t: ^testing.T) {
 		zero: f32
 		gpu_surface_drawing_line(ctx, {zero/zero, 0}, {1, 1}, 1, WHITE)
 		for i in 0..<GPU_SURFACE_DRAWING_MAX_VERTICES/6+50 {
-			gpu_surface_drawing_line(ctx, {0, 0}, {1, f32(i)/2000}, 1, WHITE)
+			gpu_surface_drawing_rect(ctx, {0, 0, 1, f32(i%1999+1)/2000}, WHITE)
 		}
 	})
-	testing.expect_value(t, len(rt.nodes[id].surface_segments), GPU_SURFACE_DRAWING_MAX_VERTICES/6)
+	testing.expect_value(t, len(rt.gpu_surface_drawings[id].vertices), GPU_SURFACE_DRAWING_MAX_VERTICES/6*6)
 	testing.expect_value(t, rt.stats.surface_geometry_overflow_rejections, 1)
-	for part in ([]string{"canvas \"one\"", "gpu_surface_drawing_test.odin:", "needs 65832 vertices", "can hold 65536",
-		"Dropped primitives: 50, starting in command 10922: line"}) {
+	for part in ([]string{"canvas \"one\"", "gpu_surface_drawing_test.odin:", "needs 262440 vertices", "can hold 262144",
+		"Dropped primitives: 50, starting in command 43690: rectangle"}) {
 		testing.expect(t, rt.hard_error && strings.contains(rt.diagnostic, part), rt.diagnostic)
 	}
 }
@@ -320,9 +346,9 @@ test_drawing_past_the_direct_budget_is_whole :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 200, 200})
 	defer destroy_runtime(&rt)
 	id := one_canvas(&rt, proc(ctx: ^UI) {
-		for i in 0..<1000 { gpu_surface_drawing_circle(ctx, {f32(i)/1000, 0.5}, 2, WHITE) }
+		for i in 0..<10_000 { gpu_surface_drawing_circle(ctx, {f32(i)/10_000, 0.5}, 2, WHITE) }
 	})
-	testing.expect_value(t, len(rt.nodes[id].surface_circles), 1000)
+	testing.expect_value(t, len(rt.gpu_surface_drawings[id].vertices), 10_000*6)
 	testing.expect(t, !rt.hard_error, rt.diagnostic)
 }
 
@@ -365,11 +391,11 @@ test_drawing_inset_keeps_its_margin_at_every_size :: proc(t: ^testing.T) {
 		return
 	}
 	id := describe(&rt)
-	testing.expect_value(t, rt.nodes[id].surface_rectangles[0].bounds, Rect{100, 4, 92, 42})
+	testing.expect_value(t, extent(&rt, id), Rect{100, 4, 92, 42})
 	runtime_set_viewport(&rt, Rect{0, 0, 400, 100})
 	invalidate_root(&rt, "resized")
 	_ = describe(&rt)
-	testing.expect_value(t, rt.nodes[id].surface_rectangles[0].bounds, Rect{200, 4, 192, 42})
+	testing.expect_value(t, extent(&rt, id), Rect{200, 4, 192, 42})
 	testing.expect(t, !rt.hard_error, rt.diagnostic)
 }
 
@@ -391,8 +417,8 @@ describe_wave :: proc(rt: ^Runtime, w: Wave) -> ^Node {
 	return rt.nodes[id]
 }
 
-// At every width and display scale there is a column for each physical pixel,
-// each begins where the last ended, and a single loud sample is in one of them.
+// At every width and display scale a silent sound is one even line without a gap,
+// and a single loud sample in it fills one column to its full height.
 @(test)
 test_waveform_fills_every_physical_pixel :: proc(t: ^testing.T) {
 	rt := new_runtime(Rect{0, 0, 4000, 200})
@@ -403,36 +429,15 @@ test_waveform_fills_every_physical_pixel :: proc(t: ^testing.T) {
 	for width in ([?]f32{360, 1280, 1920, 3840}) {
 		for scale in ([?]f32{1, 1.25, 1.5, 2}) {
 			node := describe_wave(&rt, {peaks, 0, 1, width, scale, .Continuous})
-			testing.expectf(t, len(node.surface_rectangles) == int(width*scale+0.01), "%v at %v: %d columns", width, scale, len(node.surface_rectangles))
-			loud := 0
-			for column, i in node.surface_rectangles {
-				if i > 0 {
-					last := node.surface_rectangles[i-1].bounds
-					testing.expectf(t, abs(column.bounds.x-last.x-last.w) < 0.001, "%v at %v: a gap before column %d", width, scale, i)
-				}
-				if column.bounds.y < 0.01 && column.bounds.h > 99.9 { loud += 1 }
-			}
-			testing.expectf(t, loud == 1, "%v at %v: %d loud columns", width, scale, loud)
+			line := math.floor(scale+0.5)
+			want := (width*scale-1)*line+100*scale
+			got := weight(rt.gpu_surface_drawings[node.id].vertices[:])*scale*scale
+			testing.expectf(t, abs(got-want) < 0.5, "%v at %v: covers %v pixels and not %v", width, scale, got, want)
+			across := extent(&rt, node.id)
+			testing.expect(t, across.x == 0 && abs(across.w-width) < 0.01)
 			testing.expect(t, !rt.hard_error, rt.diagnostic)
 		}
 	}
-}
-
-@(test)
-test_waveform_columns_meet_where_the_signal_jumps :: proc(t: ^testing.T) {
-	rt := new_runtime(Rect{0, 0, 400, 200})
-	defer destroy_runtime(&rt)
-	peaks := make([][2]i16, 4000)
-	defer delete(peaks)
-	for &p, i in peaks { p = {8000, 9000} if (i/40)%2 == 0 else {-9000, -8000} }
-	node := describe_wave(&rt, {peaks, 0, 1, 200, 1, .Continuous})
-	for i in 1..<len(node.surface_rectangles) {
-		a, b := node.surface_rectangles[i-1].bounds, node.surface_rectangles[i].bounds
-		testing.expectf(t, a.y <= b.y+b.h+0.01 && b.y <= a.y+a.h+0.01, "columns %d and %d are apart: %v %v", i-1, i, a, b)
-	}
-	// Positive and negative are kept apart: this one never goes below the middle.
-	first := node.surface_rectangles[0].bounds
-	testing.expect(t, first.y+first.h < 50, "the first column is above the middle")
 }
 
 @(test)
@@ -442,24 +447,61 @@ test_waveform_joins_samples_but_not_an_envelope :: proc(t: ^testing.T) {
 	samples: [8][2]i16
 	for &s, i in samples { v := i16(i*4000-16000); s = {v, v} }
 	node := describe_wave(&rt, {samples[:], 0, 1, 320, 1, .Continuous})
-	testing.expect_value(t, len(node.surface_rectangles), 0)
-	if testing.expect_value(t, len(node.surface_segments), 7) {
-		testing.expect(t, abs(node.surface_segments[0].start.x-20) < 0.01, "a sample is in the middle of its share")
-	}
+	// One straight stroke, from the middle of the first share to that of the last.
+	line := rt.gpu_surface_drawings[node.id].vertices[:]
+	long := math.sqrt(f32(280*280)+math.pow(f32(28000)/32767*50, 2))
+	testing.expectf(t, abs(weight(line)-long) < 1, "it covers %v and not %v", weight(line), long)
+	testing.expect(t, abs(extent(&rt, node.id).x-19.5) < 0.6, "a sample is in the middle of its share")
 	// Part of the way through, the line runs on to both edges.
 	node = describe_wave(&rt, {samples[:], 0.25, 0.5, 320, 1, .Continuous})
-	from, to := f32(1000), f32(-1000)
-	for s in node.surface_segments { from, to = min(from, s.start.x), max(to, s.end.x) }
-	for triangle in rt.gpu_surface_drawings[node.id].triangles { for p in triangle.points { from, to = min(from, p.x), max(to, p.x) } }
-	testing.expectf(t, abs(from) < 0.01 && abs(to-320) < 0.01, "it runs from %v to %v", from, to)
+	across := extent(&rt, node.id)
+	testing.expectf(t, abs(across.x) < 0.01 && abs(across.x+across.w-321) < 1.01, "it runs from %v to %v", across.x, across.x+across.w)
 
 	samples[3] = {-20000, 20000}
 	node = describe_wave(&rt, {samples[:], 0, 1, 320, 1, .Continuous})
-	testing.expect_value(t, len(node.surface_segments), 0)
-	testing.expect_value(t, len(node.surface_rectangles), 320)
+	across = extent(&rt, node.id)
+	testing.expect(t, across.x == 0 && across.w == 320, "an envelope fills its width")
 
 	node = describe_wave(&rt, {samples[:], 0, 1, 320, 1, .Bars})
-	testing.expect_value(t, len(node.surface_segments), 8)
+	testing.expect_value(t, len(rt.gpu_surface_drawings[node.id].vertices), 7*6) // one of them is silent
+}
+
+// Bars are all alike: whole pixels, the same width, and the same gap.
+@(test)
+test_waveform_bars_are_even :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 400, 200})
+	defer destroy_runtime(&rt)
+	peaks: [40][2]i16
+	for &p, i in peaks { p = {i16(-i*800), i16(i*800)} }
+	for scale in ([?]f32{1, 1.25, 1.5, 1.75, 2, 3}) {
+		for width in ([?]f32{60, 100, 130, 317}) {
+			node := describe_wave(&rt, {peaks[:], 0, 1, width, scale, .Bars})
+			bars := rt.gpu_surface_drawings[node.id].vertices[:]
+			pitch: f32
+			for i := 0; i < len(bars); i += 6 {
+				left, right := bars[i].position.x*scale, bars[i+1].position.x*scale
+				testing.expectf(t, abs(left-math.round(left)) < 0.01 && abs(right-left-max(1, math.floor(scale+0.5))) < 0.01, "%v at %v: a bar from %v to %v", width, scale, left, right)
+				if i == 0 { continue }
+				step := left-bars[i-6].position.x*scale
+				if pitch == 0 { pitch = step }
+				testing.expectf(t, abs(step-pitch) < 0.01, "%v at %v: steps of %v and %v", width, scale, pitch, step)
+			}
+			testing.expectf(t, width*scale-bars[len(bars)-5].position.x*scale < 2*pitch, "%v at %v: room left over", width, scale)
+		}
+	}
+}
+
+// Silence between two sounds is empty, and the least sound is not.
+@(test)
+test_waveform_bars_leave_silence_empty :: proc(t: ^testing.T) {
+	rt := new_runtime(Rect{0, 0, 400, 200})
+	defer destroy_runtime(&rt)
+	peaks: [30][2]i16
+	for &p, i in peaks { if i < 10 { p = {-9000, 9000} } else if i >= 20 { p = {-1, 0} } }
+	node := describe_wave(&rt, {peaks[:], 0, 1, 90, 1, .Bars})
+	bars := rt.gpu_surface_drawings[node.id].vertices[:]
+	testing.expectf(t, len(bars) == 20*6, "%v bars", len(bars)/6)
+	for v in bars { testing.expectf(t, v.position.x <= 31 || v.position.x >= 59, "a bar at %v", v.position.x) }
 }
 
 // Moving a window to a denser display changes nothing but the scale.
@@ -469,10 +511,11 @@ test_waveform_follows_the_display_scale :: proc(t: ^testing.T) {
 	defer destroy_runtime(&rt)
 	peaks := make([][2]i16, 4000)
 	defer delete(peaks)
-	testing.expect_value(t, len(describe_wave(&rt, {peaks, 0, 1, 200, 1, .Continuous}).surface_rectangles), 200)
-	node := describe_wave(&rt, {peaks, 0, 1, 200, 2, .Continuous})
-	testing.expect_value(t, len(node.surface_rectangles), 400)
+	node := describe_wave(&rt, {peaks, 0, 1, 200, 1, .Continuous})
 	before := node.surface_payload_revision
+	node = describe_wave(&rt, {peaks, 0, 1, 200, 2, .Continuous})
+	testing.expect(t, node.surface_payload_revision > before)
+	before = node.surface_payload_revision
 	testing.expect_value(t, describe_wave(&rt, {peaks, 0, 1, 200, 2, .Continuous}).surface_payload_revision, before)
 }
 
@@ -520,28 +563,32 @@ test_gradient_shades_by_position_and_keeps_the_area :: proc(t: ^testing.T) {
 		gpu_surface_drawing_gradient_pop(ctx)
 		gpu_surface_drawing_rect(ctx, {0, 0, 0.1, 0.1}, WHITE)
 	})
-	node, drawing := rt.nodes[id], rt.gpu_surface_drawings[id]
+	vertices := rt.gpu_surface_drawings[id].vertices[:]
 	// Only what was drawn after the pop is flat.
-	testing.expect_value(t, len(node.surface_rectangles), 1)
-	testing.expect_value(t, len(node.surface_segments)+len(node.surface_circles), 0)
-	area: f32
-	for triangle in drawing.triangles {
-		p := triangle.points
-		area += abs((p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[2].x-p[0].x)*(p[1].y-p[0].y))/2
-		for q, i in p {
-			at := clamp((q.y-20)/60, 0, 1)*2
-			want := color_mix(RED, WHITE, at) if at <= 1 else color_mix(WHITE, BLUE, at-1)
-			got := triangle.colors[i]
-			testing.expectf(t, abs(got.r-want.r) < 0.001 && abs(got.g-want.g) < 0.001 && abs(got.b-want.b) < 0.001 && abs(got.a-want.a) < 0.001,
-				"at %v the color is %v and not %v", q, got, want)
-		}
+	flat := vertices[len(vertices)-6:]
+	for v in flat { testing.expect_value(t, v.color, WHITE) }
+	shaded := make([]GPU_Surface_Drawing_Vertex, len(vertices)-6, context.temp_allocator)
+	for v, i in vertices[:len(vertices)-6] {
+		at := clamp((v.position.y-20)/60, 0, 1)*2
+		want := color_mix(RED, WHITE, at) if at <= 1 else color_mix(WHITE, BLUE, at-1)
+		got := v.color
+		testing.expectf(t, abs(got.r-want.r) < 0.001 && abs(got.g-want.g) < 0.001 && abs(got.b-want.b) < 0.001 &&
+			(got.a == 0 || abs(got.a-want.a) < 0.001), "at %v the color is %v and not %v", v.position, got, want)
+		shaded[i] = v
+		shaded[i].color.a /= want.a
 	}
-	circle := f32(GPU_SURFACE_CIRCLE_SEGMENTS)*0.5*1600*0.38268343 // a regular 16-gon
-	testing.expectf(t, abs(area-(5000+400+circle)) < 1, "shaded area is %v", area)
+	// What reaches the end of the canvas goes a pixel past it.
+	want := f32(50*101+4*101+math.PI*1600)
+	testing.expectf(t, abs(weight(shaded)-want) < 3, "shaded area is %v and not %v", weight(shaded), want)
 }
 
 @(test)
 test_gradient_and_glow_give_way_to_accessibility :: proc(t: ^testing.T) {
+	shaded :: proc(rt: ^Runtime, id: Node_ID) -> bool {
+		vertices := rt.gpu_surface_drawings[id].vertices[:]
+		for v in vertices { if v.color != vertices[0].color { return true } }
+		return false
+	}
 	Case :: struct { preferences: Accessibility_Appearance_Preferences, solid, faded, glow: bool }
 	for c in ([?]Case{
 		{{}, true, true, true},
@@ -556,16 +603,15 @@ test_gradient_and_glow_give_way_to_accessibility :: proc(t: ^testing.T) {
 			gpu_surface_drawing_rect(ctx, {0, 0, 1, 1}, WHITE)
 			gpu_surface_drawing_gradient_pop(ctx)
 		})
-		testing.expect_value(t, len(rt.gpu_surface_drawings[solid].triangles) > 0, c.solid)
-		testing.expect_value(t, len(rt.nodes[solid].surface_rectangles) == 1, !c.solid)
+		testing.expect_value(t, shaded(&rt, solid), c.solid)
 		faded := one_canvas(&rt, proc(ctx: ^UI) {
 			gpu_surface_drawing_gradient_push(ctx, {0, 0}, {1, 0}, {WHITE, {1, 1, 1, 0}})
 			gpu_surface_drawing_rect(ctx, {0, 0, 1, 1}, WHITE)
 			gpu_surface_drawing_gradient_pop(ctx)
 		})
-		testing.expect_value(t, len(rt.gpu_surface_drawings[faded].triangles) > 0, c.faded)
+		testing.expect_value(t, shaded(&rt, faded), c.faded)
 		glow := one_canvas(&rt, proc(ctx: ^UI) { gpu_surface_drawing_glow(ctx, {0.5, 0.5}, 30, WHITE) })
-		testing.expect_value(t, len(rt.gpu_surface_drawings[glow].triangles) > 0, c.glow)
+		testing.expect_value(t, len(rt.gpu_surface_drawings[glow].vertices) > 0, c.glow)
 	}
 }
 
@@ -578,16 +624,14 @@ test_glow_is_cut_by_clips_and_canvas :: proc(t: ^testing.T) {
 		gpu_surface_drawing_glow(ctx, {0.5, 0}, 40, WHITE)
 		gpu_surface_drawing_clip_pop(ctx)
 	})
-	drawing := rt.gpu_surface_drawings[id]
 	area: f32
-	for triangle in drawing.triangles {
-		p := triangle.points
-		area += abs((p[1].x-p[0].x)*(p[2].y-p[0].y)-(p[2].x-p[0].x)*(p[1].y-p[0].y))/2
-		for q, i in p {
-			testing.expect(t, q.x <= 50.001 && q.y >= -0.001)
-			testing.expect(t, triangle.colors[i].a >= 0 && triangle.colors[i].a <= 1)
-		}
+	vertices := rt.gpu_surface_drawings[id].vertices[:]
+	for &v in vertices {
+		testing.expect(t, v.position.x <= 50.001 && v.position.y >= -0.001)
+		testing.expect(t, v.color.a >= 0 && v.color.a <= 1)
+		v.color.a = 1
 	}
+	area = weight(vertices)
 	quarter := f32(8*0.5*1600*0.19509032) // of a regular 32-gon
 	testing.expectf(t, abs(area-quarter) < 0.5, "glow area is %v and not %v", area, quarter)
 }
@@ -604,10 +648,10 @@ test_gradient_misuse_is_reported_and_draws_flat :: proc(t: ^testing.T) {
 		gpu_surface_drawing_gradient_push(ctx, {0.5, 0.5}, {0.5, 0.5}, {WHITE, WHITE})
 		gpu_surface_drawing_rect(ctx, {0, 0, 1, 1}, WHITE)
 	})
-	testing.expect_value(t, len(rt.nodes[id].surface_rectangles), 2)
+	testing.expect_value(t, len(rt.gpu_surface_drawings[id].vertices), 12)
 	testing.expect(t, strings.contains(rt.diagnostic, "gradient"))
 	settled := one_canvas(&rt, proc(ctx: ^UI) { gpu_surface_drawing_rect(ctx, {0, 0, 1, 1}, WHITE) })
-	testing.expect_value(t, len(rt.nodes[settled].surface_rectangles), 1)
+	testing.expect_value(t, len(rt.gpu_surface_drawings[settled].vertices), 6)
 }
 
 // The longest waveform fits its budget in a gradient that cuts each column.
@@ -623,7 +667,7 @@ test_waveform_in_a_gradient_fits_at_every_width :: proc(t: ^testing.T) {
 			gpu_surface_drawing_gradient_push(&ctx, {0, 0}, {0, 1}, {WHITE, {0.5, 0.5, 0.5, 1}, WHITE})
 			gpu_surface_drawing_gradient_push(&ctx, {0, 0}, {0.02, 0}, {{1, 1, 1, 0}, WHITE})
 			peaks := make([][2]i16, 20_000, context.temp_allocator)
-			for &p in peaks { p = {-20_000, 20_000} }
+			for &p, i in peaks { p = {i16(-20_000-(i*37)%900), i16(20_000+(i*53)%900)} }
 			gpu_surface_drawing_waveform(&ctx, peaks, 0, 1, WHITE, 1, .Continuous)
 			gpu_surface_drawing_gradient_pop(&ctx)
 			gpu_surface_drawing_gradient_pop(&ctx)
@@ -631,12 +675,13 @@ test_waveform_in_a_gradient_fits_at_every_width :: proc(t: ^testing.T) {
 		}
 		container_end(&ctx)
 		end_frame(&ctx)
-		drawing := rt.gpu_surface_drawings[id]
-		testing.expectf(t, len(drawing.triangles) >= 4*min(int(width), 4096), "%v wide: %d triangles", width, len(drawing.triangles))
 		testing.expectf(t, len(rt.diagnostic) == 0, "%v wide: %s", width, rt.diagnostic)
 		// The edge fades in from nothing, and the middle is darker than the tips.
-		testing.expect(t, drawing.triangles[0].colors[0].a < 0.01)
-		last := drawing.triangles[len(drawing.triangles)-1]
-		testing.expect(t, last.colors[0].r < last.colors[2].r)
+		middle, tip := f32(1), f32(0)
+		for v in rt.gpu_surface_drawings[id].vertices {
+			if v.position.x == 0 { testing.expect(t, v.color.a < 0.01) }
+			if v.position.x > width/2 { middle, tip = min(middle, v.color.r), max(tip, v.color.r) }
+		}
+		testing.expect(t, middle < 0.52 && tip > 0.7)
 	}
 }

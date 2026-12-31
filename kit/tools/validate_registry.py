@@ -12,7 +12,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 
-EXPECTED_COMPONENT_COUNT = 14
+EXPECTED_COMPONENT_COUNT = 16
 PACKAGE_PREFIX = "alicorn:kit/"
 IMPORT_RE = re.compile(
     r'^\s*import\s+(?:(?:[A-Za-z_][A-Za-z0-9_]*)\s+)?"([^"]+)"'
@@ -241,6 +241,14 @@ def audit_registry(repo_root: Path) -> tuple[dict[str, Any] | None, list[str]]:
             continue
         entry_id = entry.get("id", "<unknown>")
         package = entry.get("package")
+        # The website's build needs a page and a picture for each component.
+        slug = str(entry.get("page", "")).strip("/")
+        for needed in (
+            f"kit/website/src/content/docs/{slug}.mdx",
+            f"kit/docs/research/authoring-reliability/references/{entry_id}.svg",
+        ):
+            if not (repo_root / needed).is_file():
+                errors.append(f"{entry_id}: the website needs {needed}")
         recipe = entry.get("copy")
         if not isinstance(recipe, dict):
             errors.append(f"{entry_id}: every component needs a copy recipe")

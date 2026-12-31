@@ -84,7 +84,9 @@ question.
 | --- | --- |
 | [#137 response math](issue-137-analytic-residual-motion.md) and [#138 ownership](issue-138-motion-ownership.md) | GO. The current motion contract. |
 | [#143 layout continuity](issue-143-layout-continuity.md) | GO for direct children that move; those that also resize can opt in. |
-| [#145 priority and clocks](issue-145-motion-qos.md) | NO-GO for both. |
+| [#145 priority and clocks](issue-145-motion-qos.md) | NO-GO for both. GO for a value that follows the application's clock, `ui.motion_follow`. |
+| [#328 presentation continuity](issue-328-presentation-continuity.md) | GO, experimental, for canvases: `ui.motion_travel`. NO-GO for moving live nodes between parents. |
+| [#173 and #221 precise and two-axis input](issue-173-221-precise-and-two-axis-input.md) | GO, as AliKit components. |
 | [#142 visual exits](issue-142-bounded-visual-exits.md) | GO. The exit takes over what retirement would free. Punks is the consumer. |
 
 ## Rendering and hosts
@@ -95,6 +97,12 @@ question.
 | [#169 mesh locality](issue-169-native-mesh-locality.md) | GO. Text meshes survive unrelated selection changes. |
 | [#162 host-owned presentation](issue-162-host-owned-presentation.md) | GO. WebGPU follows the same contract. |
 | [#164 canvas](issue-164-gpu-canvas.md) | Closed. Described drawing works in Punks and an equalizer with no redraw code; `ui.canvas` is experimental. The original NO-GO for an app-owned GPU callback remains valid. |
+| [#344 level meter](issue-344-level-meter.md) | NO-GO on a new value: `ui.motion_follow` shows a held peak that falls, and loses none at any rate. |
+| [#345 canvas area](issue-345-canvas-area.md) | GO, experimental. A rectangle or outline selects targets with nothing described until it is finished. Punks is the consumer. |
+| [#340 canvas motion](issue-340-canvas-motion.md) | GO, experimental. Parts of a canvas go to new places on the graphics card: one upload for a change of 5,000 marks. Punks is the consumer. |
+| [#339 canvas targets](issue-339-canvas-targets.md) | GO, experimental. Hit testing, dragging, keys and accessibility for what a canvas draws; 100,000 targets in one node. Punks and the equalizer are the consumers. |
+| [#343 file drag sources](issue-343-file-drag-sources.md) | GO, experimental. A row, panel or canvas part is described as a file to drag out; Windows only. Punks is the consumer. |
+| [Canvas drawing quality](canvas-rendering-quality.md) | Shipped. Smooth edges and even thickness are the only behavior of `ui.canvas`; no shader or multisampling was needed. |
 | [#196 host loop integration](issue-196-host-loop-integration.md) | GO. Became the [hosted runtime](../hosted-runtime.md). |
 | [#205 multiple surfaces](issue-205-multisurface-presentation.md) | GO. |
 | [AccessKit scroll position and paging](accesskit-scroll-upstream.md) | Propose the Windows Scroll pattern upstream. No Alicorn workaround. |
@@ -102,6 +110,7 @@ question.
 | [#201 point markers](issue-201-dense-retained-markers.md) | GO on D3D12, Vulkan and Metal, with GPU time on D3D12 and Metal. |
 | [#292 wgpu memory hints](issue-292-wgpu-memory-hints.md) | Adopt with conditions. Saves about 180 MiB; nothing shipped yet. |
 | [#292 wgpu-native distribution](issue-292-wgpu-distribution-2026-12-29.md) | GO for the hybrid: official release preferred when it contains #650 (and #619 when adopted), hash-pinned Alicorn overlay while it does not. Windows prototype built, checksummed, license-complete and regression-validated; CI covers Windows/Linux/macOS. NO-GO for a permanent default fork. |
+| [#347 button looks that components own](issue-347-button-looks.md) | GO. Named looks with the owner's recipe and theme overrides replace eight numbered variants. |
 | [#337 repeated device losses](issue-337-device-loss.md) | GO for releasing every handle after a loss. Hold #337 for a wgpu-native release with [#650](https://github.com/gfx-rs/wgpu-native/pull/650); the shipped library aborts at the first real loss. |
 
 The WebGPU decisions are in the

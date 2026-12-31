@@ -467,8 +467,9 @@ button_ex :: proc(ui: ^UI, label: string, source := Source_Site{}, key := "", ex
 // button_begin/button_end preserve the normal Button interaction contract
 // while allowing callers to describe retained visual children under that
 // semantic control. The children use ordinary Alicorn layout and hit testing.
-// Button_Presentation.Custom leaves all paint and intrinsic text measurement
-// to those children while retaining the Button label as its accessible name.
+// Button_Presentation.Surface keeps the recipe's surface under those children.
+// Button_Presentation.Custom leaves all paint to them. Both leave measurement to
+// the children and retain the Button label as its accessible name.
 button_begin :: proc(
 	ui: ^UI,
 	label: string,
@@ -482,10 +483,13 @@ button_begin :: proc(
 	focusable := true,
 	presentation := Button_Presentation.Default,
 	pointer_hit_shape := Pointer_Hit_Shape.Bounds,
+	look := Button_Look{},
 ) -> (id: Node_ID, activated: bool) {
 	if ui == nil || ui.runtime == nil || !ui.runtime.frame_open { return }
 	resolved_variant := style_button_variant_resolve(ui.runtime, variant)
 	if state.quiet && variant == .Default { resolved_variant = .Quiet }
+	look_index := button_look_use(ui.runtime, look, variant, .Default)
+	if look.recipe.defined { resolved_variant = .Default }
 	state_bits: u64 = 0
 	if state.selected { state_bits |= 1 }
 	if state.disabled { state_bits |= 2 }
@@ -503,6 +507,7 @@ button_begin :: proc(
 		text_style=text_style,
 		button_content=content_style,
 		button_variant=resolved_variant,
+		button_look=look_index,
 		button_presentation=presentation,
 	)
 	if id == 0 { return }
@@ -771,14 +776,16 @@ slider_f32 :: proc(
 	return result
 }
 
-button_simple :: proc(ui: ^UI, label: string, key: UI_Key = UI_Unkeyed{}, style := DEFAULT_STYLE, state := Button_State{}, loc := #caller_location, text_style := DEFAULT_BUTTON_TEXT_STYLE, content_style := DEFAULT_BUTTON_CONTENT_STYLE, variant := Button_Variant.Default) -> bool {
+button_simple :: proc(ui: ^UI, label: string, key: UI_Key = UI_Unkeyed{}, style := DEFAULT_STYLE, state := Button_State{}, loc := #caller_location, text_style := DEFAULT_BUTTON_TEXT_STYLE, content_style := DEFAULT_BUTTON_CONTENT_STYLE, variant := Button_Variant.Default, look := Button_Look{}) -> bool {
 	resolved_source := resolve_source(Source_Site{}, "button", loc)
 	paint_state: u64 = 0
 	if state.selected { paint_state |= 1 }
 	if state.disabled { paint_state |= 2 }
 	resolved_variant := style_button_variant_resolve(ui.runtime, variant)
 	if state.quiet && variant == .Default { resolved_variant = .Quiet }
-	id := emit_key(ui, .Button, resolved_source, label=label, key=key, style=style, state_bits=paint_state, selected=state.selected, disabled=state.disabled, focusable=!state.disabled, text_style=text_style, button_content=content_style, button_variant=resolved_variant)
+	look_index := button_look_use(ui.runtime, look, variant, .Default)
+	if look.recipe.defined { resolved_variant = .Default }
+	id := emit_key(ui, .Button, resolved_source, label=label, key=key, style=style, state_bits=paint_state, selected=state.selected, disabled=state.disabled, focusable=!state.disabled, text_style=text_style, button_content=content_style, button_variant=resolved_variant, button_look=look_index)
 	if id == 0 || state.disabled { return false }
 	return consume_activation(ui.runtime, id)
 }
@@ -793,8 +800,8 @@ text_field_simple :: proc(ui: ^UI, value: string, key: UI_Key = UI_Unkeyed{}, st
 	return id
 }
 
-button :: proc(ui: ^UI, label: string, key: UI_Key = UI_Unkeyed{}, style := DEFAULT_STYLE, state := Button_State{}, loc := #caller_location, text_style := DEFAULT_BUTTON_TEXT_STYLE, content_style := DEFAULT_BUTTON_CONTENT_STYLE, variant := Button_Variant.Default) -> bool {
-	return button_simple(ui, label, key, style, state, loc, text_style, content_style, variant)
+button :: proc(ui: ^UI, label: string, key: UI_Key = UI_Unkeyed{}, style := DEFAULT_STYLE, state := Button_State{}, loc := #caller_location, text_style := DEFAULT_BUTTON_TEXT_STYLE, content_style := DEFAULT_BUTTON_CONTENT_STYLE, variant := Button_Variant.Default, look := Button_Look{}) -> bool {
+	return button_simple(ui, label, key, style, state, loc, text_style, content_style, variant, look)
 }
 
 // icon_button is a square, font-independent button. Its accessible name is
@@ -811,6 +818,7 @@ icon_button :: proc(
 	disabled := false,
 	selected := false,
 	loc := #caller_location,
+	look := Button_Look{},
 ) -> (node: Node_ID, clicked: bool) {
 	if ui == nil || ui.runtime == nil || !ui.runtime.frame_open { return }
 	if len(accessible_label) == 0 || !icon_id_is_valid(icon_id) {
@@ -819,6 +827,8 @@ icon_button :: proc(
 	}
 	rt := ui.runtime
 	resolved_variant := style_button_variant_resolve(rt, variant)
+	look_index := button_look_use(rt, look, variant, .Quiet)
+	if look.recipe.defined { resolved_variant = .Default }
 	button_layout := style
 	button_layout.direction = .Row
 	button_layout.align = .Center
@@ -840,6 +850,7 @@ icon_button :: proc(
 		focusable=!disabled,
 		button_content=button_content_style(.Center, .Center, padding_x=6, padding_y=3),
 		button_variant=resolved_variant,
+		button_look=look_index,
 	)
 	if node == 0 { return }
 	for index := len(rt.pending)-1; index >= 0; index -= 1 {

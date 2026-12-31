@@ -1405,7 +1405,9 @@ alicorn.button_end(&ui)
 if activated { app.selected_commit = commit.id }
 ```
 
-`button_begin` / `button_end` preserve Button focus and activation. With
+`button_begin` / `button_end` preserve Button focus and activation. Use
+`presentation=.Surface` with a [look](reference.md#looks-of-your-own) when only the
+content is yours: Alicorn then paints the background, selection and focus. With
 `presentation=.Custom`, the label remains the accessible name but Alicorn omits
 all Button-owned paint and label measurement. The component supplies its own
 visible focus cue; visual parts tagged `.Owner_Focus_Visible` track keyboard
@@ -1477,14 +1479,20 @@ level_meter :: proc(ctx: ^ui.UI, levels: []f32, color: ui.Color) {
 ```
 
 Positions run from 0 to 1 across the canvas, y downward; thickness is in logical
-units. Three habits keep it simple:
+units. Say what the shape is and leave how it is drawn to Alicorn: lines, circles,
+`ui.ring` and `ui.arc` are smooth at every size and display scale, and level or upright
+lines are sharp. Do not build a circle from lines or round positions yourself.
+
+Three habits keep it simple:
 
 - Use `ui.canvas_waveform` for audio, at any file length. It picks what the width can
   show.
 - Put what moves on its own canvas over what does not, in one `grid` cell. A playhead
-  then leaves a large waveform alone.
-- Pair the canvas with the control that owns the interaction, such as a slider. A
-  canvas takes no input and says nothing to a screen reader.
+  then leaves a large waveform alone, and a selection leaves the points under it.
+- Say what can be pointed at with `ui.canvas_target`, where you draw it. Alicorn finds
+  what is under the pointer and handles drags, arrow keys and screen readers. A canvas
+  without [targets](reference.md#canvas-targets) takes no input and says nothing, so
+  pair it with the control that owns the interaction, such as a slider.
 
 Use `ui.geometry_surface` when data changes without a description, such as a meter fed
 by an audio thread. `ui.canvas` is experimental; see its
@@ -1683,6 +1691,11 @@ Attach delayed help to a just-described control with `tooltip(&ui, text)`. The
 native host waits for the hover deadline; the popup remains pointer-transparent
 and does not change focus. See the
 [tooltip reference](reference.md#tooltips) for dismissal and placement behavior.
+
+Let a file be dragged from the control that stands for it with
+`ui.drag_file(ctx, path)`, in the same place as a tooltip. Dragging needs a pointer, so
+put a Copy command beside it, in the row's menu or as a shortcut. See
+[dragging files out](reference.md#dragging-files-out).
 
 For a single-level context menu, handle secondary-click (or the host's
 Shift+F10 `Application_Key.Context_Menu`) in the application and open it with

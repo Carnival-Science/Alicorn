@@ -73,10 +73,10 @@ hosted_services_test_services :: proc(data: rawptr, services: Hosted_Host_Servic
 	app.file_drag_ok = application_file_drag_start(services.file_drag, "C:/alicorn/drag.txt")
 }
 
-hosted_services_test_file_drag_start :: proc(data: rawptr, path: string) -> bool {
+hosted_services_test_file_drag_start :: proc(data: rawptr, paths: []string) -> File_Drag_Outcome {
 	app := cast(^Hosted_Services_Test_App)data
-	app.drag_path = path
-	return path == "C:/alicorn/drag.txt"
+	app.drag_path = paths[0]
+	return .Copied if app.drag_path == "C:/alicorn/drag.txt" else .Failed
 }
 
 hosted_services_test_scheduled :: proc(data: rawptr, _rt: ^Runtime, class: Scheduled_Wake_Class) {

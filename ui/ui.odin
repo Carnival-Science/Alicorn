@@ -39,6 +39,12 @@ Style_Theme_ID :: alicorn.Style_Theme_ID
 Button_State :: alicorn.Button_State
 Button_Content_Style :: alicorn.Button_Content_Style
 Button_Variant :: alicorn.Button_Variant
+Button_Recipe :: alicorn.Button_Recipe
+Button_Look :: alicorn.Button_Look
+Button_Look_Override :: alicorn.Button_Look_Override
+button_look :: alicorn.button_look
+button_override :: alicorn.button_override
+default_button_recipe :: alicorn.default_button_recipe
 Style_Color_Role :: alicorn.Style_Color_Role
 Style_Extension_Color_Role_ID :: alicorn.Style_Extension_Color_Role_ID
 Icon_ID :: alicorn.Icon_ID
@@ -192,6 +198,29 @@ motion_presence :: proc(ctx: ^UI, node: Node_ID, offset: [2]f32 = {}, loc := #ca
 motion_cut :: proc(ctx: ^UI, container: Node_ID = 0, loc := #caller_location) -> Motion_Runtime_Status {
 	if ctx == nil || ctx.runtime == nil { return .Invalid_Runtime }
 	return alicorn.motion_cut_declare(ctx.runtime, container, loc=loc)
+}
+
+Motion_Source :: alicorn.Motion_Source
+
+// motion_follow places a node by a value that goes on by itself, such as where a
+// sound is that plays. Say where it was, how long ago and how fast it goes, and
+// Alicorn shows it in each frame with no further description. The node moves to the
+// right by its own width, less inset on each side, as the source goes from `from` to
+// `to`. Declare it each time the node is described. See Motion_Source.
+motion_follow :: proc(ctx: ^UI, node: Node_ID, source: Motion_Source, from, to: f64, inset: f32 = 0, loc := #caller_location) -> Motion_Runtime_Status {
+	if ctx == nil || ctx.runtime == nil { return .Invalid_Runtime }
+	return alicorn.motion_follow_declare(ctx.runtime, node, source, from, to, inset, loc=loc)
+}
+
+// motion_travel shows that what a canvas shows was somewhere else a moment ago: it
+// starts at the place and size it had there, and goes to its own.
+// identity is the application's number for what is shown. Declare it for both, each
+// time they are described. Input, focus and accessibility are at the new place from
+// the start. Nothing travels with reduced motion, while the other one stays, or when
+// it could not be seen.
+motion_travel :: proc(ctx: ^UI, canvas: Node_ID, identity: u64, loc := #caller_location) -> Motion_Runtime_Status {
+	if ctx == nil || ctx.runtime == nil { return .Invalid_Runtime }
+	return alicorn.motion_travel_declare(ctx.runtime, canvas, identity, loc=loc)
 }
 
 // motion_owner_release cancels an owner's motion and releases its sparse
@@ -981,8 +1010,9 @@ icon_button :: proc(
 	disabled: bool = false,
 	selected: bool = false,
 	loc := #caller_location,
+	look: alicorn.Button_Look = {},
 ) -> bool {
-	_, clicked := alicorn.icon_button(ui, accessible_label, id, key=key, style=style, variant=variant, disabled=disabled, selected=selected, loc=loc)
+	_, clicked := alicorn.icon_button(ui, accessible_label, id, key=key, style=style, variant=variant, disabled=disabled, selected=selected, loc=loc, look=look)
 	return clicked
 }
 
@@ -999,10 +1029,11 @@ button :: proc(
 	width: f32 = -1,
 	height: f32 = -1,
 	grow: f32 = -1,
+	look: alicorn.Button_Look = {},
 ) -> bool {
 	effective_style := control_style(style, width, height, grow)
 	return alicorn.button(ui, label, key=key, style=effective_style, state=state, loc=loc,
-		text_style=text_style, content_style=content_style, variant=variant)
+		text_style=text_style, content_style=content_style, variant=variant, look=look)
 }
 
 @(private)

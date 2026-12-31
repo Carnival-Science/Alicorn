@@ -727,7 +727,7 @@ inspect :: proc(rt: ^Runtime) -> string {
 			inspector_text_run_line(&sb, node)
 		}
 		if node.kind == .Button {
-			recipe := style_button_recipe(rt, node.style_environment, node.button_variant)
+			recipe := style_button_recipe(rt, node.style_environment, node.button_variant, node.button_look)
 			button_state := style_button_visual_state_resolve(rt, node)
 			fmt.sbprintf(&sb, "  button/tab state: presentation=%v selected=%t hovered=%t pressed=%t disabled=%t focused=%t keyboard-focus-visible=%t\n",
 				node.button_presentation, button_state.selected, button_state.hovered, button_state.pressed, button_state.disabled,
@@ -740,8 +740,11 @@ inspect :: proc(rt: ^Runtime) -> string {
 				fmt.sbprintf(&sb, "  button identity: label=%q\n", node.label)
 			}
 			if node.text_run_valid { inspector_text_run_line(&sb, node) }
+			if look, overridden, has_look := node_button_look(rt, node.id); has_look {
+				fmt.sbprintf(&sb, "  button look: name=%s source=%s\n", look, "theme override" if overridden else "component default")
+			}
 			fmt.sbprintf(&sb, "  button recipe: variant=%s recipe=button.%s base=(%v,%v) surface=(%.3f,%.3f,%.3f,%.3f) text=(%.3f,%.3f,%.3f,%.3f) indicator=%v/%v\n",
-				button_variant_name(node.button_variant), button_variant_name(node.button_variant), recipe.surface_role, recipe.text_role,
+				"look" if node.button_look != 0 else button_variant_name(node.button_variant), button_recipe_name(rt, node.button_variant, node.button_look), recipe.surface_role, recipe.text_role,
 				resolved.surface.r, resolved.surface.g, resolved.surface.b, resolved.surface.a,
 				resolved.text.r, resolved.text.g, resolved.text.b, resolved.text.a,
 				resolved.selected_indicator, recipe.selected_indicator_role)
@@ -778,7 +781,7 @@ inspect :: proc(rt: ^Runtime) -> string {
 			provenance := computed_style.provenance
 			provenance_variant := Button_Variant(provenance.variant)
 			provenance_state := style_button_state_from_bits(provenance.state_bits)
-			fmt.sbprintf(&sb, "  token provenance: button.%s", button_variant_name(provenance_variant))
+			fmt.sbprintf(&sb, "  token provenance: button.%s", button_recipe_name(rt, provenance_variant, provenance.look))
 			style_inspector_token_role(&sb, rt, provenance.theme, "surface", "base", recipe.surface_role, provenance.accent)
 			style_inspector_token_role(&sb, rt, provenance.theme, "text", "base", recipe.text_role, provenance.accent)
 			style_inspector_token_role(&sb, rt, provenance.theme, "focus", "base", recipe.focus_role, provenance.accent)

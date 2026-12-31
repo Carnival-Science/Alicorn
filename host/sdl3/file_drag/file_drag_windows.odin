@@ -8,7 +8,7 @@ package sdl3_file_drag
 // (native/sdl_gpu) delegates its Application_Services.file_drag here, and the
 // hosted SDL3/WebGPU host publishes the same service through
 // Hosted_Host_Services.file_drag. The implementation is a minimal OLE
-// IDataObject/IDropSource pair carrying one CF_HDROP path, exactly the shape
+// IDataObject/IDropSource pair carrying the paths as one CF_HDROP, exactly the shape
 // Windows shell targets understand.
 //
 // DoDragDrop is modal and re-enters the owning thread's Windows message loop.
@@ -39,7 +39,7 @@ Win32_File_Drag_Object :: struct {
 	references:  u32,
 	data_object: Win32_File_Drag_Interface,
 	drop_source: Win32_File_Drag_Interface,
-	path_wide:   []u16,
+	path_wide:   []u16, // the paths, with a zero between two
 }
 
 Win32_Format_Etc :: struct {
@@ -383,16 +383,19 @@ WIN32_I_DROP_SOURCE_VTABLE: Win32_IDropSource_VTable = {
 }
 
 // windows_file_drag_object_create builds one reference-counted IDataObject +
-// IDropSource pair for `path`. It is shared by the modal entry point and by the
+// IDropSource pair for `paths`. It is shared by the modal entry point and by the
 // mock-consumer fixture, so the OLE contract is tested without entering
 // DoDragDrop.
-windows_file_drag_object_create :: proc(path: string) -> (^Win32_File_Drag_Object, bool) {
-	wide := win.utf8_to_utf16(path, context.allocator)
-	if len(wide) == 0 || strings.contains_rune(path, 0) {
-		delete(wide, context.allocator)
-		return nil, false
-	}
+windows_file_drag_object_create :: proc(paths: []string) -> (^Win32_File_Drag_Object, bool) {
+	for path in paths { if len(path) == 0 || strings.contains_rune(path, 0) { return nil, false } }
+	plain := make([]string, len(paths), context.allocator)
+	defer { for path in plain { delete(path, context.allocator) }; delete(plain, context.allocator) }
+	for path, i in paths { plain[i] = windows_file_drag_plain_path(path) }
+	joined := strings.join(plain, "\x00", context.allocator)
+	defer delete(joined, context.allocator)
+	wide := win.utf8_to_utf16(joined, context.allocator)
 	defer delete(wide, context.allocator)
+	if len(wide) == 0 { return nil, false }
 	object := cast(^Win32_File_Drag_Object)(win.CoTaskMemAlloc(win.SIZE_T(size_of(Win32_File_Drag_Object))))
 	if object == nil { return nil, false }
 	path_wide := cast([^]u16)(win.CoTaskMemAlloc(win.SIZE_T((len(wide)+1)*size_of(u16))))
@@ -408,17 +411,52 @@ windows_file_drag_object_create :: proc(path: string) -> (^Win32_File_Drag_Objec
 	return object, true
 }
 
-windows_file_drag_start :: proc(_data: rawptr, path: string) -> bool {
-	if len(path) == 0 || strings.contains_rune(path, 0) { return false }
-	if i32(OleInitialize(nil)) < 0 { return false }
+// windows_file_drag_plain_path is the path as people write it. Windows takes either
+// slash, and the \\?\ form that canonical paths have, but not every
+// target does. That form stays where it is needed: for long paths and volumes.
+@(private)
+windows_file_drag_plain_path :: proc(path: string, allocator := context.allocator) -> string {
+	if !strings.has_prefix(path, `\\?\`) {
+		plain, copied := strings.replace_all(path, "/", `\`, allocator)
+		return plain if copied else strings.clone(plain, allocator)
+	}
+	rest := path[4:]
+	if len(rest) >= win.MAX_PATH { return strings.clone(path, allocator) }
+	if strings.has_prefix(rest, `UNC\`) { return strings.concatenate({`\\`, rest[4:]}, allocator) }
+	if len(rest) >= 3 && rest[1] == ':' && rest[2] == '\\' { return strings.clone(rest, allocator) }
+	return strings.clone(path, allocator)
+}
+
+windows_file_drag_start :: proc(_data: rawptr, paths: []string) -> alicorn.File_Drag_Outcome {
+	// A target is given a name, not the file, so a missing one would seem to drop.
+	for path in paths { if !windows_file_exists(path) { return .Failed } }
+	if i32(OleInitialize(nil)) < 0 { return .Failed }
 	defer OleUninitialize()
-	object, created := windows_file_drag_object_create(path)
-	if !created { return false }
+	object, created := windows_file_drag_object_create(paths)
+	if !created { return .Failed }
 	defer _ = win32_file_drag_release(rawptr(&object.data_object))
 
 	active = true
 	defer active = false
 	effect: win.DWORD
 	status := DoDragDrop(rawptr(&object.data_object), rawptr(&object.drop_source), WIN32_DROPEFFECT_COPY, &effect)
-	return status == WIN32_DRAGDROP_S_DROP || status == WIN32_DRAGDROP_S_CANCEL
+	return windows_file_drag_outcome(status, effect)
+}
+
+// OLE reports a release over something that takes no files as a drop without an effect.
+@(private)
+windows_file_drag_outcome :: proc(status: win.HRESULT, effect: win.DWORD) -> alicorn.File_Drag_Outcome {
+	switch status {
+	case WIN32_DRAGDROP_S_DROP:   return .Copied if effect != 0 else .Refused
+	case WIN32_DRAGDROP_S_CANCEL: return .Cancelled
+	}
+	return .Failed
+}
+
+@(private="file")
+windows_file_exists :: proc(path: string) -> bool {
+	if len(path) == 0 || strings.contains_rune(path, 0) { return false }
+	wide := win.utf8_to_wstring(path, context.allocator)
+	defer free(rawptr(wide), context.allocator)
+	return win.GetFileAttributesW(wide) != win.INVALID_FILE_ATTRIBUTES
 }

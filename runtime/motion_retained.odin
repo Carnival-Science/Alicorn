@@ -852,7 +852,8 @@ motion_reveal_subtree_is_noninteractive :: proc(rt: ^Runtime, owner: Node_ID) ->
 		node, found := rt.nodes[id]
 		if !found || node == nil || !node.active { return false }
 		if node.focusable || node.text_input_target || node.surface_interaction != .Inert ||
-			node.drag_source_type != Drag_Type(0) || node.drop_target_type != Drag_Type(0) {
+			node.drag_source_type != Drag_Type(0) || node.drop_target_type != Drag_Type(0) ||
+			node.id in rt.file_drag_sources {
 			return false
 		}
 		// Disabled controls and currently unfocusable navigation containers can
@@ -952,12 +953,21 @@ motion_mode_valid :: proc(mode: Motion_Mode) -> bool {
 
 motion_composition_values :: proc(rt: ^Runtime, owner: Node_ID) -> Motion_Composition_Values {
 	result := Motion_Composition_Values{opacity=1}
-	if rt == nil || rt.motion_owners == nil { return result }
+	if rt == nil { return result }
+	if rt.motion_follow != nil { result.translation[0] = rt.motion_follow.follows[owner].offset }
+	if len(rt.canvas_followers) > 0 {
+		follower := rt.canvas_followers[owner]
+		result.translation += follower.offset
+		result.translating = follower.active
+		// Its own clip goes with it; those around it stay.
+		if follower.active { result.clip_policy = .Follow_Visual }
+	}
+	if rt.motion_owners == nil { return result }
 	state, found := rt.motion_owners[owner]
 	if !found { return result }
 	if state.has_translation {
-		result.translation = state.presented_translation
-		result.translating = state.translation_active
+		result.translation += state.presented_translation
+		result.translating ||= state.translation_active
 	}
 	if state.has_opacity { result.opacity = state.presented_opacity }
 	if state.has_surface_color {
@@ -977,7 +987,7 @@ motion_composition_values :: proc(rt: ^Runtime, owner: Node_ID) -> Motion_Compos
 			result.translating ||= style.translation_mode == .Timed && style.translation.active
 		}
 	}
-	result.clip_policy = state.clip_policy
+	if state.clip_policy == .Follow_Visual { result.clip_policy = .Follow_Visual }
 	return result
 }
 
@@ -1605,6 +1615,9 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 		rt.motion_time = at
 		rt.motion_clock_initialized = true
 		result := Motion_Tick_Result{status=.Ok}
+		motion_follow_tick(rt, at, &result)
+		motion_travel_tick(rt, at, &result)
+		canvas_motion_tick(rt, at, &result)
 		motion_exits_tick(rt, at, &result)
 		return result
 	}
@@ -1758,6 +1771,9 @@ motion_tick :: proc(rt: ^Runtime, at: Motion_Time) -> Motion_Tick_Result {
 	if result.changed_owners > 0 {
 		motion_request_presentation(rt, "retained motion presentation sampled")
 	}
+	motion_follow_tick(rt, at, &result)
+	motion_travel_tick(rt, at, &result)
+	canvas_motion_tick(rt, at, &result)
 	motion_exits_tick(rt, at, &result)
 	return result
 }
@@ -1797,6 +1813,9 @@ motion_activity :: proc(rt: ^Runtime) -> Motion_Activity {
 	}
 	}
 	motion_exits_activity(rt, &result.active_owners, &result.active_properties)
+	motion_follow_activity(rt, &result)
+	motion_travel_activity(rt, &result)
+	canvas_motion_activity(rt, &result)
 	return result
 }
 

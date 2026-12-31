@@ -3,55 +3,64 @@ package cpu_renderer
 import "core:math"
 import alicorn "../../runtime"
 
-GPU_SURFACE_MARKER_MASK_SIZE :: 32
-GPU_SURFACE_MARKER_MASK_SAMPLES :: 8
 GPU_SURFACE_STROKE_PATH_MAX_POINTS ::
 	(alicorn.GPU_SURFACE_MAX_VERTICES-alicorn.GPU_SURFACE_STROKE_PATH_CAP_VERTICES)/
 	alicorn.GPU_SURFACE_STROKE_PATH_SEGMENT_VERTICES + 1
 
-// GPU_Surface_Marker_Mask_Alpha returns the same deterministic supersampled
-// circle coverage used by the native renderer. Both GPU backends upload this
-// mask and draw compact markers as six-vertex quads.
-GPU_Surface_Marker_Mask_Alpha :: proc(x, y: int) -> u8 {
-	if x < 0 || y < 0 || x >= GPU_SURFACE_MARKER_MASK_SIZE || y >= GPU_SURFACE_MARKER_MASK_SIZE { return 0 }
-	inside := 0
-	for sample_y in 0..<GPU_SURFACE_MARKER_MASK_SAMPLES {
-		local_y := ((f32(y) + (f32(sample_y)+0.5)/f32(GPU_SURFACE_MARKER_MASK_SAMPLES)) /
-			f32(GPU_SURFACE_MARKER_MASK_SIZE))*2 - 1
-		for sample_x in 0..<GPU_SURFACE_MARKER_MASK_SAMPLES {
-			local_x := ((f32(x) + (f32(sample_x)+0.5)/f32(GPU_SURFACE_MARKER_MASK_SAMPLES)) /
-				f32(GPU_SURFACE_MARKER_MASK_SIZE))*2 - 1
-			if local_x*local_x + local_y*local_y <= 1 { inside += 1 }
-		}
-	}
-	sample_count := GPU_SURFACE_MARKER_MASK_SAMPLES * GPU_SURFACE_MARKER_MASK_SAMPLES
-	return cast(u8)(inside * 255 / sample_count)
-}
-
-// GPU_Surface_Marker_Mask_RGBA8 fills one tightly packed 32x32 mask texture.
+// GPU_Surface_Mask_RGBA8 fills the tightly packed mask texture: the marker disc,
+// and the dots of described drawings (see runtime/gpu_surface_drawing_mesh.odin).
 // RGB remains white because sampled color is multiplied by the vertex tint.
-GPU_Surface_Marker_Mask_RGBA8 :: proc(pixels: []u8) -> bool {
-	expected := GPU_SURFACE_MARKER_MASK_SIZE * GPU_SURFACE_MARKER_MASK_SIZE * 4
-	if len(pixels) != expected { return false }
-	for y in 0..<GPU_SURFACE_MARKER_MASK_SIZE {
-		for x in 0..<GPU_SURFACE_MARKER_MASK_SIZE {
-			index := (y*GPU_SURFACE_MARKER_MASK_SIZE+x)*4
-			pixels[index+0] = 255
-			pixels[index+1] = 255
-			pixels[index+2] = 255
-			pixels[index+3] = GPU_Surface_Marker_Mask_Alpha(x, y)
+GPU_Surface_Mask_RGBA8 :: proc(pixels: []u8) -> bool {
+	if len(pixels) != GPU_SURFACE_MASK_BYTES { return false }
+	for i := 0; i < len(pixels); i += 4 { pixels[i], pixels[i+1], pixels[i+2], pixels[i+3] = 255, 255, 255, 0 }
+	put :: proc(pixels: []u8, column, row, x, y: int, alpha: u8) {
+		CELL :: alicorn.GPU_SURFACE_MASK_CELL
+		pixels[((row*CELL+y)*alicorn.GPU_SURFACE_MASK_SIZE+column*CELL+x)*4+3] = alpha
+	}
+	CELL :: alicorn.GPU_SURFACE_MASK_CELL
+	middle := alicorn.GPU_SURFACE_MASK_COLUMNS/2
+	// The marker has a border that repeats its edge, as a texture of its own would.
+	for y in 0..<CELL { for x in 0..<CELL {
+		place :: proc(texel: int) -> f32 {
+			return clamp(f32(texel)-0.5, 0.5, CELL-2.5)*CELL/(CELL-2)-CELL/2
 		}
+		put(pixels, middle, middle, x, y, u8(clamp(disc_cover(place(x), place(y), CELL/2), 0, 1)*255+0.5))
+	} }
+	for dot in 0..<alicorn.GPU_SURFACE_MASK_DOTS {
+		radius := alicorn.GPU_Surface_Mask_Dot_Radius(dot)
+		texel := (radius+alicorn.GPU_SURFACE_MASK_REACH)/(CELL/2-1) // in pixels of the display
+		column, row := alicorn.GPU_Surface_Mask_Dot_Cell(dot)
+		for y in 0..<CELL/2 { for x in 0..<CELL/2 {
+			alpha := u8(clamp(disc_cover((f32(x)+0.5)*texel, (f32(y)+0.5)*texel, radius), 0, 1)*255+0.5)
+			for i in ([2]int{CELL/2+x, CELL/2-1-x}) { for j in ([2]int{CELL/2+y, CELL/2-1-y}) { put(pixels, column, row, i, j, alpha) } }
+		} }
 	}
 	return true
 }
 
+GPU_SURFACE_MASK_BYTES :: alicorn.GPU_SURFACE_MASK_SIZE*alicorn.GPU_SURFACE_MASK_SIZE*4
+
+// disc_cover is how much of the pixel centered at x, y lies in a disc around zero.
+@(private="file")
+disc_cover :: proc(x, y, radius: f32) -> f32 {
+	SLICES :: 32
+	sum: f32
+	for i in 0..<SLICES {
+		at := x-0.5+(f32(i)+0.5)/SLICES
+		if abs(at) >= radius { continue }
+		half := math.sqrt(radius*radius-at*at)
+		sum += max(0, min(y+0.5, half)-max(y-0.5, -half))
+	}
+	return sum/SLICES
+}
+
 GPU_Surface_Vertex_Count :: proc(payload: alicorn.GPU_Surface_Payload_View) -> int {
+	if len(payload.drawing) > 0 { return len(payload.drawing) }
 	geometry_vertices := len(payload.rectangles)*alicorn.GPU_SURFACE_RECTANGLE_VERTICES +
 		len(payload.segments)*6 +
 		len(payload.circles)*alicorn.GPU_SURFACE_CIRCLE_SEGMENTS*3 +
-		len(payload.point_markers)*alicorn.GPU_SURFACE_POINT_MARKER_VERTICES +
-		len(payload.triangles)*3
-	limit := alicorn.GPU_SURFACE_DRAWING_MAX_VERTICES if len(payload.drawing_order) > 0 else alicorn.GPU_SURFACE_MAX_VERTICES
+		len(payload.point_markers)*alicorn.GPU_SURFACE_POINT_MARKER_VERTICES
+	limit := alicorn.GPU_SURFACE_MAX_VERTICES
 	stroke_vertices := alicorn.GPU_Surface_Stroke_Path_Vertex_Count(len(payload.stroke_path.points))
 	if stroke_vertices < 0 || geometry_vertices > limit-stroke_vertices { return -1 }
 	geometry_vertices += stroke_vertices
@@ -72,7 +81,7 @@ GPU_Surface_Append_Segment :: proc(
 	dy := by-ay
 	length := math.sqrt(dx*dx+dy*dy)
 	if length <= 0.001 { return true }
-	if len(vertices^) + 6 > alicorn.GPU_SURFACE_DRAWING_MAX_VERTICES { return false }
+	if len(vertices^) + 6 > alicorn.GPU_SURFACE_MAX_VERTICES { return false }
 	half := thickness*0.5
 	nx := -dy/length*half
 	ny := dx/length*half
@@ -198,7 +207,7 @@ GPU_Surface_Append_Circle :: proc(
 	color: [4]f32,
 ) -> bool {
 	vertex_count := alicorn.GPU_SURFACE_CIRCLE_SEGMENTS*3
-	if len(vertices^) + vertex_count > alicorn.GPU_SURFACE_DRAWING_MAX_VERTICES { return false }
+	if len(vertices^) + vertex_count > alicorn.GPU_SURFACE_MAX_VERTICES { return false }
 	for i in 0..<alicorn.GPU_SURFACE_CIRCLE_SEGMENTS {
 		a0 := f32(i)*6.283185307179586/f32(alicorn.GPU_SURFACE_CIRCLE_SEGMENTS)
 		a1 := f32(i+1)*6.283185307179586/f32(alicorn.GPU_SURFACE_CIRCLE_SEGMENTS)
@@ -220,12 +229,16 @@ GPU_Surface_Append_Rectangle :: proc(
 	x, y, width, height, scale_x, scale_y: f32,
 	color: [4]f32,
 ) -> bool {
-	if len(vertices^) + alicorn.GPU_SURFACE_RECTANGLE_VERTICES > alicorn.GPU_SURFACE_DRAWING_MAX_VERTICES { return false }
+	if len(vertices^) + alicorn.GPU_SURFACE_RECTANGLE_VERTICES > alicorn.GPU_SURFACE_MAX_VERTICES { return false }
 	x0, y0 := x*scale_x, y*scale_y
 	x1, y1 := (x+width)*scale_x, (y+height)*scale_y
 	Append_Quad(vertices, x0, y0, x1, y1, color)
 	return true
 }
+
+// Corners of the marker disc in the mask texture.
+GPU_SURFACE_MARKER_UV_LOW :: f32(alicorn.GPU_SURFACE_MASK_COLUMNS/2*alicorn.GPU_SURFACE_MASK_CELL+1)/alicorn.GPU_SURFACE_MASK_SIZE
+GPU_SURFACE_MARKER_UV_HIGH :: 1-GPU_SURFACE_MARKER_UV_LOW
 
 GPU_Surface_Append_Point_Marker :: proc(
 	vertices: ^[dynamic]Vertex,
@@ -234,15 +247,16 @@ GPU_Surface_Append_Point_Marker :: proc(
 ) -> bool {
 	if len(vertices^) + alicorn.GPU_SURFACE_POINT_MARKER_VERTICES > alicorn.GPU_SURFACE_MAX_VERTICES { return false }
 	half := diameter*0.5
+	near, far := f32(GPU_SURFACE_MARKER_UV_LOW), f32(GPU_SURFACE_MARKER_UV_HIGH)
 	x0, y0 := (cx-half)*scale_x, (cy-half)*scale_y
 	x1, y1 := (cx+half)*scale_x, (cy+half)*scale_y
 	append(vertices,
-		Vertex{[3]f32{x0, y0, 0}, color, [2]f32{0, 0}},
-		Vertex{[3]f32{x1, y0, 0}, color, [2]f32{1, 0}},
-		Vertex{[3]f32{x1, y1, 0}, color, [2]f32{1, 1}},
-		Vertex{[3]f32{x0, y0, 0}, color, [2]f32{0, 0}},
-		Vertex{[3]f32{x1, y1, 0}, color, [2]f32{1, 1}},
-		Vertex{[3]f32{x0, y1, 0}, color, [2]f32{0, 1}},
+		Vertex{[3]f32{x0, y0, 0}, color, [2]f32{near, near}},
+		Vertex{[3]f32{x1, y0, 0}, color, [2]f32{far, near}},
+		Vertex{[3]f32{x1, y1, 0}, color, [2]f32{far, far}},
+		Vertex{[3]f32{x0, y0, 0}, color, [2]f32{near, near}},
+		Vertex{[3]f32{x1, y1, 0}, color, [2]f32{far, far}},
+		Vertex{[3]f32{x0, y1, 0}, color, [2]f32{near, far}},
 	)
 	return true
 }
@@ -291,6 +305,11 @@ GPU_Surface_Append_Primitives :: proc(
 	return true
 }
 
+// GPU_Surface_Drawing_Origin is where a described drawing starts, in physical
+// pixels: on the pixel where a panel in its place would. Its edges were put on whole
+// pixels from there.
+GPU_Surface_Drawing_Origin :: proc(logical, scale: f32) -> f32 { return f32(Pixel_Edge(logical, scale)) }
+
 // GPU_Surface_Append_Payload converts explicit retained geometry and waveform
 // samples into physical-pixel vertices. Explicit primitives precede waveform
 // segments, matching the historical native renderer's paint order.
@@ -303,43 +322,18 @@ GPU_Surface_Append_Payload :: proc(
 	bounds := command.bounds
 	bounds.x += command.translation[0]
 	bounds.y += command.translation[1]
-	// A described drawing can interleave primitive types. Batch adjacent
-	// primitives of one type, preserving the author's order across batches.
-	if len(payload.drawing_order) > 0 {
-		for i := 0; i < len(payload.drawing_order); {
-			first := payload.drawing_order[i]
-			j := i+1
-			for j < len(payload.drawing_order) && payload.drawing_order[j].kind == first.kind &&
-			    payload.drawing_order[j].index == first.index+(j-i) { j += 1 }
-			lo, hi := first.index, first.index+(j-i)
-			if lo < 0 || hi <= lo { return false }
-			rects: []alicorn.GPU_Surface_Filled_Rectangle
-			lines: []alicorn.GPU_Surface_Line_Segment
-			circles: []alicorn.GPU_Surface_Filled_Circle
-			switch first.kind {
-			case .Rectangle:
-				if hi > len(payload.rectangles) { return false }
-				rects = payload.rectangles[lo:hi]
-			case .Line:
-				if hi > len(payload.segments) { return false }
-				lines = payload.segments[lo:hi]
-			case .Circle:
-				if hi > len(payload.circles) { return false }
-				circles = payload.circles[lo:hi]
-			case .Triangle:
-				if hi > len(payload.triangles) || len(vertices)+(hi-lo)*3 > alicorn.GPU_SURFACE_DRAWING_MAX_VERTICES { return false }
-				for triangle in payload.triangles[lo:hi] {
-					for p, corner in triangle.points {
-						c := triangle.colors[corner]
-						color := [4]f32{c.r, c.g, c.b, c.a*command.opacity}
-						append(vertices, Vertex{{(bounds.x+p.x)*scale_x, (bounds.y+p.y)*scale_y, 0}, color, {0.5, 0.5}})
-					}
-				}
-			}
-			if !GPU_Surface_Append_Primitives(vertices, bounds, scale_x, scale_y, rects, lines, circles, nil, command.opacity) { return false }
-			i = j
+	if len(payload.drawing) > 0 {
+		x, y := GPU_Surface_Drawing_Origin(bounds.x, scale_x), GPU_Surface_Drawing_Origin(bounds.y, scale_y)
+		reserve(vertices, len(vertices)+len(payload.drawing))
+		for v, i in payload.drawing {
+			at := v.position
+			if len(payload.shifts) > 0 { s := payload.shifts[i]; at += s.xy*payload.shifted.x+s.zw*payload.shifted.y }
+			color := [4]f32{v.color.r, v.color.g, v.color.b, v.color.a*command.opacity}
+			append(vertices, Vertex{{x+at.x*scale_x, y+at.y*scale_y, 0}, color, v.uv})
 		}
-	} else if len(payload.rectangles) > 0 || len(payload.segments) > 0 || len(payload.stroke_path.points) > 1 || len(payload.circles) > 0 || len(payload.point_markers) > 0 {
+		return true
+	}
+	if len(payload.rectangles) > 0 || len(payload.segments) > 0 || len(payload.stroke_path.points) > 1 || len(payload.circles) > 0 || len(payload.point_markers) > 0 {
 		if !GPU_Surface_Append_Primitives(
 			vertices, bounds, scale_x, scale_y,
 			payload.rectangles, payload.segments, payload.circles, payload.point_markers,
