@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="800" viewBox="0 0 1280 800" role="img" aria-labelledby="title desc">
+  <title id="title">Number Field visual reference</title>
+  <desc id="desc">Three number fields for gain, fade and pitch: one at rest, one being dragged, and one open for typing with a unit.</desc>
+  <style>
+    text{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}.mono{font-family:"SFMono-Regular",Consolas,monospace}.ink{fill:#e8edf0}.muted{fill:#a1b0b7}.quiet{fill:#8397a0}
+  </style>
+  <rect width="1280" height="800" fill="#121a1e"/>
+  <text x="120" y="130" class="ink" font-size="30" font-weight="650">Clip settings</text><text x="120" y="164" class="muted" font-size="15">Drag to change, Shift for fine, double-click to type</text>
+  <text x="120" y="271" class="ink" font-size="20" font-weight="600">Gain</text><text x="760" y="271" class="muted" font-size="16">At rest</text>
+  <text x="120" y="411" class="ink" font-size="20" font-weight="600">Fade</text><text x="760" y="411" class="muted" font-size="16">While dragged</text>
+  <text x="120" y="551" class="ink" font-size="20" font-weight="600">Pitch</text><text x="760" y="551" class="muted" font-size="16">Open for typing</text>
+  <rect x="300" y="236" width="400" height="56" rx="9" fill="#1c282e" stroke="#42545c" stroke-width="1"/><rect x="301" y="237" width="316" height="54" rx="8" fill="#d68148" opacity="0.28"/><text x="500.0" y="271.0" class="ink mono" font-size="22" text-anchor="middle">-3.0 dB</text>
+  <rect x="300" y="376" width="400" height="56" rx="9" fill="#1c282e" stroke="#e3a369" stroke-width="2"/><rect x="301" y="377" width="168" height="54" rx="8" fill="#d68148" opacity="0.28"/><text x="500.0" y="411.0" class="ink mono" font-size="22" text-anchor="middle">250 ms</text>
+  <path d="M480 460h40m-7 -5l7 5l-7 5" fill="none" stroke="#e3a369" stroke-width="2"/>
+  <rect x="300" y="516" width="400" height="56" rx="9" fill="#0d1417" stroke="#8fc6ff" stroke-width="2"/><rect x="324" y="529" width="150" height="30" fill="#2c4a66"/><text x="326" y="552" class="ink mono" font-size="22">1 oct + 3st</text><rect x="476" y="528" width="2" height="32" fill="#e8edf0"/>
+  <text x="1232" y="776" class="quiet" font-size="11" text-anchor="end">AUTHORED TARGET · NOT A CAPTURE</text>
+</svg>
