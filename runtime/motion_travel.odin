@@ -45,7 +45,7 @@ Motion_Travel_State :: struct {
 // motion_travel_declare says what a canvas shows, by a number of the application's
 // that is the same wherever it is shown. A canvas that appears, or gets another
 // number, travels from the one that had this number and in the same description
-// leaves or gets another. While that one stays, or several had the number, nothing
+// leaves, gets another, or is not said to show anything. While that one stays, or several had the number, nothing
 // travels. Declare it each time.
 motion_travel_declare :: proc(rt: ^Runtime, id: Node_ID, identity: u64, loc := #caller_location) -> Motion_Runtime_Status {
 	if rt == nil { return .Invalid_Runtime }
@@ -91,9 +91,12 @@ motion_travel_begin :: proc(rt: ^Runtime, desired, reused: map[Node_ID]bool, str
 	for id, &entry in state.entries {
 		node, found := rt.nodes[id]
 		if !found { entry.fresh = true; continue }
+		// One that stays and says nothing any more has let go of what it showed.
+		_, described := rt.seen[id]
+		emptied := described && !entry.declared
 		other := entry.declared && entry.before != entry.identity
 		entry.fresh = other
-		place := Motion_Travel_Place{node=id, leaves=other || !structure_match && !desired[id] && motion_presence_leaves(rt, id, desired, reused)}
+		place := Motion_Travel_Place{node=id, leaves=other || emptied || !structure_match && !desired[id] && motion_presence_leaves(rt, id, desired, reused)}
 		place.rect = motion_travel_seen(rt, state, node)
 		if place.rect.w <= 0 || place.rect.h <= 0 { continue }
 		if _, taken := state.places[entry.before]; taken { place.several = true }

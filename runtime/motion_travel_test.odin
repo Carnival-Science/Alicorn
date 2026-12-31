@@ -132,7 +132,8 @@ test_two_canvases_that_stay_exchange_what_they_show :: proc(t: ^testing.T) {
 				gpu_surface_drawing_rect(&ui, {0, 0, 1, 1}, {1, 1, 1, 1})
 				gpu_surface_drawing_end(&ui)
 			}
-			_ = motion_travel_declare(rt, node, first if index == 0 else second)
+			identity := first if index == 0 else second
+			if identity != 0 { _ = motion_travel_declare(rt, node, identity) }
 			if index == 0 { a = node } else { b = node }
 		}
 		container_end(&ui)
@@ -153,6 +154,10 @@ test_two_canvases_that_stay_exchange_what_they_show :: proc(t: ^testing.T) {
 	testing.expect_value(t, motion_activity(&rt).active_owners, 1)
 	trip_after(&rt, 2000)
 	testing.expect_value(t, motion_activity(&rt).active_owners, 0)
+	// One that stays and shows nothing any more has let go of it.
+	a, _ = pair(&rt, 3, 0)
+	rect, _, _, _ = trip_seen(&rt, a)
+	testing.expect_value(t, rect, Rect{0, 40, 100, 40})
 }
 
 @(test)

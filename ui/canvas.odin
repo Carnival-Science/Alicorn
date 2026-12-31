@@ -15,6 +15,8 @@ Canvas :: struct {
 
 Canvas_Point :: alicorn.GPU_Surface_Point
 Canvas_Part_ID :: alicorn.Canvas_Part_ID
+Canvas_Part_Show :: alicorn.Canvas_Part_Show
+Canvas_Part_Look :: alicorn.Canvas_Part_Look
 
 canvas_clip_push :: proc(c: ^Canvas, bounds: Rect) {
 	if c != nil && c.open { alicorn.gpu_surface_drawing_clip_push(c.ctx, bounds) }
@@ -156,16 +158,43 @@ canvas_gradient_pop :: proc(c: ^Canvas) {
 // A part that was not there before is at its place, and one that is no longer described
 // is gone. With reduced motion, a motion_cut, or in a canvas of another size, all of it
 // is at its place at once.
-canvas_part_push :: proc(c: ^Canvas, id: Canvas_Part_ID, at: Canvas_Point, moves := true) {
-	if c != nil && c.open { alicorn.canvas_part_push(c.ctx, id, at, moves) }
+//
+// Give show to a part that should not simply be there when it is new; see
+// canvas_part_reveal and canvas_part_pulse.
+canvas_part_push :: proc(c: ^Canvas, id: Canvas_Part_ID, at: Canvas_Point, moves := true, show := Canvas_Part_Show{}) {
+	if c != nil && c.open { alicorn.canvas_part_push(c.ctx, id, at, moves, show) }
+}
+
+// canvas_part_reveal has a new part appear where it is drawn: after delay it fades in
+// over duration, both milliseconds, growing from scale and coming from offset, in
+// logical units. It happens once for each time that the canvas gets the part, and
+// needs no other description. A part that is there already is not affected.
+//
+// What is drawn over it in another canvas, with canvas_parts_with, and a control with
+// motion_with_part appear along with it. The pointer and the keyboard have it from
+// the start. With reduced motion it is there at once.
+canvas_part_reveal :: proc(delay: f32 = 0, duration: f32 = 200, scale: f32 = 0.75, offset := [2]f32{}, opacity: f32 = 0) -> Canvas_Part_Show {
+	return {from={opacity, scale, offset}, to={1, 1, {}}, delay=delay, duration=duration}
+}
+
+// canvas_part_pulse has a part show and vanish, such as a ring that grows and
+// dissipates. every repeats it at that interval, for as long as something goes on. To
+// stop, describe the part with every=0: what has begun is finished, at the pace of the
+// duration given then, and what still waits for its delay is not seen. With reduced motion none of it is, so say what goes
+// on in words as well.
+//
+// While parts appear or pulse their canvas is built anew for every frame. Put a pulse
+// on a small canvas of its own.
+canvas_part_pulse :: proc(duration: f32, every: f32 = 0, delay: f32 = 0, opacity: f32 = 1, scale: f32 = 1, grown: f32 = 1) -> Canvas_Part_Show {
+	return {from={opacity, scale, {}}, to={0, grown, {}}, delay=delay, duration=duration, every=every}
 }
 
 canvas_part_pop :: proc(c: ^Canvas) { if c != nil && c.open { alicorn.canvas_part_pop(c.ctx) } }
 
 // canvas_part says where a part is without drawing any of it yet. One that is new starts
 // as far from its place as the part `with`, such as the name of a mark on its way.
-canvas_part :: proc(c: ^Canvas, id: Canvas_Part_ID, at: Canvas_Point, moves := true, with := Canvas_Part_ID(0)) -> bool {
-	return c != nil && c.open && alicorn.canvas_part_declare(c.ctx, id, at, moves, with)
+canvas_part :: proc(c: ^Canvas, id: Canvas_Part_ID, at: Canvas_Point, moves := true, with := Canvas_Part_ID(0), show := Canvas_Part_Show{}) -> bool {
+	return c != nil && c.open && alicorn.canvas_part_declare(c.ctx, id, at, moves, with, show)
 }
 
 // canvas_part_between_push is for what joins two parts: until canvas_part_pop a line,

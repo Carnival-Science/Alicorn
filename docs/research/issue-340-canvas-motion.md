@@ -38,7 +38,8 @@ canvases at different times still agree.
   sum of two vectors gives its outline. Kept to a small canvas over the many, that is a
   few hundred vertices. A drawing without such a line never does it.
 - **Only movement.** Scale and opacity were in the question. The consumer needs
-  neither: a sound keeps its size, and one that appears belongs where it is.
+  neither: a sound keeps its size, and one that appears belongs where it is. It came to need
+  both for what is new: see [#354](issue-354-canvas-parts-appear.md).
 - **Movement by hand is not eased.** The application says so with `moves=false`, because
   only it knows why a place changed.
 - **Another size of the canvas puts all in place.** Otherwise a window that is resized would

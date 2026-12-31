@@ -104,6 +104,22 @@ drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, 
 		peak += len(peaks)
 		point += len(points)
 		a, z := drawing_resolve(&b, c.a, c.parts[0]), drawing_resolve(&b, c.b, c.parts[1])
+		look, place := drawing_look(&b, c)
+		if look.opacity <= 0 { continue }
+		b.color.a *= look.opacity
+		// What is round is built at its size, with edges as sharp as ever. The rest is
+		// stretched afterwards.
+		round, grown := f32(1), look != CANVAS_LOOK_PLAIN
+		if c.kind == .Circle || c.kind == .Glow || c.kind == .Ring || c.kind == .Arc {
+			round = look.scale
+			look.scale = 1
+			a = place+(a-place)*round
+		}
+		built := len(drawing.vertices)
+		defer if grown {
+			at := place/scale
+			for &v in drawing.vertices[built:] { v.position = at+(v.position-at)*look.scale+look.offset }
+		}
 		b.clip = {{0, 0}, {math.ceil(b.size.x)+1, math.ceil(b.size.y)+1}}
 		// It may be in view now and not where it ends.
 		if shifts && c.parts[0] != 0 { b.clip = {b.clip[0]-1e6, b.clip[1]+1e6} }
@@ -130,12 +146,13 @@ drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, 
 			b.shade_count += 1
 		}
 		size := c.size*scale
+		if c.kind == .Circle || c.kind == .Glow { size *= round }
 		switch c.kind {
 		case .Rectangle: drawing_build_rectangle(&b, a, z)
 		case .Glow:      drawing_build_glow(&b, a, size)
 		case .Circle:    drawing_build_circle(&b, a, size)
-		case .Ring:      drawing_build_ring(&b, a, c.b.logical.x*scale, size, 0, math.TAU)
-		case .Arc:       drawing_build_ring(&b, a, c.b.logical.x*scale, size, c.range_start, c.range_span)
+		case .Ring:      drawing_build_ring(&b, a, c.b.logical.x*scale*round, size, 0, math.TAU)
+		case .Arc:       drawing_build_ring(&b, a, c.b.logical.x*scale*round, size, c.range_start, c.range_span)
 		case .Waveform:  drawing_build_waveform(&b, peaks, c, a, z)
 		case .Line:
 			clear(&b.recorder.outline)
@@ -148,6 +165,20 @@ drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, 
 		}
 	}
 	if drawing.dropped > 0 { rt.stats.surface_geometry_overflow_rejections += 1 }
+}
+
+// drawing_look is how the parts of a command are shown. What joins two is as faint as
+// the fainter one, and has no place to grow from.
+@(private="file")
+drawing_look :: proc(b: ^Drawing_Builder, c: GPU_Surface_Drawing_Command) -> (look: Canvas_Part_Look, place: [2]f32) {
+	look = CANVAS_LOOK_PLAIN
+	if c.parts == {} { return }
+	if c.parts[0] == c.parts[1] {
+		p := &b.drawing.parts[c.parts[0]-1]
+		return p.look, drawing_resolve(b, p.at, c.parts[0])
+	}
+	for part in c.parts { if part != 0 { look.opacity = min(look.opacity, b.drawing.parts[part-1].look.opacity) } }
+	return
 }
 
 @(private="file")
