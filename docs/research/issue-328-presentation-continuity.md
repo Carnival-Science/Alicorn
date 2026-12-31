@@ -1,7 +1,8 @@
 # Issue #328: presentation continuity between places
 
 **Decision:** GO for canvases, experimental, as `ui.motion_travel`. NO-GO, still, for
-moving a live node to another parent. December 2026.
+moving a live node to another parent. December 2026. This also answers #338, which
+asked for travel by painting alone.
 
 ## The question
 
@@ -18,7 +19,7 @@ which nodes change parents?
 | Crossfade with `ui.motion_presence` | Nothing new | It works and says nothing: one thing goes, another comes, 700 px apart. Kept as the fallback. |
 | The old picture flies on (an exit with a target) | The exit already owns the old paint; it needs the arriving node hidden, then swapped | The swap shows. A 26 px thumbnail of bars and a 72 px waveform are different drawings. |
 | **The new picture starts at the old place** | One rectangle, remembered over one update | Taken. |
-| Reparent the live node (#338) | Identity across parents, and rules for state, focus, clip, layout and reuse | Not needed for this. Nothing here has state that must survive the move. |
+| Reparent the live node | Identity across parents, and rules for state, focus, clip, layout and reuse | Not needed for this. Nothing here has state that must survive the move. |
 
 ## How it works
 
@@ -66,5 +67,6 @@ The application's part is one line for each of the two canvases.
   start from. That needs places inside a canvas (#339, #340).
 - Whether people follow the sound better has not been tested with people.
 
-#338 stays open. It has a purpose where a live control with state must move, such as
-a deck that becomes compact while its waveform is dragged. No consumer has that yet.
+#328 stays open for its other half: a live control whose state must survive a move,
+such as a deck that becomes compact while its waveform is dragged. No consumer has
+that yet.
