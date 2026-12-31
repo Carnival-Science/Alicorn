@@ -1380,13 +1380,25 @@ selection vertically to that text node's bounds. Horizontal selection
 geometry remains shaped; multiline text keeps its shaped-line bounds.
 
 The default layout direction is column. Use `.Row` for horizontal children.
-Fixed and natural children keep their measured main-axis size. Positive `grow`
-shares surplus by weight, respecting each child's maximum; an ordinary grower
-starts at its minimum for compatibility. Set `compress_weight` to opt a child
-into shrinking from its measured ideal toward its hard minimum when the main
-axis is short. Minima are never violated; if they do not fit, the children
-overflow and Alicorn records the unresolved extent. If all growers reach their
-maximum, unallocated space remains available to the selected `justify` policy.
+A Row reserves padding and gaps, then sizes explicit children and rigid
+content-sized leaves (buttons, boxes and other controls) first. Unsized flow
+containers (a Row, Column or panel with `width=-1`) share the remaining width
+equally by default with an implicit weight of 1, independent of their content;
+unequal content wraps inside its share unless `LAYOUT_SIZE_FIT_CONTENT` asks for
+content-based width. A positive `grow` replaces that child's default weight and
+shares the remaining width by weight, starting at its minimum and respecting
+each child's maximum. `min_width` and `max_width` clamp shares and redistribute
+leftover capacity to other flexible siblings. Set `compress_weight` to opt a
+child into shrinking from its measured ideal toward its hard minimum when the
+axis is short; this also opts an unsized container out of the default flexible
+weight. Minima are never violated; if they do not fit, the children overflow
+and Alicorn records the unresolved extent. If all growers reach their maximum,
+unallocated space remains available to the selected `justify` policy. In a Row
+with a rigid companion, a default-width Text or Text_Field leaf may give up
+width toward `min_width` under a deficit so the companion remains reachable;
+ordinary short labels and buttons stay content-sized. Text wraps by default, or
+ellipsizes on one line with `overflow=.Ellipsis`, while its full semantic value
+is preserved.
 `justify` supports `.Start`, `.Center`, `.End`, `.Space_Between`, and
 `.Space_Around`, distributing only positive leftover space. `align=.Baseline`
 aligns first text baselines in Rows; non-text children use their bottom edge.
