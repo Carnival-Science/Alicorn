@@ -67,8 +67,6 @@ KIT_ROOT_FILES = {
 KIT_EXAMPLE_SUFFIXES = {".css", ".html", ".js", ".json", ".md", ".odin", ".svg"}
 
 CONSUMER_FILES = {
-    # run.odin calls it in every WebGPU build, despite its name.
-    "host/sdl3/run_device_removal_test.odin",
     AUTHORING_SKILL,
     "CHANGELOG.md",
     "LICENSE",
@@ -79,10 +77,15 @@ CONSUMER_FILES = {
     "dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-MIT.txt",
     "dependencies/notices.tsv",
     "dependencies/odin-accesskit.json",
+    "dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-APACHE.txt",
+    "dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-MIT.txt",
     "dependencies/patches/wgpu-native-v29.0.1.1-device-loss-routing.patch",
     "dependencies/patches/wgpu-native-v29.0.1.1-device-lost-callback.patch",
     "dependencies/patches/wgpu-native-v29.0.1.1-test-remove-d3d12-device.patch",
+    "dependencies/patches/wgpu-native-v29.0.1.1-upstream-650.patch",
+    "dependencies/patches/wgpu-native-v29.0.1.1-memory-hints.patch",
     "dependencies/webgpu-toolchain.md",
+    "dependencies/wgpu-native-dist.json",
     "docs/api-compatibility.md",
     "docs/build-contract.md",
     "docs/choosing-alicorn.md",
@@ -134,6 +137,9 @@ CONSUMER_FILES = {
     "tools/run.sh",
     "tools/setup_linux_wgpu_native.sh",
     "tools/setup_macos_wgpu_native.sh",
+    "tools/wgpu_native.sh",
+    "tools/wgpu_native_macos.sh",
+    "tools/wgpu_native_manifest.awk",
     "tools/test.ps1",
     "tools/test.sh",
     "tools/test_application_tools.py",

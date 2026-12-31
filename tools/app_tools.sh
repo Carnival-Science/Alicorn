@@ -7,9 +7,10 @@ ALICORN_APP_TOOLS_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
 ALICORN_APP_ROOT=$(cd -- "$ALICORN_APP_TOOLS_DIR/.." && pwd -P)
 REPO_ROOT=$ALICORN_APP_ROOT
 export REPO_ROOT
-# SDL_GPU is the default and must not acquire an optional wgpu-native runtime
-# just because Odin's Darwin linker normally selects its shared library.
-if [ "${ALICORN_APP_WEBGPU:-0}" = 1 ]; then
+# WebGPU is the default native renderer. The explicit SDL_GPU development
+# override is selected with --renderer=sdl-gpu (or -define:ALICORN_RENDERER=sdl_gpu)
+# and does not acquire a wgpu-native runtime.
+if [ "${ALICORN_APP_WEBGPU:-1}" = 1 ]; then
 	unset ALICORN_DARWIN_STATIC_WGPU
 else
 	ALICORN_DARWIN_STATIC_WGPU=1
@@ -24,7 +25,8 @@ Usage: tools/{build,run,test,check}.sh TARGET [options] [ODIN-ARG ...] [-- APP-A
 TARGET is a package directory or an Odin source file. A source file selects
 its containing package unless --file requests Odin's single-file mode.
 Options: --odin PATH, --output FILE (build/run), --release, --file,
-         --webgpu. Odin arguments are forwarded as written.
+         --webgpu, --renderer=webgpu|sdl-gpu, --sdl-gpu.
+Odin arguments are forwarded as written.
 Only run.sh accepts application arguments after --.
 build.sh --print-config [options] prints what a build needs as JSON and does not
 build. See docs/build-contract.md.
@@ -43,9 +45,11 @@ alicorn_app_parse_args() {
 	ALICORN_APP_OUTPUT_ARG=
 	ALICORN_APP_FILE_MODE=0
 	ALICORN_APP_RELEASE=0
-	ALICORN_APP_WEBGPU=${ALICORN_APP_WEBGPU:-0}
+	ALICORN_APP_WEBGPU=${ALICORN_APP_WEBGPU:-1}
+	ALICORN_APP_RENDERER=${ALICORN_APP_RENDERER:-webgpu}
 	ALICORN_APP_ODIN_ARGS=()
 	ALICORN_APP_ARGS=()
+	local renderer_value=
 	while [ "$#" -gt 0 ]; do
 		case "$1" in
 			--help|-h) alicorn_app_usage; exit 0 ;;
@@ -57,29 +61,51 @@ alicorn_app_parse_args() {
 				ALICORN_APP_OUTPUT_ARG=$2; shift 2 ;;
 			--file) ALICORN_APP_FILE_MODE=1; shift ;;
 			--release) ALICORN_APP_RELEASE=1; shift ;;
-			--webgpu) ALICORN_APP_WEBGPU=1; shift ;;
+			--webgpu) ALICORN_APP_RENDERER=webgpu; shift ;;
+			--sdl-gpu) ALICORN_APP_RENDERER=sdl_gpu; shift ;;
+			--renderer)
+				[ "$#" -ge 2 ] || { echo 'Expected webgpu or sdl-gpu after --renderer.' >&2; return 2; }
+				renderer_value=$2; shift 2 ;;
+			--renderer=*) renderer_value=${1#--renderer=}; shift ;;
 			--) shift; ALICORN_APP_ARGS=("$@"); break ;;
 			*) ALICORN_APP_ODIN_ARGS+=("$1"); shift ;;
 		esac
+		case "$renderer_value" in
+			'') ;;
+			webgpu|web-gpu|gpu) ALICORN_APP_RENDERER=webgpu; renderer_value= ;;
+			sdl-gpu|sdl_gpu|sdlgpu|native) ALICORN_APP_RENDERER=sdl_gpu; renderer_value= ;;
+			*) echo "Unknown renderer '$renderer_value'; use webgpu or sdl-gpu." >&2; return 2 ;;
+		esac
 	done
-	local wgpu_shared_override= argument
+	local wgpu_shared_override= argument has_renderer_define=0
 	for argument in "${ALICORN_APP_ODIN_ARGS[@]}"; do
 		case "$argument" in
 			-define:WGPU_SHARED=true) wgpu_shared_override=true ;;
 			-define:WGPU_SHARED=false) wgpu_shared_override=false ;;
+			-define:ALICORN_RENDERER=sdl_gpu|-define:ALICORN_RENDERER=sdl-gpu|-define:ALICORN_RENDERER=SDL_GPU) ALICORN_APP_RENDERER=sdl_gpu; has_renderer_define=1 ;;
+			-define:ALICORN_RENDERER=webgpu|-define:ALICORN_RENDERER=WebGPU) ALICORN_APP_RENDERER=webgpu; has_renderer_define=1 ;;
 		esac
 	done
-	if [ "$ALICORN_APP_WEBGPU" = 1 ] && [ -z "$wgpu_shared_override" ]; then
-		ALICORN_APP_ODIN_ARGS+=(-define:WGPU_SHARED=true)
-		wgpu_shared_override=true
-	fi
-	if [ "$wgpu_shared_override" = true ] || { [ -z "$wgpu_shared_override" ] && [ "$ALICORN_APP_WEBGPU" = 1 ]; }; then
-		ALICORN_APP_WEBGPU=1
-		unset ALICORN_DARWIN_STATIC_WGPU
-	else
+	if [ "$ALICORN_APP_RENDERER" = sdl_gpu ]; then
+		if [ "$has_renderer_define" = 0 ]; then
+			ALICORN_APP_ODIN_ARGS+=(-define:ALICORN_RENDERER=sdl_gpu)
+		fi
 		ALICORN_APP_WEBGPU=0
 		ALICORN_DARWIN_STATIC_WGPU=1
 		export ALICORN_DARWIN_STATIC_WGPU
+	else
+		if [ -z "$wgpu_shared_override" ]; then
+			ALICORN_APP_ODIN_ARGS+=(-define:WGPU_SHARED=true)
+			wgpu_shared_override=true
+		fi
+		if [ "$wgpu_shared_override" = true ]; then
+			ALICORN_APP_WEBGPU=1
+			unset ALICORN_DARWIN_STATIC_WGPU
+		else
+			ALICORN_APP_WEBGPU=0
+			ALICORN_DARWIN_STATIC_WGPU=1
+			export ALICORN_DARWIN_STATIC_WGPU
+		fi
 	fi
 }
 
@@ -166,6 +192,11 @@ EOF
 		return 1
 	fi
 	ALICORN_APP_COLLECTION_ARGS=("-collection:alicorn=$ALICORN_APP_ROOT")
+	if [ "$ALICORN_APP_WEBGPU" = 1 ]; then
+		local alicorn_wgpu_odin_root
+		alicorn_wgpu_odin_root=$("$ALICORN_APP_ODIN" root) || return $?
+		alicorn_wgpu_native_resolve "${alicorn_wgpu_odin_root%/}" >/dev/null || return $?
+	fi
 	if [ "$ALICORN_APP_RELEASE" -eq 1 ]; then
 		local has_optimization_argument=0 argument
 		for argument in "${ALICORN_APP_ODIN_ARGS[@]}"; do
@@ -209,20 +240,11 @@ alicorn_app_stage_sdl() {
 			mkdir -p "$1"
 			cp -f "$sdl" "$1/SDL3.dll"
 			if [ "$ALICORN_APP_WEBGPU" = 1 ]; then
-				local wgpu expected actual
+				local wgpu
+				alicorn_wgpu_native_resolve "$odin_root" windows-x86_64 >/dev/null || return $?
 				wgpu=$odin_root/vendor/wgpu/lib/wgpu-windows-x86_64-msvc-release/lib/wgpu_native.dll
-				[ -s "$wgpu" ] || { echo "Shared wgpu-native DLL not found at '$wgpu'. Install Odin's pinned WebGPU runtime used by PR #282." >&2; return 1; }
+				[ -s "$wgpu" ] || { echo "Shared wgpu-native DLL not found at '$wgpu'." >&2; return 1; }
 				[ "$(wc -c < "$wgpu")" -gt 100000 ] || { echo "wgpu_native.dll at '$wgpu' appears incomplete." >&2; return 1; }
-				expected=5e26249c40dcdac43f5adca3195fcf40e4ec6c67472b38510165f411fcc198e7
-				if command -v sha256sum >/dev/null 2>&1; then
-					actual=$(sha256sum "$wgpu" | awk '{print $1}')
-				elif command -v shasum >/dev/null 2>&1; then
-					actual=$(shasum -a 256 "$wgpu" | awk '{print $1}')
-				else
-					echo 'A SHA-256 utility is required to stage the pinned wgpu-native runtime.' >&2
-					return 1
-				fi
-				[ "$actual" = "$expected" ] || { echo "wgpu_native.dll does not match Odin's pinned v29.0.1.1 artifact ($actual)." >&2; return 1; }
 				cp -f "$wgpu" "$1/wgpu_native.dll"
 			fi
 			;;

@@ -12,6 +12,7 @@
 set -eu
 
 root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd -P)
+. "$root/tools/wgpu_native_macos.sh"
 dist_root="$root/out/wgpu-native-dist"
 source_dir="$dist_root/src"
 output_dir="$dist_root/package"
@@ -163,6 +164,13 @@ variant=650
 [ "$memory_hints" = 1 ] && variant=650-memory-hints
 target_dir="$dist_root/target-$variant-$target"
 
+case "$target" in
+	*linux*) shared_name=libwgpu_native.so; support_names='libwgpu_native.a' ;;
+	*apple*) shared_name=libwgpu_native.dylib; support_names='libwgpu_native.a' ;;
+	*windows*) shared_name=wgpu_native.dll; support_names='wgpu_native.dll.lib wgpu_native.lib' ;;
+	*) echo "Unsupported target '$target'." >&2; exit 1 ;;
+esac
+
 invoke_cargo_build() {
 	if [ "${1:-}" = clean ]; then rm -rf "$target_dir"; fi
 	case "$target" in
@@ -177,16 +185,17 @@ invoke_cargo_build() {
 			;;
 	esac
 	release_dir="$target_dir/$target/release"
+	[ -f "$release_dir/$shared_name" ] || { echo "Cargo did not produce $shared_name in $release_dir." >&2; return 1; }
+	case "$target" in
+		*apple*)
+			# Cargo records the absolute build-tree path as LC_ID_DYLIB. Rewrite
+			# it to the relocatable @rpath install name and audit the dylib
+			# before it can be published or pinned.
+			alicorn_wgpu_macos_dylib_normalize "$release_dir/$shared_name" "$dist_root"
+			;;
+	esac
 }
 if [ "$reproducible" = 1 ]; then invoke_cargo_build clean; else invoke_cargo_build; fi
-
-case "$target" in
-	*linux*) shared_name=libwgpu_native.so; support_names='libwgpu_native.a' ;;
-	*apple*) shared_name=libwgpu_native.dylib; support_names='libwgpu_native.a' ;;
-	*windows*) shared_name=wgpu_native.dll; support_names='wgpu_native.dll.lib wgpu_native.lib' ;;
-	*) echo "Unsupported target '$target'." >&2; exit 1 ;;
-esac
-[ -f "$release_dir/$shared_name" ] || { echo "Cargo did not produce $shared_name in $release_dir." >&2; exit 1; }
 first_sha=$(sha256_file "$release_dir/$shared_name" | tr 'a-f' 'A-F')
 
 reproducibility=not-run
@@ -211,6 +220,9 @@ for name in $shared_name $support_names; do
 		exit 1
 	fi
 done
+case "$target" in
+	*apple*) alicorn_wgpu_macos_dylib_audit "$output_dir/lib/$shared_name" ;;
+esac
 cp "$source_dir/ffi/wgpu.h" "$output_dir/include/webgpu/wgpu.h"
 cp "$source_dir/ffi/webgpu-headers/webgpu.h" "$output_dir/include/webgpu/webgpu.h"
 cp "$source_dir/LICENSE.APACHE" "$output_dir/licenses/LICENSE-APACHE.txt"

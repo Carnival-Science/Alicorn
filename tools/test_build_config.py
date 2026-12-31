@@ -70,8 +70,8 @@ class Contract:
             shell = shutil.which("pwsh") or shutil.which("powershell")
             expect(shell is not None, "PowerShell was not found on PATH.")
             body = f"& {powershell_literal(str(ROOT / 'tools/build.ps1'))} -PrintConfig -Odin {powershell_literal(odin)}"
-            if webgpu:
-                body += " -WebGPU"
+            if not webgpu:
+                body += " -Renderer SDL_GPU"
             if release:
                 body += " -Release"
             if arguments:
@@ -82,7 +82,7 @@ class Contract:
             command = [shell, "-NoLogo", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script)]
         else:
             command = ["bash", str(ROOT / "tools/build.sh"), "--print-config", "--odin", odin]
-            command += ["--webgpu"] if webgpu else []
+            command += [] if webgpu else ["--sdl-gpu"]
             command += ["--release"] if release else []
             command += arguments
         return execute(command, self.directory, env)
@@ -102,7 +102,7 @@ def check_document(config: dict, webgpu: bool) -> None:
     for name, path in odin["collections"].items():
         expect(pathlib.Path(path).is_absolute() and pathlib.Path(path).is_dir(), f"collection {name} is not a directory: {path}")
         expect(f"-collection:{name}={path}" in odin["checkArguments"], f"checkArguments omits collection {name}")
-    expect((odin["defines"].get("WGPU_SHARED") == "true") or not webgpu, "WebGPU must select the shared library")
+    expect((odin["defines"].get("WGPU_SHARED") == "true") == webgpu, "WebGPU alone must select the shared library")
     linker = [a for a in odin["compilerArguments"] if a.startswith("-extra-linker-flags:")]
     expect(linker == [f"-extra-linker-flags:{odin['linkerFlags']}"], "Odin accepts exactly one linker flag argument")
     expect(not any(a.startswith("-extra-linker-flags:") for a in odin["checkArguments"]), "odin check rejects linker flags")
@@ -118,6 +118,32 @@ def check_document(config: dict, webgpu: bool) -> None:
     notices = [item["name"] for item in config["licenses"]]
     expect(len(notices) == len(set(notices)), "two notices share a file name")
     expect(("wgpu-native-LICENSE-MIT.txt" in notices) == webgpu, "wgpu-native notices must follow the renderer")
+    expect(("wgpu-native-THIRD-PARTY-NOTICES.md" in notices) == webgpu, "complete wgpu-native notices must follow the renderer")
+    provenance = config.get("wgpuNative")
+    if webgpu:
+        expect(isinstance(provenance, dict), "webgpu config needs wgpuNative provenance")
+        expect(provenance["supplier"] in ("official", "alicorn-overlay"), "unexpected wgpu-native supplier")
+        expect(re.fullmatch(r"[0-9a-f]{40}", provenance["sourceRevision"]) is not None, "wgpu-native source revision must be a commit SHA")
+        expect(isinstance(provenance["patches"], list), "wgpu-native patches must be a list")
+        for patch in provenance["patches"]:
+            expect(set(patch) == {"file", "sha256"}, "unexpected patch provenance shape")
+            expect(re.fullmatch(r"[0-9a-f]{64}", patch["sha256"]) is not None, "patch hash must be pinned")
+        wgpu_runtime = next(item for item in config["runtimeFiles"] if "wgpu" in item["name"].lower())
+        expect(provenance["binarySha256"] == wgpu_runtime["sha256"], "provenance binary hash must match runtime file")
+        expected_binary = (
+            "lib/wgpu_native.dll" if sys.platform == "win32"
+            else "lib/libwgpu_native.dylib" if sys.platform == "darwin"
+            else "lib/libwgpu_native.so"
+        )
+        expect(provenance["binary"] == expected_binary, "unexpected wgpu-native binary path")
+        expect(provenance["archive"]["url"].startswith(("https://", "file://")), "unexpected wgpu-native archive URL")
+        expect(re.fullmatch(r"[0-9a-f]{64}", provenance["archive"]["sha256"]) is not None, "archive hash must be pinned")
+        if provenance["supplier"] == "official":
+            expect(provenance["patches"] == [], "official release must record no Alicorn patches")
+        else:
+            expect(len(provenance["patches"]) >= 1, "overlay must record its applied patches")
+    else:
+        expect(provenance is None, "sdl_gpu config must not report wgpuNative provenance")
     for item in config["licenses"]:
         if item["source"] is None:
             print(f"note: this machine has no {item['name']}")
@@ -167,6 +193,13 @@ def check_webgpu(contract: Contract) -> None:
     print("SKIP webgpu: this Odin distribution has no shared wgpu-native library")
 
 
+def check_renderer_define(contract: Contract) -> None:
+    """The application's own define selects the renderer without another option."""
+    config = contract.read(webgpu=True, arguments=("-define:ALICORN_RENDERER=sdl_gpu",))
+    check_document(config, webgpu=False)
+    print("PASS the contract follows an ALICORN_RENDERER define")
+
+
 def compare_with_scripts(contract: Contract) -> None:
     """Record what build.sh, test.sh and check.sh pass to Odin and compare it."""
     app = contract.directory / "recorded app"
@@ -189,7 +222,7 @@ def compare_with_scripts(contract: Contract) -> None:
             continue
         config = contract.read(webgpu=webgpu, release=True, arguments=own, odin=str(recorder))
         expect("-extra-linker-flags:-L/own one -lm " in " ".join(config["odin"]["compilerArguments"]), "linker flags were not merged")
-        options = ["--odin", str(recorder), "--release", *(["--webgpu"] if webgpu else [])]
+        options = ["--odin", str(recorder), "--release", *([] if webgpu else ["--sdl-gpu"])]
         for script in ("build", "test"):
             ran = execute(["bash", str(ROOT / f"tools/{script}.sh"), str(app), *options, *own], contract.directory)
             expect(ran.returncode == 0, f"{script}.sh failed:\n{ran.stderr}")
@@ -197,7 +230,7 @@ def compare_with_scripts(contract: Contract) -> None:
             passed = [a for a in passed[2:] if not a.startswith("-out:")]
             expected = config["odin"]["compilerArguments"]
             expect(passed == expected, f"{script}.sh and the contract differ:\n{passed}\n{expected}")
-        ran = execute(["bash", str(ROOT / "tools/check.sh"), str(app), *options[:2], *(["--webgpu"] if webgpu else [])], contract.directory)
+        ran = execute(["bash", str(ROOT / "tools/check.sh"), str(app), *options[:2], *([] if webgpu else ["--sdl-gpu"])], contract.directory)
         expect(ran.returncode == 0, f"check.sh failed:\n{ran.stderr}")
         collections = {a for a in log.read_text(encoding="utf-8").splitlines() if a.startswith("-collection:")}
         expect(collections == {a for a in config["odin"]["checkArguments"] if a.startswith("-collection:")} - {"-collection:own=/own"},
@@ -240,10 +273,19 @@ def check_constants(config: dict) -> None:
     accesskit = next(item for item in config["dependencies"] if item["name"] == "AccessKit")
     expect(accesskit["version"] == package_macos.ACCESSKIT_VERSION, f"unexpected AccessKit version: {accesskit}")
     for line in (ROOT / "dependencies/notices.tsv").read_text(encoding="utf-8").splitlines():
-        if not line.startswith("#"):
-            fields = line.split("\t")
-            expect(len(fields) == 5, f"malformed notice: {line!r}")
-            expect(fields[3] != "alicorn" or (ROOT / fields[4]).is_file(), f"missing notice: {fields[4]}")
+        if line.startswith("#"):
+            continue
+        fields = line.split("\t")
+        expect(len(fields) == 5, f"malformed notice: {line!r}")
+        expect(fields[3] != "alicorn" or (ROOT / fields[4]).is_file(), f"missing notice: {fields[4]}")
+    manifest = json.loads((ROOT / "dependencies/wgpu-native-dist.json").read_text(encoding="utf-8"))
+    expect(manifest["upstream"]["tag"] == "v" + package_macos.WGPU_NATIVE_VERSION, "manifest upstream tag disagrees with packager")
+    expect(manifest["upstream"]["revision"] == package_macos.WGPU_NATIVE_SOURCE_REVISION, "manifest revision disagrees with packager")
+    for variant in ("baseline", "memory-hints"):
+        for patch in manifest["variants"][variant]["patches"]:
+            source = ROOT / "dependencies/patches" / patch["file"]
+            expect(source.is_file(), f"missing patch fixture {patch['file']}")
+            expect(hashlib.sha256(source.read_bytes()).hexdigest() == patch["sha256"], f"patch hash disagrees for {patch['file']}")
     print("PASS versions and notices agree with the packagers")
 
 
@@ -257,9 +299,9 @@ def main() -> int:
         parser.error("Odin was not found; pass --odin PATH")
     with tempfile.TemporaryDirectory(prefix="alicorn build contract ") as directory:
         contract = Contract(str(pathlib.Path(odin).absolute()), pathlib.Path(directory).resolve())
-        check_constants(contract.read())
+        check_constants(contract.read(webgpu=False))
         # Independent of each other, and each mostly waits for the compiler.
-        steps = [check_failures, lambda c: build_from_document(c, webgpu=False), check_webgpu]
+        steps = [check_failures, check_renderer_define, lambda c: build_from_document(c, webgpu=False), check_webgpu]
         steps.append(check_powershell_assignment if WINDOWS else compare_with_scripts)
         with concurrent.futures.ThreadPoolExecutor() as pool:
             for step in [pool.submit(step, contract) for step in steps]:

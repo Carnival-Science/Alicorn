@@ -148,7 +148,7 @@ jobs:
 
       - name: Build and smoke-test the SDL_GPU Hello reference package
         shell: sh
-        run: sh tools/build_native_release.sh --odin "$(command -v odin)" --sdl-linkage shared --output out/native-package/macos-sdlgpu-reference
+        run: sh tools/build_native_release.sh --odin "$(command -v odin)" --sdl-gpu --sdl-linkage shared --output out/native-package/macos-sdlgpu-reference
 
       - name: Run Metal readback and surface-resize smoke
         shell: bash

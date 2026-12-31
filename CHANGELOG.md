@@ -184,13 +184,18 @@ A deliberate source break for applications. Read the
   beside it.
 - Reduced transparency no longer turns a fill without any alpha into a solid one, which
   painted white behind outlines.
-- **A lost WebGPU device no longer keeps its memory.** The renderer abandoned its
+- ~~**A lost WebGPU device no longer keeps its memory.** The renderer abandoned its
   GPU handles after a device loss, which kept the old device and everything on it:
   about 380 MiB per loss in a scene with 1,024 images. It now releases them, on the
-  native, plugin and browser hosts. If recovery fails four times, `ui/webgpu.run`
-  returns `.Device_Lost` after `on_stop` instead of panicking. A real loss on D3D12
-  still aborts inside the shipped wgpu-native; see the
-  [device-loss record](docs/research/issue-337-device-loss.md).
+  native, plugin and browser hosts. If recovery fails four times, native `ui.run`
+  (and `ui/webgpu.run`) returns `.Device_Lost` after `on_stop` instead of panicking.
+  A real loss on D3D12 still aborts inside the shipped wgpu-native; see the
+  [device-loss record](docs/research/issue-337-device-loss.md).~~ Implemented; the
+  repeated D3D12 removal survival still waits on wgpu-native #650.
+- **SDL_GPU override capture builds no longer link the WebGPU compositor.**
+  `-define:ALICORN_RENDERER=sdl_gpu` selects the SDL_GPU offscreen capture path at
+  compile time, so design-review captures build without the shared wgpu-native
+  runtime and without the duplicate `rust_eh_personality` link error.
 - **`--capture-after` captures an idle window.** The SDL_GPU host did not wait for
   the deadline, so an untouched window captured only when something else woke it,
   if at all. It now wakes once for the deadline, without drawing a frame or

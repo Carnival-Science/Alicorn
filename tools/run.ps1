@@ -5,6 +5,7 @@ param(
     [switch]$File,
     [switch]$Release,
     [switch]$WebGPU,
+    [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU',
     [string[]]$OdinArgs = @(),
     [string[]]$AppArgs = @()
 )
@@ -21,6 +22,7 @@ $BuildParameters = @{
     File = $File
     Release = $Release
     WebGPU = $WebGPU
+    Renderer = $Renderer
     OdinArgs = @($OdinArgs)
 }
 & (Join-Path $PSScriptRoot 'build.ps1') @BuildParameters

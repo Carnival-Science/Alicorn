@@ -3,7 +3,8 @@
 Build a window with a button that counts clicks. Then run the same interface
 without a window and check that three clicks produce **Count: 3**.
 
-Need Odin or SDL3? See [prerequisites](#install-the-prerequisites).
+Need Odin, SDL3, or the pinned wgpu-native library? See
+[prerequisites](#install-the-prerequisites).
 Already have a consumer archive? [Start an independent project](#start-an-independent-project)
 using the guide in that archive. For [v0.2.7](https://github.com/Carnival-Science/Alicorn/blob/v0.2.7/docs/getting-started.md),
 use the release instructions. The walkthrough below follows `master`.
@@ -188,20 +189,39 @@ executable is found.
 
 Install Git and the tools for your platform. The shell scripts use curl and unzip.
 
-- **Windows:** MSVC and a Windows SDK, plus the Odin SDL3 vendor runtime.
+- **Windows:** MSVC and a Windows SDK, plus the Odin SDL3 vendor runtime. The
+  supported Odin distribution already contains the pinned wgpu-native library
+  and DLL under `vendor/wgpu/lib`.
 - **macOS:** Xcode Command Line Tools and SDL3 3.4.20, for example
-  `brew install sdl3`.
+  `brew install sdl3`. Install the pinned wgpu-native runtime into your Odin
+  SDK from the checkout root once with
+  `sh tools/setup_macos_wgpu_native.sh "$(odin root)"`.
 - **Linux:** SDL3 development files, Fontconfig, Vulkan and Wayland development
-  files for your session, `pkg-config`, and a C compiler. Native Linux
-  acceptance is narrower than Windows and macOS.
+  files for your session, `pkg-config`, and a C compiler. Install the pinned
+  wgpu-native runtime into your Odin SDK from the checkout root once with
+  `sh tools/setup_linux_wgpu_native.sh "$(odin root)"`. Native Linux acceptance
+  is narrower than Windows and macOS.
 
-The default native renderer is SDL_GPU. WebGPU and emoji are optional. AliKit's
-source components ship under `kit/`; import a package such as
+Native `ui.run` and headless `testui/capture` use the WebGPU renderer by
+default, as do browser builds; SDL3 remains the window, input, and platform
+layer. On macOS and Linux the pinned wgpu-native library is therefore a standard
+build dependency, as above (and is included in the consumer archive tools).
+SDL_GPU remains available as an explicit development override with
+`-define:ALICORN_RENDERER=sdl_gpu`, `--renderer=sdl-gpu` / `--sdl-gpu` on the
+shell build helpers, or `-Renderer SDL_GPU` in PowerShell. Emoji and AliKit
+remain optional.
+
+AliKit's source components ship under `kit/`; import a package such as
 `alicorn:kit/tree_view` when you need it. Kit packages use the same Alicorn
 collection and do not require a second checkout or collection. Browse the
 [component catalog](../kit/docs/components.md). The first native build
 downloads the pinned AccessKit artifact and binding; subsequent builds use the
-verified local cache and can run offline.
+verified local cache and can run offline. A native WebGPU build or `--webgpu`
+build likewise resolves wgpu-native from `dependencies/wgpu-native-dist.json`
+(official release when its capability gate is satisfied, otherwise the pinned
+Alicorn overlay verified by archive and binary SHA-256) into `.deps/wgpu-native`
+or `ALICORN_CACHE_DIR`; it needs no Rust, Cargo or LLVM and subsequent builds
+work offline.
 
 ## Contributor setup
 

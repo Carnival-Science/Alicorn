@@ -3,7 +3,20 @@ package ui
 
 import alicorn "alicorn:runtime"
 import sdl3_clipboard "alicorn:host/sdl3/clipboard"
+import sdl3_host "alicorn:host/sdl3"
 import host "alicorn:native/sdl_gpu"
+
+// ALICORN_RENDERER selects the native ui.run host at build time:
+//
+//   -define:ALICORN_RENDERER=webgpu   (default)
+//   -define:ALICORN_RENDERER=sdl_gpu  (explicit development override)
+//
+// The SDL_GPU host stays available through this define and through the
+// explicit ui.run_sdl_gpu entry point. The default build references the
+// SDL3/WebGPU host only, so a WebGPU application is what an ordinary
+// ui.run caller gets.
+RENDERER :: #config(ALICORN_RENDERER, "webgpu")
+SDL_GPU_RENDERER :: RENDERER == "sdl_gpu" || RENDERER == "sdl-gpu" || RENDERER == "SDL_GPU" || RENDERER == "SDL-GPU" || RENDERER == "sdlgpu"
 
 // Run_Native_Window_Service_Context bridges the hosted secondary-window shape
 // onto the reference SDL_GPU host. ui.run exposes Hosted_Window_Service; the
@@ -649,6 +662,15 @@ run_application :: proc(
 // on_initialize before the first description (themes and resources), on_start
 // once ui.waker is usable, on_wake to adopt worker results, after which the host
 // describes the root once, and on_stop, which stops and joins all producers.
+//
+// Native ui.run uses the shared SDL3/WebGPU host by default. Build with
+// -define:ALICORN_RENDERER=sdl_gpu, or call ui.run_sdl_gpu, to use the
+// reference SDL_GPU host explicitly.
+//
+// run returns .Ok when the application closes, and .Device_Lost when the GPU was
+// lost and could not be replaced. on_stop has run by then and the application's
+// state is untouched, so the caller can save it, report it, or call run again.
+// Every other failure, and any failure of a smoke run, panics.
 run :: proc{run_render, run_program}
 
 run_render :: proc(
@@ -658,8 +680,9 @@ run_render :: proc(
 	width: int = 720,
 	height: int = 480,
 	smoke: bool = false,
-) {
-	run_program(state, alicorn.Program(T){render=render}, title, width, height, smoke)
+	webgpu_memory: alicorn.WebGPU_Memory_Config = {},
+) -> sdl3_host.SDL3_WebGPU_Run_Result {
+	return run_program(state, alicorn.Program(T){render=render}, title, width, height, smoke, webgpu_memory)
 }
 
 run_program :: proc(
@@ -669,6 +692,52 @@ run_program :: proc(
 	width: int = 720,
 	height: int = 480,
 	smoke: bool = false,
+	webgpu_memory: alicorn.WebGPU_Memory_Config = {},
+) -> sdl3_host.SDL3_WebGPU_Run_Result {
+	when SDL_GPU_RENDERER {
+		_ = webgpu_memory
+		run_program_sdl_gpu(state, program, title, width, height, smoke)
+		return .Ok
+	} else {
+		return run_program_webgpu(state, program, title, width, height, smoke, webgpu_memory)
+	}
+}
+
+// run_sdl_gpu is the explicit development override for the reference SDL_GPU
+// host. It takes the same arguments as ui.run and exists so a program can keep
+// both renderers reachable without changing its build define.
+run_sdl_gpu :: proc{run_sdl_gpu_render, run_sdl_gpu_program}
+
+run_sdl_gpu_render :: proc(
+	state: ^$T,
+	render: proc(^T, ^UI),
+	title: string = "Alicorn",
+	width: int = 720,
+	height: int = 480,
+	smoke: bool = false,
+) {
+	run_program_sdl_gpu(state, alicorn.Program(T){render=render}, title, width, height, smoke)
+}
+
+run_sdl_gpu_program :: proc(
+	state: ^$T,
+	program: alicorn.Program(T),
+	title: string = "Alicorn",
+	width: int = 720,
+	height: int = 480,
+	smoke: bool = false,
+) {
+	run_program_sdl_gpu(state, program, title, width, height, smoke)
+}
+
+@(private)
+run_program_sdl_gpu :: proc(
+	state: ^$T,
+	program: alicorn.Program(T),
+	title: string,
+	width: int,
+	height: int,
+	smoke: bool,
 ) {
 	run_state := Hosted_Run_State(T){app=state, program=program}
 	clipboard_backend: sdl3_clipboard.UI_Clipboard_Backend

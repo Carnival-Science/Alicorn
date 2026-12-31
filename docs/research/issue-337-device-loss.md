@@ -109,6 +109,8 @@ Peak for ten simulated losses: D3D12 4,010 → 669 MiB, Vulkan 2,604 → 529 MiB
   returns `.Device_Lost` after `on_stop`, with the application's state untouched;
   it used to panic. A smoke run still panics, so a check cannot pass by losing its
   device. Callers that ignore the result still compile, and then exit normally.
+  On the experimental WebGPU-default branch the native `ui.run` follows the same
+  rule and `ui/webgpu.run` remains its compatibility alias.
 
 Coverage:
 

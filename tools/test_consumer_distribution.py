@@ -83,13 +83,15 @@ class ConsumerSelectionTests(unittest.TestCase):
             "native/sdl_gpu/gradient_shaders.odin",
             "third_party/Runa/tools/ucd/UnicodeData.txt",
             "dependencies/notices.tsv",
-            "host/sdl3/run_device_removal_test.odin",
+            "host/sdl3/run_device_removal.odin",
             "dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-MIT.txt",
             "docs/build-contract.md",
             "tools/build_config.sh",
             "tools/build_config.ps1",
             "tools/test_build_config.py",
             "dependencies/odin-accesskit.json",
+            "dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-APACHE.txt",
+            "dependencies/licenses/wgpu-native-v29.0.1.1/LICENSE-MIT.txt",
             "native/sdl_gpu/text_input_test.odin",
             "tests/paint_reference/paint_reference.odin",
             "tools/build_consumer.sh",
@@ -466,13 +468,13 @@ class PublicToolingTests(unittest.TestCase):
         record = (root / "dependencies/webgpu-toolchain.md").read_text(encoding="utf-8")
         match = re.search(r"\| `wgpu_native\.dll` \| `([A-F0-9]{64})` \|", record)
         self.assertIsNotNone(match)
-        expected = match.group(1)
-        for helper, digest in (
-            (root / "tools/app_tools.ps1", expected),
-            (root / "tools/app_tools.sh", expected.lower()),
-        ):
+        expected = match.group(1).lower()
+        manifest = json.loads((root / "dependencies/wgpu-native-dist.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["official"]["platforms"]["windows-x86_64"]["binarySha256"], expected)
+        for helper in (root / "tools/common.ps1", root / "tools/wgpu_native.sh"):
             with self.subTest(helper=helper.name):
-                self.assertIn(digest, helper.read_text(encoding="utf-8"))
+                self.assertIn("wgpu-native-dist.json", helper.read_text(encoding="utf-8"))
+        self.assertIn('"$ALICORN_APP_TOOLS_DIR/common.sh"', (root / "tools/app_tools.sh").read_text(encoding="utf-8"))
 
     def test_explicit_shell_wgpu_linkage_overrides_the_renderer_switch(self) -> None:
         root = pathlib.Path(__file__).resolve().parents[1]

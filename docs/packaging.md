@@ -15,7 +15,11 @@ from an empty working directory.
 ## Prerequisites
 
 - A complete Odin distribution and the platform prerequisites from
-  [Getting Started](getting-started.md).
+  [Getting Started](getting-started.md). This includes the pinned wgpu-native
+  library matched to Odin's `vendor:wgpu` bindings: Windows ships it in the
+  Odin SDK, while macOS arm64 and Linux x64 install it with
+  `tools/setup_macos_wgpu_native.sh` or `tools/setup_linux_wgpu_native.sh`.
+  The standard package path is the WebGPU host and bundles that runtime.
 - CMake 3.24 or newer and a C compiler supported by SDL. Windows needs MSVC and
   the Windows SDK; macOS needs Xcode Command Line Tools.
 - macOS packaging additionally uses Python 3, `pkg-config` (for SDL's exported
@@ -65,14 +69,29 @@ python3 tools/validate_macos_package_desktop.py \
 ```
 
 The default output is under `out/native-package/`. It includes the app,
-`SDL-LICENSE.txt`, the AccessKit Apache-2.0 and MIT license texts,
-`AccessKit-LICENSE.chromium.txt`, `AccessKit-AUTHORS.txt`, the standalone
-wrapper's `odin-accesskit-LICENSE.txt`, and
-`alicorn-package.json` with the app/build identity, target architecture,
-SDL/AccessKit versions and licenses, system dependencies, and hashes for the
-executable and bundled native libraries. The result is unsigned.
+`SDL-LICENSE.txt`, the pinned `wgpu-native-LICENSE-APACHE.txt` and
+`wgpu-native-LICENSE-MIT.txt` notices, the AccessKit Apache-2.0 and MIT license
+texts, `AccessKit-LICENSE.chromium.txt`, `AccessKit-AUTHORS.txt`, the standalone
+wrapper's `odin-accesskit-LICENSE.txt`, and `alicorn-package.json` with the
+app/build identity, target architecture, SDL/AccessKit versions and licenses,
+wgpu-native provenance and linkage, system dependencies, and hashes for the
+executable and bundled native libraries. The default WebGPU package bundles
+`wgpu_native.dll` on Windows or `libwgpu_native.dylib` in the macOS app's
+`Contents/Frameworks`. The result is unsigned.
 Windows packages also include `Windows-Caption-LICENSE.txt`, the notice for
 the Chromium/Electron geometric conventions used by integrated captions.
+
+The explicit SDL_GPU development override packages the reference host instead:
+use `-Renderer SDL_GPU` on `build_native_release.ps1` / `package.ps1`, or
+`--sdl-gpu` (or `--renderer=sdl-gpu`) on `build_native_release.sh` /
+`package.sh`. Those packages do not require or bundle wgpu-native.
+
+On Windows, the bundled `wgpu_native.dll` imports `VCRUNTIME140.dll`. The
+standard shared-wgpu package path records `VCRUNTIME140.dll` as a runtime
+prerequisite automatically in `alicorn-package.json` (and an application can
+also declare it in metadata when its installer guarantees the Microsoft VC++
+runtime separately). The packager still rejects any other undeclared non-inbox
+import from the executable or a bundled DLL.
 
 For shared SDL packaging, use `-SDLLinkage Shared` on Windows or
 `--sdl-linkage shared` on macOS. Shared mode copies SDL beside the Windows EXE
@@ -148,6 +167,14 @@ the three supplemental paths under `artifacts.accesskit.notices`, while its
 existing two-entry `licenses` array remains Apache/MIT.
 
 ## What verification checks
+
+For an already-built WebGPU binary, pass the wgpu-native packaging inputs to
+`package_app.ps1` (`-WgpuLinkage Shared -WgpuArtifact ... -WgpuLicenseApache ...
+-WgpuLicenseMIT ... -PrivateLibraryPaths ...`) or to `package_macos.py`
+(`--wgpu-runtime ... --wgpu-license-apache ... --wgpu-license-mit ...` and
+`--smoke-validation webgpu-first-present`) so the runtime, manifests, and
+notices are included. The standard application helpers forward them
+automatically.
 
 The Windows packager reads PE import tables for the executable and recursively
 for every bundled DLL, including a private library that the application loads

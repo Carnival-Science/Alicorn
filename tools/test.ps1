@@ -3,6 +3,7 @@ param(
     [string]$Odin,
     [switch]$File,
     [switch]$WebGPU,
+    [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU',
     [string[]]$OdinArgs = @()
 )
 
@@ -14,6 +15,7 @@ if (-not [string]::IsNullOrWhiteSpace($Target)) {
         Odin = $Odin
         File = $File
         WebGPU = $WebGPU
+        Renderer = $Renderer
         OdinArgs = @($OdinArgs)
     }
     & (Join-Path $PSScriptRoot 'test_package.ps1') @TargetedParameters
@@ -27,6 +29,7 @@ $Odin = Resolve-AlicornOdin -Requested $Odin
 $RepoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 New-Item -ItemType Directory -Force -Path 'out' | Out-Null
 $AccessKit = Get-AlicornAccessKit
+$null = Resolve-AlicornWgpuNative -Odin $Odin
 
 & (Join-Path $AccessKit.BindingRoot 'tools\check.ps1') -Odin $Odin -CacheRoot (Join-Path (Get-AlicornCacheRoot) 'accesskit')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -47,6 +50,7 @@ if ((Get-Item -LiteralPath $SDL3).Length -lt 100000) {
     throw "SDL3.dll at '$SDL3' appears to be a Git LFS pointer. Run 'git lfs pull' in the Odin checkout."
 }
 Copy-Item -LiteralPath $SDL3 -Destination 'out\SDL3.dll' -Force
+Stage-AlicornWgpuRuntime -Odin $Odin -Executable (Join-Path $RepoRoot 'out\alicorn_tests.exe')
 
 # Keep the native accessibility contract fixture compiling on Windows even
 # though it is launched manually for UIA and Narrator/NVDA validation.
@@ -54,8 +58,9 @@ $AccessibilityFixture = Join-Path $RepoRoot 'tests\fixtures\accessibility_contra
 $AccessibilityFixtureOutput = Join-Path $RepoRoot 'out\fixtures\accessibility_contract.exe'
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $AccessibilityFixtureOutput) | Out-Null
 & $Odin build $AccessibilityFixture "-collection:alicorn=$RepoRoot" `
-	@($AccessKit.CompilerArguments) "-out:$AccessibilityFixtureOutput"
+	@($AccessKit.CompilerArguments) "-define:WGPU_SHARED=true" "-out:$AccessibilityFixtureOutput"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+Stage-AlicornWgpuRuntime -Odin $Odin -Executable $AccessibilityFixtureOutput
 
 & $Odin test runtime
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -63,7 +68,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test host\fonts "-collection:alicorn=$RepoRoot" -out:out\alicorn_host_fonts_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $Odin test host\sdl3 "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) -out:out\alicorn_sdl3_host_tests.exe
+& $Odin test host\sdl3 "-collection:alicorn=$RepoRoot" "-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments) -out:out\alicorn_sdl3_host_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test host\sdl3\appearance "-collection:alicorn=$RepoRoot" -out:out\alicorn_sdl3_appearance_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -100,7 +105,7 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test host\diagnostics "-collection:alicorn=$RepoRoot" -out:out\alicorn_diagnostics_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test tests\fixtures\accessibility_contract "-collection:alicorn=$RepoRoot" `
-	@($AccessKit.CompilerArguments) -out:out\accessibility_contract_tests.exe
+	"-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments) -out:out\accessibility_contract_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # Issue #191/#192 research fixture: userland dependency ledger, no runtime API.
 & $Odin test tests\fixtures\observed_regions "-collection:alicorn=$RepoRoot" -out:out\observed_regions_tests.exe
@@ -112,19 +117,19 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # reference it computes takes minutes.
 & $Odin test tests\fixtures\canvas_quality "-collection:alicorn=$RepoRoot" -o:speed @($AccessKit.CompilerArguments) -out:out\canvas_quality_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $Odin test ui "-collection:alicorn=$RepoRoot" "-define:ALICORN_VERIFY_SKIPPED_FRAMES=true" @($AccessKit.CompilerArguments) -out:out\alicorn_ui_tests.exe
+& $Odin test ui "-collection:alicorn=$RepoRoot" "-define:ALICORN_VERIFY_SKIPPED_FRAMES=true" "-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments) -out:out\alicorn_ui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 foreach ($Example in @('02_form', '18_composable_select_parts', '20_responsive_overlays', '22_state_and_reuse', '23_equalizer')) {
-    & $Odin test "examples\$Example" "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) "-out:out\alicorn_${Example}_tests.exe"
+    & $Odin test "examples\$Example" "-collection:alicorn=$RepoRoot" "-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments) "-out:out\alicorn_${Example}_tests.exe"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 # The ideal consumer programs the application API is designed against.
 foreach ($Program in Get-ChildItem -Directory tests\ideal) {
-    & $Odin test "tests\ideal\$($Program.Name)" "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) "-out:out\alicorn_ideal_$($Program.Name)_tests.exe"
+    & $Odin test "tests\ideal\$($Program.Name)" "-collection:alicorn=$RepoRoot" "-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments) "-out:out\alicorn_ideal_$($Program.Name)_tests.exe"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 }
 & $Odin test examples\08_control_gallery "-collection:alicorn=$RepoRoot" `
-	 @($AccessKit.CompilerArguments) -out:out\alicorn_gallery_tests.exe
+	"-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments) -out:out\alicorn_gallery_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & "$PSScriptRoot\check_web_ui_package.ps1" -Odin $Odin
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -140,11 +145,11 @@ foreach ($Fixture in Get-ChildItem -Directory tests\fixtures) {
 # Issue #305: the same lifetime fixture source also builds natively, where
 # ui.run blocks and the portable shape stays valid (native positive control).
 & $Odin build tests\fixtures\web_lifetime "-collection:alicorn=$RepoRoot" `
-	@($AccessKit.CompilerArguments) -out:out\web_lifetime_native.exe
+	"-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments) -out:out\web_lifetime_native.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # The stale check is on; a test that counts descriptions, or is stale on
 # purpose, turns it off where it opens its handle.
-& $Odin test testui "-collection:alicorn=$RepoRoot" "-define:ALICORN_VERIFY_SKIPPED_FRAMES=true" @($AccessKit.CompilerArguments) -out:out\alicorn_testui_tests.exe
+& $Odin test testui "-collection:alicorn=$RepoRoot" "-define:ALICORN_VERIFY_SKIPPED_FRAMES=true" "-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments) -out:out\alicorn_testui_tests.exe
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # Issue #303: a reusable component maintained from outside the repository
 # through public packages only.
@@ -152,6 +157,9 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 # The build contract that other build systems read, used the way they use it.
 & python "$PSScriptRoot\test_build_config.py" --odin $Odin
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+# The deterministic wgpu-native distribution pin, capability gate and generator.
+& python "$PSScriptRoot\test_wgpu_native_distribution.py"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & $Odin test theme
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

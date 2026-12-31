@@ -1,12 +1,11 @@
 #+build !js
-package capture_webgpu
+package capture
 
 import "core:testing"
 import "core:time"
 import alicorn "alicorn:runtime"
 import renderer "alicorn:renderer/webgpu"
 import "alicorn:testui"
-import "alicorn:testui/capture"
 import ui "alicorn:ui"
 
 Graph :: struct {
@@ -33,12 +32,12 @@ test_canvas_order_and_recreated_device :: proc(t: ^testing.T) {
 		h, status := testui.open(&app, alicorn.Program(Graph){render=draw_graph}, width=200, height=120, scale=scale)
 		defer testui.close(&h)
 		if !testing.expect_value(t, status, testui.Status.Ok) { return }
-		a, ok := picture(t, &h, true)
-		defer capture.image_destroy(&a)
-		if !ok { return }
-		b, again := picture(t, &h, true) // capture creates a new device for each draw
-		defer capture.image_destroy(&b)
-		if !again { return }
+		a, problem := draw(&h)
+		defer image_destroy(&a)
+		if !testing.expect(t, problem == "", problem) { return }
+		b, again := draw(&h) // draw creates a new device for each draw
+		defer image_destroy(&b)
+		if !testing.expect(t, again == "", again) { return }
 		testing.expect(t, string(a.pixels) == string(b.pixels))
 		at := (int(50*scale)*a.width+int(100*scale))*4
 		testing.expect(t, a.pixels[at+1] > 240 && a.pixels[at] < 10, "selection covers marker")
@@ -47,13 +46,14 @@ test_canvas_order_and_recreated_device :: proc(t: ^testing.T) {
 
 @(test)
 test_canvas_playback_uploads_only_cursor :: proc(t: ^testing.T) {
+	when !SDL_GPU_RENDERER {
 	app: Graph
 	h, status := testui.open(&app, alicorn.Program(Graph){render=draw_graph}, width=200, height=120)
 	defer testui.close(&h)
 	if !testing.expect_value(t, status, testui.Status.Ok) { return }
-	gpu: Device
-	defer device_close(&gpu)
-	if !testing.expect(t, device_open(&gpu)) { return }
+	gpu: WebGPU_Device
+	defer webgpu_device_close(&gpu)
+	if !testing.expect(t, webgpu_device_open(&gpu)) { return }
 	s, ok := renderer.Surface_Create(gpu.device, gpu.queue, .RGBA8Unorm)
 	if !testing.expect(t, ok) { return }
 	defer renderer.Surface_Destroy(&s)
@@ -66,6 +66,7 @@ test_canvas_playback_uploads_only_cursor :: proc(t: ^testing.T) {
 		if !testing.expect_value(t, renderer.Surface_Prepare(&s, h.runtime, display, 200, 120, 1, 1), .Ok) { return }
 		testing.expect_value(t, s.vertex_upload_count, u64(i+2))
 		testing.expect_value(t, s.mesh_cache_hits, u64(i))
+	}
 	}
 }
 
@@ -95,12 +96,12 @@ test_exit_survives_a_recreated_device :: proc(t: ^testing.T) {
 	alicorn.invalidate_root(h.runtime, "leave")
 	_ = testui.advance_time(&h, 48*time.Millisecond)
 	if !testing.expect(t, alicorn.motion_exit_stats(h.runtime).active == 1, "the card is on its way out") { return }
-	a, ok := picture(t, &h, true)
-	defer capture.image_destroy(&a)
-	if !ok { return }
-	b, again := picture(t, &h, true) // a new device
-	defer capture.image_destroy(&b)
-	if !again { return }
+	a, problem := draw(&h)
+	defer image_destroy(&a)
+	if !testing.expect(t, problem == "", problem) { return }
+	b, again := draw(&h) // a new device
+	defer image_destroy(&b)
+	if !testing.expect(t, again == "", again) { return }
 	testing.expect(t, string(a.pixels) == string(b.pixels))
 	at := (70*a.width+110)*4
 	empty := (110*a.width+190)*4

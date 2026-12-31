@@ -4,7 +4,8 @@ package main
 // while the other sleeps, then reads what each last described. It opens windows
 // and exits nonzero if either shows an old value.
 //
-//	-define:SHARED_WINDOWS_WEBGPU=true   uses the SDL3/WebGPU host
+//	-define:SHARED_WINDOWS_WEBGPU=true   uses the default SDL3/WebGPU host;
+//	                                     otherwise the SDL_GPU host is explicit
 
 import "core:fmt"
 import "core:os"
@@ -12,7 +13,6 @@ import "core:sync"
 import "core:thread"
 import "core:time"
 import ui "alicorn:ui"
-import webgpu_host "alicorn:ui/webgpu"
 import "vendor:sdl3"
 
 WEBGPU :: #config(SHARED_WINDOWS_WEBGPU, false)
@@ -67,9 +67,9 @@ main :: proc() {
 	app.main.app, app.second.app = &app, &app
 	program := ui.Program(App){render=main_render, on_start=start, on_wake=on_wake}
 	when WEBGPU {
-		webgpu_host.run(&app, program, title="Main", width=360, height=300)
-	} else {
 		ui.run(&app, program, title="Main", width=360, height=300)
+	} else {
+		ui.run_sdl_gpu(&app, program, title="Main", width=360, height=300)
 	}
 	thread.destroy(app.driver)
 	if app.failed { os.exit(1) }

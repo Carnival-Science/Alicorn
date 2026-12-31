@@ -5,14 +5,16 @@ program needs: compiler arguments, the libraries to ship and the notices to ship
 with them. Print it as JSON:
 
 ```sh
-./vendor/alicorn/tools/build.sh --print-config --webgpu
+./vendor/alicorn/tools/build.sh --print-config
 ```
 
 ```powershell
-./vendor/alicorn/tools/build.ps1 -PrintConfig -WebGPU
+./vendor/alicorn/tools/build.ps1 -PrintConfig
 ```
 
-Leave out `--webgpu` for an SDL_GPU application. The command prepares pinned
+The answer is for WebGPU, the default renderer. Add `--sdl-gpu` (`-Renderer SDL_GPU`)
+for an SDL_GPU application, or pass `-define:ALICORN_RENDERER=sdl_gpu` with your own
+arguments. The command prepares pinned
 dependencies exactly as a build does, and does not compile your application.
 Standard output carries only the JSON. Messages go to standard error; if anything
 is missing the command fails and prints no JSON.
@@ -44,7 +46,7 @@ development build finds it.
 **Your own arguments** go in the request, after the options:
 
 ```sh
-./vendor/alicorn/tools/build.sh --print-config --webgpu --release \
+./vendor/alicorn/tools/build.sh --print-config --release \
   -collection:mylib=/src/mylib -define:FEATURE=true \
   "-extra-linker-flags:-L/src/target/release"
 ```
@@ -59,7 +61,7 @@ A Rust `xtask`:
 use std::process::Command;
 
 let output = Command::new("vendor/alicorn/tools/build.sh")
-    .args(["--print-config", "--webgpu", "--release"])
+    .args(["--print-config", "--release"])
     .stderr(std::process::Stdio::inherit())
     .output()?;
 anyhow::ensure!(output.status.success(), "Alicorn's build requirements are not met");
@@ -87,7 +89,8 @@ workspace still builds without it.
 | `odin.collections`, `odin.defines`, `odin.linkerFlags` | The same values by name, for an editor or a tool that assembles its own command. |
 | `runtimeFiles[]` | `component`, `name` beside the executable, `source`, `sha256`. |
 | `licenses[]` | `component`, a file `name` unique in the list, `source`. |
-| `dependencies[]` | `name`, `version`, `linkage`. |
+| `dependencies[]` | `name`, `version`, `linkage`; WebGPU builds also record wgpu-native `supplier` and `sourceRevision`. |
+| `wgpuNative` | WebGPU builds: `supplier` (`official` or `alicorn-overlay`), `variant`, `release`, `upstreamTag`, `sourceRevision`, applied `patches[]` (`file`, `sha256`), `binary`, `binarySha256`, `archive` (`url`, `sha256`), and `licenses[]`. `null` for SDL_GPU builds. |
 
 Paths are absolute and belong to this machine: request the document in each build
 and do not commit it. A null `source` means that the file is required and was not
@@ -96,8 +99,9 @@ found here; a warning says where Alicorn looked. Stop a release build on it.
 The notices cover what every Alicorn application links, embeds or ships. Add
 these yourself:
 
-- the Rust crates inside AccessKit and wgpu-native, which their releases do not
-  list;
+- the Rust crates inside AccessKit, which its release does not list
+  (Alicorn's wgpu-native package carries its complete crate notices in
+  `wgpu-native-THIRD-PARTY-NOTICES.md` and `wgpu-native-notices.json`);
 - Twemoji, if you import `alicorn:emoji`: ship `LICENSE-GRAPHICS` and
   `LICENSE-BUILD` from `assets/fonts/emoji`;
 - your application's own dependencies.
@@ -108,7 +112,7 @@ Give the document to the packager in place of the individual library and license
 options:
 
 ```sh
-./vendor/alicorn/tools/build.sh --print-config --webgpu > build/alicorn.json
+./vendor/alicorn/tools/build.sh --print-config > build/alicorn.json
 python3 vendor/alicorn/tools/package_macos.py --build-config build/alicorn.json \
   --linkage shared --executable build/app --metadata package.json --output dist/app
 ```
@@ -133,5 +137,14 @@ so checkouts at different Alicorn revisions can build at the same time, and none
 changes what another uses. Once an entry exists, builds that need it work offline.
 Alicorn deletes nothing from it; remove the directory to start again.
 
-wgpu-native is not in this cache. It is part of the Odin installation, which
-already shares it: Odin's `vendor:wgpu` package reads it from its own directory.
+WebGPU builds resolve wgpu-native from the checked-in
+`dependencies/wgpu-native-dist.json` manifest and cache the verified archive and
+package under `.deps/wgpu-native` (or `ALICORN_CACHE_DIR/wgpu-native`), staging
+it into Odin's `vendor/wgpu/lib` path. Selection is deterministic: the official
+release is used when the manifest capability gate says it contains the required
+fixes, otherwise the pinned Alicorn overlay archive is downloaded and verified
+by archive and binary SHA-256. No Rust, Cargo or LLVM is needed. With a
+populated cache or installed vendor library, rebuilds work offline; set
+`ALICORN_OFFLINE=1` to make network access fail explicitly. `--print-config`
+reports the selected supplier, source revision, applied patches, binary SHA-256
+and complete notice list under `wgpuNative`.

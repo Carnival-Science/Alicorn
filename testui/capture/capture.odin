@@ -3,9 +3,12 @@
 // in it: a PNG and a JSON element tree of the same settled frame.
 //
 // take writes both from a test. command_line does it from an application's own
-// executable. The drawing is the SDL_GPU renderer ui.run uses, or the WebGPU one
-// after alicorn:testui/capture/webgpu selects it, on an offscreen target, so it
-// needs a graphics driver, which may be a software one, and no window.
+// executable. The drawing is the WebGPU renderer native ui.run uses by default,
+// on an offscreen target, so it needs a graphics driver, which may be a software
+// one, and no window. A build with -define:ALICORN_RENDERER=sdl_gpu selects the
+// reference SDL_GPU offscreen renderer at compile time; import
+// alicorn:testui/capture/sdl_gpu and call its use() to compare against it from
+// a WebGPU build.
 package capture
 
 import "core:fmt"
@@ -16,14 +19,14 @@ import "core:os"
 import "core:path/filepath"
 import "core:strings"
 import alicorn "alicorn:runtime"
-import renderer "alicorn:native/sdl_gpu"
+import sdl_gpu_renderer "alicorn:native/sdl_gpu"
 import "alicorn:testui"
 
-// Tests run on worker threads, where macOS will not start SDL video. A failure
-// here is reported by the first capture.
-when ODIN_TEST {
+when SDL_GPU_RENDERER && ODIN_TEST {
+	// Tests run on worker threads, where macOS will not start SDL video. A
+	// failure here is reported by the first capture.
 	@(init, private)
-	start_video_for_tests :: proc "contextless" () { _ = renderer.Offscreen_Video_Start() }
+	start_video_for_tests :: proc "contextless" () { _ = sdl_gpu_renderer.Offscreen_Video_Start() }
 }
 
 Options :: struct {
@@ -71,7 +74,9 @@ Renderer :: #type proc(
 selected_renderer: Renderer
 
 // set_renderer replaces what draws captures, for the whole program. nil restores
-// SDL_GPU. Call it before capturing; alicorn:testui/capture/webgpu does this.
+// the build's default renderer: WebGPU, or SDL_GPU in an SDL_GPU override build.
+// Call it before capturing; the explicit SDL_GPU opt-out at
+// alicorn:testui/capture/sdl_gpu uses this.
 set_renderer :: proc(renderer: Renderer) { selected_renderer = renderer }
 
 // draw renders the handle's current frame. problem is empty on success and says
@@ -90,7 +95,13 @@ draw_display :: proc(
 	if selected_renderer != nil {
 		img.pixels, img.renderer, problem = selected_renderer(rt, display, u32(img.width), u32(img.height), scale, allocator)
 	} else {
-		img.pixels, img.renderer, problem = renderer.Render_Offscreen(rt, display.commands, u32(img.width), u32(img.height), scale, allocator)
+		when SDL_GPU_RENDERER {
+			img.pixels, img.renderer, problem = sdl_gpu_renderer.Render_Offscreen(
+				rt, display.commands, u32(img.width), u32(img.height), scale, allocator,
+			)
+		} else {
+			img.pixels, img.renderer, problem = render_webgpu(rt, display, u32(img.width), u32(img.height), scale, allocator)
+		}
 	}
 	if problem != "" { return {}, problem }
 	return img, ""

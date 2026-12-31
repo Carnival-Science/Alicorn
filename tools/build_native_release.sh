@@ -1,13 +1,14 @@
 #!/bin/bash
-# macOS package path: ordinary packages keep Odin's static wgpu-native
-# selection and avoid developer-machine rpaths. Explicit --webgpu packages can
-# select the pinned shared or static runtime and stage its matching artifacts.
+# macOS package path: the standard package builds the default WebGPU host,
+# bundles the pinned shared wgpu-native runtime, and validates a presented
+# frame. --sdl-gpu (or --renderer=sdl-gpu) keeps the explicit SDL_GPU override.
 set -e
 
 usage() {
 	cat >&2 <<'EOF'
 Usage: build_native_release.sh [--odin PATH] [--metadata package.json] \
   [--app DIRECTORY] [--sdl-linkage static|shared] [--output DIRECTORY] \
+  [--renderer webgpu|sdl-gpu] [--sdl-gpu] \
   [--webgpu] [--wgpu-linkage static|shared] \
   [--accesskit-linkage static|shared] \
   [--smoke-test|--skip-smoke-test] [-- ODIN-ARG ...]
@@ -23,10 +24,11 @@ METADATA=
 SDL_LINKAGE=static
 OUTPUT=
 SMOKE=1
-WEBGPU=0
+WEBGPU=1
 WGPU_LINKAGE=shared
 ACCESSKIT_LINKAGE=static
 ODIN_ARGS=()
+RENDERER_VALUE=
 while [ "$#" -gt 0 ]; do
 	case "$1" in
 		--odin) [ "$#" -ge 2 ] || { usage; exit 2; }; ODIN_ARG=$2; shift 2 ;;
@@ -35,6 +37,9 @@ while [ "$#" -gt 0 ]; do
 		--sdl-linkage) [ "$#" -ge 2 ] || { usage; exit 2; }; SDL_LINKAGE=$2; shift 2 ;;
 		--output) [ "$#" -ge 2 ] || { usage; exit 2; }; OUTPUT=$2; shift 2 ;;
 		--webgpu) WEBGPU=1; shift ;;
+		--renderer) [ "$#" -ge 2 ] || { usage; exit 2; }; RENDERER_VALUE=$2; shift 2 ;;
+		--renderer=*) RENDERER_VALUE=${1#--renderer=}; shift ;;
+		--sdl-gpu) WEBGPU=0; shift ;;
 		--wgpu-linkage) [ "$#" -ge 2 ] || { usage; exit 2; }; WGPU_LINKAGE=$2; shift 2 ;;
 		--accesskit-linkage) [ "$#" -ge 2 ] || { usage; exit 2; }; ACCESSKIT_LINKAGE=$2; shift 2 ;;
 		--smoke-test) SMOKE=1; shift ;;
@@ -43,6 +48,14 @@ while [ "$#" -gt 0 ]; do
 		*) usage; exit 2 ;;
 	esac
 done
+case "$RENDERER_VALUE" in
+	'') ;;
+	webgpu|web-gpu|gpu) WEBGPU=1 ;;
+	sdl-gpu|sdl_gpu|sdlgpu|native) WEBGPU=0 ;;
+	*) echo "Unknown renderer '$RENDERER_VALUE'; use webgpu or sdl-gpu." >&2; usage; exit 2 ;;
+esac
+RENDERER_DEFINES=()
+if [ "$WEBGPU" -eq 0 ]; then RENDERER_DEFINES=(-define:ALICORN_RENDERER=sdl_gpu); fi
 case "$SDL_LINKAGE" in static|shared) ;; *) usage; exit 2 ;; esac
 case "$WGPU_LINKAGE" in static|shared) ;; *) usage; exit 2 ;; esac
 case "$ACCESSKIT_LINKAGE" in static|shared) ;; *) usage; exit 2 ;; esac
@@ -97,7 +110,13 @@ if [ "$WEBGPU" -eq 1 ]; then
 	esac
 	# Homebrew's odin is a wrapper outside its distribution, so ask it.
 	ODIN_ROOT_DIRECTORY=$("$ODIN" root)
-	WGPU_LIB_DIRECTORY="${ODIN_ROOT_DIRECTORY%/}/vendor/wgpu/lib/wgpu-macos-$WGPU_ARCH-release/lib"
+	case "$WGPU_ARCH" in
+		aarch64) ALICORN_WGPU_PLATFORM=macos-aarch64 ;;
+		x86_64) ALICORN_WGPU_PLATFORM=macos-aarch64 ;;
+		*) echo "Unsupported macOS WebGPU architecture: $WGPU_ARCH" >&2; exit 1 ;;
+	esac
+	WGPU_PACKAGE=$(alicorn_wgpu_native_resolve "${ODIN_ROOT_DIRECTORY%/}" "$ALICORN_WGPU_PLATFORM") || exit 1
+	WGPU_LIB_DIRECTORY="$WGPU_PACKAGE/lib"
 	if [ "$WGPU_LINKAGE" = shared ]; then
 		WGPU_RUNTIME="$WGPU_LIB_DIRECTORY/libwgpu_native.dylib"
 		if [ ! -s "$WGPU_RUNTIME" ]; then
@@ -174,7 +193,7 @@ fi
 ALICORN_ACCESSKIT_BINDING_ROOT="$ACCESSKIT_BINDING_ROOT" \
 ALICORN_ACCESSKIT_LIBRARY_DIRECTORY="${ACCESSKIT_LIBRARY_DIRECTORY:-}" \
 ALICORN_SKIP_SDL_LINK_FLAGS=1 alicorn_odin_with_linker_flags "$ODIN" "$LINK_FLAGS" \
-	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" "${ACCESSKIT_DEFINES[@]}" "${RELEASE_ARGS[@]}" "${ODIN_ARGS[@]}"
+	build "$APP_PACKAGE" "-collection:alicorn=$REPO_ROOT" "-out:$BUILT" "${ACCESSKIT_DEFINES[@]}" "${RENDERER_DEFINES[@]}" "${RELEASE_ARGS[@]}" "${ODIN_ARGS[@]}"
 
 # The shared wgpu-native development link adds an absolute SDK rpath. The
 # package stages that exact dylib into Frameworks; remove the development-only
@@ -222,16 +241,44 @@ esac
 if [ -n "$SDL_RUNTIME" ]; then PACKAGE_ARGS+=(--sdl-runtime "$SDL_RUNTIME"); fi
 if [ -n "$SDL_RUNTIME" ]; then PACKAGE_ARGS+=(--sdl-runtime-provider pinned-source); fi
 if [ "$WEBGPU" -eq 1 ]; then
-	PACKAGE_ARGS+=(--smoke-validation webgpu-first-present --smoke-argument=--smoke --smoke-argument=--timings)
-	WGPU_LICENSE_ROOT="$REPO_ROOT/dependencies/licenses/wgpu-native-v29.0.1.1"
+	PACKAGE_ARGS+=(--smoke-validation webgpu-first-present)
+	WGPU_LICENSE_ROOT="$WGPU_PACKAGE/licenses"
 	PACKAGE_ARGS+=(--wgpu-license-apache "$WGPU_LICENSE_ROOT/LICENSE-APACHE.txt")
 	PACKAGE_ARGS+=(--wgpu-license-mit "$WGPU_LICENSE_ROOT/LICENSE-MIT.txt")
+	if [ -f "$WGPU_LICENSE_ROOT/THIRD-PARTY-NOTICES.md" ]; then
+		PACKAGE_ARGS+=(--wgpu-third-party-notices "$WGPU_LICENSE_ROOT/THIRD-PARTY-NOTICES.md")
+	fi
+	if [ -f "$WGPU_LICENSE_ROOT/notices.json" ]; then
+		PACKAGE_ARGS+=(--wgpu-notices-json "$WGPU_LICENSE_ROOT/notices.json")
+	fi
+	WGPU_SIDECAR="$WGPU_PACKAGE/alicorn-resolution.json"
+	if [ -f "$WGPU_SIDECAR" ]; then
+		WGPU_FLAT=$(mktemp "${TMPDIR:-/tmp}/alicorn-wgpu-sidecar.XXXXXX")
+		awk -f "$REPO_ROOT/tools/wgpu_native_manifest.awk" "$WGPU_SIDECAR" > "$WGPU_FLAT"
+		WGPU_SUPPLIER=$(alicorn_wgpu_native_flat_get "$WGPU_FLAT" supplier)
+		WGPU_VARIANT=$(alicorn_wgpu_native_flat_get "$WGPU_FLAT" variant)
+		WGPU_RELEASE=$(alicorn_wgpu_native_flat_get "$WGPU_FLAT" release)
+		WGPU_SOURCE_REVISION=$(alicorn_wgpu_native_flat_get "$WGPU_FLAT" sourceRevision)
+		WGPU_BINARY_SHA=$(alicorn_wgpu_native_flat_get "$WGPU_FLAT" binary.sha256)
+		PACKAGE_ARGS+=(--wgpu-supplier "$WGPU_SUPPLIER" --wgpu-variant "$WGPU_VARIANT" --wgpu-release "$WGPU_RELEASE" --wgpu-source-revision "$WGPU_SOURCE_REVISION" --wgpu-binary-sha256 "$WGPU_BINARY_SHA")
+		WGPU_PATCH_INDEX=0
+		while :; do
+			WGPU_PATCH_FILE=$(alicorn_wgpu_native_flat_get "$WGPU_FLAT" "patches[$WGPU_PATCH_INDEX].file")
+			[ -n "$WGPU_PATCH_FILE" ] || break
+			WGPU_PATCH_SHA=$(alicorn_wgpu_native_flat_get "$WGPU_FLAT" "patches[$WGPU_PATCH_INDEX].sha256")
+			PACKAGE_ARGS+=(--wgpu-patch "$WGPU_PATCH_FILE=$WGPU_PATCH_SHA")
+			WGPU_PATCH_INDEX=$((WGPU_PATCH_INDEX + 1))
+		done
+		rm -f "$WGPU_FLAT"
+	fi
 	if [ "$WGPU_LINKAGE" = shared ]; then
 		PACKAGE_ARGS+=(--wgpu-runtime "$WGPU_RUNTIME")
 	else
 		PACKAGE_ARGS+=(--wgpu-static-library "$WGPU_STATIC_LIBRARY")
 	fi
 	if [ "$ACCESSKIT_LINKAGE" = shared ]; then PACKAGE_ARGS+=(--private-library "$ACCESSKIT_RUNTIME"); fi
+else
+	PACKAGE_ARGS+=(--smoke-validation sdl-first-frame)
 fi
 if [ "$SMOKE" -eq 1 ]; then PACKAGE_ARGS+=(--smoke-test); fi
 python3 "${PACKAGE_ARGS[@]}"

@@ -3,6 +3,7 @@ param(
     [string]$Odin,
     [switch]$File,
     [switch]$WebGPU,
+    [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU',
     [string[]]$OdinArgs = @()
 )
 
@@ -14,6 +15,7 @@ if (-not [string]::IsNullOrWhiteSpace($Target)) {
         Odin = $Odin
         File = $File
         WebGPU = $WebGPU
+        Renderer = $Renderer
         OdinArgs = @($OdinArgs)
     }
     & (Join-Path $PSScriptRoot 'check_package.ps1') @TargetedParameters
@@ -49,13 +51,10 @@ foreach ($Fixture in $FixturePackages) {
     $Main = Join-Path $Fixture.FullName 'main.odin'
     if (-not (Test-Path -LiteralPath $Main -PathType Leaf)) { continue }
     $Output = Join-Path $FixtureOutput ($Fixture.Name + '.exe')
-    $FixtureArguments = @()
-    if ($Fixture.Name -in @('capture_after_webgpu', 'dpi_transition', 'webgpu_descriptor_stress', 'webgpu_memory_probe')) {
-        # AccessKit's Rust static library and Odin's static wgpu-native both
-        # define rust_eh_personality. Match example 16 and use the shared WGPU
-        # library for the hosted WebGPU fixtures.
-        $FixtureArguments += '-define:WGPU_SHARED=true'
-    }
+    # The default native renderer is WebGPU. AccessKit's Rust static library and
+    # Odin's static wgpu-native both define rust_eh_personality, so use the
+    # shared WGPU library for every fixture that links the default ui.run path.
+    $FixtureArguments = @('-define:WGPU_SHARED=true')
     & $Odin build $Fixture.FullName "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) @FixtureArguments "-out:$Output"
     if ($LASTEXITCODE -ne 0) { throw "Fixture build failed: $($Fixture.Name)" }
 }

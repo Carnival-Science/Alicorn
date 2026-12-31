@@ -41,7 +41,8 @@ Keep these at hand:
 ## Integrate with a platform
 
 - [Host-owned UI loops](hosted-runtime.md) — own the window and event loop.
-- [WebGPU status and testing](webgpu-migration.md) — try the opt-in renderer.
+- [WebGPU status and testing](webgpu-migration.md) – the default native renderer
+  and the SDL_GPU development override.
 - [Plugin editors](plugin-host.md)
 - [Secondary windows](secondary-native-windows.md)
 - [Native menus and title bars](native-menus-and-integrated-titlebar.md)

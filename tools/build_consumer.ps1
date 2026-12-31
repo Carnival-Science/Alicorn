@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$App,
     [string]$Output,
     [string]$Odin,
-    [switch]$WebGPU
+    [switch]$WebGPU,
+    [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,6 +17,7 @@ $BuildParameters = @{
     Output = $Output
     Odin = $Odin
     WebGPU = $WebGPU
+    Renderer = $Renderer
 }
 & (Join-Path $PSScriptRoot 'build.ps1') @BuildParameters
 exit $LASTEXITCODE

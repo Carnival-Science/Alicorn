@@ -3,7 +3,6 @@ package main
 import "core:fmt"
 import "core:os"
 import ui "alicorn:ui"
-import webgpu "alicorn:ui/webgpu"
 
 // The WebGPU counterpart of tests/fixtures/capture_after, for
 // tools/validate_capture_after.ps1. It stays idle once drawn; --active keeps it
@@ -28,5 +27,5 @@ main :: proc() {
 	for argument in os.args {
 		if argument == "--active" { program.on_tick = tick }
 	}
-	webgpu.run(&app, program, title="Capture after (WebGPU)", width=480, height=240)
+	ui.run(&app, program, title="Capture after (WebGPU)", width=480, height=240)
 }

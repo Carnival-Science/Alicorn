@@ -29,11 +29,13 @@ ordered paint, focus, input policy, semantics, motion, and invalidation do not
 depend on SDL3, WebGPU, or browser APIs. Preserve `ui.run` and widget-facing
 contracts where practical.
 
-**Current boundary:** Native `ui.run` still selects SDL_GPU; native WebGPU is
-opt-in through `ui/webgpu.run`, while browser `ui.run` selects the WebGPU
-browser host. This is a migration state, not the final default-selection
-decision. Do not add a temporary import/configuration shim until a tested
-compile-time host design can keep native-only packages out of WASM builds.
+**Current boundary:** On the experimental `experimental/webgpu-default`
+branch, native `ui.run` selects the shared SDL3/WebGPU host; `ui/webgpu.run`
+is a compatibility alias and `-define:ALICORN_RENDERER=sdl_gpu` or
+`ui.run_sdl_gpu` selects the SDL_GPU override. Browser `ui.run` selects the
+WebGPU browser host. A renderer collection/file-path split is still needed so
+an SDL_GPU-only build no longer needs Odin's `vendor:wgpu` package files; see
+the [experimental default record](research/webgpu-default-experimental-2026-12-28.md).
 
 ## WGPU-003 — Optimize retained products inside the renderer
 
@@ -49,10 +51,11 @@ dynamic overlays remain independent of resident geometry.
 
 ## WGPU-004 — SDL_GPU remains the reference until desktop acceptance
 
-**Decision:** Keep SDL_GPU temporarily as the production default and
-comparative reference through Phase 4. Remove its renderer, artifacts, build
-switches, and obsolete documentation only after the desktop acceptance gate
-is supported by recorded evidence.
+**Decision:** Keep SDL_GPU as the comparative reference and explicit
+development override; the experimental default branch promotes WebGPU before
+the final removal gate. Remove SDL_GPU's renderer, artifacts, build switches,
+and obsolete documentation only after the desktop acceptance gate is supported
+by recorded evidence.
 
 **Consequence:** A successful WebGPU example, hosted build, or software
 adapter run cannot by itself authorize switching the default or deleting the

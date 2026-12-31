@@ -37,7 +37,10 @@ try {
     $Copy = Join-Path $Work 'consumer'
     Copy-Item -LiteralPath $Fixture -Destination $Copy -Recurse
     $AccessKit = Get-AlicornAccessKit
-    & $Odin test $Copy "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) "-out:$(Join-Path $Work 'consumer_tests.exe')"
+    $TestExecutable = Join-Path $Work 'consumer_tests.exe'
+    Stage-AlicornSdlRuntime -Odin $Odin -Executable $TestExecutable
+    Stage-AlicornWgpuRuntime -Odin $Odin -Executable $TestExecutable
+    & $Odin test $Copy "-collection:alicorn=$RepoRoot" "-define:WGPU_SHARED=true" @($AccessKit.CompilerArguments) "-out:$TestExecutable"
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 } finally {
     Remove-Item -LiteralPath $Work -Recurse -Force -ErrorAction SilentlyContinue

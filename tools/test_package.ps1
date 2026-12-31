@@ -3,6 +3,7 @@ param(
     [string]$Odin,
     [switch]$File,
     [switch]$WebGPU,
+    [ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU',
     [string[]]$OdinArgs = @()
 )
 
@@ -14,11 +15,11 @@ $Odin = Resolve-AlicornOdin -Requested $Odin
 if ($env:OS -eq 'Windows_NT') { $null = Assert-AlicornSdlRuntime -Odin $Odin }
 $AccessKit = Get-AlicornAccessKit
 $Collections = Get-AlicornAppCollections -PackageRoot $Resolved.PackageRoot -AlicornRoot $AlicornRoot
-$Arguments = Get-AlicornOdinArguments -Collections $Collections -AccessKit $AccessKit -OdinArgs $OdinArgs -WebGPU:$WebGPU
+$Arguments = Get-AlicornOdinArguments -Collections $Collections -AccessKit $AccessKit -OdinArgs $OdinArgs -WebGPU:$WebGPU -Renderer $Renderer
 $CompilerArgs = @('test') + @($Resolved.OdinTarget) + $Arguments + @("-out:$($Resolved.TestExecutable)")
 if ($env:OS -eq 'Windows_NT') {
     Stage-AlicornSdlRuntime -Odin $Odin -Executable $Resolved.TestExecutable
-    if (Test-AlicornWgpuShared -Arguments $OdinArgs -WebGPU:$WebGPU) {
+    if (Test-AlicornWgpuShared -Arguments $Arguments) {
         Stage-AlicornWgpuRuntime -Odin $Odin -Executable $Resolved.TestExecutable
     }
 }

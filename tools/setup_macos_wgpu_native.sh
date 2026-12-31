@@ -22,41 +22,20 @@ if [ ! -f "$odin_root/vendor/wgpu/wgpu.odin" ]; then
 	exit 1
 fi
 
-release=v29.0.1.1
-archive=wgpu-macos-aarch64-release.zip
-sha=a5797a37b1adf720bcd5dcffb291edbbd5b7b14be0a3874c28e6393a655a7a3e
-url="https://github.com/gfx-rs/wgpu-native/releases/download/$release/$archive"
-stage=$(mktemp -d "${TMPDIR:-/tmp}/alicorn-wgpu-native.XXXXXX")
-trap 'rm -rf "$stage"' 0
-trap 'exit 1' 1 2 15
+SCRIPT_DIR=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd -P)
+REPO_ROOT=$(CDPATH='' cd -- "$SCRIPT_DIR/.." && pwd -P)
+. "$SCRIPT_DIR/common.sh"
+. "$SCRIPT_DIR/wgpu_native_macos.sh"
 
-echo "Downloading pinned wgpu-native $release for macOS arm64"
-curl --fail --location --silent --show-error --retry 3 "$url" -o "$stage/$archive"
-actual_sha=$(shasum -a 256 "$stage/$archive" | awk '{print $1}')
-if [ "$actual_sha" != "$sha" ]; then
-	echo "wgpu-native archive SHA-256 mismatch. Expected $sha; got $actual_sha." >&2
+# Deterministic resolution from dependencies/wgpu-native-dist.json. Official
+# upstream releases win when the manifest capability gate says they contain the
+# required fixes; otherwise the pinned Alicorn overlay is verified and staged.
+destination=$(alicorn_wgpu_native_resolve "$odin_root" macos-aarch64)
+if [ ! -f "$destination/lib/libwgpu_native.a" ] || [ ! -f "$destination/lib/libwgpu_native.dylib" ]; then
+	echo 'Pinned wgpu-native archive is missing libwgpu_native.a or libwgpu_native.dylib required for shared WebGPU packaging.' >&2
 	exit 1
 fi
-
-mkdir "$stage/extracted"
-unzip -q "$stage/$archive" -d "$stage/extracted"
-library=$(find "$stage/extracted" -type f -name libwgpu_native.a -print -quit)
-if [ -z "$library" ]; then
-	echo 'Pinned wgpu-native archive is missing libwgpu_native.a.' >&2
-	exit 1
-fi
-package=$(dirname -- "$(dirname -- "$library")")
-echo "Found archive library at ${library#"$stage/extracted"/}"
-
-destination="$odin_root/vendor/wgpu/lib/wgpu-macos-aarch64-release"
-mkdir -p "$destination"
-cp -R "$package/." "$destination/"
-if [ ! -f "$destination/lib/libwgpu_native.a" ]; then
-	echo 'Could not install libwgpu_native.a into Odin vendor:wgpu.' >&2
-	exit 1
-fi
-if [ ! -f "$destination/lib/libwgpu_native.dylib" ]; then
-	echo 'Pinned wgpu-native archive is missing libwgpu_native.dylib required for shared WebGPU packaging.' >&2
-	exit 1
-fi
-echo "Installed verified wgpu-native $release at $destination"
+# The shared dylib must be relocatable: @rpath install name and no absolute
+# build-directory search paths. Reject a broken pin before a consumer links it.
+alicorn_wgpu_macos_dylib_audit "$destination/lib/libwgpu_native.dylib"
+echo "Installed verified wgpu-native at $destination"

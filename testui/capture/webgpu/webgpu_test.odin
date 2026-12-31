@@ -9,10 +9,17 @@ import alicorn "alicorn:runtime"
 import sdl_gpu "alicorn:native/sdl_gpu"
 import "alicorn:testui"
 import "alicorn:testui/capture"
+import capture_sdl_gpu "alicorn:testui/capture/sdl_gpu"
 import ui "alicorn:ui"
 
 // -define:CAPTURE_TEST_DIR=<directory> keeps what these tests write.
 CAPTURE_TEST_DIR :: #config(CAPTURE_TEST_DIR, "out/capture-tests")
+
+// This package compares the WebGPU and SDL_GPU capture paths. An explicit
+// SDL_GPU override build compiles out the WebGPU compositor, so the parity
+// tests belong to the default WebGPU build.
+RENDERER :: #config(ALICORN_RENDERER, "webgpu")
+SDL_GPU_BUILD :: RENDERER == "sdl_gpu" || RENDERER == "sdl-gpu" || RENDERER == "SDL_GPU" || RENDERER == "SDL-GPU" || RENDERER == "sdlgpu"
 
 WIDTH :: 360
 HEIGHT :: 300
@@ -57,8 +64,11 @@ differing :: proc(a, b: capture.Image) -> (count, worst: int) {
 
 // Capture must draw the same picture whichever renderer is selected, so that
 // moving applications to WebGPU does not change or lose what they can inspect.
+// WebGPU is the default, so use() is a compatibility no-op and the SDL_GPU
+// reference is selected through its explicit package.
 @(test)
 test_webgpu_capture_matches_sdl_gpu_capture :: proc(t: ^testing.T) {
+	when !SDL_GPU_BUILD {
 	name, _ := ui.text_buffer("Ada")
 	app := Scene{name=name, agree=true}
 	defer ui.text_buffer_destroy(&app.name)
@@ -67,14 +77,15 @@ test_webgpu_capture_matches_sdl_gpu_capture :: proc(t: ^testing.T) {
 	testing.expect_value(t, status, testui.Status.Ok)
 	testing.expect_value(t, testui.press_key(&h, .Tab), testui.Status.Ok)
 
-	capture.set_renderer(nil)
+	capture_sdl_gpu.use()
+	defer capture.set_renderer(nil)
 	reference, reference_problem := capture.draw(&h)
 	defer capture.image_destroy(&reference)
 	problem := capture.take(&h, fmt.tprintf("%s/parity-sdl-gpu", CAPTURE_TEST_DIR))
 	testing.expect(t, problem == "", problem)
 
-	use()
-	defer capture.set_renderer(nil)
+	capture.set_renderer(nil)
+	use() // Deprecated no-op: WebGPU is already the default.
 	drawn, drawn_problem := capture.draw(&h)
 	defer capture.image_destroy(&drawn)
 	again, again_problem := capture.draw(&h)
@@ -97,6 +108,25 @@ test_webgpu_capture_matches_sdl_gpu_capture :: proc(t: ^testing.T) {
 
 	data, _ := os.read_entire_file(fmt.tprintf("%s/parity-webgpu.json", CAPTURE_TEST_DIR), context.temp_allocator)
 	testing.expect(t, strings.contains(string(data), "WebGPU "), "the tree names the renderer that drew it")
+	}
+}
+
+// The default renderer needs no opt-in package or call anymore.
+@(test)
+test_capture_default_is_webgpu :: proc(t: ^testing.T) {
+	when !SDL_GPU_BUILD {
+	name, _ := ui.text_buffer("Ada")
+	app := Scene{name=name, agree=true}
+	defer ui.text_buffer_destroy(&app.name)
+	h, status := testui.open(&app, alicorn.Program(Scene){render=scene_render}, width=WIDTH, height=HEIGHT, scale=1.5)
+	defer testui.close(&h)
+	testing.expect_value(t, status, testui.Status.Ok)
+	capture.set_renderer(nil)
+	img, problem := capture.draw(&h)
+	defer capture.image_destroy(&img)
+	if !testing.expect(t, problem == "", problem) { return }
+	testing.expect(t, strings.has_prefix(img.renderer, "WebGPU "), img.renderer)
+	}
 }
 
 // picture draws with one renderer without selecting it for the process: tests
@@ -108,7 +138,7 @@ picture :: proc(t: ^testing.T, h: ^testui.Test_Handle($T), gpu: bool) -> (img: c
 	img = {width=int(f32(h.viewport_width)*h.scale+0.5), height=int(f32(h.viewport_height)*h.scale+0.5), scale=h.scale}
 	problem: string
 	if gpu {
-		img.pixels, img.renderer, problem = render(h.runtime, display, u32(img.width), u32(img.height), h.scale, context.allocator)
+		img.pixels, img.renderer, problem = capture.Render_WebGPU(h.runtime, display, u32(img.width), u32(img.height), h.scale, context.allocator)
 	} else {
 		img.pixels, img.renderer, problem = sdl_gpu.Render_Offscreen(h.runtime, display.commands, u32(img.width), u32(img.height), h.scale, context.allocator)
 	}

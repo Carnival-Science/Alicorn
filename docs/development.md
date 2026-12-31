@@ -7,12 +7,12 @@ native starter app, use [Getting Started](getting-started.md).
 
 ```text
 runtime/          retained runtime and lower-level public API
-ui/               convenience API for ordinary native application UI
+ui/               convenience API for ordinary native application UI (default WebGPU host)
 kit/              source-level AliKit components, guides, examples, tests and catalog
-ui/webgpu/        opt-in native WebGPU entry for SDL3 hosts (`webgpu.run`)
+ui/webgpu/        compatibility alias for the former opt-in `webgpu.run` entry
 renderer/cpu/     shared backend-neutral mesh, text, image, and material prep
 renderer/webgpu/  shared WebGPU renderer; the host owns device and submission
-native/sdl_gpu/   SDL3 / SDL_GPU host and compositor (default renderer)
+native/sdl_gpu/   SDL3 / SDL_GPU host and compositor (explicit development override)
 host/sdl3/        SDL3 WebGPU host plus shared window/event/chrome/accessibility code
 host/sdl3/input/  WebGPU-agnostic SDL3 key, pointer, wheel, and text mapping
 host/sdl3/clipboard/  shared synchronous SDL3 clipboard service
@@ -101,13 +101,23 @@ For focused work:
 
 ### WebGPU and hosted checks
 
-The default checks never compile wgpu-native. WebGPU-specific work adds:
+Native `ui.run` and `testui/capture` use WebGPU by default, so the standard
+Windows scripts link the shared wgpu-native runtime
+(`-define:WGPU_SHARED=true`) and stage `SDL3.dll` plus `wgpu_native.dll` in the
+output directory. On macOS and Linux install the pinned wgpu-native library into
+the Odin SDK with `tools/setup_macos_wgpu_native.sh` or
+`tools/setup_linux_wgpu_native.sh`; `tools/common.sh` adds the shared define and
+runtime rpath. The explicit SDL_GPU development override is
+`-define:ALICORN_RENDERER=sdl_gpu` (or `-Renderer SDL_GPU` in PowerShell,
+`--renderer=sdl-gpu` / `--sdl-gpu` on the shell helpers), and `ui.run_sdl_gpu`
+selects it for one program. The WebGPU and hosted checks are:
 
 ```powershell
-# Builds every example; WebGPU examples 16 and 19 use -define:WGPU_SHARED=true
-# and stage SDL3.dll plus wgpu_native.dll in out\examples\.
+# Builds every example; default WebGPU builds stage SDL3.dll plus wgpu_native.dll
+# in out\examples\. Use -Renderer SDL_GPU for the reference override.
 .\tools\build_examples.ps1
-# Proves an SDL_GPU consumer builds and smokes when wgpu-native is unavailable.
+# Proves the explicit SDL_GPU override builds and smokes without the shared
+# wgpu-native runtime while default WebGPU consumers still require it.
 .\tools\test_sdl_gpu_without_wgpu_native.ps1
 # Real-GPU appearance preference parity: toggles Windows high contrast and
 # compares example 16 on the hosted WebGPU and SDL_GPU reference paths.
@@ -145,8 +155,10 @@ Node tests `tools/test_web_scheduler.js` and `tools/test_webgpu_ui_host.js`.
 Examples 17 and 19 have `build.ps1`/`build.sh` scripts that stage localhost
 pages; WebGPU requires a secure context. Example 19 imports its AliKit packages
 from this checkout through `alicorn:kit/...` and exercises the same composition
-through `ui/webgpu.run` on the native SDL3 WebGPU host and `ui.run` on the
-browser WebGPU host.
+through `ui.run` (WebGPU default on the native SDL3 WebGPU host and browser;
+`ui/webgpu.run` remains a compatibility alias). Example 16 is the native
+renderer probe; pass `--backend=sdl-gpu` (or `--renderer=sdl-gpu`) to compare
+against the explicit SDL_GPU host.
 
 `tests/fixtures/web_lifetime` is the browser `ui.run` ownership fixture (#305):
 `tests/fixtures/web_lifetime/build.ps1|build.sh <variant>` builds it and
@@ -170,7 +182,9 @@ has the results.
 it from each while the other sleeps (#317). It exits nonzero if either is left
 behind. It is manual, because it opens windows. Build it with
 `-collection:alicorn="$PWD"` and the AccessKit linker flags from `tools/common.sh`;
-`-define:SHARED_WINDOWS_WEBGPU=true` selects the SDL3/WebGPU host.
+`-define:SHARED_WINDOWS_WEBGPU=true` selects the default SDL3/WebGPU host, while
+the default build without the define explicitly selects `ui.run_sdl_gpu` for the
+SDL_GPU comparison.
 `tests/fixtures/window_updates_benchmark` measures one to eight windows without
 opening any, in about a minute.
 
@@ -200,8 +214,10 @@ Control Gallery through
 `out/captures`. It needs a graphics driver and no display, so it is separate from
 `tools/test.sh`; Linux CI runs it on Mesa lavapipe and uploads the images.
 `tools/validate_capture.ps1` is the Windows form, which also checks that no
-window appears and runs in the Windows CI job. Both compare the SDL_GPU and
-WebGPU drawings of one frame (`ALICORN_CAPTURE_WEBGPU=1` for the shell script).
+window appears and runs in the Windows CI job. Capture uses the WebGPU
+compositor by default; both scripts run the parity test that selects the
+SDL_GPU reference through `alicorn:testui/capture/sdl_gpu` and compare the two
+drawings. `capture_webgpu.use()` is a compatibility no-op.
 
 The public regression includes a virtualized History-style commit list. Page
 Down must update selection and bring the selected row inside the actual scroll

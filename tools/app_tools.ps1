@@ -1,4 +1,4 @@
-. "$PSScriptRoot\common.ps1"
+﻿. "$PSScriptRoot\common.ps1"
 
 function Resolve-AlicornAppTarget {
     param(
@@ -63,88 +63,6 @@ function Get-AlicornAppCollections {
     return ,$Collections
 }
 
-# A package manager's shim is not beside Odin's libraries, so ask the compiler.
-function Get-AlicornOdinRoot {
-    param([Parameter(Mandatory)][string]$Odin)
-    $Root = (& $Odin root | Out-String).Trim()
-    if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($Root)) { throw "Could not resolve the Odin root from '$Odin'." }
-    return [IO.Path]::GetFullPath($Root).TrimEnd('\', '/')
-}
-
-function Assert-AlicornSdlRuntime {
-    param(
-        [Parameter(Mandatory)][string]$Odin
-    )
-    $OdinRoot = Get-AlicornOdinRoot -Odin $Odin
-    $SDL3 = Join-Path $OdinRoot 'vendor\sdl3\SDL3.dll'
-    if (-not (Test-Path -LiteralPath $SDL3 -PathType Leaf)) {
-        throw "SDL3.dll not found at '$SDL3'. Use an Odin distribution that includes vendor/sdl3."
-    }
-    if ((Get-Item -LiteralPath $SDL3).Length -lt 100000) {
-        throw "SDL3.dll at '$SDL3' appears to be a Git LFS pointer. Run 'git lfs pull' in the Odin checkout."
-    }
-    return $SDL3
-}
-
-function Stage-AlicornSdlRuntime {
-    param(
-        [Parameter(Mandatory)][string]$Odin,
-        [Parameter(Mandatory)][string]$Executable
-    )
-    $SDL3 = Assert-AlicornSdlRuntime -Odin $Odin
-    $ExecutableDirectory = Split-Path -Parent $Executable
-    New-Item -ItemType Directory -Force -Path $ExecutableDirectory | Out-Null
-    Copy-Item -LiteralPath $SDL3 -Destination (Join-Path $ExecutableDirectory 'SDL3.dll') -Force
-}
-
-function Test-AlicornWgpuShared {
-    param(
-        [string[]]$Arguments = @(),
-        [switch]$WebGPU
-    )
-    $Definitions = @($Arguments | Where-Object { $_ -match '(?i)^-define:WGPU_SHARED=(true|false)$' })
-    if ($Definitions.Count -gt 0) { return $Definitions[-1] -match '(?i)=true$' }
-    return [bool]$WebGPU
-}
-
-function Assert-AlicornWgpuRuntime {
-    param([Parameter(Mandatory)][string]$Odin)
-    $Wgpu = Join-Path (Get-AlicornOdinRoot -Odin $Odin) 'vendor\wgpu\lib\wgpu-windows-x86_64-msvc-release\lib\wgpu_native.dll'
-    if (-not (Test-Path -LiteralPath $Wgpu -PathType Leaf) -or (Get-Item -LiteralPath $Wgpu).Length -lt 100000) {
-        throw "Shared wgpu-native DLL not found at '$Wgpu'. Install Odin's pinned WebGPU runtime used by PR #282."
-    }
-    $ExpectedSha256 = '5E26249C40DCDAC43F5ADCA3195FCF40E4EC6C67472B38510165F411FCC198E7'
-    $ActualSha256 = (Get-FileHash -LiteralPath $Wgpu -Algorithm SHA256).Hash
-    if ($ActualSha256 -ine $ExpectedSha256) {
-        throw "Odin's wgpu-native DLL does not match the v29.0.1.1 artifact coordinated with PR #282. Expected $ExpectedSha256; got $ActualSha256."
-    }
-    return $Wgpu
-}
-
-function Stage-AlicornWgpuRuntime {
-    param(
-        [Parameter(Mandatory)][string]$Odin,
-        [Parameter(Mandatory)][string]$Executable
-    )
-    $Wgpu = Assert-AlicornWgpuRuntime -Odin $Odin
-    $ExecutableDirectory = Split-Path -Parent $Executable
-    New-Item -ItemType Directory -Force -Path $ExecutableDirectory | Out-Null
-    Copy-Item -LiteralPath $Wgpu -Destination (Join-Path $ExecutableDirectory 'wgpu_native.dll') -Force
-}
-
-function Get-AlicornRendererArguments {
-    param(
-        [string[]]$Arguments = @(),
-        [switch]$WebGPU
-    )
-    $Result = @($Arguments)
-    $HasWgpuShared = @($Result | Where-Object { $_ -like '-define:WGPU_SHARED=*' }).Count -gt 0
-    if ($WebGPU -and -not $HasWgpuShared) {
-        $Result += '-define:WGPU_SHARED=true'
-    }
-    return ,$Result
-}
-
 # The one place that decides which compiler arguments an Alicorn build needs, so
 # that a build and build.ps1 -PrintConfig cannot disagree.
 #
@@ -156,12 +74,13 @@ function Get-AlicornOdinArguments {
         [Parameter(Mandatory)]$AccessKit,
         [string[]]$OdinArgs = @(),
         [switch]$WebGPU,
+        [string]$Renderer = '',
         [switch]$Release
     )
     $Prefix = '-extra-linker-flags:'
     $Own = @($OdinArgs | Where-Object { $_ })
-    $Renderer = Get-AlicornRendererArguments -Arguments $Own -WebGPU:$WebGPU
-    $Combined = @($Collections) + @($AccessKit.CompilerArguments) + @($Renderer)
+    $RendererArgs = Get-AlicornRendererArguments -Arguments $Own -WebGPU:$WebGPU -Renderer $Renderer
+    $Combined = @($Collections) + @($AccessKit.CompilerArguments) + @($RendererArgs)
     if ($Release -and @($Own | Where-Object { $_ -match '^-o:' }).Count -eq 0) { $Combined += '-o:speed' }
     $LinkerFlags = @(@($Own) + @($AccessKit.CompilerArguments) |
         Where-Object { $_.StartsWith($Prefix) } |

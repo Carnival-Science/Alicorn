@@ -418,6 +418,10 @@ sdl3_webgpu_run_timing_requested :: proc() -> bool {
 }
 
 SDL3_WEBGPU_SMOKE_TIMEOUT_NS :: u64(15_000_000_000)
+// Matches the SDL_GPU host's bounded smoke exit: the application keeps its
+// ordinary event loop for three seconds so worker results can be adopted and
+// asserted before shutdown. --smoke-hold-ms extends the idle hold past that.
+SDL3_WEBGPU_SMOKE_MIN_NS :: u64(3_000_000_000)
 
 // sdl3_webgpu_run_smoke_timeout_reason names the first smoke success condition
 // that is still unmet. results counts the primary window's presentation
@@ -465,6 +469,25 @@ sdl3_webgpu_run_smoke_hold_ns :: proc() -> u64 {
 		milliseconds, ok := strconv.parse_u64(value)
 		if !ok || milliseconds > 60_000 { return 0 }
 		return milliseconds * 1_000_000
+	}
+	return 0
+}
+
+// sdl3_webgpu_run_idle_validation_ns reads the native host's bounded idle
+// validation argument. --idle-validation-seconds=2 is the default for package
+// smoke tests and scripted example runs; it exits cleanly after the delay even
+// when no input arrives. --idle-proof-seconds is the legacy spelling.
+@(private)
+sdl3_webgpu_run_idle_validation_ns :: proc() -> u64 {
+	for argument in os.args {
+		prefix := "--idle-validation-seconds="
+		if strings.has_prefix(argument, "--idle-proof-seconds=") {
+			prefix = "--idle-proof-seconds="
+		}
+		if !strings.has_prefix(argument, prefix) { continue }
+		seconds, ok := strconv.parse_u64(strings.trim_prefix(argument, prefix))
+		if !ok || seconds == 0 || seconds > 3600 { return 0 }
+		return seconds * 1_000_000_000
 	}
 	return 0
 }
@@ -1146,6 +1169,7 @@ sdl3_webgpu_run :: proc(
 	// percentile report at exit stays tied to --timings.
 	timing_enabled := timing_report || sdl3_webgpu_run_live_resize_trace_requested()
 	smoke_hold_ns := sdl3_webgpu_run_smoke_hold_ns()
+	validation_ns := sdl3_webgpu_run_idle_validation_ns()
 	if timing_enabled {
 		if !presentation_host.hosted_surface_presenter_set_timing_enabled(&application.presenter, true) {
 			return .Presenter_Failure
@@ -1213,6 +1237,7 @@ sdl3_webgpu_run :: proc(
 		iteration_start_ns := now_ns
 		host_wake := false
 		state.last_now_ns = now_ns
+		if validation_ns > 0 && now_ns >= started_ns+validation_ns { return .Ok }
 		if diagnostics_test_enabled {
 			for diagnostics_test_step < 7 &&
 			      now_ns >= started_ns+u64(diagnostics_test_step+1)*400_000_000 {
@@ -1420,8 +1445,9 @@ sdl3_webgpu_run :: proc(
 		smoke_hold_complete := smoke_hold_ns == 0 || (
 			last_present_ns != 0 && now_ns >= last_present_ns && now_ns-last_present_ns >= smoke_hold_ns
 		)
-		if smoke && !state.recovery_active && !state.device_lost && did_present && child_smoke_complete &&
-		   smoke_hold_complete && !sdl3_webgpu_application_has_in_flight(&application) {
+		smoke_min_complete := now_ns-started_ns >= SDL3_WEBGPU_SMOKE_MIN_NS
+		if smoke && !state.recovery_active && !state.device_lost && did_present && smoke_min_complete &&
+		   child_smoke_complete && smoke_hold_complete && !sdl3_webgpu_application_has_in_flight(&application) {
 			return .Ok
 		}
 		if smoke && now_ns-started_ns > SDL3_WEBGPU_SMOKE_TIMEOUT_NS {
@@ -1600,6 +1626,27 @@ sdl3_webgpu_run :: proc(
 					if timeout_ms < 0 || check_timeout < timeout_ms { timeout_ms = check_timeout }
 				}
 			}
+		}
+		if smoke {
+			deadline_ns := started_ns+SDL3_WEBGPU_SMOKE_TIMEOUT_NS
+			if now_ns < deadline_ns {
+				remaining_ns := deadline_ns-now_ns
+				smoke_timeout_ms := int(min(u64(1000), (remaining_ns+999_999)/1_000_000))
+				if timeout_ms < 0 || smoke_timeout_ms < timeout_ms { timeout_ms = smoke_timeout_ms }
+			}
+			min_deadline_ns := started_ns+SDL3_WEBGPU_SMOKE_MIN_NS
+			if now_ns < min_deadline_ns {
+				remaining_ns := min_deadline_ns-now_ns
+				min_timeout_ms := int(min(u64(1000), (remaining_ns+999_999)/1_000_000))
+				if timeout_ms < 0 || min_timeout_ms < timeout_ms { timeout_ms = min_timeout_ms }
+			}
+		}
+		if validation_ns > 0 {
+			deadline_ns := started_ns+validation_ns
+			if now_ns >= deadline_ns { return .Ok }
+			remaining_ns := deadline_ns-now_ns
+			validation_timeout_ms := int(min(u64(1000), (remaining_ns+999_999)/1_000_000))
+			if timeout_ms < 0 || validation_timeout_ms < timeout_ms { timeout_ms = validation_timeout_ms }
 		}
 		if timeout_ms > 0 { timeout_ms = sdl3_webgpu_run_wait_timeout_ms(timeout_ms) }
 		if timeout_ms == 0 { zero_timeout_iterations += 1; continue }

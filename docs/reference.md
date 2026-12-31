@@ -743,7 +743,7 @@ precedence.
 **Runtime remap.** The table, its strokes, and menu item shortcuts are
 borrowed. Mutating the same storage changes dispatch immediately. Then call the
 host's rebind point: `application_request_rebind(services.rebind)` on the
-default SDL_GPU host, or `ui.rebind_shortcuts` from
+explicit SDL_GPU override (`ui.run_sdl_gpu`), or `ui.rebind_shortcuts` from
 `ui.run` on either native renderer. The call has two guarantees:
 
 - **Synchronously**, before the call returns, the host cancels any pending
@@ -979,25 +979,27 @@ The application state pointer is borrowed for the duration of `Run`; keep the
 state alive until it returns. See the complete
 [native starter](../examples/01_hello/main.odin).
 
-The opt-in native WebGPU host lives in `alicorn:ui/webgpu` (`webgpu.run`). It
-reuses the same application callback vocabulary and the shared
-`Hosted_Runtime`, but is a separate package so SDL_GPU consumers of
-`alicorn:ui` do not compile the WebGPU host or require wgpu-native. Keep using
-`ui.run` for the default SDL_GPU host, or use the `hosted_runtime_*` API
+Native `ui.run` uses the shared SDL3/WebGPU host by default. The former opt-in
+package `alicorn:ui/webgpu` (`webgpu.run`) remains as a compatibility alias for
+the same application callback vocabulary and shared `Hosted_Runtime`. Build
+with `-define:ALICORN_RENDERER=sdl_gpu` or call `ui.run_sdl_gpu` for the
+explicit SDL_GPU host, or use the `hosted_runtime_*` API
 directly when the application owns its window and event loop. By default the
 native host initializes only the platform primary backend (Windows D3D12 with a
 lazy Vulkan fallback, macOS Metal, Linux Vulkan with a lazy GL fallback) and
-requests `maxNonSamplerBindings = 16_384`; `webgpu.run` also accepts an optional
+requests `maxNonSamplerBindings = 16_384`; `ui.run` and `webgpu.run` also accept an optional
 `webgpu_memory: alicorn.WebGPU_Memory_Config` argument and
 `Hosted_Runtime_Config.webgpu_memory` carries the same config. See
 [Host-owned UI loops](hosted-runtime.md), the
 [WebGPU status page](webgpu-migration.md), and the
 [#292 P1 validation record](validation/issue-292-wgpu-limits-2026-12-08.md).
 
-`webgpu.run` returns `.Ok` when the application closes. If the GPU is lost and four
-attempts to replace it fail, it returns `.Device_Lost` after `on_stop`, with your
-state untouched, so you can save it, show a message or call `run` again. Any other
-failure panics, and so does every failure with `smoke=true`.
+Native `ui.run` (and the `webgpu.run` compatibility alias) returns `.Ok` when the
+application closes on the WebGPU host. If the GPU is lost and four attempts to
+replace it fail, it returns `.Device_Lost` after `on_stop`, with your state
+untouched, so you can save it, show a message or call `run` again. Any other
+failure on the WebGPU host panics, and so does every failure with
+`smoke=true`, and `ui.run` under the explicit SDL_GPU override returns `.Ok`.
 
 ### Host-owned SDL_GPU presentation
 

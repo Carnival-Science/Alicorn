@@ -71,7 +71,7 @@ neither `vcruntime140.dll` nor any notice; the contract lists both.
 
 The contract test also found that no WebGPU application compiled from the consumer
 archive: it left out `host/sdl3/run_device_removal_test.odin`, which `run.odin` calls.
-The archive now has it.
+The WebGPU default later renamed the file, and the archive has it.
 
 Scratchpad keeps its pinned SDL build, its Rust crate notices and its Linux package.
 Alicorn supplies none of those.

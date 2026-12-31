@@ -10,7 +10,6 @@ import "core:time"
 import alicorn "alicorn:runtime"
 import scratchpad "alicorn:benchmarks/scratchpad_scene"
 import ui "alicorn:ui"
-import webgpu "alicorn:ui/webgpu"
 
 // material_stream drives one treatment and one condition through the ordinary
 // retained description path. The identical stream is also used by the
@@ -294,7 +293,7 @@ main :: proc() {
 	}
 
 	if backend == "sdl-gpu" {
-		ui.run(
+		ui.run_sdl_gpu(
 		&app,
 		ui.Program(App){
 			render=run_render, on_initialize=application_initialize, on_start=application_start, on_wake=application_wake, on_stop=application_stop,
@@ -308,8 +307,8 @@ main :: proc() {
 		return
 	}
 	if backend == "d3d12" || backend == "vulkan" {
-		// ui/webgpu.run reads the backend flag from os.args.
-		webgpu.run(
+		// ui.run reads the backend flag from os.args.
+		ui.run(
 		&app,
 		ui.Program(App){
 			render=hosted_render, on_initialize=application_initialize, on_start=application_start, on_wake=application_wake, on_stop=application_stop,

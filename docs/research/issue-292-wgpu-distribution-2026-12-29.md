@@ -330,3 +330,27 @@ sh tools/build_wgpu_native.sh --target aarch64-apple-darwin
 Raw build manifest and validation summary live in the package under
 `wgpu-native-meta/build-manifest.json`; this record's committed evidence is
 `docs/research/issue-292-wgpu-distribution-2026-12-29/validation-summary.json`.
+
+## Follow-up: published contract (2026-12-30)
+
+The checks above were wired into the checked-in distribution contract:
+`dependencies/wgpu-native-dist.json` plus the resolver/provenance integration,
+the `wgpu-native-overlay-v1` GitHub Release (Windows, Linux and macOS, baseline
+and memory-hints variants) and the validation results are recorded in
+[the distribution contract validation record](../validation/issue-292-wgpu-distribution-contract-2026-12-30.md).
+
+### Overlay v2: relocatable macOS dylib (2026-12-30)
+
+Overlay v1's `libwgpu_native.dylib` had its build-tree path in `LC_ID_DYLIB`, so
+macOS consumers failed to load the library outside the CI build directory.
+Overlay v2 fixes the publication contract: `tools/build_wgpu_native.sh`
+normalizes macOS builds to install name `@rpath/libwgpu_native.dylib`, removes
+build-root `LC_RPATH`s, fails fast on non-standard `LC_RPATH` or absolute
+dependencies, and ad-hoc signs the modified dylib; `tools/wgpu_native_macos.sh`
+shares the same audit with `tools/setup_macos_wgpu_native.sh` and the
+distribution workflow. `wgpu-native-overlay-v2` was published through the
+existing workflow while preserving all overlay-v1 release artifacts;
+`dependencies/wgpu-native-dist.json` pins the v2 archives and binaries (the
+Windows/Linux binaries are rebuilt from the same pinned source and patches).
+Details and hashes are in the
+[#337 integration record](../validation/issue-337-webgpu-default-integration-2026-12-30.md).

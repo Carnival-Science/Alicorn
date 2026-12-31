@@ -1,5 +1,6 @@
 param(
-	[string]$Odin
+	[string]$Odin,
+	[ValidateSet('WebGPU', 'SDL_GPU')][string]$Renderer = 'WebGPU'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,18 +14,14 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 Push-Location $RepoRoot
 try {
 	$AccessKit = Get-AlicornAccessKit
-	& $Odin build examples\08_control_gallery "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) "-out:$Executable"
+	$RendererArguments = Get-AlicornRendererArguments -Renderer $Renderer
+	& $Odin build examples\08_control_gallery "-collection:alicorn=$RepoRoot" @($AccessKit.CompilerArguments) @RendererArguments "-out:$Executable"
 	if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-	$OdinRoot = Split-Path -Parent $Odin
-	$SDL3 = Join-Path $OdinRoot 'vendor\sdl3\SDL3.dll'
-	if (-not (Test-Path -LiteralPath $SDL3 -PathType Leaf)) {
-		throw "SDL3.dll not found at '$SDL3'. Use an Odin distribution that includes vendor/sdl3."
+	Stage-AlicornSdlRuntime -Odin $Odin -Executable $Executable
+	if (Test-AlicornWgpuShared -Arguments $RendererArguments -Renderer $Renderer) {
+		Stage-AlicornWgpuRuntime -Odin $Odin -Executable $Executable
 	}
-	if ((Get-Item -LiteralPath $SDL3).Length -lt 100000) {
-		throw "SDL3.dll at '$SDL3' appears to be a Git LFS pointer. Run 'git lfs pull' in the Odin checkout."
-	}
-	Copy-Item -LiteralPath $SDL3 -Destination (Join-Path $OutDir 'SDL3.dll') -Force
 
 	& $Executable
 	exit $LASTEXITCODE

@@ -3,7 +3,8 @@
 This example runs the pinned AliKit `segmented`, `radio_group`, `progress`,
 `notices`, and `dialog` packages through one shared Odin composition. The
 browser entry uses `ui.run` on the `js_wasm32` WebGPU host; the native entry uses
-`ui/webgpu.run` with the SDL3 WebGPU host. Both execute Alicorn's shared WebGPU
+`ui.run` (with `ui/webgpu.run` kept as a compatibility alias) on the SDL3
+WebGPU host. Both execute Alicorn's shared WebGPU
 renderer. Application state, component state, semantic descriptions, and
 interaction policy remain in Odin.
 
