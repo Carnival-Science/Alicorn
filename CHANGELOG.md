@@ -52,6 +52,10 @@ A deliberate source break for applications. Read the
   [looks of your own](docs/reference.md#looks-of-your-own).
 - `presentation=.Surface` on `ui.button_begin` paints a button's look under content you
   describe.
+- **Experimental: point at what a canvas draws.** `ui.canvas_targets` and
+  `ui.canvas_target` make markers, clips or handles something to hover, press, drag and
+  reach by arrow keys and screen reader, with one retained node for all of them. See
+  [targets](docs/reference.md#canvas-targets).
 - **Experimental: gradients and glows on `ui.canvas`,** with `ui.canvas_gradient_push`
   and `ui.glow`, and a `shadow` on `ui.panel`. All give way to flat colors for increased
   contrast and reduced transparency.

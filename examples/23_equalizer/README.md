@@ -14,7 +14,10 @@ Alicorn redraws the canvas when the commands differ, and the
 
 - `ui.canvas_inset_push` keeps a 10-unit margin at every window size.
 - **Show mids** zooms with one transform. The clip cuts the curve at the edge.
-- The sliders carry the keyboard and accessibility behavior. A canvas has none.
+- `ui.canvas_target` says where each marker is, so it can be dragged. Alicorn finds
+  the nearest one, keeps a drag that leaves the canvas, and gives a screen reader the
+  bands with their gains. The arrow keys go from band to band; the sliders set the
+  gain from the keyboard. Press a marker twice for 0 dB.
 
 See [described drawing](../../docs/reference.md#described-drawing-experimental) for
 the limits.

@@ -460,8 +460,9 @@ if c := ui.canvas(ctx, "waveform", height=66); c.open {
   description records a hard error with the canvas, its source line, the first dropped
   command and the number dropped. `testui` returns `.Hard_Error` for that turn. A test
   that expects it checks for that status.
-- A canvas is inert to the pointer and to assistive technology. Pair it with the
-  control that owns the interaction.
+- A canvas is inert to the pointer and to assistive technology until you give it
+  [targets](#canvas-targets). Otherwise pair it with the control that owns the
+  interaction.
 - `ui.canvas_gradient_push(&c, from, to, stops)` multiplies the color of what is
   drawn until the matching pop by two to four evenly spaced stops. One call makes a
   two-tone fill, a stroke that changes color, or, with a stop without alpha, a soft
@@ -479,6 +480,52 @@ if c := ui.canvas(ctx, "waveform", height=66); c.open {
   `ui.geometry_surface` for data that changes without a description, such as a
   meter fed by an audio thread. Alicorn cannot tell when that data is stale.
 - Text and images are not drawn on a canvas yet. Overlay ordinary controls.
+
+<a id="canvas-targets"></a>**Targets** make parts of a drawing something to point at,
+press and reach by keyboard, without a control for each:
+
+```odin
+if c := ui.canvas(ctx, "map", grow=1); c.open {
+	state := ui.canvas_targets(&c, {label="Sounds", current=app.current, reach=12})
+	for event in ui.canvas_event_next(&c) {
+		#partial switch event.kind {
+		case .Press, .Current: if event.target != 0 { app.current = event.target }
+		case .Activate: play(app, event.target)
+		}
+	}
+	for sound in app.sounds {
+		ui.circle(&c, sound.at, 5, HOVER if sound.id == state.hovered else INK)
+		ui.canvas_target(&c, sound.id, sound.at, 5, sound.name)
+	}
+}
+```
+
+- Call `ui.canvas_targets` first, then read `ui.canvas_event_next` until there is
+  none, then draw. What an event changes is then in the same drawing.
+- `id` is your own number for a thing, not 0, and stays the same in whatever order you
+  describe it. Hover and a press go by it.
+- `ui.canvas_target` is a disc, `ui.canvas_target_area` a rectangle and
+  `ui.canvas_target_line` a line. Their places are under the transforms, insets and
+  clips that are open, like that of a drawing.
+- The nearest target within `reach` is meant. Where several lie under the pointer, it
+  is of discs the one with the nearest center, then the one of the highest `layer`,
+  then the last described. Target 0 is the ground between them.
+- A press keeps the pointer until it is let go. `.Drag` starts after 4 units and says
+  where the pointer is (`at`) and where it was pressed (`from`), in logical units from
+  the canvas's corner. Escape or a lost pointer is `.Cancel`: put back what you moved.
+- `current` is yours, like a selection. The arrow keys propose the nearest target in
+  that direction, Home and End the first and last, Page Up and Page Down the one before
+  and after, each as `.Current`; Return and Space are `.Activate`. The canvas is one
+  Tab stop. Draw something for `state.focused`.
+- Assistive technology gets a list with the label, the number of targets, and the
+  current one with eight on each side, by name and place. A target that is
+  `pointer_only` is left out for it and for the keyboard, so offer what it does in
+  another way.
+- `tooltips=true` shows the name of the target under the pointer.
+- The canvas is described again when another target is pointed at, not for each
+  movement. With tens of thousands of targets, put the canvas in a `region` and draw
+  what the pointer changes on a second canvas over it, from `ui.canvas_hovered(ctx)`.
+  See [what it costs](research/issue-339-canvas-targets.md).
 
 ### Ownership and lifetime by target
 

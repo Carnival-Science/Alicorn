@@ -1640,6 +1640,8 @@ semantic_retire_node_id :: proc(rt: ^Runtime, node: ^Node, id: Semantic_ID) {
 	// A Select describes every option while it is open, so one that goes away was
 	// removed or the popup closed. Neither leaves a logical row to come back to.
 	if id.namespace == select_semantic_namespace { preserve = false }
+	// What a canvas draws is nowhere else once the canvas is gone.
+	if node.id in rt.canvas_targets { preserve = false }
 	if preserve {
 		description := Semantic_Node_Description{
 			id=entity.node.id,
@@ -1773,6 +1775,7 @@ semantic_action_request :: proc(
 		visual, visual_found = rt.nodes[entity.node.visual_node]
 		if !visual_found || visual == nil || !semantic_realized_action_owner_is_eligible(rt, entity.node, action) { return false }
 	}
+	if canvas_semantic_action(rt, id, entity.node, action) { return true }
 	// Validate realized controls before specialized handlers mutate transient
 	// state. Select Expand/Collapse otherwise bypass the modal-scope guard below.
 	if select_semantic_action(rt, id, action) { return true }
@@ -1932,6 +1935,7 @@ semantic_sync_bounds :: proc(rt: ^Runtime, node: ^Node) {
 	}
 	bounds := node.bounds
 	if geometry, ok := rt.finalized_geometry[node.id]; ok && geometry.valid { bounds = geometry.bounds }
+	if len(rt.canvas_targets) > 0 { canvas_targets_sync_bounds(rt, node) }
 	if entity.node.visual_node != node.id || (entity.node.has_bounds && entity.node.bounds == bounds) { return }
 	entity.node.visual_node = node.id
 	entity.node.bounds = bounds

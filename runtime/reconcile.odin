@@ -1629,6 +1629,7 @@ reconcile :: proc(rt: ^Runtime) {
 	refresh_semantic_focus_realization(rt)
 	semantic_keyboard_focus_refresh(rt)
 	semantic_prune_touched_collections(rt)
+	canvas_targets_commit(rt)
 	semantic_commit(rt)
 	// A pass that changed no publication resolved every parent under one
 	// publication state; the next structure-matching pass may rely on it.

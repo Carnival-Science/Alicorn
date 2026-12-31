@@ -57,6 +57,56 @@ canvas_end :: proc(ctx: ^UI, _: string, _, _, _: f32, _: odin_runtime.Source_Cod
 	if c.open { alicorn.gpu_surface_drawing_end(ctx) }
 }
 
+Canvas_Target_ID :: alicorn.Canvas_Target_ID
+Canvas_Targets_Options :: alicorn.Canvas_Targets_Options
+Canvas_Targets_State :: alicorn.Canvas_Targets_State
+Canvas_Event :: alicorn.Canvas_Event
+
+// canvas_targets makes a canvas one whose parts can be pointed at, pressed and
+// reached by the keyboard and by assistive technology (experimental, #339). Call it
+// first in the canvas, read canvas_event_next until there is none, and then say
+// where the parts are with canvas_target while you draw. It is one Tab stop.
+//
+// The selection stays yours: pass it as options.current, and take what an event of
+// the kind Current proposes. hovered and held are yours to draw.
+canvas_targets :: proc(c: ^Canvas, options: Canvas_Targets_Options) -> Canvas_Targets_State {
+	if c == nil || !c.open { return {} }
+	return alicorn.canvas_targets_declare(c.ctx, c.node, options)
+}
+
+canvas_event_next :: proc(c: ^Canvas) -> (event: Canvas_Event, found: bool) {
+	if c == nil || !c.open { return }
+	return alicorn.canvas_event_next(c.ctx.runtime, c.node)
+}
+
+// canvas_target says where something is that can be pointed at: about a center, in
+// the coordinates that drawing uses, with a logical radius or none. id is your own
+// number for it, and stays the same wherever it is and in whatever order. The
+// nearest one is meant; layer decides between those that lie in one place. One that is
+// pointer_only is not offered to the keyboard, so its use must be possible in another
+// way.
+canvas_target :: proc(c: ^Canvas, id: Canvas_Target_ID, center: Canvas_Point, radius: f32 = 0, name := "", layer: i32 = 0, pointer_only := false) -> bool {
+	return c != nil && c.open && alicorn.canvas_target_declare(c.ctx, id, .Disc, center, center, radius, name, layer, pointer_only)
+}
+
+// canvas_target_area is canvas_target for a rectangle, such as a clip on a timeline.
+canvas_target_area :: proc(c: ^Canvas, id: Canvas_Target_ID, bounds: Rect, name := "", layer: i32 = 0, pointer_only := false) -> bool {
+	return c != nil && c.open &&
+		alicorn.canvas_target_declare(c.ctx, id, .Area, {bounds.x, bounds.y}, {bounds.x+bounds.w, bounds.y+bounds.h}, 0, name, layer, pointer_only)
+}
+
+// canvas_target_line is canvas_target for a line, such as a cable between two nodes.
+canvas_target_line :: proc(c: ^Canvas, id: Canvas_Target_ID, start, end: Canvas_Point, radius: f32 = 4, name := "", layer: i32 = 0, pointer_only := false) -> bool {
+	return c != nil && c.open && alicorn.canvas_target_declare(c.ctx, id, .Line, start, end, radius, name, layer, pointer_only)
+}
+
+// canvas_hovered is the target the pointer is over, on whatever canvas. Use it
+// where the canvas itself is not described again, because it is in a region.
+canvas_hovered :: proc(ctx: ^UI) -> (canvas: Node_ID, target: Canvas_Target_ID) {
+	if ctx == nil { return }
+	return alicorn.canvas_hovered(ctx.runtime)
+}
+
 // canvas_gradient_push shades everything drawn until the matching pop: each point
 // has its own color multiplied by that of the stops there, two to four of them,
 // evenly spaced between from and to. White leaves a color as it is, a grey darkens

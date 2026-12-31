@@ -29,10 +29,17 @@ tooltip_source_at :: proc(rt: ^Runtime, hit: Node_ID) -> Node_ID {
 	for current != 0 {
 		node, ok := rt.nodes[current]
 		if !ok { break }
-		if node.active && node_is_presentation_active(rt, current) && len(node.tooltip_text) > 0 { return current }
+		if node.active && node_is_presentation_active(rt, current) && len(tooltip_text_of(rt, node)) > 0 { return current }
 		current = node.parent
 	}
 	return 0
+}
+
+// tooltip_text_of is the help of a node, or of the canvas target the pointer is over.
+@(private)
+tooltip_text_of :: proc(rt: ^Runtime, node: ^Node) -> string {
+	if text, _, _ := canvas_tooltip(rt, node.id); len(text) > 0 { return text }
+	return node.tooltip_text
 }
 
 tooltip_remove_display_commands :: proc(rt: ^Runtime) {
@@ -66,18 +73,20 @@ tooltip_pointer_update :: proc(rt: ^Runtime, hit: Node_ID, now_ns: u64) {
 		return
 	}
 	next_target := tooltip_source_at(rt, hit)
-	if next_target == rt.tooltip.target { return }
+	_, _, part := canvas_tooltip(rt, next_target)
+	if next_target == rt.tooltip.target && part == rt.tooltip.part { return }
 	tooltip_dismiss(rt)
 	if next_target == 0 { return }
 	node, ok := rt.nodes[next_target]
 	if !ok || !node.active || !node_is_presentation_active(rt, next_target) { return }
-	delay_ns := u64(node.tooltip_delay_ms) * 1_000_000
+	delay_ns := u64(TOOLTIP_DEFAULT_DELAY_MS if part != 0 else node.tooltip_delay_ms) * 1_000_000
 	deadline := now_ns + delay_ns
 	if deadline < now_ns { deadline = u64(0xFFFFFFFFFFFFFFFF) }
 	// Zero is the no-deadline sentinel, but synthetic hosts may legitimately
 	// provide timestamp_ns=0 with a zero-delay tooltip. Keep that armed.
 	if deadline == 0 { deadline = 1 }
 	rt.tooltip.target = next_target
+	rt.tooltip.part = part
 	rt.tooltip.deadline_ns = deadline
 }
 
@@ -92,14 +101,14 @@ tooltip_advance :: proc(rt: ^Runtime, now_ns: u64) -> bool {
 	}
 	target := rt.tooltip.target
 	node, ok := rt.nodes[target]
-	if !ok || !node.active || !node_is_presentation_active(rt, target) || len(node.tooltip_text) == 0 || rt.drag.phase != .Idle ||
+	if !ok || !node.active || !node_is_presentation_active(rt, target) || len(tooltip_text_of(rt, node)) == 0 || rt.drag.phase != .Idle ||
 	   rt.context_menu.open || rt.context_menu.dismissed || modal_overlay_root(rt) != 0 {
 		tooltip_dismiss(rt)
 		return false
 	}
 	run, built := text_run_build_with_overflow(
 		&rt.text_engine,
-		node.tooltip_text,
+		tooltip_text_of(rt, node),
 		13,
 		TOOLTIP_MAX_WIDTH-2*TOOLTIP_HORIZONTAL_PADDING,
 		rt.persistent_allocator,
@@ -139,6 +148,11 @@ append_tooltip_overlay :: proc(rt: ^Runtime) {
 	width := minf(maxf(run.width+2*TOOLTIP_HORIZONTAL_PADDING, 72), TOOLTIP_MAX_WIDTH)
 	height := maxf(run.height+2*TOOLTIP_VERTICAL_PADDING, 26)
 	anchor := layout_node_finalized_geometry(rt, node.id).bounds
+	if rt.tooltip.part != 0 {
+		_, place, part := canvas_tooltip(rt, node.id)
+		if part != rt.tooltip.part { tooltip_dismiss(rt); return }
+		anchor = place
+	}
 	bounds := tooltip_placement(rt.viewport, anchor, width, height)
 	background := Color{0.075, 0.09, 0.125, 0.99}
 	border := Color{0.24, 0.29, 0.37, 1}

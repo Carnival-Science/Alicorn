@@ -89,6 +89,7 @@ GPU_Surface_Pending_Drawing :: struct {
 	first_point, point_count: int,
 	// Every waveform so far has the peaks this canvas retains, so none was copied.
 	peaks_retained: bool,
+	targets: Canvas_Pending_Targets,
 }
 
 @(private)
@@ -109,12 +110,18 @@ GPU_Surface_Drawing_Recorder :: struct {
 	transforms: [dynamic]GPU_Surface_Drawing_Transform,
 	// Scratch for building strokes and waveforms, in physical pixels.
 	outline, path: [dynamic][2]f32,
+	targets: [dynamic]Drawing_Target,
+	target_names: [dynamic]u8,
 }
 
 @(private)
 gpu_surface_drawing_init :: proc(rt: ^Runtime) {
 	rt.gpu_surface_drawings = make(map[Node_ID]^GPU_Surface_Drawing, allocator=rt.persistent_allocator)
+	rt.canvas_targets = make(map[Node_ID]^Canvas_Targets, allocator=rt.persistent_allocator)
+	rt.canvas_requests = make([dynamic]Canvas_Request, 0, allocator=rt.persistent_allocator)
 	r := &rt.drawing_recorder
+	r.targets = make([dynamic]Drawing_Target, 0, allocator=rt.persistent_allocator)
+	r.target_names = make([dynamic]u8, 0, allocator=rt.persistent_allocator)
 	r.pending = make([dynamic]GPU_Surface_Pending_Drawing, 0, allocator=rt.persistent_allocator)
 	r.commands = make([dynamic]GPU_Surface_Drawing_Command, 0, allocator=rt.persistent_allocator)
 	r.peaks = make([dynamic][2]i16, 0, allocator=rt.persistent_allocator)
@@ -143,7 +150,10 @@ drawing_free :: proc(rt: ^Runtime, drawing: ^GPU_Surface_Drawing) {
 gpu_surface_drawing_shutdown :: proc(rt: ^Runtime) {
 	for _, drawing in rt.gpu_surface_drawings { drawing_free(rt, drawing) }
 	delete(rt.gpu_surface_drawings)
+	canvas_targets_shutdown(rt)
 	r := &rt.drawing_recorder
+	delete(r.targets)
+	delete(r.target_names)
 	delete(r.pending)
 	delete(r.commands)
 	delete(r.peaks)
@@ -159,6 +169,7 @@ gpu_surface_drawing_shutdown :: proc(rt: ^Runtime) {
 
 @(private)
 gpu_surface_drawing_destroy :: proc(rt: ^Runtime, id: Node_ID) {
+	canvas_targets_destroy(rt, id)
 	if drawing, found := rt.gpu_surface_drawings[id]; found {
 		drawing_free(rt, drawing)
 		delete_key(&rt.gpu_surface_drawings, id)
@@ -175,6 +186,8 @@ gpu_surface_drawing_recorder_reset :: proc(rt: ^Runtime) {
 	clear(&r.commands)
 	clear(&r.peaks)
 	clear(&r.points)
+	clear(&r.targets)
+	clear(&r.target_names)
 	clear(&r.clips)
 	clear(&r.open_clips)
 	clear(&r.gradients)
@@ -203,7 +216,7 @@ gpu_surface_drawing_begin :: proc(ui: ^UI, node: Node_ID) -> bool {
 		return false
 	}
 	r.open = true
-	append(&r.pending, GPU_Surface_Pending_Drawing{node=node, first_command=len(r.commands), first_clip=len(r.clips), first_gradient=len(r.gradients), first_peak=len(r.peaks), first_point=len(r.points), peaks_retained=true})
+	append(&r.pending, GPU_Surface_Pending_Drawing{node=node, first_command=len(r.commands), first_clip=len(r.clips), first_gradient=len(r.gradients), first_peak=len(r.peaks), first_point=len(r.points), peaks_retained=true, targets={first=len(r.targets), first_name=len(r.target_names)}})
 	append(&r.transforms, GPU_Surface_Drawing_Transform{scale={at={1, 1}}})
 	return true
 }
@@ -219,6 +232,7 @@ gpu_surface_drawing_end :: proc(ui: ^UI) {
 	last.clip_count = len(r.clips)-last.first_clip
 	last.gradient_count = len(r.gradients)-last.first_gradient
 	last.point_count = len(r.points)-last.first_point
+	canvas_targets_described(ui, last)
 	clear(&r.open_clips)
 	clear(&r.open_gradients)
 	clear(&r.transforms)
@@ -231,7 +245,7 @@ drawing_recorder :: proc(ui: ^UI) -> (^GPU_Surface_Drawing_Recorder, bool) {
 	return &ui.runtime.drawing_recorder, true
 }
 
-@(private="file")
+@(private)
 drawing_place :: proc(r: ^GPU_Surface_Drawing_Recorder, p: GPU_Surface_Point) -> GPU_Surface_Drawing_Position {
 	t := r.transforms[len(r.transforms)-1]
 	return {
@@ -240,7 +254,7 @@ drawing_place :: proc(r: ^GPU_Surface_Drawing_Recorder, p: GPU_Surface_Point) ->
 	}
 }
 
-@(private="file")
+@(private)
 drawing_position_valid :: proc(p: GPU_Surface_Drawing_Position) -> bool {
 	return gpu_surface_geometry_scalar_valid(p.at.x) && gpu_surface_geometry_scalar_valid(p.at.y) &&
 		gpu_surface_geometry_scalar_valid(p.logical.x) && gpu_surface_geometry_scalar_valid(p.logical.y)

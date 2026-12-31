@@ -38,6 +38,7 @@ region_input_begin :: proc(rt: ^Runtime) {
 	// Interaction scopes.
 	for record in rt.interaction_events { region_input_mark(rt, record.owner) }
 	for record in rt.interaction_semantic_actions { region_input_mark(rt, record.owner) }
+	for request in rt.canvas_requests { region_input_mark(rt, request.node) }
 	// Select. Its popup is built from the options its trigger is described with,
 	// so the trigger is described while the popup is open and once after.
 	select := &rt.select

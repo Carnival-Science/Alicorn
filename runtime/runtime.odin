@@ -2088,6 +2088,7 @@ Tooltip_State :: struct {
 	run: Text_Run,
 	run_ready: bool,
 	run_generation: u64,
+	part: Canvas_Target_ID, // of a canvas
 }
 
 Transient_Overlay_Kind :: enum {
@@ -2756,6 +2757,9 @@ Runtime :: struct {
 	gpu_surface_point_markers: map[Node_ID][dynamic]GPU_Surface_Point_Marker,
 	gpu_surface_stroke_paths: map[Node_ID]GPU_Surface_Retained_Stroke_Path,
 	gpu_surface_drawings: map[Node_ID]^GPU_Surface_Drawing,
+	canvas_targets: map[Node_ID]^Canvas_Targets,
+	canvas_hover: Canvas_Hover,
+	canvas_requests: [dynamic]Canvas_Request,
 	drawing_recorder: GPU_Surface_Drawing_Recorder,
 	text_engine: Text_Engine,
 	text_font_generation_seen: u64,

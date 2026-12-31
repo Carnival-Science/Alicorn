@@ -687,6 +687,7 @@ process_pointer :: proc(rt: ^Runtime, event: Pointer_Event) -> Node_ID {
 		return rt.scrollbar_drag_node if rt.scrollbar_drag_node != 0 else rt.captured_node
 	}
 	target := hit_test(rt, event.x, event.y, include_reveal_targets=event.kind == .Move)
+	if event.kind == .Move || event.kind == .Up { canvas_pointer_moved(rt, target, event.x, event.y) }
 	if event.kind == .Move {
 		tooltip_pointer_update(rt, target, event.timestamp_ns)
 	}

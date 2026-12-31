@@ -1489,8 +1489,10 @@ Three habits keep it simple:
   show.
 - Put what moves on its own canvas over what does not, in one `grid` cell. A playhead
   then leaves a large waveform alone, and a selection leaves the points under it.
-- Pair the canvas with the control that owns the interaction, such as a slider. A
-  canvas takes no input and says nothing to a screen reader.
+- Say what can be pointed at with `ui.canvas_target`, where you draw it. Alicorn finds
+  what is under the pointer and handles drags, arrow keys and screen readers. A canvas
+  without [targets](reference.md#canvas-targets) takes no input and says nothing, so
+  pair it with the control that owns the interaction, such as a slider.
 
 Use `ui.geometry_surface` when data changes without a description, such as a meter fed
 by an audio thread. `ui.canvas` is experimental; see its
