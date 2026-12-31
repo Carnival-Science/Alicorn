@@ -701,7 +701,7 @@ gpu_surface_drawings_resolve :: proc(rt: ^Runtime, described: bool) {
 		revision, ok := gpu_surface_next_payload_revision(node.surface_payload_revision)
 		if !ok { continue }
 		// Somewhere else in a canvas of another size is not a way that was gone.
-		if drawing.width != 0 && (drawing.width != w || drawing.height != h) { drawing.motion = {} }
+		if drawing.width != 0 && (drawing.width != w || drawing.height != h) { drawing.motion = {showing=drawing.motion.showing} }
 		drawing_build(rt, node, drawing, w, h)
 		drawing.width, drawing.height, drawing.scale, drawing.resolved = w, h, node.surface_dpi_scale, true
 		gpu_surface_note_payload_commit(rt, id, revision, "described drawing changed", true)

@@ -100,6 +100,7 @@ question.
 | [#344 level meter](issue-344-level-meter.md) | NO-GO on a new value: `ui.motion_follow` shows a held peak that falls, and loses none at any rate. |
 | [#345 canvas area](issue-345-canvas-area.md) | GO, experimental. A rectangle or outline selects targets with nothing described until it is finished. Punks is the consumer. |
 | [#340 canvas motion](issue-340-canvas-motion.md) | GO, experimental. Parts of a canvas go to new places on the graphics card: one upload for a change of 5,000 marks. Punks is the consumer. |
+| [#354 canvas parts appear](issue-354-canvas-parts-appear.md) | GO, experimental. New parts of a canvas come in, and pulse, on Alicorn's clock. Punks is the consumer. |
 | [#339 canvas targets](issue-339-canvas-targets.md) | GO, experimental. Hit testing, dragging, keys and accessibility for what a canvas draws; 100,000 targets in one node. Punks and the equalizer are the consumers. |
 | [#343 file drag sources](issue-343-file-drag-sources.md) | GO, experimental. A row, panel or canvas part is described as a file to drag out; Windows only. Punks is the consumer. |
 | [Canvas drawing quality](canvas-rendering-quality.md) | Shipped. Smooth edges and even thickness are the only behavior of `ui.canvas`; no shader or multisampling was needed. |

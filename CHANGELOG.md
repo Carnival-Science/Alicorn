@@ -78,6 +78,11 @@ A deliberate source break for applications. Read the
   with no description and no upload for the frames between
   ([#340](https://github.com/Carnival-Science/Alicorn/issues/340)). Lines can join two
   parts and names can follow one. See [parts](docs/reference.md#canvas-parts).
+- **Experimental: new parts of a canvas can come in, and pulse.** `ui.canvas_part_reveal`
+  fades, grows and moves one to its place after a delay, and `ui.canvas_part_pulse` repeats
+  until it is no longer wanted. Alicorn keeps the time, with no description for the frames
+  between ([#354](https://github.com/Carnival-Science/Alicorn/issues/354)).
+- A picture travels on (`ui.motion_travel`) from a canvas that stays and shows nothing any more.
 - **Experimental: gradients and glows on `ui.canvas`,** with `ui.canvas_gradient_push`
   and `ui.glow`, and a `shadow` on `ui.panel`. All give way to flat colors for increased
   contrast and reduced transparency.

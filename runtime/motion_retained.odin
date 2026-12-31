@@ -954,14 +954,17 @@ motion_mode_valid :: proc(mode: Motion_Mode) -> bool {
 motion_composition_values :: proc(rt: ^Runtime, owner: Node_ID) -> Motion_Composition_Values {
 	result := Motion_Composition_Values{opacity=1}
 	if rt == nil { return result }
+	follower_opacity := f32(1)
 	if rt.motion_follow != nil { result.translation[0] = rt.motion_follow.follows[owner].offset }
 	if len(rt.canvas_followers) > 0 {
-		follower := rt.canvas_followers[owner]
+		follower, follows := rt.canvas_followers[owner]
 		result.translation += follower.offset
+		if follows { follower_opacity = follower.opacity }
 		result.translating = follower.active
 		// Its own clip goes with it; those around it stay.
 		if follower.active { result.clip_policy = .Follow_Visual }
 	}
+	result.opacity = follower_opacity
 	if rt.motion_owners == nil { return result }
 	state, found := rt.motion_owners[owner]
 	if !found { return result }
@@ -969,7 +972,7 @@ motion_composition_values :: proc(rt: ^Runtime, owner: Node_ID) -> Motion_Compos
 		result.translation += state.presented_translation
 		result.translating ||= state.translation_active
 	}
-	if state.has_opacity { result.opacity = state.presented_opacity }
+	if state.has_opacity { result.opacity *= state.presented_opacity }
 	if state.has_surface_color {
 		result.surface_color = state.presented_surface_color
 		result.has_surface_color = true

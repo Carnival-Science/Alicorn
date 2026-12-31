@@ -588,8 +588,18 @@ ui.canvas_part_pop(&c)
   shows them.
 - `ui.motion_with_part(ctx, node, canvas, part)` keeps an ordinary control, such as a
   name, beside a part. `ui.canvas_part(..., with=mark)` starts a new name where its mark is.
-- Parts are moved, not scaled or faded. A clip pushed around one cuts it where it ends.
-  See the [#340 record](research/issue-340-canvas-motion.md).
+- `ui.canvas_part_push(..., show=ui.canvas_part_reveal(delay, duration, scale, offset))` lets
+  a part that is new come in: it fades, grows from `scale` and goes from `offset` to where
+  it is described. One that was there before is not shown again. What is `with` a new part,
+  and the same part in a canvas over it, comes in along with it.
+- `ui.canvas_part_pulse(duration, every, delay, opacity, scale)` begins at that opacity and
+  scale and ends unseen at its full size, each `every` milliseconds. Give a pulse without
+  `every` when it is over: what has begun is finished in that duration, what waits is not
+  seen, and nothing asks for frames any more.
+- Times are in milliseconds. Reduced Motion and `ui.motion_cut(ctx)` show what comes in at
+  once and no pulse. A canvas is built again for each frame while something in it is shown.
+- A clip pushed around a part cuts it where it ends. See the records of
+  [#340](research/issue-340-canvas-motion.md) and [#354](research/issue-354-canvas-parts-appear.md).
 
 ### Ownership and lifetime by target
 
