@@ -178,7 +178,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test ! -e "$ALICORN_ROOT/.deps"
+          test ! -e "$ALICORN_ROOT/.deps/accesskit"
+          test ! -e "$ALICORN_ROOT/.deps/odin-accesskit"
           bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)" -define:ALICORN_CONSUMER_SMOKE=true
           bash "$ALICORN_ROOT/tools/check.sh" "$EXTERNAL_APP" --odin "$(command -v odin)"
 
@@ -409,7 +410,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test ! -e "$ALICORN_ROOT/.deps"
+          test ! -e "$ALICORN_ROOT/.deps/accesskit"
+          test ! -e "$ALICORN_ROOT/.deps/odin-accesskit"
           bash "$ALICORN_ROOT/tools/build.sh" "$EXTERNAL_APP/main.odin" --odin "$(command -v odin)"
           cache="$ALICORN_ROOT/.deps/accesskit"
           for path in \
