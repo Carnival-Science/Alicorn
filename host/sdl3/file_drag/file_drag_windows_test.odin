@@ -7,6 +7,7 @@ package sdl3_file_drag
 // IDataObject/IDropSource vtables exactly as a drop target would and checks the
 // CF_HDROP payload, format negotiation, enumeration, and drag-cancel policy.
 
+import "core:strings"
 import "core:testing"
 import alicorn "alicorn:runtime"
 import win "core:sys/windows"
@@ -211,4 +212,19 @@ test_windows_file_drag_offers_several_files_and_tells_how_it_ended :: proc(t: ^t
 	testing.expect_value(t, windows_file_drag_outcome(WIN32_DRAGDROP_S_CANCEL, 0), alicorn.File_Drag_Outcome.Cancelled)
 	testing.expect_value(t, windows_file_drag_outcome(WIN32_E_OUTOFMEMORY, 0), alicorn.File_Drag_Outcome.Failed)
 	testing.expect_value(t, alicorn.application_file_drag_run(service(), {"C:\\alicorn\\no such file.wav"}), alicorn.File_Drag_Outcome.Failed)
+}
+
+@(test)
+test_windows_file_drag_offers_paths_as_targets_take_them :: proc(t: ^testing.T) {
+	long := strings.concatenate({`\\?\C:\`, strings.repeat("a", 300, context.temp_allocator)}, context.temp_allocator)
+	for pair in ([][2]string{
+		{"C:/a/kick.wav", `C:\a\kick.wav`},
+		{`\\?\C:\a\kick.wav`, `C:\a\kick.wav`},
+		{`\\?\UNC\server\share\kick.wav`, `\\server\share\kick.wav`},
+		{`\\?\Volume{1}\kick.wav`, `\\?\Volume{1}\kick.wav`},
+		{`\\server\share\kick.wav`, `\\server\share\kick.wav`},
+		{long, long},
+	}) {
+		testing.expect_value(t, windows_file_drag_plain_path(pair[0], context.temp_allocator), pair[1])
+	}
 }

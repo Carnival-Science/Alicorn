@@ -388,13 +388,14 @@ WIN32_I_DROP_SOURCE_VTABLE: Win32_IDropSource_VTable = {
 // DoDragDrop.
 windows_file_drag_object_create :: proc(paths: []string) -> (^Win32_File_Drag_Object, bool) {
 	for path in paths { if len(path) == 0 || strings.contains_rune(path, 0) { return nil, false } }
-	joined := strings.join(paths, "\x00", context.allocator)
+	plain := make([]string, len(paths), context.allocator)
+	defer { for path in plain { delete(path, context.allocator) }; delete(plain, context.allocator) }
+	for path, i in paths { plain[i] = windows_file_drag_plain_path(path) }
+	joined := strings.join(plain, "\x00", context.allocator)
 	defer delete(joined, context.allocator)
 	wide := win.utf8_to_utf16(joined, context.allocator)
 	defer delete(wide, context.allocator)
 	if len(wide) == 0 { return nil, false }
-	// Windows takes either slash in a path, but not every target does.
-	for &unit in wide { if unit == '/' { unit = '\\' } }
 	object := cast(^Win32_File_Drag_Object)(win.CoTaskMemAlloc(win.SIZE_T(size_of(Win32_File_Drag_Object))))
 	if object == nil { return nil, false }
 	path_wide := cast([^]u16)(win.CoTaskMemAlloc(win.SIZE_T((len(wide)+1)*size_of(u16))))
@@ -408,6 +409,22 @@ windows_file_drag_object_create :: proc(paths: []string) -> (^Win32_File_Drag_Ob
 	object.data_object = Win32_File_Drag_Interface{vtable=rawptr(&WIN32_I_DATA_OBJECT_VTABLE), owner=object}
 	object.drop_source = Win32_File_Drag_Interface{vtable=rawptr(&WIN32_I_DROP_SOURCE_VTABLE), owner=object}
 	return object, true
+}
+
+// windows_file_drag_plain_path is the path as people write it. Windows takes either
+// slash, and the \\?\ form that canonical paths have, but not every
+// target does. That form stays where it is needed: for long paths and volumes.
+@(private)
+windows_file_drag_plain_path :: proc(path: string, allocator := context.allocator) -> string {
+	if !strings.has_prefix(path, `\\?\`) {
+		plain, copied := strings.replace_all(path, "/", `\`, allocator)
+		return plain if copied else strings.clone(plain, allocator)
+	}
+	rest := path[4:]
+	if len(rest) >= win.MAX_PATH { return strings.clone(path, allocator) }
+	if strings.has_prefix(rest, `UNC\`) { return strings.concatenate({`\\`, rest[4:]}, allocator) }
+	if len(rest) >= 3 && rest[1] == ':' && rest[2] == '\\' { return strings.clone(rest, allocator) }
+	return strings.clone(path, allocator)
 }
 
 windows_file_drag_start :: proc(_data: rawptr, paths: []string) -> alicorn.File_Drag_Outcome {

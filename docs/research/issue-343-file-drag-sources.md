@@ -1,6 +1,6 @@
 # Issue #343: a file is dragged from what it is described on
 
-**Recorded:** 2026-12-31
+**Recorded:** 2026-12-30
 **Decision:** **GO**, experimental: `ui.drag_file` and `ui.can_drag_files`. See the
 [reference](../reference.md#dragging-files-out).
 
@@ -43,9 +43,19 @@ event. So the outcome cannot leave anything held.
 - What a Windows target receives, and how OLE's answers are read:
   `host/sdl3/file_drag/file_drag_windows_test.odin`.
 
-A drop into another application needs a hand on the mouse and is not in the suite. To try
-it, run example 16 with `--file-drag-demo` and drag its button into Explorer; it prints how
-the drag ended.
+Real drags on 2026-12-30 (Windows 10 build 19045, Punks on WebGPU/D3D12, mouse input sent
+by a tool): a row and the name in the deck, each dropped on the window of a second Punks
+process, which opened the right file. The row was not chosen, and the next click worked.
+A press, a jump and a release within a few milliseconds came to nothing: OLE did not see
+the pointer reach the target. The row was not chosen then either.
+
+Reading the code after that test showed that Punks offers canonical paths
+(`\\?\C:\...`). Punks opens those, but not every program does, so the Windows source now
+offers the ordinary form. No target was seen to refuse one.
+
+**Not tried:** Explorer and an audio program. To try Explorer, run example 16 with
+`--file-drag-demo` and drag its button there; it prints how the drag ended. Escape during a
+real drag is only tested through the OLE interfaces.
 
 ## Before this is stable
 

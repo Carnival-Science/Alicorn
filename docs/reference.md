@@ -3348,6 +3348,8 @@ if ui.drag_file(ctx, sample.path) == .Copied { remember_export(app, sample) }
   part under the pointer:
   `ui.drag_file(ctx, path, target=hovered)`, where `hovered` is from
   `ui.canvas_hovered(ctx)`. Other parts, and the ground, are dragged as before.
+- Windows targets get an ordinary path with backslashes, also for a canonical `\\?\` one,
+  which not every program opens.
 - Only Windows has a native source today. `ui.can_drag_files(ctx)` says whether the host
   can, so a tip does not promise what will not work.
 - A keyboard and a screen reader cannot drag. Offer a Copy command beside it.
