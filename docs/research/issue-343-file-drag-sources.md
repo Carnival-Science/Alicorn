@@ -46,8 +46,12 @@ event. So the outcome cannot leave anything held.
 Real drags on 2026-12-30 (Windows 10 build 19045, Punks on WebGPU/D3D12, mouse input sent
 by a tool): a row and the name in the deck, each dropped on the window of a second Punks
 process, which opened the right file. The row was not chosen, and the next click worked.
-A press, a jump and a release within a few milliseconds came to nothing: OLE did not see
-the pointer reach the target. The row was not chosen then either.
+
+At first a drag from a window that was not active came to nothing: SDL drops the press that
+activates a window. That is the usual case, since the target program is the active one. The
+hosts now set `SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH` except on macOS, and the same drag then
+worked. No automated test covers this; it needs a real pointer and two windows. Linux was
+not tried.
 
 Reading the code after that test showed that Punks offers canonical paths
 (`\\?\C:\...`). Punks opens those, but not every program does, so the Windows source now

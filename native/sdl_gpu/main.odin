@@ -60,6 +60,12 @@ native_run_application :: proc(
 			fail("SDL_MAC_SCROLL_MOMENTUM hint could not be set")
 		}
 	}
+	when ODIN_OS != .Darwin {
+		// SDL drops the press that activates a window. Elsewhere than on macOS people
+		// expect it to act, and a file is dragged out while another program is active.
+		// An environment override wins, so a refusal here is not an error.
+		_ = sdl3.SetHint(sdl3.HINT_MOUSE_FOCUS_CLICKTHROUGH, "1")
+	}
 	if !sdl3.SetHint(sdl3.HINT_IME_IMPLEMENTED_UI, "composition") {
 		fail("SDL_IME_IMPLEMENTED_UI hint could not be set")
 	}

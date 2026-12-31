@@ -906,6 +906,12 @@ sdl3_webgpu_run :: proc(
 		memory_config.backend_policy, requested_backend,
 	)
 	if !backend_plan_valid { return .Invalid_Input }
+	when ODIN_OS != .Darwin {
+		// SDL drops the press that activates a window. Elsewhere than on macOS people
+		// expect it to act, and a file is dragged out while another program is active.
+		// An environment override wins, so a refusal here is not an error.
+		_ = sdl3.SetHint(sdl3.HINT_MOUSE_FOCUS_CLICKTHROUGH, "1")
+	}
 	if !sdl3.SetHint(sdl3.HINT_IME_IMPLEMENTED_UI, "composition") { return .SDL_Failure }
 	when ODIN_OS == .Darwin {
 		if !sdl3.SetHint(sdl3.HINT_MAC_SCROLL_MOMENTUM, "1") &&

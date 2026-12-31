@@ -154,6 +154,10 @@ A deliberate source break for applications. Read the
   application API is designed against.
 
 ### Fixed
+- **The press that activates a window now acts on Windows and Linux,** as in other
+  programs. It was dropped, so nothing could be dragged out of a window while another
+  program was active, and a button needed two clicks. `SDL_MOUSE_FOCUS_CLICKTHROUGH=0` in
+  the environment brings the old behavior back.
 - WebGPU: a panel's shadow follows the panel while it moves. Its softness was
   measured where the panel had been laid out, so a drawer slid in with a gap
   beside it.
