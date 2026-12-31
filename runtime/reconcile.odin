@@ -525,6 +525,7 @@ copy_node_description :: proc(
 	replace_owned(&node.label, d.label, rt.persistent_allocator)
 	replace_owned(&node.text, d.text, rt.persistent_allocator)
 	replace_owned(&node.tooltip_text, d.tooltip_text, rt.persistent_allocator)
+	file_drag_source_set(rt, node.id, {d.file_drag_paths, d.file_drag_target})
 	node.tooltip_delay_ms = d.tooltip_delay_ms
 	if tooltip_changed && rt.tooltip.target == node.id { tooltip_dismiss(rt) }
 	effective_count := 0
@@ -759,6 +760,7 @@ copy_node_description :: proc(
 		node.pressed = false
 		node.control_pending = false
 		if rt.drag.phase == .Candidate && rt.drag.source_node == node.id { rt.drag = {} }
+		file_drag_forget(rt, node.id)
 		if rt.focused == node.id { rt.focused = 0 }
 		if rt.captured_node == node.id { rt.captured_node = 0 }
 		if rt.text_field_selection_owner == node.id { text_field_pointer_selection_cancel(rt) }
@@ -909,6 +911,7 @@ description_matches_retained :: proc(
 	if node.drag_source_type != d.drag_source_type || node.drag_source_id != d.drag_source_id ||
 	   node.drop_target_type != d.drop_target_type || node.drop_target_id != d.drop_target_id ||
 	   node.drop_target_mode != d.drop_target_mode { return false }
+	if !file_drag_source_is(rt, node.id, {d.file_drag_paths, d.file_drag_target}) { return false }
 	if node.grid_row != d.grid_row || node.grid_column != d.grid_column ||
 	   node.grid_row_span != d.grid_row_span || node.grid_column_span != d.grid_column_span ||
 	   node.grid_item != d.grid_item ||
@@ -971,7 +974,7 @@ description_matches_retained :: proc(
 	// A disabled copy path also clears runtime interaction ownership.
 	if d.disabled {
 		if node.hovered || node.pressed || node.control_pending { return false }
-		if rt.drag.phase == .Candidate && rt.drag.source_node == node.id { return false }
+		if rt.drag.phase == .Candidate && rt.drag.source_node == node.id || rt.file_drag.pressed == node.id { return false }
 		if rt.focused == node.id || rt.captured_node == node.id ||
 		   rt.text_field_selection_owner == node.id || rt.activation_node == node.id { return false }
 	}
@@ -1186,6 +1189,8 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 		retire_subtree(rt, child, desired)
 	}
 	if id == rt.activation_node { rt.activation_node = 0 }
+	file_drag_forget(rt, id)
+	file_drag_source_set(rt, id, {})
 	if id == rt.focused { rt.focused = 0 }
 	if id == rt.last_hovered {
 		rt.last_hovered = 0
@@ -1760,6 +1765,8 @@ destroy_runtime :: proc(rt: ^Runtime) {
 	host_text_runs_destroy(rt)
 	delete(rt.drag_preview_modes)
 	delete(rt.drag_tracking_options)
+	for _, source in rt.file_drag_sources { delete(source.paths, rt.persistent_allocator) }
+	delete(rt.file_drag_sources)
 	if rt.motion_owners != nil {
 		for _, owner in rt.motion_owners {
 			if owner.style_transition != nil {
@@ -1971,7 +1978,11 @@ end_frame :: proc(ui: ^UI) -> (laid_out: bool) {
 	}
 	// An unconsumed activation expires with this application description. This
 	// also covers controls that disappeared before their event could be read.
-	if !ui.runtime.description_turn.withheld { ui.runtime.activation_node = 0 }
+	// How a file drag ended is the same kind of event.
+	if !ui.runtime.description_turn.withheld {
+		ui.runtime.activation_node = 0
+		ui.runtime.file_drag.ended, ui.runtime.file_drag.outcome = 0, .None
+	}
 	if ui.runtime.context_menu.dismissed {
 		if node, ok := ui.runtime.nodes[ui.runtime.context_menu.overlay]; !ok || !node_is_presentation_active(ui.runtime, ui.runtime.context_menu.overlay) {
 			ui.runtime.context_menu.dismissed = false

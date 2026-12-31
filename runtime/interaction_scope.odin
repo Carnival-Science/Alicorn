@@ -193,6 +193,8 @@ interaction_pointer_capture_begin :: proc(rt: ^Runtime, owner: Node_ID) -> bool 
 	if rt.drag.phase != .Idle {
 		drag_cancel_session(rt)
 	}
+	// A canvas that offers a file for the part pressed still does.
+	if rt.file_drag.pressed != owner { rt.file_drag.pressed = 0 }
 	// A drag may have started or completed in the same native event batch
 	// before this description could claim the scoped Down. The scope wins that
 	// gesture; don't publish a deferred drag event or cancellation.

@@ -1533,6 +1533,8 @@ Description :: struct {
 	drop_target_type: Drag_Type,
 	drop_target_id: Semantic_ID,
 	drop_target_mode: Drop_Target_Mode,
+	file_drag_paths: string, // joined by zero bytes; see drag_file
+	file_drag_target: Canvas_Target_ID,
 	disabled:    bool,
 	identity_key: string,
 	identity_key_u64: u64,
@@ -2646,6 +2648,8 @@ Runtime :: struct {
 	drag_tracking_options: map[Node_ID]Drag_Tracking_Options,
 	drag_event: Drag_Event,
 	drag_event_pending: bool,
+	file_drag: File_Drag_State,
+	file_drag_sources: map[Node_ID]File_Drag_Source,
 	scrollbar_drag_node: Node_ID,
 	scrollbar_drag_axis: Scroll_Axis,
 	scrollbar_drag_pointer_origin: f32,

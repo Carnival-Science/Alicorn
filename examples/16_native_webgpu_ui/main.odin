@@ -218,12 +218,9 @@ App :: struct {
 	// file_drag mirrors Application_Services.file_drag on both renderers. The
 	// services smoke asserts the capability is published without entering the
 	// modal OLE loop; --file-drag-demo is the interactive call site.
-	file_drag:         alicorn.File_Drag_Service,
 	file_drag_available: bool,
 	file_drag_demo:    bool,
-	file_drag_started: bool,
-	file_drag_button_down: bool,
-	file_drag_result:  string,
+	file_drag_ended:   ui.File_Drag_Outcome,
 	file_drag_path:    [260]u8,
 	ticks: int,
 	drop_push_requested: bool,
@@ -278,10 +275,16 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 		if app.child.open_failed { ui.text(ctx, "Auxiliary window could not be created") }
 		if app.file_drag_demo {
 			ui.text(ctx, fmt.tprintf(
-				"Native file drag: %s. Drag from this window to Explorer.",
-				"available" if app.file_drag_available else "unavailable",
+				"Native file drag: %s. Drag the button into Explorer.",
+				"available" if ui.can_drag_files(ctx) else "unavailable",
 			))
-			if len(app.file_drag_result) > 0 { ui.text(ctx, app.file_drag_result) }
+			path := string(cstring(rawptr(&app.file_drag_path[0])))
+			if ui.button(ctx, "Drag this file") { fmt.println("file_drag_demo pressed") }
+			if outcome := ui.drag_file(ctx, path); outcome != .None {
+				fmt.println("file_drag_demo ended", outcome, path)
+				app.file_drag_ended = outcome
+			}
+			if app.file_drag_ended != .None { ui.text(ctx, fmt.tprintf("The file drag ended: %v", app.file_drag_ended)) }
 		}
 		if app.timing_motion {
 			if ui.row(ctx, height=24, label="timing-motion-probe") {
@@ -1325,28 +1328,6 @@ close_requested :: proc(app: ^App, _: ui.Application_Context) -> alicorn.Hosted_
 	return .Allow
 }
 
-// file_drag_demo_pointer is the reference app-side call site for the native
-// drag-out service. Scratchpad initiates a drag from its workspace rows; this
-// fixture uses the same one-call contract so both renderers can be exercised
-// interactively. DoDragDrop is modal: this callback blocks until the user drops
-// or cancels, and both hosts defer live-resize presentation while it runs.
-file_drag_demo_pointer :: proc(app: ^App, _: ui.Application_Context, event: alicorn.Pointer_Event, _target: alicorn.Node_ID) {
-	if app == nil || !app.file_drag_demo { return }
-	switch event.kind {
-	case .Down: app.file_drag_button_down = true
-	case .Up: app.file_drag_button_down = false
-	case .Cancel: app.file_drag_button_down = false
-	case .Move:
-	}
-	if app.file_drag_started || event.kind != .Move || !app.file_drag_button_down { return }
-	if !app.file_drag_available { return }
-	app.file_drag_started = true
-	path := string(cstring(rawptr(&app.file_drag_path[0])))
-	fmt.println("file_drag_demo begin", path)
-	started := alicorn.application_file_drag_start(app.file_drag, path)
-	app.file_drag_result = fmt.tprintf("Native file drag returned %v for %s", started, path)
-}
-
 services :: proc(app: ^App, window: ui.Application_Context) {
 	value := alicorn.application_services(ui.runtime_of(window))
 	app.windows = value.windows
@@ -1354,7 +1335,6 @@ services :: proc(app: ^App, window: ui.Application_Context) {
 	app.quit = value.quit
 	app.services_scheduler = value.scheduler
 	app.services_clipboard = value.clipboard_text
-	app.file_drag = value.file_drag
 	app.file_drag_available = value.file_drag.start != nil
 	app.dialog_available = value.dialogs.show_file != nil
 	if app.services_smoke {
@@ -1468,7 +1448,7 @@ main :: proc() {
 		if argument == "--services-smoke" { app.services_smoke = true }
 		if argument == "--file-drag-demo" {
 			// Interactive reference call site for the shared native drag-out
-			// service. Press and drag from the window into Explorer.
+			// service. Press and drag the button into Explorer.
 			app.file_drag_demo = true
 			app.interactive = true
 			when ODIN_OS == .Windows {
@@ -1625,9 +1605,6 @@ main :: proc() {
 	if app.titlebar_smoke {
 		pointer_proc = titlebar_pointer
 		drag_proc = titlebar_drag
-	}
-	if app.file_drag_demo {
-		pointer_proc = file_drag_demo_pointer
 	}
 	scheduled_proc: proc(^App, ui.Application_Context, alicorn.Scheduled_Wake_Class)
 	file_drop_proc: proc(^App, ui.Application_Context, string)

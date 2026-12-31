@@ -101,6 +101,7 @@ Reuse_Mutation :: enum {
 	Text_Selection_Background,
 	Visual_Row,
 	Drag_Source,
+	File_Drag,
 	Drop_Target,
 	Adaptive,
 	Identity_Key,
@@ -223,6 +224,7 @@ reuse_apply_mutation :: proc(d: ^Description, mutation: Reuse_Mutation, spans: ^
 	case .Drag_Source:
 		d.drag_source_type = Drag_Type(3)
 		d.drag_source_id = Semantic_ID{namespace=5, value=6}
+	case .File_Drag: d.file_drag_paths = "C:/alicorn/drag.txt"
 	case .Drop_Target:
 		d.drop_target_type = Drag_Type(4)
 		d.drop_target_id = Semantic_ID{namespace=7, value=8}
@@ -253,7 +255,7 @@ Reuse_Mutations :: []Reuse_Mutation{
 	.Focusable, .Disabled, .Selected, .Semantic_ID, .Surface, .Scroll_Viewport,
 	.Scroll_Offsets, .Scroll_Axes, .Layout_Scroll_Offsets, .Split, .Grid,
 	.Context_Menu_Bounds, .Text_Interaction, .Text_Selection_Background, .Visual_Row,
-	.Drag_Source, .Drop_Target, .Adaptive, .Identity_Key, .Explicit_Key, .Key, .Site,
+	.Drag_Source, .File_Drag, .Drop_Target, .Adaptive, .Identity_Key, .Explicit_Key, .Key, .Site,
 	.Button_Content, .Button_Variant, .Button_Look, .Style_Environment,
 }
 

@@ -85,7 +85,7 @@ application_route_key_press :: proc(
 	if event.key == .Escape && composing && host.cancel_composition != nil {
 		return host.cancel_composition(host.data)
 	}
-	if event.key == .Escape && !composing && drag_is_active(rt) {
+	if event.key == .Escape && !composing && (drag_is_active(rt) || rt.file_drag.pressed != 0) {
 		return host.cancel_drag(host.data)
 	}
 	if application_dispatch_overlay_key(
@@ -360,7 +360,7 @@ application_cancel_pointer :: proc(
 	captured := pointer_capture_owner(rt)
 	scope_captured := interaction_pointer_capture_owner(rt) != 0 || interaction_pointer_capture_pending(rt)
 	drag_was_active := drag_is_active(rt)
-	if captured == 0 && !drag_was_active && !scope_captured { return false }
+	if captured == 0 && !drag_was_active && !scope_captured && rt.file_drag.pressed == 0 { return false }
 	cause := pointer_cause_begin(rt, .Cancel)
 	_ = cancel_pointer_capture(rt)
 	if drag_was_active && drag_is_active(rt) { _ = drag_cancel(rt) }
@@ -387,6 +387,7 @@ application_route_pointer :: proc(
 	event: Pointer_Event,
 ) -> Node_ID {
 	if rt == nil { return 0 }
+	if file_drag_begins(rt, event) { return file_drag_run(rt, state, on_pointer, on_drag) }
 	dispatched := event
 	captured_split_move := false
 	if event.kind == .Move {

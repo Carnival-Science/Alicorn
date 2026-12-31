@@ -52,6 +52,12 @@ A deliberate source break for applications. Read the
   [looks of your own](docs/reference.md#looks-of-your-own).
 - `presentation=.Surface` on `ui.button_begin` paints a button's look under content you
   describe.
+- **Experimental: drag files out of what they are described on.** `ui.drag_file(ctx, path)`
+  after a row, picture, panel or canvas makes it a source, tells a drag from a press, and
+  returns how the drag ended. `ui.can_drag_files` says whether the host can. Windows only.
+  A host with its own `File_Drag_Service` changes `start` to take `paths: []string` and
+  return a `File_Drag_Outcome`; calls to `ui.start_file_drag` stay as they are. See
+  [dragging files out](docs/reference.md#dragging-files-out).
 - **Experimental: point at what a canvas draws.** `ui.canvas_targets` and
   `ui.canvas_target` make markers, clips or handles something to hover, press, drag and
   reach by arrow keys and screen reader, with one retained node for all of them. See

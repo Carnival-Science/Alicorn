@@ -114,7 +114,7 @@ never derived from the children, even inside a content-width owner, so state
 
 `ui.tooltip`, `ui.select`, `ui.tab_bar`, `ui.image`, `ui.gpu_surface`,
 `ui.text_paint_spans`, `ui.text_style_spans`, `ui.visual_row_background`,
-`ui.drag_source` and `ui.drop_target` are the matching single calls.
+`ui.drag_source`, `ui.drop_target` and `ui.drag_file` are the matching single calls.
 
 A boolean control such as `ui.button` or `ui.icon_button` does not return its
 node. `ui.last_node(ctx)` returns the node described last under the current
@@ -390,7 +390,8 @@ service returns `false` or does nothing.
 | `ui.open_file_dialog` | Submit a `ui.UI_File_Dialog_Request`; `on_dialog` receives the result. The browser host has no dialogs. |
 | `ui.clipboard_get`, `ui.clipboard_set` | Synchronous text clipboard, where the host has one. |
 | `ui.clipboard_read`, `ui.clipboard_write` | Asynchronous clipboard; works in a browser. |
-| `ui.start_file_drag` | Start an operating-system file drag. |
+| `ui.drag_file`, `ui.can_drag_files` | Drag files out from a described control, into another application. See [dragging files out](#dragging-files-out). |
+| `ui.start_file_drag` | Start an operating-system file drag yourself, from a pointer callback. |
 | `ui.schedule_after`, `ui.cancel_scheduled_wake`, `ui.scheduler_stats` | One-shot deadlines delivered to `on_scheduled_wake`. Each class holds one, and a new call replaces it. Call it from a handler or a callback, not on every description: the wake describes again, so the window may never sleep. |
 | `ui.rebind_shortcuts` | Re-read `bindings` and menus after the application changed them. |
 | `ui.waker` | The thread-safe waker for this window. |
@@ -522,6 +523,8 @@ if c := ui.canvas(ctx, "map", grow=1); c.open {
   `pointer_only` is left out for it and for the keyboard, so offer what it does in
   another way.
 - `tooltips=true` shows the name of the target under the pointer.
+- A target can be a file to [drag out](#dragging-files-out). Its press then ends with
+  `.Cancel`, so do what a plain press does on `.Release` when `dragged` is false.
 - The canvas is described again when another target is pointed at, not for each
   movement. With tens of thousands of targets, put the canvas in a `region` and draw
   what the pointer changes on a second canvas over it, from `ui.canvas_hovered(ctx)`.
@@ -993,11 +996,13 @@ event. The path is borrowed only for the callback; copy it before retaining it
 or passing it to asynchronous work. File-drop events are also copied when the
 host queues input for a secondary window.
 
-`Application_Services.file_drag` can start a native drag that offers one
-filesystem path to another application. `File_Drag_Service` is defined in
+`Application_Services.file_drag` can start a native drag that offers filesystem
+paths to another application; describe a source with
+[`ui.drag_file`](#dragging-files-out) and Alicorn calls it for you. `File_Drag_Service` is defined in
 `alicorn:runtime`; the Windows implementation in `alicorn:host/sdl3/file_drag`
 is shared by the reference SDL_GPU host and the hosted SDL3/WebGPU host, so the
 same `application_file_drag_start(service, path)` call works on both renderers.
+`application_file_drag_run(service, paths)` takes several and says how it ended.
 It uses OLE as a `CF_HDROP` file transfer. The drag operation runs synchronously
 inside the initiating UI-thread pointer callback and ends when the user drops or
 cancels it; while it runs, hosts defer nested retained presentation. Hosts
@@ -2924,7 +2929,7 @@ with [`.Repeating_Wake`](../testui/README.md#a-wake-that-repeats).
 hosts drive, with the clock, clipboard, file panel, window system and event queue
 replaced. `choose_menu`, `pending_dialog`, `accept_dialog`, `cancel_dialog`,
 `fail_dialog`, `request_close`, `closed`, `secondary_window`, `activate`,
-`deactivate`, `drop_file`, `wake_pending`, `clipboard_text` and
+`deactivate`, `drop_file`, `dragged_files`, `wake_pending`, `clipboard_text` and
 `set_clipboard_text` stand for the platform. Time moves only through
 `advance_time(&h, 530*time.Millisecond)`, and `scheduled_work(&h)` names what is
 waiting for it. See
@@ -3312,6 +3317,47 @@ identifies the occurrence and its `Action_ID` selects the application-owned
 operation. Run that operation, then update or dismiss the notice as
 appropriate. Posting, dismissing, and expiring notices invalidate presentation
 but never alter the application's ordinary layout tree.
+
+### Dragging files out
+
+`ui.drag_file` (experimental) makes the control, picture or panel just described one
+that files are dragged from, into Explorer or another application:
+
+```odin
+if ui.button(ctx, sample.name) { audition(app, sample) }
+if ui.drag_file(ctx, sample.path) == .Copied { remember_export(app, sample) }
+```
+
+- A press that moves about five units is a drag. It does not activate the control, and
+  one that moves less still does. No pointer callback is needed.
+- The answer is how a drag from here ended, once: `.Copied`, `.Refused` (let go where
+  nothing takes files), `.Cancelled` (Escape), `.Unavailable` (this host cannot) or
+  `.Failed` (a file is not there, or the platform would not begin). It is `.None`
+  otherwise. Some targets do not say that they took a file, so do not delete anything
+  because of an answer.
+- Whatever the answer, nothing stays pressed or captured. If the control went away
+  meanwhile, nobody is told.
+- Pass several paths to drag them together: `ui.drag_file(ctx, ..paths)`.
+- The files must exist when the press comes, because the platform takes the pointer at
+  once. Make a rendered file first and describe the source when it is there.
+- On a panel, a press on its headings, pictures and ground drags. The buttons and fields
+  in it keep their own press.
+- A node with `ui.drag_source` is dragged inside the window and not out of it. Give a
+  row that is reordered a separate grip for the files.
+- For what a [canvas](#canvas-targets) draws, call it right after `ui.canvas` with the
+  part under the pointer:
+  `ui.drag_file(ctx, path, target=hovered)`, where `hovered` is from
+  `ui.canvas_hovered(ctx)`. Other parts, and the ground, are dragged as before.
+- Only Windows has a native source today. `ui.can_drag_files(ctx)` says whether the host
+  can, so a tip does not promise what will not work.
+- A keyboard and a screen reader cannot drag. Offer a Copy command beside it.
+
+A drag runs the platform's own loop inside the pointer event: the application's window
+is not described again until it ends.
+
+In a test, `testui.dragged_files(&h)` is what was dragged out,
+`testui.set_file_drag_outcome(&h, .Refused)` says how it ends, and
+`testui.refuse_file_drags(&h)` is a host that cannot.
 
 ### Local drag and drop
 

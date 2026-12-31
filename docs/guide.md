@@ -1692,6 +1692,11 @@ native host waits for the hover deadline; the popup remains pointer-transparent
 and does not change focus. See the
 [tooltip reference](reference.md#tooltips) for dismissal and placement behavior.
 
+Let a file be dragged from the control that stands for it with
+`ui.drag_file(ctx, path)`, in the same place as a tooltip. Dragging needs a pointer, so
+put a Copy command beside it, in the row's menu or as a shortcut. See
+[dragging files out](reference.md#dragging-files-out).
+
 For a single-level context menu, handle secondary-click (or the host's
 Shift+F10 `Application_Key.Context_Menu`) in the application and open it with
 `context_menu_open`. Keep the semantic context target in application state.

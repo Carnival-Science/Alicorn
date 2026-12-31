@@ -852,7 +852,8 @@ motion_reveal_subtree_is_noninteractive :: proc(rt: ^Runtime, owner: Node_ID) ->
 		node, found := rt.nodes[id]
 		if !found || node == nil || !node.active { return false }
 		if node.focusable || node.text_input_target || node.surface_interaction != .Inert ||
-			node.drag_source_type != Drag_Type(0) || node.drop_target_type != Drag_Type(0) {
+			node.drag_source_type != Drag_Type(0) || node.drop_target_type != Drag_Type(0) ||
+			node.id in rt.file_drag_sources {
 			return false
 		}
 		// Disabled controls and currently unfocusable navigation containers can

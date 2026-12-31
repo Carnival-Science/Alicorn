@@ -17,6 +17,8 @@ Target_Fixture :: struct {
 	node: Node_ID,
 	builds: int,
 	gone: bool,
+	file_of: Canvas_Target_ID, // the target a file is offered for
+	file_outcome: File_Drag_Outcome,
 }
 
 @(private="file")
@@ -46,6 +48,9 @@ target_describe :: proc(f: ^Target_Fixture, force := true) {
 	container_begin_simple(&ui, .Root, label="root", key=key_string("root"), style=layout_style(.Column, width=400, height=200))
 	if f.gone { container_end(&ui); end_frame(&ui); return }
 	f.node = gpu_surface_drawing(&ui, "map", layout_style(width=200, height=100))
+	if f.file_of != 0 {
+		if outcome := drag_file(&ui, {"C:/a/marker.wav"}, f.file_of); outcome != .None { f.file_outcome = outcome }
+	}
 	if gpu_surface_drawing_begin(&ui, f.node) {
 		f.state = canvas_targets_declare(&ui, f.node, f.options)
 		for { event := canvas_event_next(&f.rt, f.node) or_break; append(&f.events, event) }
@@ -321,4 +326,43 @@ test_canvas_target_items_leave_with_the_canvas :: proc(t: ^testing.T) {
 			testing.expectf(t, count(&f) == 0, "%v items left, focused %v disabled %v", count(&f), focused, disabled)
 		}
 	}
+}
+
+@(test)
+test_canvas_target_offers_a_file_and_the_ground_still_drags :: proc(t: ^testing.T) {
+	f: Target_Fixture
+	f.options = {label="Map", reach=10}
+	target_open(&f, {{50, 50}, {100, 50}})
+	defer target_close(&f)
+	host := File_Drag_Test_Host{outcome=.Copied, rt=&f.rt}
+	services: Application_Host_Services
+	services.file_drag = {data=&host, start=file_drag_test_start}
+	application_services_bind(&f.rt, &services)
+	f.file_of = 1
+	drag :: proc(f: ^Target_Fixture, x: f32) {
+		clear(&f.events)
+		target_pointer(f, .Down, x, 50)
+		target_describe(f)
+		target_pointer(f, .Move, x+4, 50)
+		target_pointer(f, .Up, x+4, 50)
+		target_describe(f)
+	}
+	drag(&f, 50)
+	testing.expect_value(t, host.starts, 1)
+	testing.expect(t, len(f.events) == 2 && f.events[0].kind == .Press && f.events[1].kind == .Cancel,
+		"the canvas hears a press that came to nothing, and no drag of its own")
+	testing.expect(t, f.file_outcome == .Copied && !host.held)
+	// Another part, and the ground, are dragged as before.
+	for x in ([]f32{100, 150}) {
+		drag(&f, x)
+		testing.expect(t, host.starts == 1 && len(f.events) == 3 && f.events[1].kind == .Drag && f.events[2].kind == .Release)
+	}
+	// What is offered belongs to another part than the one pressed.
+	clear(&f.events)
+	target_pointer(&f, .Down, 50, 50)
+	f.file_of = 2
+	target_describe(&f)
+	target_pointer(&f, .Move, 60, 50)
+	target_describe(&f)
+	testing.expect(t, host.starts == 1 && len(f.events) == 2 && f.events[1].kind == .Drag, "the wrong file is never dragged")
 }

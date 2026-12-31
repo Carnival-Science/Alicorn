@@ -21,6 +21,7 @@ region_input_begin :: proc(rt: ^Runtime) {
 	}
 	// Buttons, checkboxes and Select triggers, however they were pressed.
 	region_input_mark(rt, rt.activation_node)
+	region_input_mark(rt, rt.file_drag.ended)
 	// Slider values from the pointer, the keyboard or an accessibility action.
 	kept := 0
 	for id in rt.staged_controls {

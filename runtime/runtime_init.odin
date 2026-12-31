@@ -50,6 +50,7 @@ new_runtime :: proc(viewport: Rect, config := Runtime_Config{}) -> Runtime {
 	rt.regions_awaiting_input = make(map[Node_ID]bool, allocator=rt.persistent_allocator)
 	rt.region_appearance_revisions = make(map[Node_ID]Style_Appearance_Revision, allocator=rt.persistent_allocator)
 	rt.drag_preview_modes = make(map[Node_ID]Drag_Preview_Mode, allocator=rt.persistent_allocator)
+	rt.file_drag_sources = make(map[Node_ID]File_Drag_Source, allocator=rt.persistent_allocator)
 	rt.drag_tracking_options = make(map[Node_ID]Drag_Tracking_Options, allocator=rt.persistent_allocator)
 	rt.controlled_text_fields = make(map[Node_ID]Controlled_Text_Field_State, allocator=rt.persistent_allocator)
 	rt.interaction_scopes = make([dynamic]Retained_Interaction_Scope, 0, allocator=rt.persistent_allocator)

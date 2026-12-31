@@ -98,6 +98,7 @@ question.
 | [#162 host-owned presentation](issue-162-host-owned-presentation.md) | GO. WebGPU follows the same contract. |
 | [#164 canvas](issue-164-gpu-canvas.md) | Closed. Described drawing works in Punks and an equalizer with no redraw code; `ui.canvas` is experimental. The original NO-GO for an app-owned GPU callback remains valid. |
 | [#339 canvas targets](issue-339-canvas-targets.md) | GO, experimental. Hit testing, dragging, keys and accessibility for what a canvas draws; 100,000 targets in one node. Punks and the equalizer are the consumers. |
+| [#343 file drag sources](issue-343-file-drag-sources.md) | GO, experimental. A row, panel or canvas part is described as a file to drag out; Windows only. Punks is the consumer. |
 | [Canvas drawing quality](canvas-rendering-quality.md) | Shipped. Smooth edges and even thickness are the only behavior of `ui.canvas`; no shader or multisampling was needed. |
 | [#196 host loop integration](issue-196-host-loop-integration.md) | GO. Became the [hosted runtime](../hosted-runtime.md). |
 | [#205 multiple surfaces](issue-205-multisurface-presentation.md) | GO. |

@@ -108,6 +108,7 @@ the window system and the event queue. A test never waits.
 | Switching windows | `activate(&h)`, `deactivate(&h)` | focus stays; an unfinished composition ends |
 | Held drag | a `.Move` near the edge, then `advance_time` | the list scrolls while the pointer rests |
 | Worker result | `wake_pending(&h)`, then `wake(&h)` | `on_wake` runs |
+| File dragged out | `dragged_files(&h)`, `set_file_drag_outcome(&h, .Refused)`, `refuse_file_drags(&h)` | without the second, another application takes the files |
 | File drop, clipboard | `drop_file`, `set_clipboard_text`, `clipboard_text` | the clipboard belongs to the test |
 
 An unsaved document, from typing to the end of the application:

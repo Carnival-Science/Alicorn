@@ -40,6 +40,7 @@ pending_item_own_text :: proc(rt: ^Runtime, item: ^Pending_Item) {
 	d.text = described_text_copy(rt, text)
 	d.key = described_text_copy(rt, d.key)
 	d.tooltip_text = described_text_copy(rt, d.tooltip_text)
+	d.file_drag_paths = described_text_copy(rt, d.file_drag_paths)
 	// Built-in semantics repeat the node's own label or text.
 	for field in ([3]^string{&semantic.label, &semantic.description, &semantic.value}) {
 		switch {

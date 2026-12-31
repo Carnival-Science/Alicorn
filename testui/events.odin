@@ -124,6 +124,23 @@ clipboard_text :: proc(handle: ^Test_Handle($T)) -> string {
 	return handle.window.app.clipboard if handle != nil && handle.window != nil else ""
 }
 
+// dragged_files is what was last dragged out of a window with ui.drag_file or
+// ui.start_file_drag. It is borrowed until the next such drag.
+dragged_files :: proc(handle: ^Test_Handle($T)) -> []string {
+	return handle.window.app.dragged[:] if handle != nil && handle.window != nil else nil
+}
+
+// set_file_drag_outcome says how drags out of a window end from here on. Without
+// it another application takes the files.
+set_file_drag_outcome :: proc(handle: ^Test_Handle($T), outcome: alicorn.File_Drag_Outcome) {
+	if handle != nil && handle.window != nil { handle.window.app.drag_outcome = outcome }
+}
+
+// refuse_file_drags makes the window one of a host that cannot drag files out.
+refuse_file_drags :: proc(handle: ^Test_Handle($T)) {
+	if handle != nil && handle.window != nil { handle.window.runtime.application_services.file_drag = {} }
+}
+
 set_clipboard_text :: proc(handle: ^Test_Handle($T), text: string) {
 	if handle != nil && handle.window != nil { headless_set_clipboard(handle.window.app, text) }
 }
