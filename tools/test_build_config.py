@@ -130,7 +130,12 @@ def check_document(config: dict, webgpu: bool) -> None:
             expect(re.fullmatch(r"[0-9a-f]{64}", patch["sha256"]) is not None, "patch hash must be pinned")
         wgpu_runtime = next(item for item in config["runtimeFiles"] if "wgpu" in item["name"].lower())
         expect(provenance["binarySha256"] == wgpu_runtime["sha256"], "provenance binary hash must match runtime file")
-        expect(provenance["binary"] == "lib/wgpu_native.dll", "unexpected wgpu-native binary path")
+        expected_binary = (
+            "lib/wgpu_native.dll" if sys.platform == "win32"
+            else "lib/libwgpu_native.dylib" if sys.platform == "darwin"
+            else "lib/libwgpu_native.so"
+        )
+        expect(provenance["binary"] == expected_binary, "unexpected wgpu-native binary path")
         expect(provenance["archive"]["url"].startswith(("https://", "file://")), "unexpected wgpu-native archive URL")
         expect(re.fullmatch(r"[0-9a-f]{64}", provenance["archive"]["sha256"]) is not None, "archive hash must be pinned")
         if provenance["supplier"] == "official":
