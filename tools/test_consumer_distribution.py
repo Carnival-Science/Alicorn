@@ -468,13 +468,13 @@ class PublicToolingTests(unittest.TestCase):
         record = (root / "dependencies/webgpu-toolchain.md").read_text(encoding="utf-8")
         match = re.search(r"\| `wgpu_native\.dll` \| `([A-F0-9]{64})` \|", record)
         self.assertIsNotNone(match)
-        expected = match.group(1)
-        for helper, digest in (
-            (root / "tools/common.ps1", expected),
-            (root / "tools/app_tools.sh", expected.lower()),
-        ):
+        expected = match.group(1).lower()
+        manifest = json.loads((root / "dependencies/wgpu-native-dist.json").read_text(encoding="utf-8"))
+        self.assertEqual(manifest["official"]["platforms"]["windows-x86_64"]["binarySha256"], expected)
+        for helper in (root / "tools/common.ps1", root / "tools/wgpu_native.sh"):
             with self.subTest(helper=helper.name):
-                self.assertIn(digest, helper.read_text(encoding="utf-8"))
+                self.assertIn("wgpu-native-dist.json", helper.read_text(encoding="utf-8"))
+        self.assertIn('"$ALICORN_APP_TOOLS_DIR/common.sh"', (root / "tools/app_tools.sh").read_text(encoding="utf-8"))
 
     def test_explicit_shell_wgpu_linkage_overrides_the_renderer_switch(self) -> None:
         root = pathlib.Path(__file__).resolve().parents[1]
