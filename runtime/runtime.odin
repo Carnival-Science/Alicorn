@@ -2767,6 +2767,7 @@ Runtime :: struct {
 	gpu_surface_drawings: map[Node_ID]^GPU_Surface_Drawing,
 	canvas_targets: map[Node_ID]^Canvas_Targets,
 	canvas_followers: map[Node_ID]Canvas_Follower,
+	canvas_area: Canvas_Area,
 	canvas_hover: Canvas_Hover,
 	canvas_requests: [dynamic]Canvas_Request,
 	drawing_recorder: GPU_Surface_Drawing_Recorder,

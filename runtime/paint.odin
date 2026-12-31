@@ -766,6 +766,7 @@ rebuild_display :: proc(rt: ^Runtime) {
 		motion_exits_compose(rt, nil, id, {})
 	}
 	motion_travels_compose(rt)
+	canvas_area_compose(rt)
 	rt.transient_overlay_kind = .None
 	append_drag_preview(rt)
 	append_tooltip_overlay(rt)
@@ -795,7 +796,7 @@ update_paint :: proc(rt: ^Runtime) {
 	when #config(ALICORN_FORCE_FULL_DISPLAY, false) {
 		rt.composition_rebuild = true
 	}
-	if motion_travels_active(rt) { rt.composition_rebuild = true }
+	if motion_travels_active(rt) || canvas_area_active(rt) != 0 { rt.composition_rebuild = true }
 	issue248_effects_enabled := rt.issue248_surface_effects != nil
 	semantic_surface_refresh_top_edge_gaps(rt)
 	// A sparse range splice walks the changed node's ancestor chain and

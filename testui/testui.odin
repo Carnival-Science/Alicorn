@@ -1758,6 +1758,22 @@ click_at :: proc(handle: ^Test_Handle($T), x, y: f32, button := alicorn.POINTER_
 	return pressed if status == .Ok else status
 }
 
+// drag_through presses at the first point, moves through the others and lets go at the
+// last, with modifiers held. release=false leaves it held, for a look in the middle or
+// Escape. Points are in window coordinates.
+drag_through :: proc(handle: ^Test_Handle($T), points: [][2]f32, modifiers: alicorn.Input_Modifiers = {}, release := true) -> Status {
+	if handle == nil || handle.runtime == nil { return .Invalid_Application }
+	if len(points) == 0 { return .Unsupported_Input }
+	send :: proc(handle: ^Test_Handle(T), kind: alicorn.Pointer_Kind, at: [2]f32, modifiers: alicorn.Input_Modifiers) -> Status {
+		return step(handle, Input{kind=.Pointer, pointer=alicorn.Pointer_Event{kind=kind, x=at.x, y=at.y, modifiers=modifiers,
+			button=0 if kind == .Move else alicorn.POINTER_BUTTON_PRIMARY, click_count=1}})
+	}
+	send(handle, .Down, points[0], modifiers) or_return
+	for at in points[1:] { send(handle, .Move, at, modifiers) or_return }
+	if release { return send(handle, .Up, points[len(points)-1], modifiers) }
+	return .Ok
+}
+
 // advance_time moves an explicit monotonic virtual clock by nanoseconds. It never
 // sleeps or auto-advances until the app settles. An application opened with open
 // wakes at every deadline on the way, in order, as it would in a window: timers

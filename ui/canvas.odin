@@ -101,6 +101,24 @@ canvas_target_line :: proc(c: ^Canvas, id: Canvas_Target_ID, start, end: Canvas_
 	return c != nil && c.open && alicorn.canvas_target_declare(c.ctx, id, .Line, start, end, radius, name, layer, pointer_only)
 }
 
+Canvas_Area_Shape :: alicorn.Canvas_Area_Shape
+Canvas_Area_Options :: alicorn.Canvas_Area_Options
+Canvas_Area_Operation :: alicorn.Canvas_Area_Operation
+
+// canvas_area_targets is what lies in the area that an event of the kind Area is about
+// (experimental, #345). It lasts as long as the temporary allocator.
+canvas_area_targets :: proc(c: ^Canvas, allocator := context.temp_allocator) -> []Canvas_Target_ID {
+	if c == nil || !c.open { return nil }
+	return alicorn.canvas_area_targets(c.ctx.runtime, c.node, allocator)
+}
+
+// canvas_targets_within is what lies within a distance, in logical units, of a target.
+// Offer it with a number for those who select without a pointer.
+canvas_targets_within :: proc(ctx: ^UI, canvas: Node_ID, id: Canvas_Target_ID, distance: f32, allocator := context.temp_allocator) -> []Canvas_Target_ID {
+	if ctx == nil { return nil }
+	return alicorn.canvas_targets_within(ctx.runtime, canvas, id, distance, allocator)
+}
+
 // canvas_hovered is the target the pointer is over, on whatever canvas. Use it
 // where the canvas itself is not described again, because it is in a region.
 canvas_hovered :: proc(ctx: ^UI) -> (canvas: Node_ID, target: Canvas_Target_ID) {

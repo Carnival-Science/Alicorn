@@ -36,6 +36,18 @@ Canvas_Targets_Options :: struct {
 	// Shows the name of a target after a rest on it.
 	tooltips: bool,
 	disabled: bool,
+	// Lets a person select what lies in an area. See canvas_area.odin.
+	area: Canvas_Area_Options,
+}
+
+Canvas_Area_Options :: struct {
+	shape: Canvas_Area_Shape,
+	// Only with Shift, or Ctrl or Cmd, held. The ground then drags as before without
+	// them, and an area can also begin on a target.
+	with_modifier: bool,
+	// Says what is inside each time that is something else, with done false.
+	live: bool,
+	color: Color, // of the outline; zero is that of the keyboard focus
 }
 
 Canvas_Event_Kind :: enum {
@@ -47,6 +59,7 @@ Canvas_Event_Kind :: enum {
 	Current,  // a key or assistive technology asks for another current target
 	Activate, // Return or Space on the current target
 	Context,  // the secondary button
+	Area,     // an area was drawn; see canvas_area_targets for what is in it
 }
 
 Canvas_Event :: struct {
@@ -56,6 +69,9 @@ Canvas_Event :: struct {
 	dragged: bool,
 	click_count: u8,
 	modifiers: Input_Modifiers,
+	// Of an area: what to do with what is inside, and whether it is finished.
+	operation: Canvas_Area_Operation,
+	done: bool,
 }
 
 Canvas_Targets_State :: struct {
@@ -103,6 +119,7 @@ Canvas_Targets :: struct {
 	indexed: bool,
 	reach: f32,
 	tooltips: bool,
+	area: Canvas_Area_Options,
 	collection: Semantic_ID,
 	realized: Canvas_Realized,
 	// The press under way.
@@ -291,7 +308,7 @@ canvas_targets_keep :: proc(rt: ^Runtime, node: ^Node, entry: GPU_Surface_Pendin
 	}
 	options := entry.targets.options
 	kept.reach = CANVAS_TARGET_REACH if options.reach == 0 else max(0, options.reach)
-	kept.tooltips = options.tooltips
+	kept.tooltips, kept.area = options.tooltips, options.area
 	kept.collection = semantic_visual_id(entry.node)
 	kept.realized = entry.targets.realized
 	if !slice.equal(kept.targets[:], targets) || !slice.equal(kept.names[:], names) {
@@ -356,6 +373,7 @@ canvas_targets_destroy :: proc(rt: ^Runtime, node: Node_ID) {
 	canvas_targets_free(rt, kept)
 	delete_key(&rt.canvas_targets, node)
 	if rt.canvas_hover.node == node { rt.canvas_hover = {} }
+	if rt.canvas_area.node == node { canvas_area_end(rt, forget=true) }
 }
 
 @(private="file")
@@ -375,7 +393,7 @@ canvas_targets_shutdown :: proc(rt: ^Runtime) {
 	delete(rt.canvas_requests)
 }
 
-@(private="file")
+@(private)
 canvas_target_find :: proc(kept: ^Canvas_Targets, id: Canvas_Target_ID) -> (index: int, found: bool) {
 	if id == 0 { return }
 	for target, i in kept.targets { if target.id == id { return i, true } }
@@ -396,7 +414,7 @@ canvas_target_extent :: proc(t: Drawing_Target, size: [2]f32) -> (low, high: [2]
 	return {min(a.x, b.x)-t.radius, min(a.y, b.y)-t.radius}, {max(a.x, b.x)+t.radius, max(a.y, b.y)+t.radius}
 }
 
-@(private="file")
+@(private)
 canvas_target_center :: proc(t: Drawing_Target, size: [2]f32) -> [2]f32 {
 	return (target_place(t.a, size)+target_place(t.b, size))/2
 }
@@ -458,7 +476,7 @@ canvas_cells :: proc(x: ^Canvas_Target_Index, low, high: [2]f32) -> (from, to: [
 }
 
 // target_shown is a target where the pointer sees it, on its way or not.
-@(private="file")
+@(private)
 target_shown :: proc(drawing: ^GPU_Surface_Drawing, target: Drawing_Target) -> Drawing_Target {
 	t := target
 	if drawing == nil || !drawing.motion.active { return t }
@@ -525,7 +543,7 @@ canvas_target_at :: proc(rt: ^Runtime, node: Node_ID, at: [2]f32) -> Canvas_Targ
 	return 0 if best.index < 0 else kept.targets[best.index].id
 }
 
-@(private="file")
+@(private)
 canvas_target_clip_has :: proc(rt: ^Runtime, node: Node_ID, clip: i32, at, size: [2]f32) -> bool {
 	drawing, found := rt.gpu_surface_drawings[node]
 	if !found { return false }
@@ -611,6 +629,15 @@ canvas_event_next :: proc(rt: ^Runtime, node: Node_ID) -> (event: Canvas_Event, 
 	}
 	bounds := layout_node_finalized_geometry(rt, node).bounds
 	size := [2]f32{bounds.w, bounds.h}
+	area := &rt.canvas_area
+	if area.active && area.changed && area.node == node {
+		area.changed = false
+		return {kind=.Area, operation=area.operation, from=kept.from, at=area.points[len(area.points)-1], dragged=true}, true
+	}
+	if area.clicked && area.node == node {
+		area.clicked = false
+		return area.click, true
+	}
 	for {
 		input := interaction_event_next(rt, node) or_return
 		if input.kind == .Key {
@@ -619,6 +646,7 @@ canvas_event_next :: proc(rt: ^Runtime, node: Node_ID) -> (event: Canvas_Event, 
 				if !kept.pressed { continue }
 				_ = interaction_pointer_capture_release(rt, node)
 				kept.pressed = false
+				canvas_area_end(rt, forget=true)
 				return {kind=.Cancel, target=kept.held, from=kept.from, at=kept.from, dragged=kept.dragged, modifiers=input.modifiers}, true
 			case .Return, .Toggle:
 				if kept.current == 0 { continue }
@@ -642,10 +670,19 @@ canvas_event_next :: proc(rt: ^Runtime, node: Node_ID) -> (event: Canvas_Event, 
 			kept.held, kept.from = event.target, at
 			kept.dragged = false
 			kept.pressed = interaction_pointer_capture_begin(rt, node)
+			options := kept.area
+			held := p.modifiers.shift || p.modifiers.control || p.modifiers.super
+			if options.shape != .None && kept.pressed && (held if options.with_modifier else kept.held == 0) {
+				operation := Canvas_Area_Operation.Replace
+				if p.modifiers.shift { operation = .Add } else if held { operation = .Remove }
+				canvas_area_begin(rt, node, options, operation, at)
+				rt.file_drag.pressed = 0 // it is not a drag of the target
+				continue
+			}
 			event.kind = .Press
 			return event, true
 		case .Move:
-			if !kept.pressed { continue }
+			if !kept.pressed || canvas_area_moved(rt, node, p.x, p.y) { continue }
 			moved := at-kept.from
 			if !kept.dragged && moved.x*moved.x+moved.y*moved.y < CANVAS_DRAG_START*CANVAS_DRAG_START { continue }
 			kept.dragged = true
@@ -654,11 +691,24 @@ canvas_event_next :: proc(rt: ^Runtime, node: Node_ID) -> (event: Canvas_Event, 
 		case .Up:
 			if !kept.pressed { continue }
 			kept.pressed = false
+			if area.active && area.node == node {
+				_ = canvas_area_moved(rt, node, p.x, p.y)
+				canvas_area_end(rt, forget=false)
+				if area.drawn {
+					event.kind, event.operation, event.done, event.dragged = .Area, area.operation, true, true
+					return event, true
+				}
+				event.kind = .Release
+				area.click, area.clicked = event, true
+				event.kind = .Press
+				return event, true
+			}
 			event.kind = .Release
 			return event, true
 		case .Cancel:
 			if !kept.pressed { continue }
 			kept.pressed = false
+			canvas_area_end(rt, forget=true)
 			event.kind = .Cancel
 			return event, true
 		}

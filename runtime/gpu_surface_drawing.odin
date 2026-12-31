@@ -156,8 +156,23 @@ gpu_surface_drawing_init :: proc(rt: ^Runtime) {
 	r.transforms = make([dynamic]GPU_Surface_Drawing_Transform, 0, allocator=rt.persistent_allocator)
 }
 
-@(private="file")
-drawing_free :: proc(rt: ^Runtime, drawing: ^GPU_Surface_Drawing) {
+@(private)
+gpu_surface_drawing_new :: proc(rt: ^Runtime) -> ^GPU_Surface_Drawing {
+	drawing := new(GPU_Surface_Drawing, rt.persistent_allocator)
+	drawing.commands.allocator = rt.persistent_allocator
+	drawing.clips.allocator = rt.persistent_allocator
+	drawing.gradients.allocator = rt.persistent_allocator
+	drawing.peaks.allocator = rt.persistent_allocator
+	drawing.points.allocator = rt.persistent_allocator
+	drawing.vertices.allocator = rt.persistent_allocator
+	drawing.parts.allocator = rt.persistent_allocator
+	drawing.shifts.allocator = rt.persistent_allocator
+	drawing.part_index = make(map[Canvas_Part_ID]i32, allocator=rt.persistent_allocator)
+	return drawing
+}
+
+@(private)
+gpu_surface_drawing_free :: proc(rt: ^Runtime, drawing: ^GPU_Surface_Drawing) {
 	delete(drawing.commands)
 	delete(drawing.clips)
 	delete(drawing.gradients)
@@ -172,9 +187,10 @@ drawing_free :: proc(rt: ^Runtime, drawing: ^GPU_Surface_Drawing) {
 
 @(private)
 gpu_surface_drawing_shutdown :: proc(rt: ^Runtime) {
-	for _, drawing in rt.gpu_surface_drawings { drawing_free(rt, drawing) }
+	for _, drawing in rt.gpu_surface_drawings { gpu_surface_drawing_free(rt, drawing) }
 	delete(rt.gpu_surface_drawings)
 	canvas_targets_shutdown(rt)
+	canvas_area_destroy(rt)
 	delete(rt.canvas_followers)
 	r := &rt.drawing_recorder
 	delete(r.parts)
@@ -199,7 +215,7 @@ gpu_surface_drawing_shutdown :: proc(rt: ^Runtime) {
 gpu_surface_drawing_destroy :: proc(rt: ^Runtime, id: Node_ID) {
 	canvas_targets_destroy(rt, id)
 	if drawing, found := rt.gpu_surface_drawings[id]; found {
-		drawing_free(rt, drawing)
+		gpu_surface_drawing_free(rt, drawing)
 		delete_key(&rt.gpu_surface_drawings, id)
 	}
 }
@@ -537,16 +553,7 @@ gpu_surface_drawings_commit :: proc(rt: ^Runtime) {
 		   len(drawing.peaks) == len(peaks) && (entry.peaks_retained || slice.equal(drawing.peaks[:], peaks)) { continue }
 		if exists && rt.stale_probe != nil { drawing_note_stale(rt, node, drawing, commands, clips, gradients, peaks, points) }
 		if !exists {
-			drawing = new(GPU_Surface_Drawing, rt.persistent_allocator)
-			drawing.commands = make([dynamic]GPU_Surface_Drawing_Command, 0, len(commands), allocator=rt.persistent_allocator)
-			drawing.clips = make([dynamic]GPU_Surface_Drawing_Clip, 0, len(clips), allocator=rt.persistent_allocator)
-			drawing.gradients = make([dynamic]GPU_Surface_Drawing_Gradient, 0, len(gradients), allocator=rt.persistent_allocator)
-			drawing.peaks = make([dynamic][2]i16, 0, len(peaks), allocator=rt.persistent_allocator)
-			drawing.points = make([dynamic]GPU_Surface_Drawing_Position, 0, len(points), allocator=rt.persistent_allocator)
-			drawing.vertices = make([dynamic]GPU_Surface_Drawing_Vertex, 0, allocator=rt.persistent_allocator)
-			drawing.parts = make([dynamic]Drawing_Part, 0, len(parts), allocator=rt.persistent_allocator)
-			drawing.part_index = make(map[Canvas_Part_ID]i32, allocator=rt.persistent_allocator)
-			drawing.shifts = make([dynamic][4]f32, 0, allocator=rt.persistent_allocator)
+			drawing = gpu_surface_drawing_new(rt)
 			rt.gpu_surface_drawings[entry.node] = drawing
 		}
 		if !same_parts { drawing_parts_commit(rt, node, drawing, parts, entry) }

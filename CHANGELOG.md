@@ -68,6 +68,11 @@ A deliberate source break for applications. Read the
   `ui.canvas_target` make markers, clips or handles something to hover, press, drag and
   reach by arrow keys and screen reader, with one retained node for all of them. See
   [targets](docs/reference.md#canvas-targets).
+- **Experimental: select the targets in an area of a canvas**, by a rectangle or a free
+  outline, with `area` in `ui.canvas_targets`. Alicorn draws the outline, and describes
+  nothing until it is finished
+  ([#345](https://github.com/Carnival-Science/Alicorn/issues/345)). See
+  [an area](docs/reference.md#canvas-area). `testui.drag_through` drags along a path.
 - **Experimental: parts of a canvas go to their new places.** Draw each under a number with
   `ui.canvas_part_push`, and when it is described somewhere else it is shown on its way,
   with no description and no upload for the frames between

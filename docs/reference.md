@@ -530,6 +530,36 @@ if c := ui.canvas(ctx, "map", grow=1); c.open {
   what the pointer changes on a second canvas over it, from `ui.canvas_hovered(ctx)`.
   See [what it costs](research/issue-339-canvas-targets.md).
 
+<a id="canvas-area"></a>**An area** selects several targets at once (experimental). Say so
+with the targets, and take the event:
+
+```odin
+_ = ui.canvas_targets(&c, {label="Sounds", area={shape=.Outline, with_modifier=true}})
+for event in ui.canvas_event_next(&c) {
+	if event.kind == .Area && event.done {
+		inside := ui.canvas_area_targets(&c)
+		// event.operation is .Replace, .Add (Shift) or .Remove (Ctrl or Cmd)
+	}
+}
+```
+
+- A press on the ground that moves draws a `.Rectangle` or a free `.Outline`. Alicorn paints it
+  over the canvas in the focus colour, or `color`, and describes nothing for its movements. The
+  application gets one event when it is finished. Escape takes it back, and gives `.Cancel`.
+- `with_modifier` leaves a plain drag to the application, as for a ground that pans, and
+  lets an area begin on a target too. A press with a modifier that goes nowhere is a click:
+  its `.Press` and `.Release` come together.
+- `live` also gives an event, with `done` false, each time other targets are inside.
+- A target is inside when its middle is, by where it is seen. The pointer may leave the canvas,
+  but what cannot be seen is not selected. Targets for the pointer only are among them.
+- What is selected, how it looks, undo, and saying the count once in a
+  `ui.semantic_live_region` are the application's.
+- An area needs a pointer. Offer another way as well:
+  `ui.canvas_targets_within(ctx, canvas, id, distance)` is what lies within a distance
+  of a target, for a number that a person can type.
+- In `testui`, `drag_through(&h, points, modifiers)` makes the gesture. See
+  [what it costs](research/issue-345-canvas-area.md).
+
 <a id="canvas-parts"></a>**Parts** go from one place to another (experimental). Draw what
 belongs to one thing between a push and a pop, under your own number for it:
 
