@@ -36,12 +36,19 @@ WAIT_LIMIT :: 10*time.Second
 @(private="file")
 render_webgpu_mutex: sync.Mutex
 
-@(private)
 WebGPU_Device :: struct {
 	instance: wgpu.Instance,
 	adapter: wgpu.Adapter,
 	device: wgpu.Device,
 	queue: wgpu.Queue,
+}
+
+WebGPU_Device_Open :: proc(gpu: ^WebGPU_Device) -> bool {
+	return webgpu_device_open(gpu)
+}
+
+WebGPU_Device_Close :: proc(gpu: ^WebGPU_Device) {
+	webgpu_device_close(gpu)
 }
 
 @(private)

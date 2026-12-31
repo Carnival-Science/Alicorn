@@ -8,4 +8,13 @@
 // call its use().
 package capture_webgpu
 
+import "alicorn:testui/capture"
+
 use :: proc() {}
+
+// The explicit WebGPU device helpers used by graph/canvas upload tests live in
+// the capture package now that WebGPU is the default capture renderer.
+Device :: capture.WebGPU_Device
+
+device_open :: proc(gpu: ^Device) -> bool { return capture.WebGPU_Device_Open(gpu) }
+device_close :: proc(gpu: ^Device) { capture.WebGPU_Device_Close(gpu) }
