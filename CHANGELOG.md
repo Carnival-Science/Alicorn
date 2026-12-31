@@ -175,6 +175,11 @@ A deliberate source break for applications. Read the
   application API is designed against.
 
 ### Fixed
+- **Tooltips follow the theme.** They were blue-grey in every theme. A tooltip now takes
+  its background, border and text from the theme of the control it belongs to, follows a
+  theme change while it shows, and keeps its text at 4.5:1 contrast or better. An
+  application without a theme keeps the blue-grey. See
+  [tooltips](docs/reference.md#tooltips).
 - **The press that activates a window now acts on Windows and Linux,** as in other
   programs. It was dropped, so nothing could be dragged out of a window while another
   program was active, and a button needed two clicks. `SDL_MOUSE_FOCUS_CLICKTHROUGH=0` in

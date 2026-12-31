@@ -137,6 +137,35 @@ tooltip_placement :: proc(viewport, anchor: Rect, width, height: f32) -> Rect {
 	return context_menu_placement(viewport, anchor, width, height)
 }
 
+// tooltip_colors is how a tooltip looks in the environment of the node that owns
+// it. It uses the roles a context menu uses. The default theme means that the
+// application set none, and keeps the tooltip's own colors. A tooltip lies over
+// arbitrary content, so a theme's background is flattened to an opaque one: only
+// then does the contrast measured here hold on screen.
+@(private)
+tooltip_colors :: proc(rt: ^Runtime, environment: Style_Environment) -> (background, border, text: Color) {
+	themed := environment.theme != 0 && environment.theme != DEFAULT_STYLE_THEME_ID
+	if themed {
+		background = style_environment_color(rt, environment, .Surface)
+		if background.a < 1 {
+			background = color_over(background, style_environment_color(rt, environment, .Window_Background))
+			background.a = 1
+		}
+		border = style_environment_color(rt, environment, .Border)
+		text = style_environment_color(rt, environment, .Text)
+	} else {
+		background = style_accessibility_color(environment, Color{0.075, 0.09, 0.125, 0.99})
+		border = Color{0.24, 0.29, 0.37, 1}
+		text = Color{0.91, 0.94, 0.98, 1}
+	}
+	// Black or white always reaches 4.5:1 on an opaque color.
+	if color_contrast_ratio(text, background) < 4.5 {
+		text = style_high_contrast_ink(background, background, background)
+	}
+	if environment.accessibility.increased_contrast { border = style_contrast_fallback(border, background, 3) }
+	return
+}
+
 append_tooltip_overlay :: proc(rt: ^Runtime) {
 	if rt == nil || !rt.tooltip.visible || !rt.tooltip.run_ready || rt.transient_overlay_kind != .None { return }
 	node, ok := rt.nodes[rt.tooltip.target]
@@ -154,8 +183,7 @@ append_tooltip_overlay :: proc(rt: ^Runtime) {
 		anchor = place
 	}
 	bounds := tooltip_placement(rt.viewport, anchor, width, height)
-	background := Color{0.075, 0.09, 0.125, 0.99}
-	border := Color{0.24, 0.29, 0.37, 1}
+	background, border, text := tooltip_colors(rt, node.style_environment)
 	append(&rt.display_target,
 		paint_surface_command(Node_ID(0), bounds, rt.viewport, background),
 		paint_surface_command(Node_ID(0), Rect{bounds.x, bounds.y, bounds.w, 1}, rt.viewport, border),
@@ -165,7 +193,7 @@ append_tooltip_overlay :: proc(rt: ^Runtime) {
 		paint_text_command(
 			Node_ID(0),
 			Rect{bounds.x+TOOLTIP_HORIZONTAL_PADDING, bounds.y+(bounds.h-run.height)/2, maxf(bounds.w-2*TOOLTIP_HORIZONTAL_PADDING, 0), run.height},
-			rt.viewport, paint_text_handle_for_tooltip(rt), Color{0.91, 0.94, 0.98, 1},
+			rt.viewport, paint_text_handle_for_tooltip(rt), text,
 		),
 	)
 	rt.transient_overlay_kind = .Tooltip

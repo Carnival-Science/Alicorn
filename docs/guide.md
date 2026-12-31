@@ -540,8 +540,8 @@ subscribe to. `ui.system_color_scheme` returns `.Unknown` when the host cannot
 tell, so make that case your default. To offer an in-app override, keep the user's
 choice in `App` and check it first.
 
-Menus and dialogs need no theme of their own. A context menu, the text editing
-menu and a Select popup wear the theme of the control they belong to, including a
+Menus, tooltips and dialogs need no theme of their own. A context menu, the text
+editing menu, a Select popup and a tooltip wear the theme of the control they belong to, including a
 nested one. A modal dialog wears the application's theme when one scope covers the
 whole window, as above. To give a dialog a different theme, push it after
 `modal_overlay_begin`; a push needs an open container, so it cannot go at the top of

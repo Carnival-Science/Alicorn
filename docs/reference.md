@@ -2675,6 +2675,14 @@ to the viewport, remains hit-test transparent, and never takes keyboard focus.
 Pointer exit, a press, keyboard input, focus loss, or a modal/context menu
 dismisses it. Once shown or dismissed, no recurring timer remains armed.
 
+A tooltip wears the theme in scope where its control is described, including a
+nested one: `.Surface` for the background, `.Border` and `.Text`. A visible
+tooltip follows a theme change. Without a theme of your own, or under the default
+theme, it is dark blue-grey. A translucent `.Surface` is flattened over
+`.Window_Background`, so what lies under the tooltip does not show through. If
+the theme's text has less than 4.5:1 contrast with that background, the text is
+black or white instead; increased contrast also gives the border at least 3:1.
+
 ### Text field undo and editing menu
 
 Each edited `Text_Field` keeps bounded undo history under its stable identity.
