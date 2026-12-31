@@ -101,23 +101,32 @@ draw_display :: proc(
 // transition. problem is empty on success. When the frame cannot be drawn it
 // says why and the JSON is still written, without an image.
 take :: proc(handle: ^testui.Test_Handle($T), path: string, options := Options{}) -> (problem: string) {
+	img: Image
+	img, problem = take_image(handle, path, options)
+	image_destroy(&img)
+	return
+}
+
+// take_image is take, and hands over the image it wrote.
+@(private)
+take_image :: proc(handle: ^testui.Test_Handle($T), path: string, options := Options{}) -> (img: Image, problem: string) {
 	display, ok := testui.presentation(handle)
-	if !ok { return "the window is closed or has not been described" }
+	if !ok { return {}, "the window is closed or has not been described" }
 	redacted := make(map[alicorn.Node_ID]bool, context.temp_allocator)
 	if problem = redact_add(handle, &redacted, options.redact, true); problem != "" { return }
 	if problem = redact_add(handle, &redacted, options.redact_if_present, false); problem != "" { return }
 	if directory := filepath.dir(path); directory != "" && directory != "." && !os.exists(directory) {
-		if error := os.make_directory_all(directory); error != nil { return fmt.tprintf("%s cannot be created: %v", directory, error) }
+		if error := os.make_directory_all(directory); error != nil { return {}, fmt.tprintf("%s cannot be created: %v", directory, error) }
 	}
-	img, draw_problem := draw_display(handle.runtime, display, handle.viewport_width, handle.viewport_height, handle.scale)
-	defer image_destroy(&img)
+	draw_problem: string
+	img, draw_problem = draw_display(handle.runtime, display, handle.viewport_width, handle.viewport_height, handle.scale)
 	if draw_problem == "" {
 		redact_pixels(handle.runtime, display, redacted, &img)
 		source := image.Image{width=img.width, height=img.height, channels=4, depth=8}
 		append(&source.pixels, ..img.pixels)
 		defer delete(source.pixels)
 		if error := png.save_to_file(fmt.tprintf("%s.png", path), &source); error != nil {
-			return fmt.tprintf("%s.png cannot be written: %v", path, error)
+			return img, fmt.tprintf("%s.png cannot be written: %v", path, error)
 		}
 	}
 	reported := options.problem if options.problem != "" else draw_problem
@@ -129,9 +138,9 @@ take :: proc(handle: ^testui.Test_Handle($T), path: string, options := Options{}
 	text := tree_json(handle.runtime, display, frame, redacted)
 	defer delete(text)
 	if error := os.write_entire_file(fmt.tprintf("%s.json", path), transmute([]u8)text); error != nil {
-		return fmt.tprintf("%s.json cannot be written: %v", path, error)
+		return img, fmt.tprintf("%s.json cannot be written: %v", path, error)
 	}
-	return draw_problem
+	return img, draw_problem
 }
 
 @(private)

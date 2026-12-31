@@ -43,6 +43,8 @@ the same:
 | `--transparency reduced` | The system's request for less transparency |
 | `--motion running` | Draw transitions where the last step left them, instead of letting them finish |
 | `--redact TARGET` | Leave this element's text and pixels out |
+| `--frames 0,50,100` | [Several moments of one change](#several-moments-of-one-change) |
+| `--watch KEY` | With `--frames`, report this part even if it stayed |
 
 | Step, in the order given | Meaning |
 | --- | --- |
@@ -63,6 +65,32 @@ the same frame.
 A step that fails, such as a name that matches nothing or two things, still
 writes the frame it failed on, puts the reason in `problem`, and exits with
 status 1. So does a machine that cannot draw. Wrong arguments exit with status 2.
+
+### Several moments of one change
+
+```sh
+./my-app --capture out/open --click "Find similar" --frames 0,50,100,200 --watch audition-deck
+```
+
+`--frames` draws the moments given in milliseconds after the last step, and then the
+frame at which nothing moves any more. They come from one run. It writes each of them,
+`out/open-0.png` and `.json` to `out/open-rest.png` and `.json`, all of them side by side
+in `out/open.png`, and what happened in `out/open.json`:
+
+```json
+{"from": "50", "to": "100", "lines": [
+  "chart-pane: moved (-18.6, 0.0), opacity now 0.54, not redrawn",
+  "audition-deck: unchanged"], "with_what_they_are_in": 14}
+```
+
+| Field | Contents |
+| --- | --- |
+| `frames` | For each: the time, what has the `focus`, what is `moving`, what the window `waits_for`, and what is `unseen_but_reachable`: out of sight, and still focused or read by a screen reader |
+| `changes` | From each to the next, beginning before the last step. What only went along with the part it is in is counted and not listed |
+| `largest_step` | The part that went farthest between two frames, looked at every sixtieth of a second and not only in the pictures. To look for a jump, turn a change round: `--click Open --advance 70 --press Escape --frames 0,100` |
+
+`--watch KEY` lists a part even if nothing happened to it. The same checks for tests are in
+[TestUI](../README.md#motion).
 
 ### Your data
 

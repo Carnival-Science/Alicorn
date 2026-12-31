@@ -147,6 +147,37 @@ window. So a test that advances time to show that nothing happens should check
 `scheduled_work` instead, or expect the caret's repaint. To hold the caret solid,
 call `alicorn.text_caret_blink_configure(h.runtime, 0, false)`.
 
+### Motion
+
+A moment is where everything is drawn right now, with what moves it. Compare two of
+them, or use the checks built on that:
+
+```odin
+before := testui.moment(&h)
+defer testui.moment_destroy(&before)
+_ = testui.click(&h, "Find similar")
+
+testui.expect_still(t, &h, "audition-deck", during=200*time.Millisecond, since=&before)
+testui.expect_settled(t, &h, within=600*time.Millisecond, idle=true)
+```
+
+| Check | Fails when |
+| --- | --- |
+| `expect_still(t, &h, "deck", "tools", during=…)` | one of the parts is drawn elsewhere, at another size, fades or leaves, in any frame. `deck: moved (0.0, 1.0) after 48 ms` |
+| `expect_settled(t, &h, within=…)` | something still moves then, with its name. `idle=true` also refuses timers and a caret |
+| `expect_no_jump(t, &h, limit=24, during=…, since=&before)` | something goes farther than `limit` from one frame to the next. With `since`, taken right before a change is turned round, what happens at once counts too |
+
+Each lets time pass itself, a sixtieth of a second at a time. Parts are named by their
+key. One without a key is named by its label or source line, as `moment_compare` and
+`change_text` report it.
+
+`moment_compare(a, b)` lists what appeared, is leaving, is gone, moved, was resized,
+faded or was redrawn, and nothing for two equal moments. A change with `inside` set only
+repeats what happened to the part it is in. `moment_ghosts(m)` lists what cannot be seen
+and still has the focus or can be read by a screen reader.
+
+For pictures of the same, use [`--frames`](capture/README.md#several-moments-of-one-change).
+
 ### A wake that repeats
 
 ```odin

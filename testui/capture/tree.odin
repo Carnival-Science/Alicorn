@@ -249,7 +249,7 @@ source_path :: proc(path: string) -> string {
 	return path
 }
 
-@(private="file")
+@(private)
 write_string :: proc(sb: ^strings.Builder, text: string) {
 	encoded, error := json.marshal(text, allocator=context.temp_allocator)
 	if error != nil { strings.write_string(sb, "null"); return }

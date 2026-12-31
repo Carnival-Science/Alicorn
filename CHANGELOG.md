@@ -43,6 +43,12 @@ A deliberate source break for applications. Read the
   that draws its own background.
 
 ### Added
+- **Motion can be inspected without a window.** `testui.moment` is where everything is
+  drawn right now, and `moment_compare` tells two of them apart in words. `expect_still`,
+  `expect_settled` and `expect_no_jump` check it frame by frame. A captured application
+  takes `--frames 0,50,100,200` for a strip of one change and what moved, and `--watch KEY`
+  ([#346](https://github.com/Carnival-Science/Alicorn/issues/346)). See
+  [TestUI](testui/README.md#motion).
 - **Your own button looks.** `ui.button_look("app.play", recipe)` declares an appearance,
   and `look=` uses it. There is nothing to register and no limit to share. A component
   brings its default and `Style_Theme.button_looks` replaces it. `Button_Recipe.outline`
