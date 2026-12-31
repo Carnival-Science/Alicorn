@@ -140,7 +140,7 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 			color=ui.style_color(ctx, .Danger))
 		return
 	}
-	if ui.column(ctx, key=ui.key_string("table-example-root"), width=-1, height=-1,
+	if ui.column(ctx, key=ui.key_string("table-example-root"), width=-1, height=-1, grow=1,
 		padding=24, gap=12) {
 		_ = ui.text(ctx, "Table", size=26)
 		_ = ui.text(ctx, "Static presentation: wrapped intrinsic rows, no managed focus or selection.",
@@ -167,16 +167,19 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 		if ui.panel(ctx, key=ui.key_string("table-example-panel"), width=-1, height=-1,
 			grow=1, padding=8, fill=ui.style_color(ctx, .Surface), radius=10,
 			stroke=ui.border(1, ui.style_color(ctx, .Border), .Inside)) {
-			table.table(
-				ctx,
-				COLUMNS[:],
-				app.projection[:app.visible_count],
-				table.Options{accessible_label="Documents", row_header=true,
-					alternate_rows=true, max_visible_rows=10, measure_width=680},
-				key=ui.key_string("table-example-table"),
-				instance_id=7101,
-				recipe=app.recipe,
-			)
+			if ui.column(ctx, key=ui.key_string("table-example-body"), width=-1,
+				height=-1, grow=1, overflow=.Scroll_Y) {
+				table.table(
+					ctx,
+					COLUMNS[:],
+					app.projection[:app.visible_count],
+					table.Options{accessible_label="Documents", row_header=true,
+						alternate_rows=true, max_visible_rows=10, measure_width=680},
+					key=ui.key_string("table-example-table"),
+					instance_id=7101,
+					recipe=app.recipe,
+				)
+			}
 		}
 		if theme_scope.active { alicorn.style_environment_pop(ctx, theme_scope) }
 	}

@@ -125,6 +125,7 @@ new_runtime :: proc(viewport: Rect, config := Runtime_Config{}) -> Runtime {
 		rt.application_mutation_tracking.entries = make([dynamic]Application_Mutation_Entry, 0, allocator=rt.persistent_allocator)
 	}
 	rt.actions = make([dynamic]Action_Entry, 0, allocator=rt.persistent_allocator)
+	when LAYOUT_OVERFLOW_DIAGNOSTICS_ENABLED { layout_overflow_init(&rt) }
 	rt.text_engine = new_text_engine("runtime text", false, rt.persistent_allocator)
 	return rt
 }

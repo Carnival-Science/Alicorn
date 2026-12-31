@@ -18,9 +18,10 @@ open_render :: proc(
 	// application with a Program passes that instead.
 	render_overlays: proc(^T, ^alicorn.UI) = nil,
 	initialize: Application_Initialize_Proc = nil,
+	check_overflow := CHECK_OVERFLOW_DEFAULT,
 ) -> (handle: Test_Handle(T), status: Status) {
 	return open_headless(state, alicorn.Program(T){render=render, render_overlays=render_overlays},
-		width, height, scale, allocator, check_stale, initialize)
+		width, height, scale, allocator, check_stale, check_overflow, initialize)
 }
 
 // open_program borrows state until close. on_initialize and on_start run before
@@ -36,8 +37,9 @@ open_program :: proc(
 	scale: f32 = 1,
 	allocator := context.allocator,
 	check_stale := CHECK_STALE_DEFAULT,
+	check_overflow := CHECK_OVERFLOW_DEFAULT,
 ) -> (handle: Test_Handle(T), status: Status) {
-	return open_headless(state, program, width, height, scale, allocator, check_stale, nil)
+	return open_headless(state, program, width, height, scale, allocator, check_stale, check_overflow, nil)
 }
 
 @(private)
@@ -48,6 +50,7 @@ open_headless :: proc(
 	scale: f32,
 	allocator := context.allocator,
 	check_stale: bool,
+	check_overflow: bool,
 	initialize: Application_Initialize_Proc,
 ) -> (handle: Test_Handle(T), status: Status) {
 	if state == nil || program.render == nil { return {}, .Invalid_Application }
@@ -55,7 +58,7 @@ open_headless :: proc(
 	app := new(Headless_App, allocator)
 	run := new(alicorn.Hosted_Run_State(T), allocator)
 	if app == nil || run == nil { return {}, .Allocation_Failed }
-	app.allocator, app.check_stale = allocator, check_stale
+	app.allocator, app.check_stale, app.check_overflow = allocator, check_stale, check_overflow
 	app.handles = make([dynamic]rawptr, allocator)
 	run^ = {app=state, program=program}
 	run.host_services.clipboard = headless_clipboard_service(app)
@@ -65,6 +68,7 @@ open_headless :: proc(
 	status = headless_window_start(app.primary, alicorn.run_hosted_callbacks(run), width, height, scale)
 	headless_handle_init(&handle, app.primary, width, height)
 	handle.check_stale = check_stale
+	handle.check_overflow = check_overflow
 	if status != .Ok {
 		close(&handle)
 		return {}, status
@@ -105,7 +109,8 @@ handle_sync :: proc(handle: ^Test_Handle($T)) -> bool {
 handle_strings_destroy :: proc(handle: ^Test_Handle($T)) {
 	if len(handle.hard_error_text) > 0 { delete(handle.hard_error_text, handle.allocator) }
 	if len(handle.stale_text) > 0 { delete(handle.stale_text, handle.allocator) }
-	handle.hard_error_text, handle.stale_text = "", ""
+	if len(handle.overflow_text) > 0 { delete(handle.overflow_text, handle.allocator) }
+	handle.hard_error_text, handle.stale_text, handle.overflow_text = "", "", ""
 }
 
 // presentation is what a host would draw for this window now, in paint order.

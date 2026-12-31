@@ -53,7 +53,7 @@ fixture_open_dialog :: proc(app: ^Test_App, ctx: ^ui.UI) {
 }
 
 fixture_render :: proc(app: ^Test_App, ctx: ^ui.UI) {
-	if ui.column(ctx, key=alicorn.key_string("dialog-fixture-root"), width=-1, height=-1, padding=20, gap=8) {
+	if ui.column(ctx, key=alicorn.key_string("dialog-fixture-root"), width=-1, height=-1, grow=1, padding=20, gap=8) {
 		if ui.button(ctx, "Open dialog", key=alicorn.key_string("dialog-open"), width=160, height=32) {
 			_ = open(&app.state, ctx.runtime)
 		}
@@ -578,7 +578,7 @@ Nested_App :: struct {
 }
 
 nested_render :: proc(app: ^Nested_App, ctx: ^ui.UI) {
-	if ui.column(ctx, key=alicorn.key_string("nested-root"), width=-1, height=-1, padding=20, gap=8) {
+	if ui.column(ctx, key=alicorn.key_string("nested-root"), width=-1, height=-1, grow=1, padding=20, gap=8) {
 		if ui.button(ctx, "Open parent", key=alicorn.key_string("nested-parent-open"), width=160, height=32) {
 			app.parent_open = true
 			_ = open(&app.parent, ctx.runtime)

@@ -27,7 +27,7 @@ fixture_items :: proc() -> [7]Item {
 }
 
 fixture_render :: proc(app: ^Test_App, ctx: ^ui.UI) {
-	if ui.column(ctx, key=alicorn.key_string("menu-fixture-root"), width=-1, height=-1, padding=20, gap=8) {
+	if ui.column(ctx, key=alicorn.key_string("menu-fixture-root"), width=-1, height=-1, grow=1, padding=20, gap=8) {
 		if app.top_space > 0 {
 			if ui.row(ctx, key=alicorn.key_string("menu-fixture-space"), width=-1, height=app.top_space,
 				label="menu-fixture-space") {}

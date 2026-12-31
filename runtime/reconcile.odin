@@ -1659,6 +1659,7 @@ reconcile :: proc(rt: ^Runtime) {
 	gpu_surface_drawings_commit(rt)
 	gpu_surface_drawings_resolve(rt, described=true)
 	canvas_followers_sync(rt, commit=true)
+	when LAYOUT_OVERFLOW_DIAGNOSTICS_ENABLED { layout_overflow_audit(rt) }
 	update_paint(rt)
 	clear(&rt.scroll_visibility_requests)
 	rt.frame_open = false
@@ -1712,6 +1713,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 	perf_add_mark(rt, .Semantic_Sync, semantic_mark)
 	gpu_surface_drawings_resolve(rt, described=false)
 	canvas_followers_sync(rt, commit=false)
+	when LAYOUT_OVERFLOW_DIAGNOSTICS_ENABLED { layout_overflow_audit(rt) }
 	update_paint(rt)
 	rt.frame_open = false
 	rt.invalidated = rt.virtual_viewport_changed || rt.geometry_surface_bounds_changed
@@ -1734,6 +1736,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 }
 
 destroy_runtime :: proc(rt: ^Runtime) {
+	when LAYOUT_OVERFLOW_DIAGNOSTICS_ENABLED { layout_overflow_destroy(rt) }
 	motion_presence_destroy(rt)
 	motion_travel_destroy(rt)
 	text_field_clipboard_cancel(rt)

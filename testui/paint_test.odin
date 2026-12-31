@@ -10,8 +10,8 @@ PAINT_APP_PLAIN :: "paint-plain"
 PAINT_APP_SURFACE :: "paint-surface"
 
 paint_app_render :: proc(_app: ^Paint_App, ctx: ^ui.UI) {
-	if ui.surface(ctx, ui.Layout_Style{}, key=PAINT_APP_SURFACE, fill=alicorn.Color{0.2, 0.4, 0.6, 1}, label="card") {
-		if ui.layout(ctx, ui.Layout_Style{}, key=PAINT_APP_PLAIN, label="plain") {
+	if ui.surface(ctx, ui.layout_style(), key=PAINT_APP_SURFACE, fill=alicorn.Color{0.2, 0.4, 0.6, 1}, label="card") {
+		if ui.layout(ctx, ui.layout_style(), key=PAINT_APP_PLAIN, label="plain") {
 			ui.text(ctx, "row text")
 		}
 	}

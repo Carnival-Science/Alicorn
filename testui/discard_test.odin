@@ -171,7 +171,7 @@ request_ran :: proc(state: rawptr, _: ^alicorn.Runtime) { (cast(^App)state).ran 
 @(private="file")
 request_render :: proc(app: ^App, ctx: ^ui.UI) {
 	if ui.button(ctx, "Go", key="go") { app.open = true; app.pending = true }
-	if ui.column(ctx, key="card", width=50, height=20) {
+	if ui.column(ctx, key="card", width=50, height=24) {
 		app.card = ui.current_container(ctx)
 		ui.text(ctx, "card")
 	}

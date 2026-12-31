@@ -59,7 +59,7 @@ test_export_settings_fixture_overflows_with_impossible_minimum :: proc(t: ^testi
 		action=OVERFLOW_EXPORT_ACTION,
 		path_min_width=OVERFLOW_EXPORT_PATH_MIN_WIDTH,
 	}
-	h, status := open(&app, overflow_fixture_render, width=420, height=260)
+	h, status := open(&app, overflow_fixture_render, width=420, height=260, check_overflow=false)
 	if !testing.expect(t, status == .Ok, last_turn_diagnostic(&h)) { return }
 	defer close(&h)
 

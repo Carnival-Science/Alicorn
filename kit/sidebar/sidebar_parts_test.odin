@@ -29,58 +29,60 @@ Parts_App :: struct {
 }
 
 parts_render :: proc(app: ^Parts_App, ctx: ^ui.UI) {
-	rail_ctx, visible := rail_begin(
-		ctx,
-		&app.state,
-		app.items[:],
-		app.selected_key,
-		label="Custom navigation",
-		key=alicorn.key_string("parts-rail"),
-		instance_id=9401,
-		rail_options=Options{collapsed=app.collapsed, item_height=44, expanded_width=240},
-	)
-	if !visible { return }
-
-	for item in app.items {
-		row, row_visible := item_begin(ctx, &rail_ctx, item)
-		if !row_visible { continue }
-		app.custom_rows += 1
-		// The author owns the whole row layout: no default surface, icon,
-		// label, indicator, or badge parts are required.
-		if ui.row(ctx, key=ui.key_pair(0xA11C_5A99, item.key), width=-1, height=-1,
-			padding=8, gap=8, align=.Center) {
-			initial := ui.box(ctx, key=ui.key_pair(0xA11C_5A9A, item.key), size=24,
-				fill=alicorn.style_color(ctx, .Selection if row.selected else .Subtle_Surface),
-				radius=12)
-			_ = initial
-			if ui.column(ctx, key=ui.key_pair(0xA11C_5A9B, item.key), grow=1, gap=1) {
-				_ = ui.text(ctx, item.label, key=ui.key_pair(0xA11C_5A9C, item.key), size=14)
-				if item.detail != "" {
-					_ = ui.text(ctx, item.detail, key=ui.key_pair(0xA11C_5A9D, item.key), size=11,
-						color=alicorn.style_color(ctx, .Muted_Text))
+	if ui.row(ctx, key=alicorn.key_string("parts-rail-host"), width=-1, height=-1, grow=1) {
+		rail_ctx, visible := rail_begin(
+			ctx,
+			&app.state,
+			app.items[:],
+			app.selected_key,
+			label="Custom navigation",
+			key=alicorn.key_string("parts-rail"),
+			instance_id=9401,
+			rail_options=Options{collapsed=app.collapsed, item_height=52, expanded_width=240},
+		)
+		if visible {
+			for item in app.items {
+				row, row_visible := item_begin(ctx, &rail_ctx, item)
+				if !row_visible { continue }
+				app.custom_rows += 1
+				// The author owns the whole row layout: no default surface, icon,
+				// label, indicator, or badge parts are required.
+				if ui.row(ctx, key=ui.key_pair(0xA11C_5A99, item.key), width=-1, height=-1,
+					padding=8, gap=8, align=.Center) {
+					initial := ui.box(ctx, key=ui.key_pair(0xA11C_5A9A, item.key), size=24,
+						fill=alicorn.style_color(ctx, .Selection if row.selected else .Subtle_Surface),
+						radius=12)
+					_ = initial
+					if ui.column(ctx, key=ui.key_pair(0xA11C_5A9B, item.key), grow=1, gap=1) {
+						_ = ui.text(ctx, item.label, key=ui.key_pair(0xA11C_5A9C, item.key), size=14)
+						if item.detail != "" {
+							_ = ui.text(ctx, item.detail, key=ui.key_pair(0xA11C_5A9D, item.key), size=11,
+								color=alicorn.style_color(ctx, .Muted_Text))
+						}
+					}
+					if item.badge != "" {
+						_ = ui.text(ctx, item.badge, key=ui.key_pair(0xA11C_5A9E, item.key), size=11,
+							color=alicorn.style_color(ctx, .Accent_Text))
+					}
+					if row.selected {
+						_ = ui.icon(ctx, .Check, key=ui.key_pair(0xA11C_5A9F, item.key), size=14,
+							color_role=.Accent)
+					}
 				}
+				item_end(ctx, row)
 			}
-			if item.badge != "" {
-				_ = ui.text(ctx, item.badge, key=ui.key_pair(0xA11C_5A9E, item.key), size=11,
-					color=alicorn.style_color(ctx, .Accent_Text))
-			}
-			if row.selected {
-				_ = ui.icon(ctx, .Check, key=ui.key_pair(0xA11C_5A9F, item.key), size=14,
-					color_role=.Accent)
+
+			// A route outside the rail's keyed set must be invisible and publish no
+			// semantics.
+			_, app.unknown = item_begin(ctx, &rail_ctx, Item{key=999, label="Ghost"})
+
+			event := rail_end(ctx, &rail_ctx)
+			if event.kind == .Selection_Proposed {
+				app.selected_key = event.key
+				app.last_key = event.key
+				app.events += 1
 			}
 		}
-		item_end(ctx, row)
-	}
-
-	// A route outside the rail's keyed set must be invisible and publish no
-	// semantics.
-	_, app.unknown = item_begin(ctx, &rail_ctx, Item{key=999, label="Ghost"})
-
-	event := rail_end(ctx, &rail_ctx)
-	if event.kind == .Selection_Proposed {
-		app.selected_key = event.key
-		app.last_key = event.key
-		app.events += 1
 	}
 }
 

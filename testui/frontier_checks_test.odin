@@ -12,7 +12,8 @@ Frontier_Test_App :: struct {
 }
 
 frontier_test_render :: proc(app: ^Frontier_Test_App, ui: ^alicorn.UI) {
-	alicorn.container_begin(ui, .Root, key=alicorn.key_string("frontier-test-root"), style=alicorn.layout_style(.Column, gap=4))
+	alicorn.container_begin(ui, .Container, key=alicorn.key_string("frontier-test-root"),
+		style=alicorn.layout_style(.Column, gap=4, height=alicorn.LAYOUT_SIZE_FIT_CONTENT))
 	panel, reused := alicorn.region_begin(ui, "frontier-panel", app.revision,
 		style=alicorn.layout_style(.Column, width=240, height=80))
 	if panel != 0 && !reused {

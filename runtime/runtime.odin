@@ -2721,6 +2721,10 @@ Runtime :: struct {
 	// Issue #193 debug-only frontier capture. Frontier_Store is an empty
 	// struct in release builds or when ALICORN_INVALIDATION_FRONTIER=false.
 	frontier: Frontier_Store,
+	// Issue #348 settled-layout overflow diagnostics. Empty in release builds
+	// or when ALICORN_LAYOUT_OVERFLOW_DIAGNOSTICS=false; release builds compile
+	// out the audit traversal entirely.
+	layout_overflow: Layout_Overflow_State,
 	application_mutation_tracking: Application_Mutation_Tracking,
 	actions:     [dynamic]Action_Entry,
 	cause_sequence: u64,

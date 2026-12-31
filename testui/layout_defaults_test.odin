@@ -216,7 +216,7 @@ test_flexible_columns_handle_translations_nested_rows_narrow_windows_and_text_sc
 			for width in widths {
 				app := Layout_Defaults_App{path=path, action=action, text_scale=scale}
 				h, status := open(&app, layout_defaults_nested_render, width=width, height=360,
-					initialize=layout_defaults_scale_initialize)
+					initialize=layout_defaults_scale_initialize, check_overflow=false)
 				label := fmt.tprintf("action %q at %.0f%% text scale in width %d", action, scale*100, width)
 				if !testing.expectf(t, status == .Ok, "%s: %s", label, last_turn_diagnostic(&h)) {
 					close(&h)

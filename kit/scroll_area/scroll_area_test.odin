@@ -24,7 +24,7 @@ fixture_options :: proc() -> Options {
 }
 
 fixture_render :: proc(app: ^Test_App, ctx: ^ui.UI) {
-	if ui.column(ctx, key=alicorn.key_string("scroll-fixture-root"), width=-1, height=-1, padding=8, gap=8) {
+	if ui.column(ctx, key=alicorn.key_string("scroll-fixture-root"), width=-1, height=-1, grow=1, padding=8, gap=8) {
 		_ = ui.button(ctx, "Before", key=alicorn.key_string("scroll-fixture-before"), width=120, height=30)
 		if begin(ctx, &app.view, app.options, key=alicorn.key_string("scroll-fixture-area"),
 			instance_id=9301, recipe=app.recipe) {
