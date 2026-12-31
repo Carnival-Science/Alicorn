@@ -203,6 +203,41 @@ The legacy `clip=true` conflicts with `.Visible` and is redundant with
 `.Clip` or any scroll mode. Panels also accept `overflow` and keep their surface while their contents scroll. See the
 [overflow decision and phase tracker](decisions/overflow-properties.md).
 
+### Find accidental overflow
+
+In development (`-debug`) and test builds (`odin test`), Alicorn audits the
+settled layout and reports accidental overflow with source locations; release
+builds compile the audit out. The finding names the offending child and its key
+or identity, the constraining parent, the child's description call site, the
+axis, available and required extents, and a suggested fix. `TestUI` returns
+`Status.Layout_Overflow` for a settled turn with a finding and exposes the
+report through `testui.overflow_text(&h)`; `alicorn.layout_overflow_report`
+returns the same list headlessly. Disable the audit for a development/test
+build with `-define:ALICORN_LAYOUT_OVERFLOW_DIAGNOSTICS=false`, or the TestUI
+turn check with `-define:ALICORN_TESTUI_CHECK_OVERFLOW=false` or
+`check_overflow=false` on one handle. The full rules and query API are in the
+[diagnostics guide](application-mutation-diagnostics.md#layout-overflow-diagnostics).
+
+Intentional overflow is quiet: scrolling regions and virtual lists,
+`clip=true` containers and ancestors, single-line `.Ellipsis`/`.Clip` text
+leaves, overlays, and transient motion. A 0.5-unit rounding excess is not
+reported. Findings are deduplicated by offending node and axis, cleared after a
+viewport resize, and re-reported only if the next settled layout still fails.
+
+The Export fixture ([`testui/overflow_fixture_test.odin`](../testui/overflow_fixture_test.odin))
+keeps an impossible explicit path minimum so the diagnostic is exercised even
+after the Row defaults make the ordinary long-path case fit. A real report:
+
+```text
+Alicorn: layout overflow (1)
+
+  alicorn.ui.root/export/destination-row/destination
+    constraining parent: alicorn.ui.root/export/destination-row
+    described at .../testui/overflow_fixture_test.odin:34:4 (text)
+    axis: horizontal; available 380.00, required 429.86 (overflow 49.86)
+    suggestion: reduce destination min_width to <= 310.14
+```
+
 ## Fill the space left over with grow
 
 A positive `grow` weight receives a share of **surplus main-axis space** after
