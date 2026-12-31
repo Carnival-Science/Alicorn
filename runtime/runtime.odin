@@ -204,6 +204,10 @@ GPU_Surface_Payload_View :: struct {
 	rectangles: []GPU_Surface_Filled_Rectangle,
 	// A described drawing is triangles in paint order, and nothing of the above.
 	drawing: []GPU_Surface_Drawing_Vertex,
+	// Of each of those, how far it is from there: shift.xy*shifted.x+shift.zw*shifted.y.
+	// Empty where nothing moves. It changes with the revision; shifted does not.
+	shifts: [][4]f32,
+	shifted: [2]f32,
 }
 
 Layout_Direction :: enum u8 { Row, Column }
@@ -2762,6 +2766,7 @@ Runtime :: struct {
 	gpu_surface_stroke_paths: map[Node_ID]GPU_Surface_Retained_Stroke_Path,
 	gpu_surface_drawings: map[Node_ID]^GPU_Surface_Drawing,
 	canvas_targets: map[Node_ID]^Canvas_Targets,
+	canvas_followers: map[Node_ID]Canvas_Follower,
 	canvas_hover: Canvas_Hover,
 	canvas_requests: [dynamic]Canvas_Request,
 	drawing_recorder: GPU_Surface_Drawing_Recorder,

@@ -530,6 +530,37 @@ if c := ui.canvas(ctx, "map", grow=1); c.open {
   what the pointer changes on a second canvas over it, from `ui.canvas_hovered(ctx)`.
   See [what it costs](research/issue-339-canvas-targets.md).
 
+<a id="canvas-parts"></a>**Parts** go from one place to another (experimental). Draw what
+belongs to one thing between a push and a pop, under your own number for it:
+
+```odin
+ui.canvas_part_push(&c, sound.id, sound.at)
+ui.circle(&c, sound.at, 5, color)
+ui.canvas_target(&c, sound.id, sound.at, 5, sound.name)
+ui.canvas_part_pop(&c)
+```
+
+- Always draw it where it belongs. When a later description has the part somewhere
+  else, Alicorn shows it going there from where it was seen. Nothing is described for
+  the frames between, and the drawing is uploaded once. A third place in the middle of
+  that goes on from where the part is, as fast as it is.
+- The pointer goes by what is seen: a press on a part on its way means that part.
+  The keyboard, assistive technology and the stale check go by where parts end.
+- A part that is new is at its place, and one that is no longer described is gone.
+  `moves=false` puts a part there without a way, as under a hand that pans or a wheel;
+  what it still had to go it keeps. Reduced Motion, `ui.motion_cut(ctx)` and another size
+  of the canvas put everything in its place at once.
+- `ui.canvas_part_between_push(&c, a, b)` lets a line, a gradient or a target line begin
+  with one part and end with another; 0 is the ground. Say where both are with
+  `ui.canvas_part` first. Such a canvas is built again for each frame of a
+  movement, so join a few things on a small canvas over the many, and call
+  `ui.canvas_parts_with(&c, below.node)` there. Its parts are then where the canvas below
+  shows them.
+- `ui.motion_with_part(ctx, node, canvas, part)` keeps an ordinary control, such as a
+  name, beside a part. `ui.canvas_part(..., with=mark)` starts a new name where its mark is.
+- Parts are moved, not scaled or faded. A clip pushed around one cuts it where it ends.
+  See the [#340 record](research/issue-340-canvas-motion.md).
+
 ### Ownership and lifetime by target
 
 `ui.run`'s signature is identical on native and `js_wasm32`; its lifetime is not.

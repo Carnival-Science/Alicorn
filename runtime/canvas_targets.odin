@@ -8,7 +8,7 @@ import "core:slice"
 // person can point at, choose and press. The application says where they are while
 // it draws, under its own numbers. Alicorn keeps them with the drawing, finds the
 // one that is meant, and says what was done to it. A target is no node: it costs
-// 64 bytes and its name.
+// 72 bytes and its name.
 //
 // The application keeps what is selected, moved or open. Alicorn keeps what the
 // pointer is over and what it holds, both by number, so that they stay with the
@@ -80,8 +80,9 @@ Drawing_Target :: struct {
 	clip: i32,
 	layer: i32,
 	name_first, name_count: i32,
+	parts: [2]i32, // as in a command
 }
-#assert(size_of(Drawing_Target) == 64)
+#assert(size_of(Drawing_Target) == 72)
 
 // Canvas_Target_Index finds targets by place. It is made when first asked for
 // after they or the size changed.
@@ -196,7 +197,7 @@ canvas_target_declare :: proc(
 	append(&r.target_names, name)
 	append(&r.targets, Drawing_Target{
 		id=id, a=first, b=second, shape=shape, pointer_only=b16(pointer_only), radius=radius, clip=clip, layer=layer,
-		name_first=i32(name_first), name_count=i32(len(name)),
+		name_first=i32(name_first), name_count=i32(len(name)), parts=drawing_open_parts(r),
 	})
 	return true
 }
@@ -384,7 +385,7 @@ canvas_target_find :: proc(kept: ^Canvas_Targets, id: Canvas_Target_ID) -> (inde
 @(private="file")
 canvas_length :: proc(v: [2]f32) -> f32 { return math.sqrt(v.x*v.x+v.y*v.y) }
 
-@(private="file")
+@(private)
 target_place :: proc(p: GPU_Surface_Drawing_Position, size: [2]f32) -> [2]f32 {
 	return {p.at.x*size.x+p.logical.x, p.at.y*size.y+p.logical.y}
 }
@@ -456,7 +457,19 @@ canvas_cells :: proc(x: ^Canvas_Target_Index, low, high: [2]f32) -> (from, to: [
 	return
 }
 
-// canvas_target_at is the target that a place on the canvas means.
+// target_shown is a target where the pointer sees it, on its way or not.
+@(private="file")
+target_shown :: proc(drawing: ^GPU_Surface_Drawing, target: Drawing_Target) -> Drawing_Target {
+	t := target
+	if drawing == nil || !drawing.motion.active { return t }
+	a, b := drawing_part_shift(drawing, t.parts[0]), drawing_part_shift(drawing, t.parts[1])
+	t.a.logical = {t.a.logical.x+a.x, t.a.logical.y+a.y}
+	t.b.logical = {t.b.logical.x+b.x, t.b.logical.y+b.y}
+	return t
+}
+
+// canvas_target_at is the target that a place on the canvas means. While parts are on
+// their way it is the one that is seen there.
 canvas_target_at :: proc(rt: ^Runtime, node: Node_ID, at: [2]f32) -> Canvas_Target_ID {
 	if rt == nil { return 0 }
 	kept, found := rt.canvas_targets[node]
@@ -464,12 +477,14 @@ canvas_target_at :: proc(rt: ^Runtime, node: Node_ID, at: [2]f32) -> Canvas_Targ
 	bounds := layout_node_finalized_geometry(rt, node).bounds
 	size := [2]f32{bounds.w, bounds.h}
 	if size.x <= 0 || size.y <= 0 { return 0 }
-	canvas_targets_index(kept, size)
+	drawing := rt.gpu_surface_drawings[node]
+	moving := drawing != nil && drawing.motion.active
+	if !moving { canvas_targets_index(kept, size) }
 	x := &kept.index
 	Best :: struct { index: int, distance, center: f32 }
 	best := Best{-1, kept.reach, 0}
-	consider :: proc(rt: ^Runtime, node: Node_ID, kept: ^Canvas_Targets, best: ^Best, i: int, at, size: [2]f32) {
-		t := kept.targets[i]
+	consider :: proc(rt: ^Runtime, node: Node_ID, drawing: ^GPU_Surface_Drawing, kept: ^Canvas_Targets, best: ^Best, i: int, at, size: [2]f32) {
+		t := target_shown(drawing, kept.targets[i])
 		low, high := canvas_target_extent(t, size)
 		distance, center: f32
 		switch t.shape {
@@ -494,12 +509,17 @@ canvas_target_at :: proc(rt: ^Runtime, node: Node_ID, at: [2]f32) -> Canvas_Targ
 		if t.clip != 0 && !canvas_target_clip_has(rt, node, t.clip, at, size) { return }
 		best^ = {i, distance, center}
 	}
-	for i in x.large { consider(rt, node, kept, &best, int(i), at, size) }
+	if moving {
+		// Their places are other ones in the next frame, so none are kept.
+		for i in 0..<len(kept.targets) { consider(rt, node, drawing, kept, &best, i, at, size) }
+		return 0 if best.index < 0 else kept.targets[best.index].id
+	}
+	for i in x.large { consider(rt, node, drawing, kept, &best, int(i), at, size) }
 	from, to := canvas_cells(x, at-kept.reach, at+kept.reach)
 	for row in from.y..=to.y {
 		for column in from.x..=to.x {
 			cell := row*x.columns+column
-			for i in x.members[x.first[cell]:x.first[cell+1]] { consider(rt, node, kept, &best, int(i), at, size) }
+			for i in x.members[x.first[cell]:x.first[cell+1]] { consider(rt, node, drawing, kept, &best, int(i), at, size) }
 		}
 	}
 	return 0 if best.index < 0 else kept.targets[best.index].id
@@ -516,7 +536,7 @@ canvas_target_clip_has :: proc(rt: ^Runtime, node: Node_ID, clip: i32, at, size:
 	return true
 }
 
-// canvas_target_info is where a target is on its canvas and what it is called. The
+// canvas_target_info is where a target is seen on its canvas and what it is called. The
 // name lasts until the next description.
 canvas_target_info :: proc(rt: ^Runtime, node: Node_ID, id: Canvas_Target_ID) -> (center: [2]f32, name: string, found: bool) {
 	if rt == nil { return }
@@ -524,7 +544,7 @@ canvas_target_info :: proc(rt: ^Runtime, node: Node_ID, id: Canvas_Target_ID) ->
 	i := canvas_target_find(kept, id) or_return
 	bounds := layout_node_finalized_geometry(rt, node).bounds
 	t := kept.targets[i]
-	return canvas_target_center(t, {bounds.w, bounds.h}), string(kept.names[t.name_first:][:t.name_count]), true
+	return canvas_target_center(target_shown(rt.gpu_surface_drawings[node], t), {bounds.w, bounds.h}), string(kept.names[t.name_first:][:t.name_count]), true
 }
 
 // canvas_hovered is the target the pointer is over, on whatever canvas.

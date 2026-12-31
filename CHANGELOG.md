@@ -68,6 +68,11 @@ A deliberate source break for applications. Read the
   `ui.canvas_target` make markers, clips or handles something to hover, press, drag and
   reach by arrow keys and screen reader, with one retained node for all of them. See
   [targets](docs/reference.md#canvas-targets).
+- **Experimental: parts of a canvas go to their new places.** Draw each under a number with
+  `ui.canvas_part_push`, and when it is described somewhere else it is shown on its way,
+  with no description and no upload for the frames between
+  ([#340](https://github.com/Carnival-Science/Alicorn/issues/340)). Lines can join two
+  parts and names can follow one. See [parts](docs/reference.md#canvas-parts).
 - **Experimental: gradients and glows on `ui.canvas`,** with `ui.canvas_gradient_push`
   and `ui.glow`, and a `shadow` on `ui.panel`. All give way to flat colors for increased
   contrast and reduced transparency.

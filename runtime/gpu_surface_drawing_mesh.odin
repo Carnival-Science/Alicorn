@@ -90,6 +90,8 @@ Drawing_Shade :: struct {
 @(private)
 drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, w, h: f32) {
 	clear(&drawing.vertices)
+	clear(&drawing.shifts)
+	shifts := drawing.motion.active && !drawing.linked
 	drawing.requested_vertices, drawing.dropped = 0, 0
 	if w <= 0 || h <= 0 { return }
 	scale := max(node.surface_dpi_scale, 0.01)
@@ -101,8 +103,15 @@ drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, 
 		points := drawing.points[point:][:drawing_point_count(c)]
 		peak += len(peaks)
 		point += len(points)
-		a, z := drawing_resolve(&b, c.a), drawing_resolve(&b, c.b)
+		a, z := drawing_resolve(&b, c.a, c.parts[0]), drawing_resolve(&b, c.b, c.parts[1])
 		b.clip = {{0, 0}, {math.ceil(b.size.x)+1, math.ceil(b.size.y)+1}}
+		// It may be in view now and not where it ends.
+		if shifts && c.parts[0] != 0 { b.clip = {b.clip[0]-1e6, b.clip[1]+1e6} }
+		defer if shifts {
+			s: [4]f32
+			if c.parts[0] != 0 { p := &drawing.parts[c.parts[0]-1]; s = {p.offset.x, p.offset.y, p.speed.x, p.speed.y} }
+			for len(drawing.shifts) < len(drawing.vertices) { append(&drawing.shifts, s) }
+		}
 		b.clipped = c.clip != 0
 		b.smooth = c.kind != .Rectangle && (c.kind != .Waveform || c.style != .Bars)
 		for i := int(c.clip); i != 0; i = drawing.clips[i-1].outer {
@@ -112,7 +121,7 @@ drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, 
 		b.shade_count = 0
 		for i := int(c.gradient); i != 0 && b.shade_count < DRAWING_SHADES_MAX; i = drawing.gradients[i-1].outer {
 			g := &drawing.gradients[i-1]
-			from, to := drawing_resolve(&b, g.a), drawing_resolve(&b, g.b)
+			from, to := drawing_resolve(&b, g.a, g.parts[0]), drawing_resolve(&b, g.b, g.parts[1])
 			way := to-from
 			length := way.x*way.x+way.y*way.y
 			// Without a direction it cannot shade. The canvas may just have no room yet.
@@ -134,7 +143,7 @@ drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, 
 			drawing_build_stroke(&b, size, true)
 		case .Polyline:
 			clear(&b.recorder.outline)
-			for p in points { append(&b.recorder.outline, drawing_resolve(&b, p)) }
+			for p in points { append(&b.recorder.outline, drawing_resolve(&b, p, c.parts[0])) }
 			drawing_build_stroke(&b, size, true)
 		}
 	}
@@ -142,8 +151,10 @@ drawing_build :: proc(rt: ^Runtime, node: ^Node, drawing: ^GPU_Surface_Drawing, 
 }
 
 @(private="file")
-drawing_resolve :: proc(b: ^Drawing_Builder, p: GPU_Surface_Drawing_Position) -> [2]f32 {
-	return {p.at.x*b.size.x+p.logical.x*b.scale, p.at.y*b.size.y+p.logical.y*b.scale}
+drawing_resolve :: proc(b: ^Drawing_Builder, p: GPU_Surface_Drawing_Position, part: i32 = 0) -> [2]f32 {
+	at := [2]f32{p.at.x*b.size.x+p.logical.x*b.scale, p.at.y*b.size.y+p.logical.y*b.scale}
+	if b.drawing.linked { at += drawing_part_shift(b.drawing, part)*b.scale }
+	return at
 }
 
 @(private="file")

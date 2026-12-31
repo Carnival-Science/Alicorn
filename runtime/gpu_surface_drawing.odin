@@ -39,9 +39,10 @@ GPU_Surface_Drawing_Command :: struct {
 	color:       Color,
 	style:       GPU_Surface_Waveform_Style,
 	gradient:    i32, // as clip, into the drawing's gradients
+	parts:       [2]i32, // that a and b belong to: 1-based indices, or 0
 }
 
-#assert(size_of(GPU_Surface_Drawing_Command) == 80)
+#assert(size_of(GPU_Surface_Drawing_Command) == 88)
 
 // A clip cuts what its outer clip already cut. Insets make the intersection
 // depend on the size, so it is taken after layout.
@@ -61,6 +62,7 @@ GPU_Surface_Drawing_Gradient :: struct {
 	a, b:  GPU_Surface_Drawing_Position,
 	count: int,
 	stops: [GPU_SURFACE_DRAWING_GRADIENT_STOPS]Color,
+	parts: [2]i32,
 }
 
 // GPU_Surface_Drawing is what one canvas retains: what was described, and the
@@ -77,6 +79,15 @@ GPU_Surface_Drawing :: struct {
 	// What the budget left out, or zero dropped primitives.
 	requested_vertices, dropped, first_dropped: int,
 	resolved:      bool,
+	// See canvas_motion.odin.
+	parts:         [dynamic]Drawing_Part,
+	part_index:    map[Canvas_Part_ID]i32,
+	motion:        Drawing_Motion,
+	// Of each vertex, the offset and speed of its part. Empty where none is on its way.
+	shifts:        [dynamic][4]f32,
+	// Something spans two parts, so its shape changes as they move. Such a drawing is
+	// built anew for each frame of that. It should be a small one over the others.
+	linked:        bool,
 }
 
 @(private)
@@ -87,6 +98,9 @@ GPU_Surface_Pending_Drawing :: struct {
 	first_gradient, gradient_count: int,
 	first_peak, peak_count: int,
 	first_point, point_count: int,
+	first_part, part_count: int,
+	parts_with: Node_ID,
+	cut: bool,
 	// Every waveform so far has the peaks this canvas retains, so none was copied.
 	peaks_retained: bool,
 	targets: Canvas_Pending_Targets,
@@ -108,6 +122,9 @@ GPU_Surface_Drawing_Recorder :: struct {
 	// Indices as in a command. A level that does not shade repeats the one around it.
 	open_gradients: [dynamic]int,
 	transforms: [dynamic]GPU_Surface_Drawing_Transform,
+	parts:      [dynamic]Drawing_Part,
+	part_index: map[Canvas_Part_ID]i32, // of the open canvas
+	open_parts: [dynamic][2]i32,
 	// Scratch for building strokes and waveforms, in physical pixels.
 	outline, path: [dynamic][2]f32,
 	targets: [dynamic]Drawing_Target,
@@ -119,7 +136,11 @@ gpu_surface_drawing_init :: proc(rt: ^Runtime) {
 	rt.gpu_surface_drawings = make(map[Node_ID]^GPU_Surface_Drawing, allocator=rt.persistent_allocator)
 	rt.canvas_targets = make(map[Node_ID]^Canvas_Targets, allocator=rt.persistent_allocator)
 	rt.canvas_requests = make([dynamic]Canvas_Request, 0, allocator=rt.persistent_allocator)
+	rt.canvas_followers = make(map[Node_ID]Canvas_Follower, allocator=rt.persistent_allocator)
 	r := &rt.drawing_recorder
+	r.parts = make([dynamic]Drawing_Part, 0, allocator=rt.persistent_allocator)
+	r.part_index = make(map[Canvas_Part_ID]i32, allocator=rt.persistent_allocator)
+	r.open_parts = make([dynamic][2]i32, 0, allocator=rt.persistent_allocator)
 	r.targets = make([dynamic]Drawing_Target, 0, allocator=rt.persistent_allocator)
 	r.target_names = make([dynamic]u8, 0, allocator=rt.persistent_allocator)
 	r.pending = make([dynamic]GPU_Surface_Pending_Drawing, 0, allocator=rt.persistent_allocator)
@@ -143,6 +164,9 @@ drawing_free :: proc(rt: ^Runtime, drawing: ^GPU_Surface_Drawing) {
 	delete(drawing.peaks)
 	delete(drawing.points)
 	delete(drawing.vertices)
+	delete(drawing.parts)
+	delete(drawing.part_index)
+	delete(drawing.shifts)
 	free(drawing, rt.persistent_allocator)
 }
 
@@ -151,7 +175,11 @@ gpu_surface_drawing_shutdown :: proc(rt: ^Runtime) {
 	for _, drawing in rt.gpu_surface_drawings { drawing_free(rt, drawing) }
 	delete(rt.gpu_surface_drawings)
 	canvas_targets_shutdown(rt)
+	delete(rt.canvas_followers)
 	r := &rt.drawing_recorder
+	delete(r.parts)
+	delete(r.part_index)
+	delete(r.open_parts)
 	delete(r.targets)
 	delete(r.target_names)
 	delete(r.pending)
@@ -193,6 +221,9 @@ gpu_surface_drawing_recorder_reset :: proc(rt: ^Runtime) {
 	clear(&r.gradients)
 	clear(&r.open_gradients)
 	clear(&r.transforms)
+	clear(&r.parts)
+	clear(&r.open_parts)
+	if len(r.part_index) > 0 { clear(&r.part_index) }
 }
 
 // gpu_surface_drawing declares a canvas. Draw between _begin and _end in the same
@@ -216,7 +247,7 @@ gpu_surface_drawing_begin :: proc(ui: ^UI, node: Node_ID) -> bool {
 		return false
 	}
 	r.open = true
-	append(&r.pending, GPU_Surface_Pending_Drawing{node=node, first_command=len(r.commands), first_clip=len(r.clips), first_gradient=len(r.gradients), first_peak=len(r.peaks), first_point=len(r.points), peaks_retained=true, targets={first=len(r.targets), first_name=len(r.target_names)}})
+	append(&r.pending, GPU_Surface_Pending_Drawing{node=node, first_command=len(r.commands), first_clip=len(r.clips), first_gradient=len(r.gradients), first_peak=len(r.peaks), first_point=len(r.points), first_part=len(r.parts), peaks_retained=true, targets={first=len(r.targets), first_name=len(r.target_names)}})
 	append(&r.transforms, GPU_Surface_Drawing_Transform{scale={at={1, 1}}})
 	return true
 }
@@ -224,15 +255,18 @@ gpu_surface_drawing_begin :: proc(ui: ^UI, node: Node_ID) -> bool {
 gpu_surface_drawing_end :: proc(ui: ^UI) {
 	r, ok := drawing_recorder(ui)
 	if !ok { return }
-	if len(r.open_clips) != 0 || len(r.open_gradients) != 0 || len(r.transforms) != 1 {
-		append_diagnostic(ui.runtime, "a canvas ended with an open clip, gradient or transform.\nSuggestion: match every push with a pop in the same canvas block.")
+	if len(r.open_clips) != 0 || len(r.open_gradients) != 0 || len(r.open_parts) != 0 || len(r.transforms) != 1 {
+		append_diagnostic(ui.runtime, "a canvas ended with an open clip, gradient, part or transform.\nSuggestion: match every push with a pop in the same canvas block.")
 	}
 	last := &r.pending[len(r.pending)-1]
 	last.command_count = len(r.commands)-last.first_command
 	last.clip_count = len(r.clips)-last.first_clip
 	last.gradient_count = len(r.gradients)-last.first_gradient
 	last.point_count = len(r.points)-last.first_point
+	last.part_count = len(r.parts)-last.first_part
 	canvas_targets_described(ui, last)
+	clear(&r.open_parts)
+	if len(r.part_index) > 0 { clear(&r.part_index) }
 	clear(&r.open_clips)
 	clear(&r.open_gradients)
 	clear(&r.transforms)
@@ -252,6 +286,11 @@ drawing_place :: proc(r: ^GPU_Surface_Drawing_Recorder, p: GPU_Surface_Point) ->
 		at={t.offset.at.x+t.scale.at.x*p.x, t.offset.at.y+t.scale.at.y*p.y},
 		logical={t.offset.logical.x+t.scale.logical.x*p.x, t.offset.logical.y+t.scale.logical.y*p.y},
 	}
+}
+
+@(private)
+drawing_open_parts :: proc(r: ^GPU_Surface_Drawing_Recorder) -> [2]i32 {
+	return r.open_parts[len(r.open_parts)-1] if len(r.open_parts) > 0 else {}
 }
 
 @(private)
@@ -290,7 +329,7 @@ gpu_surface_drawing_gradient_push :: proc(ui: ^UI, from, to: GPU_Surface_Point, 
 	if !ok { return }
 	level := 0
 	if len(r.open_gradients) > 0 { level = r.open_gradients[len(r.open_gradients)-1] }
-	g := GPU_Surface_Drawing_Gradient{a=drawing_place(r, from), b=drawing_place(r, to), outer=level, count=len(stops)}
+	g := GPU_Surface_Drawing_Gradient{a=drawing_place(r, from), b=drawing_place(r, to), outer=level, count=len(stops), parts=drawing_open_parts(r)}
 	valid := len(stops) >= 2 && len(stops) <= GPU_SURFACE_DRAWING_GRADIENT_STOPS && drawing_position_valid(g.a) && drawing_position_valid(g.b)
 	see_through := false
 	if valid {
@@ -358,6 +397,7 @@ gpu_surface_drawing_transform_pop :: proc(ui: ^UI) {
 @(private="file")
 drawing_record :: proc(ui: ^UI, r: ^GPU_Surface_Drawing_Recorder, command: GPU_Surface_Drawing_Command) -> bool {
 	c := command
+	c.parts = drawing_open_parts(r)
 	if len(r.open_clips) > 0 { c.clip = i32(r.open_clips[len(r.open_clips)-1]) }
 	if len(r.open_gradients) > 0 { c.gradient = i32(r.open_gradients[len(r.open_gradients)-1]) }
 	if !drawing_position_valid(c.a) || !drawing_position_valid(c.b) || !gpu_surface_geometry_scalar_valid(c.size) ||
@@ -482,6 +522,7 @@ gpu_surface_drawings_commit :: proc(rt: ^Runtime) {
 		clips := r.clips[entry.first_clip:][:entry.clip_count]
 		gradients := r.gradients[entry.first_gradient:][:entry.gradient_count]
 		points := r.points[entry.first_point:][:entry.point_count]
+		parts := r.parts[entry.first_part:][:entry.part_count]
 		drawing, exists := rt.gpu_surface_drawings[entry.node]
 		peaks: [][2]i16
 		if !entry.peaks_retained {
@@ -491,7 +532,8 @@ gpu_surface_drawings_commit :: proc(rt: ^Runtime) {
 			if !exists || entry.peak_count > len(drawing.peaks) { continue }
 			peaks = drawing.peaks[:entry.peak_count]
 		}
-		if exists && drawing_equal(drawing.commands[:], commands) && slice.equal(drawing.clips[:], clips) && slice.equal(drawing.gradients[:], gradients) && slice.equal(drawing.points[:], points) &&
+		same_parts := exists && drawing_parts_equal(drawing.parts[:], parts) && !canvas_moving(rt, entry.parts_with)
+		if same_parts && drawing_equal(drawing.commands[:], commands) && slice.equal(drawing.clips[:], clips) && slice.equal(drawing.gradients[:], gradients) && slice.equal(drawing.points[:], points) &&
 		   len(drawing.peaks) == len(peaks) && (entry.peaks_retained || slice.equal(drawing.peaks[:], peaks)) { continue }
 		if exists && rt.stale_probe != nil { drawing_note_stale(rt, node, drawing, commands, clips, gradients, peaks, points) }
 		if !exists {
@@ -502,8 +544,15 @@ gpu_surface_drawings_commit :: proc(rt: ^Runtime) {
 			drawing.peaks = make([dynamic][2]i16, 0, len(peaks), allocator=rt.persistent_allocator)
 			drawing.points = make([dynamic]GPU_Surface_Drawing_Position, 0, len(points), allocator=rt.persistent_allocator)
 			drawing.vertices = make([dynamic]GPU_Surface_Drawing_Vertex, 0, allocator=rt.persistent_allocator)
+			drawing.parts = make([dynamic]Drawing_Part, 0, len(parts), allocator=rt.persistent_allocator)
+			drawing.part_index = make(map[Canvas_Part_ID]i32, allocator=rt.persistent_allocator)
+			drawing.shifts = make([dynamic][4]f32, 0, allocator=rt.persistent_allocator)
 			rt.gpu_surface_drawings[entry.node] = drawing
 		}
+		if !same_parts { drawing_parts_commit(rt, node, drawing, parts, entry) }
+		drawing.linked = false
+		for c in commands { if c.parts[0] != c.parts[1] { drawing.linked = true; break } }
+		for g in gradients { if g.parts[0] != g.parts[1] { drawing.linked = true; break } }
 		clear(&drawing.commands)
 		append(&drawing.commands, ..commands)
 		clear(&drawing.clips)
@@ -644,6 +693,8 @@ gpu_surface_drawings_resolve :: proc(rt: ^Runtime, described: bool) {
 		}
 		revision, ok := gpu_surface_next_payload_revision(node.surface_payload_revision)
 		if !ok { continue }
+		// Somewhere else in a canvas of another size is not a way that was gone.
+		if drawing.width != 0 && (drawing.width != w || drawing.height != h) { drawing.motion = {} }
 		drawing_build(rt, node, drawing, w, h)
 		drawing.width, drawing.height, drawing.scale, drawing.resolved = w, h, node.surface_dpi_scale, true
 		gpu_surface_note_payload_commit(rt, id, revision, "described drawing changed", true)

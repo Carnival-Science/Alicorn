@@ -97,6 +97,7 @@ gpu_surface_payload_resolve :: proc(rt: ^Runtime, handle: Geometry_Handle) -> (p
 	payload.point_markers = gpu_surface_point_markers_resolve(rt, handle.resource)
 	if drawing, drawn := rt.gpu_surface_drawings[handle.resource]; drawn {
 		payload.drawing = drawing.vertices[:]
+		payload.shifts, payload.shifted = drawing.shifts[:], drawing.motion.now
 	}
 	return payload, true
 }

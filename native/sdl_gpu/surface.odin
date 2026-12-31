@@ -339,6 +339,7 @@ native_surface_rebuild_mesh :: proc(renderer: ^Native_Surface_Renderer, command:
 	h: u64 = 1469598103934665603
 	h = native_surface_mix(h, geometry.geometry.generation)
 	h = native_surface_mix(h, u64(payload.revision))
+	h = native_surface_mix(h, u64(transmute(u32)payload.shifted.x)<<32 | u64(transmute(u32)payload.shifted.y))
 	h = native_surface_mix(h, u64(len(payload.samples)))
 	h = native_surface_mix(h, u64(len(payload.rectangles)))
 	h = native_surface_mix(h, u64(len(payload.segments)))

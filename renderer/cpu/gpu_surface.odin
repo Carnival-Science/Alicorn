@@ -325,9 +325,11 @@ GPU_Surface_Append_Payload :: proc(
 	if len(payload.drawing) > 0 {
 		x, y := GPU_Surface_Drawing_Origin(bounds.x, scale_x), GPU_Surface_Drawing_Origin(bounds.y, scale_y)
 		reserve(vertices, len(vertices)+len(payload.drawing))
-		for v in payload.drawing {
+		for v, i in payload.drawing {
+			at := v.position
+			if len(payload.shifts) > 0 { s := payload.shifts[i]; at += s.xy*payload.shifted.x+s.zw*payload.shifted.y }
 			color := [4]f32{v.color.r, v.color.g, v.color.b, v.color.a*command.opacity}
-			append(vertices, Vertex{{x+v.position.x*scale_x, y+v.position.y*scale_y, 0}, color, v.uv})
+			append(vertices, Vertex{{x+at.x*scale_x, y+at.y*scale_y, 0}, color, v.uv})
 		}
 		return true
 	}

@@ -14,6 +14,7 @@ Canvas :: struct {
 }
 
 Canvas_Point :: alicorn.GPU_Surface_Point
+Canvas_Part_ID :: alicorn.Canvas_Part_ID
 
 canvas_clip_push :: proc(c: ^Canvas, bounds: Rect) {
 	if c != nil && c.open { alicorn.gpu_surface_drawing_clip_push(c.ctx, bounds) }
@@ -122,6 +123,53 @@ canvas_gradient_push :: proc(c: ^Canvas, from, to: Canvas_Point, stops: []Color)
 
 canvas_gradient_pop :: proc(c: ^Canvas) {
 	if c != nil && c.open { alicorn.gpu_surface_drawing_gradient_pop(c.ctx) }
+}
+
+// A part of a canvas is something with a place of its own, such as the mark of one
+// sound (experimental, #340). Draw it where it belongs. When a later description has it
+// somewhere else, Alicorn shows it going there from where it was seen, without
+// describing or uploading the drawing again. id is your own number for it, and stays the
+// same in whatever order. at is its place, in the coordinates that drawing uses. What is
+// drawn until canvas_part_pop goes with it, and so do targets.
+//
+// Give moves=false while it is at another place because a hand put it there, as when
+// panning: what it still had to go it keeps, and nothing is added.
+//
+// A part that was not there before is at its place, and one that is no longer described
+// is gone. With reduced motion, a motion_cut, or in a canvas of another size, all of it
+// is at its place at once.
+canvas_part_push :: proc(c: ^Canvas, id: Canvas_Part_ID, at: Canvas_Point, moves := true) {
+	if c != nil && c.open { alicorn.canvas_part_push(c.ctx, id, at, moves) }
+}
+
+canvas_part_pop :: proc(c: ^Canvas) { if c != nil && c.open { alicorn.canvas_part_pop(c.ctx) } }
+
+// canvas_part says where a part is without drawing any of it yet. One that is new starts
+// as far from its place as the part `with`, such as the name of a mark on its way.
+canvas_part :: proc(c: ^Canvas, id: Canvas_Part_ID, at: Canvas_Point, moves := true, with := Canvas_Part_ID(0)) -> bool {
+	return c != nil && c.open && alicorn.canvas_part_declare(c.ctx, id, at, moves, with)
+}
+
+// canvas_part_between_push is for what joins two parts: until canvas_part_pop a line,
+// a gradient and a target line begin with one and end with the other. 0 is the ground.
+// Such a canvas is built anew while parts move, so put a few joined things on a
+// canvas over the many.
+canvas_part_between_push :: proc(c: ^Canvas, from, to: Canvas_Part_ID) {
+	if c != nil && c.open { alicorn.canvas_part_between_push(c.ctx, from, to) }
+}
+
+// canvas_parts_with has the parts of this canvas go where another one, described
+// before it and as large, shows them. A ring that is put about a moving mark is then
+// about it from the start.
+canvas_parts_with :: proc(c: ^Canvas, other: Node_ID) {
+	if c != nil && c.open { alicorn.canvas_parts_with(c.ctx, other) }
+}
+
+// motion_with_part keeps a node, such as a name, by a part of a canvas while that is on
+// its way. Give the node its place by where the part ends. Declare it each time the node
+// is described.
+motion_with_part :: proc(ctx: ^UI, node, canvas: Node_ID, part: Canvas_Part_ID) -> bool {
+	return ctx != nil && alicorn.canvas_part_follow_declare(ctx.runtime, node, canvas, part)
 }
 
 line :: proc(c: ^Canvas, start, end: Canvas_Point, color: Color, thickness: f32 = 1) {

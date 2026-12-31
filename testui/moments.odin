@@ -149,6 +149,7 @@ moment_of :: proc(rt: ^alicorn.Runtime) -> (m: Moment) {
 			if owner.translation_active || owner.opacity_active || owner.surface_color_active || moment_style_active(owner) { append(&m.moving, id) }
 		}
 		if _, _, active, found := alicorn.motion_follow_state(rt, id); found && active { append(&m.moving, id) }
+		if alicorn.canvas_moving(rt, id) || rt.canvas_followers[id].active { append(&m.moving, id) }
 	}
 	if rt.motion_travel != nil { for travel in rt.motion_travel.travels { append(&m.moving, travel.node) } }
 	return

@@ -187,7 +187,10 @@ backdrop_effect_hash_command :: proc(hash: u64, draw: alicorn.Paint_Command, rt:
 		if rt != nil {
 			payload_view, valid := alicorn.gpu_surface_payload_resolve(rt, payload.geometry)
 			result = alicorn.hash_mix(result, u64(valid))
-			if valid { result = alicorn.hash_mix(result, u64(payload_view.revision)) }
+			if valid {
+				result = alicorn.hash_mix(result, u64(payload_view.revision))
+				result = alicorn.hash_mix(result, u64(transmute(u32)payload_view.shifted.x)<<32 | u64(transmute(u32)payload_view.shifted.y))
+			}
 		}
 	}
 	return result

@@ -1161,6 +1161,7 @@ retire_subtree :: proc(rt: ^Runtime, id: Node_ID, desired: map[Node_ID]bool) {
 	motion_retire_owner(rt, id)
 	motion_continuity_retire_node(rt, id)
 	motion_follow_retire_node(rt, id)
+	if len(rt.canvas_followers) > 0 { delete_key(&rt.canvas_followers, id) }
 	motion_presence_retire_node(rt, id)
 	restore_release_node(rt, id)
 	if rt.semantic_focus.owner == id {
@@ -1648,6 +1649,7 @@ reconcile :: proc(rt: ^Runtime) {
 	// intents, which may then retarget from the displaced presentation.
 	motion_continuity_sync(rt, commit=true)
 	motion_travel_sync(rt) // reads the cuts that presence clears
+	gpu_surface_drawings_note_cuts(rt) // likewise
 	motion_presence_sync(rt)
 	// Declarative motion is applied only after the complete current subtree has
 	// been reconciled, so Reveal can enforce its decorative-only contract and
@@ -1656,6 +1658,7 @@ reconcile :: proc(rt: ^Runtime) {
 	motion_follow_sync(rt, commit=true)
 	gpu_surface_drawings_commit(rt)
 	gpu_surface_drawings_resolve(rt, described=true)
+	canvas_followers_sync(rt, commit=true)
 	update_paint(rt)
 	clear(&rt.scroll_visibility_requests)
 	rt.frame_open = false
@@ -1708,6 +1711,7 @@ end_presentation_frame :: proc(ui: ^UI) {
 	semantic_commit(rt)
 	perf_add_mark(rt, .Semantic_Sync, semantic_mark)
 	gpu_surface_drawings_resolve(rt, described=false)
+	canvas_followers_sync(rt, commit=false)
 	update_paint(rt)
 	rt.frame_open = false
 	rt.invalidated = rt.virtual_viewport_changed || rt.geometry_surface_bounds_changed
