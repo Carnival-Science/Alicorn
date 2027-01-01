@@ -235,6 +235,85 @@ layout_main_style_bounds :: proc(rt: ^Runtime, node: ^Node, direction: Layout_Di
 	return
 }
 
+// layout_child_implicit_flex reports whether an unsized flow container in a
+// Row shares the remaining width by default. Explicit widths and fit-content
+// opt out, as do explicit grow/compress weights. Ordinary leaf controls are
+// not flow boxes and stay content-sized (see layout_child_implicit_text_shrink).
+layout_child_implicit_flex :: proc(rt: ^Runtime, child: ^Node, direction: Layout_Direction) -> bool {
+	if rt == nil || child == nil || direction != .Row || child.adaptive_owner { return false }
+	if child.kind != .Container || !layout_node_is_flow_box(child) { return false }
+	if child.style.width != -1 { return false }
+	if layout_grow_weight_is_finite_positive(child.style.grow) || child.style.compress_weight > 0 { return false }
+	// Inside an explicit content-width boundary an unsized container is
+	// content-sized by that boundary, not flexible.
+	if layout_node_uses_content_width(rt, child) { return false }
+	return true
+}
+
+// A Row negotiates a text leaf's width against a rigid companion (such as a
+// trailing action) so that companion stays reachable. Flexible companions
+// already absorb the surplus, and a lone label keeps content-sized behavior.
+layout_row_has_rigid_companion :: proc(rt: ^Runtime, child: ^Node) -> bool {
+	if rt == nil || child == nil || child.parent == 0 { return false }
+	parent, ok := rt.nodes[child.parent]
+	if !ok || parent == nil || parent.style.direction != .Row { return false }
+	// A field in the same Row owns the flexible space; its decorative label
+	// and other text siblings stay content-sized.
+	if child.kind == .Text {
+		for sibling_id in parent.children {
+			if sibling_id == child.id { continue }
+			sibling, found := rt.nodes[sibling_id]
+			if !found || sibling == nil || !sibling.active || sibling.kind != .Text_Field { continue }
+			if sibling.style.width == -1 && sibling.style.min_width == 0 && sibling.style.max_width < 0 {
+				return false
+			}
+		}
+	}
+	for sibling_id in parent.children {
+		if sibling_id == child.id { continue }
+		sibling, found := rt.nodes[sibling_id]
+		if !found || sibling == nil || !sibling.active { continue }
+		if positioned_placement_is_valid(sibling.placement) { continue }
+		if layout_grow_weight_is_finite_positive(sibling.style.grow) ||
+			layout_child_implicit_flex(rt, sibling, .Row) { continue }
+		return true
+	}
+	return false
+}
+
+// Ordinary text leaves in a Row keep their natural width while it fits, and
+// give up width toward min_width when a companion sibling would otherwise be
+// pushed out. Buttons, checkboxes and other controls stay content-sized and
+// rigid so actions remain readable. Explicit bounds or weights opt out.
+layout_child_implicit_text_shrink :: proc(rt: ^Runtime, child: ^Node, direction: Layout_Direction) -> bool {
+	if rt == nil || child == nil || direction != .Row { return false }
+	if child.kind != .Text && child.kind != .Text_Field { return false }
+	if !node_has_text_product(child.kind, child.button_presentation) { return false }
+	if child.style.width != -1 || child.style.min_width != 0 || child.style.max_width >= 0 { return false }
+	if layout_grow_weight_is_finite_positive(child.style.grow) || child.style.compress_weight > 0 { return false }
+	if child.parent != 0 {
+		if parent, ok := rt.nodes[child.parent]; ok && parent != nil {
+			if parent.scroll_content_width_auto || layout_node_uses_content_width(rt, parent) { return false }
+		}
+	}
+	if !layout_row_has_rigid_companion(rt, child) { return false }
+	return true
+}
+
+layout_child_effective_grow :: proc(rt: ^Runtime, child: ^Node, direction: Layout_Direction) -> f32 {
+	if child == nil { return 0 }
+	if layout_grow_weight_is_finite_positive(child.style.grow) { return child.style.grow }
+	if layout_child_implicit_flex(rt, child, direction) { return 1 }
+	return 0
+}
+
+layout_child_effective_compress_weight :: proc(rt: ^Runtime, child: ^Node, direction: Layout_Direction) -> u32 {
+	if child == nil { return 0 }
+	if child.style.compress_weight > 0 { return u32(child.style.compress_weight) }
+	if layout_child_implicit_text_shrink(rt, child, direction) { return 1 }
+	return 0
+}
+
 layout_main_measured_units :: proc(rt: ^Runtime, node: ^Node, direction: Layout_Direction) -> Layout_Unit {
 	// Allocation consumes the retained measure product when available. This
 	// fallback reads existing natural-size policy only; it never shapes text.
@@ -283,23 +362,22 @@ resolve_main_sizes :: proc(
 	for id, index in children {
 		child := rt.nodes[id]
 		grow := child.style.grow
-		if layout_grow_weight_is_finite_positive(grow) {
-			if grow > maximum_grow { maximum_grow = grow }
-		} else if grow < 0 || math.is_nan(grow) || math.is_inf(grow) {
+		if !layout_grow_weight_is_finite_positive(grow) && (grow < 0 || math.is_nan(grow) || math.is_inf(grow)) {
 			layout_trace_allocator_input_error(rt, child, "expand weight must be finite and nonnegative")
 		}
+		effective := layout_child_effective_grow(rt, child, direction)
+		if effective > maximum_grow { maximum_grow = effective }
 	}
 
 	for id, index in children {
 		child := rt.nodes[id]
-		grow := child.style.grow
-		if !layout_grow_weight_is_finite_positive(grow) { grow = 0 }
+		grow := layout_child_effective_grow(rt, child, direction)
 		minimum, maximum, max_unbounded := layout_main_style_bounds(rt, child, direction)
 		ideal := layout_main_measured_units(rt, child, direction)
 		if ideal < minimum { ideal = minimum }
 		if !max_unbounded && ideal > maximum { ideal = maximum }
 		expand_weight := layout_grow_weight_units(grow, maximum_grow)
-		compress_weight := u32(child.style.compress_weight)
+		compress_weight := layout_child_effective_compress_weight(rt, child, direction)
 		// Compatibility: ordinary grow starts at the hard minimum exactly as
 		// before. Supplying a compression weight opts into a measured ideal so
 		// the allocator can shrink toward the minimum under a deficit.
@@ -1064,7 +1142,7 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 		// content-height pass above already measured it within the Column.
 		if layout_node_is_flow_box(child) && child.style.width < 0 && layout_node_uses_content_width(rt, child) &&
 			!(parent.style.direction == .Column && layout_node_uses_content_height(rt, child)) &&
-			!(parent.style.direction == .Row && layout_grow_weight_is_finite_positive(child.style.grow)) {
+			!(parent.style.direction == .Row && layout_child_effective_grow(rt, child, parent.style.direction) > 0) {
 			constraints := layout_authored_child_constraints(rt, child)
 			if parent.style.direction == .Column {
 				constraints.width = layout_axis_constraint_normalize(maxf(child.style.min_width, 0), minf(cross_size, child.style.max_width) if child.style.max_width >= 0 else cross_size)
@@ -1075,9 +1153,9 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 		// distributes space below. Avoid shaping it with an invented width. One
 		// that may also shrink is allocated from its natural width, so it is
 		// measured; its retained run may be cut to the last allocation.
-		compressible := parent.style.direction == .Row && child.style.compress_weight > 0
+		compressible := parent.style.direction == .Row && layout_child_effective_compress_weight(rt, child, parent.style.direction) > 0
 		if node_has_text_product(child.kind, child.button_presentation) &&
-			(compressible || !(parent.style.direction == .Row && layout_grow_weight_is_finite_positive(child.style.grow))) {
+			(compressible || !(parent.style.direction == .Row && layout_child_effective_grow(rt, child, parent.style.direction) > 0)) {
 			_ = layout_measure_node(rt, child, layout_text_measure_constraints(rt, parent, child, cross_size), force_unbounded_text_shape=compressible)
 		}
 	}
@@ -1097,8 +1175,21 @@ layout_children :: proc(rt: ^Runtime, parent_id: Node_ID) {
 			constraints := layout_content_child_constraints(rt, parent, child, parent_constraints, assigned_width=main)
 			_ = layout_measure_node(rt, child, constraints)
 		}
-		if (layout_grow_weight_is_finite_positive(child.style.grow) || child.style.compress_weight > 0) && node_has_text_product(child.kind, child.button_presentation) {
-			_ = layout_measure_node(rt, child, layout_grow_measure_constraints(rt, parent, child, main, cross_size))
+		if (layout_child_effective_grow(rt, child, parent.style.direction) > 0 ||
+			layout_child_effective_compress_weight(rt, child, parent.style.direction) > 0) &&
+			node_has_text_product(child.kind, child.button_presentation) {
+			remeasure := true
+			// An implicit shrinking text leaf that kept its natural width needs
+			// no second shape pass; only an actual deficit reflows it.
+			if child.style.compress_weight == 0 && layout_child_implicit_text_shrink(rt, child, parent.style.direction) {
+				if state, ok := rt.measure_states[child.id]; ok && state.cache_key.valid &&
+					layout_unit_extent(main) >= state.result.size.width {
+					remeasure = false
+				}
+			}
+			if remeasure {
+				_ = layout_measure_node(rt, child, layout_grow_measure_constraints(rt, parent, child, main, cross_size))
+			}
 		}
 	}
 

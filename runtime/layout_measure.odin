@@ -525,9 +525,9 @@ layout_measure_content_height :: proc(rt: ^Runtime, node: ^Node, constraints: La
 			// nested content Rows repeatedly measure the same subtree at every
 			// ancestor before and after width allocation.
 			row_width_is_definite := !content_constraints.width.unbounded_max || node.style.width >= 0
-			uncompressed_grow := layout_grow_weight_is_finite_positive(child.style.grow) && child.style.compress_weight <= 0
+			uncompressed_grow := layout_child_effective_grow(rt, child, .Row) > 0 && layout_child_effective_compress_weight(rt, child, .Row) <= 0
 			if !node.scroll_content_width_auto && row_width_is_definite && uncompressed_grow { continue }
-			_ = layout_measure_node(rt, child, layout_authored_child_constraints(rt, child), force_unbounded_text_shape=child.style.compress_weight > 0)
+			_ = layout_measure_node(rt, child, layout_authored_child_constraints(rt, child), force_unbounded_text_shape=layout_child_effective_compress_weight(rt, child, .Row) > 0)
 		}
 		realized_children = len(children)
 		max_child_height: Layout_Unit = 0
@@ -1063,7 +1063,8 @@ layout_measure_retained_replay_constraints :: proc(rt: ^Runtime, node: ^Node, re
 		replay.width = layout_axis_constraint_normalize(node.style.min_width, node.style.max_width)
 		return replay
 	}
-	if layout_grow_weight_is_finite_positive(node.style.grow) && node.style.compress_weight == 0 { return retained }
+	if layout_child_effective_grow(rt, node, parent.style.direction) > 0 &&
+		layout_child_effective_compress_weight(rt, node, parent.style.direction) == 0 { return retained }
 	if parent.style.direction != .Row { return retained }
 	replay.width = layout_axis_constraint_normalize(0, -1)
 	return replay
@@ -1129,7 +1130,8 @@ layout_measure_retained_dirty_nodes :: proc(rt: ^Runtime) {
 		// The Row shares its width from every compressible leaf's natural width.
 		// A new natural width that equals the old allocated one still moves the
 		// siblings, so size equality proves nothing here.
-		if node.style.compress_weight > 0 && node_has_text_product(node.kind, node.button_presentation) {
+		if node_has_text_product(node.kind, node.button_presentation) &&
+			(node.style.compress_weight > 0 || layout_child_implicit_text_shrink(rt, node, .Row)) {
 			if parent, ok := rt.nodes[node.parent]; ok && parent != nil && parent.style.direction == .Row { changed_axes += {.Width} }
 		}
 		if changed_axes == {} {

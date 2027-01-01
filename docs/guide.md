@@ -222,7 +222,29 @@ control size; and a `ui.box` defaults to 24 by 24 logical units. Pass `grow=1`
 when a row, column, or panel should take a share of its parent's remaining
 main-axis space. Explicit box width or height overrides its square `size`;
 explicit row or column dimensions and `grow` are passed to the existing layout
-rules. The lower-level `Layout_Style` contract is unchanged.
+rules.
+
+A Row allocates its inner width in one order: padding and gaps are reserved
+first; explicitly sized children and rigid content-sized leaves such as
+buttons keep their size; then unsized flow containers (`ui.column`, `ui.row`
+or `ui.panel` with `width=-1`) share the remaining width equally, regardless
+of their content. An explicit `grow` weight replaces the default weight of 1
+for that child (`grow=2` beside an unsized column takes two shares to one).
+`min_width` and `max_width` clamp each share and leftover capacity flows to
+the other flexible siblings; hard minima are preserved and overflow is
+reported if they cannot all fit. `justify` receives any space left after
+growth maxima. Unequal content wraps inside an equal share; use
+`width=LAYOUT_SIZE_FIT_CONTENT` (or `sizing(width=fit_content())`) for
+content-based width, or an explicit `width=80` for a deliberate fixed column.
+
+Ordinary short labels and buttons stay content-sized. In a Row that also has
+a rigid companion, such as a trailing `Change` action after a destination
+path, a default-width text or text-field leaf gives up width toward
+`min_width` when needed so the companion stays inside the Row and clickable.
+The path wraps by default, or stays on one line and ellipsizes with
+`overflow=.Ellipsis`; its semantic text value remains the full path either
+way. See the [layout guide](layout.md#how-a-row-shares-width) for the complete
+contract and fixed-sizing migration examples.
 
 An omitted background on a `.Root` uses the active theme's
 `.Window_Background` role. Pass `color=` to a root container to provide an

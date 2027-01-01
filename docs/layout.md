@@ -62,6 +62,92 @@ the main axis. A Row's main axis is horizontal; a Column's is vertical. The
 default `align=.Stretch` fills an available cross axis for children whose
 dimension is unspecified.
 
+## How a Row shares width
+
+A Row uses one allocation order for its inner width:
+
+1. **Reserve padding and gaps.** The available width is the Row's inner width
+   minus the gaps between children.
+2. **Size explicit and rigid children first.** Children with an explicit
+   `width >= 0`, boxes and images with explicit sizes, and rigid content-sized
+   leaves such as buttons keep their size, clamped by `min_width` and
+   `max_width`. An explicit `LAYOUT_SIZE_FIT_CONTENT` container is also
+   content-sized here, not flexible.
+3. **Share the remaining width between unsized flow containers.** A `ui.column`,
+   `ui.row` or `ui.panel` in a Row whose `width` is unspecified (`-1`) is
+   flexible with a default weight of 1. Remaining width is divided by these
+   weights, not by content: two equivalent unsized columns in a 300-unit Row
+   with a 10-unit gap each receive 145 units, even when one contains much more
+   text than the other. The longer text wraps inside its share.
+4. **Apply explicit weights.** A positive `grow` weight replaces that child's
+   default weight of 1. `grow=2` beside an unsized column takes two shares to
+   one; explicit `width` or `FIT_CONTENT` keeps a child out of the flexible
+   pool. Supplying `compress_weight` opts a child out of the default flexible
+   weight and uses the existing shrink-from-content rule instead.
+5. **Clamp and redistribute.** Each flexible share respects `min_width` and
+   `max_width`. A child that reaches its maximum leaves the rest for remaining
+   flexible siblings; if all reach their maximum, `justify` distributes the
+   leftover space. Hard minima are never violated: when they cannot all fit,
+   the Row overflows and reports it.
+6. **Keep text reachable beside rigid actions.** Ordinary short labels and
+   buttons stay content-sized. In a Row that has a rigid companion, a
+   default-width `ui.text` or `ui.text_field` leaf gives up width under a
+   deficit, down to its `min_width` (0 unless set), so the companion stays
+   readable and clickable. Short labels do not grow; explicit widths,
+   `max_width` or a sibling flexible text field leave the text at its content
+   size. A default `ui.text` wraps; with `overflow=.Ellipsis` it stays on one
+   line and ellipsizes. Either way the node's semantic value remains the full
+   string, and a text field keeps its full committed value.
+
+```odin
+// Two flexible columns share the remaining width equally.
+if ui.row(ctx, key="pair", gap=10) {
+	if ui.column(ctx, key="left") {
+		ui.text(ctx, "Short label")
+	}
+	if ui.column(ctx, key="right") {
+		ui.text(ctx, "A longer paragraph wraps inside its equal share.")
+	}
+}
+
+// A long destination path yields to the trailing action.
+if ui.row(ctx, key="destination-row", gap=8, align=.Center) {
+	ui.text(ctx, app.destination)
+	if ui.button(ctx, "Change") { open_destination_picker(app) }
+}
+```
+
+### Migration from fixed defaults
+
+Unsized columns used to measure as 80-unit content boxes. Choose deliberately
+now:
+
+```odin
+// Deliberate fixed columns: each keeps exactly 80 units.
+if ui.row(ctx, gap=10) {
+	if ui.column(ctx, width=80) { ui.text(ctx, "Fixed") }
+	if ui.column(ctx, width=80) { ui.text(ctx, "Fixed too") }
+}
+
+// Deliberate content-sized columns: each hugs its own widest content.
+if ui.row(ctx, gap=10) {
+	if ui.column(ctx, width=alicorn.LAYOUT_SIZE_FIT_CONTENT) { ui.text(ctx, "Short") }
+	if ui.column(ctx, width=alicorn.LAYOUT_SIZE_FIT_CONTENT) { ui.text(ctx, "A longer label") }
+}
+
+// Unequal flexible shares: 2/3 and 1/3 of the remaining width.
+if ui.row(ctx, gap=10) {
+	if ui.column(ctx, grow=2) { ui.text(ctx, "Main") }
+	if ui.column(ctx) { ui.text(ctx, "Side") }
+}
+```
+
+A `fit-content` column ignores equal sharing and measures its natural content.
+An explicit-width column leaves any unused space to `justify` and the other
+flexible children. Ordinary buttons, checkboxes, sliders and short labels keep
+their content size; only unsized flow containers and the shrinking text leaf
+rule above are flexible by default.
+
 To line up a label with the controls beside it, center the Row:
 
 ```odin
@@ -120,10 +206,12 @@ The legacy `clip=true` conflicts with `.Visible` and is redundant with
 ## Fill the space left over with grow
 
 A positive `grow` weight receives a share of **surplus main-axis space** after
-padding, gaps and rigid children have been accounted for. Weights are ratios;
-they are not percentages of the parent's full width or height. A grower starts
-at its minimum and grows up to its maximum. If every grower reaches its maximum,
-the remaining space is handled by `justify`.
+padding, gaps and rigid children have been accounted for. In a Row, an unsized
+flow container has the same default weight of 1 without an explicit `grow`; an
+explicit `grow` value replaces that default weight for the child. Weights are
+ratios; they are not percentages of the parent's full width or height. A
+grower starts at its minimum and grows up to its maximum. If every grower
+reaches its maximum, the remaining space is handled by `justify`.
 
 ![A Row's remaining space is split between grow weights 1 and 2.](assets/layout/grow-allocation.svg)
 
@@ -143,10 +231,14 @@ beside a fixed-width sidebar.
 ## Grow and compression solve different problems
 
 Grow starts at a minimum and receives surplus. Compression starts at the
-measured ideal and gives up space only when the parent is short. Children are
-rigid by default. Set a positive `compress_weight` to opt a child into
-compression, and set `min_width` or `min_height` when the smallest acceptable
-size matters.
+measured ideal and gives up space only when the parent is short. Leaf controls
+such as buttons are rigid by default, while unsized flow containers in a Row
+are flexible with default weight 1 and a text leaf beside a rigid action can
+yield width under a deficit (see
+[How a Row shares width](#how-a-row-shares-width)). Set a positive
+`compress_weight` to opt any child into explicit compression from its measured
+ideal, and set `min_width` or `min_height` when the smallest acceptable size
+matters.
 
 ![A compressible child gives up space toward its minimum while rigid siblings keep their sizes.](assets/layout/compress-allocation.svg)
 
@@ -469,7 +561,8 @@ the diagnostics when investigating a concrete layout issue.
 
 | What happened | Why | What to try |
 | --- | --- | --- |
-| Text overflows a Row | Main-axis children are rigid unless they opt into growth or compression. | Give the flexible child `compress_weight` and a useful `min_width`, or use a grow policy. |
+| Text overflows a Row | Rigid controls keep their content size; unsized columns share remaining space, and text only yields beside a rigid companion. | Use a flexible container (`ui.column` with no width) or give the child `compress_weight` and a useful `min_width`. |
+| Two unsized columns each stay 80 units wide | That was the old content box; unsized flow containers are now flexible. | Leave `width` unspecified to share, set `width=80` for fixed, or use `LAYOUT_SIZE_FIT_CONTENT` for content sizing. |
 | A panel does not fit its contents | Unspecified (`-1`) sizing follows allocation; it does not mean fit-content. | Set `FIT_CONTENT` on a supported Row or Column Container. |
 | Two 50% panels overflow their Row | Percentages request preferred widths; they do not subtract sibling gaps or normalize to the remaining width. | Account for the gaps, or use `grow` to divide surplus. |
 | A label sits above the control beside it | The Row uses the default `.Stretch`, or the text has its own `height`. Text draws from the top of its box. | Set `align=.Center` on the Row and remove the text's height. |
