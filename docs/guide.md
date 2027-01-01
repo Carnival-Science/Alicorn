@@ -1030,7 +1030,16 @@ described semantic ancestor. The application supplies only its semantic working 
 metadata rather than eagerly constructing one semantic record for every
 logical item. Items described for a collection are pruned as its working set
 moves, except items pinned as current, selected, or semantic-focus targets.
-Collection item records carry their logical position and total set size. The
+Collection item records carry their logical position and total set size. A
+selected control that leaves the UI is removed from the semantic tree
+immediately—even if a motion exit still paints its picture—unless it is an
+explicitly logical item (a virtual collection item, a row still named by the
+live collection's `selected_id`/`current_id`, or a `semantic_focus_set`
+entity). Keeping a selected row `.Selected` is not enough to keep it
+offscreen; describe it as a virtual item or keep the collection's selection
+metadata pointed at it. When filtering an item out of the logical collection,
+clear or move `selected_id`/`current_id` to a surviving row so no stale
+Selected control remains. The
 application remains responsible for describing useful items and for handling
 requests: `semantic_action_request` can route supported realized actions
 through Alicorn's normal activation/focus paths or queue a logical Perform

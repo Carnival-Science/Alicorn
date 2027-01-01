@@ -340,9 +340,14 @@ descriptions in the application's semantic working set. Applications may
 describe realized rows and logical-only items; they should submit a bounded
 visible range plus any useful navigation horizon. Items that leave that set
 are pruned unless they are current, selected, or the logical semantic-focus
-target. This keeps semantic identity independent of visual realization without
-allocating one retained descriptor per logical row. The million-item fixture
-tests visible-only, horizon, and pinned-item policies; it does not demonstrate
+target. Retiring a visual node removes its semantic entity unless it is
+explicitly logical (a virtual collection item, a row named by a live
+collection's selection/current metadata, or a semantic-focus target); an
+ordinary control that merely carries `.Selected` does not leave a detached
+ghost, including while a motion-presence exit paints its picture. This keeps
+semantic identity independent of visual realization without allocating one
+retained descriptor per logical row. The million-item fixture tests
+visible-only, horizon, and pinned-item policies; it does not demonstrate
 screen-reader traversal across a native tree's unexported gaps.
 
 The internal runtime API can return an owned `semantic_snapshot` or the single

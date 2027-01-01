@@ -2481,6 +2481,34 @@ outside that range. Applications own the logical identities and must describe
 the items they want retained; this is not a callback that can discover an
 arbitrary item on demand.
 
+**Removed from the UI versus not currently materialized.** Removing a visual
+node removes its semantic entity in the same reconciliation unless the entity
+is explicitly logical: a virtual item created with
+`semantic_collection_virtual_item`, a realized collection row still named by a
+live collection's `selected_id` or `current_id`, or the target of an explicit
+`semantic_focus_set` identity. A realized control that merely carries the
+`.Selected` or `.Current` state bit is not made logical by that bit; when its
+node retires or is filtered out, its `Selected` control, selection references,
+and stale actions disappear immediately. Removing an entity also clears any
+collection `selected_id`/`current_id` and semantic-focus reference that named
+it, and closing a collection drops its members. A visible motion exit (#142)
+is presentation only: the picture may linger while the semantic node is
+already gone.
+
+Filtering or deleting an item from a logical collection is the application's
+update boundary. If the item really left the logical collection, remove it
+from the described working set and clear or update the collection's
+`selected_id`/`current_id` to a surviving item (or zero); keyboard focus moves
+to a surviving control through the normal focus fallback. If the deleted item
+was an explicit `semantic_focus_set` target, also call `semantic_focus_clear`
+or point `semantic_focus_set` at a surviving logical entity; logical focus is
+application-owned and otherwise reconnects to the same `Semantic_ID`. If it is only
+outside the virtualized viewport, keep it logically represented—describe it
+with `semantic_collection_virtual_item` each frame or keep it named in the
+collection's selection/current metadata—so valid offscreen selection stays
+exported. This keeps bounded export (#253) without retaining a detached
+Selected ghost after removal.
+
 `semantic_action_request` requests an advertised action. Supported realized
 Press/Select/Focus operations use Alicorn's existing activation or focus path;
 `Press` on a button activates it whatever role the button publishes, so a tree
@@ -2584,9 +2612,14 @@ The semantic store and snapshot/delta API are backend-neutral runtime data;
 the native host projects them through AccessKit 0.23.1 on Windows and macOS
 and through AccessKit's AT-SPI (Unix) adapter on Linux.
 Activation produces a bounded full snapshot, while later updates require an
-exact base revision and fall back to a snapshot on mismatch. Actions route by
-stable `Semantic_ID` through semantic action/reveal requests, never fake
-pointer input. The adapter covers common controls, text fields/areas/runs,
+exact base revision and fall back to a snapshot on mismatch. Removed semantic
+entities arrive as explicit delta removals, and their former parents are
+republished with updated child lists; selection and keyboard-focus references
+to a removed entity are not exported (see "Removed from the UI versus not
+currently materialized" above). Actions route by stable `Semantic_ID` through
+semantic action/reveal requests, never fake pointer input; an action addressed
+to a removed entity is rejected instead of lingering as a detached control.
+The adapter covers common controls, text fields/areas/runs,
 SetTextSelection and ReplaceSelectedText actions, Tab/TabList, list boxes and
 options, combo boxes, radio groups and radios, progress indicators, tables with
 row/cell/header roles, status and alert live regions, and the bounded-collection
@@ -2669,7 +2702,10 @@ to the first of these that can take it:
 
 Focus therefore stays in the group it was in while anything there can take it.
 A disabled group member may be followed by a control that does something quite
-different, so call `alicorn.focus` if another one suits the task better.
+different, so call `alicorn.focus` if another one suits the task better. The
+removed control's semantic entity leaves the accessibility tree in the same
+frame and rejects stale actions; a motion-presence exit can still paint its
+picture, but that ghost has no semantic node or focus reference.
 
 A virtual list row that is removed or scrolls out of the realized range hands
 focus only to a focusable container, never to another row. Use

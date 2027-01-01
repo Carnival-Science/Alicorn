@@ -488,6 +488,48 @@ test_accessibility_projection_delta_includes_parent_after_child_removal :: proc(
 }
 
 @(test)
+test_accessibility_projection_removed_selected_row_clears_collection_selection :: proc(t: ^testing.T) {
+	collection_id := alicorn.Semantic_ID{namespace=21, value=10}
+	row_id := alicorn.Semantic_ID{namespace=21, value=11}
+	initial_nodes := [2]alicorn.Semantic_Node{
+		{id=collection_id, role=.List, label="Results", is_collection=true, logical_count=2,
+			selected_id=row_id, tree_order=1},
+		{id=row_id, role=.List_Item, label="Ghost", parent=collection_id, collection_id=collection_id,
+			position_in_set=0, size_of_set=2, is_virtual_item=true,
+			states=alicorn.semantic_states_add({}, .Selected), tree_order=2},
+	}
+	initial_snapshot := accessibility_projection_test_snapshot(42, initial_nodes[:], focus=row_id)
+	projection, status := accessibility_projection_from_snapshot(initial_snapshot, context.temp_allocator)
+	testing.expect(t, status == .Success && projection.keyboard_focus_semantic_id == row_id,
+		"initial selected row should be exported as the focused selected item")
+	defer accessibility_projection_destroy(&projection)
+
+	// Runtime removal also republishes the collection without a dangling
+	// selected_id, and keyboard focus falls back to the surviving root.
+	updated_nodes := [1]alicorn.Semantic_Node{
+		{id=collection_id, role=.List, label="Results", is_collection=true, logical_count=1, tree_order=1},
+	}
+	updated_snapshot := accessibility_projection_test_snapshot(43, updated_nodes[:])
+	changed := [1]alicorn.Semantic_ID{collection_id}
+	removed := [1]alicorn.Semantic_ID{row_id}
+	update := alicorn.Semantic_Update_View{
+		from_revision=42, to_revision=43, changed_ids=changed[:], removed_ids=removed[:],
+	}
+	delta, applied := accessibility_projection_apply_update(&projection, update, updated_snapshot, context.temp_allocator)
+	defer accessibility_projection_delta_destroy(&delta)
+	testing.expect(t, applied == .Applied && !delta.requires_snapshot && len(delta.removed_ids) == 1,
+		"the removed selected row should become an explicit platform removal")
+	collection_update, collection_changed := accessibility_projection_test_find_node(delta.changed_nodes[:], collection_id)
+	testing.expect(t, collection_changed && len(collection_update.children) == 0 && collection_update.selected_item_id == 0,
+		"the collection update should omit the removed child and clear its selected item")
+	collection_after, collection_found := accessibility_projection_node_by_semantic_id(projection, collection_id)
+	_, row_found := accessibility_projection_node_by_semantic_id(projection, row_id)
+	testing.expect(t, collection_found && len(collection_after.children) == 0 && collection_after.selected_item_id == 0 &&
+		!row_found && projection.keyboard_focus == projection.root_id,
+		"the retained platform projection should contain no removed Selected row or focus reference")
+}
+
+@(test)
 test_accessibility_projection_attaches_parentless_and_orphan_nodes_to_synthetic_root :: proc(t: ^testing.T) {
 	parentless_id := alicorn.Semantic_ID{namespace=24, value=1}
 	orphan_id := alicorn.Semantic_ID{namespace=24, value=2}

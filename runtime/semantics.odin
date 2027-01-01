@@ -615,6 +615,31 @@ semantic_node_remove :: proc(rt: ^Runtime, id: Semantic_ID) -> bool {
 			pending.text_selection = {}
 		}
 	}
+	// Removing an entity severs every selection/focus reference to it. A
+	// collection's selected_id/current_id must not keep naming an item that is
+	// no longer exported, or assistive technology receives a dangling selected
+	// reference even though the item itself is gone.
+	if semantic_id_is_valid(entity.node.collection_id) {
+		if collection, collection_found := &rt.semantic_entities[entity.node.collection_id]; collection_found {
+			reference_changed := false
+			if collection.node.selected_id == id {
+				collection.node.selected_id = {}
+				reference_changed = true
+			}
+			if collection.node.current_id == id {
+				collection.node.current_id = {}
+				reference_changed = true
+			}
+			if reference_changed {
+				rt.semantic_publication_generation += 1
+				rt.semantic_pending_changed[entity.node.collection_id] = true
+				rt.stats.semantic_entities_resolved += 1
+			}
+		}
+	}
+	if rt.semantic_focus.id == id {
+		_ = semantic_focus_clear(rt)
+	}
 	semantic_entity_strings_destroy(&entity, rt.persistent_allocator)
 	delete_key(&rt.semantic_entities, id)
 	rt.semantic_publication_generation += 1
@@ -1610,9 +1635,26 @@ semantic_sync_tree_order :: proc(rt: ^Runtime, node_id: Node_ID, tree_order: u64
 	rt.stats.semantic_entities_resolved += 1
 }
 
-// semantic_retire_node severs the visual lifetime without discarding a
-// virtual/current/selected/focused logical entity. The entity can be rebound
-// to a later realization with the same Semantic_ID.
+// semantic_retire_node severs the visual lifetime without discarding an
+// explicitly logical entity. The entity can be rebound to a later realization
+// with the same Semantic_ID.
+//
+// Issue #352 boundary: "not currently materialized" is not the same as
+// "removed from the UI".
+//   - A virtual item (semantic_collection_virtual_item) is a logical
+//     description with no visual lifetime; it stays until its collection is
+//     pruned or the item is removed from the working set.
+//   - A realized collection row that the live collection still names in
+//     selected_id/current_id is a valid offscreen logical selection/current
+//     item (#253); it stays detached with visual_node=0.
+//   - An explicit semantic-focus identity (semantic_focus_set) is owned by
+//     the application and survives visual unrealization so virtualization and
+//     LOD changes reconnect it to a later realization.
+//   - Everything else, including an ordinary control that merely carries the
+//     .Selected or .Current state bit, is removed from the UI when its visual
+//     node retires. Its Selected state must not turn into a detached ghost,
+//     and its semantic entity must reject stale actions immediately (including
+//     while a motion-presence exit still paints its picture).
 semantic_retire_node :: proc(rt: ^Runtime, node: ^Node) {
 	if node == nil { return }
 	semantic_retire_node_id(rt, node, node.semantic_id)
@@ -1622,20 +1664,24 @@ semantic_retire_node_id :: proc(rt: ^Runtime, node: ^Node, id: Semantic_ID) {
 	if rt == nil || node == nil || !semantic_id_is_valid(id) { return }
 	entity, found := rt.semantic_entities[id]
 	if !found || entity.node.visual_node != node.id { return }
-	preserve := entity.node.is_virtual_item || rt.semantic_focus.id == id ||
-		semantic_states_has(entity.node.states, .Selected) || semantic_states_has(entity.node.states, .Current)
-	if entity.node.is_collection {
-		_, selected_found := rt.semantic_entities[entity.node.selected_id]
-		_, current_found := rt.semantic_entities[entity.node.current_id]
-		focused_child, focused_found := rt.semantic_entities[rt.semantic_focus.id]
-		preserve = preserve || (semantic_id_is_valid(entity.node.selected_id) && selected_found) ||
-			(semantic_id_is_valid(entity.node.current_id) && current_found) ||
-			(focused_found && focused_child.node.collection_id == id)
-	}
-	if semantic_id_is_valid(entity.node.collection_id) {
+	preserve := entity.node.is_virtual_item || rt.semantic_focus.id == id
+	if !preserve && semantic_id_is_valid(entity.node.collection_id) {
 		if collection, collection_found := rt.semantic_entities[entity.node.collection_id]; collection_found {
-			preserve = preserve || collection.node.selected_id == id || collection.node.current_id == id
+			preserve = collection.node.selected_id == id || collection.node.current_id == id
 		}
+	}
+	if entity.node.is_collection {
+		selected, selected_found := rt.semantic_entities[entity.node.selected_id]
+		current, current_found := rt.semantic_entities[entity.node.current_id]
+		focused_child, focused_found := rt.semantic_entities[rt.semantic_focus.id]
+		// A detached collection remains logical truth only while a logical
+		// (virtual) selected/current/focused member remains. A realized row that
+		// was merely preserved because the collection named it does not keep a
+		// closed collection alive.
+		preserve = preserve ||
+			(semantic_id_is_valid(entity.node.selected_id) && selected_found && selected.node.is_virtual_item) ||
+			(semantic_id_is_valid(entity.node.current_id) && current_found && current.node.is_virtual_item) ||
+			(focused_found && focused_child.node.collection_id == id && focused_child.node.is_virtual_item)
 	}
 	// A Select describes every option while it is open, so one that goes away was
 	// removed or the popup closed. Neither leaves a logical row to come back to.
@@ -1643,6 +1689,7 @@ semantic_retire_node_id :: proc(rt: ^Runtime, node: ^Node, id: Semantic_ID) {
 	// What a canvas draws is nowhere else once the canvas is gone.
 	if node.id in rt.canvas_targets { preserve = false }
 	if preserve {
+		preserved_generation := entity.collection_generation
 		description := Semantic_Node_Description{
 			id=entity.node.id,
 			role=entity.node.role,
@@ -1676,7 +1723,17 @@ semantic_retire_node_id :: proc(rt: ^Runtime, node: ^Node, id: Semantic_ID) {
 		}
 		_ = semantic_node_set(rt, description)
 		entity, found = rt.semantic_entities[id]
-		if found { entity.node.has_bounds = false; entity.node.bounds = {}; rt.semantic_entities[id] = entity }
+		if found {
+			entity.node.has_bounds = false
+			entity.node.bounds = {}
+			// semantic_node_set stamps the current touched collection generation.
+			// A retiring row is not part of this frame's described working set
+			// unless the collection explicitly re-describes or pins it; keeping
+			// its old generation lets prune_touched_collections apply that boundary
+			// instead of turning every retired Selected row into a one-frame ghost.
+			entity.collection_generation = preserved_generation
+			rt.semantic_entities[id] = entity
+		}
 		if found && entity.node.is_collection {
 			// The collection remains logical truth only while it has a selected,
 			// current, or semantically focused item. Advance its working-set
@@ -1707,7 +1764,9 @@ semantic_prune_touched_collections :: proc(rt: ^Runtime) {
 		generation, touched := rt.semantic_collection_touched[collection_id]
 		collection, collection_found := rt.semantic_entities[collection_id]
 		if !collection_found {
-			if id != rt.semantic_focus.id { append(&remove_ids, id) }
+			// The collection itself is gone: its members have no logical owner
+			// left to be offscreen within.
+			append(&remove_ids, id)
 			continue
 		}
 		// A collection omitted from this build may live in an intentionally
