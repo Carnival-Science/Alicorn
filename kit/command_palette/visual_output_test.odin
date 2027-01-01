@@ -82,7 +82,7 @@ reference_palette_settled_idle :: proc(t: ^testing.T, handle: ^testui.Test_Handl
 @(private)
 reference_test_render :: proc(app: ^Reference_Test_App, ctx: ^ui.UI) {
 	if ui.column(ctx, key=ui.key_string("palette-reference-test-root"),
-		width=-1, height=-1, padding=16) {
+		width=-1, height=-1, grow=1, padding=16) {
 		if ui.button(ctx, "Open command palette", key=ui.key_string("palette-reference-test-open"),
 			width=190, height=34, variant=.Primary) {
 			_ = open_palette(&app.state, ctx.runtime)

@@ -27,7 +27,7 @@ Parts_App :: struct {
 }
 
 parts_render :: proc(app: ^Parts_App, ctx: ^ui.UI) {
-	if ui.column(ctx, key=alicorn.key_string("menu-parts-root"), width=-1, height=-1,
+	if ui.column(ctx, key=alicorn.key_string("menu-parts-root"), width=-1, height=-1, grow=1,
 		padding=20, gap=8) {
 		_ = trigger(ctx, &app.state, "Actions",
 			options=Options{accessible_label="Actions"},

@@ -19,7 +19,8 @@ Edit_App :: struct {
 }
 
 edit_render :: proc(app: ^Edit_App, ui: ^alicorn.UI) {
-	if alicorn.container_begin(ui, .Root, key=alicorn.key_string("edit-root")) == 0 { return }
+	if alicorn.container_begin(ui, .Container, key=alicorn.key_string("edit-root"),
+		style=alicorn.layout_style(.Column, height=alicorn.LAYOUT_SIZE_FIT_CONTENT)) == 0 { return }
 	app.field = alicorn.text_field(ui, app.value, key=alicorn.key_string("edit-field"),
 		style=alicorn.layout_style(width=400, height=30))
 	if app.suppress { _ = alicorn.text_field_context_menu_suppress(ui, app.field) }

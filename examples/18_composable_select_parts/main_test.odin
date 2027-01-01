@@ -111,7 +111,7 @@ parts_parity_build :: proc(state: rawptr, rt: ^alicorn.Runtime, width, height: i
 	ctx, build := alicorn.begin_frame(rt)
 	if !build { return 0 }
 	root := alicorn.container_begin(&ctx, .Root, label="parts-parity-root", key="parts-parity-root",
-		style=alicorn.layout_style(.Column, width=360, height=260, padding=12))
+		style=alicorn.layout_style(.Column, width=360, height=260, padding=8))
 	scope := alicorn.style_environment_push(&ctx, alicorn.Style_Environment{theme=app.theme})
 	_ = parts.select_parts(&ctx, "Theme", &app.state, app.groups[:app.group_count], app.recipe, key=alicorn.key_string("parity-select"), instance_id=9001)
 	alicorn.style_environment_pop(&ctx, scope)
@@ -600,7 +600,7 @@ test_select_parts_modal_overlay_blocks_nested_popup_and_teardown_is_clean :: pro
 test_select_parts_appearance_switch_preserves_semantic_identity :: proc(t: ^testing.T) {
 	app := Parts_Parity_App{selected=20, recipe=parts.recipe_default(.Compact)}
 	app.state.selected_key = 20
-	handle, status := testui.open_host(&app, width=360, height=280,
+	handle, status := testui.open_host(&app, width=420, height=280,
 		initialize=parts_parity_initialize, build_application=parts_parity_build)
 	defer testui.close(&handle)
 	if !testing.expect(t, status == .Ok, testui.last_turn_diagnostic(&handle)) { return }
@@ -679,7 +679,7 @@ test_select_parts_idle_time_and_ime_preedit_leave_no_residual_wake :: proc(t: ^t
 test_select_parts_group_headers_expose_group_parents_without_counting_header_rows :: proc(t: ^testing.T) {
 	app := Parts_Parity_App{selected=20, recipe=parts.recipe_default(.Compact), grouped=true}
 	app.state.selected_key = 20
-	handle, status := testui.open_host(&app, width=360, height=280,
+	handle, status := testui.open_host(&app, width=420, height=280,
 		initialize=parts_parity_initialize, build_application=parts_parity_build)
 	defer testui.close(&handle)
 	if !testing.expect(t, status == .Ok, testui.last_turn_diagnostic(&handle)) { return }

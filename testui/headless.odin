@@ -41,6 +41,7 @@ Headless_App :: struct {
 	close_child:        bool,
 	exited:             bool,
 	check_stale:        bool,
+	check_overflow:     bool,
 	// handles holds each secondary window's ^Test_Window, untyped because a
 	// handle points back here. They outlive their windows, so a test may still
 	// ask a closed one whether it is closed.
@@ -306,6 +307,7 @@ headless_create_pending_window :: proc(app: ^Headless_App) -> Status {
 	if status != .Ok { return status }
 	headless_handle_init(handle, window, width, height)
 	handle.check_stale = app.check_stale
+	handle.check_overflow = app.check_overflow
 	append(&app.handles, rawptr(handle))
 	// A new window comes to the front.
 	headless_activate(app, window)

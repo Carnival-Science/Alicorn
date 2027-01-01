@@ -126,7 +126,7 @@ scope_pair_observation :: proc(handle: ^Test_Handle(Scope_Pair_App)) -> string {
 
 scope_pair_open :: proc(app: ^Scope_Pair_App, mode: Scope_Pair_Mode, width, height: int) -> (Test_Handle(Scope_Pair_App), Status) {
 	app.mode = mode
-	return open(app, scope_pair_render, width=width, height=height)
+	return open(app, scope_pair_render, width=width, height=height, check_overflow=false)
 }
 
 // scope_pair_compare opens both modes, applies the same steps, and compares the

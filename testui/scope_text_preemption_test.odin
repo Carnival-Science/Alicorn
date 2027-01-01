@@ -167,7 +167,7 @@ scope_text_render :: proc(app: ^Scope_Text_App, ui: ^alicorn.UI) {
 		.Container,
 		label="Scope search grid",
 		key=alicorn.key_string("scope-text-owner"),
-		style=alicorn.layout_style(.Column, gap=4, padding=4),
+		style=alicorn.layout_style(.Column, gap=4, padding=4, height=alicorn.LAYOUT_SIZE_FIT_CONTENT),
 	)
 	app.outer = owner
 	if owner == 0 { return }
@@ -181,7 +181,7 @@ scope_text_render :: proc(app: ^Scope_Text_App, ui: ^alicorn.UI) {
 			.Container,
 			label="Scope search",
 			key=alicorn.key_string("scope-text-inner"),
-			style=alicorn.layout_style(.Column, gap=4),
+			style=alicorn.layout_style(.Column, gap=4, height=alicorn.LAYOUT_SIZE_FIT_CONTENT),
 		)
 		app.inner = inner
 		if inner != 0 {

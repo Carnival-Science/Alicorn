@@ -76,7 +76,7 @@ pilot_parts_build :: proc(state: rawptr, rt: ^alicorn.Runtime, width, height: in
 	ctx, build := alicorn.begin_frame(rt)
 	if !build { return 0 }
 	root := alicorn.container_begin(&ctx, .Root, label="pilot-parts-root", key="pilot-parts-root",
-		style=alicorn.layout_style(.Column, width=320, height=260, padding=12))
+		style=alicorn.layout_style(.Column, width=320, height=260, padding=8))
 	scope := alicorn.style_environment_push(&ctx, alicorn.Style_Environment{theme=app.theme})
 	if parts.select_parts(&ctx, "Pilot", &app.state, app.groups[:], app.recipe, key=alicorn.key_string("pilot-parts"), instance_id=8801) {
 		app.selected = app.state.selected_key

@@ -222,7 +222,7 @@ Large_Fixture :: struct {
 
 large_render :: proc(fixture: ^Large_Fixture, ctx: ^ui.UI) {
 	visible_rows := clamp(int((ui.viewport_bounds(ctx).h-350)/48), 4, 8)
-	if ui.column(ctx, key=ui.key_string("grid-large-root"), width=-1, height=-1,
+	if ui.column(ctx, key=ui.key_string("grid-large-root"), width=-1, height=-1, grow=1,
 		padding=16, gap=12) {
 		_ = ui.text(ctx, "Projects", size=24)
 		if ui.panel(ctx, key=ui.key_string("grid-large-panel"), width=-1, height=-1,

@@ -36,6 +36,12 @@ Status :: enum {
 	// keep the window awake for ever. stale_text names the call. The same check
 	// finds it, so check_stale=false turns it off.
 	Repeating_Wake,
+	// Layout_Overflow means the settled layout retains an accidental overflow
+	// finding (issue #348). overflow_text names the child, parent, source
+	// location, axis and extents. Only a handle opened with check_overflow
+	// returns it; open with check_overflow=false to inspect the report while
+	// deliberately overflowing a fixture.
+	Layout_Overflow,
 	// A by-name action found no element, or more than one.
 	Element_Not_Found,
 	Ambiguous_Element,
@@ -52,6 +58,13 @@ Status :: enum {
 //   odin test . -define:ALICORN_TESTUI_CHECK_STALE=false
 // or for one handle with check_stale=false.
 CHECK_STALE_DEFAULT :: #config(ALICORN_TESTUI_CHECK_STALE, true)
+
+// CHECK_OVERFLOW_DEFAULT is on: every settled turn checks the runtime's
+// settled-layout overflow report and fails with Status.Layout_Overflow when an
+// accidental overflow exists. Turn it off for a whole suite with
+//   odin test . -define:ALICORN_TESTUI_CHECK_OVERFLOW=false
+// or for one handle with check_overflow=false.
+CHECK_OVERFLOW_DEFAULT :: #config(ALICORN_TESTUI_CHECK_OVERFLOW, true)
 
 // Interaction_Update_Policy is the same type ui.run takes. Ordinary application
 // testing uses .Correct_After_Interaction, which is also ui.run's default: after
@@ -286,6 +299,8 @@ Test_Handle :: struct($T: typeid) {
 	hard_error_text: string,
 	check_stale: bool,
 	stale_text: string,
+	check_overflow: bool,
+	overflow_text: string,
 	last_turn: Turn_Report,
 }
 
@@ -418,6 +433,10 @@ open_host :: proc(
 	check_stale := CHECK_STALE_DEFAULT,
 	// on_drag receives drag events as ui.run's callback does.
 	on_drag: Application_Drag_Proc = nil,
+	// check_overflow fails a settled turn with Status.Layout_Overflow when the
+	// runtime's settled-layout overflow report has an accidental overflow.
+	// check_overflow=false keeps the report available without failing turns.
+	check_overflow := CHECK_OVERFLOW_DEFAULT,
 ) -> (handle: Test_Handle(T), status: Status) {
 	if state == nil || (render == nil) == (build_application == nil) { return {}, .Invalid_Application }
 	if width <= 0 || height <= 0 || scale <= 0 || !alicorn.number_is_finite(scale) {
@@ -444,6 +463,7 @@ open_host :: proc(
 	handle.on_wake = on_wake
 	handle.wake_update_policy = wake_update_policy
 	handle.check_stale = check_stale
+	handle.check_overflow = check_overflow
 	alicorn.binding_state_init(&handle.binding_state, bindings)
 	handle.viewport_width = width
 	handle.viewport_height = height
@@ -767,7 +787,8 @@ run_descriptions :: proc(
 	}
 	handle.turn_cause = {}
 	if turn_record_hard_errors(handle) { return .Hard_Error }
-	if status == .Ok && handle.check_stale { return turn_check_stale(handle, input) }
+	if status == .Ok && handle.check_stale { status = turn_check_stale(handle, input) }
+	if status == .Ok && handle.check_overflow { return turn_check_overflow(handle, input) }
 	return status
 }
 
@@ -1740,7 +1761,7 @@ click_element :: proc(handle: ^Test_Handle($T), element: ^Element) -> Status {
 // even if a check then failed it.
 @(private)
 turn_settled :: proc(status: Status) -> bool {
-	return status == .Ok || status == .Stale_Description || status == .Repeating_Wake
+	return status == .Ok || status == .Stale_Description || status == .Repeating_Wake || status == .Layout_Overflow
 }
 
 click_at :: proc(handle: ^Test_Handle($T), x, y: f32, button := alicorn.POINTER_BUTTON_PRIMARY) -> Status {

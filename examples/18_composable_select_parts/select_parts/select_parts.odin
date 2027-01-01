@@ -710,7 +710,7 @@ select_parts_trigger_visual :: proc(
 			alicorn.surface_end(ctx)
 		}
 	}
-	_ = ui.icon(ctx, .Chevron_Down, key=ui.key_u64(8), size=14, color_role=.Muted_Text)
+	_ = ui.icon(ctx, .Chevron_Down, key=ui.key_u64(8), size=12, color_role=.Muted_Text)
 	alicorn.surface_end(ctx)
 	alicorn.surface_end(ctx)
 }

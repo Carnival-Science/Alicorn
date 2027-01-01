@@ -8,6 +8,7 @@ work ran that you did not expect.
 | Question | Tool |
 | --- | --- |
 | Does the screen show old data, and which line shows it? | [Stale description check](#stale-description-check) |
+| Is content clipped or an action pushed off screen, and which line caused it? | [Layout overflow diagnostics](#layout-overflow-diagnostics) |
 | Could the window wake for ever while nothing happens? | [`.Repeating_Wake`](../testui/README.md#a-wake-that-repeats) in a test |
 | Did a change I bracketed request the work it needs? | [Mutation scopes](#mutation-scopes) |
 | Why did this update touch that node? | [Invalidation frontier](#invalidation-frontier-issue-193) |
@@ -65,6 +66,110 @@ the SDL_GPU host never sleeps then, so it does not check.
 [State and Reuse](../examples/22_state_and_reuse/README.md) has a deliberate
 mistake, the test that expects the report, and the fix. The
 [research record](research/correctness-by-default.md) has the design and results.
+
+## Layout overflow diagnostics
+
+The allocator preserves hard minima and keeps the layout trace's aggregate
+overflow count, but a clipped `Change` button on screen does not say which
+description line caused it. In development and TestUI builds Alicorn audits the
+settled retained tree after the layout pass and reports accidental overflow with
+that context. See the [layout guide](layout.md#find-accidental-overflow) for the
+sizing rules and the Export settings fixture.
+
+Each distinct finding reports:
+
+- the offending child's key or identity and path, and the constraining parent;
+- the child's source location — the `#caller_location` of its description call
+  (`ui.text`, `ui.column`, and so on), including column and component;
+- the axis (`horizontal` or `vertical`), available and required extents in
+  logical units, and the overflow;
+- a suggestion such as reducing `min_width` to the fitting value, adding
+  `compress_weight`, marking a text leaf `overflow=.Ellipsis`, or giving the
+  parent `FIT_CONTENT`/scrolling.
+
+### Enable and query
+
+The audit is compile-time gated. It is on by default in development builds
+(`odin build -debug`, `tools/run`) and test builds (`odin test`); release builds
+compile out the audit and its traversal entirely, so they execute zero
+diagnostic work. Turn it off in a development or test build with:
+
+```powershell
+odin test runtime -define:ALICORN_LAYOUT_OVERFLOW_DIAGNOSTICS=false
+```
+
+The public runtime query copies the bounded report list, formats it, and
+reports usage counters:
+
+```odin
+report := alicorn.layout_overflow_report(rt)
+defer alicorn.layout_overflow_report_destroy(&report)
+if alicorn.layout_overflow_count(&report) > 0 {
+    text := alicorn.layout_overflow_format(&report)
+    defer delete(text)
+    fmt.print(text)
+}
+stats := alicorn.layout_overflow_stats(rt) // enabled, passes, nodes_audited, timings
+```
+
+`TestUI` checks the settled report after every turn, in the same way as the
+stale-description check. A turn with an accidental overflow returns
+`Status.Layout_Overflow`; `testui.overflow_text(&h)` names the finding.
+`testui.layout_overflow_report(&h)`, `layout_overflow_count(&h)` and
+`layout_overflow_text(&h)` expose the same report to headless tests without
+per-element geometry assertions. Opt out for one handle with
+`check_overflow=false`, or for a suite with
+`-define:ALICORN_TESTUI_CHECK_OVERFLOW=false`.
+
+### What is not reported
+
+The audit reads intent from retained state and stays quiet for intentional
+overflow:
+
+- **Scrolling regions.** `Scroll_Region`, `Virtual_List` and `Virtual_Row`
+  children may exceed the viewport; scrolling is the stated overflow policy.
+- **Clipping.** A container or ancestor with `clip=true` clips by design, and a
+  text leaf with `Text_Style.overflow=.Ellipsis` or `.Clip` asks for single-line
+  truncation.
+- **Overlays.** Modal overlays, context menus and their panels are transient
+  layers outside ordinary flow bounds.
+- **Transient motion.** Nodes with retained motion presence or motion owners are
+  moving presentation, not accidental geometry.
+- **Rounding.** An overflow of 0.5 logical units or less is absorbed as layout
+  unit/f32 rounding and is not reported.
+- **Implicit control hit-target cross sizes.** A button's default hit-target
+  height inside a deliberately compact row is a theme default, not an authored
+  cross-axis constraint. Explicit `height`, `min_height`, `width` or `min_width`
+  that exceeds the parent is reported.
+
+Findings are deduplicated by offending node and axis: repeated settles of the
+same failure keep one entry and count the repeats. A viewport change clears the
+report; the next settle reports only failures that still exist at the new
+extents. The report is bounded to 32 findings with an omitted count.
+
+### Real report from the Export fixture
+
+The fixture in
+[`testui/overflow_fixture_test.odin`](../testui/overflow_fixture_test.odin)
+renders the review's 420-unit Export settings form with a path minimum wider
+than the row can give. The diagnostic prints:
+
+```text
+Alicorn: layout overflow (1)
+
+  alicorn.ui.root/export/destination-row/destination
+    constraining parent: alicorn.ui.root/export/destination-row
+    described at .../testui/overflow_fixture_test.odin:34:4 (text)
+    axis: horizontal; available 380.00, required 429.86 (overflow 49.86)
+    suggestion: reduce destination min_width to <= 310.14
+```
+
+The row has 380 logical units available after padding and its 8-unit gap; the
+path's explicit minimum plus the rigid `Change` button require 429.86. A
+development build's measured audit cost for this fixture (6 retained nodes) is
+about 2–3 µs per settle; a 1,202-node TestUI scene costs about 90–150 µs per
+settle. A build with the diagnostic disabled records zero audit passes and zero
+visited nodes.
 
 ## Mutation scopes
 

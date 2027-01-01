@@ -204,8 +204,8 @@ render :: proc(app: ^App, ctx: ^ui.UI) {
 			if ui.column(ctx, key=ui.key_string("grid-example-content-inset"), width=38, height=-1) {}
 			if ui.column(ctx, key=ui.key_string("grid-example-content"), width=panel_width,
 				height=-1, gap=19) {
-				_ = ui.column(ctx, key=ui.key_string("grid-example-content-top-space"),
-					width=1, height=24)
+				if ui.column(ctx, key=ui.key_string("grid-example-content-top-space"),
+					width=1, height=24) {}
 				if ui.row(ctx, key=ui.key_string("grid-example-heading"), width=-1,
 					height=56, gap=12, align=.Center) {
 					if ui.column(ctx, width=-1, grow=1, gap=4) {
